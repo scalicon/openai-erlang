@@ -57,9 +57,13 @@ Application startup does not open network connections.
 
 ## Development
 
-The SDK, tests, examples and tooling use Erlang/OTP and escript. Gun is the chosen
-network client for future HTTPS, SSE over HTTPS and WSS support; it has not yet
-been added to this skeleton.
+The SDK, tests, examples and tooling use Erlang/OTP and escript. Gun 2.8.0 is
+pinned as the sole runtime network client for future HTTPS, SSE over HTTPS and
+WSS support. Its transitive dependencies are recorded in `rebar.lock`.
+Starting `openai` also starts Gun and its required OTP applications, without
+opening connections. The SDK transport adapter and resource APIs are not yet
+implemented. See [Transport dependency](docs/TRANSPORT.md) for the version
+rationale and validation limits.
 
 Local planning documents and upstream compatibility experiments belong in
 `_checkout/`, which is ignored by Git and excluded from published artifacts.

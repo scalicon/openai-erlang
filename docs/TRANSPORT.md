@@ -1,0 +1,43 @@
+# Transport dependency
+
+Gun is the sole SDK network client. FND-0003 adds the dependency only;
+the HTTPS adapter, SSE driver, WSS integration and resource APIs remain
+unimplemented. SDK requests and fixtures will use HTTPS, SSE over HTTPS and WSS.
+Adding Gun does not itself enforce that URL or TLS policy.
+
+## Version selection
+
+Gun is pinned to **2.8.0** in `rebar.config`; `rebar.lock` records the resolved
+packages and checksums. The [2026-11-09 upstream release notes](https://ninenines.eu/articles/cowboy-2.21.0/)
+describe security and bug fixes and require OTP 27 or later, matching this
+project's OTP 27/28/29 target. The [2.8 migration guide](https://ninenines.eu/docs/en/gun/2.8/guide/migrating_from_2.7/)
+also documents HTTP/2 flow-control fixes and the new default 32768-byte
+`max_header_list_size`. That default must be considered when the adapter and
+its limits are implemented.
+
+The lockfile resolves Cowlib to **2.22.0**. Gun 2.8.0 requires
+Cowlib >= 2.22.0 and < 3.0.0 in its
+[Hex metadata definition](https://github.com/ninenines/gun/blob/2.8.0/Makefile).
+Both Gun and Cowlib use the ISC license; their distributed license notices
+remain in the dependency packages. No upstream implementation is copied into
+the SDK.
+
+`openai.app.src` declares `gun` as a required application. Gun declares its own
+TLS applications; `openai` does not yet call `ssl`, `public_key` or `crypto`
+directly. Those applications are therefore started transitively rather than
+duplicated in the SDK's application list. Application startup opens no network
+connections. Cowboy and HTTP/3/QUIC dependencies are not included.
+
+## Validation boundary
+
+The target matrix is OTP 27/28/29. On 2026-11-17, `rebar3 compile` and
+`rebar3 check` (xref and Dialyzer) passed on OTP 28.5. Dialyzer includes Gun,
+Cowlib and the required OTP applications in the PLT and analyzes the SDK modules.
+A local startup/shutdown smoke check verified the resolved versions, empty
+Gun connection/pool supervisors and that stopping `openai` leaves Gun running.
+OTP 27 and 29 are not locally installed and remain unverified. CI is deferred.
+
+This dependency task does not verify HTTPS exchanges, TLS/hostname policy,
+SSE/WSS behavior, connection ownership/routing, cancellation, retries or
+backpressure. Those checks belong to the subsequent foundation tasks. No
+OpenAI API call or Python comparison is needed for this dependency-only task.

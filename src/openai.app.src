@@ -11,7 +11,8 @@
     {mod, {openai_app, []}},
     {applications, [
         kernel,
-        stdlib
+        stdlib,
+        gun
     ]},
     {env, []},
     {modules, []},
