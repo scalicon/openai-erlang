@@ -57,18 +57,9 @@ Application startup does not open network connections.
 
 ## Development
 
-The SDK, tests, examples and tooling use Erlang/OTP and escript. Gun 2.8.0 is
-pinned as the sole runtime network client for future HTTPS, SSE over HTTPS and
-WSS support. Its transitive dependencies are recorded in `rebar.lock`.
-Starting `openai` also starts Gun and its required OTP applications, without
-opening connections. The SDK transport adapter and resource APIs are not yet
-implemented. See [Transport dependency](docs/TRANSPORT.md) for the version
-rationale and validation limits.
-
-Cowboy 2.21.0 and Ranch 2.4.0 are pinned only in the `test` profile for future
-HTTPS, SSE over HTTPS and WSS fixtures. Build them with `rebar3 as test compile`;
-neither is a runtime dependency of `openai`. Network fixtures are not yet
-implemented.
+The SDK, tests, examples and tooling use Erlang/OTP and escript.
+Gun is the runtime transport dependency; Cowboy is used only in the test profile.
+See [Transport dependencies](docs/TRANSPORT.md) for version pins and commands.
 
 Local planning documents and upstream compatibility experiments belong in
 `_checkout/`, which is ignored by Git and excluded from published artifacts.

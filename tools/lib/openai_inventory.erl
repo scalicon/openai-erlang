@@ -201,6 +201,10 @@ walk(Symbol, Path, Db, Seen) ->
     static_resource_class(C),
     Mod = maps:get(module, C),
     Members = effective(Symbol, Db, []),
+    case Path of
+        <<>> -> reject_root_resource_attributes(Symbol, Members, Db);
+        _ -> ok
+    end,
     Groups = lists:foldl(fun(M, A) ->
         Name = maps:get(name, M),
         maps:update_with(Name, fun(V) -> V ++ [M] end, [M], A)
@@ -234,6 +238,46 @@ walk(Symbol, Path, Db, Seen) ->
                 end
         end
     end, lists:sort(maps:to_list(Groups))).
+
+reject_root_resource_attributes(Client, Members, Db) ->
+    lists:foreach(fun
+        (#{kind := field, annotation := Type} = M) ->
+            reject_resource_attribute(Client, M, compact(Type), Db);
+        (#{kind := assignment} = M) ->
+            reject_resource_constructor(Client, M, Db);
+        (#{kind := function, name := <<"__init__">>, assignments := Assignments} = M) ->
+            lists:foreach(fun(A) ->
+                case maps:get(name, A) of
+                    <<"self.", Name/binary>> ->
+                        reject_resource_constructor(Client, A#{name => Name,
+                            origin_module => maps:get(origin_module, M),
+                            file => maps:get(file, M)}, Db);
+                    _ -> ok
+                end
+            end, Assignments);
+        (_) -> ok
+    end, Members).
+
+reject_resource_constructor(Client, M, Db) ->
+    {Target, Rest} = lists:splitwith(fun(T) -> T =/= <<"(">> end, maps:get(value, M)),
+    case Rest of
+        [] -> ok;
+        _ -> reject_resource_attribute(Client, M, compact(Target), Db)
+    end.
+
+reject_resource_attribute(Client, M, Target, Db) ->
+    [Name | _] = binary:split(maps:get(name, M), <<":">>),
+    case public(Name) of
+        false -> ok;
+        true ->
+            case resolve(Target, maps:get(origin_module, M), Db, []) of
+                <<"openai.resources.", _/binary>> = Resolved ->
+                    throw({unsupported_resource_attribute, #{client => Client,
+                        attribute => Name, target => Resolved,
+                        file => maps:get(file, M), line => maps:get(line, M)}});
+                _ -> ok
+            end
+    end.
 
 alias_resource(Variants, Mod, Path, Db) ->
     case lists:last(Variants) of

@@ -92,6 +92,63 @@ api_html_test() ->
         "client.things.<a href='create.py'>create</a>(overload)">>)),
     ?assertThrow(no_api_md_methods, openai_inventory:api_paths(<<"No methods">>)).
 
+root_resource_attribute_test() ->
+    fixture(fun(Root) ->
+        resource_attribute_fixture(Root, <<"    extra: Extra\n    def __init__(self):\n        self.extra = Extra()\n">>, <<>>),
+        Error = {unsupported_resource_attribute, #{client => <<"openai._client.OpenAI">>,
+            attribute => <<"extra">>, target => <<"openai.resources.extra.Extra">>,
+            file => <<"src/openai/_client.py">>, line => 4}},
+        ?assertThrow(Error, openai_inventory:catalog(Root)),
+        Out = filename:join(Root, "rejected"),
+        ?assertEqual({error, Error}, openai_inventory:main(["--reference", Root, "--output", Out])),
+        ?assertNot(filelib:is_dir(Out))
+    end).
+
+root_resource_constructor_test() ->
+    fixture(fun(Root) ->
+        resource_attribute_fixture(Root, <<"    def __init__(self):\n        self.extra = Extra()\n">>, <<>>),
+        ?assertThrow({unsupported_resource_attribute, #{client := <<"openai._client.OpenAI">>,
+            attribute := <<"extra">>, target := <<"openai.resources.extra.Extra">>,
+            file := <<"src/openai/_client.py">>, line := 5}}, openai_inventory:catalog(Root))
+    end).
+
+async_root_resource_attribute_test() ->
+    fixture(fun(Root) ->
+        resource_attribute_fixture(Root, <<>>, <<"    extra: Extra\n">>),
+        ?assertThrow({unsupported_resource_attribute, #{client := <<"openai._client.AsyncOpenAI">>,
+            attribute := <<"extra">>, target := <<"openai.resources.extra.Extra">>,
+            file := <<"src/openai/_client.py">>, line := 8}}, openai_inventory:catalog(Root))
+    end).
+
+root_scalar_attribute_test() ->
+    fixture(fun(Root) ->
+        Scalar = <<"    api_key: str\n    def __init__(self):\n        self.api_key = str()\n">>,
+        resource_attribute_fixture(Root, Scalar, Scalar),
+        {ok, C} = openai_inventory:catalog(Root),
+        assert_resource_paths([<<"things.create">>, <<"things.parse">>],
+            [maps:get(path, R) || R <- maps:get(resources, C)])
+    end).
+
+source_only_replacement_test() ->
+    fixture(fun(Root) ->
+        Expected = [<<"things.create">>, <<"things.parse">>],
+        {ok, Before} = openai_inventory:catalog(Root),
+        assert_resource_paths(Expected, [maps:get(path, R) || R <- maps:get(resources, Before)]),
+        File = filename:join(Root, "src/openai/resources/things.py"),
+        {ok, Original} = file:read_file(File),
+        Changed = binary:replace(Original, <<"    parse = parse_helper">>, <<"    replaced = parse_helper">>),
+        ?assertNotEqual(Original, Changed),
+        write(Root, "src/openai/resources/things.py", Changed),
+        {ok, After} = openai_inventory:catalog(Root),
+        lists:foreach(fun(Key) ->
+            ?assertEqual(length(maps:get(Key, Before)), length(maps:get(Key, After)))
+        end, [resources, api_md_paths, additional_source_paths]),
+        ?assertEqual([], maps:get(missing_from_source, After)),
+        ?assertEqual([<<"things.replaced">>], maps:get(additional_source_paths, After)),
+        Actual = [maps:get(path, R) || R <- maps:get(resources, After)],
+        ?assertError({assertEqual, _}, assert_resource_paths(Expected, Actual))
+    end).
+
 inline_suite_test() ->
     [C] = openai_python_surface:parse(<<"class Empty: ...\n">>),
     ?assertEqual([<<":">>], maps:get(signature, C)),
@@ -148,13 +205,30 @@ reference(Root) ->
     ?assertEqual(59, length(maps:get(additional_source_paths, C))),
     ?assertEqual([], maps:get(missing_from_source, C)),
     Paths = [maps:get(path, R) || R <- maps:get(resources, C)],
-    ?assert(lists:member(<<"responses.create">>, Paths)),
-    ?assert(lists:member(<<"responses.connect">>, Paths)),
-    ?assert(lists:member(<<"realtime.connect">>, Paths)),
-    ?assert(lists:member(<<"live.create">>, Paths)),
-    ?assert(lists:member(<<"beta.threads.runs.create_and_poll">>, Paths)),
-    io:format("Pinned reference acceptance: 436 paths / 377 api.md / 59 source-only PASS~n"),
+    ExpectedFile = filename:join([filename:dirname(?FILE), "data", "openai_v3_52_0_resource_paths.term"]),
+    {ok, [Expected]} = file:consult(ExpectedFile),
+    ?assertEqual(436, length(Expected)),
+    ?assertEqual(Expected, lists:usort(Expected)),
+    assert_resource_paths(Expected, Paths),
+    assert_resource_paths(Expected, [maps:get(path, R) || R <- maps:get(async_resources, C)]),
+    io:format("Pinned reference acceptance: exact 436 sync/async paths / 377 api.md / 59 source-only PASS~n"),
     ok.
+
+assert_resource_paths(Expected, Actual) ->
+    ?assertEqual(#{missing => [], unexpected => []}, #{
+        missing => lists:sort(Expected) -- lists:sort(Actual),
+        unexpected => lists:sort(Actual) -- lists:sort(Expected)
+    }).
+
+resource_attribute_fixture(Root, SyncAttributes, AsyncAttributes) ->
+    write(Root, "src/openai/resources/extra.py", <<"class Extra:\n    def added(self):\n        pass\n">>),
+    write(Root, "src/openai/_client.py", <<
+        "from .resources import Things, AsyncThings\nfrom .resources.extra import Extra\n"
+        "class OpenAI:\n", SyncAttributes/binary,
+        "    @cached_property\n    def things(self) -> Things:\n        return Things()\n"
+        "class AsyncOpenAI:\n", AsyncAttributes/binary,
+        "    @cached_property\n    def things(self) -> AsyncThings:\n        return AsyncThings()\n"
+    >>).
 
 fixture(Fun) ->
     Root = filename:join(["_checkout", "compatibility", "inventory-tests", integer_to_list(erlang:unique_integer([positive]))]),
