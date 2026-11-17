@@ -14,8 +14,9 @@ main(Args) ->
             {ok, Mod, Beam, []} -> {module, Mod} = code:load_binary(Mod, File, Beam);
             Error -> io:format(standard_error, "Compilation failed: ~p~n", [Error]), halt(1)
         end
-    end, ["lib/openai_python_surface.erl", "lib/openai_inventory.erl", "test/openai_inventory_tests.erl"]),
-    ok = eunit:test(openai_inventory_tests, [verbose]),
+    end, ["lib/openai_python_surface.erl", "lib/openai_inventory.erl", "lib/openai_reference.erl",
+        "test/openai_inventory_tests.erl", "test/openai_reference_tests.erl"]),
+    ok = eunit:test([openai_inventory_tests, openai_reference_tests], [verbose]),
     case Args of
         [] -> ok;
         ["--reference", Root] -> ok = openai_inventory_tests:reference(Root);

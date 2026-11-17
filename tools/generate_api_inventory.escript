@@ -14,8 +14,12 @@ main(Args) ->
             {ok, Mod, Beam, []} -> {module, Mod} = code:load_binary(Mod, File, Beam);
             Error -> io:format(standard_error, "Tool compilation failed: ~p~n", [Error]), halt(1)
         end
-    end, ["openai_python_surface", "openai_inventory"]),
-    case openai_inventory:main(Args) of
+    end, ["openai_python_surface", "openai_inventory", "openai_reference"]),
+    Result = case Args of
+        ["--reference" | _] -> openai_inventory:main(Args);
+        _ -> openai_reference:main(Args)
+    end,
+    case Result of
         ok -> ok;
         {error, Reason} -> io:format(standard_error, "Inventory failed: ~p~n", [Reason]), halt(1)
     end.

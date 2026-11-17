@@ -28,11 +28,72 @@ are ordered deterministically and contain no wall-clock timestamp or absolute
 source-root path. Each source file and `api.md` have SHA-256 content hashes.
 The tool analyzes the supplied bytes; it does **not** authenticate an archive or
 prove its Git commit. Verify the source origin before interpreting its report.
-The pinned SHA manifest, cross-version diff and manual mappings are FND-0006.
 This command never reads or overwrites mappings, statuses or existing output.
+All commands write only to an explicitly selected **new** directory under the
+project's ignored `_checkout/`. Existing output, `..` traversal and symlink
+components are rejected, including symlinks that point outside `_checkout/`.
 
 Missing documented methods or different sync/async paths fail the command.
 Source-only methods are reported explicitly rather than removed to match `api.md`.
+
+## Reference manifest, diff and mappings
+
+Generate an inventory and `reference.json` together from local source:
+
+```sh
+escript tools/generate_api_inventory.escript --manifest \
+  --reference _checkout/compatibility/openai-python-311924f055110122991cc23b988a1836793551a1 \
+  --version v3.52.0 --commit 311924f055110122991cc23b988a1836793551a1 \
+  --source-url https://github.com/openai/openai-python/archive/311924f055110122991cc23b988a1836793551a1.tar.gz \
+  --output _checkout/reference-v3.52.0
+```
+
+The manifest records `format_version: 1`, `reference_version`, `commit_sha`,
+`source_url`, `commit_verification: "unverified"`, per-file SHA-256 hashes,
+`source_sha256` (hash of the canonical file/hash list), and `inventory_sha256`
+(hash of the emitted inventory bytes). File hashes cover `src/openai/**/*.py`
+and `api.md`; they exclude other repository files. Version, SHA and URL are
+supplied claims. Reading and hashing source does not authenticate Git identity.
+There are no timestamps or absolute source paths in generated records.
+
+Compare two saved inventories, or audit a separate manual mappings file:
+
+```sh
+escript tools/generate_api_inventory.escript \
+  --diff _checkout/reference-old/inventory.json _checkout/reference-new/inventory.json \
+  --output _checkout/reference-diff
+escript tools/generate_api_inventory.escript \
+  --init-mappings --output _checkout/manual
+escript tools/generate_api_inventory.escript \
+  --check-mappings _checkout/reference-new/inventory.json _checkout/manual/mappings.json \
+  --output _checkout/mappings-audit
+```
+
+`diff.json` has `format_version: 1` and separate `resources`, `async_resources`,
+`modules` and `classes` sections: sorted `added`/`removed` identifiers and
+`changed` records with `id`, `before`, `after`. Contracts include parameters,
+required presence, defaults, annotations and overloads. Module/class sections
+compare only existing imports, exports and declarations, including extracted
+client fields, wrapper assignments and helpers. Source locations and hashes
+are excluded from contract comparison. Entity ordering is normalized; parameter,
+default-token, overload, decorator and base order is preserved. Rename is
+removed/added. Diagnostics additions/removals and limitations are explicit;
+unresolved constructs and behavioral changes are not resolved by this diff.
+
+`--init-mappings` creates an empty `{"format_version":1,"entries":[]}`.
+Edit that local file manually; for example, an unassigned mapping is:
+
+```json
+{"python":"responses.create","erlang":null,"phase":null,"status":null,"tests":null,"differences":null}
+```
+
+An assigned `erlang` value has `module`, `function` and `arity` (integer or
+`null`). `phase`/`status` are strings or `null`; `tests`/`differences` are lists
+of strings or `null`. Unassigned values do not establish implementation or test
+coverage. Extra manual fields are allowed. Generation and audit never update
+mappings. `mappings-report.json` lists sorted `missing_mappings` and
+`stale_mappings`; missing/stale entries are findings, not command failures.
+Invalid JSON, format versions, duplicate identities and malformed entries fail.
 
 ## Structural analysis contract
 

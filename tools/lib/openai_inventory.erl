@@ -6,26 +6,20 @@
 
 -module(openai_inventory).
 -moduledoc "Offline source-derived Python SDK inventory. Never imports or executes Python.".
--export([main/1, catalog/1, api_paths/1]).
+-export([main/1, catalog/1, api_paths/1, encode/1, write_outputs/2]).
 
 -doc "CLI: --reference SOURCE_ROOT --output NEW_DIRECTORY. Existing output is refused.".
 -spec main([string()]) -> ok | {error, term()}.
 main(["--reference", Root, "--output", Out]) ->
     try
-        case file:read_file_info(Out) of
-            {error, enoent} -> ok;
-            _ -> throw({output_exists, Out})
-        end,
         {ok, Catalog} = catalog(Root),
-        ok = filelib:ensure_dir(filename:join(Out, "inventory.json")),
-        ok = file:write_file(filename:join(Out, "inventory.json"), encode(Catalog)),
         Rows = maps:get(resources, Catalog),
         Md = ["# Source-derived resource inventory\n\n",
             "Generated offline; this is not implemented Erlang API coverage.\n\n",
             "| Path | Python definition | In api.md |\n|---|---|---|\n",
             [["| `", maps:get(path, R), "` | `", maps:get(symbol, R), "` | ",
                 atom_to_binary(maps:get(documented, R)), " |\n"] || R <- Rows]],
-        ok = file:write_file(filename:join(Out, "inventory.md"), Md),
+        ok = write_outputs(Out, [{"inventory.json", encode(Catalog)}, {"inventory.md", Md}]),
         io:format("Generated ~p resource paths, ~p classes; api.md missing: ~p~n",
             [length(Rows), length(maps:get(classes, Catalog)), maps:get(missing_from_source, Catalog)]),
         io:format("Diagnostics: ~p (see inventory.json); source-only paths: ~p~n",
@@ -83,7 +77,7 @@ catalog(Root) ->
         api_md_sha256 => hex(crypto:hash(sha256, Api)),
         limitations => [<<"Declaration analysis, not Python execution or behavioral parity">>,
             <<"Function bodies are opaque except structural declarations and wrapper assignments">>,
-            <<"Reference release/SHA provenance and cross-reference diff belong to FND-0006">>]}}.
+            <<"Source hashes do not independently authenticate a reference commit">>]}}.
 
 read_module(File, Root) ->
     Rel = string:prefix(File, filename:join(Root, "src") ++ "/"),
@@ -405,11 +399,51 @@ dot(A, B) -> <<A/binary, ".", B/binary>>.
 hex(Bytes) -> binary:encode_hex(Bytes, lowercase).
 
 %% Sort serialized keys explicitly; VM map iteration order is not a file format.
+-doc "Canonical JSON object keys; list order is preserved.".
+-spec encode(term()) -> iodata().
 encode(Map) when is_map(Map) ->
     Pairs = lists:sort([{key(K), V} || {K, V} <- maps:to_list(Map)]),
     [${, lists:join($,, [[json:encode(K), $:, encode(V)] || {K,V} <- Pairs]), $}];
 encode(List) when is_list(List) -> [$[, lists:join($,, [encode(V) || V <- List]), $]];
 encode(Value) -> json:encode(Value).
+
+-doc "Write only a new directory under local _checkout; reject traversal and symlink components.".
+-spec write_outputs(file:filename(), [{string(), iodata()}]) -> ok.
+write_outputs(Out, Files) ->
+    Base = filename:absname("_checkout"),
+    Absolute = filename:absname(Out),
+    Parts = filename:split(Out),
+    %% Compare components, not string prefixes such as _checkout-other.
+    case not lists:member("..", Parts) andalso Absolute =/= Base andalso
+        lists:prefix(filename:split(Base), filename:split(Absolute)) of
+        true -> ok;
+        false -> throw({output_outside_checkout, Out})
+    end,
+    check_output_components(filename:split(Absolute), ""),
+    case file:read_link_info(Absolute) of
+        {error, enoent} -> ok;
+        {ok, _} -> throw({output_exists, Out});
+        {error, Reason} -> throw({output_error, Out, Reason})
+    end,
+    Bytes = [{Name, iolist_to_binary(Data)} || {Name, Data} <- Files],
+    true = lists:all(fun({Name, _}) -> filename:basename(Name) =:= Name end, Bytes),
+    ok = filelib:ensure_dir(Absolute),
+    ok = file:make_dir(Absolute),
+    lists:foreach(fun({Name, Data}) ->
+        ok = file:write_file(filename:join(Absolute, Name), Data, [exclusive])
+    end, Bytes),
+    ok.
+
+check_output_components([], _) -> ok;
+check_output_components([Part | Rest], Parent) ->
+    Path = case Parent of "" -> Part; _ -> filename:join(Parent, Part) end,
+    case file:read_link(Path) of
+        {ok, _} -> throw({output_symlink, Path});
+        {error, einval} -> ok;
+        {error, enoent} -> ok;
+        {error, Reason} -> throw({output_error, Path, Reason})
+    end,
+    check_output_components(Rest, Path).
 
 key(K) when is_atom(K) -> atom_to_binary(K);
 key(K) when is_binary(K) -> K.
