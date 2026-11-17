@@ -7,6 +7,9 @@ with an empty root supervisor and a public module without exported functions.
 API requests, client contexts, streaming and realtime connections are not yet
 implemented.
 
+The agreed [public contracts](docs/CONTRACTS.md) describe the planned interfaces,
+ownership and lifecycle; they do not imply implemented APIs.
+
 ## Requirements
 
 Erlang/OTP 27 or later and rebar3. The minimum is enforced by rebar3 and provides
