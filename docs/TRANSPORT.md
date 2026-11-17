@@ -26,7 +26,41 @@ the SDK.
 TLS applications; `openai` does not yet call `ssl`, `public_key` or `crypto`
 directly. Those applications are therefore started transitively rather than
 duplicated in the SDK's application list. Application startup opens no network
-connections. Cowboy and HTTP/3/QUIC dependencies are not included.
+connections. Cowboy and Ranch are not runtime dependencies of `openai`.
+HTTP/3/QUIC dependencies are not included.
+
+## Test server dependencies
+
+FND-0004 adds Cowboy **2.21.0** and Ranch **2.4.0** only in the `test` profile.
+The same [upstream release](https://ninenines.eu/articles/cowboy-2.21.0/)
+requires OTP 27 or later and contains security and bug fixes. Cowboy's
+[Hex dependency constraints](https://github.com/ninenines/cowboy/blob/2.21.0/Makefile)
+accept Cowlib >= 2.22.0 and < 3.0.0 and Ranch >= 1.8.0 and < 3.0.0.
+Both Gun and Cowboy use the existing Cowlib **2.22.0** runtime lock.
+
+Rebar3 does not record non-default profile dependencies in the root
+`rebar.lock`. Cowboy and its test-only Ranch dependency are therefore pinned
+explicitly in `rebar.config`; the runtime lockfile is unchanged. These version
+pins do not provide the checksum locking used for the runtime dependencies.
+Cowboy and Ranch are ISC-licensed; their notices remain in the downloaded
+packages.
+
+Build test dependencies with `rebar3 as test compile`; analyze the SDK in that
+profile with `rebar3 as test check`. Future fixtures must explicitly call
+`application:ensure_all_started(cowboy)` and start TLS listeners with a trusted
+test CA. Adding the dependency neither starts listeners nor implements
+HTTPS/SSE/WSS fixtures. `openai.app.src` continues to require only
+`kernel`, `stdlib` and `gun`.
+
+On 2026-11-17, the test-profile build and both `rebar3 check` and
+`rebar3 as test check` passed on OTP 28.5. Dialyzer analyzes the SDK modules
+with the respective dependency applications in its PLT. Local smoke checks
+verified that Cowboy/Ranch are absent from the default profile code path,
+are not started by `openai` even in the test profile, and start successfully
+when requested explicitly. The test-profile check verified all four dependency
+versions, no Ranch listeners and that stopping Cowboy/Ranch leaves Gun running.
+OTP 27/29 remain unverified. No network fixtures or baseline test suites are
+added by FND-0004.
 
 ## Validation boundary
 
