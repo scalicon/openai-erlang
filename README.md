@@ -78,6 +78,10 @@ a dependency of the tracked project or its ordinary build and tests.
 Implement one API operation or foundation task at a time, including its tests and
 documentation. Review the complete diff before creating a commit.
 
+Offline [inventory tooling](tools/README.md) reads pinned Python SDK source
+without executing Python and compares the resource graph with `api.md`.
+Its declaration catalog and diagnostics do not imply implemented SDK coverage.
+
 ## License
 
 Apache-2.0. See [LICENSE.md](LICENSE.md).
