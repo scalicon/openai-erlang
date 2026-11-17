@@ -1,1 +1,4 @@
-_
+rebar3
+_build
+_checkout
+.DS_Store
