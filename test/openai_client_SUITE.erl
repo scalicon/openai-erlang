@@ -9,26 +9,61 @@
 -include_lib("stdlib/include/assert.hrl").
 
 -export([all/0, suite/0, init_per_testcase/2, end_per_testcase/2]).
--export([independent_contexts/1, no_connections/1, immutable_overrides/1,
-    cross_process_use/1, creator_death/1, concurrent_close/1, coordinator_crash/1,
-    coordinator_crash_isolation/1, root_supervisor_crash/1,
-    application_shutdown/1, startup_shutdown_race/1, application_required/1,
-    startup_waits_for_supervisor/1, unconfirmed_close/1, confirmed_close_timeout/1,
-    close_caller_death/1, unexpected_call_exit/1, unexpected_close_exit/1,
-    repeated_credentials/1, distinct_credentials/1,
-    validation/1, environment/1, private_diagnostics/1]).
+-export([
+    independent_contexts/1,
+    no_connections/1,
+    immutable_overrides/1,
+    cross_process_use/1,
+    creator_death/1,
+    concurrent_close/1,
+    coordinator_crash/1,
+    coordinator_crash_isolation/1,
+    root_supervisor_crash/1,
+    application_shutdown/1,
+    startup_shutdown_race/1,
+    application_required/1,
+    startup_waits_for_supervisor/1,
+    unconfirmed_close/1,
+    confirmed_close_timeout/1,
+    close_caller_death/1,
+    unexpected_call_exit/1,
+    unexpected_close_exit/1,
+    repeated_credentials/1,
+    distinct_credentials/1,
+    validation/1,
+    environment/1,
+    private_diagnostics/1
+]).
 
 suite() -> [{timetrap, {seconds, 30}}].
 
 %% Sequential cases, including the single environment case; no parallel groups.
 all() ->
-    [independent_contexts, no_connections, immutable_overrides, cross_process_use,
-        creator_death, concurrent_close, coordinator_crash, coordinator_crash_isolation,
-        root_supervisor_crash, application_shutdown,
-        startup_shutdown_race, application_required, startup_waits_for_supervisor,
-        unconfirmed_close, confirmed_close_timeout, close_caller_death,
-        unexpected_call_exit, unexpected_close_exit, repeated_credentials, distinct_credentials,
-        validation, environment, private_diagnostics].
+    [
+        independent_contexts,
+        no_connections,
+        immutable_overrides,
+        cross_process_use,
+        creator_death,
+        concurrent_close,
+        coordinator_crash,
+        coordinator_crash_isolation,
+        root_supervisor_crash,
+        application_shutdown,
+        startup_shutdown_race,
+        application_required,
+        startup_waits_for_supervisor,
+        unconfirmed_close,
+        confirmed_close_timeout,
+        close_caller_death,
+        unexpected_call_exit,
+        unexpected_close_exit,
+        repeated_credentials,
+        distinct_credentials,
+        validation,
+        environment,
+        private_diagnostics
+    ].
 
 init_per_testcase(_, Config) ->
     {ok, _} = application:ensure_all_started(openai),
@@ -60,15 +95,21 @@ no_connections(_) ->
         {Client, _} = new((options())#{base_url => <<"https://127.0.0.1:1/v1">>}),
         ?assertEqual(Conns, supervisor:which_children(gun_conns_sup)),
         ?assertEqual(Pools, supervisor:which_children(gun_pools_sup)),
-        lists:foreach(fun(P) ->
-            Ref = erlang:trace_delivered(P),
-            receive {trace_delivered, P, Ref} -> ok
-            after 5000 -> error(trace_barrier_timeout) end,
-            receive
-                {trace, P, _, _} -> error(unexpected_gun_lifecycle_activity);
-                {trace, P, _, _, _} -> error(unexpected_gun_lifecycle_activity)
-            after 0 -> ok end
-        end, Supervisors),
+        lists:foreach(
+            fun(P) ->
+                Ref = erlang:trace_delivered(P),
+                receive
+                    {trace_delivered, P, Ref} -> ok
+                after 5000 -> error(trace_barrier_timeout)
+                end,
+                receive
+                    {trace, P, _, _} -> error(unexpected_gun_lifecycle_activity);
+                    {trace, P, _, _, _} -> error(unexpected_gun_lifecycle_activity)
+                after 0 -> ok
+                end
+            end,
+            Supervisors
+        ),
         ok = openai:close(Client)
     after
         lists:foreach(fun(P) -> erlang:trace(P, false, [procs]) end, Supervisors)
@@ -76,18 +117,32 @@ no_connections(_) ->
 
 immutable_overrides(_) ->
     {Client, Pid} = new(options()),
-    {ok, Derived} = openai:with_options(Client, #{api_key => <<"derived-fixture-key">>,
-        base_url => <<"https://example.test/custom">>}),
-    {ok, Chained} = openai:with_options(Derived, #{api_key => undefined,
-        base_url => <<"https://example.test/second">>}),
-    ?assertEqual({ok, (options())#{base_url => <<"https://api.openai.com/v1">>}},
-        openai_client:config(Client)),
-    ?assertEqual({ok, #{api_key => <<"derived-fixture-key">>,
-        base_url => <<"https://example.test/custom">>}},
-        openai_client:config(Derived)),
-    ?assertEqual({ok, #{api_key => <<"derived-fixture-key">>,
-        base_url => <<"https://example.test/second">>}},
-        openai_client:config(Chained)),
+    {ok, Derived} = openai:with_options(Client, #{
+        api_key => <<"derived-fixture-key">>,
+        base_url => <<"https://example.test/custom">>
+    }),
+    {ok, Chained} = openai:with_options(Derived, #{
+        api_key => undefined,
+        base_url => <<"https://example.test/second">>
+    }),
+    ?assertEqual(
+        {ok, (options())#{base_url => <<"https://api.openai.com/v1">>}},
+        openai_client:config(Client)
+    ),
+    ?assertEqual(
+        {ok, #{
+            api_key => <<"derived-fixture-key">>,
+            base_url => <<"https://example.test/custom">>
+        }},
+        openai_client:config(Derived)
+    ),
+    ?assertEqual(
+        {ok, #{
+            api_key => <<"derived-fixture-key">>,
+            base_url => <<"https://example.test/second">>
+        }},
+        openai_client:config(Chained)
+    ),
     ?assertEqual([Pid], children()),
     ok = openai:close(Chained),
     ?assertMatch({error, #{kind := closed}}, openai:with_options(Client, #{})),
@@ -96,26 +151,38 @@ immutable_overrides(_) ->
 
 cross_process_use(_) ->
     {Client, Pid} = new(options()),
-    Parent = self(), Ref = make_ref(),
-    Workers = [spawn_monitor(fun() ->
-        receive go -> ok end,
-        {ok, Derived} = openai:with_options(Client, #{base_url => <<"https://other.test/v1">>}),
-        Parent ! {Ref, openai_client:config(Derived)}
-    end) || _ <- lists:seq(1, 8)],
+    Parent = self(),
+    Ref = make_ref(),
+    Workers = [
+        spawn_monitor(fun() ->
+            receive
+                go -> ok
+            end,
+            {ok, Derived} = openai:with_options(Client, #{base_url => <<"https://other.test/v1">>}),
+            Parent ! {Ref, openai_client:config(Derived)}
+        end)
+     || _ <- lists:seq(1, 8)
+    ],
     lists:foreach(fun({P, _}) -> P ! go end, Workers),
-    lists:foreach(fun(_) ->
-        ?assertEqual({ok, (options())#{base_url => <<"https://other.test/v1">>}}, result(Ref))
-    end, Workers),
+    lists:foreach(
+        fun(_) ->
+            ?assertEqual({ok, (options())#{base_url => <<"https://other.test/v1">>}}, result(Ref))
+        end,
+        Workers
+    ),
     lists:foreach(fun({P, M}) -> down(M, P) end, Workers),
     ?assertEqual([Pid], children()),
     ok = openai:close(Client).
 
 creator_death(_) ->
-    Parent = self(), Ref = make_ref(),
+    Parent = self(),
+    Ref = make_ref(),
     {Creator, M} = spawn_monitor(fun() ->
         {ok, Client} = openai:new(options()),
         Parent ! {Ref, Client},
-        receive leave -> ok end
+        receive
+            leave -> ok
+        end
     end),
     Client = result(Ref),
     [Coordinator] = children(),
@@ -128,11 +195,18 @@ creator_death(_) ->
 concurrent_close(_) ->
     {Client, Pid} = new(options()),
     {ok, Derived} = openai:with_options(Client, #{}),
-    Parent = self(), Ref = make_ref(), M = monitor(process, Pid),
-    Workers = [spawn_monitor(fun() ->
-        receive go -> ok end,
-        Parent ! {Ref, openai:close(Handle)}
-    end) || Handle <- [Client, Derived, Client, Derived]],
+    Parent = self(),
+    Ref = make_ref(),
+    M = monitor(process, Pid),
+    Workers = [
+        spawn_monitor(fun() ->
+            receive
+                go -> ok
+            end,
+            Parent ! {Ref, openai:close(Handle)}
+        end)
+     || Handle <- [Client, Derived, Client, Derived]
+    ],
     lists:foreach(fun({P, _}) -> P ! go end, Workers),
     lists:foreach(fun(_) -> ?assertEqual(ok, result(Ref)) end, Workers),
     lists:foreach(fun({P, Mon}) -> down(Mon, P) end, Workers),
@@ -158,13 +232,18 @@ coordinator_crash(_) ->
 coordinator_crash_isolation(_) ->
     {A, PidA} = new(options()),
     {B, PidB} = new(options()),
-    Parent = self(), Ref = make_ref(),
+    Parent = self(),
+    Ref = make_ref(),
     {User, UserM} = spawn_monitor(fun() ->
         ?assertMatch({ok, _}, openai_client:config(A)),
         Parent ! {Ref, ready},
-        receive inspect -> ok end,
+        receive
+            inspect -> ok
+        end,
         Parent ! {Ref, {openai_client:config(A), openai_client:config(B)}},
-        receive finish -> ok end
+        receive
+            finish -> ok
+        end
     end),
     try
         ?assertEqual(ready, result(Ref)),
@@ -175,8 +254,10 @@ coordinator_crash_isolation(_) ->
         ?assertMatch({{error, #{kind := closed}}, {ok, _}}, result(Ref)),
         await_children([PidB]),
         User ! finish,
-        receive {'DOWN', UserM, process, User, Reason} -> ?assertEqual(normal, Reason)
-        after 5000 -> error(client_user_did_not_finish) end,
+        receive
+            {'DOWN', UserM, process, User, Reason} -> ?assertEqual(normal, Reason)
+        after 5000 -> error(client_user_did_not_finish)
+        end,
         ok = openai:close(B)
     after
         exit(User, kill),
@@ -199,10 +280,13 @@ root_supervisor_crash(_) ->
     end,
     ?assertNotEqual(Supervisor, whereis(openai_sup)),
     ?assertEqual([], children()),
-    lists:foreach(fun(Client) ->
-        ?assertMatch({error, #{kind := closed}}, openai_client:config(Client)),
-        ?assertMatch({error, #{kind := closed}}, openai:with_options(Client, #{}))
-    end, [A, B]),
+    lists:foreach(
+        fun(Client) ->
+            ?assertMatch({error, #{kind := closed}}, openai_client:config(Client)),
+            ?assertMatch({error, #{kind := closed}}, openai:with_options(Client, #{}))
+        end,
+        [A, B]
+    ),
     {Fresh, FreshPid} = new(options()),
     lists:foreach(fun(Client) -> ok = openai:close(Client) end, [A, B]),
     ?assertMatch({ok, _}, openai_client:config(Fresh)),
@@ -235,7 +319,9 @@ startup_shutdown_race(_) ->
     try
         await_call(Creator, Supervisor),
         ok = application:stop(openai)
-    after resume(Supervisor) end,
+    after
+        resume(Supervisor)
+    end,
     ?assertMatch({error, #{kind := application_not_started}}, result(NewRef)),
     down(CreatorM, Creator),
     {ok, _} = application:ensure_all_started(openai),
@@ -249,9 +335,13 @@ startup_waits_for_supervisor(_) ->
         await_call(Creator, Supervisor),
         %% This is intentionally longer than the init timeout: queue waiting
         %% is not an initialization phase and has no overall new deadline.
-        receive {Ref, _} -> error(unexpected_startup_reply)
-        after 1100 -> ok end
-    after ok = sys:resume(Supervisor) end,
+        receive
+            {Ref, _} -> error(unexpected_startup_reply)
+        after 1100 -> ok
+        end
+    after
+        ok = sys:resume(Supervisor)
+    end,
     {ok, Client} = result(Ref),
     down(CreatorM, Creator),
     ?assertMatch({ok, _}, openai_client:config(Client)),
@@ -261,15 +351,26 @@ unconfirmed_close(_) ->
     {Client, Pid} = new(options()),
     M = monitor(process, Pid),
     ok = sys:suspend(Pid),
-    Parent = self(), Ref = make_ref(),
+    Parent = self(),
+    Ref = make_ref(),
     Caller = spawn(fun() ->
         Parent ! {Ref, openai:close(Client)},
-        receive inspect -> Parent ! {Ref, element(2, process_info(self(), messages))} end
+        receive
+            inspect -> Parent ! {Ref, element(2, process_info(self(), messages))}
+        end
     end),
     try
-        ?assertMatch({error, #{kind := timeout, phase := acceptance,
-            close_state := unconfirmed}}, result(Ref))
-    after ok = sys:resume(Pid) end,
+        ?assertMatch(
+            {error, #{
+                kind := timeout,
+                phase := acceptance,
+                close_state := unconfirmed
+            }},
+            result(Ref)
+        )
+    after
+        ok = sys:resume(Pid)
+    end,
     down(M, Pid),
     Caller ! inspect,
     ?assertEqual([], result(Ref)),
@@ -277,15 +378,26 @@ unconfirmed_close(_) ->
 
 confirmed_close_timeout(_) ->
     {Client, Pid} = new(options()),
-    M = monitor(process, Pid), Gate = block_close(Pid),
-    Parent = self(), Ref = make_ref(), DeriveRef = make_ref(),
+    M = monitor(process, Pid),
+    Gate = block_close(Pid),
+    Parent = self(),
+    Ref = make_ref(),
+    DeriveRef = make_ref(),
     spawn(fun() -> Parent ! {Ref, openai:close(Client)} end),
     await_gate(Gate, Pid),
     try
-        ?assertMatch({error, #{kind := timeout, phase := termination,
-            close_state := closing}}, result(Ref)),
+        ?assertMatch(
+            {error, #{
+                kind := timeout,
+                phase := termination,
+                close_state := closing
+            }},
+            result(Ref)
+        ),
         spawn(fun() -> Parent ! {DeriveRef, openai:with_options(Client, #{})} end)
-    after Pid ! {release, Gate} end,
+    after
+        Pid ! {release, Gate}
+    end,
     down(M, Pid),
     ?assertMatch({error, #{kind := closed}}, result(DeriveRef)),
     ?assertMatch({error, #{kind := closed}}, openai:with_options(Client, #{})),
@@ -293,13 +405,16 @@ confirmed_close_timeout(_) ->
 
 close_caller_death(_) ->
     {Client, Pid} = new(options()),
-    M = monitor(process, Pid), Gate = block_close(Pid),
+    M = monitor(process, Pid),
+    Gate = block_close(Pid),
     {Caller, CallerM} = spawn_monitor(fun() -> openai:close(Client) end),
     await_gate(Gate, Pid),
     try
         exit(Caller, kill),
         down(CallerM, Caller)
-    after Pid ! {release, Gate} end,
+    after
+        Pid ! {release, Gate}
+    end,
     down(M, Pid),
     await_children([]),
     ok = openai:close(Client).
@@ -311,7 +426,9 @@ unexpected_call_exit(_) ->
     try
         await_call(Caller, Pid),
         ok = sys:terminate(Pid, {badmatch, <<"private-diagnostic-detail">>})
-    after _ = catch sys:resume(Pid) end,
+    after
+        _ = catch sys:resume(Pid)
+    end,
     Error = result(Ref),
     ?assertMatch({error, #{kind := internal_error, cause := #{tag := badmatch}}}, Error),
     ?assertEqual(nomatch, binary:match(formatted(Error), <<"private-diagnostic-detail">>)),
@@ -320,7 +437,9 @@ unexpected_call_exit(_) ->
 
 unexpected_close_exit(_) ->
     {Client, Pid} = new(options()),
-    Gate = block_close(Pid), Parent = self(), Ref = make_ref(),
+    Gate = block_close(Pid),
+    Parent = self(),
+    Ref = make_ref(),
     spawn(fun() -> Parent ! {Ref, openai:close(Client)} end),
     await_gate(Gate, Pid),
     exit(Pid, kill),
@@ -332,15 +451,19 @@ distinct_credentials(_) -> credential_retention(distinct).
 
 credential_retention(Mode) ->
     {Client, Pid} = new(options()),
-    Parent = self(), Ref = make_ref(),
+    Parent = self(),
+    Ref = make_ref(),
     {Producer, ProducerM} = spawn_monitor(fun() ->
         Shared = large_key(0),
         {ok, Saved} = openai:with_options(Client, #{api_key => Shared}),
-        lists:foreach(fun(Index) ->
-            Key = override_key(Mode, Index, Shared),
-            {ok, Derived} = openai:with_options(Client, #{api_key => Key}),
-            ?assertMatch({ok, #{api_key := Key}}, openai_client:config(Derived))
-        end, lists:seq(1, 10000)),
+        lists:foreach(
+            fun(Index) ->
+                Key = override_key(Mode, Index, Shared),
+                {ok, Derived} = openai:with_options(Client, #{api_key => Key}),
+                ?assertMatch({ok, #{api_key := Key}}, openai_client:config(Derived))
+            end,
+            lists:seq(1, 10000)
+        ),
         Parent ! {Ref, Saved}
     end),
     Saved = result(Ref),
@@ -362,34 +485,66 @@ override_key(distinct, Index, _) -> large_key(Index).
 
 validation(_) ->
     Invalid = [null, omit, <<>>, <<255>>, <<"bad\nkey">>, "not-a-binary"],
-    lists:foreach(fun(Key) ->
-        ?assertMatch({error, #{kind := invalid_argument}},
-            boundary_call(openai, new, [#{api_key => Key}]))
-    end, Invalid),
-    URLs = [<<"http://example.test/v1">>, <<"wss://example.test/v1">>, <<"/v1">>,
-        <<"https://user:password@example.test/v1">>, <<"https://example.test/v1?x=1">>,
-        <<"https://example.test/v1#fragment">>, <<"https://example.test:0/v1">>, <<"https:///">>],
-    lists:foreach(fun(URL) ->
-        ?assertMatch({error, #{kind := invalid_argument}},
-            openai:new((options())#{base_url => URL}))
-    end, URLs),
+    lists:foreach(
+        fun(Key) ->
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                boundary_call(openai, new, [#{api_key => Key}])
+            )
+        end,
+        Invalid
+    ),
+    URLs = [
+        <<"http://example.test/v1">>,
+        <<"wss://example.test/v1">>,
+        <<"/v1">>,
+        <<"https://user:password@example.test/v1">>,
+        <<"https://example.test/v1?x=1">>,
+        <<"https://example.test/v1#fragment">>,
+        <<"https://example.test:0/v1">>,
+        <<"https:///">>
+    ],
+    lists:foreach(
+        fun(URL) ->
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai:new((options())#{base_url => URL})
+            )
+        end,
+        URLs
+    ),
     ?assertMatch({error, #{kind := invalid_argument}}, boundary_call(openai, new, [[]])),
-    ?assertMatch({error, #{kind := unsupported_option}},
-        boundary_call(openai, new, [(options())#{timeout => 1000}])),
-    ?assertMatch({error, #{kind := unsupported_option}},
-        boundary_call(openai, new, [(options())#{<<"arbitrary_key">> => <<"value">>}])),
-    lists:foreach(fun(Key) ->
-        ?assertMatch({error, #{kind := unsupported_option}},
-            boundary_call(openai, new, [(options())#{Key => undefined}]))
-    end, [<<"api_key">>, <<"base_url">>]),
-    ?assertMatch({error, #{kind := invalid_argument}},
-        boundary_call(openai, close, [not_a_handle])),
+    ?assertMatch(
+        {error, #{kind := unsupported_option}},
+        boundary_call(openai, new, [(options())#{timeout => 1000}])
+    ),
+    ?assertMatch(
+        {error, #{kind := unsupported_option}},
+        boundary_call(openai, new, [(options())#{<<"arbitrary_key">> => <<"value">>}])
+    ),
+    lists:foreach(
+        fun(Key) ->
+            ?assertMatch(
+                {error, #{kind := unsupported_option}},
+                boundary_call(openai, new, [(options())#{Key => undefined}])
+            )
+        end,
+        [<<"api_key">>, <<"base_url">>]
+    ),
+    ?assertMatch(
+        {error, #{kind := invalid_argument}},
+        boundary_call(openai, close, [not_a_handle])
+    ),
     ?assertEqual([], children()),
     {ok, Client} = openai:new(options()),
-    ?assertMatch({error, #{kind := invalid_argument}},
-        boundary_call(openai, with_options, [Client, #{base_url => null}])),
-    ?assertMatch({error, #{kind := unsupported_option}},
-        boundary_call(openai, with_options, [Client, #{max_retries => 0}])),
+    ?assertMatch(
+        {error, #{kind := invalid_argument}},
+        boundary_call(openai, with_options, [Client, #{base_url => null}])
+    ),
+    ?assertMatch(
+        {error, #{kind := unsupported_option}},
+        boundary_call(openai, with_options, [Client, #{max_retries => 0}])
+    ),
     ?assertMatch({ok, _}, openai_client:config(Client)),
     ok = openai:close(Client).
 
@@ -398,17 +553,25 @@ environment(_) ->
     try
         true = os:putenv("OPENAI_API_KEY", "environment-fixture-key"),
         {Client, _} = new(#{}),
-        ?assertMatch({ok, #{api_key := <<"environment-fixture-key">>}},
-            openai_client:config(Client)),
+        ?assertMatch(
+            {ok, #{api_key := <<"environment-fixture-key">>}},
+            openai_client:config(Client)
+        ),
         true = os:putenv("OPENAI_API_KEY", "changed-environment-key"),
         {ok, Derived} = openai:with_options(Client, #{api_key => undefined}),
-        ?assertMatch({ok, #{api_key := <<"environment-fixture-key">>}},
-            openai_client:config(Derived)),
-        ?assertMatch({error, #{kind := invalid_argument}},
-            boundary_call(openai, new, [#{api_key => null}])),
+        ?assertMatch(
+            {ok, #{api_key := <<"environment-fixture-key">>}},
+            openai_client:config(Derived)
+        ),
+        ?assertMatch(
+            {error, #{kind := invalid_argument}},
+            boundary_call(openai, new, [#{api_key => null}])
+        ),
         {Explicit, _} = new(options()),
-        ?assertMatch({ok, #{api_key := <<"fixture-secret-do-not-log">>}},
-            openai_client:config(Explicit)),
+        ?assertMatch(
+            {ok, #{api_key := <<"fixture-secret-do-not-log">>}},
+            openai_client:config(Explicit)
+        ),
         true = os:unsetenv("OPENAI_API_KEY"),
         ?assertMatch({error, #{kind := missing_credentials}}, openai:new(#{})),
         true = os:putenv("OPENAI_API_KEY", ""),
@@ -427,9 +590,16 @@ private_diagnostics(_) ->
     Diagnostic = formatted(sys:get_status(Pid)),
     ?assertEqual(nomatch, binary:match(Diagnostic, key())),
     ?assertEqual(nomatch, binary:match(Diagnostic, <<"derived-secret-do-not-log">>)),
-    Redacted = openai_client:format_status(#{state => #{context => make_ref(),
-        status => running, config => options()}, message => Derived,
-        log => [Derived], reason => {badmatch, key()}}),
+    Redacted = openai_client:format_status(#{
+        state => #{
+            context => make_ref(),
+            status => running,
+            config => options()
+        },
+        message => Derived,
+        log => [Derived],
+        reason => {badmatch, key()}
+    }),
     ?assertEqual(nomatch, binary:match(formatted(Redacted), key())),
     ?assertEqual(nomatch, binary:match(formatted(Redacted), <<"derived-secret-do-not-log">>)),
     Error = openai:with_options(Client, #{api_key => <<"derived-secret-do-not-log\n">>}),
@@ -452,11 +622,15 @@ await_children(Expected) ->
 
 await_children(Expected, Deadline) ->
     case children() of
-        Expected -> ok;
+        Expected ->
+            ok;
         _ ->
             case erlang:monotonic_time(millisecond) < Deadline of
-                true -> erlang:yield(), await_children(Expected, Deadline);
-                false -> error(unexpected_client_children)
+                true ->
+                    erlang:yield(),
+                    await_children(Expected, Deadline);
+                false ->
+                    error(unexpected_client_children)
             end
     end.
 
@@ -467,42 +641,56 @@ new(Options) ->
     {Client, Pid}.
 
 result(Ref) ->
-    receive {Ref, Value} -> Value
-    after 5000 -> error(result_not_received) end.
+    receive
+        {Ref, Value} -> Value
+    after 5000 -> error(result_not_received)
+    end.
 
 down(Monitor, Pid) ->
-    receive {'DOWN', Monitor, process, Pid, _} -> ok
-    after 5000 -> error(process_did_not_terminate) end.
+    receive
+        {'DOWN', Monitor, process, Pid, _} -> ok
+    after 5000 -> error(process_did_not_terminate)
+    end.
 
 %% OTP debug callbacks provide a deterministic barrier, not a production hook.
 block_close(Pid) ->
-    Parent = self(), Gate = make_ref(),
+    Parent = self(),
+    Gate = make_ref(),
     Fun = fun(State, Event, _) ->
-        Matches = case Event of
-            {out, closing, _, _} -> true;
-            _ -> false
-        end,
+        Matches =
+            case Event of
+                {out, closing, _, _} -> true;
+                _ -> false
+            end,
         case Matches of
             true ->
                 Parent ! {Gate, Pid},
-                receive {release, Gate} -> State
-                after 10000 -> exit(test_barrier_timeout) end;
-            false -> State
+                receive
+                    {release, Gate} -> State
+                after 10000 -> exit(test_barrier_timeout)
+                end;
+            false ->
+                State
         end
     end,
     ok = sys:install(Pid, {Fun, ok}),
     Gate.
 
 await_gate(Gate, Pid) ->
-    receive {Gate, Pid} -> ok
-    after 5000 -> error(barrier_not_reached) end.
+    receive
+        {Gate, Pid} -> ok
+    after 5000 -> error(barrier_not_reached)
+    end.
 
 %% Trace only the test caller's standard OTP request envelope, not the private
 %% coordinator protocol. This barrier works even when the target is suspended.
 async_call(Fun) ->
-    Parent = self(), Ref = make_ref(),
+    Parent = self(),
+    Ref = make_ref(),
     {Pid, Monitor} = spawn_monitor(fun() ->
-        receive go -> Parent ! {Ref, Fun()} end
+        receive
+            go -> Parent ! {Ref, Fun()}
+        end
     end),
     1 = erlang:trace(Pid, true, [send, {tracer, self()}]),
     Pid ! go,
@@ -513,10 +701,14 @@ await_call(Caller, Target) ->
         {trace, Caller, send, {'$gen_call', _, _}, Target} ->
             1 = erlang:trace(Caller, false, [send]),
             ok
-    after 5000 -> error(call_not_sent) end.
+    after 5000 -> error(call_not_sent)
+    end.
 
 resume(Pid) ->
-    try sys:resume(Pid)
-    catch exit:{noproc, _} -> ok end.
+    try
+        sys:resume(Pid)
+    catch
+        exit:{noproc, _} -> ok
+    end.
 
 formatted(Value) -> iolist_to_binary(io_lib:format("~tp", [Value])).

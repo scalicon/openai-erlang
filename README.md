@@ -74,6 +74,16 @@ See the contract for environment fallback and HTTPS URL restrictions.
 
 ## Development
 
+Format project Erlang code with erlfmt (target width: 100 characters):
+
+```sh
+./rebar3 fmt
+./rebar3 fmt --check
+```
+
+New changes must pass `fmt --check`, which checks without writing files.
+Formatting excludes dependencies, local experiments, bundled rebar3 and data fixtures.
+
 The SDK, tests, examples and tooling use Erlang/OTP and escript.
 Gun is the runtime transport dependency; Cowboy is used only in the test profile.
 See [Transport dependencies](docs/TRANSPORT.md) for version pins and commands.

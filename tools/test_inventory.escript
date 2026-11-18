@@ -8,17 +8,36 @@
 
 main(Args) ->
     Dir = filename:dirname(escript:script_name()),
-    lists:foreach(fun(Rel) ->
-        File = filename:join(Dir, Rel),
-        case compile:file(File, [binary, debug_info, return_errors, return_warnings]) of
-            {ok, Mod, Beam, []} -> {module, Mod} = code:load_binary(Mod, File, Beam);
-            Error -> io:format(standard_error, "Compilation failed: ~p~n", [Error]), halt(1)
-        end
-    end, ["lib/openai_python_surface.erl", "lib/openai_inventory.erl", "lib/openai_reference.erl",
-        "test/openai_inventory_tests.erl", "test/openai_reference_tests.erl"]),
+    lists:foreach(
+        fun(Rel) ->
+            File = filename:join(Dir, Rel),
+            case compile:file(File, [binary, debug_info, return_errors, return_warnings]) of
+                {ok, Mod, Beam, []} ->
+                    {module, Mod} = code:load_binary(Mod, File, Beam);
+                Error ->
+                    io:format(standard_error, "Compilation failed: ~p~n", [Error]),
+                    halt(1)
+            end
+        end,
+        [
+            "lib/openai_python_surface.erl",
+            "lib/openai_inventory.erl",
+            "lib/openai_reference.erl",
+            "test/openai_inventory_tests.erl",
+            "test/openai_reference_tests.erl"
+        ]
+    ),
     ok = eunit:test([openai_inventory_tests, openai_reference_tests], [verbose]),
     case Args of
-        [] -> ok;
-        ["--reference", Root] -> ok = openai_inventory_tests:reference(Root);
-        _ -> io:format(standard_error, "usage: escript tools/test_inventory.escript [--reference SOURCE_ROOT]~n", []), halt(1)
+        [] ->
+            ok;
+        ["--reference", Root] ->
+            ok = openai_inventory_tests:reference(Root);
+        _ ->
+            io:format(
+                standard_error,
+                "usage: escript tools/test_inventory.escript [--reference SOURCE_ROOT]~n",
+                []
+            ),
+            halt(1)
     end.

@@ -5,7 +5,8 @@
 %% See LICENSE.md in the project root for the full license text.
 
 {application, openai, [
-    {description, "A pure Erlang/OTP SDK for the OpenAI API, featuring streaming, tool calling, and realtime capabilities."},
+    {description,
+        "A pure Erlang/OTP SDK for the OpenAI API, featuring streaming, tool calling, and realtime capabilities."},
     {vsn, git},
     {registered, [openai_sup]},
     {mod, {openai_app, []}},
@@ -18,4 +19,4 @@
     {modules, []},
     {licenses, ["Apache-2.0"]},
     {links, []}
- ]}.
+]}.

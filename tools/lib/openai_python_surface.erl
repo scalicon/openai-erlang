@@ -17,20 +17,31 @@ parse(Source) ->
     {Nodes, []} = block(Statements, 0),
     decorate(Nodes, []).
 
-scan([], L, _, [], Acc) -> lists:reverse([{newline, L, 0} | Acc]);
-scan([], L, _, Stack, _) -> fail(L, {unclosed_delimiters, Stack});
+scan([], L, _, [], Acc) ->
+    lists:reverse([{newline, L, 0} | Acc]);
+scan([], L, _, Stack, _) ->
+    fail(L, {unclosed_delimiters, Stack});
 scan([$\n | Rest], L, _, Stack, Acc) ->
-    Next = case Stack of [] -> [{newline, L, 0} | Acc]; _ -> Acc end,
+    Next =
+        case Stack of
+            [] -> [{newline, L, 0} | Acc];
+            _ -> Acc
+        end,
     scan(Rest, L + 1, 0, Stack, Next);
-scan([$\s | Rest], L, C, Stack, Acc) -> scan(Rest, L, C + 1, Stack, Acc);
-scan([$\t | _], L, _, _, _) -> fail(L, tab_not_supported);
-scan([$# | Rest], L, C, Stack, Acc) -> scan(drop_comment(Rest), L, C, Stack, Acc);
-scan([$\\, $\n | Rest], L, _, Stack, Acc) -> scan(Rest, L + 1, 0, Stack, Acc);
+scan([$\s | Rest], L, C, Stack, Acc) ->
+    scan(Rest, L, C + 1, Stack, Acc);
+scan([$\t | _], L, _, _, _) ->
+    fail(L, tab_not_supported);
+scan([$# | Rest], L, C, Stack, Acc) ->
+    scan(drop_comment(Rest), L, C, Stack, Acc);
+scan([$\\, $\n | Rest], L, _, Stack, Acc) ->
+    scan(Rest, L + 1, 0, Stack, Acc);
 scan([Q | _] = Input, L, C, Stack, Acc) when Q =:= $'; Q =:= $" ->
     {Value, Rest, EndL, EndC} = string_token(Input, L, C),
     scan(Rest, EndL, EndC, Stack, [{Value, L, C} | Acc]);
-scan([H | _] = Input, L, C, Stack, Acc)
-        when H >= $a, H =< $z; H >= $A, H =< $Z; H =:= $_; H >= $0, H =< $9 ->
+scan([H | _] = Input, L, C, Stack, Acc) when
+    H >= $a, H =< $z; H >= $A, H =< $Z; H =:= $_; H >= $0, H =< $9
+->
     {Word, Rest} = lists:splitwith(fun word_char/1, Input),
     scan(Rest, L, C + length(Word), Stack, [{list_to_binary(Word), L, C} | Acc]);
 scan([$-, $> | Rest], L, C, Stack, Acc) ->
@@ -52,25 +63,27 @@ scan([H | Rest], L, C, Stack, Acc) ->
     end.
 
 word_char(H) ->
-    (H >= $a andalso H =< $z) orelse (H >= $A andalso H =< $Z)
-    orelse (H >= $0 andalso H =< $9) orelse H =:= $_.
+    (H >= $a andalso H =< $z) orelse (H >= $A andalso H =< $Z) orelse
+        (H >= $0 andalso H =< $9) orelse H =:= $_.
 
 drop_comment([$\n | _] = Rest) -> Rest;
 drop_comment([_ | Rest]) -> drop_comment(Rest);
 drop_comment([]) -> [].
 
-string_token([Q, Q, Q | Rest], L, C) -> quoted(Rest, Q, true, L, C + 3, [Q,Q,Q]);
+string_token([Q, Q, Q | Rest], L, C) -> quoted(Rest, Q, true, L, C + 3, [Q, Q, Q]);
 string_token([Q | Rest], L, C) -> quoted(Rest, Q, false, L, C + 1, [Q]).
 
-quoted([], _, _, L, _, _) -> fail(L, unterminated_string);
-quoted([Q,Q,Q | Rest], Q, true, L, C, Acc) ->
-    {unicode:characters_to_binary(lists:reverse([Q,Q,Q | Acc])), Rest, L, C + 3};
+quoted([], _, _, L, _, _) ->
+    fail(L, unterminated_string);
+quoted([Q, Q, Q | Rest], Q, true, L, C, Acc) ->
+    {unicode:characters_to_binary(lists:reverse([Q, Q, Q | Acc])), Rest, L, C + 3};
 quoted([Q | Rest], Q, false, L, C, Acc) ->
     {unicode:characters_to_binary(lists:reverse([Q | Acc])), Rest, L, C + 1};
 quoted([$\\, H | Rest], Q, Triple, L, C, Acc) ->
     {NL, NC} = advance(H, L, C + 1),
     quoted(Rest, Q, Triple, NL, NC, [H, $\\ | Acc]);
-quoted([$\n | _], _, false, L, _, _) -> fail(L, newline_in_short_string);
+quoted([$\n | _], _, false, L, _, _) ->
+    fail(L, newline_in_short_string);
 quoted([H | Rest], Q, Triple, L, C, Acc) ->
     {NL, NC} = advance(H, L, C),
     quoted(Rest, Q, Triple, NL, NC, [H | Acc]).
@@ -78,26 +91,32 @@ quoted([H | Rest], Q, Triple, L, C, Acc) ->
 advance($\n, L, _) -> {L + 1, 0};
 advance(_, L, C) -> {L, C + 1}.
 
-statements([], [], Acc) -> lists:reverse(Acc);
-statements([{newline, _, _} | Rest], [], Acc) -> statements(Rest, [], Acc);
+statements([], [], Acc) ->
+    lists:reverse(Acc);
+statements([{newline, _, _} | Rest], [], Acc) ->
+    statements(Rest, [], Acc);
 statements([{newline, _, _} | Rest], Current, Acc) ->
     [{_, L, C} | _] = Ordered = lists:reverse(Current),
     S = #{line => L, indent => C, tokens => [T || {T, _, _} <- Ordered]},
     statements(Rest, [], [S | Acc]);
-statements([T | Rest], Current, Acc) -> statements(Rest, [T | Current], Acc).
+statements([T | Rest], Current, Acc) ->
+    statements(Rest, [T | Current], Acc).
 
-block([], _) -> {[], []};
+block([], _) ->
+    {[], []};
 block([#{indent := I} | _] = Rest, Level) when I < Level -> {[], Rest};
 block([#{indent := I, line := L} | _], Level) when I > Level -> fail(L, unexpected_indent);
 block([S | Rest], Level) ->
-    {Children, Tail} = case Rest of
-        [#{indent := I} | _] when I > Level ->
-            case lists:last(maps:get(tokens, S)) of
-                <<":">> -> block(Rest, I);
-                _ -> fail(maps:get(line, S), unexpected_block)
-            end;
-        _ -> {[], Rest}
-    end,
+    {Children, Tail} =
+        case Rest of
+            [#{indent := I} | _] when I > Level ->
+                case lists:last(maps:get(tokens, S)) of
+                    <<":">> -> block(Rest, I);
+                    _ -> fail(maps:get(line, S), unexpected_block)
+                end;
+            _ ->
+                {[], Rest}
+        end,
     {Others, End} = block(Tail, Level),
     {[classify(S#{children => Children}) | Others], End}.
 
@@ -110,7 +129,8 @@ classify(#{tokens := [<<"def">>, Name | Rest]} = S) ->
 classify(#{tokens := [<<"class">>, Name | Rest]} = S) ->
     Sig = header(Rest, maps:get(line, S)),
     S#{kind => class, name => Name, signature => Sig};
-classify(S) -> S#{kind => statement}.
+classify(S) ->
+    S#{kind => statement}.
 
 header(Tokens, Line) ->
     case split(Tokens, <<":">>) of
@@ -120,24 +140,36 @@ header(Tokens, Line) ->
         _ -> fail(Line, unsupported_inline_declaration_suite)
     end.
 
-decorate([], []) -> [];
-decorate([], _) -> fail(0, dangling_decorator);
-decorate([#{tokens := [<<"@">> | Ts]} | Rest], Acc) -> decorate(Rest, [Ts | Acc]);
+decorate([], []) ->
+    [];
+decorate([], _) ->
+    fail(0, dangling_decorator);
+decorate([#{tokens := [<<"@">> | Ts]} | Rest], Acc) ->
+    decorate(Rest, [Ts | Acc]);
 decorate([S | Rest], Acc) ->
-    [S#{decorators => lists:reverse(Acc), children => decorate(maps:get(children, S), [])}
-        | decorate(Rest, [])].
+    [
+        S#{decorators => lists:reverse(Acc), children => decorate(maps:get(children, S), [])}
+        | decorate(Rest, [])
+    ].
 
 -doc "Splits tokens at a delimiter only outside nested brackets.".
 -spec split([binary()], binary()) -> [[binary()]].
 split(Tokens, Delim) -> split(Tokens, Delim, 0, [], []).
-split([], _, _, Cur, Acc) -> lists:reverse([lists:reverse(Cur) | Acc]);
-split([Delim | Rest], Delim, 0, Cur, Acc) -> split(Rest, Delim, 0, [], [lists:reverse(Cur) | Acc]);
+split([], _, _, Cur, Acc) ->
+    lists:reverse([lists:reverse(Cur) | Acc]);
+split([Delim | Rest], Delim, 0, Cur, Acc) ->
+    split(Rest, Delim, 0, [], [lists:reverse(Cur) | Acc]);
 split([T | Rest], Delim, Depth, Cur, Acc) ->
-    D = case T of
-        <<"(">> -> 1; <<"[">> -> 1; <<"{">> -> 1;
-        <<")">> -> -1; <<"]">> -> -1; <<"}">> -> -1;
-        _ -> 0
-    end,
+    D =
+        case T of
+            <<"(">> -> 1;
+            <<"[">> -> 1;
+            <<"{">> -> 1;
+            <<")">> -> -1;
+            <<"]">> -> -1;
+            <<"}">> -> -1;
+            _ -> 0
+        end,
     split(Rest, Delim, Depth + D, [T | Cur], Acc).
 
 -doc "Canonical, lossless token spelling with normalized whitespace.".

@@ -8,18 +8,28 @@
 
 main(Args) ->
     Dir = filename:join(filename:dirname(escript:script_name()), "lib"),
-    lists:foreach(fun(Name) ->
-        File = filename:join(Dir, Name ++ ".erl"),
-        case compile:file(File, [binary, return_errors, return_warnings]) of
-            {ok, Mod, Beam, []} -> {module, Mod} = code:load_binary(Mod, File, Beam);
-            Error -> io:format(standard_error, "Tool compilation failed: ~p~n", [Error]), halt(1)
-        end
-    end, ["openai_python_surface", "openai_inventory", "openai_reference"]),
-    Result = case Args of
-        ["--reference" | _] -> openai_inventory:main(Args);
-        _ -> openai_reference:main(Args)
-    end,
+    lists:foreach(
+        fun(Name) ->
+            File = filename:join(Dir, Name ++ ".erl"),
+            case compile:file(File, [binary, return_errors, return_warnings]) of
+                {ok, Mod, Beam, []} ->
+                    {module, Mod} = code:load_binary(Mod, File, Beam);
+                Error ->
+                    io:format(standard_error, "Tool compilation failed: ~p~n", [Error]),
+                    halt(1)
+            end
+        end,
+        ["openai_python_surface", "openai_inventory", "openai_reference"]
+    ),
+    Result =
+        case Args of
+            ["--reference" | _] -> openai_inventory:main(Args);
+            _ -> openai_reference:main(Args)
+        end,
     case Result of
-        ok -> ok;
-        {error, Reason} -> io:format(standard_error, "Inventory failed: ~p~n", [Reason]), halt(1)
+        ok ->
+            ok;
+        {error, Reason} ->
+            io:format(standard_error, "Inventory failed: ~p~n", [Reason]),
+            halt(1)
     end.
