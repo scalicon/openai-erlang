@@ -11,6 +11,7 @@
 -export([all/0, suite/0, init_per_testcase/2, end_per_testcase/2]).
 -export([independent_contexts/1, no_connections/1, immutable_overrides/1,
     cross_process_use/1, creator_death/1, concurrent_close/1, coordinator_crash/1,
+    coordinator_crash_isolation/1, root_supervisor_crash/1,
     application_shutdown/1, startup_shutdown_race/1, application_required/1,
     startup_waits_for_supervisor/1, unconfirmed_close/1, confirmed_close_timeout/1,
     close_caller_death/1, unexpected_call_exit/1, unexpected_close_exit/1,
@@ -22,7 +23,8 @@ suite() -> [{timetrap, {seconds, 30}}].
 %% Sequential cases, including the single environment case; no parallel groups.
 all() ->
     [independent_contexts, no_connections, immutable_overrides, cross_process_use,
-        creator_death, concurrent_close, coordinator_crash, application_shutdown,
+        creator_death, concurrent_close, coordinator_crash, coordinator_crash_isolation,
+        root_supervisor_crash, application_shutdown,
         startup_shutdown_race, application_required, startup_waits_for_supervisor,
         unconfirmed_close, confirmed_close_timeout, close_caller_death,
         unexpected_call_exit, unexpected_close_exit, repeated_credentials, distinct_credentials,
@@ -152,6 +154,60 @@ coordinator_crash(_) ->
     ok = openai:close(Client),
     ?assertEqual([NewPid], children()),
     ok = openai:close(Other).
+
+coordinator_crash_isolation(_) ->
+    {A, PidA} = new(options()),
+    {B, PidB} = new(options()),
+    Parent = self(), Ref = make_ref(),
+    {User, UserM} = spawn_monitor(fun() ->
+        ?assertMatch({ok, _}, openai_client:config(A)),
+        Parent ! {Ref, ready},
+        receive inspect -> ok end,
+        Parent ! {Ref, {openai_client:config(A), openai_client:config(B)}},
+        receive finish -> ok end
+    end),
+    try
+        ?assertEqual(ready, result(Ref)),
+        M = monitor(process, PidA),
+        exit(PidA, kill),
+        down(M, PidA),
+        User ! inspect,
+        ?assertMatch({{error, #{kind := closed}}, {ok, _}}, result(Ref)),
+        await_children([PidB]),
+        User ! finish,
+        receive {'DOWN', UserM, process, User, Reason} -> ?assertEqual(normal, Reason)
+        after 5000 -> error(client_user_did_not_finish) end,
+        ok = openai:close(B)
+    after
+        exit(User, kill),
+        demonitor(UserM, [flush])
+    end.
+
+root_supervisor_crash(_) ->
+    Supervisor = whereis(openai_sup),
+    {A, PidA} = new(options()),
+    {B, PidB} = new(options()),
+    Monitors = [{monitor(process, P), P} || P <- [Supervisor, PidA, PidB]],
+    try
+        exit(Supervisor, kill),
+        lists:foreach(fun({M, P}) -> down(M, P) end, Monitors)
+    after
+        %% stop synchronizes with application teardown before restarting it,
+        %% including when an assertion fails during crash observation.
+        _ = application:stop(openai),
+        {ok, _} = application:ensure_all_started(openai)
+    end,
+    ?assertNotEqual(Supervisor, whereis(openai_sup)),
+    ?assertEqual([], children()),
+    lists:foreach(fun(Client) ->
+        ?assertMatch({error, #{kind := closed}}, openai_client:config(Client)),
+        ?assertMatch({error, #{kind := closed}}, openai:with_options(Client, #{}))
+    end, [A, B]),
+    {Fresh, FreshPid} = new(options()),
+    lists:foreach(fun(Client) -> ok = openai:close(Client) end, [A, B]),
+    ?assertMatch({ok, _}, openai_client:config(Fresh)),
+    ?assertEqual([FreshPid], children()),
+    ok = openai:close(Fresh).
 
 application_shutdown(_) ->
     {Client, P1} = new(options()),

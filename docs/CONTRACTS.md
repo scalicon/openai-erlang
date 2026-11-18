@@ -75,6 +75,15 @@ all such contexts, with a 5-second OTP shutdown budget per coordinator; forgotte
 live contexts otherwise remain until explicit close/shutdown. Cleanup of future
 connections/drivers, and their behavior on crashes, must be added with those tasks.
 
+`openai_sup` links to its temporary coordinators; callers have no lifecycle link
+to them. A coordinator crash leaves independent contexts and callers running.
+Root supervisor failure terminates its coordinators; restarting the application
+does not revive old handles. The close caller owns the termination monitor.
+Network resource ownership, request-owner death cleanup and Gun event routing
+remain to be implemented and verified with connection workers/request drivers
+(FND-0012/0013); coordinator callbacks must not perform network waits or response
+processing. These local guarantees do not establish absence of network orphans.
+
 | Contract | Erlang signatures and return variants | Python counterpart | Ownership and lifecycle |
 |---|---|---|---|
 | Client creation | `openai:new(Options) -> {ok, Client} \| {error, Error}` | `OpenAI(...)` | Local validation and a new coordinator/context; no DNS/TCP/TLS until needed. Independent clients have independent lifetimes. Creator death does not close Client. |
