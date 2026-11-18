@@ -93,7 +93,7 @@ concurrent_capacity(Config) ->
     ok = openai:close(Client).
 
 cleanup_capacity(Config) ->
-    {Client, _} = client(Config),
+    {Client, Coordinator} = client(Config),
     Leases = [
         begin
             {ok, L} = acquire(Client, Config),
@@ -109,7 +109,7 @@ cleanup_capacity(Config) ->
     spawn(fun() -> Parent ! {Ref, openai_client:release(First)} end),
     try
         %% A config RPC is a barrier after the release was accepted.
-        await_stopping(Client, maps:get(attempt, First)),
+        await_stopping(Coordinator, maps:get(attempt, First)),
         ?assertMatch({error, #{kind := capacity_exceeded}}, acquire(Client, Config))
     after
         true = erlang:resume_process(Worker)
@@ -130,7 +130,7 @@ timeout_late_ready(Config) ->
     try
         ?assertMatch({error, #{kind := timeout}}, result(element(3, H))),
         Coordinator ! {connection_ready, Attempt, LeaseRef, Worker, Gun},
-        await_stopping(Client, Attempt)
+        await_stopping(Coordinator, Attempt)
     after
         true = erlang:resume_process(Worker)
     end,
@@ -248,6 +248,7 @@ worker_failure(Config) ->
 
 client_close(Config) ->
     {Client, Coordinator} = client(Config),
+    #{context := Context} = sys:get_state(Coordinator),
     CoordinatorM = monitor(process, Coordinator),
     {ok, Ready} = acquire(Client, Config),
     Gate = registration_gate(Coordinator),
@@ -265,7 +266,7 @@ client_close(Config) ->
         true = erlang:resume_process(Worker)
     end,
     ?assertEqual(ok, result(Ref)),
-    closed_marker(CoordinatorM, Coordinator, maps:get(context, Client)),
+    closed_marker(CoordinatorM, Coordinator, Context),
     %% close's ok is after all resources died, not just cancellation admission.
     lists:foreach(fun({_, P}) -> ?assertEqual(false, is_process_alive(P)) end, All),
     await_down(All),
@@ -273,9 +274,10 @@ client_close(Config) ->
 
 empty_close_marker(Config) ->
     {Client, Coordinator} = client(Config),
+    #{context := Context} = sys:get_state(Coordinator),
     M = monitor(process, Coordinator),
     ok = openai:close(Client),
-    closed_marker(M, Coordinator, maps:get(context, Client)),
+    closed_marker(M, Coordinator, Context),
     ok = openai:close(Client).
 
 dead_coordinator_close(Config) ->
@@ -324,6 +326,7 @@ interrupted_close(Reason, Config) ->
 
 concurrent_close_timeouts(Config) ->
     {Client, Coordinator} = client(Config),
+    #{context := Context} = sys:get_state(Coordinator),
     {ok, L} = acquire(Client, Config),
     Worker = maps:get(worker, L),
     CoordinatorM = monitor(process, Coordinator),
@@ -360,7 +363,7 @@ concurrent_close_timeouts(Config) ->
     after
         resume_worker_if_suspended(Worker)
     end,
-    closed_marker(CoordinatorM, Coordinator, maps:get(context, Client)),
+    closed_marker(CoordinatorM, Coordinator, Context),
     await_down(Resources),
     ok = openai:close(Client).
 
@@ -512,8 +515,11 @@ stale_events(Config) ->
 
 client(Config) ->
     Fixture = proplists:get_value(fixture, Config),
+    Before = children(),
     {ok, Client} = openai:new(#{api_key => <<"fixture-key">>, base_url => maps:get(url, Fixture)}),
-    {Client, maps:get(coordinator, Client)}.
+    [Coordinator] = children() -- Before,
+    {Client, Coordinator}.
+children() -> [P || {_, P, _, _} <- supervisor:which_children(openai_sup), is_pid(P)].
 trust(Config) -> maps:get(cacerts, proplists:get_value(fixture, Config)).
 acquire(Client, Config) -> openai_client:acquire(Client, make_ref(), 3000, trust(Config)).
 -spec release(openai_client:lease()) -> ok.
@@ -609,8 +615,7 @@ registration_gate(Coordinator) ->
     Gate.
 gate(Gate) -> result(Gate).
 
-await_stopping(Client, Attempt) ->
-    Coordinator = maps:get(coordinator, Client),
+await_stopping(Coordinator, Attempt) ->
     await_state(Coordinator, fun(#{connections := E}) ->
         case maps:find(Attempt, E) of
             {ok, #{phase := stopping}} -> true;

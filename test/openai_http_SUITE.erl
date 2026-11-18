@@ -65,11 +65,13 @@ init_per_testcase(_, Config) ->
         observer => self(),
         data_dir => proplists:get_value(data_dir, Config)
     }),
+    Before = children(),
     {ok, Client} = openai:new(#{
         api_key => <<"fake-test-key">>,
         base_url => <<(maps:get(url, Fixture))/binary, "v1">>
     }),
-    [{client, Client}, {fixture, Fixture} | Config].
+    [Coordinator] = children() -- Before,
+    [{client, Client}, {coordinator, Coordinator}, {fixture, Fixture} | Config].
 
 end_per_testcase(_, Config) ->
     _ = openai:close(client(Config)),
@@ -130,10 +132,10 @@ captures_and_credentials(Config) ->
         end,
         #{<<"success">> => Success, <<"invalid-key">> => Invalid}
     ),
-    settled(C).
+    settled(coordinator(Config)).
 
 target_and_body(Config) ->
-    Coordinator = coordinator(client(Config)),
+    Coordinator = coordinator(Config),
     1 = erlang:trace(Coordinator, true, ['receive', {tracer, self()}]),
     Payload = <<"private-request-payload-not-for-the-control-plane">>,
     Request = (request(post, <<"/echo">>))#{
@@ -196,8 +198,8 @@ validation(Config) ->
         [<<"https://elsewhere.test/models">>, <<"//elsewhere.test/models">>, <<"/models?x=1">>]
     ),
     ?assertMatch({error, #{kind := unknown_request}}, openai_http:cancel(C, make_ref())),
-    ?assertEqual(#{}, maps:get(requests, state(C))),
-    ?assertEqual(#{}, maps:get(connections, state(C))).
+    ?assertEqual(#{}, maps:get(requests, state(coordinator(Config)))),
+    ?assertEqual(#{}, maps:get(connections, state(coordinator(Config)))).
 
 actual_body_limit(Config) ->
     {ok, _} = call(client(Config), get, <<"/models">>, Config),
@@ -232,7 +234,7 @@ overall_deadline(Config) ->
     ?assertMatch({error, #{kind := timeout}}, result(H)),
     ?assertEqual([], mailbox(H)),
     finish(H),
-    settled(client(Config)).
+    settled(coordinator(Config)).
 
 duplicate_reference(Config) ->
     R = request(get, <<"/hold">>),
@@ -245,7 +247,7 @@ duplicate_reference(Config) ->
     ?assertMatch({ok, #{body := <<"released">>}}, result(H)),
     ?assertEqual([], mailbox(H)),
     finish(H),
-    settled(C).
+    settled(coordinator(Config)).
 
 cancellation(Config) ->
     C = client(Config),
@@ -260,7 +262,7 @@ cancellation(Config) ->
 
 cancel_before_ready(Config) ->
     C = client(Config),
-    Coordinator = coordinator(C),
+    Coordinator = coordinator(Config),
     Gate = opening_gate(Coordinator),
     R = request(get, <<"/models">>),
     H = asynchronous(C, R, options(Config)),
@@ -285,7 +287,7 @@ cancel_before_ready(Config) ->
     ?assertMatch({error, #{kind := cancelled}}, result(H)),
     ?assertEqual([], mailbox(H)),
     finish(H),
-    settled(C),
+    settled(Coordinator),
     receive
         {fixture_request, _, _} -> error(request_sent_after_cancel)
     after 0 -> ok
@@ -293,7 +295,7 @@ cancel_before_ready(Config) ->
 
 deadline_before_ready(Config) ->
     C = client(Config),
-    Coordinator = coordinator(C),
+    Coordinator = coordinator(Config),
     Gate = opening_gate(Coordinator),
     H = asynchronous(C, request(get, <<"/models">>), (options(Config))#{timeout_ms => 100}),
     wait_gate(Gate),
@@ -310,16 +312,16 @@ deadline_before_ready(Config) ->
     ?assertMatch({error, #{kind := timeout}}, result(H)),
     ?assertEqual([], mailbox(H)),
     finish(H),
-    settled(C).
+    settled(Coordinator).
 
 owner_death(Config) ->
     C = client(Config),
     H = asynchronous(C, request(get, <<"/hold">>), options(Config)),
     _ = observed(),
-    Resources = monitors(resource_pids(C)),
+    Resources = monitors(resource_pids(coordinator(Config))),
     exit(element(1, H), kill),
     await_down(Resources),
-    settled(C),
+    settled(coordinator(Config)),
     {ok, _} = call(C, get, <<"/models">>, Config),
     _ = observed().
 
@@ -328,20 +330,20 @@ driver_death(Config) ->
     R = request(get, <<"/hold">>),
     H = asynchronous(C, R, options(Config)),
     _ = observed(),
-    Resources = monitors(resource_pids(C)),
-    #{pid := Driver} = maps:get(maps:get(ref, R), maps:get(requests, state(C))),
+    Resources = monitors(resource_pids(coordinator(Config))),
+    #{pid := Driver} = maps:get(maps:get(ref, R), maps:get(requests, state(coordinator(Config)))),
     exit(Driver, kill),
     ?assertMatch({error, #{kind := connection_error}}, result(H)),
     await_down(Resources),
     ?assertEqual([], mailbox(H)),
     finish(H),
-    settled(C).
+    settled(coordinator(Config)).
 
 client_close(Config) ->
     C = client(Config),
     H = asynchronous(C, request(get, <<"/hold">>), options(Config)),
     _ = observed(),
-    Resources = monitors(resource_pids(C)),
+    Resources = monitors(resource_pids(coordinator(Config))),
     case openai:close(C) of
         ok ->
             lists:foreach(fun({_, P}) -> ?assertEqual(false, is_process_alive(P)) end, Resources);
@@ -360,8 +362,8 @@ coordinator_crash(Config) ->
     C = client(Config),
     H = asynchronous(C, request(get, <<"/hold">>), options(Config)),
     _ = observed(),
-    Resources = monitors(resource_pids(C)),
-    exit(coordinator(C), kill),
+    Resources = monitors(resource_pids(coordinator(Config))),
+    exit(coordinator(Config), kill),
     ?assertMatch({error, _}, result(H)),
     await_down(Resources),
     ?assertEqual([], mailbox(H)),
@@ -371,7 +373,7 @@ application_shutdown(Config) ->
     C = client(Config),
     H = asynchronous(C, request(get, <<"/hold">>), options(Config)),
     _ = observed(),
-    Resources = monitors(resource_pids(C)),
+    Resources = monitors(resource_pids(coordinator(Config))),
     try
         ok = application:stop(openai),
         await_down(Resources)
@@ -386,7 +388,7 @@ root_failure(Config) ->
     C = client(Config),
     H = asynchronous(C, request(get, <<"/hold">>), options(Config)),
     _ = observed(),
-    Resources = monitors(resource_pids(C)),
+    Resources = monitors(resource_pids(coordinator(Config))),
     try
         Root = whereis(openai_sup),
         M = monitor(process, Root),
@@ -410,7 +412,7 @@ concurrent_isolation(Config) ->
     H2 = asynchronous(C, R2, options(Config)),
     {Handler2, Second} = observed_with_pid(),
     ?assertNotEqual(maps:get(connection, First), maps:get(connection, Second)),
-    #{pid := Driver1} = maps:get(maps:get(ref, R1), maps:get(requests, state(C))),
+    #{pid := Driver1} = maps:get(maps:get(ref, R1), maps:get(requests, state(coordinator(Config)))),
     exit(Driver1, kill),
     ?assertMatch({error, #{kind := connection_error}}, result(H1)),
     Handler2 ! release,
@@ -419,7 +421,7 @@ concurrent_isolation(Config) ->
     ?assertEqual([], mailbox(H2)),
     finish(H1),
     finish(H2),
-    settled(C),
+    settled(coordinator(Config)),
     {ok, _} = call(C, get, <<"/models">>, Config),
     After = observed(),
     ?assertEqual(maps:get(connection, Second), maps:get(connection, After)).
@@ -429,7 +431,7 @@ late_stream_messages(Config) ->
     R = request(get, <<"/hold">>),
     H = asynchronous(C, R, options(Config)),
     {Handler, _} = observed_with_pid(),
-    S = state(C),
+    S = state(coordinator(Config)),
     #{pid := Driver} = maps:get(maps:get(ref, R), maps:get(requests, S)),
     [#{gun := Gun}] = maps:values(maps:get(connections, S)),
     OldStream = make_ref(),
@@ -440,7 +442,7 @@ late_stream_messages(Config) ->
     ?assertMatch({ok, #{status := 200, body := <<"released">>}}, result(H)),
     ?assertEqual([], mailbox(H)),
     finish(H),
-    settled(C).
+    settled(coordinator(Config)).
 
 disconnected_and_close(Config) ->
     C = client(Config),
@@ -455,7 +457,7 @@ disconnected_and_close(Config) ->
     Third = observed(),
     ?assertNotEqual(maps:get(connection, First), maps:get(connection, Second)),
     ?assertNotEqual(maps:get(connection, Second), maps:get(connection, Third)),
-    settled(C).
+    settled(coordinator(Config)).
 
 raw_status_bodies(Config) ->
     lists:foreach(
@@ -472,8 +474,8 @@ cleanup_budget(Config) ->
     R = request(get, <<"/hold">>),
     H = asynchronous(C, R, options(Config)),
     _ = observed(),
-    [#{worker := Worker}] = maps:values(maps:get(connections, state(C))),
-    Resources = monitors(resource_pids(C)),
+    [#{worker := Worker}] = maps:values(maps:get(connections, state(coordinator(Config)))),
+    Resources = monitors(resource_pids(coordinator(Config))),
     true = erlang:suspend_process(Worker),
     Canceller = asynchronous_fun(fun() -> openai_http:cancel(C, maps:get(ref, R)) end),
     try
@@ -483,7 +485,7 @@ cleanup_budget(Config) ->
         true = erlang:resume_process(Worker)
     end,
     await_down(Resources),
-    settled(C),
+    settled(coordinator(Config)),
     ?assertEqual([], mailbox(H)),
     ?assertEqual([], mailbox(Canceller)),
     finish(H),
@@ -543,25 +545,25 @@ down(M, P) ->
         {'DOWN', M, process, P, _} -> ok
     after 5000 -> error({alive, P})
     end.
-%% White-box lifecycle observation, not part of the opaque Client contract.
-coordinator(C) -> apply(erlang, map_get, [coordinator, C]).
-state(C) -> sys:get_state(coordinator(C)).
-resource_pids(C) ->
-    S = state(C),
+children() -> [P || {_, P, _, _} <- supervisor:which_children(openai_sup), is_pid(P)].
+coordinator(Config) -> proplists:get_value(coordinator, Config).
+state(Coordinator) -> sys:get_state(Coordinator).
+resource_pids(Coordinator) ->
+    S = state(Coordinator),
     [maps:get(pid, D) || D <- maps:values(maps:get(requests, S))] ++
         lists:append([
             [maps:get(worker, E), maps:get(gun, E)]
          || E <- maps:values(maps:get(connections, S))
         ]).
-settled(C) -> settled(C, erlang:monotonic_time(millisecond) + 2000).
-settled(C, Deadline) ->
-    case maps:size(maps:get(requests, state(C))) of
+settled(Coordinator) -> settled(Coordinator, erlang:monotonic_time(millisecond) + 2000).
+settled(Coordinator, Deadline) ->
+    case maps:size(maps:get(requests, state(Coordinator))) of
         0 ->
             ok;
         _ ->
             ?assert(erlang:monotonic_time(millisecond) < Deadline),
             erlang:yield(),
-            settled(C, Deadline)
+            settled(Coordinator, Deadline)
     end.
 
 opening_gate(Coordinator) ->
