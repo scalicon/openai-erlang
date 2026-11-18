@@ -3,8 +3,9 @@
 An unofficial OpenAI SDK for Erlang/OTP by SCALICON INC.
 
 Under development. Local client creation, immutable option overrides and explicit
-closing are implemented. API requests, streaming and realtime connections are
-not yet implemented; client creation does not open network connections.
+closing are implemented, along with internal exclusive HTTPS connection leases.
+API requests, streaming and realtime connections are not yet implemented;
+client creation does not open network connections.
 
 See [public contracts](docs/CONTRACTS.md) for the supported client options and
 lifecycle, and the agreed future resource/value interfaces.
@@ -38,8 +39,9 @@ rebar3 ct
 rebar3 cover
 ```
 
-Client lifecycle Common Test cases run with `rebar3 as test ct`. Resource/API
-coverage will grow with their implementations; no coverage threshold is imposed.
+Client lifecycle and Cowboy HTTPS connection tests run with `rebar3 as test ct`.
+Resource/API coverage will grow with their implementations; no coverage threshold
+is imposed.
 
 ## Start
 

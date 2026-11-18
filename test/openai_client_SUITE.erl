@@ -310,8 +310,8 @@ unexpected_call_exit(_) ->
     {Caller, CallerM, Ref} = async_call(fun() -> openai_client:config(Client) end),
     try
         await_call(Caller, Pid),
-        exit(Pid, {badmatch, <<"private-diagnostic-detail">>})
-    after resume(Pid) end,
+        ok = sys:terminate(Pid, {badmatch, <<"private-diagnostic-detail">>})
+    after _ = catch sys:resume(Pid) end,
     Error = result(Ref),
     ?assertMatch({error, #{kind := internal_error, cause := #{tag := badmatch}}}, Error),
     ?assertEqual(nomatch, binary:match(formatted(Error), <<"private-diagnostic-detail">>)),

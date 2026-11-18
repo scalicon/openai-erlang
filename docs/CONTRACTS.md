@@ -25,8 +25,8 @@ are supported; binary keys and all unknown keys are rejected:
 
 The URL restrictions, particularly rejecting query strings, are limitations of
 this implementation, **not Python SDK behavior**. Values are configuration only;
-no connection/HTTP/lease/driver implementation is included. Other options,
-callable credentials, `null` and `omit` at these positions are rejected explicitly.
+connection leases are internal; no HTTP request/driver implementation is included.
+Other options, callable credentials, `null` and `omit` at these positions are rejected explicitly.
 `undefined` in supported overrides preserves the inherited value. Environment
 is not re-read by `with_options`.
 
@@ -50,7 +50,8 @@ supervisor queue: a suspended/stuck supervisor can delay `new`, and no hard
 overall startup deadline is guaranteed. There is no startup helper, alias,
 initialization handshake or application admission barrier. A call racing
 application shutdown may return a handle that immediately becomes closed, or a
-normalized unavailable error if shutdown wins. Connections remain lazy future work.
+normalized unavailable error if shutdown wins. Connections are opened only by
+internal acquire.
 An abandoned queued startup may still create an application-owned context;
 application shutdown also cleans up those forgotten contexts.
 
@@ -61,28 +62,66 @@ it does **not** prove acceptance or cancellation, and the queued request may sti
 be accepted later. After acknowledgement, a termination timeout reports
 `phase => termination, close_state => closing`. Accepted closing continues even
 if the caller exits; new overrides/config access are rejected. Coordinator calls
-and termination confirmation each have a finite 1-second guard. `ok` requires
-monitored normal/shutdown termination or confirmation that the PID is already
-gone; an unexpected failure during an active call/close is an internal error,
-not silently converted into `closed`/success. Safe failure tags and stack MFAs
-provide diagnostics without raw arguments/reason payloads. Already-dead PIDs
-have no recoverable historical exit reason; subsequent operations report closed.
-An old handle never binds to a new context after application restart.
+and termination confirmation each have a finite 1-second guard. For an active
+close, `ok` requires a context-matching cleanup marker in the monitored
+coordinator termination: internally `{shutdown, {client_closed, Context}}`.
+Only the empty resource registry permits this marker, including a Client that
+never opened connections. Plain `normal`/`shutdown` or a mismatched marker gives
+a normalized closed error; unexpected crashes retain an internal error. ACK or
+coordinator death alone is not cleanup evidence.
 
-In this implementation the coordinator is the context's only runtime resource,
-so its confirmed death completes context cleanup. Application shutdown stops
-all such contexts, with a 5-second OTP shutdown budget per coordinator; forgotten
-live contexts otherwise remain until explicit close/shutdown. Cleanup of future
-connections/drivers, and their behavior on crashes, must be added with those tasks.
+If the monitor instead reports `noproc`, close returns `ok` as a safe no-op.
+This **does not confirm historical cleanup**: workers/Gun may still be closing
+after coordinator death. Repeated close remains idempotent, with no registry or
+tombstones tracking the past. Concurrent callers monitoring a live coordinator
+observe the same context-specific cleanup marker. Other operations on a dead
+context report closed; old handles never revive after application restart.
+Safe failure tags and stack MFAs omit raw arguments/reason payloads.
+
+Explicit Client close waits for its connection workers and Gun processes before
+the coordinator terminates with its cleanup marker. Application shutdown has a 5-second OTP
+budget per coordinator; its termination callback signals cleanup without waiting.
+Workers also observe coordinator death and close their connections. Return from
+`application:stop/1` alone is not a per-resource cleanup acknowledgement; resource
+monitors confirm completion. Forgotten live contexts otherwise remain until close
+or application shutdown. Shutdown interrupting an active `close` returns a closed
+error rather than claiming confirmed resource cleanup. Request-driver cleanup
+remains future work.
 
 `openai_sup` links to its temporary coordinators; callers have no lifecycle link
 to them. A coordinator crash leaves independent contexts and callers running.
 Root supervisor failure terminates its coordinators; restarting the application
 does not revive old handles. The close caller owns the termination monitor.
-Network resource ownership, request-owner death cleanup and Gun event routing
-remain to be implemented and verified with connection workers/request drivers
-(FND-0012/0013); coordinator callbacks must not perform network waits or response
-processing. These local guarantees do not establish absence of network orphans.
+Request-owner death cleanup and stream reply routing remain FND-0013; coordinator
+callbacks must not perform network waits or response processing.
+
+### Internal connections
+
+Each internal acquire creates a permanent owner worker and a dedicated Gun TLS
+connection using HTTP/1.1 with peer/hostname verification. The worker is linked
+to the coordinator; both trap exits, and the worker additionally monitors the
+coordinator, including normal exit. Gun is linked to its owner worker with
+`supervise=false`; there is no restart/reconnect, pooling, reuse or request sending.
+Gun init registers its PID with the coordinator before networking so a crashed
+startup cannot leave an untracked connection. Other Gun events use its defaults.
+
+The current internal limit is **8 pending, active or closing leases combined per
+context**, defined by `MAX_LEASES`; excess acquire fails immediately with
+`capacity_exceeded`, without queuing. This is an implementation restriction, not
+Python SDK behavior. Independent leases may connect concurrently. Each attempt
+has a finite readiness timeout (internal argument, 1–30000 ms), with separate
+AttemptRef/LeaseRef fencing; stale ready/release/cancel events cannot affect a
+different attempt. A holder monitor cancels pending/active leases when it dies.
+This is lease-holder cleanup, not yet HTTP request cancellation.
+
+Release/cancel retain capacity until monitors confirm both worker and Gun death.
+The worker uses `gun:shutdown/1` (also supported with `supervise=false`) and
+observes termination, escalating to kill after one
+second if necessary; coordinator also closes a tracked Gun if its worker dies.
+One failure leaves other leases and independent contexts running. Internal
+acquire/release/cancel are not public functions on `openai`; no public transport
+options have been added. These guarantees cover connections, not future request,
+SSE or WebSocket drivers.
 
 | Contract | Erlang signatures and return variants | Python counterpart | Ownership and lifecycle |
 |---|---|---|---|
@@ -223,7 +262,9 @@ close owned connections and release timers, monitors and retained snapshots.
 Stopping one Client does not stop the application or unrelated clients.
 
 Close uses cancellation with a finite deadline, not graceful draining by default.
-`ok` confirms completed resource cleanup. `{error, #{kind => timeout, ...}}`
+For a live Client, `ok` confirms completed resource cleanup and coordinator
+termination. The already-dead Client no-op above is the explicit exception:
+its `ok` makes no historical cleanup claim. `{error, #{kind => timeout, ...}}`
 does not: the context/resource remains closing and unavailable for new work,
 while cleanup continues. Repeated close may wait for that cleanup and returns
 `ok` once complete. A caller timeout does not reopen or abandon the resource.

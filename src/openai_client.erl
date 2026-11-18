@@ -5,24 +5,38 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_client).
--moduledoc "Internal client configuration and local lifecycle; no network operations.".
+-moduledoc "Internal client configuration, connection leases and lifecycle coordination.".
 -behaviour(gen_server).
 
 -export([new/1, with_options/2, close/1, config/1, start_link/2]).
+-export([acquire/4, release/1, cancel/2]).
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2, handle_continue/2,
     terminate/2, format_status/1]).
--export_type([client/0, options/0, config/0, error/0]).
+-export_type([client/0, options/0, config/0, error/0, lease/0, trust/0]).
+
+%% Temporary implementation limit, not a Python SDK default or public option.
+-define(MAX_LEASES, 8).
 
 -type options() :: #{api_key => binary() | undefined, base_url => binary() | undefined}.
 -type normalized_options() :: #{api_key => binary(), base_url => binary()}.
 -type config() :: #{api_key := binary(), base_url := binary()}.
 -type overrides() :: #{api_key => binary(), base_url => binary()}.
 -opaque client() :: #{coordinator := pid(), context := reference(), overrides := overrides()}.
+-type lease() :: #{coordinator := pid(), context := reference(), attempt := reference(),
+    lease := reference(), worker := pid(), connection := pid()}.
+-type trust() :: system | [binary()].
+-type entry() :: #{worker := pid() | undefined, worker_monitor := reference(),
+    gun := pid() | undefined, gun_monitor := reference() | undefined,
+    holder := pid(), holder_monitor := reference(), lease := reference(),
+    phase := connecting | ready | stopping, timer := reference(),
+    from := gen_server:from() | undefined, waiters := [gen_server:from()]}.
 %% State has no derived handles/credentials. Closed means the process is gone.
--type state() :: #{context := reference(), config := config(), status := running | closing}.
--type operation() :: new | with_options | close | config.
+-type state() :: #{context := reference(), config := config(), status := running | closing,
+    connections := #{reference() => entry()}}.
+-type operation() :: new | with_options | close | config | acquire | release | cancel.
 -type error_kind() :: invalid_argument | unsupported_option | missing_credentials |
-    application_not_started | client_start_failed | closed | timeout | internal_error.
+    application_not_started | client_start_failed | closed | timeout | internal_error |
+    capacity_exceeded | connection_error | cancelled.
 -type fault_tag() :: badarg | badmatch | badarith | case_clause | function_clause |
     undef | bad_return_value | killed | unexpected_exit.
 -type diagnostic() :: #{tag := fault_tag(), stack := [mfa()]}.
@@ -30,8 +44,13 @@
     phase => startup | acceptance | termination, close_state => unconfirmed | closing,
     cause => diagnostic()}.
 -type failure() :: {error, error()}.
--type request() :: {check, reference()} | {config, reference(), overrides()} | {close, reference()}.
--type reply() :: ok | closing | config() | failure().
+-type request() :: {check, reference()} | {config, reference(), overrides()} |
+    {close, reference()} |
+    {acquire, reference(), overrides(), reference(), pos_integer(), trust()} |
+    {release, reference(), reference(), reference()} | {cancel, reference(), reference()} |
+    {connection_started, reference(), reference(), pid(), pid()}.
+-type reply() :: ok | closing | config() | {ok, lease()} | failure().
+-type closed_reason() :: {shutdown, {client_closed, reference()}}.
 
 -doc "Validate options and synchronously start a temporary context under the running application.".
 -spec new(options()) -> {ok, client()} | failure().
@@ -58,12 +77,39 @@ config(#{context := Context, overrides := Overrides} = Client) ->
     end;
 config(_) -> invalid_handle().
 
--doc "Close acknowledgement establishes closing; only confirmed termination completes close.".
+-doc "Internal exclusive connection acquisition; Attempt is a fresh caller-created reference.".
+-spec acquire(client(), reference(), pos_integer(), trust()) -> {ok, lease()} | failure().
+acquire(#{context := Context, overrides := Overrides} = Client, Attempt, Timeout, Trust)
+        when is_reference(Attempt), is_integer(Timeout), Timeout > 0, Timeout =< 30000 ->
+    transport_call(Client, {acquire, Context, Overrides, Attempt, Timeout, Trust}, acquire);
+acquire(_, _, _, _) -> invalid_handle().
+
+-doc "Internal release; ok confirms worker and connection termination. Idempotent.".
+-spec release(lease()) -> ok | failure().
+release(#{coordinator := Pid, context := Context, attempt := Attempt, lease := Lease}) ->
+    transport_call(#{coordinator => Pid, context => Context, overrides => #{}},
+        {release, Context, Attempt, Lease}, release);
+release(_) -> invalid_handle().
+
+-doc "Internal cancellation of an attempt; capacity remains occupied until cleanup completes.".
+-spec cancel(client(), reference()) -> ok | failure().
+cancel(#{context := Context} = Client, Attempt) when is_reference(Attempt) ->
+    transport_call(Client, {cancel, Context, Attempt}, cancel);
+cancel(_, _) -> invalid_handle().
+
+%% Connection timeout is managed by the coordinator, not by a caller abandoning
+%% an RPC. This internal wait also observes coordinator death via gen_server.
+transport_call(#{coordinator := Pid}, Request, Operation) when is_pid(Pid) ->
+    try gen_server:call(Pid, Request, infinity)
+    catch exit:Reason -> call_error(Operation, Reason) end;
+transport_call(_, _, _) -> invalid_handle().
+
+-doc "Active close confirms resource cleanup; an already dead coordinator is a safe no-op.".
 -spec close(client()) -> ok | failure().
 close(#{coordinator := Pid, context := Context, overrides := Overrides} = Client)
         when is_pid(Pid), node(Pid) =:= node(), is_reference(Context), is_map(Overrides) ->
     Monitor = monitor(process, Pid),
-    try close_result(call(Client, {close, Context}, close), Pid, Monitor)
+    try close_result(call(Client, {close, Context}, close), Pid, Monitor, Context)
     after demonitor(Monitor, [flush]) end;
 close(_) -> invalid_handle().
 
@@ -73,8 +119,9 @@ created by make_ref() for matching requests to this client context; Config
 contains validated client settings. Context is passed separately because it
 is runtime identity, not part of the user's configurable settings.
 
-init/1 receives {Context, Config} and only stores context, base config and
-status=running in state. The init timeout does not bound supervisor queue
+init/1 receives {Context, Config}, enables exit trapping and stores context,
+base config, status=running and an empty connection registry. It does no network
+work. The init timeout does not bound supervisor queue
 waiting or guarantee an overall new/1 deadline.
 """.
 -spec start_link(reference(), config()) -> gen_server:start_ret().
@@ -84,26 +131,37 @@ start_link(Context, Config) ->
 -doc false.
 -spec init({reference(), config()}) -> {ok, state()}.
 init({Context, Config}) ->
-    {ok, #{context => Context, config => Config, status => running}}.
+    process_flag(trap_exit, true),
+    {ok, #{context => Context, config => Config, status => running, connections => #{}}}.
 
 -doc false.
 -spec handle_call(request(), gen_server:from(), state()) ->
-    {reply, reply(), state()} | {reply, closing, state(), {continue, close}}.
+    {reply, reply(), state()} | {noreply, state()} |
+    {reply, closing, state(), {continue, close}}.
 handle_call({close, Context}, _, #{context := Context} = State) ->
     {reply, closing, State#{status => closing}, {continue, close}};
+handle_call({connection_started, Attempt, Lease, Worker, Gun}, _, State) ->
+    register_connection(Attempt, Lease, Worker, Gun, State);
+handle_call({release, Context, Attempt, Lease}, From, #{context := Context} = State) ->
+    stop_attempt(Attempt, Lease, From, State);
+handle_call({cancel, Context, Attempt}, From, #{context := Context} = State) ->
+    stop_attempt(Attempt, any, From, State);
 handle_call(_, _, #{status := closing} = State) ->
     {reply, closed(), State};
 handle_call({check, Context}, _, #{context := Context} = State) ->
     {reply, ok, State};
 handle_call({config, Context, Overrides}, _, #{context := Context, config := Base} = State) ->
     {reply, maps:merge(Base, Overrides), State};
+handle_call({acquire, Context, Overrides, Attempt, Timeout, Trust}, From,
+        #{context := Context, config := Base} = State) ->
+    acquire_connection(Attempt, maps:merge(Base, Overrides), Timeout, Trust, From, State);
 handle_call(_, _, State) ->
     {reply, invalid_handle(), State}.
 
 -doc false.
--spec handle_continue(close, state()) -> {stop, normal, state()}.
+-spec handle_continue(close, state()) -> {stop, closed_reason(), state()} | {noreply, state()}.
 handle_continue(close, State) ->
-    {stop, normal, State}.
+    transition(stop_all(State)).
 
 -doc false.
 -spec handle_cast(term(), state()) -> {noreply, state()}.
@@ -111,13 +169,24 @@ handle_cast(_, State) ->
     {noreply, State}.
 
 -doc false.
--spec handle_info(term(), state()) -> {noreply, state()}.
+-spec handle_info(term(), state()) -> {noreply, state()} | {stop, closed_reason(), state()}.
+handle_info({connection_ready, Attempt, Lease, Worker, Gun}, State) ->
+    connection_ready(Attempt, Lease, Worker, Gun, State);
+handle_info({connection_failed, Attempt, Lease, Worker}, State) ->
+    connection_failed(Attempt, Lease, Worker, State);
+handle_info({connect_timeout, Attempt, Lease}, State) ->
+    timeout_attempt(Attempt, Lease, State);
+handle_info({'DOWN', Monitor, process, _, _}, State) ->
+    resource_down(Monitor, State);
 handle_info(_, State) ->
     {noreply, State}.
 
 -doc false.
 -spec terminate(term(), state()) -> ok.
-terminate(_, _) ->
+terminate(_, #{connections := Connections}) ->
+    %% Parent shutdown bypasses handle_continue(close). Do not wait in this
+    %% callback: workers trap the link exit and also monitor this coordinator.
+    maps:foreach(fun(_, Entry) -> stop_worker(Entry) end, Connections),
     ok.
 
 -doc "Redact sensitive status data while preserving a safe failure category and stack MFAs.".
@@ -133,6 +202,148 @@ format_status(Status) ->
     end, Status).
 
 call_timeout() -> 1000.
+
+-spec acquire_connection(reference(), config(), pos_integer(), trust(), gen_server:from(),
+    state()) -> {reply, failure(), state()} | {noreply, state()}.
+acquire_connection(Attempt, Config, Timeout, Trust, From, #{connections := Entries} = State) ->
+    case {maps:is_key(Attempt, Entries), map_size(Entries) < ?MAX_LEASES} of
+        {true, _} ->
+            {reply, failure(invalid_argument, <<"Attempt reference already in use">>), State};
+        {_, false} ->
+            {reply, failure(capacity_exceeded, <<"Connection capacity exhausted">>), State};
+        {false, true} -> start_connection(Attempt, Config, Timeout, Trust, From, State)
+    end.
+
+start_connection(Attempt, #{base_url := URL}, Timeout, Trust, From,
+        #{connections := Entries} = State) ->
+    Lease = make_ref(),
+    case openai_connection:start_link(self(), Attempt, Lease, URL, Timeout, Trust) of
+        {ok, Worker} ->
+            Holder = element(1, From),
+            Entry = #{worker => Worker, worker_monitor => monitor(process, Worker),
+                gun => undefined, gun_monitor => undefined, holder => Holder,
+                holder_monitor => monitor(process, Holder), lease => Lease, phase => connecting,
+                timer => erlang:send_after(Timeout, self(), {connect_timeout, Attempt, Lease}),
+                from => From, waiters => []},
+            {noreply, State#{connections := Entries#{Attempt => Entry}}};
+        {error, _} -> {reply, connection_error(), State}
+    end.
+
+%% Gun init registers before starting DNS/TCP/TLS. This closes the worker-death
+%% window between creating Gun and learning its PID; stale startups cannot connect.
+register_connection(Attempt, Lease, Worker, Gun, #{connections := Entries} = State) ->
+    case maps:find(Attempt, Entries) of
+        {ok, #{lease := Lease, worker := Worker, gun := undefined} = Entry} ->
+            New = Entry#{gun := Gun, gun_monitor := monitor(process, Gun)},
+            Reply = case maps:get(phase, Entry) of
+                connecting -> ok;
+                _ -> failure(cancelled, <<"Connection attempt cancelled">>)
+            end,
+            {reply, Reply, State#{connections := Entries#{Attempt := New}}};
+        _ -> {reply, failure(cancelled, <<"Stale connection attempt">>), State}
+    end.
+
+connection_ready(Attempt, Lease, Worker, Gun,
+        #{context := Context, connections := Entries} = State) ->
+    case maps:find(Attempt, Entries) of
+        {ok, #{lease := Lease, worker := Worker, gun := Gun, phase := connecting} = Entry} ->
+            _ = erlang:cancel_timer(maps:get(timer, Entry)),
+            Handle = #{coordinator => self(), context => Context, attempt => Attempt,
+                lease => Lease, worker => Worker, connection => Gun},
+            reply_pending(Entry, {ok, Handle}),
+            {noreply, State#{connections := Entries#{Attempt := Entry#{phase := ready,
+                from := undefined}}}};
+        _ -> {noreply, State}
+    end.
+
+connection_failed(Attempt, Lease, Worker, #{connections := Entries} = State) ->
+    case maps:find(Attempt, Entries) of
+        {ok, #{lease := Lease, worker := Worker} = Entry} ->
+            {noreply, put_stopping(Attempt, Entry, connection_error(), State)};
+        _ -> {noreply, State}
+    end.
+
+timeout_attempt(Attempt, Lease, #{connections := Entries} = State) ->
+    case maps:find(Attempt, Entries) of
+        {ok, #{lease := Lease, phase := connecting} = Entry} ->
+            Error = failure(timeout, <<"Connection readiness timed out">>),
+            {noreply, put_stopping(Attempt, Entry, Error, State)};
+        _ -> {noreply, State}
+    end.
+
+stop_attempt(Attempt, Lease, From, #{connections := Entries} = State) ->
+    case maps:find(Attempt, Entries) of
+        {ok, #{lease := Stored, waiters := Waiters} = Entry}
+                when Lease =:= any; Lease =:= Stored ->
+            New = Entry#{waiters := [From | Waiters]},
+            Error = failure(cancelled, <<"Connection attempt cancelled">>),
+            {noreply, put_stopping(Attempt, New, Error, State)};
+        _ -> {reply, ok, State}
+    end.
+
+put_stopping(Attempt, Entry, Error, #{connections := Entries} = State) ->
+    State#{connections := Entries#{Attempt := stop_entry(Entry, Error)}}.
+
+-spec stop_entry(entry(), failure()) -> entry().
+stop_entry(Entry, Error) ->
+    reply_pending(Entry, Error),
+    _ = erlang:cancel_timer(maps:get(timer, Entry)),
+    stop_worker(Entry),
+    Entry#{phase := stopping, from := undefined}.
+
+stop_worker(#{worker := Worker, gun := Gun}) ->
+    case Worker of undefined -> ok; _ -> Worker ! stop end,
+    %% If the worker crashed, it cannot confirm cleanup. A tracked Gun PID is
+    %% still monitored by the coordinator and must die before capacity is freed.
+    case {Worker, Gun} of
+        {undefined, Pid} when is_pid(Pid) -> exit(Pid, kill), ok;
+        _ -> ok
+    end.
+
+reply_pending(#{from := undefined}, _) -> ok;
+reply_pending(#{from := From}, Reply) -> gen_server:reply(From, Reply).
+
+stop_all(#{connections := Entries} = State) ->
+    maps:fold(fun(Attempt, Entry, Acc) -> put_stopping(Attempt, Entry, closed(), Acc) end,
+        State, Entries).
+
+resource_down(Monitor, #{connections := Entries} = State) ->
+    Remaining = maps:fold(fun(Attempt, Entry, Acc) ->
+        Updated = entry_down(Monitor, Entry),
+        case completed(Updated) of
+            true -> finalize(Updated), Acc;
+            false -> Acc#{Attempt => Updated}
+        end
+    end, #{}, Entries),
+    transition(State#{connections := Remaining}).
+
+-spec entry_down(reference(), entry()) -> entry().
+entry_down(Monitor, #{holder_monitor := Monitor} = Entry) ->
+    stop_entry(Entry, failure(cancelled, <<"Connection holder terminated">>));
+entry_down(Monitor, #{worker_monitor := Monitor} = Entry) ->
+    stop_entry(Entry#{worker := undefined}, connection_error());
+entry_down(Monitor, #{gun_monitor := Monitor} = Entry) ->
+    stop_entry(Entry#{gun := undefined}, connection_error());
+entry_down(_, Entry) -> Entry.
+
+-spec completed(entry()) -> boolean().
+completed(#{worker := undefined, gun := undefined}) -> true;
+completed(_) -> false.
+
+-spec finalize(entry()) -> ok.
+finalize(Entry) ->
+    _ = erlang:cancel_timer(maps:get(timer, Entry)),
+    demonitor(maps:get(holder_monitor, Entry), [flush]),
+    lists:foreach(fun(From) -> gen_server:reply(From, ok) end, maps:get(waiters, Entry)).
+
+transition(#{status := closing, context := Context, connections := Entries} = State)
+        when map_size(Entries) =:= 0 ->
+    %% Only this path certifies cleanup, including a context with no connections.
+    %% All concurrent close monitors observe the same context-specific proof.
+    {stop, {shutdown, {client_closed, Context}}, State};
+transition(State) -> {noreply, State}.
+
+connection_error() -> failure(connection_error, <<"Connection failed">>).
 
 -spec new_config({ok, config()} | failure()) -> {ok, client()} | failure().
 new_config({ok, Config}) ->
@@ -170,28 +381,33 @@ call(#{coordinator := Pid, context := Context, overrides := Overrides}, Request,
     catch exit:Reason -> call_error(Operation, Reason) end;
 call(_, _, _) -> invalid_handle().
 
--spec close_result(reply(), pid(), reference()) -> ok | failure().
-close_result(closing, Pid, Monitor) -> await_closed(Pid, Monitor, closing);
-close_result({error, #{kind := closed}}, Pid, Monitor) -> await_closed(Pid, Monitor, unconfirmed);
-close_result({error, #{kind := timeout}}, Pid, Monitor) ->
+-spec close_result(reply(), pid(), reference(), reference()) -> ok | failure().
+close_result(closing, Pid, Monitor, Context) -> await_closed(Pid, Monitor, Context, closing);
+close_result({error, #{kind := closed}}, Pid, Monitor, Context) ->
+    await_closed(Pid, Monitor, Context, unconfirmed);
+close_result({error, #{kind := timeout}}, Pid, Monitor, Context) ->
     receive
-        {'DOWN', Monitor, process, Pid, Reason} -> down_result(Reason)
+        {'DOWN', Monitor, process, Pid, Reason} -> down_result(Reason, Context)
     after 0 -> close_timeout(acceptance, unconfirmed)
     end;
-close_result({error, _} = Error, _, _) -> Error.
+close_result({error, _} = Error, _, _, _) -> Error.
 
--spec await_closed(pid(), reference(), unconfirmed | closing) -> ok | failure().
-await_closed(Pid, Monitor, State) ->
+-spec await_closed(pid(), reference(), reference(), unconfirmed | closing) -> ok | failure().
+await_closed(Pid, Monitor, Context, State) ->
     receive
-        {'DOWN', Monitor, process, Pid, Reason} -> down_result(Reason)
+        {'DOWN', Monitor, process, Pid, Reason} -> down_result(Reason, Context)
     after call_timeout() -> close_timeout(termination, State)
     end.
 
-down_result(normal) -> ok;
-down_result(shutdown) -> ok;
-down_result(noproc) -> ok;
-down_result({shutdown, _}) -> ok;
-down_result(Reason) -> internal_error(close, Reason).
+down_result({shutdown, {client_closed, Context}}, Context) -> ok;
+down_result(noproc, _) -> ok;
+down_result(normal, _) -> interrupted_close();
+down_result(shutdown, _) -> interrupted_close();
+down_result({shutdown, _}, _) -> interrupted_close();
+down_result(Reason, _) -> internal_error(close, Reason).
+
+interrupted_close() ->
+    failure(closed, <<"Context stopped before resource cleanup was confirmed">>).
 
 close_timeout(Phase, State) ->
     {error, #{kind => timeout, message => <<"Client termination has not been confirmed">>,

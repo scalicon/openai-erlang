@@ -32,7 +32,8 @@ validated client settings. Context is separate from user configuration because
 it identifies a runtime context, not a configurable client option.
 
 The child receives Context and Config in start_link/2, which passes
-{Context, Config} to init/1. State stores context, base config and status=running.
+{Context, Config} to init/1. State stores context, base config, status=running
+and an empty connection registry, without opening connections.
 """.
 -spec start_client(pid(), reference(), openai_client:config()) ->
     supervisor:startchild_ret().
