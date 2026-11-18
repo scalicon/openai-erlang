@@ -10,6 +10,7 @@
 
 -export([new/1, with_options/2, close/1, config/1, start_link/2]).
 -export([acquire/4, release/1, cancel/2]).
+-export([http_target/1, http_cancel/3]).
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2, handle_continue/2,
     terminate/2, format_status/1]).
 -export_type([client/0, options/0, config/0, error/0, lease/0, trust/0]).
@@ -25,20 +26,25 @@
 -type lease() :: #{coordinator := pid(), context := reference(), attempt := reference(),
     lease := reference(), worker := pid(), connection := pid()}.
 -type trust() :: system | [binary()].
+-type reuse_key() :: {binary(), inet:port_number(), trust()}.
 -type entry() :: #{worker := pid() | undefined, worker_monitor := reference(),
     gun := pid() | undefined, gun_monitor := reference() | undefined,
-    holder := pid(), holder_monitor := reference(), lease := reference(),
-    phase := connecting | ready | stopping, timer := reference(),
+    holder := pid() | undefined, holder_monitor := reference() | undefined, lease := reference(),
+    phase := connecting | ready | idle | stopping, timer := reference(), key := reuse_key(),
     from := gen_server:from() | undefined, waiters := [gen_server:from()]}.
+-type driver() :: #{pid := pid(), monitor := reference(),
+    down := boolean(), reported := boolean(), waiters := [gen_server:from()]}.
 %% State has no derived handles/credentials. Closed means the process is gone.
 -type state() :: #{context := reference(), config := config(), status := running | closing,
-    connections := #{reference() => entry()}}.
--type operation() :: new | with_options | close | config | acquire | release | cancel.
+    connections := #{reference() => entry()}, requests := #{reference() => driver()}}.
+-type operation() :: new | with_options | close | config | acquire | release | cancel | request.
 -type error_kind() :: invalid_argument | unsupported_option | missing_credentials |
     application_not_started | client_start_failed | closed | timeout | internal_error |
-    capacity_exceeded | connection_error | cancelled.
+    capacity_exceeded | connection_error | cancelled | unknown_request | duplicate_request_ref |
+    body_too_large | invalid_response | cleanup_timeout.
 -type fault_tag() :: badarg | badmatch | badarith | case_clause | function_clause |
-    undef | bad_return_value | killed | unexpected_exit.
+    undef | bad_return_value | killed | unexpected_exit | connection_closed |
+    connection_refused | dns_error | tls_error.
 -type diagnostic() :: #{tag := fault_tag(), stack := [mfa()]}.
 -type error() :: #{kind := error_kind(), message := binary(), operation => operation(),
     phase => startup | acceptance | termination, close_state => unconfirmed | closing,
@@ -48,8 +54,12 @@
     {close, reference()} |
     {acquire, reference(), overrides(), reference(), pos_integer(), trust()} |
     {release, reference(), reference(), reference()} | {cancel, reference(), reference()} |
-    {connection_started, reference(), reference(), pid(), pid()}.
--type reply() :: ok | closing | config() | {ok, lease()} | failure().
+    {connection_started, reference(), reference(), pid(), pid()} |
+    {http_register, reference(), overrides(), reference(), integer()} |
+    {http_cancel, reference(), reference()} |
+    {checkout, reference(), binary(), reference(), pos_integer(), trust()} |
+    {checkin, reference(), reference(), reference()}.
+-type reply() :: ok | closing | config() | {ok, lease()} | {ok, config()} | failure().
 -type closed_reason() :: {shutdown, {client_closed, reference()}}.
 
 -doc "Validate options and synchronously start a temporary context under the running application.".
@@ -97,6 +107,20 @@ cancel(#{context := Context} = Client, Attempt) when is_reference(Attempt) ->
     transport_call(Client, {cancel, Context, Attempt}, cancel);
 cancel(_, _) -> invalid_handle().
 
+-doc "Internal control address; neither outbound nor inbound bodies pass through coordinator.".
+-spec http_target(client()) -> {ok, pid(), reference(), overrides()} | failure().
+http_target(#{coordinator := Pid, context := Context, overrides := Overrides})
+        when is_pid(Pid), node(Pid) =:= node(), is_reference(Context), is_map(Overrides) ->
+    {ok, Pid, Context, Overrides};
+http_target(_) -> invalid_handle().
+
+-doc "Internal cancellation; unknown/completed references have no remembered history.".
+-spec http_cancel(client(), reference(), pos_integer()) -> ok | failure().
+http_cancel(#{coordinator := Pid, context := Context}, Ref, Wait) when is_pid(Pid) ->
+    try gen_server:call(Pid, {http_cancel, Context, Ref}, Wait)
+    catch exit:Reason -> call_error(cancel, Reason) end;
+http_cancel(_, _, _) -> invalid_handle().
+
 %% Connection timeout is managed by the coordinator, not by a caller abandoning
 %% an RPC. This internal wait also observes coordinator death via gen_server.
 transport_call(#{coordinator := Pid}, Request, Operation) when is_pid(Pid) ->
@@ -132,7 +156,8 @@ start_link(Context, Config) ->
 -spec init({reference(), config()}) -> {ok, state()}.
 init({Context, Config}) ->
     process_flag(trap_exit, true),
-    {ok, #{context => Context, config => Config, status => running, connections => #{}}}.
+    {ok, #{context => Context, config => Config, status => running,
+        connections => #{}, requests => #{}}}.
 
 -doc false.
 -spec handle_call(request(), gen_server:from(), state()) ->
@@ -146,6 +171,10 @@ handle_call({release, Context, Attempt, Lease}, From, #{context := Context} = St
     stop_attempt(Attempt, Lease, From, State);
 handle_call({cancel, Context, Attempt}, From, #{context := Context} = State) ->
     stop_attempt(Attempt, any, From, State);
+handle_call({checkin, Context, Attempt, Lease}, _, #{context := Context} = State) ->
+    checkin(Attempt, Lease, State);
+handle_call({http_cancel, Context, Ref}, From, #{context := Context} = State) ->
+    cancel_request(Ref, From, State);
 handle_call(_, _, #{status := closing} = State) ->
     {reply, closed(), State};
 handle_call({check, Context}, _, #{context := Context} = State) ->
@@ -155,6 +184,12 @@ handle_call({config, Context, Overrides}, _, #{context := Context, config := Bas
 handle_call({acquire, Context, Overrides, Attempt, Timeout, Trust}, From,
         #{context := Context, config := Base} = State) ->
     acquire_connection(Attempt, maps:merge(Base, Overrides), Timeout, Trust, From, State);
+handle_call({checkout, Context, URL, Attempt, Timeout, Trust}, From,
+        #{context := Context, config := Base} = State) ->
+    checkout(Attempt, Base#{base_url := URL}, Timeout, Trust, From, State);
+handle_call({http_register, Context, Overrides, Ref, Deadline}, From,
+        #{context := Context, config := Base} = State) ->
+    register_request(maps:merge(Base, Overrides), Ref, Deadline, From, State);
 handle_call(_, _, State) ->
     {reply, invalid_handle(), State}.
 
@@ -178,15 +213,22 @@ handle_info({connect_timeout, Attempt, Lease}, State) ->
     timeout_attempt(Attempt, Lease, State);
 handle_info({'DOWN', Monitor, process, _, _}, State) ->
     resource_down(Monitor, State);
+handle_info({http_result_sent, Ref, Pid}, #{requests := Requests} = State) ->
+    case maps:find(Ref, Requests) of
+        {ok, #{pid := Pid} = Driver} ->
+            {noreply, State#{requests := Requests#{Ref := Driver#{reported := true}}}};
+        _ -> {noreply, State}
+    end;
 handle_info(_, State) ->
     {noreply, State}.
 
 -doc false.
 -spec terminate(term(), state()) -> ok.
-terminate(_, #{connections := Connections}) ->
+terminate(_, #{connections := Connections, requests := Requests}) ->
     %% Parent shutdown bypasses handle_continue(close). Do not wait in this
     %% callback: workers trap the link exit and also monitor this coordinator.
     maps:foreach(fun(_, Entry) -> stop_worker(Entry) end, Connections),
+    maps:foreach(fun(_, #{pid := Pid}) -> Pid ! {http_stop, closed} end, Requests),
     ok.
 
 -doc "Redact sensitive status data while preserving a safe failure category and stack MFAs.".
@@ -224,7 +266,7 @@ start_connection(Attempt, #{base_url := URL}, Timeout, Trust, From,
                 gun => undefined, gun_monitor => undefined, holder => Holder,
                 holder_monitor => monitor(process, Holder), lease => Lease, phase => connecting,
                 timer => erlang:send_after(Timeout, self(), {connect_timeout, Attempt, Lease}),
-                from => From, waiters => []},
+                from => From, waiters => [], key => reuse_key(URL, Trust)},
             {noreply, State#{connections := Entries#{Attempt => Entry}}};
         {error, _} -> {reply, connection_error(), State}
     end.
@@ -304,6 +346,8 @@ reply_pending(#{from := undefined}, _) -> ok;
 reply_pending(#{from := From}, Reply) -> gen_server:reply(From, Reply).
 
 stop_all(#{connections := Entries} = State) ->
+    maps:foreach(fun(_, #{pid := Pid}) -> Pid ! {http_stop, closed} end,
+        maps:get(requests, State)),
     maps:fold(fun(Attempt, Entry, Acc) -> put_stopping(Attempt, Entry, closed(), Acc) end,
         State, Entries).
 
@@ -315,7 +359,13 @@ resource_down(Monitor, #{connections := Entries} = State) ->
             false -> Acc#{Attempt => Updated}
         end
     end, #{}, Entries),
-    transition(State#{connections := Remaining}).
+    Requests = maps:map(fun(_, Driver) ->
+        case maps:get(monitor, Driver) of
+            Monitor -> Driver#{down := true};
+            _ -> Driver
+        end
+    end, maps:get(requests, State)),
+    transition(finish_requests(State#{connections := Remaining, requests := Requests})).
 
 -spec entry_down(reference(), entry()) -> entry().
 entry_down(Monitor, #{holder_monitor := Monitor} = Entry) ->
@@ -333,17 +383,92 @@ completed(_) -> false.
 -spec finalize(entry()) -> ok.
 finalize(Entry) ->
     _ = erlang:cancel_timer(maps:get(timer, Entry)),
-    demonitor(maps:get(holder_monitor, Entry), [flush]),
+    clear_holder(Entry),
     lists:foreach(fun(From) -> gen_server:reply(From, ok) end, maps:get(waiters, Entry)).
 
-transition(#{status := closing, context := Context, connections := Entries} = State)
-        when map_size(Entries) =:= 0 ->
+transition(#{status := closing, context := Context, connections := Entries,
+        requests := Requests} = State) when map_size(Entries) =:= 0, map_size(Requests) =:= 0 ->
     %% Only this path certifies cleanup, including a context with no connections.
     %% All concurrent close monitors observe the same context-specific proof.
     {stop, {shutdown, {client_closed, Context}}, State};
 transition(State) -> {noreply, State}.
 
 connection_error() -> failure(connection_error, <<"Connection failed">>).
+
+%% Reuse is confined to this context and these actual transport settings.
+%% Bearer credentials are per-request headers, never connection identity.
+-spec reuse_key(binary(), trust()) -> reuse_key().
+reuse_key(URL, Trust) ->
+    #{host := Host} = URI = uri_string:parse(URL),
+    CAs = case Trust of system -> system; _ -> lists:usort(Trust) end,
+    {string:lowercase(Host), maps:get(port, URI, 443), CAs}.
+
+checkout(Attempt, #{base_url := URL} = Config, Timeout, Trust, From,
+        #{connections := Entries} = State) ->
+    Key = reuse_key(URL, Trust),
+    Idle = [{A, E} || {A, #{phase := idle, key := K} = E} <- maps:to_list(Entries), K =:= Key],
+    case {maps:is_key(Attempt, Entries), Idle} of
+        {true, _} -> {reply, failure(invalid_argument, <<"Attempt already active">>), State};
+        {false, [{Old, Entry} | _]} ->
+            Holder = element(1, From), Lease = make_ref(),
+            New = Entry#{phase := ready, lease := Lease, holder := Holder,
+                holder_monitor := monitor(process, Holder)},
+            Handle = #{coordinator => self(), context => maps:get(context, State),
+                attempt => Attempt, lease => Lease, worker => maps:get(worker, Entry),
+                connection => maps:get(gun, Entry)},
+            Updated = (maps:remove(Old, Entries))#{Attempt => New},
+            {reply, {ok, Handle}, State#{connections := Updated}};
+        {false, []} -> acquire_connection(Attempt, Config, Timeout, Trust, From, State)
+    end.
+
+checkin(Attempt, Lease, #{connections := Entries, status := Status} = State) ->
+    case maps:find(Attempt, Entries) of
+        {ok, #{lease := Lease, phase := ready} = Entry} when Status =:= running ->
+            clear_holder(Entry),
+            Idle = Entry#{phase := idle, holder := undefined, holder_monitor := undefined},
+            {reply, ok, State#{connections := Entries#{Attempt := Idle}}};
+        _ -> {reply, closed(), State}
+    end.
+
+clear_holder(#{holder_monitor := undefined}) -> ok;
+clear_holder(#{holder_monitor := Monitor}) -> demonitor(Monitor, [flush]), ok.
+
+register_request(Config, Ref, Deadline, From, #{requests := Requests} = State) ->
+    case {maps:is_key(Ref, Requests), map_size(Requests) < ?MAX_LEASES,
+            Deadline > erlang:monotonic_time(millisecond)} of
+        {true, _, _} ->
+            {reply, failure(duplicate_request_ref, <<"Request reference already active">>), State};
+        {_, _, false} -> {reply, failure(timeout, <<"Request deadline expired">>), State};
+        {_, false, _} ->
+            {reply, failure(capacity_exceeded, <<"Request capacity exhausted">>), State};
+        {false, true, true} ->
+            Pid = element(1, From),
+            link(Pid),
+            Driver = #{pid => Pid, monitor => monitor(process, Pid),
+                down => false, reported => false, waiters => []},
+            {reply, {ok, Config}, State#{requests := Requests#{Ref => Driver}}}
+    end.
+
+cancel_request(Ref, From, #{requests := Requests} = State) ->
+    case maps:find(Ref, Requests) of
+        {ok, #{reported := false, down := false, pid := Pid, waiters := Waiters} = Driver} ->
+            Pid ! {http_stop, cancelled},
+            {noreply, State#{requests := Requests#{Ref := Driver#{waiters := [From | Waiters]}}}};
+        _ -> {reply, failure(unknown_request, <<"Request is not active">>), State}
+    end.
+
+finish_requests(#{requests := Requests, connections := Entries} = State) ->
+    Remaining = maps:filter(fun(_, Driver) ->
+        Owned = lists:any(fun(#{holder := Holder}) -> Holder =:= maps:get(pid, Driver) end,
+            maps:values(Entries)),
+        case maps:get(down, Driver) andalso not Owned of
+            true ->
+                lists:foreach(fun(F) -> gen_server:reply(F, ok) end, maps:get(waiters, Driver)),
+                false;
+            false -> true
+        end
+    end, Requests),
+    State#{requests := Remaining}.
 
 -spec new_config({ok, config()} | failure()) -> {ok, client()} | failure().
 new_config({ok, Config}) ->

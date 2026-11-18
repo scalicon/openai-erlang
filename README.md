@@ -2,9 +2,9 @@
 
 An unofficial OpenAI SDK for Erlang/OTP by SCALICON INC.
 
-Under development. Local client creation, immutable option overrides and explicit
-closing are implemented, along with internal exclusive HTTPS connection leases.
-API requests, streaming and realtime connections are not yet implemented;
+Under development. Local client lifecycle, buffered HTTPS and sequential HTTP/1.1
+reuse are implemented.
+Resource methods, streaming and realtime connections are not yet implemented;
 client creation does not open network connections.
 
 See [public contracts](docs/CONTRACTS.md) for the supported client options and

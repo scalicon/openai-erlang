@@ -25,103 +25,45 @@ are supported; binary keys and all unknown keys are rejected:
 
 The URL restrictions, particularly rejecting query strings, are limitations of
 this implementation, **not Python SDK behavior**. Values are configuration only;
-connection leases are internal; no HTTP request/driver implementation is included.
+connection leases and buffered HTTP requests are internal transport facilities.
 Other options, callable credentials, `null` and `omit` at these positions are rejected explicitly.
 `undefined` in supported overrides preserves the inherited value. Environment
 is not re-read by `with_options`.
 
-Each context is a dynamic `temporary` coordinator under `openai_sup`, with no
-link to its creator and no automatic restart after failure. Handles contain
-immutable overrides. The coordinator retains only its base configuration, never
-derived handles or their credentials. API keys are ordinary binaries, analogous
-to Python SDK strings; override values belong to their handles and are reclaimed
-by normal GC. There is no credential registry or callable provider support.
-Arbitrary printing of handles/configuration may reveal keys: do not log them
-in full. SDK errors and coordinator `format_status` redact sensitive data;
-arbitrary OTP tracing/debug logging is not a redaction boundary.
-`openai_client:config/1` is an internal credential-bearing accessor, not exported
-from the public `openai` facade. Atom-only Client options do not change binary
-JSON request/response keys.
+Client contexts are independent of their creators and are not automatically
+restarted after failure. Derived handles keep immutable overrides and share the
+original context's lifecycle. API keys are ordinary binaries; avoid logging full
+handles/configuration. Controlled SDK diagnostics redact sensitive data, but
+arbitrary printing or VM introspection does not hide credentials.
 
-Startup is synchronous via `supervisor:start_child`; `init` only stores ready
-configuration, without networking, waiting for other processes or connection
-creation. The 1-second initialization timeout does **not** bound waiting in the
-supervisor queue: a suspended/stuck supervisor can delay `new`, and no hard
-overall startup deadline is guaranteed. There is no startup helper, alias,
-initialization handshake or application admission barrier. A call racing
-application shutdown may return a handle that immediately becomes closed, or a
-normalized unavailable error if shutdown wins. Connections are opened only by
-internal acquire.
-An abandoned queued startup may still create an application-owned context;
-application shutdown also cleans up those forgotten contexts.
+Client creation performs no network work. Startup has no hard overall deadline;
+a suspended supervisor can delay it. A call racing application shutdown may
+return an immediately closed handle or a normalized unavailable error. Forgotten
+live contexts require explicit close or application shutdown.
 
-Close has three distinct stages: the request has not yet been accepted; the
-coordinator has accepted it and set `closing`; the coordinator has terminated.
-An acceptance timeout reports `phase => acceptance, close_state => unconfirmed`:
-it does **not** prove acceptance or cancellation, and the queued request may still
-be accepted later. After acknowledgement, a termination timeout reports
-`phase => termination, close_state => closing`. Accepted closing continues even
-if the caller exits; new overrides/config access are rejected. Coordinator calls
-and termination confirmation each have a finite 1-second guard. For an active
-close, `ok` requires a context-matching cleanup marker in the monitored
-coordinator termination: internally `{shutdown, {client_closed, Context}}`.
-Only the empty resource registry permits this marker, including a Client that
-never opened connections. Plain `normal`/`shutdown` or a mismatched marker gives
-a normalized closed error; unexpected crashes retain an internal error. ACK or
-coordinator death alone is not cleanup evidence.
+For a live context, successful close confirms cleanup of its owned resources and
+coordinator termination. An already dead context returns idempotent no-op
+`ok`, without confirming historical cleanup. Concurrent close is safe; old
+handles never revive after application restart. An acceptance timeout reports
+`phase => acceptance, close_state => unconfirmed` and does not prove acceptance
+or cancellation. After acceptance, timeout reports
+`phase => termination, close_state => closing`; cleanup continues independently
+of the caller, and new work is rejected. Failure during active close is normalized
+rather than treated as proof of cleanup. Application shutdown initiates cleanup;
+its return alone is not a per-resource cleanup acknowledgement.
 
-If the monitor instead reports `noproc`, close returns `ok` as a safe no-op.
-This **does not confirm historical cleanup**: workers/Gun may still be closing
-after coordinator death. Repeated close remains idempotent, with no registry or
-tombstones tracking the past. Concurrent callers monitoring a live coordinator
-observe the same context-specific cleanup marker. Other operations on a dead
-context report closed; old handles never revive after application restart.
-Safe failure tags and stack MFAs omit raw arguments/reason payloads.
+### Transport status
 
-Explicit Client close waits for its connection workers and Gun processes before
-the coordinator terminates with its cleanup marker. Application shutdown has a 5-second OTP
-budget per coordinator; its termination callback signals cleanup without waiting.
-Workers also observe coordinator death and close their connections. Return from
-`application:stop/1` alone is not a per-resource cleanup acknowledgement; resource
-monitors confirm completion. Forgotten live contexts otherwise remain until close
-or application shutdown. Shutdown interrupting an active `close` returns a closed
-error rather than claiming confirmed resource cleanup. Request-driver cleanup
-remains future work.
+Buffered HTTPS and sequential HTTP/1.1 reuse are implemented internally, with
+cancellation, operation deadlines and bounded cleanup. HTTP statuses, including
+401, remain raw transport results; future public resource APIs must perform SDK
+error classification, including the equivalent of Python AuthenticationError.
 
-`openai_sup` links to its temporary coordinators; callers have no lifecycle link
-to them. A coordinator crash leaves independent contexts and callers running.
-Root supervisor failure terminates its coordinators; restarting the application
-does not revive old handles. The close caller owns the termination monitor.
-Request-owner death cleanup and stream reply routing remain FND-0013; coordinator
-callbacks must not perform network waits or response processing.
-
-### Internal connections
-
-Each internal acquire creates a permanent owner worker and a dedicated Gun TLS
-connection using HTTP/1.1 with peer/hostname verification. The worker is linked
-to the coordinator; both trap exits, and the worker additionally monitors the
-coordinator, including normal exit. Gun is linked to its owner worker with
-`supervise=false`; there is no restart/reconnect, pooling, reuse or request sending.
-Gun init registers its PID with the coordinator before networking so a crashed
-startup cannot leave an untracked connection. Other Gun events use its defaults.
-
-The current internal limit is **8 pending, active or closing leases combined per
-context**, defined by `MAX_LEASES`; excess acquire fails immediately with
-`capacity_exceeded`, without queuing. This is an implementation restriction, not
-Python SDK behavior. Independent leases may connect concurrently. Each attempt
-has a finite readiness timeout (internal argument, 1–30000 ms), with separate
-AttemptRef/LeaseRef fencing; stale ready/release/cancel events cannot affect a
-different attempt. A holder monitor cancels pending/active leases when it dies.
-This is lease-holder cleanup, not yet HTTP request cancellation.
-
-Release/cancel retain capacity until monitors confirm both worker and Gun death.
-The worker uses `gun:shutdown/1` (also supported with `supervise=false`) and
-observes termination, escalating to kill after one
-second if necessary; coordinator also closes a tracked Gun if its worker dies.
-One failure leaves other leases and independent contexts running. Internal
-acquire/release/cancel are not public functions on `openai`; no public transport
-options have been added. These guarantees cover connections, not future request,
-SSE or WebSocket drivers.
+Current internal limits are 8 connections per context (including idle/closing)
+and a 1 MiB response body. These are implementation restrictions, not Python SDK
+limits. Resource methods, streaming, HTTP/2, retries, redirect following and
+Content-Encoding decoding are not implemented. Public request examples will
+accompany resource APIs.
 
 | Contract | Erlang signatures and return variants | Python counterpart | Ownership and lifecycle |
 |---|---|---|---|

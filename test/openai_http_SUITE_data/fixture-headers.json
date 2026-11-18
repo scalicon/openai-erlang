@@ -1,0 +1,11 @@
+{
+  "success": {
+    "content-type": "application/json",
+    "x-request-id": "dc35319a-44ed-4564-a67c-b94141b9046a"
+  },
+  "invalid-key": {
+    "content-type": "application/json",
+    "www-authenticate": "Bearer realm=\"OpenAI API\"",
+    "x-request-id": "f1d5b041-b75e-4e5c-b88e-8b1ffe93f9f8"
+  }
+}
