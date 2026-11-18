@@ -2,13 +2,12 @@
 
 An unofficial OpenAI SDK for Erlang/OTP by SCALICON INC.
 
-Under development. The current implementation is an OTP application skeleton
-with an empty root supervisor and a public module without exported functions.
-API requests, client contexts, streaming and realtime connections are not yet
-implemented.
+Under development. Local client creation, immutable option overrides and explicit
+closing are implemented. API requests, streaming and realtime connections are
+not yet implemented; client creation does not open network connections.
 
-The agreed [public contracts](docs/CONTRACTS.md) describe the planned interfaces,
-ownership and lifecycle; they do not imply implemented APIs.
+See [public contracts](docs/CONTRACTS.md) for the supported client options and
+lifecycle, and the agreed future resource/value interfaces.
 
 ## Requirements
 
@@ -39,9 +38,8 @@ rebar3 ct
 rebar3 cover
 ```
 
-The current skeleton has no test suites yet; meaningful coverage requires the
-unit and Common Test cases added with each implementation task. No coverage
-threshold is imposed on the empty skeleton.
+Client lifecycle Common Test cases run with `rebar3 as test ct`. Resource/API
+coverage will grow with their implementations; no coverage threshold is imposed.
 
 ## Start
 
@@ -57,6 +55,20 @@ application on its code path, it can also be started explicitly:
 ```
 
 Application startup does not open network connections.
+
+```erlang
+{ok, Client} = openai:new(#{api_key => <<"your-api-key">>}),
+try
+    {ok, Derived} = openai:with_options(Client, #{base_url => <<"https://example.com/v1">>}),
+    ok = openai:close(Derived)  % Closes the shared context, including Client.
+after
+    openai:close(Client)        % Repeated close is safe.
+end.
+```
+
+Only the atom keys `api_key` and `base_url` are supported; other keys return an
+error. API keys are ordinary binaries; avoid logging full handles/configuration.
+See the contract for environment fallback and HTTPS URL restrictions.
 
 ## Development
 

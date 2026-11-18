@@ -9,11 +9,31 @@
 -moduledoc """
 Public entry point for the unofficial OpenAI SDK for Erlang/OTP.
 
-This module currently provides the public API namespace only; it exports no
-functions. Client construction, immutable option overrides and explicit closing
-will be introduced with their implementation, tests and documentation.
-
-Starting the OTP application does not open a network connection.
+Creates independent client contexts, derives immutable option overrides and
+explicitly closes shared contexts. The openai application must be started first.
+Client creation and application startup do not open network connections.
+Only api_key and base_url configuration are currently supported; resource APIs
+and network requests are not implemented yet. See docs/CONTRACTS.md.
 """.
 
--export([]).
+-export([new/1, with_options/2, close/1]).
+-export_type([client/0, options/0, error/0]).
+
+-type client() :: openai_client:client().
+-type options() :: openai_client:options().
+-type error() :: openai_client:error().
+
+-doc "Creates a local client context without network I/O. Requires a running openai application.".
+-spec new(options()) -> {ok, client()} | {error, error()}.
+new(Options) ->
+    openai_client:new(Options).
+
+-doc "Derives immutable overrides sharing the original client context and close lifecycle.".
+-spec with_options(client(), options()) -> {ok, client()} | {error, error()}.
+with_options(Client, Options) ->
+    openai_client:with_options(Client, Options).
+
+-doc "Closes the shared context. ok confirms coordinator termination; repeated close is safe.".
+-spec close(client()) -> ok | {error, error()}.
+close(Client) ->
+    openai_client:close(Client).

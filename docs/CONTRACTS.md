@@ -1,15 +1,79 @@
 # Public contracts
 
-Agreed design for implementation; these APIs are not implemented yet. Reference:
+Local Client lifecycle is implemented for the restricted options below. Resource,
+Stream, Connection, Page and response-value APIs remain agreed future interfaces.
+Reference:
 OpenAI Python SDK **v3.52.0**, commit `311924f055110122991cc23b988a1836793551a1`.
 The comparison below is source review, not a completed behavioral comparison.
-Names in the table describe future interfaces, not additional modules to create now.
+Future interfaces in the table are not instructions to create empty modules.
 
 Client, Response, Stream, Connection and Page are opaque handles/values; their PID/map
 representation is private. Error is a public, extensible map. Exported Erlang
-types and specs will accompany implementation, rather than empty declarations.
+types and specs accompany implementation, rather than empty declarations.
 Error `kind` is an atom and `message` is a UTF-8 binary. Page-specific
 `next_page_info` data remains for pagination tasks; value/presence rules follow below.
+
+## Supported Client lifecycle
+
+Start the `openai` application before `new/1`. Only the following atom keys
+are supported; binary keys and all unknown keys are rejected:
+
+| Option | Current validation/default |
+|---|---|
+| `api_key` | Nonempty UTF-8 binary, without NUL/CR/LF. If unset/`undefined` at `new`, read `OPENAI_API_KEY` once; missing credentials fail. An invalid explicit value never falls back to environment. |
+| `base_url` | Absolute HTTPS URL with a nonempty host and a valid port; default `<<"https://api.openai.com/v1">>`. Userinfo, query and fragment are rejected. |
+
+The URL restrictions, particularly rejecting query strings, are limitations of
+this implementation, **not Python SDK behavior**. Values are configuration only;
+no connection/HTTP/lease/driver implementation is included. Other options,
+callable credentials, `null` and `omit` at these positions are rejected explicitly.
+`undefined` in supported overrides preserves the inherited value. Environment
+is not re-read by `with_options`.
+
+Each context is a dynamic `temporary` coordinator under `openai_sup`, with no
+link to its creator and no automatic restart after failure. Handles contain
+immutable overrides. The coordinator retains only its base configuration, never
+derived handles or their credentials. API keys are ordinary binaries, analogous
+to Python SDK strings; override values belong to their handles and are reclaimed
+by normal GC. There is no credential registry or callable provider support.
+Arbitrary printing of handles/configuration may reveal keys: do not log them
+in full. SDK errors and coordinator `format_status` redact sensitive data;
+arbitrary OTP tracing/debug logging is not a redaction boundary.
+`openai_client:config/1` is an internal credential-bearing accessor, not exported
+from the public `openai` facade. Atom-only Client options do not change binary
+JSON request/response keys.
+
+Startup is synchronous via `supervisor:start_child`; `init` only stores ready
+configuration, without networking, waiting for other processes or connection
+creation. The 1-second initialization timeout does **not** bound waiting in the
+supervisor queue: a suspended/stuck supervisor can delay `new`, and no hard
+overall startup deadline is guaranteed. There is no startup helper, alias,
+initialization handshake or application admission barrier. A call racing
+application shutdown may return a handle that immediately becomes closed, or a
+normalized unavailable error if shutdown wins. Connections remain lazy future work.
+An abandoned queued startup may still create an application-owned context;
+application shutdown also cleans up those forgotten contexts.
+
+Close has three distinct stages: the request has not yet been accepted; the
+coordinator has accepted it and set `closing`; the coordinator has terminated.
+An acceptance timeout reports `phase => acceptance, close_state => unconfirmed`:
+it does **not** prove acceptance or cancellation, and the queued request may still
+be accepted later. After acknowledgement, a termination timeout reports
+`phase => termination, close_state => closing`. Accepted closing continues even
+if the caller exits; new overrides/config access are rejected. Coordinator calls
+and termination confirmation each have a finite 1-second guard. `ok` requires
+monitored normal/shutdown termination or confirmation that the PID is already
+gone; an unexpected failure during an active call/close is an internal error,
+not silently converted into `closed`/success. Safe failure tags and stack MFAs
+provide diagnostics without raw arguments/reason payloads. Already-dead PIDs
+have no recoverable historical exit reason; subsequent operations report closed.
+An old handle never binds to a new context after application restart.
+
+In this implementation the coordinator is the context's only runtime resource,
+so its confirmed death completes context cleanup. Application shutdown stops
+all such contexts, with a 5-second OTP shutdown budget per coordinator; forgotten
+live contexts otherwise remain until explicit close/shutdown. Cleanup of future
+connections/drivers, and their behavior on crashes, must be added with those tasks.
 
 | Contract | Erlang signatures and return variants | Python counterpart | Ownership and lifecycle |
 |---|---|---|---|
@@ -120,7 +184,8 @@ remains binary. Keep available `status`, `request_id`, `headers`, `body`,
 SDK atom; external error names/values never become atoms. This preserves a
 missing/null distinction that Python optional attributes may collapse to `None`.
 
-Examples of the planned interfaces:
+Examples of future value/serialization interfaces (not implemented yet;
+`default_headers` is outside the current Client option subset):
 
 ```erlang
 Data = openai_response:to_map(Response),
