@@ -92,7 +92,17 @@ start(Options) ->
 
 -spec start_listener(reference(), list(), settings(), #{scenario => pid()}) -> fixture().
 start_listener(Name, TLS, Settings, Scenario) ->
-    Dispatch = cowboy_router:compile([{'_', [{"/[...]", ?MODULE, Settings}]}]),
+    Routes =
+        case Scenario of
+            #{scenario := _} ->
+                [];
+            #{} ->
+                [
+                    {"/v1/ws", openai_wss_fixture_handler, Settings},
+                    {"/v1/ws-reject", openai_wss_fixture_handler, Settings}
+                ]
+        end,
+    Dispatch = cowboy_router:compile([{'_', Routes ++ [{"/[...]", ?MODULE, Settings}]}]),
     {ok, Listener} = cowboy:start_tls(
         Name,
         #{
