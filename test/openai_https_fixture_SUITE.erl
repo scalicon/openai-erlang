@@ -276,11 +276,12 @@ cleanup_race_result(Outcome) ->
                 {trace, Caller, send, {system, _, {terminate, normal}}, Scenario} -> ok
             after 3000 -> error(no_termination_request)
             end,
-            case Outcome of
-                normal -> Scenario ! {Gate, continue};
-                killed -> exit(Scenario, kill);
-                timeout -> ok
-            end,
+            _ =
+                case Outcome of
+                    normal -> Scenario ! {Gate, continue};
+                    killed -> exit(Scenario, kill);
+                    timeout -> ok
+                end,
             Result =
                 receive
                     {Ref, R} -> R
