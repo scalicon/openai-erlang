@@ -47,7 +47,6 @@ with_rebar_environment(Fun) ->
     Original = os:getenv("PATH"),
     {ok, OriginalCwd} = file:get_cwd(),
     Kill = filename:absname(os:find_executable("kill")),
-    Escript = filename:absname(os:find_executable("escript")),
     Dir = filename:absname(
         filename:join(
             "_checkout/tmp",
@@ -64,7 +63,7 @@ with_rebar_environment(Fun) ->
     lists:foreach(
         fun({File, Code}) ->
             ok = file:write_file(File, [
-                "#!", Escript, "\nmain(_) -> halt(", integer_to_list(Code), ").\n"
+                "#!/bin/sh\nexit ", integer_to_list(Code), "\n"
             ]),
             ok = file:change_mode(File, 8#755)
         end,
