@@ -17,6 +17,7 @@ and network requests are not implemented yet. See docs/CONTRACTS.md.
 """.
 
 -export([new/1, with_options/2, close/1]).
+
 -export_type([client/0, options/0, error/0]).
 
 -type client() :: openai_client:client().

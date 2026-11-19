@@ -5,8 +5,11 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_wss_SUITE).
+
 -moduledoc "Public Gun API WSS spike; no SDK WSS ownership or fragmentation coverage.".
+
 -include_lib("stdlib/include/assert.hrl").
+
 -export([all/0, suite/0, init_per_suite/1, end_per_suite/1]).
 -export([
     tls_verification/1,
@@ -23,7 +26,9 @@
 
 -type fixture() :: #{cacerts := [binary()], url := binary(), atom() => term()}.
 
-suite() -> [{timetrap, {seconds, 30}}].
+suite() ->
+    [{timetrap, {seconds, 30}}].
+
 all() ->
     [
         tls_verification,
@@ -37,11 +42,14 @@ all() ->
         no_http_reuse,
         realtime_route
     ].
+
 init_per_suite(Config) ->
     {ok, _} = application:ensure_all_started(gun),
     {ok, _} = application:ensure_all_started(cowboy),
     Config.
-end_per_suite(_) -> ok.
+
+end_per_suite(_) ->
+    ok.
 
 tls_verification(_) ->
     with_fixture(fun(F) ->

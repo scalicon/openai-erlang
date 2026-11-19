@@ -5,8 +5,11 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_wss_fixture_handler).
+
 -moduledoc "Controlled WebSocket messages on the existing HTTPS fixture listener.".
+
 -behaviour(cowboy_websocket).
+
 -export([init/2, websocket_init/1, websocket_handle/2, websocket_info/2]).
 
 -type state() :: #{observer := pid() | undefined}.

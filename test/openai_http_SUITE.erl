@@ -5,8 +5,11 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_http_SUITE).
+
 -moduledoc "Buffered HTTP transport tests against the shared Cowboy HTTPS fixture.".
+
 -include_lib("stdlib/include/assert.hrl").
+
 -export([all/0, suite/0, init_per_testcase/2, end_per_testcase/2]).
 -export([
     captures_and_credentials/1,
@@ -38,7 +41,9 @@
     raw_status_bodies/1
 ]).
 
-suite() -> [{timetrap, {seconds, 30}}].
+suite() ->
+    [{timetrap, {seconds, 30}}].
+
 all() ->
     [
         captures_and_credentials,
@@ -375,7 +380,9 @@ request_cleanup_capacity(Config) ->
     with_parked_requests(Config, 6, fun(Parked, Gate) ->
         true = erlang:suspend_process(Worker),
         1 = erlang:trace(Coordinator, true, [send, {tracer, self()}]),
-        Canceller = asynchronous_fun(fun() -> openai_http:cancel(C, maps:get(ref, R)) end),
+        Canceller = asynchronous_fun(fun() ->
+            openai_http:cancel(C, maps:get(ref, R))
+        end),
         try
             receive
                 {trace, Coordinator, send, stop, Worker} -> ok
@@ -421,7 +428,12 @@ overall_deadline(Config) ->
     after 1000 -> error(no_stream)
     end,
     %% Continued progress must not reset the operation's deadline.
-    lists:foreach(fun(T) -> erlang:send_after(T, Handler, {chunk, <<"x">>}) end, [60, 120, 180]),
+    lists:foreach(
+        fun(T) ->
+            erlang:send_after(T, Handler, {chunk, <<"x">>})
+        end,
+        [60, 120, 180]
+    ),
     _ = erlang:send_after(260, Handler, {finish, <<"done">>}),
     ?assertMatch({error, #{kind := timeout}}, result(H)),
     ?assertEqual([], mailbox(H)),
@@ -538,7 +550,12 @@ client_close(Config) ->
     Resources = monitors(resource_pids(coordinator(Config))),
     case openai:close(C) of
         ok ->
-            lists:foreach(fun({_, P}) -> ?assertEqual(false, is_process_alive(P)) end, Resources);
+            lists:foreach(
+                fun({_, P}) ->
+                    ?assertEqual(false, is_process_alive(P))
+                end,
+                Resources
+            );
         {error, #{kind := timeout, phase := termination, close_state := closing}} ->
             %% The one-second close guard can race the existing Gun escalation.
             %% Timeout is not success: prove eventual cleanup below, then retry.
@@ -669,7 +686,9 @@ cleanup_budget(Config) ->
     [#{worker := Worker}] = maps:values(maps:get(connections, state(coordinator(Config)))),
     Resources = monitors(resource_pids(coordinator(Config))),
     true = erlang:suspend_process(Worker),
-    Canceller = asynchronous_fun(fun() -> openai_http:cancel(C, maps:get(ref, R)) end),
+    Canceller = asynchronous_fun(fun() ->
+        openai_http:cancel(C, maps:get(ref, R))
+    end),
     try
         ?assertMatch({error, #{kind := cleanup_timeout}}, result(H)),
         ?assertMatch({error, #{kind := timeout}}, result(Canceller))
@@ -704,7 +723,12 @@ with_parked_requests(Config, Count, Fun) ->
                 end;
             {in, {resume_parked, Gate}} ->
                 %% ERTS requires the suspending process to perform the resume.
-                lists:foreach(fun(P) -> true = erlang:resume_process(P) end, Suspended),
+                lists:foreach(
+                    fun(P) ->
+                        true = erlang:resume_process(P)
+                    end,
+                    Suspended
+                ),
                 Parent ! {Gate, resumed},
                 [];
             _ ->
@@ -727,14 +751,24 @@ with_parked_requests(Config, Count, Fun) ->
          || Ref <- Refs
         ],
         Registered = maps:get(requests, state(Coordinator)),
-        lists:foreach(fun(Ref) -> ?assert(maps:is_key(Ref, Registered)) end, Refs),
+        lists:foreach(
+            fun(Ref) ->
+                ?assert(maps:is_key(Ref, Registered))
+            end,
+            Refs
+        ),
         ?assertEqual(Count, length(Drivers)),
         _ = Fun(Handles, Gate),
         ok
     after
         resume_parked(Coordinator, Gate),
         ok = sys:remove(Coordinator, Debug),
-        lists:foreach(fun({P, _, _}) -> exit(P, kill) end, Handles)
+        lists:foreach(
+            fun({P, _, _}) ->
+                exit(P, kill)
+            end,
+            Handles
+        )
     end.
 
 resume_parked(Coordinator, Gate) ->
@@ -772,20 +806,29 @@ no_rejected_request() ->
     after 0 -> ok
     end.
 
-client(Config) -> proplists:get_value(client, Config).
+client(Config) ->
+    proplists:get_value(client, Config).
+
 options(Config) ->
     #{
         timeout_ms => 3000,
         cacerts => maps:get(cacerts, proplists:get_value(fixture, Config))
     }.
-request(Method, Path) -> #{ref => make_ref(), method => Method, path => Path}.
-call(C, Method, Path, Config) -> openai_http:request(C, request(Method, Path), options(Config)).
+
+request(Method, Path) ->
+    #{ref => make_ref(), method => Method, path => Path}.
+
+call(C, Method, Path, Config) ->
+    openai_http:request(C, request(Method, Path), options(Config)).
+
 expected(Name, Config) ->
     {ok, Body} = file:read_file(filename:join(proplists:get_value(data_dir, Config), Name)),
     Body.
+
 observed() ->
     {_, Info} = observed_with_pid(),
     Info.
+
 observed_with_pid() ->
     receive
         {fixture_request, Handler, Info} -> {Handler, Info}
@@ -793,7 +836,10 @@ observed_with_pid() ->
     end.
 
 asynchronous(C, R, O) ->
-    asynchronous_fun(fun() -> openai_http:request(C, R, O) end).
+    asynchronous_fun(fun() ->
+        openai_http:request(C, R, O)
+    end).
+
 asynchronous_fun(Fun) ->
     Parent = self(),
     Ref = make_ref(),
@@ -807,28 +853,50 @@ asynchronous_fun(Fun) ->
         end
     end),
     {Pid, M, Ref}.
-result({_, _, Ref}) -> receive_result(Ref).
+
+result({_, _, Ref}) ->
+    receive_result(Ref).
+
 receive_result(Ref) ->
     receive
         {Ref, Result} -> Result
     after 5000 -> error(no_result)
     end.
+
 mailbox({Pid, _, Ref}) ->
     Pid ! inspect,
     receive_result(Ref).
+
 finish({Pid, M, _}) ->
     Pid ! finish,
     down(M, Pid).
-monitors(Pids) -> [{monitor(process, P), P} || P <- Pids].
-await_down(Resources) -> lists:foreach(fun({M, P}) -> down(M, P) end, Resources).
+
+monitors(Pids) ->
+    [{monitor(process, P), P} || P <- Pids].
+
+await_down(Resources) ->
+    lists:foreach(
+        fun({M, P}) ->
+            down(M, P)
+        end,
+        Resources
+    ).
+
 down(M, P) ->
     receive
         {'DOWN', M, process, P, _} -> ok
     after 5000 -> error({alive, P})
     end.
-children() -> [P || {_, P, _, _} <- supervisor:which_children(openai_sup), is_pid(P)].
-coordinator(Config) -> proplists:get_value(coordinator, Config).
-state(Coordinator) -> sys:get_state(Coordinator).
+
+children() ->
+    [P || {_, P, _, _} <- supervisor:which_children(openai_sup), is_pid(P)].
+
+coordinator(Config) ->
+    proplists:get_value(coordinator, Config).
+
+state(Coordinator) ->
+    sys:get_state(Coordinator).
+
 resource_pids(Coordinator) ->
     S = state(Coordinator),
     [maps:get(pid, D) || D <- maps:values(maps:get(requests, S))] ++
@@ -836,7 +904,10 @@ resource_pids(Coordinator) ->
             [maps:get(worker, E), maps:get(gun, E)]
          || E <- maps:values(maps:get(connections, S))
         ]).
-settled(Coordinator) -> settled(Coordinator, erlang:monotonic_time(millisecond) + 2000).
+
+settled(Coordinator) ->
+    settled(Coordinator, erlang:monotonic_time(millisecond) + 2000).
+
 settled(Coordinator, Deadline) ->
     case maps:size(maps:get(requests, state(Coordinator))) of
         0 ->
@@ -864,7 +935,10 @@ opening_gate(Coordinator) ->
     end,
     ok = sys:install(Coordinator, {Fun, waiting}),
     Gate.
-wait_gate(Gate) -> ?assertEqual(ready, receive_result(Gate)).
+
+wait_gate(Gate) ->
+    ?assertEqual(ready, receive_result(Gate)).
+
 find_driver_from_links(Coordinator) ->
     {links, Links} = process_info(Coordinator, links),
     Drivers = [

@@ -5,7 +5,9 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_request_SUITE).
+
 -include_lib("stdlib/include/assert.hrl").
+
 -export([suite/0, all/0]).
 -export([
     path_segments/1,
@@ -21,7 +23,9 @@
     json_header_removal/1
 ]).
 
-suite() -> [{timetrap, {seconds, 10}}].
+suite() ->
+    [{timetrap, {seconds, 10}}].
+
 all() ->
     [
         path_segments,
@@ -86,7 +90,9 @@ assembled_paths(_) ->
 
 invalid_paths(_) ->
     lists:foreach(
-        fun(Path) -> invalid(#{path => Path}) end,
+        fun(Path) ->
+            invalid(#{path => Path})
+        end,
         [
             <<"/a/./b">>,
             <<"/a/../b">>,
@@ -154,7 +160,9 @@ query_presence(_) ->
         )
     ),
     lists:foreach(
-        fun(Query) -> invalid(#{query => Query}) end,
+        fun(Query) ->
+            invalid(#{query => Query})
+        end,
         [
             [{<<"x">>, [omit]}],
             [{<<"x">>, #{<<"y">> => undefined}}],
@@ -234,7 +242,9 @@ header_layers(_) ->
     ?assertEqual(undefined, proplists:get_value(<<"accept">>, Headers)),
     ?assertEqual(<<"Bearer fake-key">>, proplists:get_value(<<"authorization">>, Headers)),
     lists:foreach(
-        fun(H) -> invalid(#{headers => H}) end,
+        fun(H) ->
+            invalid(#{headers => H})
+        end,
         [
             [{<<"AuThOrIzAtIoN">>, omit}],
             [{<<"Host">>, <<"other">>}],
@@ -284,7 +294,9 @@ json_presence_and_routing(_) ->
     ?assertEqual(<<"raw">>, maps:get(body, wire(#{body => <<"raw">>}))),
     invalid(#{method => post, body => <<>>, json => #{}}),
     lists:foreach(
-        fun(Value) -> invalid(#{method => post, json => Value}) end,
+        fun(Value) ->
+            invalid(#{method => post, json => Value})
+        end,
         [
             #{<<"field">> => omit},
             #{<<"field">> => [undefined]},
@@ -306,9 +318,12 @@ json_header_removal(_) ->
     ?assertEqual(undefined, proplists:get_value(<<"content-type">>, H)),
     ?assertEqual(undefined, proplists:get_value(<<"accept">>, H)).
 
-req(Overrides) -> maps:merge(#{ref => make_ref(), method => get, path => <<"/echo">>}, Overrides).
+req(Overrides) ->
+    maps:merge(#{ref => make_ref(), method => get, path => <<"/echo">>}, Overrides).
+
 wire(Overrides) ->
     {ok, Prepared} = openai_request:prepare(req(Overrides)),
     openai_request:build(<<"https://localhost/v1">>, <<"fake-key">>, Prepared).
+
 invalid(Overrides) ->
     ?assertMatch({error, #{kind := invalid_argument}}, openai_request:prepare(req(Overrides))).

@@ -5,9 +5,13 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_http_comparison).
+
 -moduledoc "Local buffered HTTP smoke using the existing test fixture and an ignored Python adapter.".
+
 -export([main/1, prepare/0, smoke/4, offline/1, compare/2, differences/0, validate_differences/1]).
+
 -define(DATA, "test/openai_http_SUITE_data").
+
 -type stage() :: reference | fixture | erlang_request | adapter | comparison.
 -type failure() :: #{
     stage := stage(),
@@ -46,7 +50,9 @@ main(["--reference", Reference, "--python", Python, "--adapter", Adapter, "--out
     try
         %% Reuse the existing output confinement; reserve a new directory once.
         ok = openai_inventory:write_outputs(Out, []),
-        ok = in_stage(reference, fun() -> validate_reference(Reference) end),
+        ok = in_stage(reference, fun() ->
+            validate_reference(Reference)
+        end),
         case prepare() of
             ok -> persist(Out, smoke(Python, Adapter, Reference, 15000));
             {error, Reason} -> persist(Out, {error, Reason})
@@ -57,7 +63,14 @@ main(["--reference", Reference, "--python", Python, "--adapter", Adapter, "--out
     end;
 main(Args) ->
     HasDirectory =
-        case lists:dropwhile(fun(A) -> A =/= "--reference" end, Args) of
+        case
+            lists:dropwhile(
+                fun(A) ->
+                    A =/= "--reference"
+                end,
+                Args
+            )
+        of
             ["--reference", [$-, $- | _] | _] -> false;
             ["--reference", [_ | _] | _] -> true;
             _ -> false
@@ -121,7 +134,9 @@ prepare() ->
 -spec smoke(file:filename(), file:filename(), file:filename(), pos_integer()) -> outcome().
 smoke(Python, Adapter, Reference, Timeout) ->
     safely(fixture, fun() ->
-        ok = in_stage(reference, fun() -> validate_reference(Reference) end),
+        ok = in_stage(reference, fun() ->
+            validate_reference(Reference)
+        end),
         Scratch = filename:join(
             "_checkout/tmp",
             "http-smoke-" ++
@@ -131,7 +146,9 @@ smoke(Python, Adapter, Reference, Timeout) ->
         try
             with_fixture(fun(ErlangFixture) ->
                 with_fixture(fun(PythonFixture) ->
-                    Erlang = in_stage(erlang_request, fun() -> erlang_trace(ErlangFixture) end),
+                    Erlang = in_stage(erlang_request, fun() ->
+                        erlang_trace(ErlangFixture)
+                    end),
                     PythonTraces = in_stage(adapter, fun() ->
                         python_trace(Python, Adapter, Reference, PythonFixture, Scratch, Timeout)
                     end),
@@ -152,7 +169,9 @@ smoke(Python, Adapter, Reference, Timeout) ->
                                     differences => Differences,
                                     limits => limitations()
                                 },
-                                in_stage(comparison, fun() -> artifacts(Erlang, PythonTraces) end)};
+                                in_stage(comparison, fun() ->
+                                    artifacts(Erlang, PythonTraces)
+                                end)};
                         {error, Reason} ->
                             {error, Reason}
                     end
@@ -169,8 +188,12 @@ offline(Directory) ->
     safely(reference, fun() ->
         Python = load_saved_trace(Directory),
         with_fixture(fun(F) ->
-            Erlang = in_stage(erlang_request, fun() -> erlang_trace(F) end),
-            ok = in_stage(fixture, fun() -> openai_https_fixture:assert_complete(F) end),
+            Erlang = in_stage(erlang_request, fun() ->
+                erlang_trace(F)
+            end),
+            ok = in_stage(fixture, fun() ->
+                openai_https_fixture:assert_complete(F)
+            end),
             case compare(Erlang, Python) of
                 {ok, Differences} ->
                     {ok,
@@ -184,7 +207,9 @@ offline(Directory) ->
                             differences => Differences,
                             limits => limitations()
                         },
-                        in_stage(comparison, fun() -> artifacts(Erlang, Python) end)};
+                        in_stage(comparison, fun() ->
+                            artifacts(Erlang, Python)
+                        end)};
                 {error, Reason} ->
                     {error, Reason}
             end
@@ -262,11 +287,14 @@ saved_trace(
     }.
 
 -type trace_field() :: method | path | query | body | headers | status | other_headers.
+
 -spec fields([trace_field(), ...], map()) -> #{trace_field() => term()}.
-fields(Keys, Map) -> maps:from_list([{K, maps:get(atom_to_binary(K), Map)} || K <- Keys]).
+fields(Keys, Map) ->
+    maps:from_list([{K, maps:get(atom_to_binary(K), Map)} || K <- Keys]).
 
 -spec hash(binary()) -> <<_:512>>.
-hash(Bytes) -> binary:encode_hex(crypto:hash(sha256, Bytes), lowercase).
+hash(Bytes) ->
+    binary:encode_hex(crypto:hash(sha256, Bytes), lowercase).
 
 -spec safely(stage(), fun(() -> ok | outcome() | {ok, [map()]})) ->
     ok | outcome() | {ok, [map()]}.
@@ -344,7 +372,8 @@ validate_reference(Reference) ->
     end.
 
 -spec fail(atom()) -> no_return().
-fail(Kind) -> throw({smoke, #{kind => Kind}}).
+fail(Kind) ->
+    throw({smoke, #{kind => Kind}}).
 
 scenarios() ->
     [
@@ -358,7 +387,9 @@ with_fixture(Fun) ->
     try
         Fun(F)
     after
-        ok = in_stage(fixture, fun() -> openai_https_fixture:stop(F) end)
+        ok = in_stage(fixture, fun() ->
+            openai_https_fixture:stop(F)
+        end)
     end.
 
 start_fixture() ->
@@ -443,7 +474,8 @@ erlang_trace(F) ->
     end.
 
 -spec children() -> [pid()].
-children() -> [P || {_, P, _, _} <- supervisor:which_children(openai_sup), is_pid(P)].
+children() ->
+    [P || {_, P, _, _} <- supervisor:which_children(openai_sup), is_pid(P)].
 
 -spec observed(binary()) -> request_trace().
 observed(Key) ->
@@ -612,7 +644,8 @@ reference_error(Code) ->
     throw({smoke, #{stage => reference, kind => Kind}}).
 
 -spec header_pair([binary(), ...]) -> {binary(), binary()}.
-header_pair([K, V]) when is_binary(K), is_binary(V) -> {K, V}.
+header_pair([K, V]) when is_binary(K), is_binary(V) ->
+    {K, V}.
 
 -doc "Spawn an executable with argv, never a shell. Discard child output on failure.".
 -spec command(file:filename(), [string()], pos_integer()) -> binary().
@@ -737,7 +770,9 @@ compare_trace(
     #{request := PReq, response := PResp}
 ) ->
     lists:foreach(
-        fun(Field) -> equal(Name, request, Field, maps:get(Field, EReq), maps:get(Field, PReq)) end,
+        fun(Field) ->
+            equal(Name, request, Field, maps:get(Field, EReq), maps:get(Field, PReq))
+        end,
         [method, path, query, body]
     ),
     lists:foreach(
@@ -897,7 +932,8 @@ python_source(File) ->
     <<"https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/",
         File/binary>>.
 
-differences() -> [header_metadata() | limitations()].
+differences() ->
+    [header_metadata() | limitations()].
 
 -spec validate_differences([map()]) -> ok.
 validate_differences(Entries) ->
@@ -914,7 +950,19 @@ validate_differences(Entries) ->
         mapping,
         tests
     ],
-    case lists:all(fun(E) -> lists:all(fun(K) -> maps:is_key(K, E) end, Required) end, Entries) of
+    case
+        lists:all(
+            fun(E) ->
+                lists:all(
+                    fun(K) ->
+                        maps:is_key(K, E)
+                    end,
+                    Required
+                )
+            end,
+            Entries
+        )
+    of
         true -> ok;
         false -> fail(incomplete_difference_metadata)
     end,

@@ -5,7 +5,9 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_client_SUITE).
+
 -moduledoc "Local client lifecycle tests; no OpenAI or other network requests.".
+
 -include_lib("stdlib/include/assert.hrl").
 
 -export([all/0, suite/0, init_per_testcase/2, end_per_testcase/2]).
@@ -35,7 +37,8 @@
     private_diagnostics/1
 ]).
 
-suite() -> [{timetrap, {seconds, 30}}].
+suite() ->
+    [{timetrap, {seconds, 30}}].
 
 %% Sequential cases, including the single environment case; no parallel groups.
 all() ->
@@ -90,7 +93,12 @@ no_connections(_) ->
     Conns = supervisor:which_children(gun_conns_sup),
     Pools = supervisor:which_children(gun_pools_sup),
     Supervisors = [whereis(gun_conns_sup), whereis(gun_pools_sup)],
-    lists:foreach(fun(P) -> 1 = erlang:trace(P, true, [procs, {tracer, self()}]) end, Supervisors),
+    lists:foreach(
+        fun(P) ->
+            1 = erlang:trace(P, true, [procs, {tracer, self()}])
+        end,
+        Supervisors
+    ),
     try
         {Client, _} = new((options())#{base_url => <<"https://127.0.0.1:1/v1">>}),
         ?assertEqual(Conns, supervisor:which_children(gun_conns_sup)),
@@ -112,7 +120,12 @@ no_connections(_) ->
         ),
         ok = openai:close(Client)
     after
-        lists:foreach(fun(P) -> erlang:trace(P, false, [procs]) end, Supervisors)
+        lists:foreach(
+            fun(P) ->
+                erlang:trace(P, false, [procs])
+            end,
+            Supervisors
+        )
     end.
 
 immutable_overrides(_) ->
@@ -163,14 +176,24 @@ cross_process_use(_) ->
         end)
      || _ <- lists:seq(1, 8)
     ],
-    lists:foreach(fun({P, _}) -> P ! go end, Workers),
+    lists:foreach(
+        fun({P, _}) ->
+            P ! go
+        end,
+        Workers
+    ),
     lists:foreach(
         fun(_) ->
             ?assertEqual({ok, (options())#{base_url => <<"https://other.test/v1">>}}, result(Ref))
         end,
         Workers
     ),
-    lists:foreach(fun({P, M}) -> down(M, P) end, Workers),
+    lists:foreach(
+        fun({P, M}) ->
+            down(M, P)
+        end,
+        Workers
+    ),
     ?assertEqual([Pid], children()),
     ok = openai:close(Client).
 
@@ -207,9 +230,24 @@ concurrent_close(_) ->
         end)
      || Handle <- [Client, Derived, Client, Derived]
     ],
-    lists:foreach(fun({P, _}) -> P ! go end, Workers),
-    lists:foreach(fun(_) -> ?assertEqual(ok, result(Ref)) end, Workers),
-    lists:foreach(fun({P, Mon}) -> down(Mon, P) end, Workers),
+    lists:foreach(
+        fun({P, _}) ->
+            P ! go
+        end,
+        Workers
+    ),
+    lists:foreach(
+        fun(_) ->
+            ?assertEqual(ok, result(Ref))
+        end,
+        Workers
+    ),
+    lists:foreach(
+        fun({P, Mon}) ->
+            down(Mon, P)
+        end,
+        Workers
+    ),
     down(M, Pid),
     await_children([]),
     ok = openai:close(Client),
@@ -271,7 +309,12 @@ root_supervisor_crash(_) ->
     Monitors = [{monitor(process, P), P} || P <- [Supervisor, PidA, PidB]],
     try
         exit(Supervisor, kill),
-        lists:foreach(fun({M, P}) -> down(M, P) end, Monitors)
+        lists:foreach(
+            fun({M, P}) ->
+                down(M, P)
+            end,
+            Monitors
+        )
     after
         %% stop synchronizes with application teardown before restarting it,
         %% including when an assertion fails during crash observation.
@@ -288,7 +331,12 @@ root_supervisor_crash(_) ->
         [A, B]
     ),
     {Fresh, FreshPid} = new(options()),
-    lists:foreach(fun(Client) -> ok = openai:close(Client) end, [A, B]),
+    lists:foreach(
+        fun(Client) ->
+            ok = openai:close(Client)
+        end,
+        [A, B]
+    ),
     ?assertMatch({ok, _}, openai_client:config(Fresh)),
     ?assertEqual([FreshPid], children()),
     ok = openai:close(Fresh).
@@ -298,7 +346,12 @@ application_shutdown(_) ->
     {_, P2} = new(options()),
     Monitors = [{monitor(process, P), P} || P <- [P1, P2]],
     ok = application:stop(openai),
-    lists:foreach(fun({M, P}) -> down(M, P) end, Monitors),
+    lists:foreach(
+        fun({M, P}) ->
+            down(M, P)
+        end,
+        Monitors
+    ),
     ?assertEqual(undefined, whereis(openai_sup)),
     ?assertMatch({error, #{kind := application_not_started}}, openai:new(options())),
     {ok, _} = application:ensure_all_started(openai),
@@ -315,7 +368,9 @@ application_required(_) ->
 startup_shutdown_race(_) ->
     Supervisor = whereis(openai_sup),
     ok = sys:suspend(Supervisor),
-    {Creator, CreatorM, NewRef} = async_call(fun() -> openai:new(options()) end),
+    {Creator, CreatorM, NewRef} = async_call(fun() ->
+        openai:new(options())
+    end),
     try
         await_call(Creator, Supervisor),
         ok = application:stop(openai)
@@ -330,7 +385,9 @@ startup_shutdown_race(_) ->
 startup_waits_for_supervisor(_) ->
     Supervisor = whereis(openai_sup),
     ok = sys:suspend(Supervisor),
-    {Creator, CreatorM, Ref} = async_call(fun() -> openai:new(options()) end),
+    {Creator, CreatorM, Ref} = async_call(fun() ->
+        openai:new(options())
+    end),
     try
         await_call(Creator, Supervisor),
         %% This is intentionally longer than the init timeout: queue waiting
@@ -383,7 +440,9 @@ confirmed_close_timeout(_) ->
     Parent = self(),
     Ref = make_ref(),
     DeriveRef = make_ref(),
-    spawn(fun() -> Parent ! {Ref, openai:close(Client)} end),
+    spawn(fun() ->
+        Parent ! {Ref, openai:close(Client)}
+    end),
     await_gate(Gate, Pid),
     try
         ?assertMatch(
@@ -394,7 +453,9 @@ confirmed_close_timeout(_) ->
             }},
             result(Ref)
         ),
-        spawn(fun() -> Parent ! {DeriveRef, openai:with_options(Client, #{})} end)
+        spawn(fun() ->
+            Parent ! {DeriveRef, openai:with_options(Client, #{})}
+        end)
     after
         Pid ! {release, Gate}
     end,
@@ -407,7 +468,9 @@ close_caller_death(_) ->
     {Client, Pid} = new(options()),
     M = monitor(process, Pid),
     Gate = block_close(Pid),
-    {Caller, CallerM} = spawn_monitor(fun() -> openai:close(Client) end),
+    {Caller, CallerM} = spawn_monitor(fun() ->
+        openai:close(Client)
+    end),
     await_gate(Gate, Pid),
     try
         exit(Caller, kill),
@@ -422,7 +485,9 @@ close_caller_death(_) ->
 unexpected_call_exit(_) ->
     {Client, Pid} = new(options()),
     ok = sys:suspend(Pid),
-    {Caller, CallerM, Ref} = async_call(fun() -> openai_client:config(Client) end),
+    {Caller, CallerM, Ref} = async_call(fun() ->
+        openai_client:config(Client)
+    end),
     try
         await_call(Caller, Pid),
         ok = sys:terminate(Pid, {badmatch, <<"private-diagnostic-detail">>})
@@ -444,14 +509,19 @@ unexpected_close_exit(_) ->
     Gate = block_close(Pid),
     Parent = self(),
     Ref = make_ref(),
-    spawn(fun() -> Parent ! {Ref, openai:close(Client)} end),
+    spawn(fun() ->
+        Parent ! {Ref, openai:close(Client)}
+    end),
     await_gate(Gate, Pid),
     exit(Pid, kill),
     ?assertMatch({error, #{kind := internal_error, cause := #{tag := killed}}}, result(Ref)),
     ok = openai:close(Client).
 
-repeated_credentials(_) -> credential_retention(repeated).
-distinct_credentials(_) -> credential_retention(distinct).
+repeated_credentials(_) ->
+    credential_retention(repeated).
+
+distinct_credentials(_) ->
+    credential_retention(distinct).
 
 credential_retention(Mode) ->
     {Client, Pid} = new(options()),
@@ -483,9 +553,13 @@ credential_retention(Mode) ->
     ?assertEqual([], [{Id, Size} || {Id, Size, _} <- Binaries, Size >= 8192]),
     ok = openai:close(Saved).
 
-large_key(Index) -> <<(binary:copy(<<"k">>, 8192))/binary, (integer_to_binary(Index))/binary>>.
-override_key(repeated, _, Shared) -> Shared;
-override_key(distinct, Index, _) -> large_key(Index).
+large_key(Index) ->
+    <<(binary:copy(<<"k">>, 8192))/binary, (integer_to_binary(Index))/binary>>.
+
+override_key(repeated, _, Shared) ->
+    Shared;
+override_key(distinct, Index, _) ->
+    large_key(Index).
 
 validation(_) ->
     Invalid = [null, omit, <<>>, <<255>>, <<"bad\nkey">>, "not-a-binary"],
@@ -610,14 +684,19 @@ private_diagnostics(_) ->
     ?assertEqual(nomatch, binary:match(formatted(Error), <<"derived-secret">>)),
     ok = openai:close(Client).
 
-options() -> #{api_key => key()}.
-key() -> <<"fixture-secret-do-not-log">>.
+options() ->
+    #{api_key => key()}.
+
+key() ->
+    <<"fixture-secret-do-not-log">>.
 
 %% Deliberately invalid inputs cannot be expressed by options().
 %% Other tests use the statically checked facade directly.
-boundary_call(Module, Function, Arguments) -> apply(Module, Function, Arguments).
+boundary_call(Module, Function, Arguments) ->
+    apply(Module, Function, Arguments).
 
-children() -> lists:sort([P || {_, P, _, _} <- supervisor:which_children(openai_sup), is_pid(P)]).
+children() ->
+    lists:sort([P || {_, P, _, _} <- supervisor:which_children(openai_sup), is_pid(P)]).
 
 %% DOWN confirms death; supervisor bookkeeping can finish later. Observe the
 %% expected tree with bounded RPC barriers rather than assuming signal order.
@@ -715,4 +794,5 @@ resume(Pid) ->
         exit:{noproc, _} -> ok
     end.
 
-formatted(Value) -> iolist_to_binary(io_lib:format("~tp", [Value])).
+formatted(Value) ->
+    iolist_to_binary(io_lib:format("~tp", [Value])).

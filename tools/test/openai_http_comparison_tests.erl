@@ -5,10 +5,13 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_http_comparison_tests).
+
 -moduledoc "HTTP comparator mutations and subprocess-failure cleanup without Python dependencies.".
+
 -include_lib("eunit/include/eunit.hrl").
 
-equal_test() -> ?assertEqual({ok, []}, compare(traces(), traces())).
+equal_test() ->
+    ?assertEqual({ok, []}, compare(traces(), traces())).
 
 missing_rebar_test() ->
     with_rebar_environment(fun(Local, PathRebar) ->
@@ -370,7 +373,9 @@ offline_reference_test() ->
     ?assertNotEqual(nomatch, binary:match(maps:get(scope, Report), <<"Python SDK not run">>)),
     ?assert(
         lists:any(
-            fun(#{category := C}) -> C =:= temporary_functional_gap end,
+            fun(#{category := C}) ->
+                C =:= temporary_functional_gap
+            end,
             maps:get(differences, Report)
         )
     ).
@@ -462,7 +467,9 @@ saved_trace_validation_test() ->
         ok = file:del_dir_r(Dir)
     end.
 
-compare(E, P) -> openai_http_comparison:compare(E, P).
+compare(E, P) ->
+    openai_http_comparison:compare(E, P).
+
 traces() ->
     [
         #{
@@ -485,6 +492,7 @@ traces() ->
      || {Name, Status} <-
             [{<<"success">>, 200}, {<<"invalid-key">>, 401}]
     ].
+
 change(Part, Field, Value) ->
     [T | Rest] = traces(),
     [T#{Part := (maps:get(Part, T))#{Field := Value}} | Rest].
@@ -514,7 +522,8 @@ with_adapter(Name, Code, Fun) ->
         ok = file:del_dir_r(Dir)
     end.
 
-reference(Dir) -> filename:join(Dir, "reference with spaces").
+reference(Dir) ->
+    filename:join(Dir, "reference with spaces").
 
 resources() ->
     lists:sort([
@@ -538,7 +547,10 @@ resources() ->
             _:_ -> false
         end
     ]).
-await_resources(Expected) -> await_resources(Expected, erlang:monotonic_time(millisecond) + 5000).
+
+await_resources(Expected) ->
+    await_resources(Expected, erlang:monotonic_time(millisecond) + 5000).
+
 await_resources(Expected, Deadline) ->
     case resources() of
         Expected ->
@@ -548,6 +560,7 @@ await_resources(Expected, Deadline) ->
             erlang:yield(),
             await_resources(Expected, Deadline)
     end.
+
 assert_os_dead(Pid) ->
     Kill = os:find_executable("kill"),
     Port = open_port({spawn_executable, Kill}, [
@@ -557,6 +570,7 @@ assert_os_dead(Pid) ->
         {args, ["-0", Pid]}
     ]),
     await_kill(Port).
+
 await_kill(Port) ->
     receive
         {Port, {data, _}} -> await_kill(Port);

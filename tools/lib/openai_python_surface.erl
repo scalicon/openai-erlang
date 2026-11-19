@@ -5,7 +5,9 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_python_surface).
+
 -moduledoc "Structural Python declaration reader for inventory tooling, not a Python interpreter.".
+
 -export([parse/1, split/2, text/1]).
 
 -doc "Reads balanced logical statements and indentation blocks; strings/comments are opaque. Throws a located diagnostic on unsupported lexical input.".
@@ -66,12 +68,17 @@ word_char(H) ->
     (H >= $a andalso H =< $z) orelse (H >= $A andalso H =< $Z) orelse
         (H >= $0 andalso H =< $9) orelse H =:= $_.
 
-drop_comment([$\n | _] = Rest) -> Rest;
-drop_comment([_ | Rest]) -> drop_comment(Rest);
-drop_comment([]) -> [].
+drop_comment([$\n | _] = Rest) ->
+    Rest;
+drop_comment([_ | Rest]) ->
+    drop_comment(Rest);
+drop_comment([]) ->
+    [].
 
-string_token([Q, Q, Q | Rest], L, C) -> quoted(Rest, Q, true, L, C + 3, [Q, Q, Q]);
-string_token([Q | Rest], L, C) -> quoted(Rest, Q, false, L, C + 1, [Q]).
+string_token([Q, Q, Q | Rest], L, C) ->
+    quoted(Rest, Q, true, L, C + 3, [Q, Q, Q]);
+string_token([Q | Rest], L, C) ->
+    quoted(Rest, Q, false, L, C + 1, [Q]).
 
 quoted([], _, _, L, _, _) ->
     fail(L, unterminated_string);
@@ -88,8 +95,10 @@ quoted([H | Rest], Q, Triple, L, C, Acc) ->
     {NL, NC} = advance(H, L, C),
     quoted(Rest, Q, Triple, NL, NC, [H | Acc]).
 
-advance($\n, L, _) -> {L + 1, 0};
-advance(_, L, C) -> {L, C + 1}.
+advance($\n, L, _) ->
+    {L + 1, 0};
+advance(_, L, C) ->
+    {L, C + 1}.
 
 statements([], [], Acc) ->
     lists:reverse(Acc);
@@ -104,8 +113,10 @@ statements([T | Rest], Current, Acc) ->
 
 block([], _) ->
     {[], []};
-block([#{indent := I} | _] = Rest, Level) when I < Level -> {[], Rest};
-block([#{indent := I, line := L} | _], Level) when I > Level -> fail(L, unexpected_indent);
+block([#{indent := I} | _] = Rest, Level) when I < Level ->
+    {[], Rest};
+block([#{indent := I, line := L} | _], Level) when I > Level ->
+    fail(L, unexpected_indent);
 block([S | Rest], Level) ->
     {Children, Tail} =
         case Rest of
@@ -154,7 +165,9 @@ decorate([S | Rest], Acc) ->
 
 -doc "Splits tokens at a delimiter only outside nested brackets.".
 -spec split([binary()], binary()) -> [[binary()]].
-split(Tokens, Delim) -> split(Tokens, Delim, 0, [], []).
+split(Tokens, Delim) ->
+    split(Tokens, Delim, 0, [], []).
+
 split([], _, _, Cur, Acc) ->
     lists:reverse([lists:reverse(Cur) | Acc]);
 split([Delim | Rest], Delim, 0, Cur, Acc) ->
@@ -174,6 +187,8 @@ split([T | Rest], Delim, Depth, Cur, Acc) ->
 
 -doc "Canonical, lossless token spelling with normalized whitespace.".
 -spec text([binary()]) -> binary().
-text(Tokens) -> iolist_to_binary(lists:join(<<" ">>, Tokens)).
+text(Tokens) ->
+    iolist_to_binary(lists:join(<<" ">>, Tokens)).
 
-fail(Line, Reason) -> throw({python_surface, Line, Reason}).
+fail(Line, Reason) ->
+    throw({python_surface, Line, Reason}).

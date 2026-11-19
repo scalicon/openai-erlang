@@ -5,14 +5,18 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_reference_tests).
+
 -moduledoc "Small structural fixtures for reference diff and manual mapping preservation.".
+
 -include_lib("eunit/include/eunit.hrl").
 
 self_diff_test() ->
     C = catalog(),
     D = openai_reference:diff(C, C),
     lists:foreach(
-        fun(K) -> ?assertEqual(empty(), maps:get(K, D)) end,
+        fun(K) ->
+            ?assertEqual(empty(), maps:get(K, D))
+        end,
         [resources, async_resources, modules, classes]
     ),
     ?assertEqual(#{added => [], removed => []}, maps:get(diagnostics, D)).
@@ -391,7 +395,9 @@ output_boundary_test() ->
         ?assertNot(filelib:is_dir("tools/forbidden-output"))
     end).
 
-empty() -> #{added => [], removed => [], changed => []}.
+empty() ->
+    #{added => [], removed => [], changed => []}.
+
 parameter() ->
     #{
         name => <<"data">>,
@@ -400,9 +406,16 @@ parameter() ->
         default => null,
         required => true
     }.
-zeros() -> binary:copy(<<"0">>, 64).
-sha256_b() -> binary:copy(<<"b">>, 64).
-sha() -> binary:copy(<<"a">>, 40).
+
+zeros() ->
+    binary:copy(<<"0">>, 64).
+
+sha256_b() ->
+    binary:copy(<<"b">>, 64).
+
+sha() ->
+    binary:copy(<<"a">>, 40).
+
 entry(Path) ->
     #{
         python => Path,

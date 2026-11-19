@@ -5,7 +5,9 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_client).
+
 -moduledoc "Internal client configuration, connection leases and lifecycle coordination.".
+
 -behaviour(gen_server).
 
 -export([new/1, with_options/2, close/1, config/1, start_link/2]).
@@ -20,6 +22,7 @@
     terminate/2,
     format_status/1
 ]).
+
 -export_type([client/0, options/0, config/0, error/0, lease/0, trust/0]).
 
 %% Temporary implementation limit, not a Python SDK default or public option.
@@ -330,8 +333,18 @@ handle_info(_, State) ->
 terminate(_, #{connections := Connections, requests := Requests}) ->
     %% Parent shutdown bypasses handle_continue(close). Do not wait in this
     %% callback: workers trap the link exit and also monitor this coordinator.
-    maps:foreach(fun(_, Entry) -> stop_worker(Entry) end, Connections),
-    maps:foreach(fun(_, #{pid := Pid}) -> Pid ! {http_stop, closed} end, Requests),
+    maps:foreach(
+        fun(_, Entry) ->
+            stop_worker(Entry)
+        end,
+        Connections
+    ),
+    maps:foreach(
+        fun(_, #{pid := Pid}) ->
+            Pid ! {http_stop, closed}
+        end,
+        Requests
+    ),
     ok.
 
 -doc "Redact sensitive status data while preserving a safe failure category and stack MFAs.".
@@ -355,7 +368,8 @@ format_status(Status) ->
         Status
     ).
 
-call_timeout() -> 1000.
+call_timeout() ->
+    1000.
 
 -spec acquire_connection(
     reference(),
@@ -507,16 +521,22 @@ stop_worker(#{worker := Worker, gun := Gun}) ->
             ok
     end.
 
-reply_pending(#{from := undefined}, _) -> ok;
-reply_pending(#{from := From}, Reply) -> gen_server:reply(From, Reply).
+reply_pending(#{from := undefined}, _) ->
+    ok;
+reply_pending(#{from := From}, Reply) ->
+    gen_server:reply(From, Reply).
 
 stop_all(#{connections := Entries} = State) ->
     maps:foreach(
-        fun(_, #{pid := Pid}) -> Pid ! {http_stop, closed} end,
+        fun(_, #{pid := Pid}) ->
+            Pid ! {http_stop, closed}
+        end,
         maps:get(requests, State)
     ),
     maps:fold(
-        fun(Attempt, Entry, Acc) -> put_stopping(Attempt, Entry, closed(), Acc) end,
+        fun(Attempt, Entry, Acc) ->
+            put_stopping(Attempt, Entry, closed(), Acc)
+        end,
         State,
         Entries
     ).
@@ -558,14 +578,21 @@ entry_down(_, Entry) ->
     Entry.
 
 -spec completed(entry()) -> boolean().
-completed(#{worker := undefined, gun := undefined}) -> true;
-completed(_) -> false.
+completed(#{worker := undefined, gun := undefined}) ->
+    true;
+completed(_) ->
+    false.
 
 -spec finalize(entry()) -> ok.
 finalize(Entry) ->
     _ = erlang:cancel_timer(maps:get(timer, Entry)),
     clear_holder(Entry),
-    lists:foreach(fun(From) -> gen_server:reply(From, ok) end, maps:get(waiters, Entry)).
+    lists:foreach(
+        fun(From) ->
+            gen_server:reply(From, ok)
+        end,
+        maps:get(waiters, Entry)
+    ).
 
 transition(
     #{
@@ -581,7 +608,8 @@ transition(
 transition(State) ->
     {noreply, State}.
 
-connection_error() -> failure(connection_error, <<"Connection failed">>).
+connection_error() ->
+    failure(connection_error, <<"Connection failed">>).
 
 %% Reuse is confined to this context and these actual transport settings.
 %% Bearer credentials are per-request headers, never connection identity.
@@ -687,12 +715,19 @@ finish_requests(#{requests := Requests, connections := Entries} = State) ->
     Remaining = maps:filter(
         fun(_, Driver) ->
             Owned = lists:any(
-                fun(#{holder := Holder}) -> Holder =:= maps:get(pid, Driver) end,
+                fun(#{holder := Holder}) ->
+                    Holder =:= maps:get(pid, Driver)
+                end,
                 maps:values(Entries)
             ),
             case maps:get(down, Driver) andalso not Owned of
                 true ->
-                    lists:foreach(fun(F) -> gen_server:reply(F, ok) end, maps:get(waiters, Driver)),
+                    lists:foreach(
+                        fun(F) ->
+                            gen_server:reply(F, ok)
+                        end,
+                        maps:get(waiters, Driver)
+                    ),
                     false;
                 false ->
                     true
@@ -770,12 +805,18 @@ await_closed(Pid, Monitor, Context, State) ->
     after call_timeout() -> close_timeout(termination, State)
     end.
 
-down_result({shutdown, {client_closed, Context}}, Context) -> ok;
-down_result(noproc, _) -> ok;
-down_result(normal, _) -> interrupted_close();
-down_result(shutdown, _) -> interrupted_close();
-down_result({shutdown, _}, _) -> interrupted_close();
-down_result(Reason, _) -> internal_error(close, Reason).
+down_result({shutdown, {client_closed, Context}}, Context) ->
+    ok;
+down_result(noproc, _) ->
+    ok;
+down_result(normal, _) ->
+    interrupted_close();
+down_result(shutdown, _) ->
+    interrupted_close();
+down_result({shutdown, _}, _) ->
+    interrupted_close();
+down_result(Reason, _) ->
+    internal_error(close, Reason).
 
 interrupted_close() ->
     failure(closed, <<"Context stopped before resource cleanup was confirmed">>).
@@ -817,8 +858,10 @@ call_error(Operation, timeout) ->
 call_error(Operation, Reason) ->
     internal_error(Operation, Reason).
 
-unavailable(new) -> failure(application_not_started, <<"The openai application is not running">>);
-unavailable(_) -> closed().
+unavailable(new) ->
+    failure(application_not_started, <<"The openai application is not running">>);
+unavailable(_) ->
+    closed().
 
 internal_error(new, Reason) ->
     {error, #{
@@ -841,12 +884,17 @@ diagnostic({Reason, Stack}) when is_list(Stack) ->
 diagnostic(Reason) ->
     #{tag => fault_tag(Reason), stack => []}.
 
-is_frame({M, F, A, _}) when is_atom(M), is_atom(F), is_integer(A) -> A >= 0 andalso A =< 255;
-is_frame({M, F, A, _}) when is_atom(M), is_atom(F), is_list(A) -> true;
-is_frame(_) -> false.
+is_frame({M, F, A, _}) when is_atom(M), is_atom(F), is_integer(A) ->
+    A >= 0 andalso A =< 255;
+is_frame({M, F, A, _}) when is_atom(M), is_atom(F), is_list(A) ->
+    true;
+is_frame(_) ->
+    false.
 
-frame({M, F, A, _}) when is_integer(A) -> {M, F, A};
-frame({M, F, A, _}) -> {M, F, length(A)}.
+frame({M, F, A, _}) when is_integer(A) ->
+    {M, F, A};
+frame({M, F, A, _}) ->
+    {M, F, length(A)}.
 
 -spec fault_tag(term()) -> fault_tag().
 fault_tag({Tag, _}) ->
@@ -871,8 +919,16 @@ fault_tag(Tag) ->
 -spec options(options()) -> {ok, normalized_options()} | failure().
 options(Options) when is_map(Options) ->
     case maps:fold(fun option/3, {ok, #{}}, Options) of
-        {ok, Normalized} -> {ok, maps:filter(fun(_, Value) -> Value =/= undefined end, Normalized)};
-        Error -> Error
+        {ok, Normalized} ->
+            {ok,
+                maps:filter(
+                    fun(_, Value) ->
+                        Value =/= undefined
+                    end,
+                    Normalized
+                )};
+        Error ->
+            Error
     end;
 options(_) ->
     failure(invalid_argument, <<"Options must be a map">>).
@@ -895,8 +951,10 @@ valid_option(api_key, Value) ->
 valid_option(base_url, Value) ->
     utf8(Value) andalso valid_url(Value).
 
-utf8(Value) when is_binary(Value) -> unicode:characters_to_binary(Value, utf8, utf8) =:= Value;
-utf8(_) -> false.
+utf8(Value) when is_binary(Value) ->
+    unicode:characters_to_binary(Value, utf8, utf8) =:= Value;
+utf8(_) ->
+    false.
 
 valid_url(Value) ->
     try uri_string:parse(Value) of
@@ -904,7 +962,12 @@ valid_url(Value) ->
             Port = maps:get(port, Uri, 443),
             string:lowercase(Scheme) =:= <<"https">> andalso byte_size(Host) > 0 andalso
                 is_integer(Port) andalso Port > 0 andalso Port =< 65535 andalso
-                not lists:any(fun(Key) -> maps:is_key(Key, Uri) end, [userinfo, query, fragment]);
+                not lists:any(
+                    fun(Key) ->
+                        maps:is_key(Key, Uri)
+                    end,
+                    [userinfo, query, fragment]
+                );
         _ ->
             false
     catch
@@ -926,6 +989,11 @@ environment_credentials(Env, Options) ->
         false -> failure(invalid_argument, <<"Invalid OPENAI_API_KEY value">>)
     end.
 
-failure(Kind, Message) -> {error, #{kind => Kind, message => Message}}.
-closed() -> failure(closed, <<"The client context is closed or unavailable">>).
-invalid_handle() -> failure(invalid_argument, <<"Invalid client handle">>).
+failure(Kind, Message) ->
+    {error, #{kind => Kind, message => Message}}.
+
+closed() ->
+    failure(closed, <<"The client context is closed or unavailable">>).
+
+invalid_handle() ->
+    failure(invalid_argument, <<"Invalid client handle">>).

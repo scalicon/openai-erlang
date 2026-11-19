@@ -5,9 +5,13 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_https_fixture).
+
 -moduledoc "Cowboy HTTPS fixture with complete sanitized captures and controlled HTTP cases.".
+
 -behaviour(gen_server).
+
 -include_lib("public_key/include/public_key.hrl").
+
 -export([start/0, start/1, stop/1, assert_complete/1, init/2]).
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2, format_status/1]).
 
@@ -48,7 +52,6 @@
 }.
 
 -spec start() -> fixture().
-
 start() ->
     start(#{}).
 
@@ -209,7 +212,9 @@ respond(<<"/v1/close">>, Req, _, _) ->
 respond(Path, Req, _, _) when Path =:= <<"/v1/oversize">>; Path =:= <<"/v1/at-limit">> ->
     Stream = cowboy_req:stream_reply(200, #{}, Req),
     lists:foreach(
-        fun(_) -> cowboy_req:stream_body(binary:copy(<<"x">>, 65536), nofin, Stream) end,
+        fun(_) ->
+            cowboy_req:stream_body(binary:copy(<<"x">>, 65536), nofin, Stream)
+        end,
         lists:seq(1, 16)
     ),
     Tail =
@@ -283,7 +288,10 @@ validate_options(Options) ->
     Valid =
         is_map(Options) andalso
             lists:all(
-                fun(K) -> lists:member(K, [routes, observer, data_dir]) end, maps:keys(Options)
+                fun(K) ->
+                    lists:member(K, [routes, observer, data_dir])
+                end,
+                maps:keys(Options)
             ) andalso
             valid_routes(maps:get(routes, Options, #{})),
     case Valid of
@@ -307,7 +315,12 @@ valid_routes(_) ->
 
 -spec valid_step(term()) -> boolean().
 valid_step(#{response := #{status := Status, headers := Headers, body := Body} = Response} = Step) ->
-    lists:all(fun(K) -> lists:member(K, [expect, response]) end, maps:keys(Step)) andalso
+    lists:all(
+        fun(K) ->
+            lists:member(K, [expect, response])
+        end,
+        maps:keys(Step)
+    ) andalso
         map_size(Response) =:= 3 andalso is_integer(Status) andalso
         Status >= 200 andalso Status =< 599 andalso is_binary(Body) andalso
         valid_headers(Headers) andalso valid_expectation(maps:get(expect, Step, #{}));
@@ -318,8 +331,10 @@ valid_step(_) ->
 valid_expectation(Expected) when is_map(Expected) ->
     lists:all(
         fun
-            ({headers, Headers}) -> valid_headers(Headers);
-            ({K, V}) -> lists:member(K, [method, query, body]) andalso is_binary(V)
+            ({headers, Headers}) ->
+                valid_headers(Headers);
+            ({K, V}) ->
+                lists:member(K, [method, query, body]) andalso is_binary(V)
         end,
         maps:to_list(Expected)
     );
@@ -395,7 +410,8 @@ handle_call(_, _, State) ->
     {reply, {error, unsupported_scenario_call}, State}.
 
 -spec handle_cast(term(), scenario_state()) -> {noreply, scenario_state()}.
-handle_cast(_, State) -> {noreply, State}.
+handle_cast(_, State) ->
+    {noreply, State}.
 
 -spec handle_info(term(), scenario_state()) ->
     {stop, normal, scenario_state()} | {noreply, scenario_state()}.
@@ -406,7 +422,13 @@ handle_info(_, State) ->
 
 -doc "Scenario settings and request values must not appear in OTP status/crash diagnostics.".
 -spec format_status(map()) -> map().
-format_status(Status) -> maps:map(fun(_, _) -> redacted end, Status).
+format_status(Status) ->
+    maps:map(
+        fun(_, _) ->
+            redacted
+        end,
+        Status
+    ).
 
 -spec select_response(binary(), request_info(), routes()) ->
     {ok, response(), routes()} | {error, diagnostic()}.

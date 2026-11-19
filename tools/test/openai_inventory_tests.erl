@@ -5,8 +5,11 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_inventory_tests).
+
 -moduledoc "Inventory regression tests. Synthetic Python inputs are data, never executed.".
+
 -include_lib("eunit/include/eunit.hrl").
+
 -export([reference/1]).
 
 strings_comments_and_multiline_test() ->

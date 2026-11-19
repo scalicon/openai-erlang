@@ -5,7 +5,9 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_reference).
+
 -moduledoc "Offline reference manifest, structural inventory diff and read-only mapping audit.".
+
 -export([main/1, manifest/4, diff/2, mappings/2]).
 
 -doc "CLI extensions of generate_api_inventory.escript; all outputs require a new _checkout directory.".
@@ -69,7 +71,8 @@ write(Out, Files) ->
     ).
 
 %% Use the same binary keys for in-memory catalogs and decoded JSON inputs.
-json_value(Value) -> json:decode(iolist_to_binary(openai_inventory:encode(Value))).
+json_value(Value) ->
+    json:decode(iolist_to_binary(openai_inventory:encode(Value))).
 
 -doc "Record declared identity separately from hashes of bytes read by catalog/1. Does not authenticate Git identity.".
 -spec manifest(map(), binary(), binary(), binary()) -> map().
@@ -118,7 +121,8 @@ manifest(Catalog, Version, Commit, Url) ->
         ]
     }.
 
-hash(Bytes) -> binary:encode_hex(crypto:hash(sha256, Bytes), lowercase).
+hash(Bytes) ->
+    binary:encode_hex(crypto:hash(sha256, Bytes), lowercase).
 
 -doc "Compare extracted contracts and declarations, ignoring source locations; never infer renames or behavior.".
 -spec diff(map(), map()) -> map().
@@ -148,7 +152,8 @@ diff(Before, After) ->
         ]
     }.
 
-resource_index(C, Key) -> index(maps:get(Key, C), <<"path">>).
+resource_index(C, Key) ->
+    index(maps:get(Key, C), <<"path">>).
 
 diagnostic_changes(B, A) ->
     Old = lists:usort(semantic(maps:get(<<"diagnostics">>, B))),
@@ -184,7 +189,8 @@ semantic(M) when is_map(M) ->
             end}
      || {K, V} <- maps:to_list(maps:without([<<"line">>, <<"file">>, <<"sha256">>], M))
     ]);
-semantic(L) when is_list(L) -> [semantic(V) || V <- L];
+semantic(L) when is_list(L) ->
+    [semantic(V) || V <- L];
 semantic(V) ->
     V.
 
@@ -219,7 +225,9 @@ mappings(Catalog, Manual) ->
 mapping_entry(E) when is_map(E) ->
     require(is_binary(maps:get(<<"python">>, E, null)), invalid_mapping_path),
     lists:foreach(
-        fun(K) -> require(maps:is_key(K, E), {missing_mapping_field, K}) end,
+        fun(K) ->
+            require(maps:is_key(K, E), {missing_mapping_field, K})
+        end,
         [<<"erlang">>, <<"phase">>, <<"status">>, <<"tests">>, <<"differences">>]
     ),
     lists:foreach(
@@ -258,7 +266,9 @@ inventory(Value) ->
     C = json_value(Value),
     version(C),
     lists:foreach(
-        fun(K) -> require(is_list(maps:get(K, C, invalid)), {invalid_inventory_field, K}) end,
+        fun(K) ->
+            require(is_list(maps:get(K, C, invalid)), {invalid_inventory_field, K})
+        end,
         [<<"resources">>, <<"async_resources">>, <<"modules">>, <<"classes">>, <<"diagnostics">>]
     ),
     %% Validate identities even when the caller only needs the manifest/mappings.
@@ -268,10 +278,15 @@ inventory(Value) ->
     index(maps:get(<<"classes">>, C), <<"symbol">>),
     C.
 
-version(#{<<"format_version">> := 1}) -> ok;
-version(_) -> throw(unsupported_format_version).
+version(#{<<"format_version">> := 1}) ->
+    ok;
+version(_) ->
+    throw(unsupported_format_version).
 
 unique(Ids, Kind) ->
     require(length(Ids) =:= length(lists:usort(Ids)), {duplicate_identifiers, Kind}).
-require(true, _) -> ok;
-require(false, Reason) -> throw(Reason).
+
+require(true, _) ->
+    ok;
+require(false, Reason) ->
+    throw(Reason).

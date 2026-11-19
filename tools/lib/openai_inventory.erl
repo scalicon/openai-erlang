@@ -5,7 +5,9 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_inventory).
+
 -moduledoc "Offline source-derived Python SDK inventory. Never imports or executes Python.".
+
 -export([main/1, catalog/1, api_paths/1, encode/1, write_outputs/2]).
 
 -doc "CLI: --reference SOURCE_ROOT --output NEW_DIRECTORY. Existing output is refused.".
@@ -63,7 +65,17 @@ main(_) ->
 -spec catalog(file:filename_all()) -> {ok, map()}.
 catalog(Root) ->
     Src = filename:join([Root, "src", "openai"]),
-    Files = lists:sort(filelib:fold_files(Src, "\\.py$", true, fun(F, A) -> [F | A] end, [])),
+    Files = lists:sort(
+        filelib:fold_files(
+            Src,
+            "\\.py$",
+            true,
+            fun(F, A) ->
+                [F | A]
+            end,
+            []
+        )
+    ),
     case Files of
         [] -> throw({no_python_sources, Src});
         _ -> ok
@@ -116,7 +128,12 @@ catalog(Root) ->
      || {_, C} <- lists:sort(maps:to_list(Classes))
     ],
     Diagnostics =
-        lists:flatmap(fun({_, M}) -> diagnostics(M) end, lists:sort(maps:to_list(Modules))) ++
+        lists:flatmap(
+            fun({_, M}) ->
+                diagnostics(M)
+            end,
+            lists:sort(maps:to_list(Modules))
+        ) ++
             [
                 #{
                     kind => conditional_class_variants,
@@ -183,7 +200,10 @@ imports(Nodes, Mod, Package) ->
             case maps:get(tokens, N) of
                 [<<"from">> | Ts] ->
                     {Origin, [<<"import">> | Names0]} = lists:splitwith(
-                        fun(T) -> T =/= <<"import">> end, Ts
+                        fun(T) ->
+                            T =/= <<"import">>
+                        end,
+                        Ts
                     ),
                     Names = unwrap(Names0),
                     Base = absolute(Origin, Mod, Package),
@@ -226,7 +246,12 @@ imports(Nodes, Mod, Package) ->
     ).
 
 absolute([<<".">> | _] = Ts, Mod, Package) ->
-    {Dots, Tail} = lists:splitwith(fun(T) -> T =:= <<".">> end, Ts),
+    {Dots, Tail} = lists:splitwith(
+        fun(T) ->
+            T =:= <<".">>
+        end,
+        Ts
+    ),
     Components = binary:split(Mod, <<".">>, [global]),
     Base =
         case Package of
@@ -365,7 +390,14 @@ walk(Symbol, Path, Db, Seen) ->
     Groups = lists:foldl(
         fun(M, A) ->
             Name = maps:get(name, M),
-            maps:update_with(Name, fun(V) -> V ++ [M] end, [M], A)
+            maps:update_with(
+                Name,
+                fun(V) ->
+                    V ++ [M]
+                end,
+                [M],
+                A
+            )
         end,
         #{},
         Members
@@ -461,7 +493,12 @@ reject_root_resource_attributes(Client, Members, Db) ->
     ).
 
 reject_resource_constructor(Client, M, Db) ->
-    {Target, Rest} = lists:splitwith(fun(T) -> T =/= <<"(">> end, maps:get(value, M)),
+    {Target, Rest} = lists:splitwith(
+        fun(T) ->
+            T =/= <<"(">>
+        end,
+        maps:get(value, M)
+    ),
     case Rest of
         [] -> ok;
         _ -> reject_resource_attribute(Client, M, compact(Target), Db)
@@ -656,16 +693,32 @@ api_paths(Bytes) ->
         {match, Pairs} -> lists:usort([dot(P, N) || [P, N] <- Pairs])
     end.
 
-unwrap([<<"(">> | Rest]) -> lists:droplast(Rest);
-unwrap(Ts) -> Ts.
-public(<<"_", _/binary>>) -> false;
-public(_) -> true.
-starts(Tokens, Prefix) -> lists:prefix(Prefix, Tokens).
-compact(Ts) -> iolist_to_binary(Ts).
-join(Parts) -> iolist_to_binary(lists:join(<<".">>, Parts)).
-dot(<<>>, B) -> B;
-dot(A, B) -> <<A/binary, ".", B/binary>>.
-hex(Bytes) -> binary:encode_hex(Bytes, lowercase).
+unwrap([<<"(">> | Rest]) ->
+    lists:droplast(Rest);
+unwrap(Ts) ->
+    Ts.
+
+public(<<"_", _/binary>>) ->
+    false;
+public(_) ->
+    true.
+
+starts(Tokens, Prefix) ->
+    lists:prefix(Prefix, Tokens).
+
+compact(Ts) ->
+    iolist_to_binary(Ts).
+
+join(Parts) ->
+    iolist_to_binary(lists:join(<<".">>, Parts)).
+
+dot(<<>>, B) ->
+    B;
+dot(A, B) ->
+    <<A/binary, ".", B/binary>>.
+
+hex(Bytes) ->
+    binary:encode_hex(Bytes, lowercase).
 
 %% Sort serialized keys explicitly; VM map iteration order is not a file format.
 -doc "Canonical JSON object keys; list order is preserved.".
@@ -673,7 +726,8 @@ hex(Bytes) -> binary:encode_hex(Bytes, lowercase).
 encode(Map) when is_map(Map) ->
     Pairs = lists:sort([{key(K), V} || {K, V} <- maps:to_list(Map)]),
     [${, lists:join($,, [[json:encode(K), $:, encode(V)] || {K, V} <- Pairs]), $}];
-encode(List) when is_list(List) -> [$[, lists:join($,, [encode(V) || V <- List]), $]];
+encode(List) when is_list(List) ->
+    [$[, lists:join($,, [encode(V) || V <- List]), $]];
 encode(Value) ->
     json:encode(Value).
 
@@ -698,7 +752,12 @@ write_outputs(Out, Files) ->
         {error, Reason} -> throw({output_error, Out, Reason})
     end,
     Bytes = [{Name, iolist_to_binary(Data)} || {Name, Data} <- Files],
-    true = lists:all(fun({Name, _}) -> filename:basename(Name) =:= Name end, Bytes),
+    true = lists:all(
+        fun({Name, _}) ->
+            filename:basename(Name) =:= Name
+        end,
+        Bytes
+    ),
     ok = filelib:ensure_dir(Absolute),
     ok = file:make_dir(Absolute),
     lists:foreach(
@@ -725,10 +784,20 @@ check_output_components([Part | Rest], Parent) ->
     end,
     check_output_components(Rest, Path).
 
-key(K) when is_atom(K) -> atom_to_binary(K);
-key(K) when is_binary(K) -> K.
+key(K) when is_atom(K) ->
+    atom_to_binary(K);
+key(K) when is_binary(K) ->
+    K.
 
-base_name(B) -> compact(lists:takewhile(fun(T) -> T =/= <<"[">> end, B)).
+base_name(B) ->
+    compact(
+        lists:takewhile(
+            fun(T) ->
+                T =/= <<"[">>
+            end,
+            B
+        )
+    ).
 
 field(#{tokens := [Name, <<":">> | Type], line := L}) ->
     #{kind => field, name => Name, annotation => Type, line => L};
@@ -847,8 +916,10 @@ diagnostics(#{nodes := Nodes, declarations := Declarations, file := File, import
     ],
     Star ++ Dynamic ++ Getattr ++ Unknown.
 
-type_checking([<<"if">> | Ts]) -> lists:member(<<"TYPE_CHECKING">>, Ts);
-type_checking(_) -> false.
+type_checking([<<"if">> | Ts]) ->
+    lists:member(<<"TYPE_CHECKING">>, Ts);
+type_checking(_) ->
+    false.
 
 static_resource_class(C) ->
     lists:foreach(
@@ -901,10 +972,17 @@ surface_statements(Nodes) ->
         Nodes
     ).
 
-known_statement(#{tokens := [<<"from">> | _]}) -> true;
-known_statement(#{tokens := [<<"import">> | _]}) -> true;
-known_statement(#{tokens := [<<"pass">>]}) -> true;
-known_statement(#{tokens := [<<".">>, <<".">>, <<".">>]}) -> true;
-known_statement(#{tokens := [<<$", _/binary>>]}) -> true;
-known_statement(#{tokens := [<<$', _/binary>>]}) -> true;
-known_statement(N) -> assignment(N) =/= none orelse field(N) =/= none.
+known_statement(#{tokens := [<<"from">> | _]}) ->
+    true;
+known_statement(#{tokens := [<<"import">> | _]}) ->
+    true;
+known_statement(#{tokens := [<<"pass">>]}) ->
+    true;
+known_statement(#{tokens := [<<".">>, <<".">>, <<".">>]}) ->
+    true;
+known_statement(#{tokens := [<<$", _/binary>>]}) ->
+    true;
+known_statement(#{tokens := [<<$', _/binary>>]}) ->
+    true;
+known_statement(N) ->
+    assignment(N) =/= none orelse field(N) =/= none.

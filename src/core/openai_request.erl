@@ -5,8 +5,11 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_request).
+
 -moduledoc "Pure internal request serialization; no processes or network operations.".
+
 -export([prepare/1, build/3, escape_path_segment/1, merge_headers/1]).
+
 -export_type([request/0, prepared/0, headers/0, query/0, json_value/0, wire/0]).
 
 -type method() :: get | head | post | put | patch | delete | options.
@@ -69,7 +72,9 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
         check(lists:member(Method, [get, head, post, put, patch, delete, options])),
         check(
             lists:all(
-                fun(K) -> lists:member(K, [ref, method, path, query, headers, body, json]) end,
+                fun(K) ->
+                    lists:member(K, [ref, method, path, query, headers, body, json])
+                end,
                 maps:keys(Request)
             )
         ),
@@ -153,7 +158,10 @@ escape_path_segment(Value) ->
 
 -doc "Merge ordered header layers case-insensitively; later values win, omit removes, undefined inherits.".
 -spec merge_headers([headers()]) -> {ok, wire_headers()} | failure().
-merge_headers(Layers) -> safely(fun() -> headers(Layers) end).
+merge_headers(Layers) ->
+    safely(fun() ->
+        headers(Layers)
+    end).
 
 -spec headers([headers()]) -> wire_headers().
 headers(Layers) ->
@@ -196,15 +204,24 @@ request_path(Path) ->
     no_dot_segments(Path),
     uri_string:quote(Path, "/:@!$&'()*+,;=-._~%").
 
-has_double_slash(<<"//", _/binary>>) -> true;
-has_double_slash(_) -> false.
-percent_escapes(<<"%", A, B, Rest/binary>>) -> hex(A) andalso hex(B) andalso percent_escapes(Rest);
-percent_escapes(<<"%", _/binary>>) -> false;
-percent_escapes(<<_, Rest/binary>>) -> percent_escapes(Rest);
-percent_escapes(<<>>) -> true.
+has_double_slash(<<"//", _/binary>>) ->
+    true;
+has_double_slash(_) ->
+    false.
+
+percent_escapes(<<"%", A, B, Rest/binary>>) ->
+    hex(A) andalso hex(B) andalso percent_escapes(Rest);
+percent_escapes(<<"%", _/binary>>) ->
+    false;
+percent_escapes(<<_, Rest/binary>>) ->
+    percent_escapes(Rest);
+percent_escapes(<<>>) ->
+    true.
+
 hex(C) ->
     (C >= $0 andalso C =< $9) orelse (C >= $a andalso C =< $f) orelse
         (C >= $A andalso C =< $F).
+
 no_dot_segments(Path) ->
     lists:foreach(
         fun(Segment) ->
@@ -226,9 +243,15 @@ query(Query) ->
     ]),
     iolist_to_binary(uri_string:compose_query(Pairs)).
 
-checked_pairs(Map) when is_map(Map) -> checked_pairs(lists:sort(maps:to_list(Map)));
+checked_pairs(Map) when is_map(Map) ->
+    checked_pairs(lists:sort(maps:to_list(Map)));
 checked_pairs(Pairs) when is_list(Pairs) ->
-    lists:foreach(fun({K, _}) -> check(utf8(K)) end, Pairs),
+    lists:foreach(
+        fun({K, _}) ->
+            check(utf8(K))
+        end,
+        Pairs
+    ),
     Pairs;
 checked_pairs(_) ->
     throw(invalid_argument).
@@ -238,7 +261,8 @@ query_item(K, Map) when is_map(Map) ->
         query_item(<<K/binary, "[", Sub/binary, "]">>, V)
      || {Sub, V} <- checked_pairs(Map)
     ]);
-query_item(K, List) when is_list(List) -> lists:append([query_item(K, V) || V <- List]);
+query_item(K, List) when is_list(List) ->
+    lists:append([query_item(K, V) || V <- List]);
 query_item(_, null) ->
     [];
 query_item(K, V) when is_binary(V) ->
@@ -248,8 +272,10 @@ query_item(K, true) ->
     [{K, <<"true">>}];
 query_item(K, false) ->
     [{K, <<"false">>}];
-query_item(K, V) when is_integer(V) -> [{K, integer_to_binary(V)}];
-query_item(K, V) when is_float(V) -> [{K, float_string(V)}];
+query_item(K, V) when is_integer(V) ->
+    [{K, integer_to_binary(V)}];
+query_item(K, V) when is_float(V) ->
+    [{K, float_string(V)}];
 query_item(_, _) ->
     throw(invalid_argument).
 
@@ -283,6 +309,7 @@ float_string(Value) ->
                     <<M/binary, "e", Sign/binary, Padding/binary, Digits/binary>>
             end
     end.
+
 fixed_float(<<"-", Rest/binary>>, Exp) ->
     <<"-", (fixed_float(Rest, Exp))/binary>>;
 fixed_float(M, Exp) ->
@@ -320,8 +347,10 @@ body(Request, Method) ->
     end.
 
 -spec encode_json(json_value(), json:encoder()) -> iodata().
-encode_json(Value, _) when is_float(Value) -> float_string(Value);
-encode_json(Value, Encode) -> json:encode_value(Value, Encode).
+encode_json(Value, _) when is_float(Value) ->
+    float_string(Value);
+encode_json(Value, Encode) ->
+    json:encode_value(Value, Encode).
 
 check_json(Map) when is_map(Map) ->
     maps:foreach(
@@ -331,18 +360,29 @@ check_json(Map) when is_map(Map) ->
         end,
         Map
     );
-check_json(List) when is_list(List) -> lists:foreach(fun check_json/1, List);
-check_json(Bin) when is_binary(Bin) -> check(utf8(Bin));
-check_json(V) when is_integer(V); is_float(V); V =:= true; V =:= false; V =:= null -> ok;
+check_json(List) when is_list(List) ->
+    lists:foreach(fun check_json/1, List);
+check_json(Bin) when is_binary(Bin) ->
+    check(utf8(Bin));
+check_json(V) when is_integer(V); is_float(V); V =:= true; V =:= false; V =:= null ->
+    ok;
 check_json(_) ->
     throw(invalid_argument).
 
-utf8(Bin) when is_binary(Bin) -> unicode:characters_to_binary(Bin, utf8, utf8) =:= Bin;
-utf8(_) -> false.
-token(C) when C >= $a, C =< $z; C >= $A, C =< $Z; C >= $0, C =< $9 -> true;
-token(C) -> lists:member(C, "!#$%&'*+-.^_`|~").
-check(true) -> ok;
-check(false) -> throw(invalid_argument).
+utf8(Bin) when is_binary(Bin) ->
+    unicode:characters_to_binary(Bin, utf8, utf8) =:= Bin;
+utf8(_) ->
+    false.
+
+token(C) when C >= $a, C =< $z; C >= $A, C =< $Z; C >= $0, C =< $9 ->
+    true;
+token(C) ->
+    lists:member(C, "!#$%&'*+-.^_`|~").
+
+check(true) ->
+    ok;
+check(false) ->
+    throw(invalid_argument).
 
 -spec safely(fun(() -> prepared() | binary() | wire_headers())) ->
     {ok, prepared() | binary() | wire_headers()} | failure().
@@ -353,5 +393,6 @@ safely(Fun) ->
         throw:invalid_argument -> invalid();
         error:_ -> invalid()
     end.
+
 invalid() ->
     {error, #{kind => invalid_argument, message => <<"Invalid request serialization input">>}}.

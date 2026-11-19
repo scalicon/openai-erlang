@@ -5,11 +5,15 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_https_fixture_SUITE).
+
 -moduledoc "Strict HTTPS scenarios, request assertions and independent fixture lifecycle.".
+
 -include_lib("stdlib/include/assert.hrl").
+
 -define(SSE_BODY,
     <<"event: delta\ndata: {\"text\":\"hello\"}\n\ndata: second\n\ndata: third\n\ndata: [DONE]\n\n">>
 ).
+
 -export([all/0, suite/0, init_per_suite/1, end_per_suite/1]).
 -export([
     response_and_assertions/1,
@@ -26,7 +30,9 @@
     sse_cancel/1
 ]).
 
-suite() -> [{timetrap, {seconds, 30}}].
+suite() ->
+    [{timetrap, {seconds, 30}}].
+
 all() ->
     [
         response_and_assertions,
@@ -42,11 +48,14 @@ all() ->
         sse_abort,
         sse_cancel
     ].
+
 init_per_suite(Config) ->
     {ok, _} = application:ensure_all_started(gun),
     {ok, _} = application:ensure_all_started(cowboy),
     Config.
-end_per_suite(_) -> ok.
+
+end_per_suite(_) ->
+    ok.
 
 sse_bytes(_) ->
     with_fixture(#{observer => self()}, fun(F) ->
@@ -184,7 +193,8 @@ sse_read(P, R, Size) ->
     sse_read(P, R, Size, <<>>, false).
 
 -spec sse_read(pid(), gun:stream_ref(), non_neg_integer(), binary(), boolean()) -> binary().
-sse_read(_, _, Size, Body, _) when byte_size(Body) =:= Size -> Body;
+sse_read(_, _, Size, Body, _) when byte_size(Body) =:= Size ->
+    Body;
 sse_read(P, R, Size, Body, Flow) ->
     %% TLS/HTTP may coalesce or split server writes. Only bytes are compared.
     {data, nofin, Data} = gun:await(P, R, 2000),
@@ -381,7 +391,12 @@ stop_cleanup(_) ->
             Listener = ranch_server:get_listener_sup(maps:get(listener, F)),
             Resources = [{monitor(process, R), R} || R <- [Listener, Peer, maps:get(scenario, F)]],
             ok = openai_https_fixture:stop(F),
-            lists:foreach(fun({M, R}) -> down(M, R) end, Resources),
+            lists:foreach(
+                fun({M, R}) ->
+                    down(M, R)
+                end,
+                Resources
+            ),
             ?assertEqual({error, not_found}, cowboy:stop_listener(maps:get(listener, F)))
         end)
     after
@@ -484,6 +499,7 @@ step(Status, Body) ->
             body => Body
         }
     }.
+
 with_fixture(Options, Fun) ->
     F = openai_https_fixture:start(Options),
     try
@@ -492,6 +508,7 @@ with_fixture(Options, Fun) ->
     after
         ok = openai_https_fixture:stop(F)
     end.
+
 with_connection(F, Fun) ->
     #{port := Port} = uri_string:parse(maps:get(url, F)),
     {ok, P} = gun:open("localhost", Port, #{
@@ -513,7 +530,10 @@ with_connection(F, Fun) ->
         ok = gun:shutdown(P),
         down(M, P)
     end.
-get(P, Path) -> request(P, <<"GET">>, Path, [], <<>>).
+
+get(P, Path) ->
+    request(P, <<"GET">>, Path, [], <<>>).
+
 request(P, Method, Path, Headers, Body) ->
     Ref = gun:request(P, Method, Path, Headers, Body),
     case gun:await(P, Ref, 2000) of
@@ -523,16 +543,20 @@ request(P, Method, Path, Headers, Body) ->
             {ok, ResponseBody} = gun:await_body(P, Ref, 2000),
             {Status, ResponseHeaders, ResponseBody}
     end.
+
 completion_error(F) ->
     try openai_https_fixture:assert_complete(F) of
         ok -> error(expected_scenario_error)
     catch
         error:{fixture_scenario, _} = Reason -> Reason
     end.
+
 assert_redacted(Terms) ->
     Text = iolist_to_binary(io_lib:format("~p", [Terms])),
     lists:foreach(
-        fun(Secret) -> ?assertEqual(nomatch, binary:match(Text, Secret)) end,
+        fun(Secret) ->
+            ?assertEqual(nomatch, binary:match(Text, Secret))
+        end,
         [
             <<"fake-expected-secret">>,
             <<"fake-actual-secret">>,
@@ -544,6 +568,7 @@ assert_redacted(Terms) ->
             <<"actual-body">>
         ]
     ).
+
 parallel_client(Parent, F, FirstStatus, FirstBody, SecondStatus, SecondBody) ->
     spawn_monitor(fun() ->
         with_connection(F, fun(P) ->
@@ -556,16 +581,19 @@ parallel_client(Parent, F, FirstStatus, FirstBody, SecondStatus, SecondBody) ->
             {SecondStatus, _, SecondBody} = get(P, <<"/same">>)
         end)
     end).
+
 ready(P) ->
     receive
         {ready, P} -> ok
     after 3000 -> error(no_parallel_request)
     end.
+
 normal_down(M, P) ->
     receive
         {'DOWN', M, process, P, Reason} -> ?assertEqual(normal, Reason)
     after 3000 -> error(process_alive)
     end.
+
 down(M, P) ->
     receive
         {'DOWN', M, process, P, _} -> ok

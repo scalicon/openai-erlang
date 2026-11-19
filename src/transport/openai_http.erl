@@ -5,12 +5,15 @@
 %% See LICENSE.md in the project root for the full license text.
 
 -module(openai_http).
+
 -moduledoc """
 Internal buffered HTTPS transport. HTTP statuses, including 401, are results;
 resource-level status classification and response models belong to resource APIs.
 One driver owns one operation while a connection worker remains the Gun owner.
 """.
+
 -export([request/3, cancel/2, init/7]).
+
 -export_type([request/0, response/0, options/0, result/0, headers/0]).
 
 -define(MAX_BODY_BYTES, 1048576).
@@ -79,8 +82,10 @@ request(Client, Request, Options) ->
 
 -doc "Cancel a registered request and wait for cleanup; unknown/completed refs return an error.".
 -spec cancel(openai:client(), reference()) -> ok | {error, openai:error()}.
-cancel(Client, Ref) when is_reference(Ref) -> openai_client:http_cancel(Client, Ref, ?CLEANUP_MS);
-cancel(_, _) -> error_result(invalid_argument).
+cancel(Client, Ref) when is_reference(Ref) ->
+    openai_client:http_cancel(Client, Ref, ?CLEANUP_MS);
+cancel(_, _) ->
+    error_result(invalid_argument).
 
 execute(Client, Request, Options, Deadline, Wait) ->
     case openai_client:http_target(Client) of
@@ -175,7 +180,8 @@ init(Coordinator, Context, Overrides, Request, Options, Deadline, Owner) ->
             exit({shutdown, http_driver_failed})
     end.
 
-now_ms() -> erlang:monotonic_time(millisecond).
+now_ms() ->
+    erlang:monotonic_time(millisecond).
 
 -spec loop(state()) -> no_return().
 loop(#{stage := Stage, deadline := Deadline} = State) ->
@@ -386,7 +392,8 @@ response_complete(Trailers, #{status := Status, headers := Headers, chunks := Ch
             ]),
     finish({ok, WithId}, Reusable, State).
 
-interrupt(Kind, State) -> interrupt_result(error_result(Kind), State).
+interrupt(Kind, State) ->
+    interrupt_result(error_result(Kind), State).
 
 interrupt_result(_Error, #{stage := finishing, final := {error, _}} = State) ->
     case maps:get(mode, State) of
@@ -443,13 +450,25 @@ valid_options(Options) when is_map(Options) ->
 valid_options(_) ->
     false.
 
-keys(Map, Allowed) -> lists:all(fun(K) -> lists:member(K, Allowed) end, maps:keys(Map)).
+keys(Map, Allowed) ->
+    lists:all(
+        fun(K) ->
+            lists:member(K, Allowed)
+        end,
+        maps:keys(Map)
+    ).
+
 valid_timeout(Options) ->
     Timeout = maps:get(timeout_ms, Options, ?DEFAULT_TIMEOUT_MS),
     is_integer(Timeout) andalso Timeout > 0 andalso Timeout =< 16#ffffffff - ?CLEANUP_MS.
-valid_trust(system) -> true;
-valid_trust(CAs) when is_list(CAs) -> lists:all(fun is_binary/1, CAs);
-valid_trust(_) -> false.
+
+valid_trust(system) ->
+    true;
+valid_trust(CAs) when is_list(CAs) ->
+    lists:all(fun is_binary/1, CAs);
+valid_trust(_) ->
+    false.
+
 error_result(Kind) ->
     Message =
         case Kind of
@@ -469,11 +488,20 @@ error_result(Kind) ->
 connection_error(Reason) ->
     {error, Error} = error_result(connection_error),
     {error, Error#{cause => #{tag => cause_tag(Reason), stack => []}}}.
-cause_tag({shutdown, Reason}) -> cause_tag(Reason);
-cause_tag({closed, _}) -> connection_closed;
-cause_tag(closed) -> connection_closed;
-cause_tag(normal) -> connection_closed;
-cause_tag(econnrefused) -> connection_refused;
-cause_tag(nxdomain) -> dns_error;
-cause_tag({tls_alert, _}) -> tls_error;
-cause_tag(_) -> unexpected_exit.
+
+cause_tag({shutdown, Reason}) ->
+    cause_tag(Reason);
+cause_tag({closed, _}) ->
+    connection_closed;
+cause_tag(closed) ->
+    connection_closed;
+cause_tag(normal) ->
+    connection_closed;
+cause_tag(econnrefused) ->
+    connection_refused;
+cause_tag(nxdomain) ->
+    dns_error;
+cause_tag({tls_alert, _}) ->
+    tls_error;
+cause_tag(_) ->
+    unexpected_exit.

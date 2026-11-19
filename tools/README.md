@@ -4,6 +4,20 @@ The tools require Erlang/OTP 27+ only. They do not import Python, run a Python
 subprocess, install Python packages, use an API key or make network requests.
 Tool modules are compiled in memory by escript and are not SDK runtime modules.
 
+## Erlang style
+
+Use a blank line between different functions and between attribute groups
+(`module`, `moduledoc`, `behaviour`, includes, exports, exported types and types).
+Keep related doc/spec/function together. Start every named-function and anonymous
+fun clause body on a new line after `->`, including short results and delegates.
+Do not automatically separate clauses of the same function or expand
+case/receive/if branches.
+
+erlfmt 1.9.0 preserves this layout; maintain it in new changes and run
+`./rebar3 fmt` and `./rebar3 fmt --check` (100-character target width).
+Dependencies, bundled rebar3, local experiments, generated/reference fixture files
+and captured data are excluded from project formatting.
+
 ## Reference and generation
 
 The current baseline is OpenAI Python SDK **v3.52.0**, commit
