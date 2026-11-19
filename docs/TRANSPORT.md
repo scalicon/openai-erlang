@@ -1,15 +1,28 @@
 # Transport dependencies
 
 Gun **2.8.0** is the sole SDK transport dependency and starts with the `openai`
-application. Application startup does not open network connections. The intended
-network policy is HTTPS (including SSE) and WSS; the SDK adapter is not yet
-implemented.
+application. Application startup does not open network connections. The internal
+SDK transport implements buffered HTTPS over HTTP/1.1 with sequential connection
+reuse. Controlled SSE-over-HTTPS and WSS fixtures exercise Gun; SDK streaming
+and WebSocket APIs are not implemented. HTTP/2 is not enabled.
 
 Gun and Cowlib **2.22.0** are locked in `rebar.lock`. Cowboy **2.21.0** and Ranch
 **2.4.0** are pinned only in the `test` profile for HTTPS/SSE/WSS fixtures;
 fixtures explicitly start Cowboy with `application:ensure_all_started(cowboy)`.
 Cowboy and Ranch are not required applications of `openai`. Rebar3 does not lock
 non-default profile dependencies, so their exact versions are in `rebar.config`.
+
+Responsibilities:
+
+| Component | Responsibility |
+|---|---|
+| Client coordinator | Stores configuration and tracks leases, request admission and HTTP context lifecycle. Callbacks do not wait for network operations or process response payloads. |
+| Connection worker | Remains the Gun owner and manages connection startup and cleanup. |
+| Request driver | Sends one HTTP request, receives and buffers its response, and coordinates request cancellation and cleanup outside the coordinator. |
+
+See [Public contracts](CONTRACTS.md) for lifecycle guarantees, limits, errors and
+the target Realtime lifecycle. Future SDK SSE/WS behavior and full Python parity
+are not implied by the transport fixtures.
 
 Build and analyze the SDK or the test profile:
 
