@@ -6,7 +6,7 @@
 
 -module(openai_http_comparison).
 -moduledoc "Local buffered HTTP smoke using the existing test fixture and an ignored Python adapter.".
--export([main/1, prepare/0, smoke/4, compare/2]).
+-export([main/1, prepare/0, smoke/4, offline/1, compare/2, differences/0, validate_differences/1]).
 -define(DATA, "test/openai_http_SUITE_data").
 -type stage() :: reference | fixture | erlang_request | adapter | comparison.
 -type failure() :: #{
@@ -152,6 +152,111 @@ smoke(Python, Adapter, Reference, Timeout) ->
             ok = file:del_dir_r(Scratch)
         end
     end).
+
+-doc "Compare fresh Erlang HTTP results with a saved pinned trace; never runs Python or updates it.".
+-spec offline(file:filename()) -> outcome().
+offline(Directory) ->
+    safely(reference, fun() ->
+        Python = load_saved_trace(Directory),
+        with_fixture(fun(F) ->
+            Erlang = in_stage(erlang_request, fun() -> erlang_trace(F) end),
+            ok = in_stage(fixture, fun() -> openai_https_fixture:assert_complete(F) end),
+            case compare(Erlang, Python) of
+                {ok, Differences} ->
+                    {ok,
+                        #{
+                            result => <<"PASS">>,
+                            mode => <<"saved_reference">>,
+                            scope => <<"Matches saved pinned Python trace; Python SDK not run">>,
+                            reference_version => <<"3.52.0">>,
+                            reference_commit => <<"311924f055110122991cc23b988a1836793551a1">>,
+                            commit_verification => <<"unverified">>,
+                            differences => Differences,
+                            limits => limitations()
+                        },
+                        in_stage(comparison, fun() -> artifacts(Erlang, Python) end)};
+                {error, Reason} ->
+                    {error, Reason}
+            end
+        end)
+    end).
+
+-spec load_saved_trace(file:filename()) -> [trace()].
+load_saved_trace(Directory) ->
+    {ok, Metadata} = file:read_file(filename:join(Directory, "report.json")),
+    #{
+        <<"result">> := <<"PASS">>,
+        <<"reference_version">> := <<"3.52.0">>,
+        <<"reference_commit">> := <<"311924f055110122991cc23b988a1836793551a1">>,
+        <<"commit_verification">> := <<"unverified">>,
+        <<"provenance">> := #{<<"trace_sha256">> := ExpectedHash}
+    } = json:decode(Metadata),
+    {ok, Bytes} = file:read_file(filename:join(Directory, "python.json")),
+    case hash(Bytes) =:= ExpectedHash of
+        true -> ok;
+        false -> fail(reference_trace_hash)
+    end,
+    Records = json:decode(Bytes),
+    case length(Records) =:= 2 of
+        true -> ok;
+        false -> fail(reference_scenario_count)
+    end,
+    [saved_trace(Record, Scenario) || {Record, Scenario} <- lists:zip(Records, scenarios())].
+
+-spec saved_trace(map(), {binary(), binary(), integer(), string()}) -> trace().
+saved_trace(
+    #{
+        <<"scenario">> := Name,
+        <<"request">> := Request,
+        <<"response">> := Response,
+        <<"variant">> := Variant
+    },
+    {Name, _, Status, File}
+) ->
+    #{
+        <<"body_file">> := BodyFile,
+        <<"body_bytes">> := Size,
+        <<"body_sha256">> := SHA,
+        <<"status">> := Status
+    } = Response,
+    %% Resolve only the existing capture names, never paths supplied in the trace.
+    case BodyFile =:= list_to_binary(File) of
+        true -> ok;
+        false -> fail(reference_body_file)
+    end,
+    {ok, Body} = file:read_file(filename:join(?DATA, File)),
+    verify_capture(Name, Body),
+    case {byte_size(Body), hash(Body)} of
+        {Size, SHA} -> ok;
+        _ -> fail(reference_body_hash)
+    end,
+    Headers = maps:get(<<"headers">>, Request),
+    maps:foreach(
+        fun
+            (<<"authorization">>, <<"<verified-and-redacted>">>) ->
+                ok;
+            (Key, Value) ->
+                case sensitive(Key) andalso Value =/= <<"<redacted>">> of
+                    true -> fail(unsafe_reference_trace);
+                    false -> ok
+                end
+        end,
+        Headers
+    ),
+    <<"<verified-and-redacted>">> = maps:get(<<"authorization">>, Headers),
+    #{
+        scenario => Name,
+        variant => Variant,
+        request => fields([method, path, query, body, headers], Request),
+        response => (fields([status, headers, other_headers], Response))#{body => Body}
+    }.
+
+-type trace_field() :: method | path | query | body | headers | status | other_headers.
+-spec fields([trace_field(), ...], map()) -> #{trace_field() => term()}.
+fields(Keys, Map) -> maps:from_list([{K, maps:get(atom_to_binary(K), Map)} || K <- Keys]).
+
+-spec hash(binary()) -> <<_:512>>.
+hash(Bytes) -> binary:encode_hex(crypto:hash(sha256, Bytes), lowercase).
 
 -spec safely(stage(), fun(() -> ok | outcome() | {ok, [map()]})) ->
     ok | outcome() | {ok, [map()]}.
@@ -598,6 +703,7 @@ wait_exit(Port, Timeout) ->
 -spec compare([trace()], [trace()]) -> {ok, [map()]} | {error, failure()}.
 compare(Erlang, Python) ->
     safely(comparison, fun() ->
+        ok = validate_differences(differences()),
         Names = [N || {N, _, _, _} <- scenarios()],
         case {[maps:get(scenario, T) || T <- Erlang], [maps:get(scenario, T) || T <- Python]} of
             {Names, Names} -> ok;
@@ -634,13 +740,29 @@ compare_trace(
                 false ->
                     case known_header_difference(Header, EValue, PValue, EReq, PReq) of
                         true ->
-                            {true, #{
-                                id => <<"SMOKE-HEADERS">>,
+                            Metadata =
+                                case Header of
+                                    <<"content-length">> ->
+                                        (maps:remove(remaining_work, header_metadata()))#{
+                                            category := erlang_adaptation,
+                                            status := <<"accepted adaptation">>,
+                                            python_contract :=
+                                                <<"No Content-Length in the saved empty GET">>,
+                                            erlang_contract :=
+                                                <<"Content-Length: 0 for the empty GET">>,
+                                            mapping :=
+                                                <<"Allow only 0 versus absent with empty bodies">>,
+                                            reason :=
+                                                <<"Equivalent empty GET framing: 0 versus absent; other framing differences fail">>
+                                        };
+                                    _ ->
+                                        header_metadata()
+                                end,
+                            {true, Metadata#{
                                 scenario => Name,
                                 header => Header,
                                 erlang => EValue,
-                                python => PValue,
-                                status => <<"known gap">>
+                                python => PValue
                             }};
                         false ->
                             equal(Name, request_headers, Header, EValue, PValue)
@@ -690,19 +812,99 @@ limitations() ->
     [
         #{
             id => <<"SMOKE-RAW">>,
-            detail => <<"Erlang returns binary HTTP data, not Python Page/Model; no model parity">>
+            category => erlang_adaptation,
+            status => <<"accepted adaptation">>,
+            scope => <<"Internal buffered HTTP body representation only">>,
+            python_contract => <<"Python bytes in the saved HTTP response">>,
+            erlang_contract => <<"Erlang binary body in the internal HTTP result">>,
+            source => python_source(<<"_legacy_response.py">>),
+            erlang_source => <<"src/transport/openai_http.erl">>,
+            reason => <<"Language value representation, not a public resource API difference">>,
+            mapping => <<"Compare exact bytes; no comparison with Page/Model objects">>,
+            tests => [<<"offline_reference_test">>, <<"response_mutations_test">>],
+            detail => <<"bytes to binary adaptation; public resource models are not assessed">>
         },
         #{
             id => <<"SMOKE-401">>,
-            detail =>
-                <<"Erlang raw HTTP 401 vs Python AuthenticationError: compare saved HTTP response only">>
+            category => coverage_limit,
+            status => <<"not assessed">>,
+            scope => <<"HTTP 401 wire response; public exception/error contract excluded">>,
+            python_contract => <<"AuthenticationError retains the HTTP response">>,
+            erlang_contract => <<"Internal transport returns HTTP status/headers/body">>,
+            source => python_source(<<"_exceptions.py">>),
+            erlang_source => <<"src/transport/openai_http.erl">>,
+            reason =>
+                <<"Different layers are tested; raw transport is not a public API deviation">>,
+            mapping => <<"Compare the saved response, not exception/result shapes">>,
+            tests => [<<"offline_reference_test">>],
+            detail => <<"Public resource error parity must be checked with the resource API">>
         },
         #{
             id => <<"SMOKE-SUBSET">>,
+            category => coverage_limit,
+            status => <<"not assessed">>,
+            scope => <<"Two GET scenarios with empty query and body">>,
+            python_contract => <<"models.with_raw_response.list, retries disabled">>,
+            erlang_contract => <<"Buffered HTTP subset only">>,
+            source => python_source(<<"resources/models.py">>),
+            erlang_source => <<"tools/lib/openai_http_comparison.erl">>,
+            reason => <<"A smoke is not whole-SDK coverage">>,
+            mapping => <<"No inference about nonempty encoding/retries/SSE/WS/resource behavior">>,
+            tests => [<<"offline_reference_test">>],
             detail =>
                 <<"GET with empty query/body; no retries, nonempty payload encoding, SSE/WS, public resource/error parity or upstream pytest run">>
         }
     ].
+
+header_metadata() ->
+    #{
+        id => <<"SMOKE-HEADERS">>,
+        category => temporary_functional_gap,
+        status => <<"known gap">>,
+        scope => <<"Observed SDK/default request headers">>,
+        python_contract => <<"Python SDK and HTTP client add the recorded default headers">>,
+        erlang_contract => <<"Current transport omits these defaults; Accept is explicit">>,
+        source => python_source(<<"_base_client.py">>),
+        erlang_source => <<"src/transport/openai_http.erl">>,
+        reason => <<"Default-header parity remains work; observed names and values are retained">>,
+        mapping => <<"Only enumerated header names may differ; unknown differences fail">>,
+        tests => [
+            <<"header_audit_test">>, <<"empty_get_framing_test">>, <<"offline_reference_test">>
+        ],
+        remaining_work =>
+            <<"Default request header parity with the supported resource/options layer">>
+    }.
+
+python_source(File) ->
+    <<"https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/",
+        File/binary>>.
+
+differences() -> [header_metadata() | limitations()].
+
+-spec validate_differences([map()]) -> ok.
+validate_differences(Entries) ->
+    Required = [
+        id,
+        category,
+        status,
+        scope,
+        python_contract,
+        erlang_contract,
+        source,
+        erlang_source,
+        reason,
+        mapping,
+        tests
+    ],
+    case lists:all(fun(E) -> lists:all(fun(K) -> maps:is_key(K, E) end, Required) end, Entries) of
+        true -> ok;
+        false -> fail(incomplete_difference_metadata)
+    end,
+    IDs = [maps:get(id, E) || E <- Entries],
+    case length(IDs) =:= length(lists:usort(IDs)) of
+        true -> ok;
+        false -> fail(duplicate_difference_id)
+    end.
 
 -spec artifacts([trace()], [trace()]) -> [{string(), binary()}].
 artifacts(E, P) ->

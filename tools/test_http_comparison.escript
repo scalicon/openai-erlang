@@ -28,8 +28,12 @@ main([]) ->
     case openai_http_comparison:prepare() of
         ok ->
             case eunit:test(openai_http_comparison_tests, [verbose]) of
-                ok -> ok;
-                _ -> halt(1)
+                ok ->
+                    io:format(
+                        "PASS: compared Erlang to saved pinned Python trace; Python SDK not run.~n"
+                    );
+                _ ->
+                    halt(1)
             end;
         {error, Reason} ->
             io:format(standard_error, "FAIL: ~p~n", [Reason]),

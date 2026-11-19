@@ -1,0 +1,89 @@
+[
+  {
+    "request": {
+      "body": "",
+      "headers": {
+        "accept": "application/json",
+        "accept-encoding": "gzip, deflate",
+        "authorization": "<verified-and-redacted>",
+        "connection": "keep-alive",
+        "host": "<fixture-origin>",
+        "user-agent": "OpenAI/Python 3.52.0",
+        "x-stainless-arch": "arm64",
+        "x-stainless-async": "false",
+        "x-stainless-lang": "python",
+        "x-stainless-os": "MacOS",
+        "x-stainless-package-version": "3.52.0",
+        "x-stainless-raw-response": "true",
+        "x-stainless-read-timeout": "5.0",
+        "x-stainless-retry-count": "0",
+        "x-stainless-runtime": "CPython",
+        "x-stainless-runtime-version": "3.12.16"
+      },
+      "method": "GET",
+      "path": "/v1/models",
+      "query": ""
+    },
+    "response": {
+      "body_bytes": 15677,
+      "body_file": "success.body.json",
+      "body_sha256": "7542748b1ddb1001a4e6f80f3958b966a774ffaae3d6392933b2a4b55874c88f",
+      "headers": {
+        "content-length": "15677",
+        "content-type": "application/json",
+        "x-request-id": "dc35319a-44ed-4564-a67c-b94141b9046a"
+      },
+      "other_headers": {
+        "date": "<dynamic-http-date>",
+        "server": "Cowboy"
+      },
+      "status": 200
+    },
+    "scenario": "success",
+    "variant": "raw_response"
+  },
+  {
+    "request": {
+      "body": "",
+      "headers": {
+        "accept": "application/json",
+        "accept-encoding": "gzip, deflate",
+        "authorization": "<verified-and-redacted>",
+        "connection": "keep-alive",
+        "host": "<fixture-origin>",
+        "user-agent": "OpenAI/Python 3.52.0",
+        "x-stainless-arch": "arm64",
+        "x-stainless-async": "false",
+        "x-stainless-lang": "python",
+        "x-stainless-os": "MacOS",
+        "x-stainless-package-version": "3.52.0",
+        "x-stainless-raw-response": "true",
+        "x-stainless-read-timeout": "5.0",
+        "x-stainless-retry-count": "0",
+        "x-stainless-runtime": "CPython",
+        "x-stainless-runtime-version": "3.12.16"
+      },
+      "method": "GET",
+      "path": "/v1/models",
+      "query": ""
+    },
+    "response": {
+      "body_bytes": 245,
+      "body_file": "invalid-key.body.json",
+      "body_sha256": "63aeecb648d392be60194c039ae8bce5fb031f4111a4174335463cc87f6cf2f2",
+      "headers": {
+        "content-length": "245",
+        "content-type": "application/json",
+        "www-authenticate": "Bearer realm=\"OpenAI API\"",
+        "x-request-id": "f1d5b041-b75e-4e5c-b88e-8b1ffe93f9f8"
+      },
+      "other_headers": {
+        "date": "<dynamic-http-date>",
+        "server": "Cowboy"
+      },
+      "status": 401
+    },
+    "scenario": "invalid-key",
+    "variant": "AuthenticationError"
+  }
+]

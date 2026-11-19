@@ -225,7 +225,12 @@ Child runs omit inherited OpenAI API key, organization/project settings and debu
 logging; the parent environment is unchanged. Response metadata beyond the selected
 content/auth/request-ID headers is also
 compared, with only Date normalized; duplicate response-header names are unsupported
-and rejected. Small SMOKE IDs explain these limits, not a general difference registry.
+and rejected. Existing SMOKE entries include scope, Python/Erlang contracts and
+sources, reason, mapping, tests and status. Their categories distinguish Erlang
+adaptations, temporary functional gaps and coverage limits. Raw transport results
+are not classified as deviations of an unimplemented public resource API.
+Metadata definitions have required fields and unique IDs; observed findings may
+repeat an ID for different headers/scenarios.
 
 HTTP tooling regression tests run separately, without Python or upstream source:
 
@@ -235,6 +240,19 @@ escript tools/test_http_comparison.escript
 
 They reuse the test profile and local HTTPS fixture; allow loopback listeners.
 Inventory tests and their runner remain independent.
+
+The same command runs in Erlang CI and compares fresh Erlang 200/401 requests with
+the **saved pinned Python trace**, without starting Python or needing a reference
+checkout/venv. Offline PASS means agreement with that snapshot, not a run of the
+current Python SDK. The result explicitly identifies this mode.
+
+`tools/test/data/http_comparison/{python,report}.json` reuse the trace/report JSON
+structures. They retain version, declared commit (unverified), recording provenance,
+trace hash and capture hashes; bodies reuse `test/openai_http_SUITE_data/` unchanged.
+They contain no workstation paths or credentials. The recorded Authorization was
+verified before redaction; offline checks verify the active Erlang request and the
+saved marker. Reference fixtures are read-only inputs: FAIL never refreshes them.
+Any reference update requires explicit review.
 
 ## Source notices
 

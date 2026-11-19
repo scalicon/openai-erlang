@@ -72,7 +72,14 @@ empty_get_framing_test() ->
     Req = (maps:get(request, T))#{body := <<>>},
     EReq = Req#{headers := (maps:get(headers, Req))#{<<"content-length">> => <<"0">>}},
     ?assertMatch(
-        {ok, [#{header := <<"content-length">>, erlang := <<"0">>, python := null}]},
+        {ok, [
+            #{
+                header := <<"content-length">>,
+                category := erlang_adaptation,
+                erlang := <<"0">>,
+                python := null
+            }
+        ]},
         compare([T#{request := EReq} | Rest], [T#{request := Req} | Rest])
     ),
     ?assertMatch(
@@ -283,6 +290,105 @@ comparison_stage_test() ->
         {error, #{stage := comparison, kind := mismatch, field := body}},
         compare(traces(), change(response, body, <<"Bearer must-not-be-reported">>))
     ).
+
+offline_reference_test() ->
+    {ok, Report, _} = openai_http_comparison:offline("tools/test/data/http_comparison"),
+    ?assertEqual(<<"PASS">>, maps:get(result, Report)),
+    ?assertEqual(<<"saved_reference">>, maps:get(mode, Report)),
+    ?assertNotEqual(nomatch, binary:match(maps:get(scope, Report), <<"Python SDK not run">>)),
+    ?assert(
+        lists:any(
+            fun(#{category := C}) -> C =:= temporary_functional_gap end,
+            maps:get(differences, Report)
+        )
+    ).
+
+difference_metadata_test() ->
+    Entries = openai_http_comparison:differences(),
+    ?assertEqual(ok, openai_http_comparison:validate_differences(Entries)),
+    [First | Rest] = Entries,
+    ?assertThrow(
+        {smoke, #{kind := duplicate_difference_id}},
+        openai_http_comparison:validate_differences([First | Entries])
+    ),
+    ?assertThrow(
+        {smoke, #{kind := incomplete_difference_metadata}},
+        openai_http_comparison:validate_differences([maps:remove(reason, First) | Rest])
+    ),
+    [Raw] = [E || #{id := <<"SMOKE-RAW">>} = E <- Entries],
+    [Error] = [E || #{id := <<"SMOKE-401">>} = E <- Entries],
+    ?assertEqual(erlang_adaptation, maps:get(category, Raw)),
+    ?assertEqual(coverage_limit, maps:get(category, Error)).
+
+saved_trace_validation_test() ->
+    Dir = filename:join(
+        "_checkout/tmp",
+        "saved-http-" ++
+            integer_to_list(erlang:unique_integer([positive, monotonic]))
+    ),
+    {ok, Original} = file:read_file("tools/test/data/http_comparison/python.json"),
+    {ok, Metadata} = file:read_file("tools/test/data/http_comparison/report.json"),
+    ok = openai_inventory:write_outputs(Dir, [{"python.json", Original}, {"report.json", Metadata}]),
+    try
+        File = filename:join(Dir, "python.json"),
+        ok = file:write_file(File, <<"corrupted">>),
+        ?assertMatch(
+            {error, #{stage := reference, kind := reference_trace_hash}},
+            openai_http_comparison:offline(Dir)
+        ),
+        ?assert(file:read_file(File) =:= {ok, <<"corrupted">>}),
+        ?assert(file:read_file(filename:join(Dir, "report.json")) =:= {ok, Metadata}),
+        [First | Rest] = json:decode(Original),
+        Response = maps:get(<<"response">>, First),
+        Request = maps:get(<<"request">>, First),
+        Headers = maps:get(<<"headers">>, Request),
+        lists:foreach(
+            fun({Changed, Expected}) ->
+                Bytes = iolist_to_binary(openai_inventory:encode([Changed | Rest])),
+                M = json:decode(Metadata),
+                Provenance = maps:get(<<"provenance">>, M),
+                ok = file:write_file(File, Bytes),
+                MetadataBytes = iolist_to_binary(
+                    openai_inventory:encode(M#{
+                        <<"provenance">> := Provenance#{
+                            <<"trace_sha256">> := binary:encode_hex(
+                                crypto:hash(sha256, Bytes), lowercase
+                            )
+                        }
+                    })
+                ),
+                ok = file:write_file(filename:join(Dir, "report.json"), MetadataBytes),
+                ?assertMatch(
+                    {error, #{stage := reference, kind := Expected}},
+                    openai_http_comparison:offline(Dir)
+                ),
+                ?assert(file:read_file(File) =:= {ok, Bytes}),
+                ?assert(file:read_file(filename:join(Dir, "report.json")) =:= {ok, MetadataBytes})
+            end,
+            [
+                {
+                    First#{<<"response">> := Response#{<<"body_sha256">> := <<"wrong">>}},
+                    reference_body_hash
+                },
+                {
+                    First#{<<"response">> := Response#{<<"body_file">> := <<"/local/path">>}},
+                    reference_body_file
+                },
+                {
+                    First#{
+                        <<"request">> := Request#{
+                            <<"headers">> := Headers#{
+                                <<"authorization">> := <<"Bearer must-not-be-used">>
+                            }
+                        }
+                    },
+                    unsafe_reference_trace
+                }
+            ]
+        )
+    after
+        ok = file:del_dir_r(Dir)
+    end.
 
 compare(E, P) -> openai_http_comparison:compare(E, P).
 traces() ->

@@ -1,0 +1,13 @@
+{
+  "result": "PASS",
+  "scope": "Recorded Python HTTP trace; not a current SDK run",
+  "reference_version": "3.52.0",
+  "reference_commit": "311924f055110122991cc23b988a1836793551a1",
+  "commit_verification": "unverified",
+  "provenance": {
+    "source": "Accepted local Python SDK comparison against Cowboy HTTPS with fake keys",
+    "accepted_harness_commit": "bd719c4772259ff8bbad9229735983753e0b18e9",
+    "trace_sha256": "a8ac859846e4acc7e1ba29f42d8fc64539667d6482c519164d9e881b2df195f8",
+    "body_source": "Existing sanitized captures; unchanged entity bytes"
+  }
+}

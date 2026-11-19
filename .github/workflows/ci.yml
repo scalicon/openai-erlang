@@ -21,3 +21,4 @@ jobs:
           rebar3 fmt --check
           rebar3 as test do check, ct
           escript tools/test_inventory.escript
+          escript tools/test_http_comparison.escript
