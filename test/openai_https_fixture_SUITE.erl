@@ -7,6 +7,9 @@
 -module(openai_https_fixture_SUITE).
 -moduledoc "Strict HTTPS scenarios, request assertions and independent fixture lifecycle.".
 -include_lib("stdlib/include/assert.hrl").
+-define(SSE_BODY,
+    <<"event: delta\ndata: {\"text\":\"hello\"}\n\ndata: second\n\ndata: third\n\ndata: [DONE]\n\n">>
+).
 -export([all/0, suite/0, init_per_suite/1, end_per_suite/1]).
 -export([
     response_and_assertions/1,
@@ -16,7 +19,11 @@
     parallel_isolation/1,
     stop_cleanup/1,
     listener_cleanup/1,
-    cleanup_race/1
+    cleanup_race/1,
+    sse_bytes/1,
+    sse_flow_control/1,
+    sse_abort/1,
+    sse_cancel/1
 ]).
 
 suite() -> [{timetrap, {seconds, 30}}].
@@ -29,13 +36,175 @@ all() ->
         parallel_isolation,
         stop_cleanup,
         listener_cleanup,
-        cleanup_race
+        cleanup_race,
+        sse_bytes,
+        sse_flow_control,
+        sse_abort,
+        sse_cancel
     ].
 init_per_suite(Config) ->
     {ok, _} = application:ensure_all_started(gun),
     {ok, _} = application:ensure_all_started(cowboy),
     Config.
 end_per_suite(_) -> ok.
+
+sse_bytes(_) ->
+    with_fixture(#{observer => self()}, fun(F) ->
+        with_connection(F, fun(P) ->
+            {R, H, _} = sse_start(P, #{}),
+            %% A handler acknowledgement proves it is waiting for permission,
+            %% rather than inferring this from an empty client mailbox.
+            sse_barrier(H),
+            [A, B, C] = sse_chunks(),
+            sse_send(H, A),
+            A = sse_read(P, R, byte_size(A)),
+            sse_send(H, B),
+            B = sse_read(P, R, byte_size(B)),
+            H ! {finish, C},
+            C = sse_complete(P, R, <<>>, false),
+            ?assertEqual(?SSE_BODY, <<A/binary, B/binary, C/binary>>)
+        end)
+    end).
+
+sse_flow_control(_) ->
+    with_fixture(#{observer => self()}, fun(F) ->
+        with_connection(F, fun(P) ->
+            {R, H, _} = sse_start(P, #{flow => 1}),
+            [A, B, C] = sse_chunks(),
+            sse_send(H, A),
+            A = sse_read(P, R, byte_size(A), <<>>, true),
+            %% gun:info synchronizes with Gun after delivery. Exhausted Gun
+            %% credit makes the TLS socket passive; no receive timeout is used
+            %% as evidence. This is transport flow control, not SDK buffering
+            %% or a claim that the server's TCP send buffers are bounded here.
+            #{socket := Socket} = gun:info(P),
+            {ok, [{active, false}]} = ssl:getopts(Socket, [active]),
+            %% stream_body returns after Cowboy acknowledges the data command.
+            %% The server has permission and has submitted B, unlike the
+            %% pre-send barrier case. Gun remains passive until credit returns.
+            sse_send(H, B),
+            sse_barrier(H),
+            {ok, [{active, false}]} = ssl:getopts(Socket, [active]),
+            ok = gun:update_flow(P, R, 1),
+            B = sse_read(P, R, byte_size(B), <<>>, true),
+            H ! {finish, C},
+            C = sse_complete(P, R, <<>>, true),
+            ?assertEqual(?SSE_BODY, <<A/binary, B/binary, C/binary>>)
+        end)
+    end).
+
+sse_abort(_) ->
+    with_fixture(#{observer => self()}, fun(F) ->
+        with_connection(F, fun(P) ->
+            {R, H, Connection} = sse_start(P, #{}),
+            HM = monitor(process, H),
+            CM = monitor(process, Connection),
+            [A | _] = sse_chunks(),
+            sse_send(H, A),
+            A = sse_read(P, R, byte_size(A), <<>>, true),
+            H ! abort,
+            ?assertMatch({error, _}, gun:await_body(P, R, 2000)),
+            down(HM, H),
+            down(CM, Connection)
+        end)
+    end).
+
+sse_cancel(_) ->
+    with_fixture(#{observer => self()}, fun(F) ->
+        %% HTTP/1 cancellation stops forwarding; closing the dedicated Gun
+        %% connection is also necessary to release the unfinished server stream.
+        Ref = make_ref(),
+        Parent = self(),
+        with_connection(F, fun(P) ->
+            {R, Handler, Server} = sse_start(P, #{flow => 1}),
+            HandlerMonitor = monitor(process, Handler),
+            ServerMonitor = monitor(process, Server),
+            [A | _] = sse_chunks(),
+            sse_send(Handler, A),
+            A = sse_read(P, R, byte_size(A), <<>>, true),
+            ok = gun:cancel(P, R),
+            {ok, #{state := stopping}} = gun:stream_info(P, R),
+            ok = gun:close(P),
+            Parent ! {Ref, Handler, HandlerMonitor, Server, ServerMonitor},
+            ok
+        end),
+        {H, HM, Connection, CM} =
+            receive
+                {Ref, Handler, HandlerMonitor, Server, ServerMonitor} ->
+                    {Handler, HandlerMonitor, Server, ServerMonitor}
+            after 2000 -> error(no_cancel_monitors)
+            end,
+        down(HM, H),
+        down(CM, Connection)
+    end).
+
+-spec sse_chunks() -> [<<_:64, _:_*8>>, ...].
+sse_chunks() ->
+    [
+        <<"event: delta\ndata: {\"text\":\"hel">>,
+        <<"lo\"}\n\ndata: second\n\ndata: third\n\n">>,
+        <<"data: [DONE]\n\n">>
+    ].
+
+-spec sse_start(pid(), gun:req_opts()) -> {gun:stream_ref(), pid(), pid()}.
+sse_start(P, Options) ->
+    R = gun:get(P, <<"/v1/sse">>, [], Options),
+    {response, nofin, 200, Headers} = gun:await(P, R, 2000),
+    ?assertEqual(<<"text/event-stream">>, proplists:get_value(<<"content-type">>, Headers)),
+    {H, Connection} =
+        receive
+            {fixture_request, H0, #{connection := C}} ->
+                receive
+                    {fixture_stream, H0} -> {H0, C}
+                after 2000 -> error(no_sse_stream)
+                end
+        after 2000 -> error(no_sse_request)
+        end,
+    {R, H, Connection}.
+
+-spec sse_barrier(pid()) -> ok.
+sse_barrier(H) ->
+    Ref = make_ref(),
+    H ! {barrier, Ref, self()},
+    receive
+        {fixture_waiting, H, Ref} -> ok
+    after 2000 -> error(no_sse_barrier)
+    end.
+
+-spec sse_send(pid(), <<_:64, _:_*8>>) -> ok.
+sse_send(H, Body) ->
+    H ! {chunk, Body},
+    receive
+        {fixture_chunk, H} -> ok
+    after 2000 -> error(no_sse_chunk_ack)
+    end.
+
+-spec sse_read(pid(), gun:stream_ref(), non_neg_integer()) -> binary().
+sse_read(P, R, Size) ->
+    sse_read(P, R, Size, <<>>, false).
+
+-spec sse_read(pid(), gun:stream_ref(), non_neg_integer(), binary(), boolean()) -> binary().
+sse_read(_, _, Size, Body, _) when byte_size(Body) =:= Size -> Body;
+sse_read(P, R, Size, Body, Flow) ->
+    %% TLS/HTTP may coalesce or split server writes. Only bytes are compared.
+    {data, nofin, Data} = gun:await(P, R, 2000),
+    Next = <<Body/binary, Data/binary>>,
+    case Flow andalso byte_size(Next) < Size of
+        true -> ok = gun:update_flow(P, R, 1);
+        false -> ok
+    end,
+    sse_read(P, R, Size, Next, Flow).
+
+-spec sse_complete(pid(), gun:stream_ref(), binary(), boolean()) -> binary().
+sse_complete(P, R, Body, Flow) ->
+    case Flow of
+        true -> ok = gun:update_flow(P, R, 1);
+        false -> ok
+    end,
+    case gun:await(P, R, 2000) of
+        {data, fin, Data} -> <<Body/binary, Data/binary>>;
+        {data, nofin, Data} -> sse_complete(P, R, <<Body/binary, Data/binary>>, Flow)
+    end.
 
 response_and_assertions(_) ->
     Body = <<0, 255, "response">>,

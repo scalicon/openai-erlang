@@ -179,6 +179,10 @@ respond(<<"/v1/chunks">>, Req, _, Settings) ->
     Stream = cowboy_req:stream_reply(200, #{}, Req),
     notify(Settings, {fixture_stream, self()}),
     chunks(Stream, Settings);
+respond(<<"/v1/sse">>, Req, _, Settings) ->
+    Stream = cowboy_req:stream_reply(200, #{<<"content-type">> => <<"text/event-stream">>}, Req),
+    notify(Settings, {fixture_stream, self()}),
+    chunks(Stream, Settings);
 respond(<<"/v1/trailers">>, Req, _, _) ->
     Stream = cowboy_req:stream_reply(200, #{<<"trailer">> => <<"x-check">>}, Req),
     ok = cowboy_req:stream_body(<<"abc">>, nofin, Stream),
@@ -236,14 +240,21 @@ read_body(Req, Acc) ->
         {more, Body, Next} -> read_body(Next, [Body | Acc])
     end.
 
+-spec chunks(cowboy_req:req(), settings()) -> cowboy_req:req().
 chunks(Req, Settings) ->
     receive
+        {barrier, Ref, Caller} ->
+            Caller ! {fixture_waiting, self(), Ref},
+            chunks(Req, Settings);
         {chunk, Body} ->
             ok = cowboy_req:stream_body(Body, nofin, Req),
             notify(Settings, {fixture_chunk, self()}),
             chunks(Req, Settings);
         {finish, Body} ->
             ok = cowboy_req:stream_body(Body, fin, Req),
+            Req;
+        abort ->
+            exit(maps:get(pid, Req), kill),
             Req
     after 10000 ->
         ok = cowboy_req:stream_body(<<>>, fin, Req),
