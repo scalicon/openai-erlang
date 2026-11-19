@@ -4,7 +4,7 @@
 %% Licensed under the Apache License, Version 2.0.
 %% See LICENSE.md in the project root for the full license text.
 
--module(openai_connection).
+-module(openai_connection_worker).
 -moduledoc "Internal permanent Gun owner for one exclusive connection lease; no requests.".
 -export([start_link/6, init/6]).
 

@@ -384,7 +384,7 @@ start_connection(
     #{connections := Entries} = State
 ) ->
     Lease = make_ref(),
-    case openai_connection:start_link(self(), Attempt, Lease, URL, Timeout, Trust) of
+    case openai_connection_worker:start_link(self(), Attempt, Lease, URL, Timeout, Trust) of
         {ok, Worker} ->
             Holder = element(1, From),
             Entry = #{
