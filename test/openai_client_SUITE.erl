@@ -427,7 +427,11 @@ unexpected_call_exit(_) ->
         await_call(Caller, Pid),
         ok = sys:terminate(Pid, {badmatch, <<"private-diagnostic-detail">>})
     after
-        _ = catch sys:resume(Pid)
+        try
+            sys:resume(Pid)
+        catch
+            _:_ -> ok
+        end
     end,
     Error = result(Ref),
     ?assertMatch({error, #{kind := internal_error, cause := #{tag := badmatch}}}, Error),

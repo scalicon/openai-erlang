@@ -180,7 +180,10 @@ escript tools/compare_http.escript \
 ```
 
 Run from the project root on OTP 27+. The tool invokes the existing
-`./rebar3 as test compile` and uses verified localhost HTTPS. Python receives
+`rebar3 as test compile` and uses verified localhost HTTPS. An executable project-root
+`./rebar3` takes precedence; otherwise rebar3 is found through PATH. If neither is
+available, the tool returns `missing_rebar3`. The tool does not change PATH.
+Python receives
 argv through `spawn_executable`, without a shell. Process cleanup uses the host's
 POSIX `kill` executable (macOS/Linux). The adapter has a 15-second deadline,
 followed by TERM and bounded KILL escalation. Use a new output directory each run;

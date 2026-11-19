@@ -10,6 +10,79 @@
 
 equal_test() -> ?assertEqual({ok, []}, compare(traces(), traces())).
 
+missing_rebar_test() ->
+    with_rebar_environment(fun(Local, PathRebar) ->
+        ok = file:delete(Local),
+        ok = file:delete(PathRebar),
+        ?assertEqual(
+            {error, #{stage => fixture, kind => missing_rebar3}},
+            openai_http_comparison:prepare()
+        )
+    end).
+
+local_rebar_test() ->
+    with_rebar_environment(fun(_, _) ->
+        %% Different exit codes prove which executable was actually invoked.
+        ?assertEqual(
+            {error, #{stage => fixture, kind => subprocess_exit, code => 41}},
+            openai_http_comparison:prepare()
+        )
+    end).
+
+rebar_path_fallback_test() ->
+    with_rebar_environment(fun(Local, _) ->
+        ok = file:change_mode(Local, 8#644),
+        ?assertEqual(
+            {error, #{stage => fixture, kind => subprocess_exit, code => 42}},
+            openai_http_comparison:prepare()
+        ),
+        ok = file:delete(Local),
+        ?assertEqual(
+            {error, #{stage => fixture, kind => subprocess_exit, code => 42}},
+            openai_http_comparison:prepare()
+        )
+    end).
+
+with_rebar_environment(Fun) ->
+    Original = os:getenv("PATH"),
+    {ok, OriginalCwd} = file:get_cwd(),
+    Kill = filename:absname(os:find_executable("kill")),
+    Escript = filename:absname(os:find_executable("escript")),
+    Dir = filename:absname(
+        filename:join(
+            "_checkout/tmp",
+            "rebar-path-" ++
+                integer_to_list(erlang:unique_integer([positive, monotonic]))
+        )
+    ),
+    ok = openai_inventory:write_outputs(Dir, []),
+    Bin = filename:join(Dir, "bin"),
+    ok = file:make_dir(Bin),
+    ok = file:make_symlink(Kill, filename:join(Bin, "kill")),
+    Local = filename:join(Dir, "rebar3"),
+    PathRebar = filename:join(Bin, "rebar3"),
+    lists:foreach(
+        fun({File, Code}) ->
+            ok = file:write_file(File, [
+                "#!", Escript, "\nmain(_) -> halt(", integer_to_list(Code), ").\n"
+            ]),
+            ok = file:change_mode(File, 8#755)
+        end,
+        [{Local, 41}, {PathRebar, 42}]
+    ),
+    try
+        true = os:putenv("PATH", Bin),
+        ok = file:set_cwd(Dir),
+        Fun(Local, PathRebar)
+    after
+        ok = file:set_cwd(OriginalCwd),
+        case Original of
+            false -> true = os:unsetenv("PATH");
+            _ -> true = os:putenv("PATH", Original)
+        end,
+        ok = file:del_dir_r(Dir)
+    end.
+
 request_mutations_test() ->
     lists:foreach(
         fun({Field, Value}) ->
@@ -448,7 +521,7 @@ resources() ->
     lists:sort([
         P
      || P <- processes(),
-        case catch proc_lib:initial_call(P) of
+        try proc_lib:initial_call(P) of
             {M, _, _} ->
                 lists:member(M, [
                     openai_client,
@@ -462,6 +535,8 @@ resources() ->
                 ]);
             _ ->
                 false
+        catch
+            _:_ -> false
         end
     ]).
 await_resources(Expected) -> await_resources(Expected, erlang:monotonic_time(millisecond) + 5000).

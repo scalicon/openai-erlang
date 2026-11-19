@@ -15,7 +15,8 @@
     strict_routes/1,
     parallel_isolation/1,
     stop_cleanup/1,
-    listener_cleanup/1
+    listener_cleanup/1,
+    cleanup_race/1
 ]).
 
 suite() -> [{timetrap, {seconds, 30}}].
@@ -27,7 +28,8 @@ all() ->
         strict_routes,
         parallel_isolation,
         stop_cleanup,
-        listener_cleanup
+        listener_cleanup,
+        cleanup_race
     ].
 init_per_suite(Config) ->
     {ok, _} = application:ensure_all_started(gun),
@@ -223,6 +225,85 @@ listener_cleanup(_) ->
         M = monitor(process, Scenario),
         ok = cowboy:stop_listener(maps:get(listener, F)),
         normal_down(M, Scenario)
+    end).
+
+cleanup_race(_) ->
+    lists:foreach(fun cleanup_race_result/1, [normal, killed, timeout]).
+
+cleanup_race_result(Outcome) ->
+    with_fixture(#{routes => #{}}, fun(F) ->
+        Scenario = maps:get(scenario, F),
+        M = monitor(process, Scenario),
+        Parent = self(),
+        Gate = make_ref(),
+        %% Hold the actual listener DOWN before the callback returns stop/normal.
+        Debug = fun(State, Event, _) ->
+            case Event of
+                {in, {'DOWN', _, process, _, _}} ->
+                    Parent ! {Gate, ready},
+                    receive
+                        {Gate, continue} -> State
+                    after 5000 -> exit(cleanup_gate_timeout)
+                    end;
+                _ ->
+                    State
+            end
+        end,
+        ok = sys:install(Scenario, {Debug, waiting}),
+        ok = cowboy:stop_listener(maps:get(listener, F)),
+        receive
+            {Gate, ready} -> ok
+        after 3000 -> error(no_cleanup_gate)
+        end,
+        Ref = make_ref(),
+        {Caller, CM} = spawn_monitor(fun() ->
+            receive
+                go -> ok
+            end,
+            Result =
+                try
+                    openai_https_fixture:stop(F)
+                catch
+                    exit:Reason -> {exit, Reason}
+                end,
+            Parent ! {Ref, Result}
+        end),
+        1 = erlang:trace(Caller, true, [send, {tracer, Parent}]),
+        Caller ! go,
+        try
+            %% The system termination request must be queued behind listener DOWN.
+            receive
+                {trace, Caller, send, {system, _, {terminate, normal}}, Scenario} -> ok
+            after 3000 -> error(no_termination_request)
+            end,
+            case Outcome of
+                normal -> Scenario ! {Gate, continue};
+                killed -> exit(Scenario, kill);
+                timeout -> ok
+            end,
+            Result =
+                receive
+                    {Ref, R} -> R
+                after 3000 -> error(no_cleanup_result)
+                end,
+            case Outcome of
+                normal ->
+                    ?assertEqual(ok, Result);
+                killed ->
+                    ?assertMatch(
+                        {exit, {killed, {sys, terminate, [Scenario, normal, 1000]}}}, Result
+                    );
+                timeout ->
+                    ?assertEqual({exit, timeout}, Result)
+            end,
+            normal_down(CM, Caller)
+        after
+            Scenario ! {Gate, continue}
+        end,
+        case Outcome of
+            killed -> down(M, Scenario);
+            _ -> normal_down(M, Scenario)
+        end
     end).
 
 step(Status, Body) ->

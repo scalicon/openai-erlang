@@ -14,8 +14,15 @@ main(Args) ->
             case compile:file(File, [binary, return_errors, return_warnings]) of
                 {ok, Mod, Beam, []} ->
                     {module, Mod} = code:load_binary(Mod, File, Beam);
-                _ ->
-                    io:format(standard_error, "FAIL: tool compilation~n", []),
+                Error ->
+                    Diagnostics =
+                        case Error of
+                            {ok, _, _, Warnings} -> #{errors => [], warnings => Warnings};
+                            {error, Errors, Warnings} -> #{errors => Errors, warnings => Warnings}
+                        end,
+                    io:format(standard_error, "FAIL: tool compilation ~ts: ~p~n", [
+                        File, Diagnostics
+                    ]),
                     halt(1)
             end
         end,

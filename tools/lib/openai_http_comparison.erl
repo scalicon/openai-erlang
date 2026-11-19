@@ -100,7 +100,17 @@ prepare() ->
             false -> fail(missing_posix_kill);
             _ -> ok
         end,
-        _ = command(filename:absname("rebar3"), ["as", "test", "compile"], 60000),
+        Rebar =
+            case os:find_executable(filename:absname("rebar3")) of
+                false ->
+                    case os:find_executable("rebar3") of
+                        false -> fail(missing_rebar3);
+                        Executable -> Executable
+                    end;
+                Local ->
+                    Local
+            end,
+        _ = command(Rebar, ["as", "test", "compile"], 60000),
         ok = code:add_paths(filelib:wildcard("_build/test/lib/*/ebin")),
         true = code:add_patha(filename:absname("_build/test/lib/openai/test")),
         {ok, _} = application:ensure_all_started(openai),
@@ -636,7 +646,11 @@ command(Executable, Args, Timeout) ->
                 fail(Kind)
         end
     after
-        catch port_close(Port)
+        try
+            port_close(Port)
+        catch
+            _:_ -> ok
+        end
     end.
 
 -spec collect(port(), integer(), binary()) ->
@@ -689,7 +703,11 @@ signal(Pid, Signal) ->
         _ = collect(Port, erlang:monotonic_time(millisecond) + 1000, <<>>),
         ok
     after
-        catch port_close(Port)
+        try
+            port_close(Port)
+        catch
+            _:_ -> ok
+        end
     end.
 
 -spec wait_exit(port(), 1000 | 2000) -> boolean().

@@ -332,7 +332,9 @@ stop_scenario(#{scenario := Pid}) ->
     try
         gen_server:stop(Pid, normal, 1000)
     catch
-        exit:noproc -> ok
+        exit:noproc -> ok;
+        %% Listener DOWN can win after the system termination request was queued.
+        exit:{normal, {sys, terminate, [Pid, normal, 1000]}} -> ok
     end;
 stop_scenario(_) ->
     ok.

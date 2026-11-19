@@ -15,7 +15,12 @@ main(Args) ->
                 {ok, Mod, Beam, []} ->
                     {module, Mod} = code:load_binary(Mod, File, Beam);
                 Error ->
-                    io:format(standard_error, "Compilation failed: ~p~n", [Error]),
+                    Diagnostics =
+                        case Error of
+                            {ok, _, _, Warnings} -> #{errors => [], warnings => Warnings};
+                            {error, Errors, Warnings} -> #{errors => Errors, warnings => Warnings}
+                        end,
+                    io:format(standard_error, "Compilation failed ~ts: ~p~n", [File, Diagnostics]),
                     halt(1)
             end
         end,

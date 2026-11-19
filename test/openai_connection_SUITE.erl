@@ -376,7 +376,11 @@ shutdown_escalation(Config) ->
     try
         release(L)
     after
-        _ = catch sys:resume(Gun)
+        try
+            sys:resume(Gun)
+        catch
+            _:_ -> ok
+        end
     end,
     receive
         {'DOWN', GunM, process, Gun, Reason} -> ?assertEqual(killed, Reason)
