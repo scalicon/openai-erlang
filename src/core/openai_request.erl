@@ -1,0 +1,357 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+%%
+%% Licensed under the Apache License, Version 2.0.
+%% See LICENSE.md in the project root for the full license text.
+
+-module(openai_request).
+-moduledoc "Pure internal request serialization; no processes or network operations.".
+-export([prepare/1, build/3, escape_path_segment/1, merge_headers/1]).
+-export_type([request/0, prepared/0, headers/0, query/0, json_value/0, wire/0]).
+
+-type method() :: get | head | post | put | patch | delete | options.
+-type headers() :: [{binary(), binary() | omit | undefined}].
+-type wire_headers() :: [{binary(), binary()}].
+-type query_value() ::
+    binary()
+    | integer()
+    | float()
+    | boolean()
+    | null
+    | [query_value()]
+    | #{binary() => query_value()}.
+-type query() ::
+    [{binary(), query_value() | omit | undefined}]
+    | #{binary() => query_value() | omit | undefined}.
+-type json_value() ::
+    binary()
+    | integer()
+    | float()
+    | boolean()
+    | null
+    | [json_value()]
+    | #{binary() => json_value()}.
+-type request() :: #{
+    ref := reference(),
+    method := method(),
+    path := binary(),
+    query => query(),
+    headers => headers(),
+    body => binary(),
+    json => json_value() | omit | undefined
+}.
+-type prepared() :: #{
+    ref := reference(),
+    method := binary(),
+    path := binary(),
+    query := binary(),
+    headers := wire_headers(),
+    body := binary()
+}.
+-type wire() :: #{
+    method := binary(), target := binary(), headers := wire_headers(), body := binary()
+}.
+-type failure() :: {error, openai:error()}.
+
+-doc """
+Validate and serialize once before request admission. Query pairs preserve order
+and repetitions; maps use sorted binary keys, unlike Python insertion order.
+Nested query maps use brackets, arrays repeat keys, and null query values vanish.
+Only top-level query/header merge positions and the whole JSON-body position
+accept SDK sentinels. Arbitrary JSON dictionaries/arrays are never pruned.
+The assembled path preserves existing percent escapes; use escape_path_segment/1
+for a raw identifier first. Absolute URLs and embedded query remain unsupported.
+""".
+-spec prepare(request()) -> {ok, prepared()} | failure().
+prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
+    safely(fun() ->
+        check(is_reference(Ref)),
+        check(lists:member(Method, [get, head, post, put, patch, delete, options])),
+        check(
+            lists:all(
+                fun(K) -> lists:member(K, [ref, method, path, query, headers, body, json]) end,
+                maps:keys(Request)
+            )
+        ),
+        Encoded = request_path(Path),
+        Query = query(maps:get(query, Request, [])),
+        {Body, Json} = body(Request, Method),
+        Custom = maps:get(headers, Request, []),
+        check(is_list(Custom)),
+        lists:foreach(
+            fun({K, _}) ->
+                check(is_binary(K)),
+                check(
+                    not lists:member(
+                        string:lowercase(K),
+                        [
+                            <<"authorization">>,
+                            <<"host">>,
+                            <<"content-length">>,
+                            <<"transfer-encoding">>,
+                            <<"connection">>
+                        ]
+                    )
+                )
+            end,
+            Custom
+        ),
+        Defaults =
+            [{<<"accept">>, <<"application/json">>}] ++
+                case Json of
+                    true -> [{<<"content-type">>, <<"application/json">>}];
+                    false -> []
+                end,
+        Headers0 = headers([Defaults, Custom]),
+        Headers =
+            case {Method, maps:is_key(body, Request)} of
+                {get, false} -> headers([Headers0, [{<<"content-type">>, omit}]]);
+                _ -> Headers0
+            end,
+        #{
+            ref => Ref,
+            method => iolist_to_binary(string:uppercase(atom_to_binary(Method))),
+            path => Encoded,
+            query => Query,
+            headers => Headers,
+            body => Body
+        }
+    end);
+prepare(_) ->
+    invalid().
+
+-doc "Build the wire request from checked config and a prepared request. Authorization is per request.".
+-spec build(binary(), binary(), prepared()) -> wire().
+build(Base, Key, #{method := Method, path := Path, query := Query, headers := Headers, body := Body}) ->
+    BasePath = maps:get(path, uri_string:parse(Base), <<>>),
+    %% The base URL was checked by Client; prepare/1 encoded the request path.
+    %% Joining these URI paths must not re-encode either one's percent escapes.
+    Joined = <<
+        (string:trim(BasePath, trailing, "/"))/binary, "/", (string:trim(Path, leading, "/"))/binary
+    >>,
+    Target =
+        case Query of
+            <<>> -> Joined;
+            _ -> <<Joined/binary, "?", Query/binary>>
+        end,
+    #{
+        method => Method,
+        target => Target,
+        headers => [{<<"authorization">>, <<"Bearer ", Key/binary>>} | Headers],
+        body => Body
+    }.
+
+-doc "Quote one raw path segment, including literal percent signs and embedded slashes.".
+-spec escape_path_segment(binary()) -> {ok, binary()} | failure().
+escape_path_segment(Value) ->
+    safely(fun() ->
+        check(utf8(Value)),
+        Encoded = uri_string:quote(Value, ":@!$&'()*+,;=-._~"),
+        no_dot_segments(Encoded),
+        Encoded
+    end).
+
+-doc "Merge ordered header layers case-insensitively; later values win, omit removes, undefined inherits.".
+-spec merge_headers([headers()]) -> {ok, wire_headers()} | failure().
+merge_headers(Layers) -> safely(fun() -> headers(Layers) end).
+
+-spec headers([headers()]) -> wire_headers().
+headers(Layers) ->
+    Merged = lists:foldl(
+        fun(Layer, Acc) ->
+            lists:foldl(
+                fun({K, V}, Map) ->
+                    check(is_binary(K) andalso byte_size(K) > 0),
+                    check(lists:all(fun token/1, binary_to_list(K))),
+                    Name = string:lowercase(K),
+                    case V of
+                        omit ->
+                            maps:remove(Name, Map);
+                        undefined ->
+                            Map;
+                        _ ->
+                            check(is_binary(V)),
+                            check(binary:match(V, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch),
+                            Map#{Name => V}
+                    end
+                end,
+                Acc,
+                Layer
+            )
+        end,
+        #{},
+        Layers
+    ),
+    lists:sort(maps:to_list(Merged)).
+
+-spec request_path(binary()) -> binary().
+request_path(Path) ->
+    check(utf8(Path)),
+    check(
+        binary:match(Path, [<<"://">>, <<"?">>, <<"#">>, <<"\\">>, <<0>>, <<"\r">>, <<"\n">>]) =:=
+            nomatch
+    ),
+    check(not has_double_slash(Path)),
+    check(percent_escapes(Path)),
+    no_dot_segments(Path),
+    uri_string:quote(Path, "/:@!$&'()*+,;=-._~%").
+
+has_double_slash(<<"//", _/binary>>) -> true;
+has_double_slash(_) -> false.
+percent_escapes(<<"%", A, B, Rest/binary>>) -> hex(A) andalso hex(B) andalso percent_escapes(Rest);
+percent_escapes(<<"%", _/binary>>) -> false;
+percent_escapes(<<_, Rest/binary>>) -> percent_escapes(Rest);
+percent_escapes(<<>>) -> true.
+hex(C) ->
+    (C >= $0 andalso C =< $9) orelse (C >= $a andalso C =< $f) orelse
+        (C >= $A andalso C =< $F).
+no_dot_segments(Path) ->
+    lists:foreach(
+        fun(Segment) ->
+            Dots = binary:replace(string:lowercase(Segment), <<"%2e">>, <<".">>, [global]),
+            check(Dots =/= <<".">> andalso Dots =/= <<"..">>)
+        end,
+        binary:split(Path, <<"/">>, [global])
+    ).
+
+-spec query(query()) -> binary().
+query(Query) ->
+    Pairs = lists:append([
+        case V of
+            undefined -> [];
+            omit -> [];
+            _ -> query_item(K, V)
+        end
+     || {K, V} <- checked_pairs(Query)
+    ]),
+    iolist_to_binary(uri_string:compose_query(Pairs)).
+
+checked_pairs(Map) when is_map(Map) -> checked_pairs(lists:sort(maps:to_list(Map)));
+checked_pairs(Pairs) when is_list(Pairs) ->
+    lists:foreach(fun({K, _}) -> check(utf8(K)) end, Pairs),
+    Pairs;
+checked_pairs(_) ->
+    throw(invalid_argument).
+
+query_item(K, Map) when is_map(Map) ->
+    lists:append([
+        query_item(<<K/binary, "[", Sub/binary, "]">>, V)
+     || {Sub, V} <- checked_pairs(Map)
+    ]);
+query_item(K, List) when is_list(List) -> lists:append([query_item(K, V) || V <- List]);
+query_item(_, null) ->
+    [];
+query_item(K, V) when is_binary(V) ->
+    check(utf8(V)),
+    [{K, V}];
+query_item(K, true) ->
+    [{K, <<"true">>}];
+query_item(K, false) ->
+    [{K, <<"false">>}];
+query_item(K, V) when is_integer(V) -> [{K, integer_to_binary(V)}];
+query_item(K, V) when is_float(V) -> [{K, float_string(V)}];
+query_item(_, _) ->
+    throw(invalid_argument).
+
+%% Match Python str(float)'s fixed/scientific threshold and exponent spelling.
+float_string(Value) ->
+    case binary:split(float_to_binary(Value, [short]), <<"e">>) of
+        [Fixed] ->
+            Fixed;
+        [Mantissa, E] ->
+            Exp = binary_to_integer(E),
+            case Exp >= -4 andalso Exp < 16 of
+                true ->
+                    fixed_float(Mantissa, Exp);
+                false ->
+                    M =
+                        case binary:split(Mantissa, <<".">>) of
+                            [Whole, <<"0">>] -> Whole;
+                            _ -> Mantissa
+                        end,
+                    Sign =
+                        case Exp < 0 of
+                            true -> <<"-">>;
+                            false -> <<"+">>
+                        end,
+                    Digits = integer_to_binary(abs(Exp)),
+                    Padding =
+                        case byte_size(Digits) of
+                            1 -> <<"0">>;
+                            _ -> <<>>
+                        end,
+                    <<M/binary, "e", Sign/binary, Padding/binary, Digits/binary>>
+            end
+    end.
+fixed_float(<<"-", Rest/binary>>, Exp) ->
+    <<"-", (fixed_float(Rest, Exp))/binary>>;
+fixed_float(M, Exp) ->
+    Digits = binary:replace(M, <<".">>, <<>>),
+    Position = Exp + 1,
+    case Position of
+        P when P =< 0 -> <<"0.", (binary:copy(<<"0">>, -P))/binary, Digits/binary>>;
+        P when P >= byte_size(Digits) ->
+            <<Digits/binary, (binary:copy(<<"0">>, P - byte_size(Digits)))/binary, ".0">>;
+        P ->
+            <<
+                (binary:part(Digits, 0, P))/binary,
+                ".",
+                (binary:part(Digits, P, byte_size(Digits) - P))/binary
+            >>
+    end.
+
+-spec body(request(), method()) -> {binary(), boolean()}.
+body(Request, Method) ->
+    Json = maps:get(json, Request, undefined),
+    Present = Json =/= undefined andalso Json =/= omit andalso Json =/= null,
+    check(not (maps:is_key(body, Request) andalso Present)),
+    case {maps:find(body, Request), Present, Method} of
+        {{ok, Raw}, _, _} ->
+            check(is_binary(Raw)),
+            {Raw, false};
+        {error, false, _} ->
+            {<<>>, false};
+        {error, true, get} ->
+            check_json(Json),
+            {<<>>, false};
+        {error, true, _} ->
+            check_json(Json),
+            {iolist_to_binary(json:encode(Json, fun encode_json/2)), true}
+    end.
+
+-spec encode_json(json_value(), json:encoder()) -> iodata().
+encode_json(Value, _) when is_float(Value) -> float_string(Value);
+encode_json(Value, Encode) -> json:encode_value(Value, Encode).
+
+check_json(Map) when is_map(Map) ->
+    maps:foreach(
+        fun(K, V) ->
+            check(utf8(K)),
+            check_json(V)
+        end,
+        Map
+    );
+check_json(List) when is_list(List) -> lists:foreach(fun check_json/1, List);
+check_json(Bin) when is_binary(Bin) -> check(utf8(Bin));
+check_json(V) when is_integer(V); is_float(V); V =:= true; V =:= false; V =:= null -> ok;
+check_json(_) ->
+    throw(invalid_argument).
+
+utf8(Bin) when is_binary(Bin) -> unicode:characters_to_binary(Bin, utf8, utf8) =:= Bin;
+utf8(_) -> false.
+token(C) when C >= $a, C =< $z; C >= $A, C =< $Z; C >= $0, C =< $9 -> true;
+token(C) -> lists:member(C, "!#$%&'*+-.^_`|~").
+check(true) -> ok;
+check(false) -> throw(invalid_argument).
+
+-spec safely(fun(() -> prepared() | binary() | wire_headers())) ->
+    {ok, prepared() | binary() | wire_headers()} | failure().
+safely(Fun) ->
+    try
+        {ok, Fun()}
+    catch
+        throw:invalid_argument -> invalid();
+        error:_ -> invalid()
+    end.
+invalid() ->
+    {error, #{kind => invalid_argument, message => <<"Invalid request serialization input">>}}.

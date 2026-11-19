@@ -11,6 +11,10 @@
 -export([
     captures_and_credentials/1,
     target_and_body/1,
+    serialization_wire/1,
+    get_content_type/1,
+    escaped_path_wire/1,
+    serialization_rejection/1,
     empty_and_trailers/1,
     validation/1,
     actual_body_limit/1,
@@ -39,6 +43,10 @@ all() ->
     [
         captures_and_credentials,
         target_and_body,
+        serialization_wire,
+        get_content_type,
+        escaped_path_wire,
+        serialization_rejection,
         empty_and_trailers,
         validation,
         actual_body_limit,
@@ -167,6 +175,114 @@ target_and_body(Config) ->
     ?assertEqual(maps:get(query, Request), uri_string:dissect_query(maps:get(query, Info))),
     ?assertEqual(maps:get(body, Request), maps:get(body, Info)),
     ?assertEqual(200, maps:get(status, Response)).
+
+serialization_wire(Config) ->
+    C = client(Config),
+    Data = #{<<"text">> => <<"東京🙂"/utf8>>, <<"nullable">> => null, <<"number">> => 1.0e16},
+    R = (request(post, <<"/echo">>))#{
+        query => [
+            {<<"tag">>, [<<"first">>, <<"a b+">>]},
+            {<<"filter">>, #{<<"empty">> => <<>>, <<"none">> => null}}
+        ],
+        headers => [{<<"X-Mode">>, <<"first">>}, {<<"x-mode">>, <<"last">>}, {<<"Accept">>, omit}],
+        json => Data
+    },
+    {ok, _} = openai_http:request(C, R, options(Config)),
+    Info = observed(),
+    ?assertEqual(<<"tag=first&tag=a+b%2B&filter%5Bempty%5D=">>, maps:get(query, Info)),
+    ?assertEqual(Data, json:decode(maps:get(body, Info))),
+    ?assertNotEqual(nomatch, binary:match(maps:get(body, Info), <<"東京🙂"/utf8>>)),
+    ?assertNotEqual(nomatch, binary:match(maps:get(body, Info), <<"1e+16">>)),
+    Headers = maps:get(headers, Info),
+    ?assertEqual(<<"last">>, maps:get(<<"x-mode">>, Headers)),
+    ?assertEqual(false, maps:is_key(<<"accept">>, Headers)),
+    ?assertEqual(<<"application/json">>, maps:get(<<"content-type">>, Headers)),
+    ?assertEqual(<<"Bearer fake-test-key">>, maps:get(authorization, Info)),
+    {ok, _} = openai_http:request(
+        C,
+        (request(post, <<"/echo">>))#{
+            json => false, headers => [{<<"CONTENT-TYPE">>, omit}]
+        },
+        options(Config)
+    ),
+    Removed = observed(),
+    ?assertEqual(<<"false">>, maps:get(body, Removed)),
+    ?assertEqual(false, maps:is_key(<<"content-type">>, maps:get(headers, Removed))),
+    {ok, _} = openai_http:request(
+        C,
+        (request(get, <<"/echo">>))#{
+            json => Data, headers => [{<<"Content-Type">>, <<"custom">>}]
+        },
+        options(Config)
+    ),
+    Get = observed(),
+    ?assertEqual(<<>>, maps:get(body, Get)),
+    ?assertEqual(false, maps:is_key(<<"content-type">>, maps:get(headers, Get))),
+    {ok, _} = openai_http:request(C, (request(post, <<"/echo">>))#{json => null}, options(Config)),
+    ?assertEqual(<<>>, maps:get(body, observed())).
+
+get_content_type(Config) ->
+    lists:foreach(
+        fun(Json) ->
+            R = maps:merge(
+                (request(get, <<"/echo">>))#{
+                    headers => [{<<"Content-Type">>, <<"custom">>}]
+                },
+                Json
+            ),
+            {ok, _} = openai_http:request(client(Config), R, options(Config)),
+            Info = observed(),
+            ?assertEqual(<<>>, maps:get(body, Info)),
+            ?assertEqual(false, maps:is_key(<<"content-type">>, maps:get(headers, Info)))
+        end,
+        [#{}, #{json => undefined}, #{json => null}, #{json => #{<<"value">> => true}}]
+    ),
+    Raw = (request(get, <<"/echo">>))#{
+        body => <<"raw">>,
+        json => undefined,
+        headers => [{<<"Content-Type">>, <<"custom">>}]
+    },
+    {ok, _} = openai_http:request(client(Config), Raw, options(Config)),
+    RawInfo = observed(),
+    ?assertEqual(<<"raw">>, maps:get(body, RawInfo)),
+    ?assertEqual(<<"custom">>, maps:get(<<"content-type">>, maps:get(headers, RawInfo))).
+
+escaped_path_wire(Config) ->
+    {ok, Segment} = openai_request:escape_path_segment(<<"a/b%20 東京"/utf8>>),
+    {ok, _} = openai_http:request(
+        client(Config),
+        request(get, <<"/echo/", Segment/binary>>),
+        options(Config)
+    ),
+    ?assertEqual(<<"/v1/echo/a%2Fb%2520%20%E6%9D%B1%E4%BA%AC">>, maps:get(path, observed())).
+
+serialization_rejection(Config) ->
+    lists:foreach(
+        fun(Overrides) ->
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai_http:request(
+                    client(Config),
+                    maps:merge(request(post, <<"/echo">>), Overrides),
+                    options(Config)
+                )
+            )
+        end,
+        [
+            #{path => <<"/%2e%2E/echo">>},
+            #{query => [{<<"x">>, [omit]}]},
+            #{headers => [{<<"AUTHORIZATION">>, omit}]},
+            #{json => #{<<"nested">> => [undefined]}},
+            #{body => <<>>, json => #{}},
+            #{json => #{<<"text">> => <<255>>}}
+        ]
+    ),
+    settled(coordinator(Config)),
+    ?assertEqual(#{}, maps:get(connections, state(coordinator(Config)))),
+    receive
+        {fixture_request, _, _} -> error(invalid_request_sent)
+    after 0 -> ok
+    end.
 
 empty_and_trailers(Config) ->
     {ok, Empty} = call(client(Config), head, <<"/echo">>, Config),

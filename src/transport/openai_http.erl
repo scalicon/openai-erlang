@@ -18,15 +18,7 @@ One driver owns one operation while a connection worker remains the Gun owner.
 -define(DEFAULT_TIMEOUT_MS, 5000).
 
 -type headers() :: [{binary(), binary()}].
--type method() :: get | head | post | put | patch | delete | options.
--type request() :: #{
-    ref := reference(),
-    method := method(),
-    path := binary(),
-    query => [{binary(), binary()}],
-    headers => headers(),
-    body => binary()
-}.
+-type request() :: openai_request:request().
 -type response() :: #{
     status := 200..599,
     headers := headers(),
@@ -44,7 +36,7 @@ One driver owns one operation while a connection worker remains the Gun owner.
     overrides := openai_client:options(),
     owner_monitor := reference(),
     coordinator_monitor := reference(),
-    request := request(),
+    request := openai_request:prepared(),
     config => openai_client:config(),
     deadline := integer(),
     attempt := reference(),
@@ -71,11 +63,16 @@ registered. No unsolicited result messages are sent to the caller.
 -spec request(openai:client(), request(), options()) -> result().
 request(Client, Request, Options) ->
     Started = now_ms(),
-    case valid(Request, Options) of
+    case valid_options(Options) of
         true ->
-            Deadline = Started + maps:get(timeout_ms, Options, ?DEFAULT_TIMEOUT_MS),
-            Wait = erlang:max(1, Deadline - now_ms()) + ?CLEANUP_MS,
-            execute(Client, Request, Options, Deadline, Wait);
+            case openai_request:prepare(Request) of
+                {ok, Prepared} ->
+                    Deadline = Started + maps:get(timeout_ms, Options, ?DEFAULT_TIMEOUT_MS),
+                    Wait = erlang:max(1, Deadline - now_ms()) + ?CLEANUP_MS,
+                    execute(Client, Prepared, Options, Deadline, Wait);
+                Error ->
+                    Error
+            end;
         false ->
             error_result(invalid_argument)
     end.
@@ -141,7 +138,7 @@ closed_or_timeout(Deadline) ->
     pid(),
     reference(),
     openai_client:options(),
-    request(),
+    openai_request:prepared(),
     options(),
     integer(),
     pid()
@@ -288,9 +285,10 @@ send_request(Lease, #{config := Config, request := Request, deadline := Deadline
         false ->
             interrupt(timeout, New);
         true ->
-            Headers = request_headers(maps:get(api_key, Config), maps:get(headers, Request, [])),
-            Method = string:uppercase(atom_to_binary(maps:get(method, Request))),
-            Target = target(maps:get(base_url, Config), Request),
+            #{method := Method, target := Target, headers := Headers, body := Body} =
+                openai_request:build(
+                    maps:get(base_url, Config), maps:get(api_key, Config), Request
+                ),
             case Deadline > now_ms() of
                 false ->
                     interrupt(timeout, New);
@@ -300,7 +298,7 @@ send_request(Lease, #{config := Config, request := Request, deadline := Deadline
                         Method,
                         Target,
                         Headers,
-                        maps:get(body, Request, <<>>),
+                        Body,
                         #{reply_to => self(), flow => 1}
                     ),
                     New#{stage := reading, stream => Stream}
@@ -433,41 +431,16 @@ report(#{coordinator := Coordinator, request := #{ref := Ref}, from := From}, Re
     Coordinator ! {http_result_sent, Ref, self()},
     exit(normal).
 
-request_headers(Key, Headers) ->
-    Accept =
-        case header(<<"accept">>, Headers) of
-            undefined -> [{<<"accept">>, <<"application/json">>}];
-            _ -> []
-        end,
-    [{<<"authorization">>, <<"Bearer ", Key/binary>>} | Accept ++ Headers].
-
 header(Name, Headers) ->
     case [V || {K, V} <- Headers, string:lowercase(K) =:= Name] of
         [Value | _] -> Value;
         [] -> undefined
     end.
 
-target(Base, Request) ->
-    Path = maps:get(path, uri_string:parse(Base), <<>>),
-    Relative = string:trim(maps:get(path, Request), leading, "/"),
-    Joined = <<(string:trim(Path, trailing, "/"))/binary, "/", Relative/binary>>,
-    Encoded = uri_string:quote(Joined, "/:@!$&'()*+,;=-._~%"),
-    case maps:get(query, Request, []) of
-        [] -> Encoded;
-        Query -> <<Encoded/binary, "?", (uri_string:compose_query(Query))/binary>>
-    end.
-
-valid(#{ref := Ref, method := Method, path := Path} = Request, Options) when
-    is_reference(Ref), is_binary(Path), is_map(Options)
-->
-    lists:member(Method, [get, head, post, put, patch, delete, options]) andalso
-        keys(Request, [ref, method, path, query, headers, body]) andalso
-        keys(Options, [timeout_ms, cacerts]) andalso valid_timeout(Options) andalso
-        valid_trust(maps:get(cacerts, Options, system)) andalso valid_path(Path) andalso
-        query_pairs(maps:get(query, Request, [])) andalso
-        valid_headers(maps:get(headers, Request, [])) andalso
-        is_binary(maps:get(body, Request, <<>>));
-valid(_, _) ->
+valid_options(Options) when is_map(Options) ->
+    keys(Options, [timeout_ms, cacerts]) andalso valid_timeout(Options) andalso
+        valid_trust(maps:get(cacerts, Options, system));
+valid_options(_) ->
     false.
 
 keys(Map, Allowed) -> lists:all(fun(K) -> lists:member(K, Allowed) end, maps:keys(Map)).
@@ -477,50 +450,6 @@ valid_timeout(Options) ->
 valid_trust(system) -> true;
 valid_trust(CAs) when is_list(CAs) -> lists:all(fun is_binary/1, CAs);
 valid_trust(_) -> false.
-valid_path(Path) ->
-    unicode:characters_to_binary(Path, utf8, utf8) =:= Path andalso
-        binary:match(Path, [<<"://">>, <<"?">>, <<"#">>, <<"\\">>, <<0>>, <<"\r">>, <<"\n">>]) =:=
-            nomatch andalso not has_prefix(Path, <<"//">>).
-has_prefix(<<"//", _/binary>>, <<"//">>) -> true;
-has_prefix(_, _) -> false.
-pairs(Pairs) when is_list(Pairs) ->
-    lists:all(
-        fun
-            ({K, V}) -> is_binary(K) andalso is_binary(V);
-            (_) -> false
-        end,
-        Pairs
-    );
-pairs(_) ->
-    false.
-query_pairs(Query) ->
-    pairs(Query) andalso
-        lists:all(
-            fun({K, V}) ->
-                unicode:characters_to_binary(K, utf8, utf8) =:= K andalso
-                    unicode:characters_to_binary(V, utf8, utf8) =:= V
-            end,
-            Query
-        ).
-valid_headers(Headers) ->
-    pairs(Headers) andalso
-        lists:all(
-            fun({K, V}) ->
-                byte_size(K) > 0 andalso lists:all(fun token/1, binary_to_list(K)) andalso
-                    binary:match(V, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch andalso
-                    not lists:member(string:lowercase(K), [
-                        <<"authorization">>,
-                        <<"host">>,
-                        <<"content-length">>,
-                        <<"transfer-encoding">>,
-                        <<"connection">>
-                    ])
-            end,
-            Headers
-        ).
-token(C) when C >= $a, C =< $z; C >= $A, C =< $Z; C >= $0, C =< $9 -> true;
-token(C) -> lists:member(C, "!#$%&'*+-.^_`|~").
-
 error_result(Kind) ->
     Message =
         case Kind of

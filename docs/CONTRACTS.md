@@ -75,6 +75,32 @@ Resource methods, streaming, HTTP/2, retries, redirect following and
 Content-Encoding decoding are not implemented. Public request examples will
 accompany resource APIs.
 
+### Request serialization
+
+The internal builder distinguishes raw identifiers from assembled paths: raw
+segments escape `/` and `%`; assembled paths retain valid percent escapes and
+reject literal/percent-encoded dot-segments. Ordered query pairs retain order and
+repetitions. Query maps use sorted binary keys, not Python insertion order;
+nested maps use brackets and arrays repeat keys. Query null values are omitted,
+while empty strings remain. Only top-level query entries accept SDK sentinels.
+
+JSON data uses binary keys/text and compact UTF-8 encoding. An absent whole JSON
+body, `undefined`, `omit` or whole-body `null` sends no JSON body; nested `null`
+is encoded. Sentinels inside arbitrary JSON maps/arrays are errors, not pruning
+instructions. Raw binary and a present JSON body are mutually exclusive. GET
+without raw body suppresses structured JSON and Content-Type whether `json` is
+absent, unset, null or provided; existing raw-body transport behavior is retained.
+JSON object key order is not Python insertion order.
+
+Request headers override generated defaults case-insensitively; `omit` removes
+and `undefined` inherits. Removed defaults are not regenerated. Client
+`default_headers`/`default_query` options remain unsupported. Absolute URLs,
+embedded query and Authorization override remain temporary transport restrictions,
+not permanent adaptations or full Python parity. Non-GET JSON bodies generate
+Content-Type; the complete Python default-header set is not implemented yet.
+
+## Public handles and operations
+
 | Contract | Erlang signatures and return variants | Python counterpart | Ownership and lifecycle |
 |---|---|---|---|
 | Client creation | `openai:new(Options) -> {ok, Client} \| {error, Error}` | `OpenAI(...)` | Local validation and a new coordinator/context; no DNS/TCP/TLS until needed. Independent clients have independent lifetimes. Creator death does not close Client. |
