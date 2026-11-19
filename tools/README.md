@@ -164,6 +164,78 @@ Rebar3 checks cover the SDK; the escript runner compiles tooling with warnings
 reported as failures. The tests do not execute Python or perform live behavioral
 comparison.
 
+## Local HTTP comparison
+
+Run the Erlang buffered transport and pinned Python SDK 3.52.0 against independent
+instances of the existing Cowboy fixture, using the full 200/401 captures and fake
+keys. Requires the existing local reference checkout/venv and an ignored Python
+adapter; no Python packages are installed by this command:
+
+```sh
+escript tools/compare_http.escript \
+  --reference _checkout/compatibility/openai-python-311924f055110122991cc23b988a1836793551a1 \
+  --python _checkout/compatibility/reference-http-venv/bin/python \
+  --adapter _checkout/compatibility/compare_http.py \
+  --output _checkout/http-scenarios/http-smoke-001
+```
+
+Run from the project root on OTP 27+. The tool invokes the existing
+`./rebar3 as test compile` and uses verified localhost HTTPS. Python receives
+argv through `spawn_executable`, without a shell. Process cleanup uses the host's
+POSIX `kill` executable (macOS/Linux). The adapter has a 15-second deadline,
+followed by TERM and bounded KILL escalation. Use a new output directory each run;
+reports are confined to `_checkout/`, temporary CA/IPC/cache to `_checkout/tmp/`.
+
+`--reference DIRECTORY` is mandatory; its location is not hardcoded. Missing or
+non-source directories fail before fixtures start. Version 3.52.0 and the declared
+commit remain pinned; there is no independent commit authentication.
+Input to the adapter is a JSON file with `base_url`, `ca_file` and the supplied `reference`.
+It must load that source's SDK, verify version 3.52.0 and use fake keys with retries
+disabled. Output is JSON: `sdk_version` and two ordered `results` (`success`,
+`invalid-key`), each with `scenario`, `status`, `headers` as binary-string pairs,
+`body_base64` and `variant` (`raw_response` or `AuthenticationError`). The existing
+local adapter implements this protocol; Python code remains outside Git.
+Reference import/version/source failures use a `reference_error` field with one
+of `import_failed`, `version_mismatch`, `source_mismatch`, not raw exception text.
+
+`report.json` gives PASS/FAIL; `erlang.json`/`python.json` contain sanitized request
+traces and response metadata, with separate full response body files. Failures
+identify `stage` (`reference`, `fixture`, `erlang_request`, `adapter`, `comparison`)
+and a safe reason, plus scenario/location/field or subprocess exit/timeout where
+applicable, without child output
+or Authorization values. Original Authorization is checked before redaction.
+Nonzero exit, invalid protocol output and timeout fail the comparison.
+
+The smoke checks method/path/raw query/request bytes, response status/bytes and
+headers. Header names are case-normalized, fixture Host is replaced with a marker,
+and response Date is explicitly marked dynamic; captured request IDs remain exact.
+Request queries/bodies are empty in these two GET scenarios: nonempty encoding,
+retries, streaming and public resource/error parity are not established.
+401 compares the saved HTTP response despite Python raising AuthenticationError.
+Reference version/source are checked by the adapter; the declared reference
+commit is not independently authenticated.
+
+Observed header differences are reported individually with actual safe values:
+Python adds `accept-encoding`, `connection`, `user-agent`, and
+`x-stainless-{arch,async,lang,os,package-version,raw-response,read-timeout,retry-count,runtime,runtime-version}`.
+Erlang sends `content-length: 0` where Python omits it for the empty GET; only
+that exact framing difference is allowed. `Accept` is set identically. Unknown
+request-header differences fail, including unlisted `x-stainless-*` names.
+Child runs omit inherited OpenAI API key, organization/project settings and debug
+logging; the parent environment is unchanged. Response metadata beyond the selected
+content/auth/request-ID headers is also
+compared, with only Date normalized; duplicate response-header names are unsupported
+and rejected. Small SMOKE IDs explain these limits, not a general difference registry.
+
+HTTP tooling regression tests run separately, without Python or upstream source:
+
+```sh
+escript tools/test_http_comparison.escript
+```
+
+They reuse the test profile and local HTTPS fixture; allow loopback listeners.
+Inventory tests and their runner remain independent.
+
 ## Source notices
 
 The implementation and synthetic tests are original SCALICON code, Apache-2.0.

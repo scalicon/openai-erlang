@@ -1,0 +1,30 @@
+#!/usr/bin/env escript
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+%%
+%% Licensed under the Apache License, Version 2.0.
+%% See LICENSE.md in the project root for the full license text.
+-mode(compile).
+
+main(Args) ->
+    Dir = filename:join(filename:dirname(escript:script_name()), "lib"),
+    lists:foreach(
+        fun(Name) ->
+            File = filename:join(Dir, Name ++ ".erl"),
+            case compile:file(File, [binary, return_errors, return_warnings]) of
+                {ok, Mod, Beam, []} ->
+                    {module, Mod} = code:load_binary(Mod, File, Beam);
+                _ ->
+                    io:format(standard_error, "FAIL: tool compilation~n", []),
+                    halt(1)
+            end
+        end,
+        ["openai_inventory", "openai_http_comparison"]
+    ),
+    case openai_http_comparison:main(Args) of
+        ok ->
+            ok;
+        {error, Reason} ->
+            io:format(standard_error, "FAIL: ~p~n", [Reason]),
+            halt(1)
+    end.

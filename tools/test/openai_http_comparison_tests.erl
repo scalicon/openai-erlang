@@ -1,0 +1,385 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+%%
+%% Licensed under the Apache License, Version 2.0.
+%% See LICENSE.md in the project root for the full license text.
+
+-module(openai_http_comparison_tests).
+-moduledoc "HTTP comparator mutations and subprocess-failure cleanup without Python dependencies.".
+-include_lib("eunit/include/eunit.hrl").
+
+equal_test() -> ?assertEqual({ok, []}, compare(traces(), traces())).
+
+request_mutations_test() ->
+    lists:foreach(
+        fun({Field, Value}) ->
+            Expected =
+                case Field of
+                    headers -> <<"accept">>;
+                    _ -> Field
+                end,
+            ?assertMatch(
+                {error, #{kind := mismatch, field := Expected}},
+                compare(traces(), change(request, Field, Value))
+            )
+        end,
+        [
+            {method, <<"POST">>},
+            {path, <<"/wrong">>},
+            {query, <<"a=1&a=2">>},
+            {body, <<"B">>},
+            {headers, #{<<"accept">> => <<"text/plain">>}}
+        ]
+    ).
+
+response_mutations_test() ->
+    lists:foreach(
+        fun({Field, Value}) ->
+            ?assertMatch(
+                {error, #{kind := mismatch, field := Field}},
+                compare(traces(), change(response, Field, Value))
+            )
+        end,
+        [
+            {status, 500},
+            {headers, #{}},
+            {other_headers, #{<<"x-new">> => <<"value">>}},
+            {body, <<"B">>}
+        ]
+    ).
+
+scenario_set_test() ->
+    T = traces(),
+    lists:foreach(
+        fun(Other) ->
+            ?assertMatch({error, #{kind := scenario_set_or_order}}, compare(T, Other))
+        end,
+        [tl(T), T ++ T, lists:reverse(T)]
+    ).
+
+query_order_test() ->
+    [T | Rest] = traces(),
+    Req = maps:get(request, T),
+    Before = [T#{request := Req#{query := <<"a=1&a=2">>}} | Rest],
+    After = [T#{request := Req#{query := <<"a=2&a=1">>}} | Rest],
+    ?assertMatch(
+        {error, #{kind := mismatch, location := request, field := query}},
+        compare(Before, After)
+    ).
+
+empty_get_framing_test() ->
+    [T | Rest] = traces(),
+    Req = (maps:get(request, T))#{body := <<>>},
+    EReq = Req#{headers := (maps:get(headers, Req))#{<<"content-length">> => <<"0">>}},
+    ?assertMatch(
+        {ok, [#{header := <<"content-length">>, erlang := <<"0">>, python := null}]},
+        compare([T#{request := EReq} | Rest], [T#{request := Req} | Rest])
+    ),
+    ?assertMatch(
+        {error, #{field := <<"content-length">>}},
+        compare([T#{request := EReq#{body := <<"A">>}} | Rest], traces())
+    ).
+
+header_audit_test() ->
+    [First | Rest] = traces(),
+    Req = maps:get(request, First),
+    H = maps:get(headers, Req),
+    Changed = [
+        First#{
+            request := Req#{
+                headers := H#{
+                    <<"x-stainless-lang">> => <<"python">>
+                }
+            }
+        }
+        | Rest
+    ],
+    ?assertMatch(
+        {ok, [
+            #{
+                id := <<"SMOKE-HEADERS">>,
+                header := <<"x-stainless-lang">>,
+                python := <<"python">>,
+                erlang := null
+            }
+        ]},
+        compare(traces(), Changed)
+    ),
+    Unknown = [
+        First#{
+            request := Req#{
+                headers := H#{
+                    <<"x-stainless-new-header">> => <<"not-implicitly-ignored">>
+                }
+            }
+        }
+        | Rest
+    ],
+    ?assertMatch(
+        {error, #{kind := mismatch, field := <<"x-stainless-new-header">>}},
+        compare(traces(), Unknown)
+    ).
+
+safe_mismatch_test() ->
+    Secret = <<"Bearer fake-not-for-diagnostics">>,
+    Result = compare(traces(), change(request, headers, #{<<"authorization">> => Secret})),
+    ?assertEqual(nomatch, binary:match(iolist_to_binary(io_lib:format("~p", [Result])), Secret)).
+
+adapter_failure_cleanup_test_() ->
+    {timeout, 30, fun() ->
+        lists:foreach(
+            fun({Name, Code, Kind}) ->
+                with_adapter(Name, Code, fun(Adapter, Dir) ->
+                    Before = resources(),
+                    {error, Reason} = openai_http_comparison:smoke(
+                        os:find_executable("escript"), Adapter, reference(Dir), 1000
+                    ),
+                    ?assertEqual(Kind, maps:get(kind, Reason)),
+                    ?assertEqual(adapter, maps:get(stage, Reason)),
+                    ?assertEqual(
+                        nomatch,
+                        binary:match(
+                            iolist_to_binary(io_lib:format("~p", [Reason])),
+                            <<"fake-child-secret">>
+                        )
+                    ),
+                    await_resources(Before),
+                    case file:read_file(filename:join(Dir, "pid")) of
+                        {ok, Bytes} -> assert_os_dead(binary_to_list(Bytes));
+                        {error, enoent} -> ?assertEqual(false, Name =:= "timeout")
+                    end
+                end)
+            end,
+            [
+                {"exit", "io:format(\"Bearer fake-child-secret\"), halt(9)", subprocess_exit},
+                {"malformed", "io:format(\"Bearer fake-child-secret\")", invalid_adapter_output},
+                {"shape", "io:format(\"{}\")", invalid_adapter_output},
+                {"timeout", "ok = os:set_signal(sigterm, ignore), receive never -> ok end",
+                    subprocess_timeout}
+            ]
+        )
+    end}.
+
+output_boundary_test() ->
+    ?assertEqual(
+        {error, #{stage => comparison, kind => invalid_input_or_output}},
+        openai_http_comparison:main([
+            "--reference",
+            "unused",
+            "--python",
+            "unused",
+            "--adapter",
+            "unused",
+            "--output",
+            "tools/forbidden-report"
+        ])
+    ),
+    with_adapter("output", "ok", fun(_, Dir) ->
+        ?assertEqual(
+            {error, #{stage => comparison, kind => invalid_input_or_output}},
+            openai_http_comparison:main([
+                "--reference",
+                "unused",
+                "--python",
+                "unused",
+                "--adapter",
+                "unused",
+                "--output",
+                Dir
+            ])
+        )
+    end).
+
+reference_validation_test() ->
+    lists:foreach(
+        fun(Args) ->
+            ?assertEqual(
+                {error, #{stage => reference, kind => reference_required}},
+                openai_http_comparison:main(Args)
+            )
+        end,
+        [["--python", "unused"], ["--reference"], ["--reference", "--python", "unused"]]
+    ),
+    with_adapter("reference", "io:format(\"{}\")", fun(Adapter, Dir) ->
+        Before = resources(),
+        ?assertMatch(
+            {error, #{stage := reference, kind := reference_not_found}},
+            openai_http_comparison:smoke("unused", Adapter, filename:join(Dir, "absent"), 1000)
+        ),
+        ?assertMatch(
+            {error, #{stage := reference, kind := invalid_reference_directory}},
+            openai_http_comparison:smoke("unused", Adapter, Dir, 1000)
+        ),
+        ?assertEqual(false, filelib:is_regular(filename:join(Dir, "pid"))),
+        ?assertEqual(Before, resources()),
+        %% The adapter checks that it received this exact path, including spaces.
+        ?assertMatch(
+            {error, #{stage := adapter, kind := invalid_adapter_output}},
+            openai_http_comparison:smoke(
+                os:find_executable("escript"),
+                Adapter,
+                reference(Dir),
+                1000
+            )
+        ),
+        ?assert(filelib:is_regular(filename:join(Dir, "pid"))),
+        await_resources(Before)
+    end).
+
+reference_protocol_test() ->
+    with_adapter(
+        "version",
+        "io:format(\"{\\\"reference_error\\\":\\\"version_mismatch\\\"}\")",
+        fun(Adapter, Dir) ->
+            Before = resources(),
+            ?assertMatch(
+                {error, #{stage := reference, kind := reference_version_mismatch}},
+                openai_http_comparison:smoke(
+                    os:find_executable("escript"),
+                    Adapter,
+                    reference(Dir),
+                    1000
+                )
+            ),
+            await_resources(Before)
+        end
+    ).
+
+fixture_stage_test() ->
+    with_adapter("fixture", "ok", fun(_, Dir) ->
+        {ok, Original} = file:get_cwd(),
+        Ref = filename:absname(reference(Dir)),
+        Before = resources(),
+        try
+            %% Missing capture data in an isolated cwd; leave real captures untouched.
+            ok = file:set_cwd(Dir),
+            ?assertMatch(
+                {error, #{stage := fixture, kind := io_error, cause := enoent}},
+                openai_http_comparison:smoke("unused", "unused", Ref, 1000)
+            )
+        after
+            ok = file:set_cwd(Original)
+        end,
+        await_resources(Before)
+    end).
+
+erlang_request_stage_test() ->
+    with_adapter("erlang", "ok", fun(Adapter, Dir) ->
+        Before = resources(),
+        try
+            ok = application:stop(openai),
+            ?assertMatch(
+                {error, #{stage := erlang_request, kind := unavailable_process}},
+                openai_http_comparison:smoke("unused", Adapter, reference(Dir), 1000)
+            )
+        after
+            {ok, _} = application:ensure_all_started(openai)
+        end,
+        await_resources(Before)
+    end).
+
+comparison_stage_test() ->
+    ?assertMatch(
+        {error, #{stage := comparison, kind := mismatch, field := body}},
+        compare(traces(), change(response, body, <<"Bearer must-not-be-reported">>))
+    ).
+
+compare(E, P) -> openai_http_comparison:compare(E, P).
+traces() ->
+    [
+        #{
+            scenario => Name,
+            request => #{
+                method => <<"GET">>,
+                path => <<"/v1/models">>,
+                query => <<>>,
+                body => <<"A">>,
+                headers => #{<<"accept">> => <<"application/json">>}
+            },
+            response => #{
+                status => Status,
+                headers => #{<<"content-type">> => <<"application/json">>},
+                other_headers => #{},
+                body => <<"A">>
+            },
+            variant => <<"test">>
+        }
+     || {Name, Status} <-
+            [{<<"success">>, 200}, {<<"invalid-key">>, 401}]
+    ].
+change(Part, Field, Value) ->
+    [T | Rest] = traces(),
+    [T#{Part := (maps:get(Part, T))#{Field := Value}} | Rest].
+
+with_adapter(Name, Code, Fun) ->
+    Dir = filename:join(
+        "_checkout/tmp",
+        "http-test-" ++ Name ++ "-" ++
+            integer_to_list(erlang:unique_integer([positive, monotonic]))
+    ),
+    ok = openai_inventory:write_outputs(Dir, []),
+    Ref = reference(Dir),
+    ok = filelib:ensure_dir(filename:join([Ref, "src", "openai", "__init__.py"])),
+    ok = file:write_file(filename:join([Ref, "src", "openai", "__init__.py"]), <<>>),
+    ok = file:write_file(filename:join([Ref, "src", "openai", "_version.py"]), <<>>),
+    File = filename:join(Dir, "adapter with spaces.escript"),
+    Prefix =
+        "#!/usr/bin/env escript\nmain([Input]) -> "
+        "{ok, Bytes} = file:read_file(Input), "
+        "Expected = " ++ lists:flatten(io_lib:format("~p", [list_to_binary(filename:absname(Ref))])) ++
+            ", Expected = maps:get(<<\"reference\">>, json:decode(Bytes)), "
+            "ok = file:write_file(filename:join(\"" ++ Dir ++ "\", \"pid\"), os:getpid()), ",
+    ok = file:write_file(File, [Prefix, Code, ".\n"]),
+    try
+        Fun(File, Dir)
+    after
+        ok = file:del_dir_r(Dir)
+    end.
+
+reference(Dir) -> filename:join(Dir, "reference with spaces").
+
+resources() ->
+    lists:sort([
+        P
+     || P <- processes(),
+        case catch proc_lib:initial_call(P) of
+            {M, _, _} ->
+                lists:member(M, [
+                    openai_client,
+                    openai_http,
+                    openai_connection_worker,
+                    openai_https_fixture,
+                    gun,
+                    ranch_listener_sup,
+                    ranch_conns_sup,
+                    ranch_acceptors_sup
+                ]);
+            _ ->
+                false
+        end
+    ]).
+await_resources(Expected) -> await_resources(Expected, erlang:monotonic_time(millisecond) + 5000).
+await_resources(Expected, Deadline) ->
+    case resources() of
+        Expected ->
+            ok;
+        _ ->
+            ?assert(erlang:monotonic_time(millisecond) < Deadline),
+            erlang:yield(),
+            await_resources(Expected, Deadline)
+    end.
+assert_os_dead(Pid) ->
+    Kill = os:find_executable("kill"),
+    Port = open_port({spawn_executable, Kill}, [
+        binary,
+        exit_status,
+        stderr_to_stdout,
+        {args, ["-0", Pid]}
+    ]),
+    await_kill(Port).
+await_kill(Port) ->
+    receive
+        {Port, {data, _}} -> await_kill(Port);
+        {Port, {exit_status, Status}} -> ?assertNotEqual(0, Status)
+    after 2000 -> error(kill_probe_timeout)
+    end.
