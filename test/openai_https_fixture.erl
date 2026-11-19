@@ -6,13 +6,64 @@
 
 -module(openai_https_fixture).
 -moduledoc "Cowboy HTTPS fixture with complete sanitized captures and controlled HTTP cases.".
+-behaviour(gen_server).
 -include_lib("public_key/include/public_key.hrl").
--export([start/0, start/1, stop/1, init/2]).
+-export([start/0, start/1, stop/1, assert_complete/1, init/2]).
+-export([init/1, handle_call/3, handle_cast/2, handle_info/2, format_status/1]).
+
+-type headers() :: #{binary() => binary()}.
+-type response() :: #{status := 200..599, headers := headers(), body := binary()}.
+-type expectation() :: #{
+    method => binary(), query => binary(), headers => headers(), body => binary()
+}.
+-type step() :: #{expect => expectation(), response := response()}.
+-type routes() :: #{binary() => [step()]}.
+-type options() :: #{data_dir => file:filename_all(), observer => pid(), routes => routes()}.
+-type fixture() :: #{
+    listener := reference(),
+    cacerts := [binary()],
+    url := <<_:64, _:_*8>>,
+    wrong_host := <<_:64, _:_*8>>,
+    scenario => pid()
+}.
+-type request_info() :: #{
+    method := binary(),
+    path := binary(),
+    query := binary(),
+    headers := headers(),
+    authorization := binary() | undefined,
+    body := binary(),
+    connection := pid()
+}.
+-type diagnostic() :: #{
+    kind := unknown_route | exhausted_route | request_mismatch,
+    route => binary(),
+    fields => [method | query | body | {headers, binary()}]
+}.
+-type scenario_state() :: #{
+    routes := routes(), errors := [diagnostic()], listener_monitor := reference() | undefined
+}.
+-type settings() :: #{
+    data_dir := file:filename_all(), observer := pid() | undefined, scenario => pid()
+}.
+
+-spec start() -> fixture().
 
 start() ->
     start(#{}).
 
+-doc """
+Without routes, serves the built-in controlled cases. With routes, serves only
+the supplied paths, consuming each path's response steps in order. Optional
+expect fields match exactly; expected headers are a subset with lowercase names.
+Mismatches do not consume a step. assert_complete/1 reports mismatches and unused
+steps without printing request values. Use only fake credentials with this fixture.
+Observer events contain raw request data for test assertions; do not log them.
+The returned cacerts can be PEM-encoded for curl from a test-profile shell.
+""".
+-spec start(options()) -> fixture().
 start(Options) ->
+    ok = validate_options(Options),
     SAN = #'Extension'{
         extnID = ?'id-ce-subjectAltName',
         extnValue = [{dNSName, "localhost"}],
@@ -25,9 +76,24 @@ start(Options) ->
     }),
     Name = make_ref(),
     DataDir = filename:join(filename:dirname(code:which(?MODULE)), "openai_http_SUITE_data"),
-    Settings = maps:merge(#{data_dir => DataDir, observer => undefined}, Options),
+    Settings0 = maps:merge(
+        #{data_dir => DataDir, observer => undefined}, maps:remove(routes, Options)
+    ),
+    Scenario = start_scenario(Options),
+    Settings = maps:merge(Settings0, Scenario),
+    try
+        start_listener(Name, TLS, Settings, Scenario)
+    catch
+        Class:Reason:Stack ->
+            _ = cowboy:stop_listener(Name),
+            stop_scenario(Scenario),
+            erlang:raise(Class, Reason, Stack)
+    end.
+
+-spec start_listener(reference(), list(), settings(), #{scenario => pid()}) -> fixture().
+start_listener(Name, TLS, Settings, Scenario) ->
     Dispatch = cowboy_router:compile([{'_', [{"/[...]", ?MODULE, Settings}]}]),
-    {ok, _} = cowboy:start_tls(
+    {ok, Listener} = cowboy:start_tls(
         Name,
         #{
             socket_opts =>
@@ -35,22 +101,47 @@ start(Options) ->
         },
         #{env => #{dispatch => Dispatch}}
     ),
+    case Scenario of
+        #{scenario := Pid} -> ok = gen_server:call(Pid, {listener, Listener});
+        #{} -> ok
+    end,
     Port = integer_to_binary(ranch:get_port(Name)),
-    #{
+    maps:merge(Scenario, #{
         listener => Name,
         cacerts => proplists:get_value(cacerts, TLS),
         url => <<"https://localhost:", Port/binary, "/">>,
         wrong_host => <<"https://127.0.0.1:", Port/binary, "/">>
-    }.
+    }).
 
-stop(#{listener := Name}) -> cowboy:stop_listener(Name).
+-spec stop(fixture()) -> ok.
+stop(#{listener := Name} = Fixture) ->
+    try
+        case cowboy:stop_listener(Name) of
+            ok -> ok;
+            {error, not_found} -> ok
+        end
+    after
+        stop_scenario(Fixture)
+    end.
 
+-doc "Fails for scenario errors or unused response steps; never prints request/header values.".
+-spec assert_complete(fixture()) -> ok.
+assert_complete(#{scenario := Pid}) ->
+    case gen_server:call(Pid, complete) of
+        ok -> ok;
+        {error, Diagnostic} -> error({fixture_scenario, Diagnostic})
+    end;
+assert_complete(_) ->
+    ok.
+
+-spec init(cowboy_req:req(), settings()) -> {ok, cowboy_req:req(), settings()}.
 init(Req0, Settings) ->
     {Body, Req} = read_body(Req0, []),
     Info = #{
         method => cowboy_req:method(Req),
         path => cowboy_req:path(Req),
         query => cowboy_req:qs(Req),
+        headers => cowboy_req:headers(Req),
         authorization => cowboy_req:header(<<"authorization">>, Req),
         body => Body,
         connection => maps:get(pid, Req)
@@ -60,6 +151,14 @@ init(Req0, Settings) ->
     Response = respond(Path, Req, Info, Settings),
     {ok, Response, Settings}.
 
+respond(_, Req, Info, #{scenario := Pid}) ->
+    case gen_server:call(Pid, {request, Info}) of
+        {ok, #{status := Status, headers := Headers, body := Body}} ->
+            cowboy_req:reply(Status, Headers, Body, Req);
+        {error, Diagnostic} ->
+            Body = iolist_to_binary(io_lib:format("Fixture scenario: ~p", [Diagnostic])),
+            cowboy_req:reply(500, #{<<"content-type">> => <<"text/plain">>}, Body, Req)
+    end;
 respond(<<"/v1/models">>, Req, Info, #{data_dir := Dir}) ->
     case {maps:get(method, Info), maps:get(authorization, Info)} of
         {<<"GET">>, <<"Bearer fake-test-key">>} -> captured("success", 200, Req, Dir);
@@ -156,3 +255,165 @@ notify(#{observer := undefined}, _) ->
 notify(#{observer := Observer}, Message) ->
     Observer ! Message,
     ok.
+
+-spec validate_options(options()) -> ok.
+validate_options(Options) ->
+    Valid =
+        is_map(Options) andalso
+            lists:all(
+                fun(K) -> lists:member(K, [routes, observer, data_dir]) end, maps:keys(Options)
+            ) andalso
+            valid_routes(maps:get(routes, Options, #{})),
+    case Valid of
+        true -> ok;
+        false -> error(invalid_fixture_options)
+    end.
+
+-spec valid_routes(term()) -> boolean().
+valid_routes(Routes) when is_map(Routes) ->
+    lists:all(
+        fun
+            ({<<"/", _/binary>>, Steps}) when is_list(Steps) ->
+                lists:all(fun valid_step/1, Steps);
+            (_) ->
+                false
+        end,
+        maps:to_list(Routes)
+    );
+valid_routes(_) ->
+    false.
+
+-spec valid_step(term()) -> boolean().
+valid_step(#{response := #{status := Status, headers := Headers, body := Body} = Response} = Step) ->
+    lists:all(fun(K) -> lists:member(K, [expect, response]) end, maps:keys(Step)) andalso
+        map_size(Response) =:= 3 andalso is_integer(Status) andalso
+        Status >= 200 andalso Status =< 599 andalso is_binary(Body) andalso
+        valid_headers(Headers) andalso valid_expectation(maps:get(expect, Step, #{}));
+valid_step(_) ->
+    false.
+
+-spec valid_expectation(term()) -> boolean().
+valid_expectation(Expected) when is_map(Expected) ->
+    lists:all(
+        fun
+            ({headers, Headers}) -> valid_headers(Headers);
+            ({K, V}) -> lists:member(K, [method, query, body]) andalso is_binary(V)
+        end,
+        maps:to_list(Expected)
+    );
+valid_expectation(_) ->
+    false.
+
+-spec valid_headers(term()) -> boolean().
+valid_headers(Headers) when is_map(Headers) ->
+    lists:all(
+        fun
+            ({Name, Value}) when is_binary(Name), is_binary(Value), byte_size(Name) > 0 ->
+                string:lowercase(Name) =:= Name andalso
+                    binary:match(Name, [<<"\r">>, <<"\n">>]) =:= nomatch andalso
+                    binary:match(Value, [<<"\r">>, <<"\n">>]) =:= nomatch;
+            (_) ->
+                false
+        end,
+        maps:to_list(Headers)
+    );
+valid_headers(_) ->
+    false.
+
+-spec start_scenario(options()) -> #{scenario => pid()}.
+start_scenario(#{routes := Routes}) ->
+    {ok, Pid} = gen_server:start(?MODULE, Routes, []),
+    #{scenario => Pid};
+start_scenario(_) ->
+    #{}.
+
+-spec stop_scenario(fixture() | #{scenario => pid()}) -> ok.
+stop_scenario(#{scenario := Pid}) ->
+    try
+        gen_server:stop(Pid, normal, 1000)
+    catch
+        exit:noproc -> ok
+    end;
+stop_scenario(_) ->
+    ok.
+
+-spec init(routes()) -> {ok, scenario_state()}.
+init(Routes) ->
+    {ok, #{routes => Routes, errors => [], listener_monitor => undefined}}.
+
+-spec handle_call(term(), gen_server:from(), scenario_state()) ->
+    {reply, term(), scenario_state()}.
+handle_call({listener, Pid}, _, State) ->
+    {reply, ok, State#{listener_monitor := monitor(process, Pid)}};
+handle_call({request, Info}, _, #{routes := Routes, errors := Errors} = State) ->
+    Path = maps:get(path, Info),
+    case select_response(Path, Info, Routes) of
+        {ok, Response, Next} -> {reply, {ok, Response}, State#{routes := Next}};
+        {error, Diagnostic} -> {reply, {error, Diagnostic}, State#{errors := [Diagnostic | Errors]}}
+    end;
+handle_call(complete, _, #{routes := Routes, errors := Errors} = State) ->
+    Remaining = maps:filtermap(
+        fun(_, Steps) ->
+            case length(Steps) of
+                0 -> false;
+                N -> {true, N}
+            end
+        end,
+        Routes
+    ),
+    Result =
+        case {Errors, map_size(Remaining)} of
+            {[], 0} -> ok;
+            _ -> {error, #{errors => lists:reverse(Errors), remaining => Remaining}}
+        end,
+    {reply, Result, State};
+handle_call(_, _, State) ->
+    {reply, {error, unsupported_scenario_call}, State}.
+
+-spec handle_cast(term(), scenario_state()) -> {noreply, scenario_state()}.
+handle_cast(_, State) -> {noreply, State}.
+
+-spec handle_info(term(), scenario_state()) ->
+    {stop, normal, scenario_state()} | {noreply, scenario_state()}.
+handle_info({'DOWN', M, process, _, _}, #{listener_monitor := M} = State) ->
+    {stop, normal, State};
+handle_info(_, State) ->
+    {noreply, State}.
+
+-doc "Scenario settings and request values must not appear in OTP status/crash diagnostics.".
+-spec format_status(map()) -> map().
+format_status(Status) -> maps:map(fun(_, _) -> redacted end, Status).
+
+-spec select_response(binary(), request_info(), routes()) ->
+    {ok, response(), routes()} | {error, diagnostic()}.
+select_response(Path, Info, Routes) ->
+    case maps:find(Path, Routes) of
+        error ->
+            {error, #{kind => unknown_route}};
+        {ok, []} ->
+            {error, #{kind => exhausted_route, route => Path}};
+        {ok, [#{response := Response} = Step | Rest]} ->
+            case mismatches(maps:get(expect, Step, #{}), Info) of
+                [] -> {ok, Response, Routes#{Path := Rest}};
+                Fields -> {error, #{kind => request_mismatch, route => Path, fields => Fields}}
+            end
+    end.
+
+-spec mismatches(expectation(), request_info()) -> [method | query | body | {headers, binary()}].
+mismatches(Expected, Info) ->
+    lists:append([
+        case K of
+            headers ->
+                [
+                    {headers, Name}
+                 || {Name, Value} <- lists:sort(maps:to_list(V)),
+                    maps:get(Name, maps:get(headers, Info), undefined) =/= Value
+                ];
+            _ ->
+                case maps:get(K, Info) =:= V of
+                    true -> [];
+                    false -> [K]
+                end
+        end
+     || {K, V} <- lists:sort(maps:to_list(Expected))
+    ]).
