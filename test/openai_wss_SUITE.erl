@@ -17,7 +17,8 @@
     local_close/1,
     abrupt_disconnect/1,
     owner_cleanup/1,
-    no_http_reuse/1
+    no_http_reuse/1,
+    realtime_route/1
 ]).
 
 -type fixture() :: #{cacerts := [binary()], url := binary(), atom() => term()}.
@@ -33,7 +34,8 @@ all() ->
         local_close,
         abrupt_disconnect,
         owner_cleanup,
-        no_http_reuse
+        no_http_reuse,
+        realtime_route
     ].
 init_per_suite(Config) ->
     {ok, _} = application:ensure_all_started(gun),
@@ -64,6 +66,14 @@ upgrade_rejected(_) ->
             {response, nofin, 403, _} = gun:await(P, R, 2000),
             {ok, <<"Upgrade refused">>} = gun:await_body(P, R, 2000)
         end)
+    end).
+
+realtime_route(_) ->
+    with_session(<<"/v1/realtime?model=fake-model">>, #{}, fun(P, R, H) ->
+        Frame = {text, <<"{\"type\":\"fixture.echo\"}">>},
+        ok = gun:ws_send(P, R, Frame),
+        observed(H, Frame),
+        ws(P, R, Frame)
     end).
 
 messages(_) ->
@@ -207,10 +217,15 @@ with_gun(F, TLS, Fun) ->
 
 -spec with_session(gun:ws_opts(), fun((pid(), gun:stream_ref(), pid()) -> term())) -> ok.
 with_session(Options, Fun) ->
+    with_session(<<"/v1/ws">>, Options, Fun).
+
+-spec with_session(binary(), gun:ws_opts(), fun((pid(), gun:stream_ref(), pid()) -> term())) -> ok.
+with_session(Path, Options, Fun) ->
     with_fixture(fun(F) ->
         with_gun(F, [], fun(P) ->
             {ok, http} = gun:await_up(P, 2000),
-            R = upgrade(P, Options),
+            R = gun:ws_upgrade(P, Path, [], Options),
+            R = await_upgrade(P, R),
             H = handler(),
             M = monitor(process, H),
             try
@@ -232,6 +247,10 @@ close_gun(P) ->
 -spec upgrade(pid(), gun:ws_opts()) -> gun:stream_ref().
 upgrade(P, Options) ->
     R = gun:ws_upgrade(P, <<"/v1/ws">>, [], Options),
+    await_upgrade(P, R).
+
+-spec await_upgrade(pid(), gun:stream_ref()) -> gun:stream_ref().
+await_upgrade(P, R) ->
     receive
         {gun_upgrade, P, R, [<<"websocket">>], _} -> R
     after 2000 -> error(no_upgrade)

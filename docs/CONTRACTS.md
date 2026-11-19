@@ -4,7 +4,8 @@ Local Client lifecycle is implemented for the restricted options below. Resource
 Stream, Connection, Page and response-value APIs remain agreed future interfaces.
 Reference:
 OpenAI Python SDK **v3.52.0**, commit `311924f055110122991cc23b988a1836793551a1`.
-The comparison below is source review, not a completed behavioral comparison.
+Python counterparts follow pinned source; the Realtime WS close target below
+also follows confirmed reference behavior. Full behavioral parity is not verified.
 Future interfaces in the table are not instructions to create empty modules.
 
 Client, Response, Stream, Connection and Page are opaque handles/values; their PID/map
@@ -41,8 +42,9 @@ a suspended supervisor can delay it. A call racing application shutdown may
 return an immediately closed handle or a normalized unavailable error. Forgotten
 live contexts require explicit close or application shutdown.
 
-For a live context, successful close confirms cleanup of its owned resources and
-coordinator termination. An already dead context returns idempotent no-op
+For a live HTTP context, successful close confirms cleanup of all its owned HTTP
+resources and coordinator termination. An independent Realtime Connection is
+outside that guarantee. An already dead context returns idempotent no-op
 `ok`, without confirming historical cleanup. Concurrent close is safe; old
 handles never revive after application restart. An acceptance timeout reports
 `phase => acceptance, close_state => unconfirmed` and does not prove acceptance
@@ -69,7 +71,7 @@ accompany resource APIs.
 |---|---|---|---|
 | Client creation | `openai:new(Options) -> {ok, Client} \| {error, Error}` | `OpenAI(...)` | Local validation and a new coordinator/context; no DNS/TCP/TLS until needed. Independent clients have independent lifetimes. Creator death does not close Client. |
 | Client overrides | `openai:with_options(Client, Options) -> {ok, Derived} \| {error, Error}` | `client.copy(...)` / `client.with_options(...)` | Immutable overrides, same coordinator/context, no connection or new coordinator. Precedence: request overrides → derived overrides → client defaults. Chaining inherits the parent's effective overrides. |
-| Client close | `openai:close(Client) -> ok \| {error, Error}` | `client.close()` / context exit | Any process holding an original/derived handle may close the entire shared context. Repeated close is safe. Independent clients and the Gun application remain running. |
+| Client close | `openai:close(Client) -> ok \| {error, Error}` | `client.close()` / context exit | Any process holding an original/derived handle may close their shared HTTP context, including cleanup of its owned HTTP resources. An already-open Realtime Connection remains usable. Repeated close is safe. Independent clients and the Gun application remain running. |
 | Stream | `openai_stream:next(Stream) -> {ok, Event} \| eos \| {error, Error}`; `close(Stream) -> ok \| {error, Error}` | `next(stream)` / iteration; `stream.close()` | Stable process-backed handle, owned by the opening consumer. Owner-only reads, one active reader. Natural completion releases the request/lease; queued events and final snapshot remain until drained/closed as applicable. Repeated exhausted reads return `eos`, without another request. |
 | Connection opening | Resource `connect(Client, Options) -> {ok, Connection} \| {error, Error}` | Resource `connect(...)` manager, followed by context entry | Returns after successful WSS connection. A separate driver owns session state; the opening consumer owns reads. Only methods present in the corresponding Python resource are promised. |
 | Connection operations | Protocol module: `send(Connection, Event) -> ok \| {error, Error}`; `recv(Connection) -> {ok, Event} \| {error, Error}`; `recv_bytes(Connection) -> {ok, binary()} \| {error, Error}`; `parse_event(Data) -> {ok, Event} \| {error, Error}` | `connection.send/recv/recv_bytes/parse_event` | Any holder may send; only owner may read. `recv` and `recv_bytes` share one queue/reader and consume complete application messages, not frames. `parse_event/1` is pure and does not consume the queue. |
@@ -195,6 +197,13 @@ Params = #{input => <<"Hello">>, metadata => null, temperature => undefined},
 
 ## Cleanup and terminal outcomes
 
+**Realtime WS target contract — not implemented.** Closing an original or derived
+Client closes their shared HTTP lifecycle but does not close an already-open
+Realtime Connection. That Connection remains usable until separately closed or
+terminated. `Connection.close` closes only that Connection, leaving the Client
+HTTP lifecycle unchanged. This follows the confirmed sync Realtime reference
+behavior; other WS namespaces require their own verification.
+
 Client may be shared between processes and is not implicitly linked to its
 creator. Callers must explicitly close contexts they no longer need, usually
 with `try ... after`. Supervision is not garbage collection for forgotten live
@@ -204,7 +213,7 @@ close owned connections and release timers, monitors and retained snapshots.
 Stopping one Client does not stop the application or unrelated clients.
 
 Close uses cancellation with a finite deadline, not graceful draining by default.
-For a live Client, `ok` confirms completed resource cleanup and coordinator
+For a live Client, `ok` confirms completed cleanup of its owned HTTP resources and coordinator
 termination. The already-dead Client no-op above is the explicit exception:
 its `ok` makes no historical cleanup claim. `{error, #{kind => timeout, ...}}`
 does not: the context/resource remains closing and unavailable for new work,
@@ -215,10 +224,16 @@ not confirmation of completed graceful cleanup. Numeric deadlines and concrete
 supervision mechanics must be verified in the relevant foundation task.
 
 Any holder may close a Stream or Connection, including while its owner is
-waiting for data. Owner death and client shutdown initiate their cleanup,
+waiting for data. Stream owner death and Client close initiate Stream cleanup,
 including naturally completed Stream processes retaining snapshots. Closing
 one Stream cancels only its request, not neighboring requests on a shared
-connection. Closing a Connection closes that session, not the Client.
+HTTP connection.
+
+Realtime Connection owner death initiates cleanup of that Connection. SDK
+application shutdown initiates cleanup of all SDK-managed Realtime Connections,
+including those whose originating HTTP Client is already closed. These are
+separate target requirements from Client close and still require implementation
+and tests. SDK WSS ownership and application cleanup are not implemented.
 
 Owner-only reads are an **Erlang adaptation**, not a Python ownership guarantee.
 A non-owner read returns `kind => not_owner`; competing reads return
@@ -254,12 +269,11 @@ Python returns objects/`None` and raises exceptions; Erlang uses the tuples abov
 entry becomes explicit `connect`; context exit becomes explicit close. Erlang
 `parse_event/1` has no Connection argument because its module selects the protocol.
 
-Python copies normally share the underlying HTTP client. The Erlang common
-context/close policy is explicit; sharing HTTP transport alone does **not** prove
-that Python closes every WSS session when an original/derived Client closes.
-That comparative scenario remains required before WSS support. Owner monitoring,
-application-shutdown cleanup and cross-process access rules are Erlang lifecycle
-adaptations requiring implementation tests, not claims of Python parity.
+Realtime Client close and Connection close have the separate target lifecycles
+above. Other WS namespaces, async behavior and iterator/reconnect behavior still
+require their own reference verification. Owner monitoring, application-shutdown
+cleanup and cross-process access rules are Erlang lifecycle requirements needing
+implementation tests, not claims of Python parity.
 
 Pinned source counterparts:
 [client copy](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_client.py),

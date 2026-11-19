@@ -18,7 +18,7 @@ init(Req, Settings) ->
     case cowboy_req:path(Req) of
         <<"/v1/ws-reject">> ->
             {ok, cowboy_req:reply(403, #{}, <<"Upgrade refused">>, Req), State};
-        <<"/v1/ws">> ->
+        Path when Path =:= <<"/v1/ws">>; Path =:= <<"/v1/realtime">> ->
             {cowboy_websocket, Req, State}
     end.
 
