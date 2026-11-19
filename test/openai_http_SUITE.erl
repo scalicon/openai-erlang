@@ -14,6 +14,8 @@
     empty_and_trailers/1,
     validation/1,
     actual_body_limit/1,
+    request_capacity/1,
+    request_cleanup_capacity/1,
     overall_deadline/1,
     duplicate_reference/1,
     cancellation/1,
@@ -40,6 +42,8 @@ all() ->
         empty_and_trailers,
         validation,
         actual_body_limit,
+        request_capacity,
+        request_cleanup_capacity,
         overall_deadline,
         duplicate_reference,
         cancellation,
@@ -216,6 +220,78 @@ actual_body_limit(Config) ->
     {ok, _} = call(client(Config), get, <<"/models">>, Config),
     After = observed(),
     ?assertNotEqual(maps:get(connection, Oversize), maps:get(connection, After)).
+
+request_capacity(Config) ->
+    Coordinator = coordinator(Config),
+    H = asynchronous(client(Config), request(get, <<"/hold">>), options(Config)),
+    {Handler, _} = observed_with_pid(),
+    with_parked_requests(Config, 7, fun(Parked, Gate) ->
+        %% Eight registered drivers, but only ONE connection. A rejection here
+        %% cannot be caused by the independent eight-connection capacity limit.
+        ?assertEqual(1, map_size(maps:get(connections, state(Coordinator)))),
+        reject_request(Config),
+        Handler ! release,
+        ?assertMatch({ok, #{body := <<"released">>}}, result(H)),
+        ?assertEqual([], mailbox(H)),
+        finish(H),
+        complete_parked(Parked, Coordinator, Gate),
+        settled(Coordinator),
+        no_rejected_request(),
+        {ok, _} = call(client(Config), get, <<"/models">>, Config),
+        _ = observed()
+    end).
+
+request_cleanup_capacity(Config) ->
+    C = client(Config),
+    Coordinator = coordinator(Config),
+    R = request(get, <<"/hold">>),
+    H = asynchronous(C, R, options(Config)),
+    _ = observed(),
+    Neighbor = asynchronous(C, request(get, <<"/hold">>), options(Config)),
+    {NeighborHandler, _} = observed_with_pid(),
+    #{connections := Entries, requests := Requests} = state(Coordinator),
+    #{pid := Driver} = maps:get(maps:get(ref, R), Requests),
+    [#{worker := Worker, gun := Gun}] = [
+        E
+     || E = #{holder := P} <- maps:values(Entries), P =:= Driver
+    ],
+    Resources = monitors([Driver, Worker, Gun]),
+    with_parked_requests(Config, 6, fun(Parked, Gate) ->
+        true = erlang:suspend_process(Worker),
+        1 = erlang:trace(Coordinator, true, [send, {tracer, self()}]),
+        Canceller = asynchronous_fun(fun() -> openai_http:cancel(C, maps:get(ref, R)) end),
+        try
+            receive
+                {trace, Coordinator, send, stop, Worker} -> ok
+            after 2000 -> error(no_cleanup_started)
+            end,
+            1 = erlang:trace(Coordinator, false, [send]),
+            %% The state RPC is a barrier after the cleanup transition.
+            ?assertEqual(2, map_size(maps:get(connections, state(Coordinator)))),
+            reject_request(Config)
+        after
+            _ = erlang:trace(Coordinator, false, [send]),
+            true = erlang:resume_process(Worker)
+        end,
+        ?assertEqual(ok, result(Canceller)),
+        ?assertMatch({error, #{kind := cancelled}}, result(H)),
+        await_down(Resources),
+        ?assertEqual(7, map_size(maps:get(requests, state(Coordinator)))),
+        %% Admission recovers only after confirmed cleanup; the neighbor lives.
+        {ok, _} = call(C, get, <<"/models">>, Config),
+        _ = observed(),
+        NeighborHandler ! release,
+        ?assertMatch({ok, #{body := <<"released">>}}, result(Neighbor)),
+        ?assertEqual([], mailbox(H)),
+        ?assertEqual([], mailbox(Neighbor)),
+        ?assertEqual([], mailbox(Canceller)),
+        finish(H),
+        finish(Neighbor),
+        finish(Canceller),
+        complete_parked(Parked, Coordinator, Gate),
+        settled(Coordinator),
+        no_rejected_request()
+    end).
 
 overall_deadline(Config) ->
     H = asynchronous(
@@ -490,6 +566,95 @@ cleanup_budget(Config) ->
     ?assertEqual([], mailbox(Canceller)),
     finish(H),
     finish(Canceller).
+
+%% Suspend real drivers before their registration reply, leaving connection
+%% capacity available. The coordinator continues processing admission normally.
+with_parked_requests(Config, Count, Fun) ->
+    Coordinator = coordinator(Config),
+    Parent = self(),
+    Gate = make_ref(),
+    Requests = [request(get, <<"/models">>) || _ <- lists:seq(1, Count)],
+    Refs = [maps:get(ref, R) || R <- Requests],
+    Debug = fun(Suspended, Event, _) ->
+        case Event of
+            {in, {'$gen_call', {Driver, _}, {http_register, _, _, Ref, _}}} ->
+                case lists:member(Ref, Refs) of
+                    true ->
+                        true = erlang:suspend_process(Driver),
+                        Parent ! {Gate, Ref, Driver},
+                        [Driver | Suspended];
+                    false ->
+                        Suspended
+                end;
+            {in, {resume_parked, Gate}} ->
+                %% ERTS requires the suspending process to perform the resume.
+                lists:foreach(fun(P) -> true = erlang:resume_process(P) end, Suspended),
+                Parent ! {Gate, resumed},
+                [];
+            _ ->
+                Suspended
+        end
+    end,
+    ok = sys:install(Coordinator, {Debug, []}),
+    %% Parked requests need to remain live during the cleanup assertions; their
+    %% operation deadline is not what this capacity test is exercising.
+    Handles = [
+        asynchronous(client(Config), R, (options(Config))#{timeout_ms => 10000})
+     || R <- Requests
+    ],
+    try
+        Drivers = [
+            receive
+                {Gate, Ref, Driver} -> Driver
+            after 2000 -> error(no_parked_driver)
+            end
+         || Ref <- Refs
+        ],
+        Registered = maps:get(requests, state(Coordinator)),
+        lists:foreach(fun(Ref) -> ?assert(maps:is_key(Ref, Registered)) end, Refs),
+        ?assertEqual(Count, length(Drivers)),
+        _ = Fun(Handles, Gate),
+        ok
+    after
+        resume_parked(Coordinator, Gate),
+        ok = sys:remove(Coordinator, Debug),
+        lists:foreach(fun({P, _, _}) -> exit(P, kill) end, Handles)
+    end.
+
+resume_parked(Coordinator, Gate) ->
+    Coordinator ! {resume_parked, Gate},
+    receive
+        {Gate, resumed} -> ok
+    after 2000 -> error(no_resume_ack)
+    end.
+
+complete_parked(Parked, Coordinator, Gate) ->
+    resume_parked(Coordinator, Gate),
+    lists:foreach(
+        fun(H) ->
+            ?assertMatch({ok, #{status := 200}}, result(H)),
+            ?assertEqual([], mailbox(H)),
+            finish(H),
+            ?assertEqual(<<"/v1/models">>, maps:get(path, observed()))
+        end,
+        Parked
+    ).
+
+reject_request(Config) ->
+    S = state(coordinator(Config)),
+    ?assertEqual(8, map_size(maps:get(requests, S))),
+    ?assert(map_size(maps:get(connections, S)) < 8),
+    ?assertMatch(
+        {error, #{kind := capacity_exceeded}}, call(client(Config), get, <<"/echo">>, Config)
+    ),
+    ?assertEqual(8, map_size(maps:get(requests, state(coordinator(Config))))),
+    no_rejected_request().
+
+no_rejected_request() ->
+    receive
+        {fixture_request, _, #{path := <<"/v1/echo">>}} -> error(rejected_request_sent)
+    after 0 -> ok
+    end.
 
 client(Config) -> proplists:get_value(client, Config).
 options(Config) ->

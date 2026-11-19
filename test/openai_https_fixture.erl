@@ -208,16 +208,16 @@ respond(<<"/v1/close">>, Req, _, _) ->
     cowboy_req:reply(200, #{<<"connection">> => <<"close">>}, <<"closed">>, Req);
 respond(Path, Req, _, _) when Path =:= <<"/v1/oversize">>; Path =:= <<"/v1/at-limit">> ->
     Stream = cowboy_req:stream_reply(200, #{}, Req),
-    Count =
-        case Path of
-            <<"/v1/at-limit">> -> 16;
-            _ -> 17
-        end,
     lists:foreach(
         fun(_) -> cowboy_req:stream_body(binary:copy(<<"x">>, 65536), nofin, Stream) end,
-        lists:seq(1, Count)
+        lists:seq(1, 16)
     ),
-    ok = cowboy_req:stream_body(<<>>, fin, Stream),
+    Tail =
+        case Path of
+            <<"/v1/at-limit">> -> <<>>;
+            <<"/v1/oversize">> -> <<"x">>
+        end,
+    ok = cowboy_req:stream_body(Tail, fin, Stream),
     Stream;
 respond(<<"/v1/error-json">>, Req, _, _) ->
     cowboy_req:reply(

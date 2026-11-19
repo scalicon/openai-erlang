@@ -61,9 +61,17 @@ cancellation, operation deadlines and bounded cleanup. HTTP statuses, including
 401, remain raw transport results; future public resource APIs must perform SDK
 error classification, including the equivalent of Python AuthenticationError.
 
-Current internal limits are 8 connections per context (including idle/closing)
-and a 1 MiB response body. These are implementation restrictions, not Python SDK
-limits. Resource methods, streaming, HTTP/2, retries, redirect following and
+Current internal limits per HTTP context are 8 registered requests and 8 connections
+(including pending, busy, idle and closing connections). Exhaustion returns
+`capacity_exceeded` without a waiting queue. Request and connection capacity remain
+occupied until their cleanup is confirmed; unrelated requests remain usable.
+The accumulated response body limit is 1 MiB, checked against actual bytes.
+Exceeding it returns `body_too_large` and excludes that connection from reuse.
+These fixed internal limits are not Python SDK limits or public options.
+Gun flow credits count messages, not bytes: a received chunk and in-flight data
+may exceed the remaining body budget. This does not bound total VM memory,
+pre-admission callers/drivers or SDK streaming buffers.
+Resource methods, streaming, HTTP/2, retries, redirect following and
 Content-Encoding decoding are not implemented. Public request examples will
 accompany resource APIs.
 
