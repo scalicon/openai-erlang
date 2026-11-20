@@ -31,7 +31,10 @@
 -type api_key() :: binary() | fun(() -> binary()).
 -type organization() :: binary() | null | omit.
 -type project() :: binary() | null | omit.
+%% Named HTTP regions: global, us, eu, ae, au, in, jp (UTF-8 binaries).
+-type data_residency() :: binary().
 -type options() :: #{
+    data_residency => data_residency() | null | undefined,
     organization => organization() | undefined,
     project => project() | undefined,
     api_key => api_key() | undefined,
@@ -42,6 +45,7 @@
     set_default_query => openai_request:query_defaults() | undefined
 }.
 -type normalized_options() :: #{
+    data_residency => data_residency() | null,
     organization => organization(),
     project => project(),
     api_key => api_key(),
@@ -964,6 +968,11 @@ fault_tag(Tag) ->
     end.
 
 -spec options(options()) -> {ok, normalized_options()} | failure().
+%% Presence matters: explicit base_url=null conflicts too; undefined is absent.
+options(#{data_residency := Region, base_url := Base}) when
+    Region =/= null, Region =/= undefined, Base =/= undefined
+->
+    failure(invalid_argument, <<"data_residency and base_url are mutually exclusive">>);
 options(Options) when is_map(Options) ->
     case maps:fold(fun option/3, {ok, #{}}, Options) of
         {ok, Normalized} ->
@@ -992,7 +1001,7 @@ options(Options) when is_map(Options) ->
                         <<"default_query and set_default_query are mutually exclusive">>
                     );
                 {false, false} ->
-                    {ok, Filtered}
+                    {ok, residency_options(Filtered)}
             end;
         Error ->
             Error
@@ -1005,6 +1014,7 @@ option(_, _, {error, _} = Error) ->
 option(Key, Value, {ok, Acc}) when
     Key =:= api_key;
     Key =:= base_url;
+    Key =:= data_residency;
     Key =:= organization;
     Key =:= project;
     Key =:= default_headers;
@@ -1028,6 +1038,10 @@ valid_option(api_key, Value) ->
         binary:match(Value, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch;
 valid_option(base_url, Value) ->
     utf8(Value) andalso valid_url(Value);
+valid_option(data_residency, null) ->
+    true;
+valid_option(data_residency, Value) ->
+    lists:member(Value, [<<"global">>, <<"us">>, <<"eu">>, <<"ae">>, <<"au">>, <<"in">>, <<"jp">>]);
 valid_option(Key, Value) when
     (Key =:= organization orelse Key =:= project) andalso (Value =:= null orelse Value =:= omit)
 ->
@@ -1060,6 +1074,16 @@ valid_url(Value) ->
             false
     catch
         error:_ -> false
+    end.
+
+%% Resolve only HTTP routing; no persistent region state or residency header.
+-spec residency_options(normalized_options()) -> normalized_options().
+residency_options(Options) ->
+    Clean = maps:remove(data_residency, Options),
+    case maps:get(data_residency, Options, null) of
+        null -> Clean;
+        <<"global">> -> Clean#{base_url => <<"https://api.openai.com/v1">>};
+        Region -> Clean#{base_url => <<"https://", Region/binary, ".api.openai.com/v1">>}
     end.
 
 -spec credentials(normalized_options()) -> {ok, config()} | failure().

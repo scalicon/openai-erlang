@@ -35,6 +35,8 @@
     validation/1,
     environment/1,
     base_url_environment/1,
+    data_residency/1,
+    data_residency_environment/1,
     private_diagnostics/1
 ]).
 
@@ -67,6 +69,8 @@ all() ->
         validation,
         environment,
         base_url_environment,
+        data_residency,
+        data_residency_environment,
         private_diagnostics
     ].
 
@@ -667,6 +671,128 @@ base_url_environment(_) ->
             Value -> true = os:putenv("OPENAI_BASE_URL", Value)
         end
     end.
+
+data_residency(_) ->
+    OriginalURL = <<"https://original.example/v1">>,
+    {Client, _} = new((options())#{base_url => OriginalURL}),
+    try
+        lists:foreach(
+            fun({Region, URL}) ->
+                check_base_url(#{data_residency => Region}, URL),
+                check_base_url(#{data_residency => Region, base_url => undefined}, URL),
+                {ok, Regional} = openai:with_options(Client, #{data_residency => Region}),
+                lists:foreach(
+                    fun(Overrides) ->
+                        {ok, Copy} = openai:with_options(Regional, Overrides),
+                        ?assertMatch({ok, #{base_url := URL}}, openai_client:config(Copy))
+                    end,
+                    [
+                        #{},
+                        #{data_residency => null},
+                        #{data_residency => undefined},
+                        #{base_url => undefined},
+                        #{data_residency => null, base_url => undefined}
+                    ]
+                ),
+                {ok, WithUndefined} = openai:with_options(
+                    Client,
+                    #{data_residency => Region, base_url => undefined}
+                ),
+                ?assertMatch({ok, #{base_url := URL}}, openai_client:config(WithUndefined)),
+                lists:foreach(
+                    fun({NextRegion, NextURL}) ->
+                        {ok, Next} = openai:with_options(Regional, #{data_residency => NextRegion}),
+                        ?assertMatch({ok, #{base_url := NextURL}}, openai_client:config(Next)),
+                        ?assertMatch({ok, #{base_url := URL}}, openai_client:config(Regional))
+                    end,
+                    residency_urls()
+                ),
+                {ok, Explicit} = openai:with_options(Regional, #{base_url => OriginalURL}),
+                ?assertMatch({ok, #{base_url := OriginalURL}}, openai_client:config(Explicit)),
+                lists:foreach(
+                    fun(Base) ->
+                        Conflict = #{data_residency => Region, base_url => Base},
+                        Expected =
+                            {error, #{
+                                kind => invalid_argument,
+                                message => <<"data_residency and base_url are mutually exclusive">>
+                            }},
+                        ?assertEqual(Expected, openai:new(maps:merge(options(), Conflict))),
+                        ?assertEqual(Expected, openai:with_options(Client, Conflict))
+                    end,
+                    [null, OriginalURL]
+                ),
+                ?assertMatch({ok, #{base_url := OriginalURL}}, openai_client:config(Client))
+            end,
+            residency_urls()
+        ),
+        lists:foreach(
+            fun(Invalid) ->
+                ?assertMatch(
+                    {error, #{kind := invalid_argument}},
+                    boundary_call(openai, new, [(options())#{data_residency => Invalid}])
+                ),
+                ?assertMatch(
+                    {error, #{kind := invalid_argument}},
+                    boundary_call(openai, with_options, [Client, #{data_residency => Invalid}])
+                )
+            end,
+            [<<>>, <<"EU">>, <<"unknown">>, eu, omit, 42, []]
+        ),
+        ?assertMatch(
+            {error, #{kind := invalid_argument}},
+            boundary_call(openai, with_options, [
+                Client, #{data_residency => null, base_url => null}
+            ])
+        )
+    after
+        ok = openai:close(Client)
+    end.
+
+data_residency_environment(_) ->
+    Saved = os:getenv("OPENAI_BASE_URL"),
+    try
+        EnvURL = <<"https://environment.example/v1">>,
+        true = os:putenv("OPENAI_BASE_URL", binary_to_list(EnvURL)),
+        lists:foreach(
+            fun(Absent) ->
+                check_base_url(Absent, EnvURL)
+            end,
+            [#{}, #{data_residency => null}, #{data_residency => undefined}]
+        ),
+        {Client, _} = new(options()),
+        try
+            true = os:putenv("OPENAI_BASE_URL", "invalid"),
+            lists:foreach(
+                fun({Region, URL}) ->
+                    check_base_url(#{data_residency => Region}, URL),
+                    {ok, Regional} = openai:with_options(Client, #{data_residency => Region}),
+                    ?assertMatch({ok, #{base_url := URL}}, openai_client:config(Regional))
+                end,
+                residency_urls()
+            ),
+            {ok, Inherited} = openai:with_options(Client, #{data_residency => null}),
+            ?assertMatch({ok, #{base_url := EnvURL}}, openai_client:config(Inherited))
+        after
+            ok = openai:close(Client)
+        end
+    after
+        case Saved of
+            false -> true = os:unsetenv("OPENAI_BASE_URL");
+            Value -> true = os:putenv("OPENAI_BASE_URL", Value)
+        end
+    end.
+
+residency_urls() ->
+    [
+        {<<"global">>, <<"https://api.openai.com/v1">>},
+        {<<"us">>, <<"https://us.api.openai.com/v1">>},
+        {<<"eu">>, <<"https://eu.api.openai.com/v1">>},
+        {<<"ae">>, <<"https://ae.api.openai.com/v1">>},
+        {<<"au">>, <<"https://au.api.openai.com/v1">>},
+        {<<"in">>, <<"https://in.api.openai.com/v1">>},
+        {<<"jp">>, <<"https://jp.api.openai.com/v1">>}
+    ].
 
 check_base_url(Overrides, URL) ->
     {Client, _} = new(maps:merge(options(), Overrides)),

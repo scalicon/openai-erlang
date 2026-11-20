@@ -30,8 +30,12 @@ run() ->
             default_headers => [{<<"X-Example">>, <<"derived">>}],
             default_query => #{<<"example">> => [<<"derived">>]}
         }),
-        {ok, Replaced} = openai:with_options(Derived, #{
-            set_default_headers => [], set_default_query => #{}
+        %% Named HTTP routing only; selecting an endpoint does not open a connection.
+        {ok, Regional} = openai:with_options(Derived, #{data_residency => <<"eu">>}),
+        {ok, Replaced} = openai:with_options(Regional, #{
+            base_url => <<"https://example.com/v1">>,
+            set_default_headers => [],
+            set_default_query => #{}
         }),
         ok = openai:close(Replaced),
         io:format("Derived Client closed the shared context; no network requests made.~n")

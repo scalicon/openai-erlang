@@ -23,6 +23,7 @@ are supported; binary keys and all unknown keys are rejected:
 |---|---|
 | `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or a zero-arity function returning such a binary. If unset/`undefined` at `new`, read `OPENAI_API_KEY` once; missing credentials fail. An invalid explicit value never falls back to environment. |
 | `base_url` | Absolute HTTPS URL with a nonempty host and a valid port. If unset/`undefined` at `new`, read `OPENAI_BASE_URL`, otherwise use `<<"https://api.openai.com/v1">>` when the variable is unset. Invalid explicit/environment values fail. Userinfo, query and fragment are rejected. |
+| `data_residency` | Seven named HTTP regions as binaries, or absent/`undefined`/`null` for no selection; details below. Explicit region conflicts with explicit `base_url`, including `null`. |
 | `organization` | UTF-8 binary without NUL/CR/LF (empty allowed), `null` or `omit`; absent/`undefined` means no argument. Construction and copy have distinct rules below. |
 | `project` | Same value types and construction/copy rules as organization, independently using `OPENAI_PROJECT_ID` and OpenAI-Project. |
 | `default_headers` | Ordered binary header pairs, including supported omission markers. Constructor defaults and immutable copy merge; environment behavior follows pinned Python. |
@@ -138,6 +139,55 @@ mutable client properties. NUL/CR/LF rejection is eager header-safety validation
 Provider/workload identity and WebSocket behavior are outside this HTTP subset.
 Local tests verify formation/precedence of both headers; live application of project
 or organization by OpenAI has not been verified.
+
+### HTTP data residency
+
+This option selects an HTTP destination; it does not assert geographic storage,
+processing location or compliance. Supported binary values map as follows:
+
+| Value | HTTP base URL |
+|---|---|
+| `<<"global">>` | `https://api.openai.com/v1` |
+| `<<"us">>` | `https://us.api.openai.com/v1` |
+| `<<"eu">>` | `https://eu.api.openai.com/v1` |
+| `<<"ae">>` | `https://ae.api.openai.com/v1` |
+| `<<"au">>` | `https://au.api.openai.com/v1` |
+| `<<"in">>` | `https://in.api.openai.com/v1` |
+| `<<"jp">>` | `https://jp.api.openai.com/v1` |
+
+A region replaces an inherited HTTP URL and takes precedence over OPENAI_BASE_URL,
+even if the environment value is invalid. It adds no residency header/query/body
+field and does not change credentials. Construction without a region uses normal
+base-URL fallback; copy without a region retains the effective URL without reading
+URL environment again. `null` data_residency means Python `None`: no new selection,
+not a reset to global. `undefined` means an absent argument. `omit`, unknown/case-
+mismatched region names and non-binary region values fail with `invalid_argument`.
+
+With a non-null region, base-URL presence is checked before options normalization:
+
+| `base_url` input at construction/copy | Result with a region |
+|---|---|
+| Absent | Select regional URL |
+| `undefined` | Select regional URL; Erlang adaptation of absent/Python NotGiven |
+| `null` | Conflict, as Python explicitly supplied None conflicts |
+| Explicit URL | Conflict, even if equal to the selected endpoint |
+
+Without a region, the current Erlang restriction rejecting `base_url => null`
+remains; Python permits None for normal fallback/inheritance. These cases must not
+be conflated with Erlang undefined. Errors never echo supplied option values.
+
+Chaining a different region replaces the URL again. A subsequent copy with only
+an explicit base_url replaces the selected endpoint; original/sibling handles stay
+unchanged. The current implementation resolves residency to effective HTTP URL,
+without retaining a separate region property/process. URL joining adds a missing
+slash as usual; it does not promise Python URL-object representation identity.
+There is no mutable setter or new environment variable for residency.
+
+Pinned Python also replaces inherited WebSocket routing and handles provider/
+X.509 mode transitions. These are future capability gates, not implemented by
+this HTTP-only option. Unsupported provider/workload/WS options remain rejected.
+Local mappings/build-request/CT checks do not constitute regional live evidence;
+no residency live smoke has run.
 
 ### Transport status
 

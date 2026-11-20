@@ -1,6 +1,7 @@
 # Public API reference
 
 - [Options](#options)
+- [OpenAI and AsyncOpenAI](#openai-and-asyncopenai)
 - [openai:new/1](#openainew1)
 - [openai:with_options/2](#openaiwith_options2)
 - [openai:close/1](#openaiclose1)
@@ -24,6 +25,7 @@ Options are maps with only the atom keys below. Unknown or binary keys return
 |---|---|---|---|
 | `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or `fun(() -> binary())` returning such a key | Read `OPENAI_API_KEY` once | Preserve the inherited key or callback |
 | `base_url` | Absolute HTTPS URL with nonempty host, valid port and no userinfo/query/fragment | Read `OPENAI_BASE_URL`, otherwise `<<"https://api.openai.com/v1">>` | Preserve the inherited URL |
+| `data_residency` | `<<"global">>`, `<<"us">>`, `<<"eu">>`, `<<"ae">>`, `<<"au">>`, `<<"in">>`, `<<"jp">>`, `null` or `undefined` | Absent/`null`/`undefined`: no region selection | Preserve URL when absent/`null`/`undefined`; a region replaces it |
 | `organization` | UTF-8 binary without NUL/CR/LF (including empty), `null` or `omit` | Read `OPENAI_ORG_ID` for absent/`undefined`/`null`; otherwise use the explicit value | Inherit; an inherited `null` reads environment again |
 | `project` | Same values as `organization` | Read `OPENAI_PROJECT_ID` for absent/`undefined`/`null`; otherwise use the explicit value | Inherit; an inherited `null` reads environment again |
 | `default_headers` | Ordered `{binary(), binary() \| omit \| undefined}` pairs | Merge `OPENAI_CUSTOM_HEADERS` with explicit pairs | Merge inherited pairs and re-read header environment |
@@ -36,7 +38,8 @@ valid binary or callback takes precedence; an invalid explicit value fails
 without fallback. Missing environment credentials return `missing_credentials`;
 an empty or invalid environment value returns `invalid_argument`.
 `with_options/2` never re-reads the API-key environment. `null` and `omit` are
-not supported whole-option values except for the organization/project rules below.
+not supported whole-option values except for the documented organization/project
+and data_residency rules below.
 The URL policy is a current implementation restriction.
 
 `organization` supplies the OpenAI-Organization header. Python counterpart:
@@ -70,6 +73,24 @@ reading environment again. Request paths add a missing trailing slash to the
 base path, preserving existing slashes and percent-encoded segments. Unlike
 Python's URL object and mutable setter, Erlang stores a binary and uses
 immutable overrides; the stored binary need not end in `/`.
+
+`data_residency` selects a named HTTP endpoint before environment fallback;
+it cannot be combined with explicit `base_url`, including `null`. `base_url =>
+undefined` means absent and does not conflict. A later `with_options` may replace
+the selected URL explicitly. Python counterpart:
+[`OpenAI(data_residency=...)` / `with_options(data_residency=...)`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_data_residency.py).
+See the [detailed HTTP residency contract](CONTRACTS.md#http-data-residency).
+Endpoint selection does not certify where data is processed or stored.
+
+```erlang
+{ok, Regional} = openai:new(#{api_key => <<"fake-key">>, data_residency => <<"eu">>}),
+try
+    {ok, Global} = openai:with_options(Regional, #{data_residency => <<"global">>}),
+    ok = openai:close(Global)
+after
+    ok = openai:close(Regional)
+end.
+```
 
 Header names and binary values are validated; invalid names, NUL/CR/LF in values
 and malformed pairs fail with `invalid_argument` without echoing their contents.
@@ -143,6 +164,15 @@ exception reason, stack or value. There is no public request method yet;
 the callback example therefore demonstrates creation only. Callback lifecycle
 and the difference from Python's mutable last-key property are described in
 [CONTRACTS](CONTRACTS.md#supported-client-lifecycle).
+
+## OpenAI and AsyncOpenAI
+
+Python `OpenAI` and `AsyncOpenAI` map to one Erlang Client; there is no separate
+AsyncClient. A synchronous call waits for its result in the calling process.
+Concurrent requests run in separate Erlang processes sharing a Client as allowed
+by its lifecycle contract. A sync/async mapping records matching verified behavior,
+not two separate implementations. A runnable example of concurrent public requests
+will accompany the first implemented public resource method.
 
 ## openai:new/1
 

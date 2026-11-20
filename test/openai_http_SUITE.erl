@@ -18,6 +18,7 @@
     client_headers/1,
     organization/1,
     project/1,
+    data_residency/1,
     client_headers_environment/1,
     client_headers_invalid/1,
     binary_credentials/1,
@@ -69,6 +70,7 @@ all() ->
         client_headers,
         organization,
         project,
+        data_residency,
         client_headers_environment,
         client_headers_invalid,
         binary_credentials,
@@ -432,6 +434,40 @@ client_headers_invalid(Config) ->
         })
     ),
     no_credential_request().
+
+data_residency(Config) ->
+    C = client(Config),
+    {ok, Regional} = openai:with_options(C, #{data_residency => <<"eu">>}),
+    ?assertMatch(
+        {ok, #{base_url := <<"https://eu.api.openai.com/v1">>}},
+        openai_client:config(Regional)
+    ),
+    {ok, #{base_url := OriginalURL}} = openai_client:config(C),
+    %% Use an explicit subsequent override for the real local outbound assertion.
+    %% This does not test DNS/TLS routing to a regional production endpoint.
+    {ok, Local} = openai:with_options(Regional, #{base_url => OriginalURL}),
+    Payload = #{<<"message">> => <<"hello">>},
+    {ok, _} = openai_http:request(
+        Local,
+        (request(post, <<"/echo">>))#{json => Payload},
+        options(Config)
+    ),
+    Observed = observed(),
+    ?assertEqual(<<"/v1/echo">>, maps:get(path, Observed)),
+    ?assertEqual(Payload, json:decode(maps:get(body, Observed))),
+    ?assertEqual(<<"Bearer fake-test-key">>, maps:get(authorization, Observed)),
+    ?assertNot(
+        lists:any(
+            fun(Name) ->
+                binary:match(Name, <<"residency">>) =/= nomatch
+            end,
+            maps:keys(maps:get(headers, Observed))
+        )
+    ),
+    ?assertMatch(
+        {ok, #{base_url := <<"https://eu.api.openai.com/v1">>}},
+        openai_client:config(Regional)
+    ).
 
 project(Config) ->
     Names = ["OPENAI_ORG_ID", "OPENAI_PROJECT_ID", "OPENAI_CUSTOM_HEADERS"],
