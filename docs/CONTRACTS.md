@@ -23,6 +23,7 @@ are supported; binary keys and all unknown keys are rejected:
 |---|---|
 | `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or a zero-arity function returning such a binary. If unset/`undefined` at `new`, read `OPENAI_API_KEY` once; missing credentials fail. An invalid explicit value never falls back to environment. |
 | `base_url` | Absolute HTTPS URL with a nonempty host and a valid port. If unset/`undefined` at `new`, read `OPENAI_BASE_URL`, otherwise use `<<"https://api.openai.com/v1">>` when the variable is unset. Invalid explicit/environment values fail. Userinfo, query and fragment are rejected. |
+| `organization` | UTF-8 binary without NUL/CR/LF (empty allowed), `null` or `omit`; absent/`undefined` means no argument. Construction and copy have distinct rules below. |
 | `default_headers` | Ordered binary header pairs, including supported omission markers. Constructor defaults and immutable copy merge; environment behavior follows pinned Python. |
 | `set_default_headers` | Replacement of custom defaults, only in `with_options`; mutually exclusive with `default_headers`. |
 | `default_query` | Binary-key map, shallow constructor/copy defaults. Logical request values override whole same-named defaults before HTTP encoding. |
@@ -31,7 +32,7 @@ are supported; binary keys and all unknown keys are rejected:
 The URL restrictions, particularly rejecting query strings, are limitations of
 this implementation, **not Python SDK behavior**. Values are configuration only;
 connection leases and buffered HTTP requests are internal transport facilities.
-Other options, `null` and `omit` at these positions are rejected explicitly.
+Other options and undocumented `null`/`omit` positions are rejected explicitly.
 `undefined` in supported overrides preserves the inherited value. Environment
 for API key/base URL is not re-read by `with_options`. `OPENAI_CUSTOM_HEADERS`
 is re-read at construction and copy, with inherited/explicit pairs overlaid
@@ -78,6 +79,34 @@ or cancellation. After acceptance, timeout reports
 of the caller, and new work is rejected. Failure during active close is normalized
 rather than treated as proof of cleanup. Application shutdown initiates cleanup;
 its return alone is not a per-resource cleanup acknowledgement.
+
+### Organization
+
+`null` represents Python `None`; `undefined` represents an absent argument.
+At construction, absent/`undefined`/`null` reads `OPENAI_ORG_ID`; an unset variable
+means no organization header. An explicit binary wins without reading environment,
+including `<<>>`, which sends an empty header. Constructor `omit` suppresses the
+generated header without environment fallback. Invalid explicit or environment
+values fail with `invalid_argument` without revealing their contents.
+
+Copy follows the pinned Python `organization or inherited_organization`, then
+constructor fallback: absent/`undefined`/`null`/`omit`/`<<>>` inherits the effective
+organization. A nonempty binary replaces it. Inherited `null` (including absence)
+reads the current environment again; inherited empty binary or `omit` stays as is.
+Thus `omit` is not a general organization-clearing operation. Derived handles are
+immutable and do not change the original or siblings. Python's mutable property
+is not exposed.
+
+Header assembly preserves Python's exact-case dictionary positions: custom
+headers, generated `OpenAI-Organization`, then custom headers again. Updating an
+exact name preserves its position. Consequently canonical `OpenAI-Organization`
+custom headers override the generated value, whereas a differently cased custom
+name can be overridden (or removed) by the later canonical generated entry.
+This also applies to custom headers originating in `OPENAI_CUSTOM_HEADERS`.
+Only the final wire merge is case-insensitive. Request headers override that
+result regardless of casing, and request `omit` removes it. A canonical custom
+`omit` likewise removes it. Provider/workload identity and WebSocket organization
+behavior are outside this contract's implemented HTTP subset.
 
 ### Transport status
 

@@ -29,7 +29,9 @@
 -define(MAX_LEASES, 8).
 
 -type api_key() :: binary() | fun(() -> binary()).
+-type organization() :: binary() | null | omit.
 -type options() :: #{
+    organization => organization() | undefined,
     api_key => api_key() | undefined,
     base_url => binary() | undefined,
     default_headers => openai_request:headers() | undefined,
@@ -38,6 +40,7 @@
     set_default_query => openai_request:query_defaults() | undefined
 }.
 -type normalized_options() :: #{
+    organization => organization(),
     api_key => api_key(),
     base_url => binary(),
     default_headers => openai_request:headers(),
@@ -46,12 +49,14 @@
     set_default_query => openai_request:query_defaults()
 }.
 -type config() :: #{
+    organization => organization(),
     api_key := api_key(),
     base_url := binary(),
     default_headers => openai_request:headers(),
     default_query => openai_request:query_defaults()
 }.
 -type overrides() :: #{
+    organization => organization(),
     api_key => api_key(),
     base_url => binary(),
     default_headers => openai_request:headers(),
@@ -800,7 +805,7 @@ start_context(Supervisor, Config) ->
 derive(#{context := Context, overrides := Parent} = Client, Options) when is_map(Parent) ->
     case call(Client, {config, Context, Parent}, with_options) of
         #{api_key := _} = Config ->
-            case client_headers(Config, Options) of
+            case organization(Config, Options) of
                 {ok, Overrides} -> {ok, Client#{overrides := maps:merge(Parent, Overrides)}};
                 Error -> Error
             end;
@@ -995,6 +1000,7 @@ option(_, _, {error, _} = Error) ->
 option(Key, Value, {ok, Acc}) when
     Key =:= api_key;
     Key =:= base_url;
+    Key =:= organization;
     Key =:= default_headers;
     Key =:= set_default_headers;
     Key =:= default_query;
@@ -1016,6 +1022,10 @@ valid_option(api_key, Value) ->
         binary:match(Value, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch;
 valid_option(base_url, Value) ->
     utf8(Value) andalso valid_url(Value);
+valid_option(organization, Value) when Value =:= null; Value =:= omit ->
+    true;
+valid_option(organization, Value) ->
+    utf8(Value) andalso binary:match(Value, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch;
 valid_option(Key, Value) when Key =:= default_headers; Key =:= set_default_headers ->
     openai_request:validate_headers(Value) =:= ok;
 valid_option(Key, Value) when Key =:= default_query; Key =:= set_default_query ->
@@ -1047,7 +1057,7 @@ valid_url(Value) ->
 -spec credentials(normalized_options()) -> {ok, config()} | failure().
 credentials(#{api_key := _} = Options) ->
     case base_url(Options) of
-        {ok, Config} -> client_headers(#{}, Config);
+        {ok, Config} -> organization(#{}, Config);
         Error -> Error
     end;
 credentials(Options) ->
@@ -1066,6 +1076,37 @@ base_url(Options) ->
                 false -> failure(invalid_argument, <<"Invalid OPENAI_BASE_URL value">>)
             end
     end.
+
+%% Python copy uses `organization or inherited`, then constructor None fallback.
+-spec organization(normalized_options(), normalized_options()) ->
+    {ok, normalized_options()} | failure().
+organization(Existing, Options) ->
+    Given = maps:get(organization, Options, null),
+    Value =
+        case
+            map_size(Existing) > 0 andalso
+                (Given =:= null orelse Given =:= omit orelse Given =:= <<>>)
+        of
+            true -> maps:get(organization, Existing, null);
+            false -> Given
+        end,
+    case {Value, os_organization(Value)} of
+        {null, false} ->
+            client_headers(Existing, maps:remove(organization, Options));
+        {_, Resolved} ->
+            case valid_option(organization, Resolved) of
+                true -> client_headers(Existing, Options#{organization => Resolved});
+                false -> failure(invalid_argument, <<"Invalid organization value">>)
+            end
+    end.
+
+os_organization(null) ->
+    case os:getenv("OPENAI_ORG_ID") of
+        false -> false;
+        Value -> unicode:characters_to_binary(Value)
+    end;
+os_organization(Value) ->
+    Value.
 
 %% Python copy merges case-sensitive dictionaries before the final wire merge.
 -spec client_headers(normalized_options(), normalized_options()) ->

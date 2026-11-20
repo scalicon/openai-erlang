@@ -12,9 +12,10 @@ Public entry point for the unofficial OpenAI SDK for Erlang/OTP.
 Creates independent client contexts, derives immutable option overrides and
 explicitly closes shared contexts. The openai application must be started first.
 Client creation and application startup do not open network connections.
-Client options include api_key, base_url, default_headers and default_query;
-with_options also accepts set_default_headers and set_default_query. Resource APIs
-and network requests are not implemented yet. See docs/CONTRACTS.md.
+Client options include api_key, base_url, organization, default_headers and default_query;
+with_options also accepts set_default_headers and set_default_query. Internal HTTPS
+transport is implemented; public resource methods are not available yet.
+See docs/CONTRACTS.md.
 """.
 
 -export([new/1, with_options/2, close/1]).

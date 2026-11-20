@@ -16,6 +16,7 @@
     client_query_presence/1,
     client_query_invalid/1,
     client_headers/1,
+    organization/1,
     client_headers_environment/1,
     client_headers_invalid/1,
     binary_credentials/1,
@@ -65,6 +66,7 @@ all() ->
         client_query_presence,
         client_query_invalid,
         client_headers,
+        organization,
         client_headers_environment,
         client_headers_invalid,
         binary_credentials,
@@ -428,6 +430,164 @@ client_headers_invalid(Config) ->
         })
     ),
     no_credential_request().
+
+organization(Config) ->
+    Saved = os:getenv("OPENAI_ORG_ID"),
+    SavedHeaders = os:getenv("OPENAI_CUSTOM_HEADERS"),
+    try
+        true = os:unsetenv("OPENAI_ORG_ID"),
+        true = os:unsetenv("OPENAI_CUSTOM_HEADERS"),
+        organization_cases(Config)
+    after
+        restore_environment("OPENAI_ORG_ID", Saved),
+        restore_environment("OPENAI_CUSTOM_HEADERS", SavedHeaders)
+    end.
+
+organization_cases(Config) ->
+    {ok, Empty} = organization_client(#{}, Config),
+    try
+        ?assertEqual(undefined, organization_header(Empty, [], Config)),
+        ?assertEqual(
+            <<"request">>,
+            organization_header(
+                Empty,
+                [{<<"OpenAI-Organization">>, <<"request">>}],
+                Config
+            )
+        ),
+        lists:foreach(
+            fun(Value) ->
+                {ok, Inherited} = openai:with_options(Empty, #{organization => Value}),
+                ?assertEqual(undefined, organization_header(Inherited, [], Config))
+            end,
+            [null, undefined, omit, <<>>]
+        ),
+        true = os:putenv("OPENAI_ORG_ID", "org-env"),
+        {ok, Copy} = openai:with_options(Empty, #{}),
+        ?assertEqual(<<"org-env">>, organization_header(Copy, [], Config)),
+        ?assertEqual(undefined, organization_header(Empty, [], Config)),
+        lists:foreach(
+            fun(Value) ->
+                {ok, C} = organization_client(#{organization => Value}, Config),
+                try
+                    ?assertEqual(<<"org-env">>, organization_header(C, [], Config))
+                after
+                    ok = openai:close(C)
+                end
+            end,
+            [null, undefined]
+        ),
+        organization_values(Config),
+        true = os:putenv("OPENAI_ORG_ID", "org-env"),
+        true = os:putenv("OPENAI_CUSTOM_HEADERS", "OpenAI-Organization: env-custom"),
+        {ok, Canonical} = openai:with_options(Copy, #{}),
+        ?assertEqual(<<"env-custom">>, organization_header(Canonical, [], Config)),
+        true = os:putenv("OPENAI_CUSTOM_HEADERS", "openai-organization: env-custom"),
+        {ok, Lower} = openai:with_options(Copy, #{}),
+        ?assertEqual(<<"org-env">>, organization_header(Lower, [], Config))
+    after
+        ok = openai:close(Empty)
+    end.
+
+organization_values(Config) ->
+    lists:foreach(
+        fun({Value, Expected}) ->
+            {ok, C} = organization_client(#{organization => Value}, Config),
+            try
+                ?assertEqual(Expected, organization_header(C, [], Config)),
+                lists:foreach(
+                    fun(Inherit) ->
+                        {ok, Copy} = openai:with_options(C, #{organization => Inherit}),
+                        ?assertEqual(Expected, organization_header(Copy, [], Config))
+                    end,
+                    [null, undefined, omit, <<>>]
+                ),
+                {ok, Replaced} = openai:with_options(C, #{organization => <<"org-new">>}),
+                ?assertEqual(<<"org-new">>, organization_header(Replaced, [], Config)),
+                ?assertEqual(Expected, organization_header(C, [], Config)),
+                ?assertEqual(
+                    <<"request">>,
+                    organization_header(
+                        C,
+                        [{<<"OPENAI-ORGANIZATION">>, <<"request">>}],
+                        Config
+                    )
+                ),
+                ?assertEqual(
+                    undefined,
+                    organization_header(
+                        C,
+                        [{<<"openai-organization">>, omit}],
+                        Config
+                    )
+                ),
+                organization_casing(C, Expected, Config)
+            after
+                ok = openai:close(C)
+            end
+        end,
+        [{<<"org-explicit">>, <<"org-explicit">>}, {<<>>, <<>>}, {omit, undefined}]
+    ),
+    lists:foreach(
+        fun(Value) ->
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                organization_client(#{organization => Value}, Config)
+            ),
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai:with_options(client(Config), #{organization => Value})
+            )
+        end,
+        [42, false, [], #{}, <<"private\r\nvalue">>, <<255>>]
+    ),
+    true = os:putenv("OPENAI_ORG_ID", "invalid\norganization"),
+    ?assertMatch({error, #{kind := invalid_argument}}, organization_client(#{}, Config)).
+
+organization_casing(C, Expected, Config) ->
+    {ok, Canonical} = openai:with_options(C, #{
+        default_headers => [{<<"OpenAI-Organization">>, <<"custom">>}]
+    }),
+    ?assertEqual(<<"custom">>, organization_header(Canonical, [], Config)),
+    {ok, Lower} = openai:with_options(C, #{
+        default_headers => [{<<"openai-organization">>, <<"custom">>}]
+    }),
+    ?assertEqual(Expected, organization_header(Lower, [], Config)),
+    {ok, Both} = openai:with_options(Canonical, #{
+        default_headers => [{<<"openai-organization">>, <<"later">>}]
+    }),
+    ?assertEqual(<<"later">>, organization_header(Both, [], Config)),
+    {ok, Reversed} = openai:with_options(Lower, #{
+        default_headers => [{<<"OpenAI-Organization">>, <<"later">>}]
+    }),
+    ?assertEqual(<<"later">>, organization_header(Reversed, [], Config)),
+    ?assertEqual(
+        Expected,
+        organization_header(
+            C,
+            [{<<"OPENAI-ORGANIZATION">>, undefined}],
+            Config
+        )
+    ),
+    {ok, Removed} = openai:with_options(C, #{
+        default_headers => [{<<"OpenAI-Organization">>, omit}]
+    }),
+    ?assertEqual(undefined, organization_header(Removed, [], Config)).
+
+organization_client(Options, Config) ->
+    F = proplists:get_value(fixture, Config),
+    openai:new(Options#{
+        api_key => <<"fake-test-key">>,
+        base_url => <<(maps:get(url, F))/binary, "v1">>
+    }).
+
+organization_header(C, Headers, Config) ->
+    maps:get(<<"openai-organization">>, header_request(C, Headers, Config), undefined).
+
+restore_environment(Name, false) ->
+    true = os:unsetenv(Name);
+restore_environment(Name, Value) ->
+    true = os:putenv(Name, Value).
 
 headers_client(Headers, Config) ->
     F = proplists:get_value(fixture, Config),

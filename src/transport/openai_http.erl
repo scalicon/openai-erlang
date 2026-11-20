@@ -370,6 +370,22 @@ acquire(
     ),
     State#{config => Config, pending := Pending, stage := acquiring}.
 
+%% Preserve Python dictionary positions: custom, generated organization, custom.
+-spec client_headers(openai_client:config()) -> openai_request:headers().
+client_headers(Config) ->
+    Custom = maps:get(default_headers, Config, []),
+    Name = <<"OpenAI-Organization">>,
+    Value =
+        case maps:get(organization, Config, null) of
+            null -> omit;
+            Organization -> Organization
+        end,
+    case lists:keymember(Name, 1, Custom) of
+        %% The final custom update restores this exact key at its original position.
+        true -> Custom;
+        false -> Custom ++ [{Name, Value}]
+    end.
+
 send_request(Lease, #{config := Config, request := Request, deadline := Deadline} = State) ->
     Gun = maps:get(connection, Lease),
     New = State#{lease => Lease, gun_monitor => monitor(process, Gun)},
@@ -381,7 +397,7 @@ send_request(Lease, #{config := Config, request := Request, deadline := Deadline
                 openai_request:build(
                     maps:get(base_url, Config),
                     maps:get(api_key, Config),
-                    maps:get(default_headers, Config, []),
+                    client_headers(Config),
                     maps:get(default_query, Config, #{}),
                     Request
                 ),
