@@ -12,6 +12,14 @@
 
 -export([all/0, suite/0, init_per_testcase/2, end_per_testcase/2]).
 -export([
+    binary_credentials/1,
+    credential_provider/1,
+    credential_failures/1,
+    credential_timeout/1,
+    credential_cancel/1,
+    credential_close/1,
+    credential_driver_crash/1,
+    credential_owner_death/1,
     captures_and_credentials/1,
     target_and_body/1,
     serialization_wire/1,
@@ -46,6 +54,14 @@ suite() ->
 
 all() ->
     [
+        binary_credentials,
+        credential_provider,
+        credential_failures,
+        credential_timeout,
+        credential_cancel,
+        credential_close,
+        credential_driver_crash,
+        credential_owner_death,
         captures_and_credentials,
         target_and_body,
         serialization_wire,
@@ -95,6 +111,187 @@ end_per_testcase(_, Config) ->
     ok = openai_https_fixture:stop(proplists:get_value(fixture, Config)),
     _ = application:stop(openai),
     ok.
+
+binary_credentials(Config) ->
+    R = request(get, <<"/hold">>),
+    H = asynchronous(client(Config), R, options(Config)),
+    _ = observed(),
+    C = coordinator(Config),
+    #{pid := Driver} = maps:get(maps:get(ref, R), maps:get(requests, state(C))),
+    %% Credential workers are linked to their driver; binary keys need none.
+    ?assertEqual({links, [C]}, process_info(Driver, links)),
+    ?assertEqual(ok, openai_http:cancel(client(Config), maps:get(ref, R))),
+    ?assertMatch({error, #{kind := cancelled}}, result(H)),
+    ?assertEqual([], mailbox(H)),
+    finish(H).
+
+credential_provider(Config) ->
+    Parent = self(),
+    Provider = fun() ->
+        Parent ! {credential_started, self()},
+        receive
+            {key, Key} -> Key
+        end
+    end,
+    {ok, Base} = openai:new(#{api_key => Provider}),
+    ok = openai:close(Base),
+    {ok, Initial} = openai:with_options(client(Config), #{api_key => Provider}),
+    {ok, Derived} = openai:with_options(Initial, #{api_key => undefined}),
+    receive
+        {credential_started, _} -> error(eager_provider)
+    after 0 -> ok
+    end,
+    lists:foreach(
+        fun(Key) ->
+            H = asynchronous(Derived, request(get, <<"/echo">>), options(Config)),
+            Worker = credential_started(),
+            M = monitor(process, Worker),
+            Worker ! {key, Key},
+            ?assertMatch({ok, #{status := 200}}, result(H)),
+            down(M, Worker),
+            Info = observed(),
+            %% Compare without including credential values in assertion diagnostics.
+            ?assert(maps:get(authorization, Info) =:= <<"Bearer ", Key/binary>>),
+            ?assertEqual([], mailbox(H)),
+            finish(H)
+        end,
+        [<<"first-fake-key">>, <<"second-fake-key">>]
+    ).
+
+credential_failures(Config) ->
+    Parent = self(),
+    lists:foreach(
+        fun(Failure) ->
+            Provider = fun() ->
+                Parent ! {credential_started, self()},
+                receive
+                    {fail, error} -> error(<<"secret-exception">>);
+                    {fail, exit} -> exit(<<"secret-exit">>);
+                    {fail, kill} -> exit(self(), kill);
+                    {value, Value} -> Value
+                end
+            end,
+            {ok, C} = openai:with_options(client(Config), #{api_key => Provider}),
+            H = asynchronous(C, request(get, <<"/echo">>), options(Config)),
+            Worker = credential_started(),
+            WorkerM = monitor(process, Worker),
+            Worker ! Failure,
+            ?assertEqual(
+                {error, #{
+                    kind => credential_provider_failed, message => <<"Credential provider failed">>
+                }},
+                result(H)
+            ),
+            down(WorkerM, Worker),
+            ?assertEqual([], mailbox(H)),
+            finish(H),
+            ?assertEqual(#{}, maps:get(connections, state(coordinator(Config)))),
+            no_credential_request()
+        end,
+        [
+            {fail, error},
+            {fail, exit},
+            {fail, kill},
+            {value, <<"invalid\nsecret">>},
+            {value, undefined}
+        ]
+    ),
+    ?assertMatch({ok, _}, call(client(Config), get, <<"/echo">>, Config)),
+    _ = observed().
+
+credential_timeout(Config) ->
+    credential_interruption(timeout, Config).
+
+credential_cancel(Config) ->
+    credential_interruption(cancel, Config).
+
+credential_close(Config) ->
+    credential_interruption(close, Config).
+
+credential_driver_crash(Config) ->
+    credential_interruption(driver_crash, Config).
+
+credential_owner_death(Config) ->
+    credential_interruption(owner_death, Config).
+
+credential_interruption(Mode, Config) ->
+    Parent = self(),
+    {ok, C} = openai:with_options(client(Config), #{
+        api_key => fun() ->
+            Parent ! {credential_started, self()},
+            receive
+                never -> <<"unused-fake-key">>
+            end
+        end
+    }),
+    R = request(get, <<"/echo">>),
+    Timeout =
+        case Mode of
+            timeout -> 300;
+            _ -> 3000
+        end,
+    H = {Owner, OwnerM, _} = asynchronous(C, R, (options(Config))#{timeout_ms := Timeout}),
+    Worker = credential_started(),
+    WorkerM = monitor(process, Worker),
+    S = state(coordinator(Config)),
+    ?assertEqual(#{}, maps:get(connections, S)),
+    #{pid := Driver} = maps:get(maps:get(ref, R), maps:get(requests, S)),
+    DriverM = monitor(process, Driver),
+    case Mode of
+        cancel ->
+            Driver ! {credential_result, Worker, make_ref(), <<"stale-fake-key">>},
+            Driver ! {'DOWN', make_ref(), process, Worker, normal},
+            Driver ! {'EXIT', Worker, normal},
+            ?assertMatch({ok, _}, call(client(Config), get, <<"/echo">>, Config)),
+            _ = observed();
+        _ ->
+            ok
+    end,
+    case Mode of
+        timeout -> ok;
+        cancel -> ?assertEqual(ok, openai_http:cancel(C, maps:get(ref, R)));
+        close -> ?assertEqual(ok, openai:close(C));
+        driver_crash -> exit(Driver, kill);
+        owner_death -> exit(Owner, kill)
+    end,
+    down(WorkerM, Worker),
+    down(DriverM, Driver),
+    case Mode of
+        owner_death ->
+            down(OwnerM, Owner);
+        _ ->
+            Kind =
+                case Mode of
+                    timeout -> timeout;
+                    cancel -> cancelled;
+                    close -> closed;
+                    driver_crash -> connection_error
+                end,
+            ?assertMatch({error, #{kind := Kind}}, result(H)),
+            ?assertEqual([], mailbox(H)),
+            finish(H)
+    end,
+    no_credential_request(),
+    case Mode of
+        close ->
+            ok;
+        _ ->
+            settled(coordinator(Config)),
+            ?assertMatch({ok, _}, call(client(Config), get, <<"/echo">>, Config)),
+            _ = observed()
+    end.
+
+credential_started() ->
+    receive
+        {credential_started, Pid} -> Pid
+    after 5000 -> error(no_credential_worker)
+    end.
+
+no_credential_request() ->
+    receive
+        {fixture_request, _, _} -> error(credential_request_sent)
+    after 0 -> ok
+    end.
 
 captures_and_credentials(Config) ->
     C = client(Config),

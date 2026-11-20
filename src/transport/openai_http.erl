@@ -45,7 +45,10 @@ One driver owns one operation while a connection worker remains the Gun owner.
     attempt := reference(),
     pending => gen_server:request_id(),
     options := options(),
-    stage := waiting | registering | acquiring | reading | finishing,
+    stage :=
+        waiting | registering | credentials | credential_cleanup | acquiring | reading | finishing,
+    credential_worker => {pid(), reference(), reference()},
+    credential_result => binary() | failed,
     lease => openai_client:lease(),
     gun_monitor => reference(),
     stream => gun:stream_ref(),
@@ -188,11 +191,13 @@ loop(#{stage := Stage, deadline := Deadline} = State) ->
     Limit =
         case Stage of
             finishing -> maps:get(cleanup_deadline, State);
+            credential_cleanup -> maps:get(cleanup_deadline, State);
             _ -> Deadline
         end,
     Remaining = Limit - now_ms(),
     case Remaining =< 0 of
         true when Stage =:= finishing -> report(State, error_result(cleanup_timeout));
+        true when Stage =:= credential_cleanup -> report(State, error_result(cleanup_timeout));
         true when Stage =:= waiting -> exit(normal);
         true ->
             loop(interrupt(timeout, State));
@@ -204,6 +209,10 @@ loop(#{stage := Stage, deadline := Deadline} = State) ->
     end.
 
 consume(Message, #{stage := finishing} = State) ->
+    dispatch(Message, State);
+consume(Message, #{stage := credential_cleanup} = State) ->
+    dispatch(Message, State);
+consume({'DOWN', M, process, Pid, _} = Message, #{credential_worker := {Pid, M, _}} = State) ->
     dispatch(Message, State);
 consume(Message, #{deadline := Deadline} = State) ->
     case Deadline > now_ms() of
@@ -238,9 +247,35 @@ dispatch({'EXIT', Pid, _}, #{coordinator := Pid} = State) ->
     interrupt(closed, State);
 dispatch({'DOWN', M, process, _, Reason}, #{gun_monitor := M, stage := reading} = State) ->
     interrupt_result(connection_error(Reason), State);
+dispatch(
+    {credential_result, Pid, Ref, Result},
+    #{stage := credentials, credential_worker := {Pid, _, Ref}} = State
+) ->
+    State#{credential_result => Result};
+dispatch(
+    {'DOWN', M, process, Pid, _},
+    #{credential_worker := {Pid, M, _}, stage := Stage} = State
+) ->
+    New = maps:remove(credential_worker, State),
+    case Stage of
+        credential_cleanup ->
+            release_request(New#{stage := finishing});
+        credentials ->
+            case
+                {maps:get(deadline, State) > now_ms(), maps:get(credential_result, State, failed)}
+            of
+                {false, _} ->
+                    interrupt(timeout, New);
+                {true, Key} when is_binary(Key) ->
+                    Config = maps:get(config, State),
+                    before_acquire(Config#{api_key := Key}, New);
+                {true, failed} ->
+                    finish(error_result(credential_provider_failed), false, New)
+            end
+    end;
 dispatch(Message, #{stage := registering, pending := Pending} = State) ->
     case gen_server:check_response(Message, Pending) of
-        {reply, {ok, Config}} -> acquire(Config, State);
+        {reply, {ok, Config}} -> credentials(Config, State);
         {reply, {error, _} = Error} -> finish(Error, false, State);
         {error, _} -> finish(error_result(closed), false, State);
         no_reply -> State
@@ -265,6 +300,57 @@ dispatch(Message, #{stage := finishing, pending := Pending, mode := Mode} = Stat
     end;
 dispatch(_, State) ->
     State.
+
+%% User code runs outside the driver loop, before any connection checkout.
+%% Every request in the current internal subset uses Bearer authentication.
+credentials(#{api_key := Provider} = Config, State) when is_function(Provider, 0) ->
+    Driver = self(),
+    Ref = make_ref(),
+    {Pid, M} = spawn_opt(
+        fun() ->
+            Result =
+                try Provider() of
+                    Key when is_binary(Key), byte_size(Key) > 0 ->
+                        case
+                            unicode:characters_to_binary(Key, utf8, utf8) =:= Key andalso
+                                binary:match(Key, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch
+                        of
+                            true -> Key;
+                            false -> failed
+                        end;
+                    _ ->
+                        failed
+                catch
+                    _:_ -> failed
+                end,
+            Driver ! {credential_result, self(), Ref, Result}
+        end,
+        [link, monitor]
+    ),
+    State#{config => Config, stage := credentials, credential_worker => {Pid, M, Ref}};
+credentials(Config, State) ->
+    before_acquire(Config, State).
+
+before_acquire(Config, State) ->
+    case lifecycle_message(State) of
+        continue ->
+            case maps:get(deadline, State) > now_ms() of
+                true -> acquire(Config, State);
+                false -> interrupt(timeout, State)
+            end;
+        {stop, Kind} ->
+            interrupt(Kind, State)
+    end.
+
+%% Observe queued cancellation/death before starting network work or sending bytes.
+lifecycle_message(#{owner_monitor := OwnerM, coordinator_monitor := CoordinatorM, coordinator := C}) ->
+    receive
+        {http_stop, Kind} -> {stop, Kind};
+        {'DOWN', OwnerM, process, _, _} -> {stop, cancelled};
+        {'DOWN', CoordinatorM, process, _, _} -> {stop, closed};
+        {'EXIT', C, _} -> {stop, closed}
+    after 0 -> continue
+    end.
 
 acquire(
     Config,
@@ -295,10 +381,12 @@ send_request(Lease, #{config := Config, request := Request, deadline := Deadline
                 openai_request:build(
                     maps:get(base_url, Config), maps:get(api_key, Config), Request
                 ),
-            case Deadline > now_ms() of
-                false ->
+            case {Deadline > now_ms(), lifecycle_message(New)} of
+                {false, _} ->
                     interrupt(timeout, New);
-                true ->
+                {_, {stop, Kind}} ->
+                    interrupt(Kind, New);
+                {true, continue} ->
                     Stream = gun:request(
                         Gun,
                         Method,
@@ -400,11 +488,18 @@ interrupt_result(_Error, #{stage := finishing, final := {error, _}} = State) ->
         checkin -> release_request(State);
         release -> State
     end;
+interrupt_result(_, #{stage := credential_cleanup} = State) ->
+    State;
 interrupt_result(Error, #{stage := finishing} = State) ->
     release_request(State#{final := Error});
 interrupt_result(Error, State) ->
     finish(Error, false, State).
 
+finish(Result, false, #{credential_worker := {Pid, _, _}} = State) ->
+    exit(Pid, kill),
+    State#{
+        stage := credential_cleanup, final => Result, cleanup_deadline => now_ms() + ?CLEANUP_MS
+    };
 finish(Result, Reusable, State) ->
     New = State#{stage := finishing, final => Result, cleanup_deadline => now_ms() + ?CLEANUP_MS},
     case Reusable of
@@ -473,6 +568,7 @@ error_result(Kind) ->
     Message =
         case Kind of
             invalid_argument -> <<"Invalid buffered HTTP request or options">>;
+            credential_provider_failed -> <<"Credential provider failed">>;
             timeout -> <<"HTTP operation deadline expired">>;
             cancelled -> <<"HTTP request cancelled">>;
             closed -> <<"Client context closed">>;

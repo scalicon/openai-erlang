@@ -1,0 +1,23 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+%%
+%% Licensed under the Apache License, Version 2.0.
+%% See LICENSE.md in the project root for the full license text.
+
+-module(api_key).
+
+-moduledoc "Local Client lifecycle using only the public API and a fake key.".
+
+-export([run/0]).
+
+-spec run() -> ok.
+run() ->
+    {ok, _} = application:ensure_all_started(openai),
+    {ok, Client} = openai:new(#{api_key => <<"fake-example-key">>}),
+    try
+        {ok, Derived} = openai:with_options(Client, #{base_url => <<"https://example.com/v1">>}),
+        ok = openai:close(Derived),
+        io:format("Derived Client closed the shared context; no network requests made.~n")
+    after
+        ok = openai:close(Client)
+    end.

@@ -28,10 +28,11 @@
 %% Temporary implementation limit, not a Python SDK default or public option.
 -define(MAX_LEASES, 8).
 
--type options() :: #{api_key => binary() | undefined, base_url => binary() | undefined}.
--type normalized_options() :: #{api_key => binary(), base_url => binary()}.
--type config() :: #{api_key := binary(), base_url := binary()}.
--type overrides() :: #{api_key => binary(), base_url => binary()}.
+-type api_key() :: binary() | fun(() -> binary()).
+-type options() :: #{api_key => api_key() | undefined, base_url => binary() | undefined}.
+-type normalized_options() :: #{api_key => api_key(), base_url => binary()}.
+-type config() :: #{api_key := api_key(), base_url := binary()}.
+-type overrides() :: #{api_key => api_key(), base_url => binary()}.
 -opaque client() :: #{coordinator := pid(), context := reference(), overrides := overrides()}.
 -type lease() :: #{
     coordinator := pid(),
@@ -77,6 +78,7 @@
     invalid_argument
     | unsupported_option
     | missing_credentials
+    | credential_provider_failed
     | application_not_started
     | client_start_failed
     | closed
@@ -944,6 +946,8 @@ option(_, _, _) ->
     failure(unsupported_option, <<"Only api_key and base_url atom keys are supported">>).
 
 valid_option(_, undefined) ->
+    true;
+valid_option(api_key, Value) when is_function(Value, 0) ->
     true;
 valid_option(api_key, Value) ->
     utf8(Value) andalso byte_size(Value) > 0 andalso

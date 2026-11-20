@@ -45,6 +45,8 @@ is imposed.
 
 ## Start
 
+See the [public API reference](docs/API.md) and [runnable examples](examples/README.md).
+
 ```sh
 rebar3 shell
 ```
@@ -69,8 +71,9 @@ end.
 ```
 
 Only the atom keys `api_key` and `base_url` are supported; other keys return an
-error. API keys are ordinary binaries; avoid logging full handles/configuration.
-See the contract for environment fallback and HTTPS URL restrictions.
+error. API keys may be ordinary binaries or zero-arity callbacks returning binaries;
+avoid logging full handles/configuration. See [contracts](docs/CONTRACTS.md) for
+callback lifecycle, environment fallback and HTTPS URL restrictions.
 
 ## Development
 

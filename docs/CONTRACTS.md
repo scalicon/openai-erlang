@@ -21,19 +21,34 @@ are supported; binary keys and all unknown keys are rejected:
 
 | Option | Current validation/default |
 |---|---|
-| `api_key` | Nonempty UTF-8 binary, without NUL/CR/LF. If unset/`undefined` at `new`, read `OPENAI_API_KEY` once; missing credentials fail. An invalid explicit value never falls back to environment. |
+| `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or a zero-arity function returning such a binary. If unset/`undefined` at `new`, read `OPENAI_API_KEY` once; missing credentials fail. An invalid explicit value never falls back to environment. |
 | `base_url` | Absolute HTTPS URL with a nonempty host and a valid port; default `<<"https://api.openai.com/v1">>`. Userinfo, query and fragment are rejected. |
 
 The URL restrictions, particularly rejecting query strings, are limitations of
 this implementation, **not Python SDK behavior**. Values are configuration only;
 connection leases and buffered HTTP requests are internal transport facilities.
-Other options, callable credentials, `null` and `omit` at these positions are rejected explicitly.
+Other options, `null` and `omit` at these positions are rejected explicitly.
 `undefined` in supported overrides preserves the inherited value. Environment
 is not re-read by `with_options`.
 
+A credential callback is evaluated only for a Bearer-authenticated request,
+before opening a connection, never during `new` or `with_options`. It runs in
+a temporary linked, monitored worker so the driver can enforce the operation
+deadline and handle cancellation. Cleanup waits for worker `DOWN`; callback
+failure returns `credential_provider_failed` without sending the request or
+falling back to environment. Errors expose no callback reason, stack or value.
+Binary keys do not create a credential worker. User-created processes inside
+callbacks are outside this cleanup guarantee.
+
+Python accepts a synchronous zero-argument callable (an awaitable-returning
+callable for AsyncOpenAI) and refreshes it for each Bearer attempt. Erlang uses
+the same callback mechanism for both mappings, keeping immutable handles;
+no public property of the last computed key is provided. Retry evaluation
+remains to be implemented and verified with retries.
+
 Client contexts are independent of their creators and are not automatically
 restarted after failure. Derived handles keep immutable overrides and share the
-original context's lifecycle. API keys are ordinary binaries; avoid logging full
+original context's lifecycle. Static API keys are ordinary binaries; avoid logging full
 handles/configuration. Controlled SDK diagnostics redact sensitive data, but
 arbitrary printing or VM introspection does not hide credentials.
 
