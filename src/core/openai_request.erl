@@ -10,6 +10,7 @@
 
 -export([
     prepare/1,
+    validate_origin/2,
     build/3, build/4, build/5,
     escape_path_segment/1,
     merge_headers/1,
@@ -52,6 +53,7 @@
     json => json_value() | omit | undefined
 }.
 -type prepared() :: #{
+    origin => {binary(), binary(), inet:port_number()},
     ref := reference(),
     method := binary(),
     path := binary(),
@@ -73,7 +75,8 @@ Null query values vanish after logical defaults/request merging.
 Only top-level query/header merge positions and the whole JSON-body position
 accept SDK sentinels. Arbitrary JSON dictionaries/arrays are never pruned.
 The assembled path preserves existing percent escapes; use escape_path_segment/1
-for a raw identifier first. Absolute URLs and embedded query remain unsupported.
+for a raw identifier first. Absolute HTTPS URLs require a matching effective
+Client origin; embedded query, userinfo and fragment remain unsupported.
 """.
 -spec prepare(request()) -> {ok, prepared()} | failure().
 prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
@@ -88,7 +91,7 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
                 maps:keys(Request)
             )
         ),
-        Encoded = request_path(Path),
+        {Encoded, Origin} = request_location(Path),
         Query = maps:get(query, Request, []),
         check(validate_query(Query) =:= ok),
         {Body, Json} = body(Request, Method),
@@ -105,14 +108,18 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
                 {get, false} -> [{<<"content-type">>, omit}];
                 _ -> []
             end,
-        #{
+        Prepared = #{
             ref => Ref,
             method => iolist_to_binary(string:uppercase(atom_to_binary(Method))),
             path => Encoded,
             query => Query,
             header_layers => [Defaults, Custom, Final],
             body => Body
-        }
+        },
+        case Origin of
+            undefined -> Prepared;
+            _ -> Prepared#{origin => Origin}
+        end
     end);
 prepare(_) ->
     invalid().
@@ -132,13 +139,27 @@ Merge auth/default/Client/request headers once and encode the effective query.
 Return missing_credentials if auth is absent without an explicit request omit.
 """.
 -spec build(binary(), binary(), headers(), query_defaults(), prepared()) -> wire() | failure().
-build(Base, Key, ClientHeaders, ClientQuery, #{
-    method := Method,
-    path := Path,
-    query := RequestQuery,
-    body := Body,
-    header_layers := [Defaults, Custom, Final]
-}) ->
+build(Base, Key, ClientHeaders, ClientQuery, Prepared) ->
+    %% The driver checks before credentials; this also protects direct builder use.
+    case validate_origin(Base, Prepared) of
+        ok -> build_wire(Base, Key, ClientHeaders, ClientQuery, Prepared);
+        Error -> Error
+    end.
+
+-spec build_wire(binary(), binary(), headers(), query_defaults(), prepared()) -> wire() | failure().
+build_wire(
+    Base,
+    Key,
+    ClientHeaders,
+    ClientQuery,
+    #{
+        method := Method,
+        path := Path,
+        query := RequestQuery,
+        body := Body,
+        header_layers := [Defaults, Custom, Final]
+    } = Prepared
+) ->
     Headers = headers([
         [{<<"authorization">>, <<"Bearer ", Key/binary>>} | Defaults],
         ClientHeaders,
@@ -146,22 +167,26 @@ build(Base, Key, ClientHeaders, ClientQuery, #{
         Final
     ]),
     Query = query(merged_query(ClientQuery, RequestQuery)),
-    BasePath = maps:get(path, uri_string:parse(Base), <<>>),
-    Prefix =
-        case BasePath of
-            <<>> ->
-                <<"/">>;
-            _ ->
-                case binary:last(BasePath) of
-                    $/ -> BasePath;
-                    _ -> <<BasePath/binary, "/">>
-                end
-        end,
     %% The base URL was checked by Client; prepare/1 encoded the request path.
     %% Joining these URI paths must not re-encode either one's percent escapes.
-    Joined = <<
-        Prefix/binary, (string:trim(Path, leading, "/"))/binary
-    >>,
+    Joined =
+        case maps:is_key(origin, Prepared) of
+            true ->
+                Path;
+            false ->
+                BasePath = maps:get(path, uri_string:parse(Base), <<>>),
+                Prefix =
+                    case BasePath of
+                        <<>> ->
+                            <<"/">>;
+                        _ ->
+                            case binary:last(BasePath) of
+                                $/ -> BasePath;
+                                _ -> <<BasePath/binary, "/">>
+                            end
+                    end,
+                <<Prefix/binary, (string:trim(Path, leading, "/"))/binary>>
+        end,
     Target =
         case Query of
             <<>> -> Joined;
@@ -257,14 +282,61 @@ headers(Layers) ->
     ),
     lists:sort(maps:to_list(Merged)).
 
--spec request_path(binary()) -> binary().
-request_path(Path) ->
+-doc "Check absolute origin against effective Client configuration before credentials or checkout.".
+-spec validate_origin(binary(), prepared()) -> ok | failure().
+validate_origin(Base, #{origin := Expected}) ->
+    try url_origin(uri_string:parse(Base)) of
+        Expected -> ok;
+        _ -> invalid()
+    catch
+        error:_ -> invalid()
+    end;
+validate_origin(_, _) ->
+    ok.
+
+-spec url_origin(#{scheme := binary(), host := binary(), port => inet:port_number()}) ->
+    {binary(), binary(), inet:port_number()}.
+url_origin(#{scheme := Scheme, host := Host} = URI) ->
+    {string:lowercase(Scheme), string:lowercase(Host), maps:get(port, URI, 443)}.
+
+-spec request_location(binary()) ->
+    {binary(), {binary(), binary(), inet:port_number()} | undefined}.
+request_location(Path) ->
+    check(utf8(Path)),
+    check(binary:match(Path, [<<"\\">>, <<0>>, <<"\r">>, <<"\n">>]) =:= nomatch),
+    case binary:match(Path, <<"://">>) of
+        nomatch ->
+            {request_path(Path, relative), undefined};
+        _ ->
+            %% Encode Unicode for URI parsing, preserving delimiters and escapes.
+            URIText = uri_string:quote(Path, ":/?#[]@!$&'()*+,;=-._~%"),
+            #{scheme := Scheme, host := Host} = URI = uri_string:parse(URIText),
+            check(string:lowercase(Scheme) =:= <<"https">> andalso byte_size(Host) > 0),
+            Port = maps:get(port, URI, 443),
+            check(is_integer(Port) andalso Port > 0 andalso Port =< 65535),
+            check(
+                not lists:any(
+                    fun(K) -> maps:is_key(K, URI) end,
+                    [userinfo, query, fragment]
+                )
+            ),
+            AbsolutePath =
+                case maps:get(path, URI, <<>>) of
+                    <<>> -> <<"/">>;
+                    Value -> Value
+                end,
+            {request_path(AbsolutePath, absolute), url_origin(URI)}
+    end.
+
+-spec request_path(binary(), relative | absolute) -> binary().
+request_path(Path, Kind) ->
     check(utf8(Path)),
     check(
         binary:match(Path, [<<"://">>, <<"?">>, <<"#">>, <<"\\">>, <<0>>, <<"\r">>, <<"\n">>]) =:=
             nomatch
     ),
-    check(not has_double_slash(Path)),
+    %% A leading // is ambiguous only before an absolute authority was parsed.
+    check(Kind =:= absolute orelse not has_double_slash(Path)),
     check(percent_escapes(Path)),
     no_dot_segments(Path),
     uri_string:quote(Path, "/:@!$&'()*+,;=-._~%").

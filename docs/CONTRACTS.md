@@ -283,10 +283,27 @@ before opening a connection or sending the request, without environment fallback
 exception reason/stack or returned values in diagnostics. No mutable last-key
 property is exposed. Re-evaluation on retries remains a future retry-policy gate.
 
-Host, Content-Length, Transfer-Encoding and Connection remain reserved. Absolute
-request URLs, signed downloads and embedded query are unsupported; explicit
-Client base_url chooses the trusted HTTPS destination, including when a derived
-handle inherits credentials. This is not a credential policy for arbitrary URLs.
+Host, Content-Length, Transfer-Encoding and Connection remain reserved. An absolute
+HTTPS request URL is allowed only when its scheme, case-insensitive host and
+effective port match the effective Client base_url. Missing port equals 443; DNS
+is not consulted and different host spellings/ports are not treated as aliases.
+Derived/residency options determine this effective origin, not the original
+coordinator's base URL. Foreign origin is rejected with `invalid_argument` before
+calling a credential callback or checking out a connection.
+
+An absolute URL uses its own path without a base-path prefix; an empty path means
+`/`. Relative paths retain the existing base-path join. Unicode path text is URI-
+encoded, existing percent escapes remain intact, and literal/percent-encoded
+dot-segments are rejected as before. Absolute userinfo, fragment and embedded
+query (even empty) are rejected; use structured query, which retains Client defaults,
+request precedence and bracket/repeated-pair rules. Scheme-relative URLs and
+non-HTTPS URLs are not accepted by the HTTP request pipeline.
+
+This same-origin subset is a temporary restriction. Pinned Python accepts broader
+absolute destinations and URL components, and normalizes some literal dot-segments;
+these behaviors are not adopted here. Cross-origin/signed downloads remain open.
+An explicit Client base_url still chooses the trusted HTTPS destination, including
+when a derived handle inherits credentials; it is not an arbitrary-URL policy.
 Redirects are not followed: original 3xx status/headers/body are returned without
 another request or replay, including redirects to another origin. Redirect
 following/downgrade rules, proxy and public TLS/mTLS configuration remain future

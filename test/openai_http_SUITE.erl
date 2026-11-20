@@ -21,6 +21,8 @@
     data_residency/1,
     authorization_layers/1,
     no_redirect_following/1,
+    absolute_urls/1,
+    absolute_origin_rejection/1,
     client_headers_environment/1,
     client_headers_invalid/1,
     binary_credentials/1,
@@ -75,6 +77,8 @@ all() ->
         data_residency,
         authorization_layers,
         no_redirect_following,
+        absolute_urls,
+        absolute_origin_rejection,
         client_headers_environment,
         client_headers_invalid,
         binary_credentials,
@@ -437,6 +441,154 @@ client_headers_invalid(Config) ->
         })
     ),
     no_credential_request().
+
+absolute_urls(Config) ->
+    F = proplists:get_value(fixture, Config),
+    URL = maps:get(url, F),
+    {ok, C} = openai:with_options(client(Config), #{
+        base_url => <<URL/binary, "nested/base">>,
+        default_query => #{<<"default">> => <<"yes">>}
+    }),
+    lists:foreach(
+        fun({Path, Expected}) ->
+            Absolute = <<URL/binary, Path/binary>>,
+            {ok, _} = openai_http:request(
+                C,
+                (request(get, Absolute))#{
+                    query => [{<<"tag">>, [<<"a">>, <<"b">>]}]
+                },
+                options(Config)
+            ),
+            Info = observed(),
+            ?assertEqual(Expected, maps:get(path, Info)),
+            ?assertEqual(<<"default=yes&tag%5B%5D=a&tag%5B%5D=b">>, maps:get(query, Info)),
+            ?assert(maps:get(authorization, Info) =:= <<"Bearer fake-test-key">>)
+        end,
+        [
+            {<<"v1/echo">>, <<"/v1/echo">>},
+            {<<"echo/a%2Fb/%20">>, <<"/echo/a%2Fb/%20">>},
+            {<<"/double//">>, <<"//double//">>},
+            {<<"東京"/utf8>>, <<"/%E6%9D%B1%E4%BA%AC">>}
+        ]
+    ),
+    Parent = self(),
+    Ref = make_ref(),
+    {ok, Callback} = openai:with_options(C, #{
+        api_key => fun() ->
+            Parent ! {url_key, Ref, self()},
+            <<"fake-url-key">>
+        end
+    }),
+    Upper = binary:replace(<<URL/binary, "v1/echo">>, <<"localhost">>, <<"LOCALHOST">>),
+    {ok, _} = openai_http:request(Callback, request(get, Upper), options(Config)),
+    Info = observed(),
+    ?assertEqual(<<"/v1/echo">>, maps:get(path, Info)),
+    ?assert(maps:get(authorization, Info) =:= <<"Bearer fake-url-key">>),
+    receive
+        {url_key, Ref, Worker} ->
+            M = monitor(process, Worker),
+            down(M, Worker)
+    after 1000 -> error(url_provider_not_called)
+    end,
+    receive
+        {url_key, Ref, _} -> error(extra_url_provider_call)
+    after 0 -> ok
+    end,
+    {ok, _} = openai_http:request(C, request(get, <<"/relative">>), options(Config)),
+    ?assertEqual(<<"/nested/base/relative">>, maps:get(path, observed())),
+    Other = openai_https_fixture:start(#{observer => self()}),
+    try
+        OtherURL = maps:get(url, Other),
+        {ok, OtherClient} = openai:with_options(C, #{base_url => <<OtherURL/binary, "base">>}),
+        {ok, #{status := 200}} = openai_http:request(
+            OtherClient,
+            request(get, <<OtherURL/binary, "v1/echo">>),
+            #{timeout_ms => 3000, cacerts => maps:get(cacerts, Other)}
+        ),
+        ?assertEqual(<<"/v1/echo">>, maps:get(path, observed()))
+    after
+        ok = openai:close(C),
+        ok = openai_https_fixture:stop(Other)
+    end.
+
+absolute_origin_rejection(Config) ->
+    F = proplists:get_value(fixture, Config),
+    URL = maps:get(url, F),
+    Target = openai_https_fixture:start(#{routes => #{}, observer => self()}),
+    Parent = self(),
+    Ref = make_ref(),
+    %% If rejection regresses, this provider blocks before any possible checkout.
+    %% In particular the residency test must never connect to production.
+    Provider = fun() ->
+        Parent ! {forbidden_url_provider, Ref},
+        receive
+            return_key -> <<"fake-key">>
+        end
+    end,
+    try
+        {ok, C} = openai:with_options(client(Config), #{api_key => Provider}),
+        Other = maps:get(url, Target),
+        Bad = [
+            <<Other/binary, "leaked">>,
+            binary:replace(<<URL/binary, "v1/echo">>, <<"localhost">>, <<"127.0.0.1">>),
+            binary:replace(<<URL/binary, "v1/echo">>, <<"https://">>, <<"http://">>),
+            binary:replace(<<URL/binary, "v1/echo">>, <<"https://">>, <<"wss://">>),
+            <<URL/binary, "v1/echo?x=1">>,
+            <<URL/binary, "v1/echo#part">>,
+            <<URL/binary, "%2e%2e/echo">>
+        ],
+        {ok, Derived} = openai:with_options(C, #{base_url => <<Other/binary, "base">>}),
+        {ok, Regional} = openai:with_options(C, #{data_residency => <<"eu">>}),
+        lists:foreach(
+            fun({Client, Paths}) ->
+                lists:foreach(
+                    fun(Path) ->
+                        ?assertMatch(
+                            {error, #{kind := invalid_argument}},
+                            openai_http:request(
+                                Client,
+                                request(get, Path),
+                                (options(Config))#{timeout_ms => 200}
+                            )
+                        ),
+                        receive
+                            {forbidden_url_provider, Ref} ->
+                                error(url_provider_called_before_rejection)
+                        after 0 -> ok
+                        end
+                    end,
+                    Paths
+                )
+            end,
+            [
+                {C, Bad},
+                {Derived, [<<URL/binary, "v1/echo">>]},
+                {Regional, [<<URL/binary, "v1/echo">>]}
+            ]
+        ),
+        {ok, RegionalConfig} = openai_client:config(Regional),
+        {ok, RegionalRequest} = openai_request:prepare(
+            request(get, <<"https://EU.api.openai.com:443/models">>)
+        ),
+        ?assertEqual(
+            ok, openai_request:validate_origin(maps:get(base_url, RegionalConfig), RegionalRequest)
+        ),
+        settled(coordinator(Config)),
+        ?assertEqual(#{}, maps:get(connections, state(coordinator(Config)))),
+        lists:foreach(
+            fun(Fixture) ->
+                Metrics = maps:get(metrics, ranch:info(maps:get(listener, Fixture))),
+                Accepted = [N || {{conns_sup, _, accept}, N} <- maps:to_list(Metrics)],
+                ?assert(Accepted =/= []),
+                ?assertEqual(0, lists:sum(Accepted))
+            end,
+            [F, Target]
+        ),
+        ok = openai_https_fixture:assert_complete(Target),
+        no_credential_request()
+    after
+        ok = openai_https_fixture:stop(Target)
+    end.
 
 authorization_layers(Config) ->
     Saved = os:getenv("OPENAI_CUSTOM_HEADERS"),

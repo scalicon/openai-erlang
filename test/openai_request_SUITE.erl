@@ -13,6 +13,7 @@
     path_segments/1,
     assembled_paths/1,
     invalid_paths/1,
+    absolute_urls/1,
     query_defaults/1,
     query_presence/1,
     query_numbers/1,
@@ -31,6 +32,7 @@ all() ->
         path_segments,
         assembled_paths,
         invalid_paths,
+        absolute_urls,
         query_defaults,
         query_presence,
         query_numbers,
@@ -101,7 +103,6 @@ invalid_paths(_) ->
             <<"/%2E%2e">>,
             <<"/bad%">>,
             <<"/%zz">>,
-            <<"https://elsewhere/a">>,
             <<"//elsewhere/a">>,
             <<"/a?b=c">>,
             <<"/a#b">>,
@@ -119,6 +120,67 @@ invalid_paths(_) ->
         end,
         [<<".">>, <<"..">>, <<255>>]
     ).
+
+absolute_urls(_) ->
+    lists:foreach(
+        fun({Base, URL, Expected}) ->
+            {ok, P} = openai_request:prepare(
+                req(#{
+                    path => URL,
+                    query => [{<<"tag">>, [<<"a">>, <<"b">>]}]
+                })
+            ),
+            ?assertEqual(ok, openai_request:validate_origin(Base, P)),
+            Wire = openai_request:build(Base, <<"fake-key">>, P),
+            ?assertEqual(<<Expected/binary, "?tag%5B%5D=a&tag%5B%5D=b">>, maps:get(target, Wire))
+        end,
+        [
+            {<<"https://example.test/base/v1">>, <<"https://example.test/items">>, <<"/items">>},
+            {<<"https://EXAMPLE.test:443/base">>, <<"HTTPS://example.TEST/items">>, <<"/items">>},
+            {<<"https://example.test/base">>, <<"https://example.test:443/items">>, <<"/items">>},
+            {<<"https://example.test/base">>, <<"https://example.test/a%2Fb/%20">>,
+                <<"/a%2Fb/%20">>},
+            {<<"https://example.test/base">>, <<"https://example.test/東京"/utf8>>,
+                <<"/%E6%9D%B1%E4%BA%AC">>},
+            {<<"https://example.test/base">>, <<"https://example.test">>, <<"/">>},
+            {<<"https://example.test/base">>, <<"https://example.test//items///a">>,
+                <<"//items///a">>},
+            {<<"https://example.test:444/base">>, <<"https://EXAMPLE.test:444/items">>,
+                <<"/items">>},
+            {<<"https://[::1]:444/base">>, <<"https://[::1]:444/items">>, <<"/items">>}
+        ]
+    ),
+    lists:foreach(
+        fun(URL) ->
+            {ok, P} = openai_request:prepare(req(#{path => URL})),
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai_request:validate_origin(<<"https://example.test/base">>, P)
+            ),
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai_request:build(<<"https://example.test/base">>, <<"fake-key">>, P)
+            )
+        end,
+        [<<"https://other.test/items">>, <<"https://example.test:444/items">>]
+    ),
+    lists:foreach(fun(URL) -> invalid(#{path => URL}) end, [
+        <<"http://example.test/items">>,
+        <<"wss://example.test/items">>,
+        <<"ws://example.test/items">>,
+        <<"https://user@example.test/items">>,
+        <<"https://example.test/items#part">>,
+        <<"https://example.test/items?x=1">>,
+        <<"https://example.test/items?">>,
+        <<"https://example.test/items#">>,
+        <<"https://example.test/a/../b">>,
+        <<"https://example.test/%2e%2e/b">>,
+        <<"https://example.test/.%2E/b">>,
+        <<"https://example.test/%zz">>,
+        <<"https://example.test:0/items">>,
+        <<"https://example.test:65536/items">>,
+        <<"https://example.test/\\evil">>
+    ]).
 
 query_defaults(_) ->
     W = wire(#{

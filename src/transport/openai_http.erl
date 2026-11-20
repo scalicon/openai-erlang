@@ -276,10 +276,19 @@ dispatch(
     end;
 dispatch(Message, #{stage := registering, pending := Pending} = State) ->
     case gen_server:check_response(Message, Pending) of
-        {reply, {ok, Config}} -> credentials(Config, State);
-        {reply, {error, _} = Error} -> finish(Error, false, State);
-        {error, _} -> finish(error_result(closed), false, State);
-        no_reply -> State
+        {reply, {ok, Config}} ->
+            case
+                openai_request:validate_origin(maps:get(base_url, Config), maps:get(request, State))
+            of
+                ok -> credentials(Config, State);
+                {error, _} = Error -> finish(Error, false, State)
+            end;
+        {reply, {error, _} = Error} ->
+            finish(Error, false, State);
+        {error, _} ->
+            finish(error_result(closed), false, State);
+        no_reply ->
+            State
     end;
 dispatch(Message, #{stage := acquiring, pending := Pending} = State) ->
     case gen_server:check_response(Message, Pending) of
