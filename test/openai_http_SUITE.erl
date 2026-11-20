@@ -25,6 +25,7 @@
     serialization_wire/1,
     get_content_type/1,
     escaped_path_wire/1,
+    base_url_paths/1,
     serialization_rejection/1,
     empty_and_trailers/1,
     validation/1,
@@ -67,6 +68,7 @@ all() ->
         serialization_wire,
         get_content_type,
         escaped_path_wire,
+        base_url_paths,
         serialization_rejection,
         empty_and_trailers,
         validation,
@@ -448,6 +450,35 @@ get_content_type(Config) ->
     RawInfo = observed(),
     ?assertEqual(<<"raw">>, maps:get(body, RawInfo)),
     ?assertEqual(<<"custom">>, maps:get(<<"content-type">>, maps:get(headers, RawInfo))).
+
+base_url_paths(Config) ->
+    Paths = [
+        <<"/custom/path/echo">>, <<"/custom/path///echo">>, <<"/a%2Fb/%20///echo">>, <<"/echo">>
+    ],
+    Step = #{response => #{status => 200, headers => #{}, body => <<"ok">>}},
+    Fixture = openai_https_fixture:start(#{
+        observer => self(),
+        routes => maps:from_list([{Path, [Step]} || Path <- Paths])
+    }),
+    try
+        Origin = string:trim(maps:get(url, Fixture), trailing, "/"),
+        lists:foreach(
+            fun({Base, Expected}) ->
+                {ok, C} = openai:with_options(client(Config), #{
+                    base_url => <<Origin/binary, Base/binary>>
+                }),
+                {ok, #{status := 200}} = openai_http:request(
+                    C,
+                    request(get, <<"/echo">>),
+                    (options(Config))#{cacerts := maps:get(cacerts, Fixture)}
+                ),
+                ?assertEqual(Expected, maps:get(path, observed()))
+            end,
+            lists:zip([<<"/custom/path">>, <<"/custom/path///">>, <<"/a%2Fb/%20///">>, <<>>], Paths)
+        )
+    after
+        ok = openai_https_fixture:stop(Fixture)
+    end.
 
 escaped_path_wire(Config) ->
     {ok, Segment} = openai_request:escape_path_segment(<<"a/b%20 東京"/utf8>>),

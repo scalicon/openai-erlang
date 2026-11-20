@@ -13,9 +13,15 @@
 -spec run() -> ok.
 run() ->
     {ok, _} = application:ensure_all_started(openai),
-    {ok, Client} = openai:new(#{api_key => <<"fake-example-key">>}),
+    %% Explicit URLs take precedence over OPENAI_BASE_URL; no connection is opened.
+    {ok, Client} = openai:new(#{
+        api_key => <<"fake-example-key">>,
+        base_url => <<"https://example.com/v1">>
+    }),
     try
-        {ok, Derived} = openai:with_options(Client, #{base_url => <<"https://example.com/v1">>}),
+        {ok, Derived} = openai:with_options(Client, #{
+            base_url => <<"https://example.com/custom///">>
+        }),
         ok = openai:close(Derived),
         io:format("Derived Client closed the shared context; no network requests made.~n")
     after

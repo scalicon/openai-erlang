@@ -23,7 +23,7 @@ Options are maps with only the atom keys below. Unknown or binary keys return
 | Key | Accepted value | `new/1` default | `with_options/2` when absent/`undefined` |
 |---|---|---|---|
 | `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or `fun(() -> binary())` returning such a key | Read `OPENAI_API_KEY` once | Preserve the inherited key or callback |
-| `base_url` | Absolute HTTPS URL with nonempty host, valid port and no userinfo/query/fragment | `<<"https://api.openai.com/v1">>` | Preserve the inherited URL |
+| `base_url` | Absolute HTTPS URL with nonempty host, valid port and no userinfo/query/fragment | Read `OPENAI_BASE_URL`, otherwise `<<"https://api.openai.com/v1">>` | Preserve the inherited URL |
 
 At `new/1`, an absent or `undefined` key uses environment fallback. An explicit
 valid binary or callback takes precedence; an invalid explicit value fails
@@ -31,6 +31,15 @@ without fallback. Missing environment credentials return `missing_credentials`;
 an empty or invalid environment value returns `invalid_argument`.
 `with_options/2` never re-reads environment. `null` and `omit` are not supported
 option values. The URL policy is a current implementation restriction.
+
+For `base_url`, `new/1` uses an explicit value first, then `OPENAI_BASE_URL`
+when absent/`undefined`, then the standard URL when the variable is unset.
+An invalid explicit URL never falls back; an empty or invalid environment URL
+returns `invalid_argument`. `with_options/2` inherits the effective URL without
+reading environment again. Request paths add a missing trailing slash to the
+base path, preserving existing slashes and percent-encoded segments. Unlike
+Python's URL object and mutable setter, Erlang stores a binary and uses
+immutable overrides; the stored binary need not end in `/`.
 
 A binary is a ready key value; a callback provides the value later:
 

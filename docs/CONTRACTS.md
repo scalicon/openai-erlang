@@ -22,7 +22,7 @@ are supported; binary keys and all unknown keys are rejected:
 | Option | Current validation/default |
 |---|---|
 | `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or a zero-arity function returning such a binary. If unset/`undefined` at `new`, read `OPENAI_API_KEY` once; missing credentials fail. An invalid explicit value never falls back to environment. |
-| `base_url` | Absolute HTTPS URL with a nonempty host and a valid port; default `<<"https://api.openai.com/v1">>`. Userinfo, query and fragment are rejected. |
+| `base_url` | Absolute HTTPS URL with a nonempty host and a valid port. If unset/`undefined` at `new`, read `OPENAI_BASE_URL`, otherwise use `<<"https://api.openai.com/v1">>` when the variable is unset. Invalid explicit/environment values fail. Userinfo, query and fragment are rejected. |
 
 The URL restrictions, particularly rejecting query strings, are limitations of
 this implementation, **not Python SDK behavior**. Values are configuration only;

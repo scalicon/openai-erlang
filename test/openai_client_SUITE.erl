@@ -34,13 +34,14 @@
     distinct_credentials/1,
     validation/1,
     environment/1,
+    base_url_environment/1,
     private_diagnostics/1
 ]).
 
 suite() ->
     [{timetrap, {seconds, 30}}].
 
-%% Sequential cases, including the single environment case; no parallel groups.
+%% Sequential cases, including environment cases; no parallel groups.
 all() ->
     [
         independent_contexts,
@@ -65,6 +66,7 @@ all() ->
         distinct_credentials,
         validation,
         environment,
+        base_url_environment,
         private_diagnostics
     ].
 
@@ -625,6 +627,54 @@ validation(_) ->
     ),
     ?assertMatch({ok, _}, openai_client:config(Client)),
     ok = openai:close(Client).
+
+base_url_environment(_) ->
+    Original = os:getenv("OPENAI_BASE_URL"),
+    try
+        true = os:unsetenv("OPENAI_BASE_URL"),
+        check_base_url(#{}, <<"https://api.openai.com/v1">>),
+        true = os:putenv("OPENAI_BASE_URL", "https://environment.test/custom///"),
+        URL = <<"https://environment.test/custom///">>,
+        check_base_url(#{}, URL),
+        check_base_url(#{base_url => undefined}, URL),
+        {Client, _} = new(options()),
+        try
+            true = os:putenv("OPENAI_BASE_URL", "invalid"),
+            lists:foreach(
+                fun(Overrides) ->
+                    {ok, Derived} = openai:with_options(Client, Overrides),
+                    ?assertMatch({ok, #{base_url := URL}}, openai_client:config(Derived))
+                end,
+                [#{}, #{base_url => undefined}]
+            ),
+            check_base_url(
+                #{base_url => <<"https://explicit.test/v1">>}, <<"https://explicit.test/v1">>
+            ),
+            ?assertMatch({error, #{kind := invalid_argument}}, openai:new(options())),
+            true = os:putenv("OPENAI_BASE_URL", "https://valid.test/v1"),
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai:new((options())#{base_url => <<"invalid">>})
+            ),
+            true = os:putenv("OPENAI_BASE_URL", ""),
+            ?assertMatch({error, #{kind := invalid_argument}}, openai:new(options()))
+        after
+            ok = openai:close(Client)
+        end
+    after
+        case Original of
+            false -> true = os:unsetenv("OPENAI_BASE_URL");
+            Value -> true = os:putenv("OPENAI_BASE_URL", Value)
+        end
+    end.
+
+check_base_url(Overrides, URL) ->
+    {Client, _} = new(maps:merge(options(), Overrides)),
+    try
+        ?assertMatch({ok, #{base_url := URL}}, openai_client:config(Client))
+    after
+        ok = openai:close(Client)
+    end.
 
 environment(_) ->
     Original = os:getenv("OPENAI_API_KEY"),

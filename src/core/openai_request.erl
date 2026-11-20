@@ -129,10 +129,20 @@ prepare(_) ->
 -spec build(binary(), binary(), prepared()) -> wire().
 build(Base, Key, #{method := Method, path := Path, query := Query, headers := Headers, body := Body}) ->
     BasePath = maps:get(path, uri_string:parse(Base), <<>>),
+    Prefix =
+        case BasePath of
+            <<>> ->
+                <<"/">>;
+            _ ->
+                case binary:last(BasePath) of
+                    $/ -> BasePath;
+                    _ -> <<BasePath/binary, "/">>
+                end
+        end,
     %% The base URL was checked by Client; prepare/1 encoded the request path.
     %% Joining these URI paths must not re-encode either one's percent escapes.
     Joined = <<
-        (string:trim(BasePath, trailing, "/"))/binary, "/", (string:trim(Path, leading, "/"))/binary
+        Prefix/binary, (string:trim(Path, leading, "/"))/binary
     >>,
     Target =
         case Query of

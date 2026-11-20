@@ -980,9 +980,23 @@ valid_url(Value) ->
 
 -spec credentials(normalized_options()) -> {ok, config()} | failure().
 credentials(#{api_key := _} = Options) ->
-    {ok, maps:merge(#{base_url => <<"https://api.openai.com/v1">>}, Options)};
+    base_url(Options);
 credentials(Options) ->
     environment_credentials(os:getenv("OPENAI_API_KEY"), Options).
+
+base_url(#{base_url := _} = Options) ->
+    {ok, Options};
+base_url(Options) ->
+    case os:getenv("OPENAI_BASE_URL") of
+        false ->
+            {ok, Options#{base_url => <<"https://api.openai.com/v1">>}};
+        Env ->
+            URL = unicode:characters_to_binary(Env),
+            case valid_option(base_url, URL) of
+                true -> {ok, Options#{base_url => URL}};
+                false -> failure(invalid_argument, <<"Invalid OPENAI_BASE_URL value">>)
+            end
+    end.
 
 environment_credentials(false, _) ->
     failure(missing_credentials, <<"Set api_key or OPENAI_API_KEY">>);
