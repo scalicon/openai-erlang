@@ -12,6 +12,9 @@
 
 -export([all/0, suite/0, init_per_testcase/2, end_per_testcase/2]).
 -export([
+    client_query/1,
+    client_query_presence/1,
+    client_query_invalid/1,
     client_headers/1,
     client_headers_environment/1,
     client_headers_invalid/1,
@@ -58,6 +61,9 @@ suite() ->
 
 all() ->
     [
+        client_query,
+        client_query_presence,
+        client_query_invalid,
         client_headers,
         client_headers_environment,
         client_headers_invalid,
@@ -119,6 +125,157 @@ end_per_testcase(_, Config) ->
     ok = openai_https_fixture:stop(proplists:get_value(fixture, Config)),
     _ = application:stop(openai),
     ok.
+
+client_query(Config) ->
+    {ok, C} = query_client(
+        #{
+            <<"filter">> => #{<<"old">> => <<"gone">>, <<"keep">> => <<"also-gone">>},
+            <<"tag">> => [<<"default1">>, <<"default2">>],
+            <<"base">> => <<"keep">>
+        },
+        Config
+    ),
+    try
+        ?assertEqual(
+            <<"base=keep&filter%5Bkeep%5D=also-gone&filter%5Bold%5D=gone&tag%5B%5D=default1&tag%5B%5D=default2">>,
+            query_request(C, #{}, Config)
+        ),
+        {ok, Merged} = openai:with_options(C, #{
+            default_query => #{
+                <<"filter">> => #{<<"new">> => <<"only">>}
+            }
+        }),
+        ?assertEqual(
+            <<"base=keep&filter%5Bnew%5D=only&tag%5B%5D=default1&tag%5B%5D=default2">>,
+            query_request(Merged, #{}, Config)
+        ),
+        ?assertEqual(
+            <<"base=keep&filter%5Brequest%5D=only&tag%5B%5D=r1&tag%5B%5D=r2">>,
+            query_request(
+                C,
+                #{
+                    <<"filter">> => #{<<"request">> => <<"only">>},
+                    <<"tag">> => [<<"r1">>, <<"r2">>]
+                },
+                Config
+            )
+        ),
+        ?assertEqual(
+            <<"base=keep&filter%5Brequest%5D=only&tag=r1&middle=x&tag=r2">>,
+            query_request(
+                C,
+                [
+                    {<<"filter">>, #{<<"request">> => <<"only">>}},
+                    {<<"tag">>, <<"r1">>},
+                    {<<"middle">>, <<"x">>},
+                    {<<"tag">>, <<"r2">>}
+                ],
+                Config
+            )
+        ),
+        {ok, Reset} = openai:with_options(C, #{set_default_query => #{}}),
+        ?assertEqual(<<>>, query_request(Reset, #{}, Config)),
+        {ok, Replaced} = openai:with_options(C, #{set_default_query => #{<<"new">> => <<"only">>}}),
+        ?assertEqual(<<"new=only">>, query_request(Replaced, #{}, Config)),
+        ?assertNotEqual(
+            nomatch, binary:match(query_request(C, #{}, Config), <<"filter%5Bold%5D=gone">>)
+        ),
+        ?assertEqual(<<>>, query_request(client(Config), #{}, Config))
+    after
+        ok = openai:close(C)
+    end.
+
+client_query_presence(Config) ->
+    {ok, C} = query_client(#{<<"x">> => <<"inherited">>, <<"keep">> => true}, Config),
+    try
+        lists:foreach(
+            fun(V) ->
+                ?assertEqual(<<"keep=true">>, query_request(C, #{<<"x">> => V}, Config)),
+                ?assertEqual(<<"keep=true">>, query_request(C, [{<<"x">>, V}], Config)),
+                {ok, D} = openai:with_options(C, #{default_query => #{<<"x">> => V}}),
+                ?assertEqual(<<"keep=true">>, query_request(D, #{}, Config))
+            end,
+            [null, omit, [], #{}]
+        ),
+        ?assertEqual(
+            <<"keep=true&x=inherited">>, query_request(C, #{<<"x">> => undefined}, Config)
+        ),
+        ?assertEqual(<<"keep=true&x=inherited">>, query_request(C, [{<<"x">>, undefined}], Config)),
+        {ok, Inherited} = openai:with_options(C, #{default_query => #{<<"x">> => undefined}}),
+        ?assertEqual(<<"keep=true&x=inherited">>, query_request(Inherited, #{}, Config)),
+        ?assertEqual(
+            <<"keep=true&x%5B%5D=one">>,
+            query_request(
+                C,
+                #{<<"x">> => [null, <<"one">>, null], <<"nested">> => #{<<"null">> => null}},
+                Config
+            )
+        )
+    after
+        ok = openai:close(C)
+    end.
+
+client_query_invalid(Config) ->
+    lists:foreach(
+        fun(Value) ->
+            ?assertMatch({error, #{kind := invalid_argument}}, query_client(Value, Config)),
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai:with_options(client(Config), #{default_query => Value})
+            ),
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai:with_options(client(Config), #{set_default_query => Value})
+            )
+        end,
+        [
+            [],
+            #{invalid => <<"key">>},
+            #{<<"x">> => [omit]},
+            #{<<"x">> => #{<<"nested">> => undefined}}
+        ]
+    ),
+    lists:foreach(
+        fun({A, B}) ->
+            R = (request(get, <<"/echo">>))#{query => [{<<"x">>, A}, {<<"x">>, B}]},
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai_http:request(client(Config), R, options(Config))
+            )
+        end,
+        [
+            {omit, <<"value">>},
+            {<<"value">>, omit},
+            {undefined, <<"value">>},
+            {<<"value">>, undefined},
+            {omit, undefined},
+            {omit, omit},
+            {undefined, undefined}
+        ]
+    ),
+    ?assertMatch(
+        {error, #{kind := invalid_argument}},
+        openai:with_options(client(Config), #{
+            default_query => #{}, set_default_query => #{}
+        })
+    ),
+    ?assertMatch(
+        {error, #{kind := unsupported_option}},
+        openai:new(#{api_key => <<"fake-key">>, set_default_query => #{}})
+    ),
+    no_credential_request().
+
+query_client(Query, Config) ->
+    F = proplists:get_value(fixture, Config),
+    openai:new(#{
+        api_key => <<"fake-test-key">>,
+        base_url => <<(maps:get(url, F))/binary, "v1">>,
+        default_query => Query
+    }).
+
+query_request(C, Query, Config) ->
+    {ok, _} = openai_http:request(C, (request(get, <<"/echo">>))#{query => Query}, options(Config)),
+    maps:get(query, observed()).
 
 client_headers(Config) ->
     {ok, C} = headers_client(
@@ -565,7 +722,7 @@ serialization_wire(Config) ->
     },
     {ok, _} = openai_http:request(C, R, options(Config)),
     Info = observed(),
-    ?assertEqual(<<"tag=first&tag=a+b%2B&filter%5Bempty%5D=">>, maps:get(query, Info)),
+    ?assertEqual(<<"tag%5B%5D=first&tag%5B%5D=a+b%2B&filter%5Bempty%5D=">>, maps:get(query, Info)),
     ?assertEqual(Data, json:decode(maps:get(body, Info))),
     ?assertNotEqual(nomatch, binary:match(maps:get(body, Info), <<"東京🙂"/utf8>>)),
     ?assertNotEqual(nomatch, binary:match(maps:get(body, Info), <<"1e+16">>)),

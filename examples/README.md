@@ -22,6 +22,9 @@ existing rebar3 build.
   handle's options, without opening a connection or re-reading URL environment.
   The same example merges `default_headers` and replaces them with
   `set_default_headers`; custom-header environment is read at creation/copy.
+  It also supplies `default_query`, merges an override and resets it with
+  `set_default_query`; query defaults have no environment variable. The example
+  creates/closes handles only; query transmission awaits a public resource API.
 - [api_key_provider.erl](api_key_provider.erl): supply a user callback. Creating
   the Client does not evaluate it. Actual key retrieval during a request will
   be demonstrated when a public resource API is available.

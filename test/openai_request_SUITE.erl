@@ -129,7 +129,7 @@ query_defaults(_) ->
         ]
     }),
     ?assertEqual(
-        <<"/v1/echo?tag=first&tag=second&tag=third&filter%5Ba%5D%5Bx%5D=a+b%2B%26%2F&filter%5Bb%5D=true&filter%5Bb%5D=false">>,
+        <<"/v1/echo?tag=first&tag%5B%5D=second&tag%5B%5D=third&filter%5Ba%5D%5Bx%5D=a+b%2B%26%2F&filter%5Bb%5D%5B%5D=true&filter%5Bb%5D%5B%5D=false">>,
         maps:get(target, W)
     ),
     ?assertEqual(
@@ -142,7 +142,7 @@ query_defaults(_) ->
 
 query_presence(_) ->
     ?assertEqual(
-        <<"/v1/echo?empty=&list=keep&nested%5Bempty%5D=">>,
+        <<"/v1/echo?empty=&list%5B%5D=keep&nested%5Bempty%5D=">>,
         maps:get(
             target,
             wire(#{

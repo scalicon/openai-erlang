@@ -382,6 +382,7 @@ send_request(Lease, #{config := Config, request := Request, deadline := Deadline
                     maps:get(base_url, Config),
                     maps:get(api_key, Config),
                     maps:get(default_headers, Config, []),
+                    maps:get(default_query, Config, #{}),
                     Request
                 ),
             case {Deadline > now_ms(), lifecycle_message(New)} of

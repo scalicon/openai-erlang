@@ -8,9 +8,16 @@
 
 -moduledoc "Pure internal request serialization; no processes or network operations.".
 
--export([prepare/1, build/3, build/4, escape_path_segment/1, merge_headers/1, validate_headers/1]).
+-export([
+    prepare/1,
+    build/3, build/4, build/5,
+    escape_path_segment/1,
+    merge_headers/1,
+    validate_headers/1,
+    validate_query/1
+]).
 
--export_type([request/0, prepared/0, headers/0, query/0, json_value/0, wire/0]).
+-export_type([request/0, prepared/0, headers/0, query/0, query_defaults/0, json_value/0, wire/0]).
 
 -type method() :: get | head | post | put | patch | delete | options.
 -type headers() :: [{binary(), binary() | omit | undefined}].
@@ -26,6 +33,7 @@
 -type query() ::
     [{binary(), query_value() | omit | undefined}]
     | #{binary() => query_value() | omit | undefined}.
+-type query_defaults() :: #{binary() => query_value() | omit | undefined}.
 -type json_value() ::
     binary()
     | integer()
@@ -47,7 +55,7 @@
     ref := reference(),
     method := binary(),
     path := binary(),
-    query := binary(),
+    query := query(),
     header_layers := [headers()],
     body := binary()
 }.
@@ -57,9 +65,11 @@
 -type failure() :: {error, openai:error()}.
 
 -doc """
-Validate and serialize once before request admission. Query pairs preserve order
+Validate request inputs before admission; encode query after logical merging.
+Query pairs preserve order
 and repetitions; maps use sorted binary keys, unlike Python insertion order.
-Nested query maps use brackets, arrays repeat keys, and null query values vanish.
+HTTP query maps and arrays use brackets; explicit ordered pairs may repeat keys.
+Null query values vanish after logical defaults/request merging.
 Only top-level query/header merge positions and the whole JSON-body position
 accept SDK sentinels. Arbitrary JSON dictionaries/arrays are never pruned.
 The assembled path preserves existing percent escapes; use escape_path_segment/1
@@ -79,7 +89,8 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
             )
         ),
         Encoded = request_path(Path),
-        Query = query(maps:get(query, Request, [])),
+        Query = maps:get(query, Request, []),
+        check(validate_query(Query) =:= ok),
         {Body, Json} = body(Request, Method),
         Custom = maps:get(headers, Request, []),
         check(validate_headers(Custom) =:= ok),
@@ -113,14 +124,20 @@ build(Base, Key, Request) ->
 
 -doc "Build with Client custom headers between generated defaults and request overrides.".
 -spec build(binary(), binary(), headers(), prepared()) -> wire().
-build(Base, Key, ClientHeaders, #{
+build(Base, Key, ClientHeaders, Request) ->
+    build(Base, Key, ClientHeaders, #{}, Request).
+
+-doc "Merge logical Client and request query before HTTP encoding; arrays use brackets.".
+-spec build(binary(), binary(), headers(), query_defaults(), prepared()) -> wire().
+build(Base, Key, ClientHeaders, ClientQuery, #{
     method := Method,
     path := Path,
-    query := Query,
+    query := RequestQuery,
     body := Body,
     header_layers := [Defaults, Custom, Final]
 }) ->
     Headers = headers([Defaults, ClientHeaders, Custom, Final]),
+    Query = query(merged_query(ClientQuery, RequestQuery)),
     BasePath = maps:get(path, uri_string:parse(Base), <<>>),
     Prefix =
         case BasePath of
@@ -264,15 +281,51 @@ no_dot_segments(Path) ->
 
 -spec query(query()) -> binary().
 query(Query) ->
-    Pairs = lists:append([
+    iolist_to_binary(uri_string:compose_query(query_pairs(Query))).
+
+-doc "Validate logical query values without encoding or discarding caller omission markers.".
+-spec validate_query(query()) -> ok | failure().
+validate_query(Query) ->
+    case
+        safely(fun() ->
+            query_pairs(merged_query(#{}, Query))
+        end)
+    of
+        {ok, _} -> ok;
+        Error -> Error
+    end.
+
+-spec merged_query(query_defaults(), query()) -> [{binary(), query_value() | omit | undefined}].
+merged_query(Defaults, Request) ->
+    Pairs = checked_pairs(Request),
+    lists:foreach(
+        fun({K, V}) ->
+            case V =:= omit orelse V =:= undefined of
+                true -> check(length([Key || {Key, _} <- Pairs, Key =:= K]) =:= 1);
+                false -> ok
+            end
+        end,
+        Pairs
+    ),
+    Overrides = [{K, V} || {K, V} <- Pairs, V =/= undefined],
+    case is_map(Request) of
+        true ->
+            checked_pairs(maps:merge(Defaults, maps:from_list(Overrides)));
+        false ->
+            Keys = [K || {K, _} <- Overrides],
+            [{K, V} || {K, V} <- checked_pairs(Defaults), not lists:member(K, Keys)] ++ Overrides
+    end.
+
+-spec query_pairs(query()) -> [{binary(), binary()}].
+query_pairs(Query) ->
+    lists:append([
         case V of
             undefined -> [];
             omit -> [];
             _ -> query_item(K, V)
         end
      || {K, V} <- checked_pairs(Query)
-    ]),
-    iolist_to_binary(uri_string:compose_query(Pairs)).
+    ]).
 
 checked_pairs(Map) when is_map(Map) ->
     checked_pairs(lists:sort(maps:to_list(Map)));
@@ -293,7 +346,7 @@ query_item(K, Map) when is_map(Map) ->
      || {Sub, V} <- checked_pairs(Map)
     ]);
 query_item(K, List) when is_list(List) ->
-    lists:append([query_item(K, V) || V <- List]);
+    lists:append([query_item(<<K/binary, "[]">>, V) || V <- List]);
 query_item(_, null) ->
     [];
 query_item(K, V) when is_binary(V) ->

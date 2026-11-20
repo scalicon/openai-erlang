@@ -33,19 +33,29 @@
     api_key => api_key() | undefined,
     base_url => binary() | undefined,
     default_headers => openai_request:headers() | undefined,
-    set_default_headers => openai_request:headers() | undefined
+    set_default_headers => openai_request:headers() | undefined,
+    default_query => openai_request:query_defaults() | undefined,
+    set_default_query => openai_request:query_defaults() | undefined
 }.
 -type normalized_options() :: #{
     api_key => api_key(),
     base_url => binary(),
     default_headers => openai_request:headers(),
-    set_default_headers => openai_request:headers()
+    set_default_headers => openai_request:headers(),
+    default_query => openai_request:query_defaults(),
+    set_default_query => openai_request:query_defaults()
 }.
 -type config() :: #{
-    api_key := api_key(), base_url := binary(), default_headers => openai_request:headers()
+    api_key := api_key(),
+    base_url := binary(),
+    default_headers => openai_request:headers(),
+    default_query => openai_request:query_defaults()
 }.
 -type overrides() :: #{
-    api_key => api_key(), base_url => binary(), default_headers => openai_request:headers()
+    api_key => api_key(),
+    base_url => binary(),
+    default_headers => openai_request:headers(),
+    default_query => openai_request:query_defaults()
 }.
 -opaque client() :: #{coordinator := pid(), context := reference(), overrides := overrides()}.
 -type lease() :: #{
@@ -149,6 +159,8 @@
 -spec new(options()) -> {ok, client()} | failure().
 new(#{set_default_headers := _}) ->
     failure(unsupported_option, <<"set_default_headers is only supported by with_options">>);
+new(#{set_default_query := _}) ->
+    failure(unsupported_option, <<"set_default_query is only supported by with_options">>);
 new(Options) ->
     case options(Options) of
         {ok, Normalized} ->
@@ -952,15 +964,24 @@ options(Options) when is_map(Options) ->
                 Normalized
             ),
             case
-                maps:is_key(default_headers, Filtered) andalso
-                    maps:is_key(set_default_headers, Filtered)
+                {
+                    maps:is_key(default_headers, Filtered) andalso
+                        maps:is_key(set_default_headers, Filtered),
+                    maps:is_key(default_query, Filtered) andalso
+                        maps:is_key(set_default_query, Filtered)
+                }
             of
-                true ->
+                {true, _} ->
                     failure(
                         invalid_argument,
                         <<"default_headers and set_default_headers are mutually exclusive">>
                     );
-                false ->
+                {_, true} ->
+                    failure(
+                        invalid_argument,
+                        <<"default_query and set_default_query are mutually exclusive">>
+                    );
+                {false, false} ->
                     {ok, Filtered}
             end;
         Error ->
@@ -975,7 +996,9 @@ option(Key, Value, {ok, Acc}) when
     Key =:= api_key;
     Key =:= base_url;
     Key =:= default_headers;
-    Key =:= set_default_headers
+    Key =:= set_default_headers;
+    Key =:= default_query;
+    Key =:= set_default_query
 ->
     case valid_option(Key, Value) of
         true -> {ok, Acc#{Key => Value}};
@@ -994,7 +1017,9 @@ valid_option(api_key, Value) ->
 valid_option(base_url, Value) ->
     utf8(Value) andalso valid_url(Value);
 valid_option(Key, Value) when Key =:= default_headers; Key =:= set_default_headers ->
-    openai_request:validate_headers(Value) =:= ok.
+    openai_request:validate_headers(Value) =:= ok;
+valid_option(Key, Value) when Key =:= default_query; Key =:= set_default_query ->
+    is_map(Value) andalso openai_request:validate_query(Value) =:= ok.
 
 utf8(Value) when is_binary(Value) ->
     unicode:characters_to_binary(Value, utf8, utf8) =:= Value;
@@ -1065,11 +1090,42 @@ client_headers(Existing, Options) ->
                     maps:is_key(default_headers, Options) orelse
                     maps:is_key(set_default_headers, Options)
             of
-                true -> {ok, Clean#{default_headers => Headers}};
-                false -> {ok, Clean}
+                true -> {ok, client_query(Existing, Clean#{default_headers => Headers})};
+                false -> {ok, client_query(Existing, Clean)}
             end;
         Error ->
             Error
+    end.
+
+-spec client_query(normalized_options(), normalized_options()) -> normalized_options().
+client_query(Existing, Options) ->
+    Query =
+        case maps:find(set_default_query, Options) of
+            {ok, Replacement} ->
+                maps:filter(
+                    fun(_, V) ->
+                        V =/= undefined
+                    end,
+                    Replacement
+                );
+            error ->
+                maps:merge(
+                    maps:get(default_query, Existing, #{}),
+                    maps:filter(
+                        fun(_, V) ->
+                            V =/= undefined
+                        end,
+                        maps:get(default_query, Options, #{})
+                    )
+                )
+        end,
+    Clean = maps:remove(set_default_query, Options),
+    case
+        maps:is_key(default_query, Existing) orelse maps:is_key(default_query, Options) orelse
+            maps:is_key(set_default_query, Options)
+    of
+        true -> Clean#{default_query => Query};
+        false -> Clean
     end.
 
 -spec environment_headers() -> {ok, openai_request:headers()} | failure().

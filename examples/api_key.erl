@@ -17,14 +17,18 @@ run() ->
     {ok, Client} = openai:new(#{
         api_key => <<"fake-example-key">>,
         base_url => <<"https://example.com/v1">>,
-        default_headers => [{<<"X-Example">>, <<"base">>}]
+        default_headers => [{<<"X-Example">>, <<"base">>}],
+        default_query => #{<<"example">> => [<<"base">>, <<"second">>]}
     }),
     try
         {ok, Derived} = openai:with_options(Client, #{
             base_url => <<"https://example.com/custom///">>,
-            default_headers => [{<<"X-Example">>, <<"derived">>}]
+            default_headers => [{<<"X-Example">>, <<"derived">>}],
+            default_query => #{<<"example">> => [<<"derived">>]}
         }),
-        {ok, Replaced} = openai:with_options(Derived, #{set_default_headers => []}),
+        {ok, Replaced} = openai:with_options(Derived, #{
+            set_default_headers => [], set_default_query => #{}
+        }),
         ok = openai:close(Replaced),
         io:format("Derived Client closed the shared context; no network requests made.~n")
     after

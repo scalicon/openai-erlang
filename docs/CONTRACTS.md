@@ -25,6 +25,8 @@ are supported; binary keys and all unknown keys are rejected:
 | `base_url` | Absolute HTTPS URL with a nonempty host and a valid port. If unset/`undefined` at `new`, read `OPENAI_BASE_URL`, otherwise use `<<"https://api.openai.com/v1">>` when the variable is unset. Invalid explicit/environment values fail. Userinfo, query and fragment are rejected. |
 | `default_headers` | Ordered binary header pairs, including supported omission markers. Constructor defaults and immutable copy merge; environment behavior follows pinned Python. |
 | `set_default_headers` | Replacement of custom defaults, only in `with_options`; mutually exclusive with `default_headers`. |
+| `default_query` | Binary-key map, shallow constructor/copy defaults. Logical request values override whole same-named defaults before HTTP encoding. |
+| `set_default_query` | Whole-map replacement, only in `with_options`; mutually exclusive with `default_query`. No new environment source. |
 
 The URL restrictions, particularly rejecting query strings, are limitations of
 this implementation, **not Python SDK behavior**. Values are configuration only;
@@ -102,10 +104,7 @@ accompany resource APIs.
 
 The internal builder distinguishes raw identifiers from assembled paths: raw
 segments escape `/` and `%`; assembled paths retain valid percent escapes and
-reject literal/percent-encoded dot-segments. Ordered query pairs retain order and
-repetitions. Query maps use sorted binary keys, not Python insertion order;
-nested maps use brackets and arrays repeat keys. Query null values are omitted,
-while empty strings remain. Only top-level query entries accept SDK sentinels.
+reject literal/percent-encoded dot-segments. HTTP query rules follow below.
 
 JSON data uses binary keys/text and compact UTF-8 encoding. An absent whole JSON
 body, `undefined`, `omit` or whole-body `null` sends no JSON body; nested `null`
@@ -116,11 +115,43 @@ absent, unset, null or provided; existing raw-body transport behavior is retaine
 JSON object key order is not Python insertion order.
 
 Request headers override generated defaults case-insensitively; `omit` removes
-and `undefined` inherits. Removed defaults are not regenerated. Client
-`default_headers`/`default_query` options remain unsupported. Absolute URLs,
+and `undefined` inherits. Removed defaults are not regenerated.
+Client `default_headers`/`default_query` and immutable merge/replacement are
+implemented; see [API Options](API.md#options) for precedence, omission and
+ordered-pair differences. Absolute URLs,
 embedded query and Authorization override remain temporary transport restrictions,
 not permanent adaptations or full Python parity. Non-GET JSON bodies generate
 Content-Type; the complete Python default-header set is not implemented yet.
+
+### HTTP query defaults and encoding
+
+Query values are UTF-8 binaries, integers, finite floats, booleans, `null`, lists
+and nested binary-key maps. Client query defaults accept maps, as Python's
+Mapping contract does. Merge is shallow: an overridden nested value replaces
+the whole inherited value, without retaining its old children. The same applies
+when request query overrides a Client default. `set_default_query` replaces all
+defaults; `#{}` clears them. Combining `default_query` and `set_default_query`
+with non-`undefined` values returns `invalid_argument`. No query environment
+variable is read.
+
+Logical values merge before encoding. At a top-level query key, `omit` removes
+the inherited value; `null` replaces it and disappears during encoding. Empty
+maps/lists also emit no parameters, while empty strings remain. `undefined`
+preserves an inherited value in merge positions as an Erlang adaptation.
+Replacement discards the inherited map, so undefined entries in a replacement
+simply emit nothing. Nested nulls are omitted; nested sentinels are errors,
+without recursive sentinel pruning.
+
+HTTP arrays encode as `tag[]=a&tag[]=b`, matching pinned OpenAI/AsyncOpenAI;
+nested maps use bracket names too. Explicit ordered request pairs may repeat
+scalar keys as `tag=a&tag=b`. They preserve their order and repetitions after
+removing same-named defaults. Unoverridden defaults precede those pairs.
+Python Mapping represents repeated values with arrays, not duplicate logical
+keys. Consequently, duplicate request keys containing any `omit` or `undefined`
+are rejected with `invalid_argument`, rather than guessing a merge rule.
+Maps use deterministic binary-key order, not Python insertion order.
+WebSocket query rules are separate and unchanged. Embedded query in URLs
+remains unsupported; use the structured query fields.
 
 ## Public handles and operations
 
@@ -165,7 +196,8 @@ As in Python `with_options`, `default_headers`/`default_query` merge with inheri
 custom values; `set_default_headers`/`set_default_query` replace those mappings.
 Merge and replacement options for the same mapping are mutually exclusive.
 An empty replacement clears that custom mapping, not necessarily SDK-generated
-headers. Header merging/removal is case-insensitive. `omit` removal must survive
+headers. Final wire header merging/removal is case-insensitive; Client copy
+preserves exact-case keys and their order. `omit` removal must survive
 the full effective-options merge; dropping a tombstone early must not revive a
 default. Not every nullable Python option permits clearing an inherited value.
 
@@ -233,8 +265,7 @@ remains binary. Keep available `status`, `request_id`, `headers`, `body`,
 SDK atom; external error names/values never become atoms. This preserves a
 missing/null distinction that Python optional attributes may collapse to `None`.
 
-Examples of future value/serialization interfaces (not implemented yet;
-`default_headers` is outside the current Client option subset):
+Examples of future value/serialization interfaces (not implemented yet):
 
 ```erlang
 Data = openai_response:to_map(Response),
@@ -242,14 +273,6 @@ error = maps:find(<<"missing_field">>, Data),
 {ok, null} = maps:find(<<"nullable_field">>, Data),
 Json = openai_response:to_json(Response, #{indent => compact}),
 RequestId = openai_response:request_id(Response).
-```
-
-```erlang
-Params = #{input => <<"Hello">>, metadata => null, temperature => undefined},
-{ok, Derived} = openai:with_options(Client, #{
-    default_headers => #{<<"X-Custom">> => omit}
-}).
-%% Sentinels above require documented support at those SDK positions.
 ```
 
 ## Cleanup and terminal outcomes

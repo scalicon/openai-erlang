@@ -26,6 +26,8 @@ Options are maps with only the atom keys below. Unknown or binary keys return
 | `base_url` | Absolute HTTPS URL with nonempty host, valid port and no userinfo/query/fragment | Read `OPENAI_BASE_URL`, otherwise `<<"https://api.openai.com/v1">>` | Preserve the inherited URL |
 | `default_headers` | Ordered `{binary(), binary() \| omit \| undefined}` pairs | Merge `OPENAI_CUSTOM_HEADERS` with explicit pairs | Merge inherited pairs and re-read header environment |
 | `set_default_headers` | Same header pairs, only in `with_options/2` | Rejected with `unsupported_option` | Replace inherited custom pairs; header environment still applies |
+| `default_query` | Map with binary keys and supported query values | Empty map; no query environment variable | Shallow merge with inherited query |
+| `set_default_query` | Same query map, only in `with_options/2` | Rejected with `unsupported_option` | Replace the whole inherited query |
 
 At `new/1`, an absent or `undefined` key uses environment fallback. An explicit
 valid binary or callback takes precedence; an invalid explicit value fails
@@ -71,6 +73,31 @@ it, while this implementation rejects Authorization in Client, environment and
 request headers regardless of case. Host, Content-Length, Transfer-Encoding and
 Connection are also reserved. This is not a permanent compatibility adaptation.
 The full Python SDK/platform header catalog is not implemented here.
+
+`default_query` supplies binary-key map defaults. `with_options` shallow-merges
+them; `set_default_query` replaces them (`#{}` clears them). Request query has
+precedence. Python counterparts are pinned
+[`OpenAI(default_query=...)` and `copy(default_query=... / set_default_query=...)`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_client_auth.py).
+See the [detailed query contract](CONTRACTS.md#http-query-defaults-and-encoding)
+for encoding, nested values, omission and ordered-pair differences.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai),
+{ok, Client} = openai:new(#{
+    api_key => <<"fake-example-key">>, default_query => #{<<"limit">> => 20}
+}),
+try
+    {ok, Merged} = openai:with_options(Client, #{
+        default_query => #{<<"limit">> => 5, <<"tag">> => [<<"example">>]}
+    }),
+    {ok, Replaced} = openai:with_options(Merged, #{set_default_query => #{}}),
+    ok = openai:close(Replaced)
+after
+    ok = openai:close(Client)
+end.
+```
+
+This creates and closes handles only; it sends no requests.
 
 A binary is a ready key value; a callback provides the value later:
 
