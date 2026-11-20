@@ -38,8 +38,8 @@ Other options and undocumented `null`/`omit` positions are rejected explicitly.
 `undefined` in supported overrides preserves the inherited value. Environment
 for API key/base URL is not re-read by `with_options`. `OPENAI_CUSTOM_HEADERS`
 is re-read at construction and copy, with inherited/explicit pairs overlaid
-before the final case-insensitive request merge. See [API](API.md#options) for
-formats, precedence and removal. Authorization override/removal remains an open
+before the final case-insensitive request merge. See [request serialization](#request-serialization)
+for formats, precedence and removal. Authorization override/removal remains an open
 temporary compatibility gap, not a permanent adaptation; the current restriction
 also applies to Client/environment headers. The full SDK/platform header catalog
 is outside the implemented subset.
@@ -81,6 +81,22 @@ or cancellation. After acceptance, timeout reports
 of the caller, and new work is rejected. Failure during active close is normalized
 rather than treated as proof of cleanup. Application shutdown initiates cleanup;
 its return alone is not a per-resource cleanup acknowledgement.
+
+### HTTP client and transport configuration
+
+The SDK owns its Gun HTTP context. Passing a ready HTTP client through
+`http_client` is unsupported at construction and copy, including `null`/`undefined`;
+the result is `unsupported_option`. Unlike Python OpenAI's injected HTTPX client,
+there is no caller-supplied or replacement transport instance.
+Gun is the only runtime transport.
+
+Derived handles share lifecycle and connection reuse. Those behaviors cover only
+that part of the Python contract; they are not an equivalent of HTTP-client
+injection or full HTTPX configuration. Explicit close/application shutdown follow
+the lifecycle guarantees above, without Python object-finalization semantics.
+Configurable timeout/limits, redirect policy, proxy/TLS settings and custom hooks/
+transports have separate capability gaps. Existing internal deadlines/capacity
+bounds and CA verification do not establish parity for these settings.
 
 ### Organization
 
@@ -224,14 +240,41 @@ without raw body suppresses structured JSON and Content-Type whether `json` is
 absent, unset, null or provided; existing raw-body transport behavior is retained.
 JSON object key order is not Python insertion order.
 
-Request headers override generated defaults case-insensitively; `omit` removes
-and `undefined` inherits. Removed defaults are not regenerated.
-Client `default_headers`/`default_query` and immutable merge/replacement are
-implemented; see [API Options](API.md#options) for precedence, omission and
-ordered-pair differences. Absolute URLs,
-embedded query and Authorization override remain temporary transport restrictions,
-not permanent adaptations or full Python parity. Non-GET JSON bodies generate
-Content-Type; the complete Python default-header set is not implemented yet.
+Client header defaults use ordered binary name/value pairs. Invalid names,
+NUL/CR/LF in values and malformed pairs return `invalid_argument` without echoing
+their contents. `with_options(default_headers)` merges by exact, case-sensitive
+name, preserving the position of replaced keys as Python dictionaries do.
+`set_default_headers` replaces custom defaults, not generated SDK headers; `[]`
+clears those inherited custom pairs. Passing both with non-`undefined` values
+fails with `invalid_argument`. Original and sibling handles remain unchanged.
+
+Only the final wire merge is case-insensitive. For example, existing `X-Foo: first`
+followed by `x-foo: last` still sends `last` after replacing `X-Foo` alone.
+Request headers override Client/generated defaults; `omit` removes a header and
+`undefined` inherits. Removal markers survive until final merge; removed defaults
+are not regenerated. Organization/project generated-header positioning is
+described in their respective sections above.
+
+`OPENAI_CUSTOM_HEADERS` is read at `new/1` and again at every `with_options/2`,
+not per request. Lines split on LF; lines without a colon are ignored. The first
+colon separates name/value, both stripped of surrounding whitespace. Repeated
+exact names replace earlier values in place. Environment pairs are overlaid by
+explicit/inherited pairs with the same exact-case dictionary rules. A copy keeps
+old matching inherited values but can pick up new environment keys; replacement
+with `[]` allows current environment values to apply. Invalid/forbidden environment
+headers fail with safe `invalid_argument`.
+
+Consequently an empty `with_options(Client, #{})` inherits effective configuration
+but can change it through this header re-read or fallback for absent/null
+organization/project. It may fail if the current environment is invalid. API key
+and base URL are inherited without reading their environment again.
+
+Authorization override/removal remains a temporary gap: Python permits it, but
+Client/environment/request headers reject it regardless of casing. Host,
+Content-Length, Transfer-Encoding and Connection are also reserved. Absolute URLs
+and embedded query remain temporary restrictions, not permanent adaptations or
+full Python parity. Non-GET JSON bodies generate Content-Type. The SDK/platform
+header set remains unimplemented. Query merge/encoding rules follow below.
 
 ### HTTP query defaults and encoding
 
@@ -302,14 +345,10 @@ Input SDK params accept documented atom keys and binary JSON keys; reject atom/
 binary spellings of the same wire key rather than silently overwriting. Only
 JSON booleans/null and documented SDK sentinels are special atom values.
 
-As in Python `with_options`, `default_headers`/`default_query` merge with inherited
-custom values; `set_default_headers`/`set_default_query` replace those mappings.
-Merge and replacement options for the same mapping are mutually exclusive.
-An empty replacement clears that custom mapping, not necessarily SDK-generated
-headers. Final wire header merging/removal is case-insensitive; Client copy
-preserves exact-case keys and their order. `omit` removal must survive
-the full effective-options merge; dropping a tombstone early must not revive a
-default. Not every nullable Python option permits clearing an inherited value.
+Header/query merge and replacement follow [header serialization](#request-serialization)
+and [query rules](#http-query-defaults-and-encoding). Supported `omit` removal must
+survive the full effective-options merge; dropping a tombstone early must not
+revive a default. Not every nullable Python option permits clearing an inherited value.
 
 | Helper/accessor | Success/error signature | Contract |
 |---|---|---|

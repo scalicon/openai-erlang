@@ -620,6 +620,15 @@ validation(_) ->
         boundary_call(openai, close, [not_a_handle])
     ),
     ?assertEqual([], children()),
+    lists:foreach(
+        fun(Value) ->
+            ?assertMatch(
+                {error, #{kind := unsupported_option}},
+                boundary_call(openai, new, [(options())#{http_client => Value}])
+            )
+        end,
+        [undefined, null, #{}, self()]
+    ),
     {ok, Client} = openai:new(options()),
     ?assertMatch(
         {error, #{kind := invalid_argument}},
@@ -628,6 +637,15 @@ validation(_) ->
     ?assertMatch(
         {error, #{kind := unsupported_option}},
         boundary_call(openai, with_options, [Client, #{max_retries => 0}])
+    ),
+    lists:foreach(
+        fun(Value) ->
+            ?assertMatch(
+                {error, #{kind := unsupported_option}},
+                boundary_call(openai, with_options, [Client, #{http_client => Value}])
+            )
+        end,
+        [undefined, null, #{}, self()]
     ),
     ?assertMatch({ok, _}, openai_client:config(Client)),
     ok = openai:close(Client).
