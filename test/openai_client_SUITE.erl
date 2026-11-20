@@ -146,21 +146,21 @@ immutable_overrides(_) ->
     }),
     ?assertEqual(
         {ok, (options())#{base_url => <<"https://api.openai.com/v1">>}},
-        openai_client:config(Client)
+        key_and_url(Client)
     ),
     ?assertEqual(
         {ok, #{
             api_key => <<"derived-fixture-key">>,
             base_url => <<"https://example.test/custom">>
         }},
-        openai_client:config(Derived)
+        key_and_url(Derived)
     ),
     ?assertEqual(
         {ok, #{
             api_key => <<"derived-fixture-key">>,
             base_url => <<"https://example.test/second">>
         }},
-        openai_client:config(Chained)
+        key_and_url(Chained)
     ),
     ?assertEqual([Pid], children()),
     ok = openai:close(Chained),
@@ -178,7 +178,7 @@ cross_process_use(_) ->
                 go -> ok
             end,
             {ok, Derived} = openai:with_options(Client, #{base_url => <<"https://other.test/v1">>}),
-            Parent ! {Ref, openai_client:config(Derived)}
+            Parent ! {Ref, key_and_url(Derived)}
         end)
      || _ <- lists:seq(1, 8)
     ],
@@ -202,6 +202,10 @@ cross_process_use(_) ->
     ),
     ?assertEqual([Pid], children()),
     ok = openai:close(Client).
+
+key_and_url(Client) ->
+    {ok, Config} = openai_client:config(Client),
+    {ok, maps:with([api_key, base_url], Config)}.
 
 creator_death(_) ->
     Parent = self(),

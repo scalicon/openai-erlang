@@ -29,7 +29,11 @@ One driver owns one operation while a connection worker remains the Gun owner.
     trailers := headers(),
     request_id => binary()
 }.
--type options() :: #{timeout_ms => pos_integer(), cacerts => openai_client:trust()}.
+-type options() :: #{
+    timeout_ms => pos_integer(),
+    cacerts => system | [binary()],
+    follow_redirects => boolean()
+}.
 -type result() :: {ok, response()} | {error, openai:error()}.
 -type state() :: #{
     coordinator := pid(),
@@ -59,7 +63,9 @@ One driver owns one operation while a connection worker remains the Gun owner.
     bytes := non_neg_integer(),
     final => result(),
     cleanup_deadline => integer(),
-    mode => checkin | release
+    mode => checkin | release,
+    redirects := non_neg_integer(),
+    next_wire => openai_request:wire()
 }.
 
 -doc """
@@ -172,7 +178,8 @@ init(Coordinator, Context, Overrides, Request, Options, Deadline, Owner) ->
         attempt => Attempt,
         stage => waiting,
         chunks => [],
-        bytes => 0
+        bytes => 0,
+        redirects => 0
     },
     try
         loop(State)
@@ -301,11 +308,11 @@ dispatch(Message, #{stage := reading} = State) ->
     response_message(Message, State);
 dispatch(Message, #{stage := finishing, pending := Pending, mode := Mode} = State) ->
     case gen_server:check_response(Message, Pending) of
-        {reply, ok} -> report(State, maps:get(final, State));
+        {reply, ok} -> finished(State);
         {reply, _} when Mode =:= checkin -> release_request(State);
         {error, _} when Mode =:= checkin -> release_request(State);
-        {reply, _} -> report(State, maps:get(final, State));
-        {error, _} -> report(State, maps:get(final, State));
+        {reply, _} -> cleanup_failed(State);
+        {error, _} -> cleanup_failed(State);
         no_reply -> State
     end;
 dispatch(_, State) ->
@@ -392,13 +399,27 @@ acquire(
         options := Options
     } = State
 ) ->
+    Wire = maps:get(wire, State),
+    URL = maps:get(url, Wire),
+    Foreign = origin(URL) =/= origin(maps:get(base_url, Config)),
+    #{tls := TLS0} = Transport0 = maps:get(transport, Config),
+    TLS1 =
+        case maps:find(cacerts, Options) of
+            {ok, system} -> lists:keystore(cacerts, 1, TLS0, {cacerts, public_key:cacerts_get()});
+            {ok, CAs} -> lists:keystore(cacerts, 1, TLS0, {cacerts, CAs});
+            error -> TLS0
+        end,
+    TLS =
+        case Foreign of
+            true -> proplists:delete(certs_keys, TLS1);
+            false -> TLS1
+        end,
     Pending = gen_server:send_request(
         Coordinator,
-        {checkout, Context, maps:get(base_url, Config), Attempt,
-            erlang:max(1, erlang:min(30000, Deadline - now_ms())),
-            maps:get(cacerts, Options, system)}
+        {checkout, Context, URL, Attempt, erlang:max(1, erlang:min(30000, Deadline - now_ms())),
+            Transport0#{tls := TLS}}
     ),
-    State#{config => Config, pending := Pending, stage := acquiring}.
+    State#{config => Config, pending => Pending, stage := acquiring}.
 
 %% Preserve dictionary positions: custom, generated organization/project, custom.
 -spec client_headers(openai_client:config()) -> openai_request:headers().
@@ -442,7 +463,7 @@ send_request(
                 Target,
                 Headers,
                 Body,
-                #{reply_to => self(), flow => 1}
+                maps:merge(#{reply_to => self(), flow => 1}, maps:get(route, Lease, #{}))
             ),
             New#{stage := reading, stream => Stream}
     end.
@@ -526,10 +547,95 @@ response_complete(Trailers, #{status := Status, headers := Headers, chunks := Ch
                 string:trim(string:lowercase(T))
              || T <- binary:split(Connection, <<",">>, [global])
             ]),
-    finish({ok, WithId}, Reusable, State).
+    Location = header(<<"location">>, Headers),
+    Config = maps:get(config, State),
+    Follow = maps:get(
+        follow_redirects,
+        maps:get(options, State),
+        maps:get(follow_redirects, Config, true)
+    ),
+    case
+        Follow andalso Location =/= undefined andalso
+            lists:member(Status, [301, 302, 303, 307, 308])
+    of
+        false ->
+            finish({ok, WithId}, Reusable, State);
+        true ->
+            case maps:get(redirects, State) < maps:get(max_redirects, Config, 20) of
+                false ->
+                    finish(error_result(too_many_redirects), Reusable, State);
+                true ->
+                    case openai_request:redirect(maps:get(wire, State), Status, Location) of
+                        {error, _} = Error ->
+                            finish(Error, Reusable, State);
+                        Wire ->
+                            Clean = redirect_headers(Wire, Config),
+                            %% Retired origins must not fill all idle connection slots.
+                            SameOrigin =
+                                origin(maps:get(url, maps:get(wire, State))) =:=
+                                    origin(maps:get(url, Clean)),
+                            finish({ok, WithId}, Reusable andalso SameOrigin, State#{
+                                next_wire => Clean,
+                                redirects := maps:get(redirects, State) + 1
+                            })
+                    end
+            end
+    end.
+
+%% Redirects reuse the previous request, not the credentials preparation path.
+redirect_headers(#{url := URL, headers := Headers} = Wire, Config) ->
+    case origin(URL) =/= origin(maps:get(base_url, Config)) of
+        false ->
+            Wire;
+        true ->
+            ClientNames = [string:lowercase(K) || {K, _} <- maps:get(default_headers, Config, [])],
+            Names = [
+                <<"openai-organization">>,
+                <<"openai-project">>,
+                <<"proxy-authorization">>
+                | ClientNames
+            ],
+            Wire#{headers := [{K, V} || {K, V} <- Headers, not lists:member(K, Names)]}
+    end.
+
+origin(URL) ->
+    #{scheme := Scheme, host := Host} = URI = uri_string:parse(URL),
+    {string:lowercase(Scheme), string:lowercase(Host), maps:get(port, URI, 443)}.
+
+finished(#{next_wire := Wire, config := Config} = State) ->
+    demonitor(maps:get(gun_monitor, State), [flush]),
+    New = maps:without(
+        [
+            next_wire,
+            final,
+            mode,
+            cleanup_deadline,
+            pending,
+            lease,
+            gun_monitor,
+            stream,
+            status,
+            headers
+        ],
+        State
+    ),
+    Ready = New#{wire := Wire, attempt := make_ref(), chunks := [], bytes := 0},
+    case {maps:get(deadline, Ready) > now_ms(), lifecycle_message(Ready)} of
+        {false, _} -> interrupt(timeout, Ready);
+        {_, {stop, Kind}} -> interrupt(Kind, Ready);
+        {true, continue} -> acquire(Config, Ready)
+    end;
+finished(State) ->
+    report(State, maps:get(final, State)).
+
+-spec cleanup_failed(state()) -> no_return().
+cleanup_failed(#{next_wire := _} = State) ->
+    report(State, error_result(cleanup_timeout));
+cleanup_failed(State) ->
+    report(State, maps:get(final, State)).
 
 interrupt(Kind, State) ->
-    interrupt_result(error_result(Kind), State).
+    interrupt_result(error_result(Kind), maps:remove(next_wire, State)).
 
 interrupt_result(_Error, #{stage := finishing, final := {error, _}} = State) ->
     case maps:get(mode, State) of
@@ -588,7 +694,8 @@ header(Name, Headers) ->
     end.
 
 valid_options(Options) when is_map(Options) ->
-    keys(Options, [timeout_ms, cacerts]) andalso valid_timeout(Options) andalso
+    keys(Options, [timeout_ms, cacerts, follow_redirects]) andalso valid_timeout(Options) andalso
+        is_boolean(maps:get(follow_redirects, Options, true)) andalso
         valid_trust(maps:get(cacerts, Options, system));
 valid_options(_) ->
     false.
@@ -622,6 +729,8 @@ error_result(Kind) ->
             closed -> <<"Client context closed">>;
             body_too_large -> <<"HTTP response exceeds the internal body limit">>;
             invalid_response -> <<"Unsupported HTTP response">>;
+            too_many_redirects -> <<"Exceeded maximum redirects">>;
+            invalid_redirect -> <<"Invalid HTTPS redirect">>;
             cleanup_timeout -> <<"HTTP cleanup was not confirmed within its budget">>;
             internal_error -> <<"Unexpected HTTP driver failure">>;
             connection_error -> <<"HTTP connection failed">>

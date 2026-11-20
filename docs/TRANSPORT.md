@@ -18,7 +18,7 @@ Responsibilities:
 |---|---|
 | Client coordinator | Stores configuration and tracks leases, request admission and HTTP context lifecycle. Callbacks do not wait for network operations or process response payloads. |
 | Connection worker | Remains the Gun owner and manages connection startup and cleanup. |
-| Request driver | Sends one HTTP request, receives and buffers its response, and coordinates request cancellation and cleanup outside the coordinator. |
+| Request driver | Sends a request and its redirect hops under one deadline, buffers responses, and coordinates cancellation and cleanup outside the coordinator. |
 
 See [Public contracts](CONTRACTS.md) for lifecycle guarantees, limits, errors and
 the target Realtime lifecycle. Future SDK SSE/WS behavior and full Python parity

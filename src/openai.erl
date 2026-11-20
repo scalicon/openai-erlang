@@ -13,7 +13,7 @@ Creates independent client contexts, derives immutable option overrides and
 explicitly closes shared contexts. The openai application must be started first.
 Client creation and application startup do not open network connections.
 Client options include api_key, base_url, data_residency, organization, project,
-default_headers and default_query;
+default_headers, default_query, follow_redirects, max_redirects, tls, trust_env and proxy;
 with_options also accepts set_default_headers and set_default_query. Internal HTTPS
 transport is implemented; public resource methods are not available yet.
 See docs/CONTRACTS.md.

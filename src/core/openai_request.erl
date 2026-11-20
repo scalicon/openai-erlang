@@ -11,6 +11,9 @@
 -export([
     prepare/1,
     validate_origin/2,
+    foreign/2,
+    destination/2,
+    redirect/3,
     build/3, build/4, build/5,
     escape_path_segment/1,
     merge_headers/1,
@@ -53,6 +56,7 @@
     json => json_value() | omit | undefined
 }.
 -type prepared() :: #{
+    url_query => binary(),
     origin => {binary(), binary(), inet:port_number()},
     ref := reference(),
     method := binary(),
@@ -62,7 +66,11 @@
     body := binary()
 }.
 -type wire() :: #{
-    method := binary(), target := binary(), headers := wire_headers(), body := binary()
+    url := binary(),
+    method := binary(),
+    target := binary(),
+    headers := wire_headers(),
+    body := binary()
 }.
 -type failure() :: {error, openai:error()}.
 
@@ -75,8 +83,9 @@ Null query values vanish after logical defaults/request merging.
 Only top-level query/header merge positions and the whole JSON-body position
 accept SDK sentinels. Arbitrary JSON dictionaries/arrays are never pruned.
 The assembled path preserves existing percent escapes; use escape_path_segment/1
-for a raw identifier first. Absolute HTTPS URLs require a matching effective
-Client origin; embedded query, userinfo and fragment remain unsupported.
+for a raw identifier first. A foreign HTTPS origin requires explicit per-request
+Authorization omission. Embedded query follows the reference Mapping merge;
+userinfo and fragments remain unsupported.
 """.
 -spec prepare(request()) -> {ok, prepared()} | failure().
 prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
@@ -91,7 +100,18 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
                 maps:keys(Request)
             )
         ),
-        {Encoded, Origin} = request_location(Path),
+        check(binary:match(Path, <<"#">>) =:= nomatch),
+        [PathOnly | RawQuery] = binary:split(Path, <<"?">>),
+        {Encoded, Origin} = request_location(PathOnly),
+        URLQuery =
+            case RawQuery of
+                [] ->
+                    <<>>;
+                [Q] ->
+                    check(utf8(Q) andalso percent_escapes(Q)),
+                    check(binary:match(Q, [<<0>>, <<"\r">>, <<"\n">>, <<"\\">>]) =:= nomatch),
+                    uri_string:quote(Q, ":/?[]@!$&'()*+,;=-._~%")
+            end,
         Query = maps:get(query, Request, []),
         check(validate_query(Query) =:= ok),
         {Body, Json} = body(Request, Method),
@@ -109,6 +129,7 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
                 _ -> []
             end,
         Prepared = #{
+            url_query => URLQuery,
             ref => Ref,
             method => iolist_to_binary(string:uppercase(atom_to_binary(Method))),
             path => Encoded,
@@ -160,13 +181,18 @@ build_wire(
         header_layers := [Defaults, Custom, Final]
     } = Prepared
 ) ->
+    EffectiveHeaders =
+        case foreign(Base, Prepared) of
+            true -> [];
+            false -> ClientHeaders
+        end,
     Headers = headers([
         [{<<"authorization">>, <<"Bearer ", Key/binary>>} | Defaults],
-        ClientHeaders,
+        EffectiveHeaders,
         Custom,
         Final
     ]),
-    Query = query(merged_query(ClientQuery, RequestQuery)),
+    Query = combined_query(maps:get(url_query, Prepared, <<>>), ClientQuery, RequestQuery),
     %% The base URL was checked by Client; prepare/1 encoded the request path.
     %% Joining these URI paths must not re-encode either one's percent escapes.
     Joined =
@@ -201,7 +227,13 @@ build_wire(
     ),
     case lists:keymember(<<"authorization">>, 1, Headers) orelse RequestOmit of
         true ->
-            #{method => Method, target => Target, headers => Headers, body => Body};
+            #{
+                url => <<(destination(Base, Prepared))/binary, Target/binary>>,
+                method => Method,
+                target => Target,
+                headers => Headers,
+                body => Body
+            };
         false ->
             {error, #{
                 kind => missing_credentials,
@@ -284,15 +316,125 @@ headers(Layers) ->
 
 -doc "Check absolute origin against effective Client configuration before credentials or checkout.".
 -spec validate_origin(binary(), prepared()) -> ok | failure().
-validate_origin(Base, #{origin := Expected}) ->
+validate_origin(Base, #{origin := Expected} = Prepared) ->
     try url_origin(uri_string:parse(Base)) of
-        Expected -> ok;
-        _ -> invalid()
+        Expected ->
+            ok;
+        _ ->
+            case request_omit(Prepared) of
+                true -> ok;
+                false -> invalid()
+            end
     catch
         error:_ -> invalid()
     end;
 validate_origin(_, _) ->
     ok.
+
+request_omit(#{header_layers := [_, Custom, _]}) ->
+    lists:any(
+        fun({K, V}) ->
+            string:lowercase(K) =:= <<"authorization">> andalso V =:= omit
+        end,
+        Custom
+    ) andalso not lists:keymember(<<"authorization">>, 1, headers([Custom])).
+
+-spec foreign(binary(), prepared()) -> boolean().
+foreign(Base, #{origin := Origin}) ->
+    url_origin(uri_string:parse(Base)) =/= Origin;
+foreign(_, _) ->
+    false.
+
+-doc "Trusted destination authority; the absolute path never inherits the base path.".
+-spec destination(binary(), prepared()) -> binary().
+destination(Base, Prepared) ->
+    {Scheme, Host, Port} = maps:get(origin, Prepared, url_origin(uri_string:parse(Base))),
+    uri_string:recompose(#{scheme => Scheme, host => Host, port => Port, path => <<>>}).
+
+-spec combined_query(binary(), query_defaults(), query()) -> binary().
+combined_query(Raw, Defaults, Request) ->
+    Effective = [
+        {K, V}
+     || {K, V} <- merged_query(Defaults, Request),
+        V =/= omit,
+        V =/= undefined
+    ],
+    case {Raw, Effective} of
+        {_, []} ->
+            Raw;
+        {<<>>, _} ->
+            query(Effective);
+        _ ->
+            {URLPairs, _} = lists:foldl(
+                fun({K, V}, {Acc, Seen}) ->
+                    case maps:is_key(K, Seen) of
+                        true ->
+                            {Acc, Seen};
+                        false ->
+                            {
+                                Acc ++
+                                    [
+                                        {K,
+                                            case V of
+                                                true -> <<>>;
+                                                _ -> V
+                                            end}
+                                    ],
+                                Seen#{K => true}
+                            }
+                    end
+                end,
+                {[], #{}},
+                uri_string:dissect_query(Raw)
+            ),
+            Keys = [K || {K, _} <- Effective],
+            query([{K, V} || {K, V} <- URLPairs, not lists:member(K, Keys)] ++ Effective)
+    end.
+
+-doc "Build one redirect hop from the previous wire request, never reapplying Client auth/query.".
+-spec redirect(wire(), 301 | 302 | 303 | 307 | 308, binary()) -> wire() | failure().
+redirect(#{url := URL, method := Method, headers := Headers, body := Body}, Status, Location) ->
+    Result = safely(fun() ->
+        true = utf8(Location),
+        Absolute = uri_string:resolve(uri_string:quote(Location, ":/?#[]@!$&'()*+,;=-._~%"), URL),
+        NewMethod =
+            case {Status, Method} of
+                {301, <<"POST">>} -> <<"GET">>;
+                {302, M} when M =/= <<"HEAD">>, M =/= <<"QUERY">> -> <<"GET">>;
+                {303, M} when M =/= <<"HEAD">> -> <<"GET">>;
+                _ -> Method
+            end,
+        {ok, P} = prepare(#{
+            ref => make_ref(),
+            method => get,
+            path => Absolute,
+            headers => [{<<"authorization">>, omit}]
+        }),
+        Wire = build(destination(Absolute, P), <<>>, P),
+        {ok, BaseP} = prepare(#{ref => make_ref(), method => get, path => URL}),
+        Cross = maps:get(origin, BaseP) =/= maps:get(origin, P),
+        Changed = NewMethod =/= Method andalso NewMethod =:= <<"GET">>,
+        Clean = [
+            {K, V}
+         || {K, V} <- Headers,
+            K =/= <<"cookie">>,
+            not (Cross andalso K =:= <<"authorization">>),
+            not (Changed andalso (K =:= <<"content-length">> orelse K =:= <<"transfer-encoding">>))
+        ],
+        Wire#{
+            method := NewMethod,
+            headers := Clean,
+            body :=
+                case Changed of
+                    true -> <<>>;
+                    false -> Body
+                end
+        }
+    end),
+    case Result of
+        {error, _} -> {error, #{kind => invalid_redirect, message => <<"Invalid HTTPS redirect">>}};
+        {ok, Wire} -> Wire
+    end.
 
 -spec url_origin(#{scheme := binary(), host := binary(), port => inet:port_number()}) ->
     {binary(), binary(), inet:port_number()}.
@@ -316,7 +458,9 @@ request_location(Path) ->
             check(is_integer(Port) andalso Port > 0 andalso Port =< 65535),
             check(
                 not lists:any(
-                    fun(K) -> maps:is_key(K, URI) end,
+                    fun(K) ->
+                        maps:is_key(K, URI)
+                    end,
                     [userinfo, query, fragment]
                 )
             ),
@@ -557,8 +701,8 @@ check(true) ->
 check(false) ->
     throw(invalid_argument).
 
--spec safely(fun(() -> prepared() | binary() | wire_headers())) ->
-    {ok, prepared() | binary() | wire_headers()} | failure().
+-spec safely(fun(() -> prepared() | wire() | binary() | wire_headers())) ->
+    {ok, prepared() | wire() | binary() | wire_headers()} | failure().
 safely(Fun) ->
     try
         {ok, Fun()}

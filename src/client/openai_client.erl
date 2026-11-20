@@ -23,17 +23,41 @@
     format_status/1
 ]).
 
--export_type([client/0, options/0, config/0, error/0, lease/0, trust/0]).
+-export_type([client/0, options/0, config/0, error/0, lease/0, trust/0, proxy/0, transport/0]).
 
 %% Temporary implementation limit, not a Python SDK default or public option.
 -define(MAX_LEASES, 8).
 
--type api_key() :: binary() | fun(() -> binary()).
+-type api_key() ::
+    binary()
+    | fun(() -> binary()).
 -type organization() :: binary() | null | omit.
 -type project() :: binary() | null | omit.
 %% Named HTTP regions: global, us, eu, ae, au, in, jp (UTF-8 binaries).
 -type data_residency() :: binary().
+-type proxy() ::
+    null
+    | binary()
+    | #{
+        url := binary(),
+        auth => {binary(), binary()},
+        headers => openai_request:headers(),
+        tls => openai_tls:settings()
+    }.
+-type transport() :: #{
+    tls := [ssl:tls_client_option()],
+    proxy :=
+        null
+        | #{
+            url := binary(), headers := [{binary(), binary()}], tls := [ssl:tls_client_option()]
+        }
+}.
 -type options() :: #{
+    follow_redirects => boolean() | undefined,
+    max_redirects => non_neg_integer() | undefined,
+    tls => openai_tls:settings() | undefined,
+    trust_env => boolean() | undefined,
+    proxy => proxy() | undefined,
     data_residency => data_residency() | null | undefined,
     organization => organization() | undefined,
     project => project() | undefined,
@@ -45,6 +69,12 @@
     set_default_query => openai_request:query_defaults() | undefined
 }.
 -type normalized_options() :: #{
+    follow_redirects => boolean(),
+    max_redirects => non_neg_integer(),
+    tls => openai_tls:settings(),
+    trust_env => boolean(),
+    proxy => proxy(),
+    transport => transport(),
     data_residency => data_residency() | null,
     organization => organization(),
     project => project(),
@@ -56,6 +86,12 @@
     set_default_query => openai_request:query_defaults()
 }.
 -type config() :: #{
+    follow_redirects => boolean(),
+    max_redirects => non_neg_integer(),
+    tls => openai_tls:settings(),
+    trust_env => boolean(),
+    proxy => proxy(),
+    transport => transport(),
     organization => organization(),
     project => project(),
     api_key := api_key(),
@@ -64,6 +100,12 @@
     default_query => openai_request:query_defaults()
 }.
 -type overrides() :: #{
+    follow_redirects => boolean(),
+    max_redirects => non_neg_integer(),
+    tls => openai_tls:settings(),
+    trust_env => boolean(),
+    proxy => proxy(),
+    transport => transport(),
     organization => organization(),
     project => project(),
     api_key => api_key(),
@@ -78,9 +120,10 @@
     attempt := reference(),
     lease := reference(),
     worker := pid(),
-    connection := pid()
+    connection := pid(),
+    route => #{tunnel => gun:stream_ref()}
 }.
--type trust() :: system | [binary()].
+-type trust() :: system | [binary()] | transport().
 -type reuse_key() :: {binary(), inet:port_number(), trust()}.
 -type entry() :: #{
     worker := pid() | undefined,
@@ -93,6 +136,7 @@
     phase := connecting | ready | idle | stopping,
     timer := reference(),
     key := reuse_key(),
+    route => #{tunnel => gun:stream_ref()},
     from := gen_server:from() | undefined,
     waiters := [gen_server:from()]
 }.
@@ -129,7 +173,9 @@
     | duplicate_request_ref
     | body_too_large
     | invalid_response
-    | cleanup_timeout.
+    | cleanup_timeout
+    | too_many_redirects
+    | invalid_redirect.
 -type fault_tag() ::
     badarg
     | badmatch
@@ -357,7 +403,9 @@ handle_cast(_, State) ->
 -doc false.
 -spec handle_info(term(), state()) -> {noreply, state()} | {stop, closed_reason(), state()}.
 handle_info({connection_ready, Attempt, Lease, Worker, Gun}, State) ->
-    connection_ready(Attempt, Lease, Worker, Gun, State);
+    connection_ready(Attempt, Lease, Worker, Gun, #{}, State);
+handle_info({connection_ready, Attempt, Lease, Worker, Gun, Route}, State) ->
+    connection_ready(Attempt, Lease, Worker, Gun, Route, State);
 handle_info({connection_failed, Attempt, Lease, Worker}, State) ->
     connection_failed(Attempt, Lease, Worker, State);
 handle_info({connect_timeout, Attempt, Lease}, State) ->
@@ -487,6 +535,7 @@ connection_ready(
     Lease,
     Worker,
     Gun,
+    Route,
     #{context := Context, connections := Entries} = State
 ) ->
     case maps:find(Attempt, Entries) of
@@ -498,13 +547,15 @@ connection_ready(
                 attempt => Attempt,
                 lease => Lease,
                 worker => Worker,
-                connection => Gun
+                connection => Gun,
+                route => Route
             },
             reply_pending(Entry, {ok, Handle}),
             {noreply, State#{
                 connections := Entries#{
                     Attempt := Entry#{
                         phase := ready,
+                        route => Route,
                         from := undefined
                     }
                 }
@@ -665,6 +716,7 @@ reuse_key(URL, Trust) ->
     CAs =
         case Trust of
             system -> system;
+            Map when is_map(Map) -> Map;
             _ -> lists:usort(Trust)
         end,
     {string:lowercase(Host), maps:get(port, URI, 443), CAs}.
@@ -697,7 +749,8 @@ checkout(
                 attempt => Attempt,
                 lease => Lease,
                 worker => maps:get(worker, Entry),
-                connection => maps:get(gun, Entry)
+                connection => maps:get(gun, Entry),
+                route => maps:get(route, Entry, #{})
             },
             Updated = (maps:remove(Old, Entries))#{Attempt => New},
             {reply, {ok, Handle}, State#{connections := Updated}};
@@ -1020,7 +1073,12 @@ option(Key, Value, {ok, Acc}) when
     Key =:= default_headers;
     Key =:= set_default_headers;
     Key =:= default_query;
-    Key =:= set_default_query
+    Key =:= set_default_query;
+    Key =:= follow_redirects;
+    Key =:= max_redirects;
+    Key =:= tls;
+    Key =:= trust_env;
+    Key =:= proxy
 ->
     case valid_option(Key, Value) of
         true -> {ok, Acc#{Key => Value}};
@@ -1031,6 +1089,14 @@ option(_, _, _) ->
 
 valid_option(_, undefined) ->
     true;
+valid_option(Key, Value) when Key =:= follow_redirects; Key =:= trust_env ->
+    is_boolean(Value);
+valid_option(max_redirects, Value) ->
+    is_integer(Value) andalso Value >= 0;
+valid_option(tls, Value) ->
+    openai_tls:valid(Value);
+valid_option(proxy, Value) ->
+    valid_proxy(Value);
 valid_option(api_key, Value) when is_function(Value, 0) ->
     true;
 valid_option(api_key, Value) ->
@@ -1178,8 +1244,12 @@ client_headers(Existing, Options) ->
                     maps:is_key(default_headers, Options) orelse
                     maps:is_key(set_default_headers, Options)
             of
-                true -> {ok, client_query(Existing, Clean#{default_headers => Headers})};
-                false -> {ok, client_query(Existing, Clean)}
+                true ->
+                    transport_options(
+                        Existing, client_query(Existing, Clean#{default_headers => Headers})
+                    );
+                false ->
+                    transport_options(Existing, client_query(Existing, Clean))
             end;
         Error ->
             Error
@@ -1215,6 +1285,133 @@ client_query(Existing, Options) ->
         true -> Clean#{default_query => Query};
         false -> Clean
     end.
+
+-spec transport_options(normalized_options(), normalized_options()) ->
+    {ok, normalized_options()} | failure().
+transport_options(Existing, Options) ->
+    Defaults = #{
+        follow_redirects => true,
+        max_redirects => 20,
+        tls => #{},
+        trust_env => true,
+        proxy => null
+    },
+    Effective = maps:merge(maps:merge(Defaults, Existing), Options),
+    Changed =
+        map_size(Existing) =:= 0 orelse
+            lists:any(
+                fun(K) ->
+                    maps:is_key(K, Options)
+                end,
+                [tls, trust_env, proxy]
+            ),
+    case Changed of
+        false ->
+            {ok, Options};
+        true ->
+            Env = maps:get(trust_env, Effective),
+            case
+                {
+                    openai_tls:resolve(maps:get(tls, Effective), Env),
+                    resolve_proxy(maps:get(proxy, Effective), Env)
+                }
+            of
+                {{ok, TLS}, {ok, Proxy}} ->
+                    Base =
+                        case map_size(Existing) of
+                            0 -> Defaults;
+                            _ -> #{}
+                        end,
+                    {ok, (maps:merge(Base, Options))#{transport => #{tls => TLS, proxy => Proxy}}};
+                _ ->
+                    failure(invalid_argument, <<"Invalid TLS or HTTPS proxy configuration">>)
+            end
+    end.
+
+-spec valid_proxy(term()) -> boolean().
+valid_proxy(null) ->
+    true;
+valid_proxy(URL) when is_binary(URL) ->
+    valid_proxy(#{url => URL});
+valid_proxy(#{url := URL} = Proxy) ->
+    try
+        true = lists:all(
+            fun(K) ->
+                lists:member(K, [url, auth, headers, tls])
+            end,
+            maps:keys(Proxy)
+        ),
+        URI = uri_string:parse(URL),
+        true = valid_url(uri_string:recompose(maps:remove(userinfo, URI))),
+        true = lists:member(maps:get(path, URI, <<>>), [<<>>, <<"/">>]),
+        true = openai_tls:valid(maps:get(tls, Proxy, #{})),
+        {ok, Headers} = openai_request:merge_headers([maps:get(headers, Proxy, [])]),
+        true = openai_request:validate_headers(maps:get(headers, Proxy, [])) =:= ok,
+        false = lists:keymember(<<"authorization">>, 1, Headers),
+        case maps:get(auth, Proxy, undefined) of
+            undefined ->
+                true;
+            {User, Password} ->
+                valid_option(organization, User) andalso
+                    valid_option(organization, Password);
+            _ ->
+                false
+        end
+    catch
+        _:_ -> false
+    end;
+valid_proxy(_) ->
+    false.
+
+-spec resolve_proxy(proxy(), boolean()) ->
+    {ok,
+        null
+        | #{
+            url := binary(),
+            headers := [{binary(), binary()}],
+            tls := [ssl:tls_client_option()]
+        }}
+    | {error, invalid_proxy}.
+resolve_proxy(null, _) ->
+    {ok, null};
+resolve_proxy(URL, Env) when is_binary(URL) ->
+    resolve_proxy(#{url => URL}, Env);
+resolve_proxy(#{url := URL} = Proxy, Env) ->
+    try
+        URI = uri_string:parse(URL),
+        Auth =
+            case maps:get(auth, Proxy, undefined) of
+                undefined ->
+                    case maps:find(userinfo, URI) of
+                        error ->
+                            [];
+                        {ok, UserInfo} ->
+                            proxy_auth([
+                                uri_string:percent_decode(Part)
+                             || Part <- binary:split(UserInfo, <<":">>)
+                            ])
+                    end;
+                {User, Password} ->
+                    proxy_auth([User, Password])
+            end,
+        {ok, Headers} = openai_request:merge_headers([Auth, maps:get(headers, Proxy, [])]),
+        {ok, TLS} = openai_tls:resolve(maps:get(tls, Proxy, #{}), Env),
+        {ok, #{
+            url => uri_string:recompose(maps:remove(userinfo, URI)),
+            headers => Headers,
+            tls => TLS
+        }}
+    catch
+        _:_ -> {error, invalid_proxy}
+    end.
+
+proxy_auth([User]) ->
+    proxy_auth([User, <<>>]);
+proxy_auth([User, Password]) ->
+    [
+        {<<"proxy-authorization">>,
+            <<"Basic ", (base64:encode(<<User/binary, ":", Password/binary>>))/binary>>}
+    ].
 
 -spec environment_headers() -> {ok, openai_request:headers()} | failure().
 environment_headers() ->

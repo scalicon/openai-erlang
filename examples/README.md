@@ -25,8 +25,25 @@ existing rebar3 build.
   It also supplies `default_query`, merges an override and resets it with
   `set_default_query`; query defaults have no environment variable. The example
   creates/closes handles only; query transmission awaits a public resource API.
+  It also configures redirect defaults, certificate-environment selection and a
+  fake HTTPS proxy using public options. No proxy listener is needed to run it:
+  creation/derivation do not connect. See [TLS settings](../docs/API.md#tls-proxy-and-redirects)
+  for local CA and client-certificate PEM configuration.
 - [api_key_provider.erl](api_key_provider.erl): supply a user callback. Creating
   the Client does not evaluate it. Actual key retrieval during a request will
   be demonstrated when a public resource API is available.
 
 See the [API reference](../docs/API.md) and [contracts](../docs/CONTRACTS.md).
+
+To exercise the same public TLS options with your existing local PEM files, set
+`LOCAL_CA_FILE`, `LOCAL_CLIENT_CERT` and `LOCAL_CLIENT_KEY` to their paths, then run:
+
+```sh
+erl -noshell -pa _build/default/lib/*/ebin -pa _checkout/tmp/client-examples -eval '
+ok = api_key:run_tls(list_to_binary(os:getenv("LOCAL_CA_FILE")),
+                     list_to_binary(os:getenv("LOCAL_CLIENT_CERT")),
+                     list_to_binary(os:getenv("LOCAL_CLIENT_KEY"))), halt().'
+```
+
+This loads and validates material and closes the Client. It makes no request;
+client-certificate acceptance by a server is covered by the local HTTPS tests.

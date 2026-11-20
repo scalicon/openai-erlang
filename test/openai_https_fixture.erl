@@ -22,13 +22,22 @@
 }.
 -type step() :: #{expect => expectation(), response := response()}.
 -type routes() :: #{binary() => [step()]}.
--type options() :: #{data_dir => file:filename_all(), observer => pid(), routes => routes()}.
+-type options() :: #{
+    data_dir => file:filename_all(),
+    observer => pid(),
+    routes => routes(),
+    proxy => map(),
+    client_auth => boolean()
+}.
 -type fixture() :: #{
     listener := reference(),
     cacerts := [binary()],
     url := <<_:64, _:_*8>>,
     wrong_host := <<_:64, _:_*8>>,
-    scenario => pid()
+    scenario => pid(),
+    tls := nonempty_list(
+        {cacerts, nonempty_list(term())} | {cert, binary()} | {key, {term(), term()}}
+    )
 }.
 -type request_info() :: #{
     method := binary(),
@@ -48,7 +57,11 @@
     routes := routes(), errors := [diagnostic()], listener_monitor := reference() | undefined
 }.
 -type settings() :: #{
-    data_dir := file:filename_all(), observer := pid() | undefined, scenario => pid()
+    data_dir := file:filename_all(),
+    observer := pid() | undefined,
+    scenario => pid(),
+    proxy => map(),
+    client_auth => boolean()
 }.
 
 -spec start() -> fixture().
@@ -107,14 +120,29 @@ start_listener(Name, TLS, Settings, Scenario) ->
                 ]
         end,
     Dispatch = cowboy_router:compile([{'_', Routes ++ [{"/[...]", ?MODULE, Settings}]}]),
-    {ok, Listener} = cowboy:start_tls(
-        Name,
-        #{
-            socket_opts =>
-                [{ip, {127, 0, 0, 1}}, {port, 0} | TLS]
-        },
-        #{env => #{dispatch => Dispatch}}
-    ),
+    SocketOpts = [{ip, {127, 0, 0, 1}}, {port, 0} | TLS],
+    {ok, Listener} =
+        case Settings of
+            #{proxy := _} ->
+                ranch:start_listener(
+                    Name,
+                    ranch_ssl,
+                    #{socket_opts => SocketOpts},
+                    openai_connect_fixture,
+                    Settings
+                );
+            _ ->
+                Auth =
+                    case maps:get(client_auth, Settings, false) of
+                        true -> [{verify, verify_peer}, {fail_if_no_peer_cert, true}];
+                        false -> []
+                    end,
+                cowboy:start_tls(
+                    Name,
+                    #{socket_opts => Auth ++ SocketOpts},
+                    #{env => #{dispatch => Dispatch}}
+                )
+        end,
     case Scenario of
         #{scenario := Pid} -> ok = gen_server:call(Pid, {listener, Listener});
         #{} -> ok
@@ -123,6 +151,7 @@ start_listener(Name, TLS, Settings, Scenario) ->
     maps:merge(Scenario, #{
         listener => Name,
         cacerts => proplists:get_value(cacerts, TLS),
+        tls => TLS,
         url => <<"https://localhost:", Port/binary, "/">>,
         wrong_host => <<"https://127.0.0.1:", Port/binary, "/">>
     }).
@@ -287,9 +316,10 @@ notify(#{observer := Observer}, Message) ->
 validate_options(Options) ->
     Valid =
         is_map(Options) andalso
+            not (maps:is_key(proxy, Options) andalso maps:is_key(routes, Options)) andalso
             lists:all(
                 fun(K) ->
-                    lists:member(K, [routes, observer, data_dir])
+                    lists:member(K, [routes, observer, data_dir, proxy, client_auth])
                 end,
                 maps:keys(Options)
             ) andalso

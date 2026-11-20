@@ -92,9 +92,10 @@ Derived handles share lifecycle and connection reuse. Those behaviors cover only
 that part of the Python contract; they are not an equivalent of HTTP-client
 injection or full HTTPX configuration. Explicit close/application shutdown follow
 the lifecycle guarantees above, without Python object-finalization semantics.
-Configurable timeout/limits, redirect policy, proxy/TLS settings and custom hooks/
-transports have separate capability gaps. Existing internal deadlines/capacity
-bounds and CA verification do not establish parity for these settings.
+Typed TLS, HTTPS proxy and redirect options cover the implemented transport
+subset described [below](#https-transport-settings). Configurable timeout/limits,
+HTTP/SOCKS proxy and environment routing, cookies and custom hooks/transports
+remain separate gaps. Internal deadlines/capacity do not establish parity for them.
 
 ### Organization
 
@@ -284,31 +285,103 @@ exception reason/stack or returned values in diagnostics. No mutable last-key
 property is exposed. Re-evaluation on retries remains a future retry-policy gate.
 
 Host, Content-Length, Transfer-Encoding and Connection remain reserved. An absolute
-HTTPS request URL is allowed only when its scheme, case-insensitive host and
-effective port match the effective Client base_url. Missing port equals 443; DNS
+HTTPS request URL normally matches the scheme, case-insensitive host and
+effective port of the effective Client base_url. Missing port equals 443; DNS
 is not consulted and different host spellings/ports are not treated as aliases.
 Derived/residency options determine this effective origin, not the original
-coordinator's base URL. Foreign origin is rejected with `invalid_argument` before
-calling a credential callback or checking out a connection.
+coordinator's base URL. A direct foreign origin requires explicit final request
+Authorization omission; otherwise it is rejected with `invalid_argument` before
+calling a credential callback or checking out a connection. An override value,
+Client-only omission or omission followed by a request override does not qualify.
+This is an intentional security difference: Python sends Bearer to direct
+absolute foreign URLs too. An allowed request omit still evaluates the callback
+and callback failure still prevents sending, without environment fallback.
+
+Direct foreign requests do not inherit Client custom/generated headers, including
+organization/project. Explicit request headers remain caller-controlled. Target
+client certificates are removed for a foreign destination, including redirects;
+CA verification remains active. A separately configured proxy certificate belongs
+only to that proxy. These security differences avoid implicit forwarding of
+account credentials; Python preserves more headers. They do not implement the
+separate X.509 token authentication protocol.
 
 An absolute URL uses its own path without a base-path prefix; an empty path means
 `/`. Relative paths retain the existing base-path join. Unicode path text is URI-
 encoded, existing percent escapes remain intact, and literal/percent-encoded
-dot-segments are rejected as before. Absolute userinfo, fragment and embedded
-query (even empty) are rejected; use structured query, which retains Client defaults,
-request precedence and bracket/repeated-pair rules. Scheme-relative URLs and
+dot-segments are rejected as before. Userinfo and fragment remain rejected.
+Embedded query is preserved as raw URI bytes if effective structured query is
+empty after omission. Otherwise URL parameters become a Mapping (the first value
+of repeated URL keys wins), effective defaults/request query override it, and the
+result is encoded. `omit` is removed before this URL merge: omitting the only
+structured key does not erase a same-named URL parameter; `null` participates in
+the merge and vanishes during encoding. This matches the selected Python source.
+For a signed URL requiring byte preservation, clear inherited query and add no
+structured query. Do not infer an anonymous mode or automatic signature repair.
+Structured arrays/bracket and explicit repeated-pair rules remain as documented.
+Scheme-relative URLs and
 non-HTTPS URLs are not accepted by the HTTP request pipeline.
 
-This same-origin subset is a temporary restriction. Pinned Python accepts broader
-absolute destinations and URL components, and normalizes some literal dot-segments;
-these behaviors are not adopted here. Cross-origin/signed downloads remain open.
+These URL restrictions are not full Python URL parity. Pinned Python accepts more
+URL components and normalizes some literal dot-segments; these behaviors are not
+adopted here. Generic signed URL transport does not implement resource downloads.
 An explicit Client base_url still chooses the trusted HTTPS destination, including
 when a derived handle inherits credentials; it is not an arbitrary-URL policy.
-Redirects are not followed: original 3xx status/headers/body are returned without
-another request or replay, including redirects to another origin. Redirect
-following/downgrade rules, proxy and public TLS/mTLS configuration remain future
+Redirects follow by default, matching the SDK wrapper (not bare HTTPX's default),
+with at most 20 hops. Explicit false returns original 3xx status/headers/body.
+Relative Location resolves against the current URL; 301 POST, 302 except HEAD/QUERY,
+and 303 except HEAD become GET without a body; 307/308 retain method/body. Headers
+are derived from the previous wire request: credentials/default query are not
+rebuilt and the callback is not reevaluated per hop. Cross-origin Authorization
+is removed and is not restored on a later return to the original origin.
+Foreign hops also remove account headers and inherited Client custom header names.
+This is stricter than Python's retention of custom/account headers. HTTPS downgrade
+or an unsupported Location returns `invalid_redirect`; exceeding the hop budget
+returns `too_many_redirects`. Redirects share the original overall deadline and
+cancellation/cleanup. They are not transport-failure retries or hidden replay.
+Cross-origin hops release the previous connection after confirmed cleanup before
+acquiring the next one, so a redirect chain does not fill the context's idle slots.
+Cookie storage/Set-Cookie/redirect cookies are not implemented; no cookie parity
+is claimed. HTTP/SOCKS proxy and provider/WSS integration remain future
 capabilities. Non-GET JSON bodies generate Content-Type; the SDK/platform header
 catalog is incomplete. Query merge/encoding rules follow below.
+
+### HTTPS transport settings
+
+Client `tls` is an Erlang mapping of the relevant SSLContext functionality, not
+HTTP-client injection or arbitrary OTP SSL options. Verification is always peer
+and hostname verification, unlike Python's optional `verify=False`. Explicit CA
+bytes/file/directory win over `SSL_CERT_FILE`, then `SSL_CERT_DIR`; certificate
+environment is read only when constructing or explicitly replacing TLS settings
+with `trust_env=true`. Empty copies inherit the snapshot. Default system trust
+is loaded lazily by the worker from OTP's CA store; Python's selected backend may
+use platform truststore/OpenSSL instead. A CA directory loads OpenSSL-style
+`subject_hash.N` PEM entries with matching subject hashes in deterministic order;
+unhashed files are ignored. Loading is eager rather than OpenSSL's lazy lookup.
+It must yield valid certificates.
+
+Certificate/key PEM material is loaded before coordinator initialization and
+stored as immutable TLS values. Client cert/key/password configure transport
+mTLS only, not token exchange, workload/provider identity or special mTLS API
+endpoint selection. Changing TLS settings derives a separate connection identity;
+mutating a PEM file does not mutate already loaded handles. API keys are still
+per-request values and are not connection identity.
+
+An explicit HTTPS proxy has its own TLS trust/client certificate settings and
+CONNECT headers/auth. The worker owns Gun throughout proxy TLS, CONNECT and
+target TLS; `gun_up` for a proxy is not target readiness. A correlated
+`gun_tunnel_up` is required before granting a lease; the tunnel route is retained
+for later requests. Reuse is confined to one context, target origin and effective
+target/proxy TLS/auth configuration. Proxy auth goes only to CONNECT; OpenAI auth
+goes only inside target TLS. There is no direct fallback or automatic reconnect.
+
+Close/cancel/startup failure retain the established monitor-based cleanup and
+bounded escalation. A pending CONNECT may require escalation and exceed close's
+confirmation budget: timeout still means closing, not confirmed cleanup. Gun and
+its tunnel processes must terminate before cleanup is claimed. HTTP/SOCKS proxies,
+proxy environment/NO_PROXY, cookies, SDK WSS and provider/X.509 integration are
+not implemented by this HTTPS proxy subset. Cookie handling will need its own
+request/redirect lifecycle tests; dropping explicit Cookie on a redirect does not
+constitute a cookie jar.
 
 ### HTTP query defaults and encoding
 

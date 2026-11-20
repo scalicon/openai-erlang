@@ -8,7 +8,7 @@
 
 -moduledoc "Local Client lifecycle using only the public API and a fake key.".
 
--export([run/0]).
+-export([run/0, run_tls/3]).
 
 -spec run() -> ok.
 run() ->
@@ -37,8 +37,34 @@ run() ->
             set_default_headers => [],
             set_default_query => #{}
         }),
-        ok = openai:close(Replaced),
+        %% Typed transport options replace backend injection. This opens no proxy connection.
+        {ok, Transport} = openai:with_options(Replaced, #{
+            follow_redirects => false,
+            max_redirects => 3,
+            trust_env => false,
+            tls => #{},
+            proxy => #{
+                url => <<"https://localhost:8443">>,
+                auth => {<<"fake-user">>, <<"fake-password">>}
+            }
+        }),
+        ok = openai:close(Transport),
         io:format("Derived Client closed the shared context; no network requests made.~n")
+    after
+        ok = openai:close(Client)
+    end.
+
+-doc "Load existing local CA/client PEM files using public options; make no request.".
+-spec run_tls(binary(), binary(), binary()) -> ok.
+run_tls(CAFile, CertFile, KeyFile) ->
+    {ok, _} = application:ensure_all_started(openai),
+    {ok, Client} = openai:new(#{
+        api_key => <<"fake-example-key">>,
+        trust_env => false,
+        tls => #{cacertfile => CAFile, certfile => CertFile, keyfile => KeyFile}
+    }),
+    try
+        io:format("TLS material loaded; no network requests made.~n")
     after
         ok = openai:close(Client)
     end.

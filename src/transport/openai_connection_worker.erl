@@ -6,7 +6,7 @@
 
 -module(openai_connection_worker).
 
--moduledoc "Internal permanent Gun owner for one exclusive connection lease; no requests.".
+-moduledoc "Gun owner for leased direct/HTTPS CONNECT connections; never handles API payload.".
 
 -export([start_link/6, init/6]).
 
@@ -17,6 +17,10 @@
     lease := reference(),
     gun := pid(),
     gun_monitor := reference(),
+    transport := openai_client:transport(),
+    url := binary(),
+    timeout := pos_integer(),
+    tunnel := undefined | gun:stream_ref(),
     stopping := boolean()
 }.
 
@@ -47,9 +51,10 @@ init(Coordinator, Attempt, Lease, URL, Timeout, Trust) ->
     process_flag(trap_exit, true),
     Monitor = monitor(process, Coordinator),
     proc_lib:init_ack({ok, self()}),
+    Transport = transport(Trust),
     Result =
         try
-            open(Coordinator, Attempt, Lease, URL, Timeout, Trust)
+            open(Coordinator, Attempt, Lease, URL, Timeout, Transport)
         catch
             _:_ -> {error, startup_failed}
         end,
@@ -62,6 +67,10 @@ init(Coordinator, Attempt, Lease, URL, Timeout, Trust) ->
                 lease => Lease,
                 gun => Gun,
                 gun_monitor => monitor(process, Gun),
+                transport => Transport,
+                url => URL,
+                timeout => Timeout,
+                tunnel => undefined,
                 stopping => false
             });
         {error, _} ->
@@ -69,19 +78,14 @@ init(Coordinator, Attempt, Lease, URL, Timeout, Trust) ->
             exit(normal)
     end.
 
-open(Coordinator, Attempt, Lease, URL, Timeout, Trust) ->
-    #{host := Host} = Uri = uri_string:parse(URL),
-    CAs =
-        case Trust of
-            system -> public_key:cacerts_get();
-            _ -> Trust
+open(Coordinator, Attempt, Lease, URL, Timeout, #{tls := TLS0, proxy := Proxy}) ->
+    {Endpoint, TLS1} =
+        case Proxy of
+            null -> {URL, TLS0};
+            #{url := ProxyURL, tls := ProxyTLS} -> {ProxyURL, ProxyTLS}
         end,
-    TLS = [
-        {verify, verify_peer},
-        {cacerts, CAs},
-        {server_name_indication, binary_to_list(Host)},
-        {customize_hostname_check, [{match_fun, public_key:pkix_verify_hostname_match_fun(https)}]}
-    ],
+    #{host := Host} = Uri = uri_string:parse(Endpoint),
+    TLS = openai_tls:options(Host, TLS1),
     gun:open(binary_to_list(Host), maps:get(port, Uri, 443), #{
         transport => tls,
         protocols => [http],
@@ -108,8 +112,47 @@ loop(
 ) ->
     receive
         {gun_up, Gun, http} when not Stopping ->
-            Coordinator ! {connection_ready, Attempt, Lease, self(), Gun},
+            case maps:get(proxy, maps:get(transport, State)) of
+                null ->
+                    Coordinator ! {connection_ready, Attempt, Lease, self(), Gun},
+                    loop(State);
+                #{headers := Headers} ->
+                    #{host := Host} = URI = uri_string:parse(maps:get(url, State)),
+                    Tunnel = gun:connect(
+                        Gun,
+                        #{
+                            host => binary_to_list(Host),
+                            port => maps:get(port, URI, 443),
+                            transport => tls,
+                            protocols => [http],
+                            tls_opts => openai_tls:options(
+                                Host, maps:get(tls, maps:get(transport, State))
+                            ),
+                            tls_handshake_timeout => maps:get(timeout, State)
+                        },
+                        Headers
+                    ),
+                    loop(State#{tunnel := Tunnel})
+            end;
+        {gun_tunnel_up, Gun, Tunnel, http} when not Stopping ->
+            _ =
+                case maps:get(tunnel, State) of
+                    Tunnel ->
+                        Coordinator !
+                            {connection_ready, Attempt, Lease, self(), Gun, #{tunnel => Tunnel}};
+                    _ ->
+                        ok
+                end,
             loop(State);
+        {gun_response, Gun, _, _, Status, _} when Status < 200; Status >= 300 ->
+            Coordinator ! {connection_failed, Attempt, Lease, self()},
+            loop(stop(State));
+        {gun_error, Gun, _, _} ->
+            Coordinator ! {connection_failed, Attempt, Lease, self()},
+            loop(stop(State));
+        {gun_error, Gun, _} ->
+            Coordinator ! {connection_failed, Attempt, Lease, self()},
+            loop(stop(State));
         {'DOWN', GunMonitor, process, Gun, _} ->
             exit(normal);
         {'DOWN', Monitor, process, Coordinator, _} ->
@@ -126,6 +169,14 @@ loop(
         _ ->
             loop(State)
     end.
+
+-spec transport(openai_client:trust()) -> openai_client:transport().
+transport(#{tls := _, proxy := _} = Options) ->
+    Options;
+transport(system) ->
+    #{tls => [], proxy => null};
+transport(Trust) ->
+    #{tls => [{cacerts, Trust}], proxy => null}.
 
 stop(#{stopping := true} = State) ->
     State;

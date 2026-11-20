@@ -4,6 +4,7 @@
 - [openai:with_options/2](#openaiwith_options2)
 - [openai:close/1](#openaiclose1)
 - [Options](#options)
+- [TLS, proxy and redirects](#tls-proxy-and-redirects)
 - [OpenAI and AsyncOpenAI](#openai-and-asyncopenai)
 - [Error values](#error-values)
 
@@ -107,6 +108,11 @@ HTTPX configuration parity. See [transport scope](CONTRACTS.md#http-client-and-t
 | `set_default_headers` | Same header pairs, only in `with_options/2` | Rejected with `unsupported_option` | Replace inherited custom pairs; header environment still applies |
 | `default_query` | Map with binary keys and supported query values | Empty map; no query environment variable | Shallow merge with inherited query |
 | `set_default_query` | Same query map, only in `with_options/2` | Rejected with `unsupported_option` | Replace the whole inherited query |
+| `follow_redirects` | Boolean | `true`, matching the Python SDK wrapper | Preserve inherited value |
+| `max_redirects` | Nonnegative integer | `20` | Preserve inherited value |
+| `tls` | Typed TLS map; see below | System trust, subject to certificate environment | Preserve loaded settings; an explicit map replaces TLS settings |
+| `trust_env` | Boolean | `true` for certificate environment | Preserve; changing it resolves TLS settings again |
+| `proxy` | `null`, HTTPS binary URL or typed proxy map | `null` (direct) | Preserve; `null` selects direct transport |
 
 At `new/1`, an absent or `undefined` key uses environment fallback. An explicit
 valid binary or callback takes precedence; an invalid explicit value fails
@@ -114,7 +120,7 @@ without fallback. Missing environment credentials return `missing_credentials`;
 an empty or invalid environment value returns `invalid_argument`.
 `with_options/2` never re-reads the API-key environment. `null` and `omit` are
 not supported whole-option values except for the documented organization/project
-and data_residency rules below.
+and data_residency rules below, or `proxy => null`.
 The URL policy is a current implementation restriction.
 
 `organization` supplies the OpenAI-Organization header. Python counterpart:
@@ -235,6 +241,62 @@ exception reason, stack or value. There is no public request method yet;
 the callback example therefore demonstrates creation only. Callback lifecycle
 and the difference from Python's mutable last-key property are described in
 [CONTRACTS](CONTRACTS.md#supported-client-lifecycle).
+
+## TLS, proxy and redirects
+
+The SDK still owns Gun; these options do not inject an HTTP client. Python
+counterparts are
+[`DefaultHttpxClient` / `DefaultAsyncHttpxClient`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_base_client.py).
+
+```erlang
+{ok, Client} = openai:new(#{api_key => <<"fake-key">>, trust_env => false}),
+try
+    {ok, Derived} = openai:with_options(Client, #{
+        follow_redirects => false,
+        max_redirects => 3,
+        proxy => #{url => <<"https://localhost:8443">>,
+                   auth => {<<"fake-user">>, <<"fake-password">>}}
+    }),
+    ok = openai:close(Derived)
+after
+    ok = openai:close(Client)
+end.
+```
+
+This example creates and closes handles without connecting to a proxy. Public
+resource methods are not available yet. Redirect following defaults to `true`;
+disabling it returns the original response. The hop limit is independent of
+retries; HTTPS downgrade is rejected.
+
+`tls` accepts one of `cacerts => [DERBinary]`, `cacertfile => PEMPathBinary` or
+`capath => DirectoryBinary`; omitting all three selects system trust.
+Client certificates use both `certfile` and `keyfile` (PEM path binaries), with
+optional `password => Binary` for an encrypted key. Files are loaded at
+construction or explicit TLS replacement; malformed/unreadable material returns
+`invalid_argument` without its contents. Peer and hostname verification cannot
+be disabled. For example, with existing PEM files:
+
+```erlang
+{ok, Client} = openai:new(#{api_key => <<"fake-key">>, trust_env => false,
+    tls => #{cacertfile => <<"local-ca.pem">>,
+             certfile => <<"client-cert.pem">>, keyfile => <<"client-key.pem">>}}),
+try ok after ok = openai:close(Client) end.
+```
+
+Explicit CA settings take precedence over `SSL_CERT_FILE`, then `SSL_CERT_DIR`,
+then system trust. `trust_env => false` ignores certificate environment. An
+empty copy inherits the loaded configuration; explicit `tls` or `trust_env`
+resolves it again. System trust is loaded lazily at connection time.
+
+The proxy map accepts `url`, optional `auth => {UserBinary, PasswordBinary}`,
+ordered binary `headers` pairs and a separate `tls` map for proxy verification
+or its client certificate. Proxy URL userinfo is also supported; explicit `auth`
+wins. Target TLS settings never become proxy TLS settings. HTTP/SOCKS proxies
+and proxy-environment/NO_PROXY handling remain unsupported; `trust_env` currently
+affects certificate settings only. This is not full HTTPX configuration parity.
+
+See [transport contracts](CONTRACTS.md#https-transport-settings) for credential
+isolation, CA-directory differences, cleanup and compatibility limits.
 
 ## OpenAI and AsyncOpenAI
 
