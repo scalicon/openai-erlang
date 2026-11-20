@@ -18,6 +18,7 @@ run() ->
         api_key => <<"fake-example-key">>,
         base_url => <<"https://example.com/v1">>,
         organization => <<"org-example">>,
+        project => <<"proj-example">>,
         default_headers => [{<<"X-Example">>, <<"base">>}],
         default_query => #{<<"example">> => [<<"base">>, <<"second">>]}
     }),
@@ -25,6 +26,7 @@ run() ->
         {ok, Derived} = openai:with_options(Client, #{
             base_url => <<"https://example.com/custom///">>,
             organization => <<"org-derived">>,
+            project => <<"proj-derived">>,
             default_headers => [{<<"X-Example">>, <<"derived">>}],
             default_query => #{<<"example">> => [<<"derived">>]}
         }),

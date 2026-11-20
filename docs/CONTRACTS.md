@@ -24,6 +24,7 @@ are supported; binary keys and all unknown keys are rejected:
 | `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or a zero-arity function returning such a binary. If unset/`undefined` at `new`, read `OPENAI_API_KEY` once; missing credentials fail. An invalid explicit value never falls back to environment. |
 | `base_url` | Absolute HTTPS URL with a nonempty host and a valid port. If unset/`undefined` at `new`, read `OPENAI_BASE_URL`, otherwise use `<<"https://api.openai.com/v1">>` when the variable is unset. Invalid explicit/environment values fail. Userinfo, query and fragment are rejected. |
 | `organization` | UTF-8 binary without NUL/CR/LF (empty allowed), `null` or `omit`; absent/`undefined` means no argument. Construction and copy have distinct rules below. |
+| `project` | Same value types and construction/copy rules as organization, independently using `OPENAI_PROJECT_ID` and OpenAI-Project. |
 | `default_headers` | Ordered binary header pairs, including supported omission markers. Constructor defaults and immutable copy merge; environment behavior follows pinned Python. |
 | `set_default_headers` | Replacement of custom defaults, only in `with_options`; mutually exclusive with `default_headers`. |
 | `default_query` | Binary-key map, shallow constructor/copy defaults. Logical request values override whole same-named defaults before HTTP encoding. |
@@ -107,6 +108,36 @@ Only the final wire merge is case-insensitive. Request headers override that
 result regardless of casing, and request `omit` removes it. A canonical custom
 `omit` likewise removes it. Provider/workload identity and WebSocket organization
 behavior are outside this contract's implemented HTTP subset.
+
+### Project
+
+`project` accepts a UTF-8 binary without NUL/CR/LF, including `<<>>`, or `null`/
+`omit`; `undefined` means an absent argument. Construction reads `OPENAI_PROJECT_ID`
+only for absent/`undefined`/`null`. An unset variable means no generated project
+header; an empty environment value or explicit empty binary sends an empty header.
+An explicit binary or constructor `omit` bypasses environment. Invalid values fail
+with `invalid_argument` without echoing their contents.
+
+Copy follows pinned Python `project or inherited_project`, then constructor
+fallback: absent/`undefined`/`null`/`omit`/`<<>>` inherits; a nonempty binary replaces.
+Inherited absence/`null` re-reads the project environment; inherited empty binary
+or `omit` remains unchanged. Thus neither `null` nor copy `omit` clears a project.
+Organization and project resolve independently; changing one does not replace
+the other, and original/sibling handles are immutable.
+
+Both headers share Python's dictionary assembly order: custom headers, generated
+OpenAI-Organization, generated OpenAI-Project, then custom headers again. Exact-case
+updates preserve positions; final wire merge is case-insensitive. The organization
+casing rules above therefore also apply to project, including suppression of a
+differently cased custom header by a later generated `omit`. Request overrides and
+removal apply last. A custom canonical OpenAI-Project may override/remove the
+generated value without changing the Client option itself.
+
+Erlang uses binary values and immutable handles rather than Python strings and
+mutable client properties. NUL/CR/LF rejection is eager header-safety validation.
+Provider/workload identity and WebSocket behavior are outside this HTTP subset.
+Local tests verify formation/precedence of both headers; live application of project
+or organization by OpenAI has not been verified.
 
 ### Transport status
 

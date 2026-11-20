@@ -25,6 +25,7 @@ Options are maps with only the atom keys below. Unknown or binary keys return
 | `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or `fun(() -> binary())` returning such a key | Read `OPENAI_API_KEY` once | Preserve the inherited key or callback |
 | `base_url` | Absolute HTTPS URL with nonempty host, valid port and no userinfo/query/fragment | Read `OPENAI_BASE_URL`, otherwise `<<"https://api.openai.com/v1">>` | Preserve the inherited URL |
 | `organization` | UTF-8 binary without NUL/CR/LF (including empty), `null` or `omit` | Read `OPENAI_ORG_ID` for absent/`undefined`/`null`; otherwise use the explicit value | Inherit; an inherited `null` reads environment again |
+| `project` | Same values as `organization` | Read `OPENAI_PROJECT_ID` for absent/`undefined`/`null`; otherwise use the explicit value | Inherit; an inherited `null` reads environment again |
 | `default_headers` | Ordered `{binary(), binary() \| omit \| undefined}` pairs | Merge `OPENAI_CUSTOM_HEADERS` with explicit pairs | Merge inherited pairs and re-read header environment |
 | `set_default_headers` | Same header pairs, only in `with_options/2` | Rejected with `unsupported_option` | Replace inherited custom pairs; header environment still applies |
 | `default_query` | Map with binary keys and supported query values | Empty map; no query environment variable | Shallow merge with inherited query |
@@ -35,7 +36,7 @@ valid binary or callback takes precedence; an invalid explicit value fails
 without fallback. Missing environment credentials return `missing_credentials`;
 an empty or invalid environment value returns `invalid_argument`.
 `with_options/2` never re-reads the API-key environment. `null` and `omit` are
-not supported whole-option values except for the organization rules below.
+not supported whole-option values except for the organization/project rules below.
 The URL policy is a current implementation restriction.
 
 `organization` supplies the OpenAI-Organization header. Python counterpart:
@@ -44,10 +45,17 @@ Construction accepts an empty binary as an empty header; copy treats it, `null`
 and `omit` as inheritance. See the [organization contract](CONTRACTS.md#organization)
 for environment, omission and header precedence details.
 
+`project` independently supplies OpenAI-Project with the same construction/copy
+rules, using `OPENAI_PROJECT_ID`. Python counterpart:
+[`OpenAI(project=...)` and `copy(project=...)`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_client_auth.py).
+See the [project contract](CONTRACTS.md#project) for detailed rules and differences.
+
 ```erlang
-{ok, Client} = openai:new(#{api_key => <<"fake-key">>, organization => <<"org-example">>}),
+{ok, Client} = openai:new(#{
+    api_key => <<"fake-key">>, organization => <<"org-example">>, project => <<"proj-example">>
+}),
 try
-    {ok, Derived} = openai:with_options(Client, #{organization => <<"org-other">>}),
+    {ok, Derived} = openai:with_options(Client, #{project => <<"proj-other">>}),
     ok = openai:close(Derived)
 after
     ok = openai:close(Client)

@@ -30,8 +30,10 @@
 
 -type api_key() :: binary() | fun(() -> binary()).
 -type organization() :: binary() | null | omit.
+-type project() :: binary() | null | omit.
 -type options() :: #{
     organization => organization() | undefined,
+    project => project() | undefined,
     api_key => api_key() | undefined,
     base_url => binary() | undefined,
     default_headers => openai_request:headers() | undefined,
@@ -41,6 +43,7 @@
 }.
 -type normalized_options() :: #{
     organization => organization(),
+    project => project(),
     api_key => api_key(),
     base_url => binary(),
     default_headers => openai_request:headers(),
@@ -50,6 +53,7 @@
 }.
 -type config() :: #{
     organization => organization(),
+    project => project(),
     api_key := api_key(),
     base_url := binary(),
     default_headers => openai_request:headers(),
@@ -57,6 +61,7 @@
 }.
 -type overrides() :: #{
     organization => organization(),
+    project => project(),
     api_key => api_key(),
     base_url => binary(),
     default_headers => openai_request:headers(),
@@ -805,7 +810,7 @@ start_context(Supervisor, Config) ->
 derive(#{context := Context, overrides := Parent} = Client, Options) when is_map(Parent) ->
     case call(Client, {config, Context, Parent}, with_options) of
         #{api_key := _} = Config ->
-            case organization(Config, Options) of
+            case identity_options(Config, Options) of
                 {ok, Overrides} -> {ok, Client#{overrides := maps:merge(Parent, Overrides)}};
                 Error -> Error
             end;
@@ -1001,6 +1006,7 @@ option(Key, Value, {ok, Acc}) when
     Key =:= api_key;
     Key =:= base_url;
     Key =:= organization;
+    Key =:= project;
     Key =:= default_headers;
     Key =:= set_default_headers;
     Key =:= default_query;
@@ -1022,9 +1028,11 @@ valid_option(api_key, Value) ->
         binary:match(Value, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch;
 valid_option(base_url, Value) ->
     utf8(Value) andalso valid_url(Value);
-valid_option(organization, Value) when Value =:= null; Value =:= omit ->
+valid_option(Key, Value) when
+    (Key =:= organization orelse Key =:= project) andalso (Value =:= null orelse Value =:= omit)
+->
     true;
-valid_option(organization, Value) ->
+valid_option(Key, Value) when Key =:= organization; Key =:= project ->
     utf8(Value) andalso binary:match(Value, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch;
 valid_option(Key, Value) when Key =:= default_headers; Key =:= set_default_headers ->
     openai_request:validate_headers(Value) =:= ok;
@@ -1057,7 +1065,7 @@ valid_url(Value) ->
 -spec credentials(normalized_options()) -> {ok, config()} | failure().
 credentials(#{api_key := _} = Options) ->
     case base_url(Options) of
-        {ok, Config} -> organization(#{}, Config);
+        {ok, Config} -> identity_options(#{}, Config);
         Error -> Error
     end;
 credentials(Options) ->
@@ -1077,36 +1085,51 @@ base_url(Options) ->
             end
     end.
 
-%% Python copy uses `organization or inherited`, then constructor None fallback.
--spec organization(normalized_options(), normalized_options()) ->
+%% Both Python identity options use `given or inherited`, then None/env fallback.
+-spec identity_options(normalized_options(), normalized_options()) ->
     {ok, normalized_options()} | failure().
-organization(Existing, Options) ->
-    Given = maps:get(organization, Options, null),
+identity_options(Existing, Options) ->
+    case identity_option(organization, "OPENAI_ORG_ID", Existing, Options) of
+        {ok, WithOrganization} ->
+            case identity_option(project, "OPENAI_PROJECT_ID", Existing, WithOrganization) of
+                {ok, WithProject} -> client_headers(Existing, WithProject);
+                Error -> Error
+            end;
+        Error ->
+            Error
+    end.
+
+-spec identity_option(organization | project, string(), normalized_options(), normalized_options()) ->
+    {ok, normalized_options()} | failure().
+identity_option(Key, Environment, Existing, Options) ->
+    Given = maps:get(Key, Options, null),
     Value =
         case
             map_size(Existing) > 0 andalso
                 (Given =:= null orelse Given =:= omit orelse Given =:= <<>>)
         of
-            true -> maps:get(organization, Existing, null);
+            true -> maps:get(Key, Existing, null);
             false -> Given
         end,
-    case {Value, os_organization(Value)} of
-        {null, false} ->
-            client_headers(Existing, maps:remove(organization, Options));
-        {_, Resolved} ->
-            case valid_option(organization, Resolved) of
-                true -> client_headers(Existing, Options#{organization => Resolved});
-                false -> failure(invalid_argument, <<"Invalid organization value">>)
+    Resolved =
+        case Value of
+            null ->
+                case os:getenv(Environment) of
+                    false -> null;
+                    Env -> unicode:characters_to_binary(Env)
+                end;
+            _ ->
+                Value
+        end,
+    case Resolved of
+        null ->
+            {ok, maps:remove(Key, Options)};
+        _ ->
+            case valid_option(Key, Resolved) of
+                true -> {ok, Options#{Key => Resolved}};
+                false -> failure(invalid_argument, <<"Invalid organization or project value">>)
             end
     end.
-
-os_organization(null) ->
-    case os:getenv("OPENAI_ORG_ID") of
-        false -> false;
-        Value -> unicode:characters_to_binary(Value)
-    end;
-os_organization(Value) ->
-    Value.
 
 %% Python copy merges case-sensitive dictionaries before the final wire merge.
 -spec client_headers(normalized_options(), normalized_options()) ->

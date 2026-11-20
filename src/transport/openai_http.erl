@@ -370,21 +370,26 @@ acquire(
     ),
     State#{config => Config, pending := Pending, stage := acquiring}.
 
-%% Preserve Python dictionary positions: custom, generated organization, custom.
+%% Preserve dictionary positions: custom, generated organization/project, custom.
 -spec client_headers(openai_client:config()) -> openai_request:headers().
 client_headers(Config) ->
     Custom = maps:get(default_headers, Config, []),
-    Name = <<"OpenAI-Organization">>,
-    Value =
-        case maps:get(organization, Config, null) of
-            null -> omit;
-            Organization -> Organization
+    lists:foldl(
+        fun({Key, Name}, Headers) ->
+            Value =
+                case maps:get(Key, Config, null) of
+                    null -> omit;
+                    Identity -> Identity
+                end,
+            case lists:keymember(Name, 1, Custom) of
+                %% The final custom update restores an exact key in place.
+                true -> Headers;
+                false -> Headers ++ [{Name, Value}]
+            end
         end,
-    case lists:keymember(Name, 1, Custom) of
-        %% The final custom update restores this exact key at its original position.
-        true -> Custom;
-        false -> Custom ++ [{Name, Value}]
-    end.
+        Custom,
+        [{organization, <<"OpenAI-Organization">>}, {project, <<"OpenAI-Project">>}]
+    ).
 
 send_request(Lease, #{config := Config, request := Request, deadline := Deadline} = State) ->
     Gun = maps:get(connection, Lease),

@@ -17,6 +17,7 @@
     client_query_invalid/1,
     client_headers/1,
     organization/1,
+    project/1,
     client_headers_environment/1,
     client_headers_invalid/1,
     binary_credentials/1,
@@ -67,6 +68,7 @@ all() ->
         client_query_invalid,
         client_headers,
         organization,
+        project,
         client_headers_environment,
         client_headers_invalid,
         binary_credentials,
@@ -430,6 +432,212 @@ client_headers_invalid(Config) ->
         })
     ),
     no_credential_request().
+
+project(Config) ->
+    Names = ["OPENAI_ORG_ID", "OPENAI_PROJECT_ID", "OPENAI_CUSTOM_HEADERS"],
+    Saved = [{Name, os:getenv(Name)} || Name <- Names],
+    try
+        lists:foreach(
+            fun(Name) ->
+                true = os:unsetenv(Name)
+            end,
+            Names
+        ),
+        project_environment(Config),
+        true = os:putenv("OPENAI_ORG_ID", "org-env"),
+        true = os:putenv("OPENAI_PROJECT_ID", "proj-env"),
+        project_values(Config),
+        project_headers(Config),
+        project_invalid(Config)
+    after
+        lists:foreach(
+            fun({Name, Value}) ->
+                restore_environment(Name, Value)
+            end,
+            Saved
+        )
+    end.
+
+project_environment(Config) ->
+    {ok, C} = organization_client(#{}, Config),
+    try
+        assert_identities(C, [], undefined, undefined, Config),
+        lists:foreach(
+            fun(Value) ->
+                {ok, Copy} = openai:with_options(C, #{project => Value}),
+                assert_identities(Copy, [], undefined, undefined, Config)
+            end,
+            [null, undefined, omit, <<>>]
+        ),
+        true = os:putenv("OPENAI_PROJECT_ID", "proj-first"),
+        {ok, ProjectOnly} = openai:with_options(C, #{}),
+        assert_identities(ProjectOnly, [], undefined, <<"proj-first">>, Config),
+        true = os:putenv("OPENAI_ORG_ID", "org-second"),
+        true = os:putenv("OPENAI_PROJECT_ID", "proj-second"),
+        {ok, Copy} = openai:with_options(ProjectOnly, #{}),
+        assert_identities(Copy, [], <<"org-second">>, <<"proj-first">>, Config),
+        assert_identities(C, [], undefined, undefined, Config),
+        true = os:unsetenv("OPENAI_PROJECT_ID"),
+        {ok, OrgOnly} = openai:with_options(C, #{}),
+        true = os:putenv("OPENAI_ORG_ID", "org-third"),
+        true = os:putenv("OPENAI_PROJECT_ID", "proj-third"),
+        {ok, Both} = openai:with_options(OrgOnly, #{}),
+        assert_identities(Both, [], <<"org-second">>, <<"proj-third">>, Config),
+        true = os:putenv("OPENAI_PROJECT_ID", ""),
+        {ok, EmptyProject} = openai:with_options(OrgOnly, #{}),
+        assert_identities(EmptyProject, [], <<"org-second">>, <<>>, Config)
+    after
+        ok = openai:close(C)
+    end.
+
+project_values(Config) ->
+    lists:foreach(
+        fun({Value, Expected}) ->
+            {ok, C} = organization_client(
+                #{organization => <<"org-fixed">>, project => Value}, Config
+            ),
+            try
+                assert_identities(C, [], <<"org-fixed">>, Expected, Config),
+                {ok, LowerProject} = openai:with_options(C, #{
+                    default_headers => [{<<"openai-project">>, <<"custom">>}]
+                }),
+                assert_identities(LowerProject, [], <<"org-fixed">>, Expected, Config),
+                lists:foreach(
+                    fun(Inherit) ->
+                        {ok, Copy} = openai:with_options(C, #{project => Inherit}),
+                        assert_identities(Copy, [], <<"org-fixed">>, Expected, Config)
+                    end,
+                    [null, undefined, omit, <<>>]
+                ),
+                {ok, ChangedProject} = openai:with_options(C, #{project => <<"proj-new">>}),
+                {ok, ChangedOrg} = openai:with_options(C, #{organization => <<"org-new">>}),
+                assert_identities(ChangedProject, [], <<"org-fixed">>, <<"proj-new">>, Config),
+                assert_identities(ChangedOrg, [], <<"org-new">>, Expected, Config),
+                assert_identities(C, [], <<"org-fixed">>, Expected, Config)
+            after
+                ok = openai:close(C)
+            end
+        end,
+        [
+            {<<"proj-explicit">>, <<"proj-explicit">>},
+            {<<>>, <<>>},
+            {omit, undefined},
+            {null, <<"proj-env">>},
+            {undefined, <<"proj-env">>}
+        ]
+    ).
+
+project_headers(Config) ->
+    {ok, C} = organization_client(
+        #{organization => <<"org-base">>, project => <<"proj-base">>}, Config
+    ),
+    try
+        lists:foreach(
+            fun({Headers, Org, Project}) ->
+                {ok, Copy} = openai:with_options(C, #{default_headers => Headers}),
+                assert_identities(Copy, [], Org, Project, Config),
+                assert_identities(
+                    Copy,
+                    [
+                        {<<"OPENAI-PROJECT">>, <<"proj-request">>},
+                        {<<"openai-organization">>, omit}
+                    ],
+                    undefined,
+                    <<"proj-request">>,
+                    Config
+                ),
+                assert_identities(
+                    Copy,
+                    [
+                        {<<"OpenAI-Project">>, omit},
+                        {<<"OPENAI-ORGANIZATION">>, <<"org-request">>}
+                    ],
+                    <<"org-request">>,
+                    undefined,
+                    Config
+                ),
+                assert_identities(Copy, [{<<"OpenAI-Project">>, undefined}], Org, Project, Config)
+            end,
+            [
+                {
+                    [
+                        {<<"OpenAI-Organization">>, <<"org-custom">>},
+                        {<<"OpenAI-Project">>, <<"proj-custom">>}
+                    ],
+                    <<"org-custom">>,
+                    <<"proj-custom">>
+                },
+                {
+                    [
+                        {<<"openai-organization">>, <<"org-custom">>},
+                        {<<"openai-project">>, <<"proj-custom">>}
+                    ],
+                    <<"org-base">>,
+                    <<"proj-base">>
+                },
+                {
+                    [
+                        {<<"OpenAI-Project">>, <<"proj-first">>},
+                        {<<"openai-project">>, <<"proj-last">>}
+                    ],
+                    <<"org-base">>,
+                    <<"proj-last">>
+                },
+                {
+                    [
+                        {<<"openai-project">>, <<"proj-first">>},
+                        {<<"OpenAI-Project">>, <<"proj-last">>}
+                    ],
+                    <<"org-base">>,
+                    <<"proj-last">>
+                },
+                {[{<<"OpenAI-Project">>, omit}], <<"org-base">>, undefined}
+            ]
+        ),
+        true = os:putenv(
+            "OPENAI_CUSTOM_HEADERS", "OpenAI-Project: proj-env-custom\nopenai-organization: ignored"
+        ),
+        {ok, Env} = openai:with_options(C, #{}),
+        assert_identities(Env, [], <<"org-base">>, <<"proj-env-custom">>, Config)
+    after
+        ok = openai:close(C),
+        true = os:unsetenv("OPENAI_CUSTOM_HEADERS")
+    end.
+
+project_invalid(Config) ->
+    lists:foreach(
+        fun(Value) ->
+            ?assertEqual(
+                {error, #{kind => invalid_argument, message => <<"Invalid Client option value">>}},
+                organization_client(#{project => Value}, Config)
+            ),
+            ?assertEqual(
+                {error, #{kind => invalid_argument, message => <<"Invalid Client option value">>}},
+                openai:with_options(client(Config), #{project => Value})
+            )
+        end,
+        [42, false, [], #{}, <<0>>, <<"private\r\nproject">>, <<255>>]
+    ),
+    true = os:putenv("OPENAI_PROJECT_ID", "invalid\nproject"),
+    ?assertEqual(
+        {error, #{kind => invalid_argument, message => <<"Invalid organization or project value">>}},
+        organization_client(#{}, Config)
+    ),
+    {ok, C} = organization_client(#{project => <<"proj-explicit">>}, Config),
+    try
+        {ok, Copy} = openai:with_options(C, #{}),
+        assert_identities(Copy, [], <<"org-env">>, <<"proj-explicit">>, Config)
+    after
+        ok = openai:close(C)
+    end,
+    no_credential_request().
+
+assert_identities(C, Extra, Org, Project, Config) ->
+    Headers = header_request(C, Extra, Config),
+    ?assertEqual({Org, Project}, {
+        maps:get(<<"openai-organization">>, Headers, undefined),
+        maps:get(<<"openai-project">>, Headers, undefined)
+    }).
 
 organization(Config) ->
     Saved = os:getenv("OPENAI_ORG_ID"),
