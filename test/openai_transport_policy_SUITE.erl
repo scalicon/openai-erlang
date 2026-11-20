@@ -1104,6 +1104,7 @@ with_tls_files(F, Fun) ->
         filename:join(project_dir(), "_checkout/tmp"),
         "tls-" ++ integer_to_list(erlang:unique_integer([positive]))
     ),
+    ok = filelib:ensure_dir(Dir),
     ok = file:make_dir(Dir),
     CA = filename:join(Dir, "ca.pem"),
     Cert = filename:join(Dir, "cert.pem"),
