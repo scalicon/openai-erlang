@@ -118,17 +118,20 @@ prepare(_) ->
     invalid().
 
 -doc "Build the wire request from checked config and a prepared request. Authorization is per request.".
--spec build(binary(), binary(), prepared()) -> wire().
+-spec build(binary(), binary(), prepared()) -> wire() | failure().
 build(Base, Key, Request) ->
     build(Base, Key, [], Request).
 
 -doc "Build with Client custom headers between generated defaults and request overrides.".
--spec build(binary(), binary(), headers(), prepared()) -> wire().
+-spec build(binary(), binary(), headers(), prepared()) -> wire() | failure().
 build(Base, Key, ClientHeaders, Request) ->
     build(Base, Key, ClientHeaders, #{}, Request).
 
--doc "Merge logical Client and request query before HTTP encoding; arrays use brackets.".
--spec build(binary(), binary(), headers(), query_defaults(), prepared()) -> wire().
+-doc """
+Merge auth/default/Client/request headers once and encode the effective query.
+Return missing_credentials if auth is absent without an explicit request omit.
+""".
+-spec build(binary(), binary(), headers(), query_defaults(), prepared()) -> wire() | failure().
 build(Base, Key, ClientHeaders, ClientQuery, #{
     method := Method,
     path := Path,
@@ -136,7 +139,12 @@ build(Base, Key, ClientHeaders, ClientQuery, #{
     body := Body,
     header_layers := [Defaults, Custom, Final]
 }) ->
-    Headers = headers([Defaults, ClientHeaders, Custom, Final]),
+    Headers = headers([
+        [{<<"authorization">>, <<"Bearer ", Key/binary>>} | Defaults],
+        ClientHeaders,
+        Custom,
+        Final
+    ]),
     Query = query(merged_query(ClientQuery, RequestQuery)),
     BasePath = maps:get(path, uri_string:parse(Base), <<>>),
     Prefix =
@@ -159,12 +167,22 @@ build(Base, Key, ClientHeaders, ClientQuery, #{
             <<>> -> Joined;
             _ -> <<Joined/binary, "?", Query/binary>>
         end,
-    #{
-        method => Method,
-        target => Target,
-        headers => [{<<"authorization">>, <<"Bearer ", Key/binary>>} | Headers],
-        body => Body
-    }.
+    %% Python permits missing authentication only when explicitly omitted per request.
+    RequestOmit = lists:any(
+        fun({Name, Value}) ->
+            string:lowercase(Name) =:= <<"authorization">> andalso Value =:= omit
+        end,
+        Custom
+    ),
+    case lists:keymember(<<"authorization">>, 1, Headers) orelse RequestOmit of
+        true ->
+            #{method => Method, target => Target, headers => Headers, body => Body};
+        false ->
+            {error, #{
+                kind => missing_credentials,
+                message => <<"Could not resolve HTTP authentication">>
+            }}
+    end.
 
 -doc "Quote one raw path segment, including literal percent signs and embedded slashes.".
 -spec escape_path_segment(binary()) -> {ok, binary()} | failure().
@@ -183,7 +201,7 @@ merge_headers(Layers) ->
         headers(Layers)
     end).
 
--doc "Validate user header pairs without consuming omission markers or allowing transport overrides.".
+-doc "Validate header pairs without consuming omission markers; framing headers remain reserved.".
 -spec validate_headers(headers()) -> ok | failure().
 validate_headers(Value) ->
     case
@@ -194,7 +212,6 @@ validate_headers(Value) ->
                     check(is_binary(K)),
                     check(
                         not lists:member(string:lowercase(K), [
-                            <<"authorization">>,
                             <<"host">>,
                             <<"content-length">>,
                             <<"transfer-encoding">>,

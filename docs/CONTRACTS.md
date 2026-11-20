@@ -39,10 +39,8 @@ Other options and undocumented `null`/`omit` positions are rejected explicitly.
 for API key/base URL is not re-read by `with_options`. `OPENAI_CUSTOM_HEADERS`
 is re-read at construction and copy, with inherited/explicit pairs overlaid
 before the final case-insensitive request merge. See [request serialization](#request-serialization)
-for formats, precedence and removal. Authorization override/removal remains an open
-temporary compatibility gap, not a permanent adaptation; the current restriction
-also applies to Client/environment headers. The full SDK/platform header catalog
-is outside the implemented subset.
+for formats, precedence and removal, including Authorization. The full SDK/platform
+header catalog is outside the implemented subset.
 
 A credential callback is evaluated only for a Bearer-authenticated request,
 before opening a connection, never during `new` or `with_options`. It runs in
@@ -269,12 +267,31 @@ but can change it through this header re-read or fallback for absent/null
 organization/project. It may fail if the current environment is invalid. API key
 and base URL are inherited without reading their environment again.
 
-Authorization override/removal remains a temporary gap: Python permits it, but
-Client/environment/request headers reject it regardless of casing. Host,
-Content-Length, Transfer-Encoding and Connection are also reserved. Absolute URLs
-and embedded query remain temporary restrictions, not permanent adaptations or
-full Python parity. Non-GET JSON bodies generate Content-Type. The SDK/platform
-header set remains unimplemented. Query merge/encoding rules follow below.
+Generated Bearer Authorization participates in this same merge, before Client/
+environment/request headers. Mixed-case values cannot produce duplicate final
+Authorization headers. Request `omit` explicitly allows its absence; `undefined`
+inherits and is not explicit omission. Client-only `omit` that leaves no final
+Authorization returns `missing_credentials` without sending an HTTP request:
+pinned Python raises TypeError in this case. A later request override can restore
+Authorization, or a request `omit` can explicitly allow it to remain absent.
+The constructor still requires a configured API key/callback as before.
+
+For a Bearer operation the callback is evaluated once even with override/removal.
+The resolved key is a generated default; explicit Client/request authorization
+still follows the merge rules. Callback failure returns `credential_provider_failed`
+before opening a connection or sending the request, without environment fallback,
+exception reason/stack or returned values in diagnostics. No mutable last-key
+property is exposed. Re-evaluation on retries remains a future retry-policy gate.
+
+Host, Content-Length, Transfer-Encoding and Connection remain reserved. Absolute
+request URLs, signed downloads and embedded query are unsupported; explicit
+Client base_url chooses the trusted HTTPS destination, including when a derived
+handle inherits credentials. This is not a credential policy for arbitrary URLs.
+Redirects are not followed: original 3xx status/headers/body are returned without
+another request or replay, including redirects to another origin. Redirect
+following/downgrade rules, proxy and public TLS/mTLS configuration remain future
+capabilities. Non-GET JSON bodies generate Content-Type; the SDK/platform header
+catalog is incomplete. Query merge/encoding rules follow below.
 
 ### HTTP query defaults and encoding
 

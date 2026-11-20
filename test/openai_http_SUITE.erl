@@ -19,6 +19,8 @@
     organization/1,
     project/1,
     data_residency/1,
+    authorization_layers/1,
+    no_redirect_following/1,
     client_headers_environment/1,
     client_headers_invalid/1,
     binary_credentials/1,
@@ -71,6 +73,8 @@ all() ->
         organization,
         project,
         data_residency,
+        authorization_layers,
+        no_redirect_following,
         client_headers_environment,
         client_headers_invalid,
         binary_credentials,
@@ -382,7 +386,7 @@ client_headers_environment(Config) ->
             after
                 ok = openai:close(Explicit)
             end,
-            true = os:putenv("OPENAI_CUSTOM_HEADERS", "Authorization: fake-forbidden"),
+            true = os:putenv("OPENAI_CUSTOM_HEADERS", "Host: forbidden"),
             ?assertMatch({error, #{kind := invalid_argument}}, headers_client([], Config)),
             ?assertMatch({error, #{kind := invalid_argument}}, openai:with_options(C, #{})),
             true = os:unsetenv("OPENAI_CUSTOM_HEADERS"),
@@ -415,7 +419,6 @@ client_headers_invalid(Config) ->
             #{},
             [{<<"bad name">>, <<"v">>}],
             [{<<"x-test">>, <<"bad\r\nvalue">>}],
-            [{<<"AuThOrIzAtIoN">>, <<"fake-forbidden">>}],
             [{<<"Host">>, omit}],
             [{<<"X">>, null}],
             [malformed]
@@ -434,6 +437,232 @@ client_headers_invalid(Config) ->
         })
     ),
     no_credential_request().
+
+authorization_layers(Config) ->
+    Saved = os:getenv("OPENAI_CUSTOM_HEADERS"),
+    try
+        lists:foreach(
+            fun(Mode) ->
+                lists:foreach(
+                    fun(Row) ->
+                        authorization_case(Mode, Row, Config)
+                    end,
+                    authorization_vectors()
+                )
+            end,
+            [binary, callback, callback_error]
+        )
+    after
+        restore_environment("OPENAI_CUSTOM_HEADERS", Saved)
+    end.
+
+authorization_vectors() ->
+    [
+        {[], [], "", automatic},
+        {[{<<"Authorization">>, <<"Bearer client">>}], [], "", <<"Bearer client">>},
+        {[{<<"authorization">>, <<"Bearer client">>}], [], "", <<"Bearer client">>},
+        {[{<<"Authorization">>, omit}], [], "", missing_credentials},
+        {[], [{<<"aUtHoRiZaTiOn">>, <<"Bearer request">>}], "", <<"Bearer request">>},
+        {[], [{<<"AUTHORIZATION">>, omit}], "", undefined},
+        {
+            [{<<"authorization">>, <<"Bearer client">>}],
+            [{<<"Authorization">>, omit}],
+            "",
+            undefined
+        },
+        {
+            [{<<"Authorization">>, omit}],
+            [{<<"authorization">>, <<"Bearer request">>}],
+            "",
+            <<"Bearer request">>
+        },
+        {
+            [{<<"Authorization">>, <<"Bearer first">>}, {<<"authorization">>, <<"Bearer last">>}],
+            [],
+            "",
+            <<"Bearer last">>
+        },
+        {
+            [{<<"authorization">>, <<"Bearer first">>}, {<<"Authorization">>, <<"Bearer last">>}],
+            [],
+            "",
+            <<"Bearer last">>
+        },
+        {
+            [],
+            [{<<"Authorization">>, <<"Bearer first">>}, {<<"authorization">>, <<"Bearer last">>}],
+            "",
+            <<"Bearer last">>
+        },
+        {
+            [],
+            [{<<"Authorization">>, <<"Bearer first">>}, {<<"authorization">>, omit}],
+            "",
+            undefined
+        },
+        {
+            [],
+            [{<<"Authorization">>, omit}, {<<"authorization">>, <<"Bearer last">>}],
+            "",
+            <<"Bearer last">>
+        },
+        {[], [], "Authorization: Bearer env", <<"Bearer env">>},
+        {
+            [{<<"Authorization">>, <<"Bearer client">>}],
+            [],
+            "authorization: Bearer env",
+            <<"Bearer client">>
+        },
+        {
+            [],
+            [{<<"Authorization">>, <<"Bearer request">>}],
+            "Authorization: Bearer env",
+            <<"Bearer request">>
+        },
+        {
+            [{<<"Authorization">>, <<"Bearer client">>}],
+            [{<<"AUTHORIZATION">>, undefined}],
+            "",
+            <<"Bearer client">>
+        },
+        {
+            [{<<"Authorization">>, undefined}],
+            [{<<"authorization">>, undefined}],
+            "Authorization: Bearer env",
+            <<"Bearer env">>
+        }
+    ].
+
+authorization_case(Mode, {Defaults, Extra, Environment, Expected0}, Config) ->
+    true = os:putenv("OPENAI_CUSTOM_HEADERS", Environment),
+    {ok, C} = headers_client(Defaults, Config),
+    Ref = make_ref(),
+    Parent = self(),
+    Provider = fun() ->
+        Parent ! {auth_provider, Ref, self()},
+        case Mode of
+            callback_error -> error(<<"private-auth-callback">>);
+            _ -> <<"fake-resolved">>
+        end
+    end,
+    try
+        Key =
+            case Mode of
+                binary -> <<"fake-test-key">>;
+                _ -> Provider
+            end,
+        {ok, Client} = openai:with_options(C, #{api_key => Key}),
+        receive
+            {auth_provider, Ref, _} -> error(eager_auth_provider)
+        after 0 -> ok
+        end,
+        Result = openai_http:request(
+            Client,
+            (request(get, <<"/echo">>))#{headers => Extra},
+            options(Config)
+        ),
+        case Mode of
+            binary ->
+                ok;
+            _ ->
+                receive
+                    {auth_provider, Ref, Worker} ->
+                        M = monitor(process, Worker),
+                        down(M, Worker)
+                after 1000 -> error(auth_provider_not_called)
+                end
+        end,
+        receive
+            {auth_provider, Ref, _} -> error(extra_auth_provider_call)
+        after 0 -> ok
+        end,
+        case {Mode, Expected0} of
+            {callback_error, _} ->
+                ?assertEqual(
+                    {error, #{
+                        kind => credential_provider_failed,
+                        message => <<"Credential provider failed">>
+                    }},
+                    Result
+                ),
+                no_credential_request();
+            {_, missing_credentials} ->
+                ?assertMatch({error, #{kind := missing_credentials}}, Result),
+                no_credential_request();
+            _ ->
+                ?assertMatch({ok, #{status := 200}}, Result),
+                Expected =
+                    case {Mode, Expected0} of
+                        {binary, automatic} -> <<"Bearer fake-test-key">>;
+                        {callback, automatic} -> <<"Bearer fake-resolved">>;
+                        _ -> Expected0
+                    end,
+                Info = observed(),
+                %% Never print Authorization values on an assertion failure.
+                ?assert(maps:get(authorization, Info) =:= Expected)
+        end
+    after
+        ok = openai:close(C)
+    end.
+
+no_redirect_following(_) ->
+    Target = openai_https_fixture:start(#{routes => #{}, observer => self()}),
+    try
+        Location = <<(maps:get(url, Target))/binary, "leaked">>,
+        Steps = [
+            #{
+                response => #{
+                    status => Status,
+                    headers => #{<<"location">> => Location},
+                    body => <<"not followed">>
+                }
+            }
+         || Status <- [302, 307]
+        ],
+        Source = openai_https_fixture:start(#{
+            routes => #{<<"/v1/redirect">> => Steps}, observer => self()
+        }),
+        try
+            {ok, C} = openai:new(#{
+                api_key => <<"fake-redirect-key">>,
+                base_url => <<(maps:get(url, Source))/binary, "v1">>
+            }),
+            try
+                lists:foreach(
+                    fun(Status) ->
+                        {ok, R} = openai_http:request(
+                            C,
+                            request(get, <<"/redirect">>),
+                            #{timeout_ms => 3000, cacerts => maps:get(cacerts, Source)}
+                        ),
+                        ?assertEqual(Status, maps:get(status, R)),
+                        ?assertEqual(<<"not followed">>, maps:get(body, R)),
+                        ?assertEqual(
+                            Location, proplists:get_value(<<"location">>, maps:get(headers, R))
+                        ),
+                        Info = observed(),
+                        ?assertEqual(<<"/v1/redirect">>, maps:get(path, Info)),
+                        ?assert(maps:get(authorization, Info) =:= <<"Bearer fake-redirect-key">>)
+                    end,
+                    [302, 307]
+                )
+            after
+                ok = openai:close(C)
+            end,
+            %% Driver/connection cleanup has completed; no background replay remains.
+            ok = openai_https_fixture:assert_complete(Source),
+            ok = openai_https_fixture:assert_complete(Target),
+            Metrics = maps:get(metrics, ranch:info(maps:get(listener, Target))),
+            Accepted = [N || {{conns_sup, _, accept}, N} <- maps:to_list(Metrics)],
+            ?assert(Accepted =/= []),
+            ?assertEqual(0, lists:sum(Accepted)),
+            no_credential_request()
+        after
+            ok = openai_https_fixture:stop(Source)
+        end
+    after
+        ok = openai_https_fixture:stop(Target)
+    end.
 
 data_residency(Config) ->
     C = client(Config),
@@ -1237,7 +1466,7 @@ serialization_rejection(Config) ->
         [
             #{path => <<"/%2e%2E/echo">>},
             #{query => [{<<"x">>, [omit]}]},
-            #{headers => [{<<"AUTHORIZATION">>, omit}]},
+            #{headers => [{<<"AUTHORIZATION">>, <<"private\r\ninjected">>}]},
             #{json => #{<<"nested">> => [undefined]}},
             #{body => <<>>, json => #{}},
             #{json => #{<<"text">> => <<255>>}}
@@ -1272,7 +1501,7 @@ validation(Config) ->
             R = (request(get, <<"/models">>))#{headers => [{Header, <<"replacement">>}]},
             ?assertMatch({error, #{kind := invalid_argument}}, openai_http:request(C, R, O))
         end,
-        [<<"Authorization">>, <<"aUtHoRiZaTiOn">>, <<"HOST">>, <<"x-bad\rname">>]
+        [<<"HOST">>, <<"x-bad\rname">>]
     ),
     lists:foreach(
         fun(Path) ->

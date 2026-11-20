@@ -172,7 +172,10 @@ replaces them. `OPENAI_CUSTOM_HEADERS` is read at construction and copy; request
 headers override defaults within the supported transport rules. For validation,
 casing, parsing and `omit`/`undefined` rules, see
 [header serialization](CONTRACTS.md#request-serialization).
-Authorization override remains unsupported; this is an open compatibility gap.
+Authorization overrides use the same merge and produce at most one header.
+Explicit request omission can suppress it; Client-only omission may return
+`missing_credentials`. Bearer callbacks still run when headers override or remove
+Authorization. See the contract for these distinctions and safe failure behavior.
 
 ```erlang
 {ok, Client} = openai:new(#{

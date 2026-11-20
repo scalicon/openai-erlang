@@ -242,11 +242,33 @@ header_layers(_) ->
     ?assertEqual(undefined, proplists:get_value(<<"accept">>, Headers)),
     ?assertEqual(<<"Bearer fake-key">>, proplists:get_value(<<"authorization">>, Headers)),
     lists:foreach(
+        fun(Extra) ->
+            Auth = [
+                {Name, Value}
+             || {Name, Value} <- maps:get(headers, wire(#{headers => Extra})),
+                Name =:= <<"authorization">>
+            ],
+            ?assert(length(Auth) =< 1)
+        end,
+        [
+            [{<<"Authorization">>, <<"Bearer override">>}],
+            [{<<"Authorization">>, <<"first">>}, {<<"authorization">>, <<"last">>}],
+            [{<<"Authorization">>, omit}],
+            [{<<"AUTHORIZATION">>, undefined}]
+        ]
+    ),
+    ?assertEqual(
+        undefined,
+        proplists:get_value(
+            <<"authorization">>,
+            maps:get(headers, wire(#{headers => [{<<"Authorization">>, omit}]}))
+        )
+    ),
+    lists:foreach(
         fun(H) ->
             invalid(#{headers => H})
         end,
         [
-            [{<<"AuThOrIzAtIoN">>, omit}],
             [{<<"Host">>, <<"other">>}],
             [{<<"X-Test">>, <<"bad\r\nvalue">>}],
             [{<<"bad name">>, <<"x">>}],

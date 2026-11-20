@@ -41,6 +41,7 @@ One driver owns one operation while a connection worker remains the Gun owner.
     coordinator_monitor := reference(),
     request := openai_request:prepared(),
     config => openai_client:config(),
+    wire => openai_request:wire(),
     deadline := integer(),
     attempt := reference(),
     pending => gen_server:request_id(),
@@ -335,8 +336,28 @@ before_acquire(Config, State) ->
     case lifecycle_message(State) of
         continue ->
             case maps:get(deadline, State) > now_ms() of
-                true -> acquire(Config, State);
-                false -> interrupt(timeout, State)
+                true ->
+                    %% Build once before checkout, so local auth errors do not connect.
+                    case
+                        openai_request:build(
+                            maps:get(base_url, Config),
+                            maps:get(api_key, Config),
+                            client_headers(Config),
+                            maps:get(default_query, Config, #{}),
+                            maps:get(request, State)
+                        )
+                    of
+                        {error, _} = Error ->
+                            finish(Error, false, State);
+                        Wire ->
+                            case {maps:get(deadline, State) > now_ms(), lifecycle_message(State)} of
+                                {false, _} -> interrupt(timeout, State);
+                                {_, {stop, Kind}} -> interrupt(Kind, State);
+                                {true, continue} -> acquire(Config, State#{wire => Wire})
+                            end
+                    end;
+                false ->
+                    interrupt(timeout, State)
             end;
         {stop, Kind} ->
             interrupt(Kind, State)
@@ -391,37 +412,30 @@ client_headers(Config) ->
         [{organization, <<"OpenAI-Organization">>}, {project, <<"OpenAI-Project">>}]
     ).
 
-send_request(Lease, #{config := Config, request := Request, deadline := Deadline} = State) ->
+send_request(
+    Lease,
+    #{
+        wire := #{method := Method, target := Target, headers := Headers, body := Body},
+        deadline := Deadline
+    } = State
+) ->
     Gun = maps:get(connection, Lease),
     New = State#{lease => Lease, gun_monitor => monitor(process, Gun)},
-    case Deadline > now_ms() of
-        false ->
+    case {Deadline > now_ms(), lifecycle_message(New)} of
+        {false, _} ->
             interrupt(timeout, New);
-        true ->
-            #{method := Method, target := Target, headers := Headers, body := Body} =
-                openai_request:build(
-                    maps:get(base_url, Config),
-                    maps:get(api_key, Config),
-                    client_headers(Config),
-                    maps:get(default_query, Config, #{}),
-                    Request
-                ),
-            case {Deadline > now_ms(), lifecycle_message(New)} of
-                {false, _} ->
-                    interrupt(timeout, New);
-                {_, {stop, Kind}} ->
-                    interrupt(Kind, New);
-                {true, continue} ->
-                    Stream = gun:request(
-                        Gun,
-                        Method,
-                        Target,
-                        Headers,
-                        Body,
-                        #{reply_to => self(), flow => 1}
-                    ),
-                    New#{stage := reading, stream => Stream}
-            end
+        {_, {stop, Kind}} ->
+            interrupt(Kind, New);
+        {true, continue} ->
+            Stream = gun:request(
+                Gun,
+                Method,
+                Target,
+                Headers,
+                Body,
+                #{reply_to => self(), flow => 1}
+            ),
+            New#{stage := reading, stream => Stream}
     end.
 
 response_message(
