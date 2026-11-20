@@ -8,7 +8,7 @@
 
 -moduledoc "Pure internal request serialization; no processes or network operations.".
 
--export([prepare/1, build/3, escape_path_segment/1, merge_headers/1]).
+-export([prepare/1, build/3, build/4, escape_path_segment/1, merge_headers/1, validate_headers/1]).
 
 -export_type([request/0, prepared/0, headers/0, query/0, json_value/0, wire/0]).
 
@@ -48,7 +48,7 @@
     method := binary(),
     path := binary(),
     query := binary(),
-    headers := wire_headers(),
+    header_layers := [headers()],
     body := binary()
 }.
 -type wire() :: #{
@@ -82,43 +82,24 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
         Query = query(maps:get(query, Request, [])),
         {Body, Json} = body(Request, Method),
         Custom = maps:get(headers, Request, []),
-        check(is_list(Custom)),
-        lists:foreach(
-            fun({K, _}) ->
-                check(is_binary(K)),
-                check(
-                    not lists:member(
-                        string:lowercase(K),
-                        [
-                            <<"authorization">>,
-                            <<"host">>,
-                            <<"content-length">>,
-                            <<"transfer-encoding">>,
-                            <<"connection">>
-                        ]
-                    )
-                )
-            end,
-            Custom
-        ),
+        check(validate_headers(Custom) =:= ok),
         Defaults =
             [{<<"accept">>, <<"application/json">>}] ++
                 case Json of
                     true -> [{<<"content-type">>, <<"application/json">>}];
                     false -> []
                 end,
-        Headers0 = headers([Defaults, Custom]),
-        Headers =
+        Final =
             case {Method, maps:is_key(body, Request)} of
-                {get, false} -> headers([Headers0, [{<<"content-type">>, omit}]]);
-                _ -> Headers0
+                {get, false} -> [{<<"content-type">>, omit}];
+                _ -> []
             end,
         #{
             ref => Ref,
             method => iolist_to_binary(string:uppercase(atom_to_binary(Method))),
             path => Encoded,
             query => Query,
-            headers => Headers,
+            header_layers => [Defaults, Custom, Final],
             body => Body
         }
     end);
@@ -127,7 +108,19 @@ prepare(_) ->
 
 -doc "Build the wire request from checked config and a prepared request. Authorization is per request.".
 -spec build(binary(), binary(), prepared()) -> wire().
-build(Base, Key, #{method := Method, path := Path, query := Query, headers := Headers, body := Body}) ->
+build(Base, Key, Request) ->
+    build(Base, Key, [], Request).
+
+-doc "Build with Client custom headers between generated defaults and request overrides.".
+-spec build(binary(), binary(), headers(), prepared()) -> wire().
+build(Base, Key, ClientHeaders, #{
+    method := Method,
+    path := Path,
+    query := Query,
+    body := Body,
+    header_layers := [Defaults, Custom, Final]
+}) ->
+    Headers = headers([Defaults, ClientHeaders, Custom, Final]),
     BasePath = maps:get(path, uri_string:parse(Base), <<>>),
     Prefix =
         case BasePath of
@@ -172,6 +165,34 @@ merge_headers(Layers) ->
     safely(fun() ->
         headers(Layers)
     end).
+
+-doc "Validate user header pairs without consuming omission markers or allowing transport overrides.".
+-spec validate_headers(headers()) -> ok | failure().
+validate_headers(Value) ->
+    case
+        safely(fun() ->
+            check(is_list(Value)),
+            lists:foreach(
+                fun({K, _}) ->
+                    check(is_binary(K)),
+                    check(
+                        not lists:member(string:lowercase(K), [
+                            <<"authorization">>,
+                            <<"host">>,
+                            <<"content-length">>,
+                            <<"transfer-encoding">>,
+                            <<"connection">>
+                        ])
+                    )
+                end,
+                Value
+            ),
+            headers([Value])
+        end)
+    of
+        {ok, _} -> ok;
+        Error -> Error
+    end.
 
 -spec headers([headers()]) -> wire_headers().
 headers(Layers) ->

@@ -12,6 +12,9 @@
 
 -export([all/0, suite/0, init_per_testcase/2, end_per_testcase/2]).
 -export([
+    client_headers/1,
+    client_headers_environment/1,
+    client_headers_invalid/1,
     binary_credentials/1,
     credential_provider/1,
     credential_failures/1,
@@ -55,6 +58,9 @@ suite() ->
 
 all() ->
     [
+        client_headers,
+        client_headers_environment,
+        client_headers_invalid,
         binary_credentials,
         credential_provider,
         credential_failures,
@@ -113,6 +119,172 @@ end_per_testcase(_, Config) ->
     ok = openai_https_fixture:stop(proplists:get_value(fixture, Config)),
     _ = application:stop(openai),
     ok.
+
+client_headers(Config) ->
+    {ok, C} = headers_client(
+        [
+            {<<"X-Foo">>, <<"first">>},
+            {<<"x-foo">>, <<"last">>},
+            {<<"Accept">>, omit},
+            {<<"X-Remove">>, <<"base">>}
+        ],
+        Config
+    ),
+    try
+        Original = header_request(C, [], Config),
+        ?assertEqual(<<"last">>, maps:get(<<"x-foo">>, Original)),
+        ?assertNot(maps:is_key(<<"accept">>, Original)),
+        {ok, Typed} = openai:with_options(C, #{
+            default_headers => [
+                {<<"Content-Type">>, <<"custom">>}
+            ]
+        }),
+        {ok, _} = call(Typed, get, <<"/echo">>, Config),
+        ?assertNot(maps:is_key(<<"content-type">>, maps:get(headers, observed()))),
+        {ok, _} = openai_http:request(
+            Typed,
+            (request(post, <<"/echo">>))#{json => #{}, headers => [{<<"CONTENT-TYPE">>, omit}]},
+            options(Config)
+        ),
+        ?assertNot(maps:is_key(<<"content-type">>, maps:get(headers, observed()))),
+        {ok, Merged} = openai:with_options(C, #{
+            default_headers => [
+                {<<"X-Foo">>, <<"changed">>}, {<<"X-Bar">>, <<"added">>}
+            ]
+        }),
+        MH = header_request(Merged, [], Config),
+        ?assertEqual(<<"last">>, maps:get(<<"x-foo">>, MH)),
+        ?assertEqual(<<"added">>, maps:get(<<"x-bar">>, MH)),
+        RH = header_request(
+            Merged,
+            [
+                {<<"X-FOO">>, <<"request">>}, {<<"X-BAR">>, omit}, {<<"Accept">>, undefined}
+            ],
+            Config
+        ),
+        ?assertEqual(<<"request">>, maps:get(<<"x-foo">>, RH)),
+        ?assertNot(maps:is_key(<<"x-bar">>, RH)),
+        ?assertNot(maps:is_key(<<"accept">>, RH)),
+        {ok, Removed} = openai:with_options(C, #{
+            default_headers => [
+                {<<"X-FOO">>, omit}, {<<"X-REMOVE">>, omit}
+            ]
+        }),
+        RemovedH = header_request(Removed, [], Config),
+        ?assertNot(maps:is_key(<<"x-foo">>, RemovedH)),
+        ?assertNot(maps:is_key(<<"x-remove">>, RemovedH)),
+        {ok, Empty} = openai:with_options(C, #{set_default_headers => []}),
+        EH = header_request(Empty, [], Config),
+        ?assertNot(maps:is_key(<<"x-foo">>, EH)),
+        ?assertEqual(<<"application/json">>, maps:get(<<"accept">>, EH)),
+        {ok, Replaced} = openai:with_options(C, #{
+            set_default_headers => [{<<"X-Foo">>, <<"replacement">>}]
+        }),
+        ?assertEqual(
+            <<"replacement">>, maps:get(<<"x-foo">>, header_request(Replaced, [], Config))
+        ),
+        ?assertEqual(<<"last">>, maps:get(<<"x-foo">>, header_request(C, [], Config))),
+        ?assertNot(maps:is_key(<<"x-bar">>, header_request(C, [], Config))),
+        ?assertNot(maps:is_key(<<"x-foo">>, header_request(client(Config), [], Config)))
+    after
+        ok = openai:close(C)
+    end.
+
+client_headers_environment(Config) ->
+    Saved = os:getenv("OPENAI_CUSTOM_HEADERS"),
+    try
+        true = os:putenv(
+            "OPENAI_CUSTOM_HEADERS",
+            "ignored\n X-Env : initial \nX-Colon: a:b\nX-Repeat: first\nX-Repeat: last"
+        ),
+        {ok, C} = headers_client([], Config),
+        try
+            H = header_request(C, [], Config),
+            ?assertEqual(<<"initial">>, maps:get(<<"x-env">>, H)),
+            ?assertEqual(<<"a:b">>, maps:get(<<"x-colon">>, H)),
+            ?assertEqual(<<"last">>, maps:get(<<"x-repeat">>, H)),
+            true = os:putenv("OPENAI_CUSTOM_HEADERS", "X-Env: changed\nX-New: added"),
+            ?assertNot(maps:is_key(<<"x-new">>, header_request(C, [], Config))),
+            {ok, Copy} = openai:with_options(C, #{}),
+            CH = header_request(Copy, [], Config),
+            ?assertEqual(<<"initial">>, maps:get(<<"x-env">>, CH)),
+            ?assertEqual(<<"added">>, maps:get(<<"x-new">>, CH)),
+            {ok, Reset} = openai:with_options(C, #{set_default_headers => []}),
+            ?assertEqual(<<"changed">>, maps:get(<<"x-env">>, header_request(Reset, [], Config))),
+            {ok, Explicit} = headers_client([{<<"X-Env">>, <<"explicit">>}], Config),
+            try
+                ?assertEqual(
+                    <<"explicit">>, maps:get(<<"x-env">>, header_request(Explicit, [], Config))
+                )
+            after
+                ok = openai:close(Explicit)
+            end,
+            true = os:putenv("OPENAI_CUSTOM_HEADERS", "Authorization: fake-forbidden"),
+            ?assertMatch({error, #{kind := invalid_argument}}, headers_client([], Config)),
+            ?assertMatch({error, #{kind := invalid_argument}}, openai:with_options(C, #{})),
+            true = os:unsetenv("OPENAI_CUSTOM_HEADERS"),
+            {ok, ClearedEnv} = openai:with_options(C, #{set_default_headers => []}),
+            ?assertNot(maps:is_key(<<"x-env">>, header_request(ClearedEnv, [], Config)))
+        after
+            ok = openai:close(C)
+        end
+    after
+        case Saved of
+            false -> true = os:unsetenv("OPENAI_CUSTOM_HEADERS");
+            Value -> true = os:putenv("OPENAI_CUSTOM_HEADERS", Value)
+        end
+    end.
+
+client_headers_invalid(Config) ->
+    lists:foreach(
+        fun(Value) ->
+            ?assertMatch({error, #{kind := invalid_argument}}, headers_client(Value, Config)),
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai:with_options(client(Config), #{default_headers => Value})
+            ),
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai:with_options(client(Config), #{set_default_headers => Value})
+            )
+        end,
+        [
+            #{},
+            [{<<"bad name">>, <<"v">>}],
+            [{<<"x-test">>, <<"bad\r\nvalue">>}],
+            [{<<"AuThOrIzAtIoN">>, <<"fake-forbidden">>}],
+            [{<<"Host">>, omit}],
+            [{<<"X">>, null}],
+            [malformed]
+        ]
+    ),
+    ?assertMatch(
+        {error, #{kind := invalid_argument}},
+        openai:with_options(client(Config), #{
+            default_headers => [], set_default_headers => []
+        })
+    ),
+    ?assertMatch(
+        {error, #{kind := unsupported_option}},
+        openai:new(#{
+            api_key => <<"fake-key">>, set_default_headers => []
+        })
+    ),
+    no_credential_request().
+
+headers_client(Headers, Config) ->
+    F = proplists:get_value(fixture, Config),
+    openai:new(#{
+        api_key => <<"fake-test-key">>,
+        base_url => <<(maps:get(url, F))/binary, "v1">>,
+        default_headers => Headers
+    }).
+
+header_request(C, Extra, Config) ->
+    {ok, _} = openai_http:request(
+        C, (request(post, <<"/echo">>))#{headers => Extra}, options(Config)
+    ),
+    maps:get(headers, observed()).
 
 binary_credentials(Config) ->
     R = request(get, <<"/hold">>),

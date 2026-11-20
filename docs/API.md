@@ -24,13 +24,15 @@ Options are maps with only the atom keys below. Unknown or binary keys return
 |---|---|---|---|
 | `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or `fun(() -> binary())` returning such a key | Read `OPENAI_API_KEY` once | Preserve the inherited key or callback |
 | `base_url` | Absolute HTTPS URL with nonempty host, valid port and no userinfo/query/fragment | Read `OPENAI_BASE_URL`, otherwise `<<"https://api.openai.com/v1">>` | Preserve the inherited URL |
+| `default_headers` | Ordered `{binary(), binary() \| omit \| undefined}` pairs | Merge `OPENAI_CUSTOM_HEADERS` with explicit pairs | Merge inherited pairs and re-read header environment |
+| `set_default_headers` | Same header pairs, only in `with_options/2` | Rejected with `unsupported_option` | Replace inherited custom pairs; header environment still applies |
 
 At `new/1`, an absent or `undefined` key uses environment fallback. An explicit
 valid binary or callback takes precedence; an invalid explicit value fails
 without fallback. Missing environment credentials return `missing_credentials`;
 an empty or invalid environment value returns `invalid_argument`.
-`with_options/2` never re-reads environment. `null` and `omit` are not supported
-option values. The URL policy is a current implementation restriction.
+`with_options/2` never re-reads the API-key environment. `null` and `omit` are
+not supported whole-option values. The URL policy is a current implementation restriction.
 
 For `base_url`, `new/1` uses an explicit value first, then `OPENAI_BASE_URL`
 when absent/`undefined`, then the standard URL when the variable is unset.
@@ -40,6 +42,35 @@ reading environment again. Request paths add a missing trailing slash to the
 base path, preserving existing slashes and percent-encoded segments. Unlike
 Python's URL object and mutable setter, Erlang stores a binary and uses
 immutable overrides; the stored binary need not end in `/`.
+
+Header names and binary values are validated; invalid names, NUL/CR/LF in values
+and malformed pairs fail with `invalid_argument` without echoing their contents.
+In supported header pairs, `omit` removes a header at final merge and `undefined`
+leaves an inherited value unchanged. Request headers override Client defaults
+case-insensitively. GET without a raw body still removes Content-Type.
+
+`with_options(default_headers)` merges custom pairs by exact, case-sensitive name,
+preserving the position of replaced keys, as Python dictionary copy does.
+Only the final wire merge is case-insensitive. For example, existing `X-Foo: first`
+followed by `x-foo: last` still sends `last` after replacing `X-Foo` alone.
+`set_default_headers` replaces the inherited custom pairs, not generated SDK headers.
+Passing both header options with non-`undefined` values fails with `invalid_argument`.
+Original and sibling handles remain unchanged.
+
+`OPENAI_CUSTOM_HEADERS` is read at `new/1` and again at each `with_options/2`,
+not for each request. Lines are split on LF; lines without a colon are ignored.
+The first colon separates the name/value, both stripped of surrounding whitespace.
+Repeated exact names replace earlier values in place. Environment pairs are
+overlaid by explicit/inherited pairs with the same dictionary rules. A copy retains
+previous values for matching inherited keys but can pick up new environment keys;
+replacement with `[]` allows current environment values to apply. Invalid or
+forbidden environment headers fail with a safe `invalid_argument` error.
+
+Authorization override/removal remains a temporary transport gap: Python allows
+it, while this implementation rejects Authorization in Client, environment and
+request headers regardless of case. Host, Content-Length, Transfer-Encoding and
+Connection are also reserved. This is not a permanent compatibility adaptation.
+The full Python SDK/platform header catalog is not implemented here.
 
 A binary is a ready key value; a callback provides the value later:
 
@@ -88,7 +119,8 @@ Signature: `openai:with_options(openai:client(), openai:options()) -> {ok, opena
 
 Return a derived handle with immutable overrides. It shares the original
 context's lifecycle; it does not mutate the original or other derived handles.
-An empty map preserves effective options. An explicit key replaces an inherited
+An empty map preserves inherited options but re-reads custom-header environment
+as described above. An explicit key replaces an inherited
 binary or callback; absent/`undefined` preserves it.
 
 ```erlang

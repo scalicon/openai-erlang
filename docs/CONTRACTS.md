@@ -23,13 +23,21 @@ are supported; binary keys and all unknown keys are rejected:
 |---|---|
 | `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or a zero-arity function returning such a binary. If unset/`undefined` at `new`, read `OPENAI_API_KEY` once; missing credentials fail. An invalid explicit value never falls back to environment. |
 | `base_url` | Absolute HTTPS URL with a nonempty host and a valid port. If unset/`undefined` at `new`, read `OPENAI_BASE_URL`, otherwise use `<<"https://api.openai.com/v1">>` when the variable is unset. Invalid explicit/environment values fail. Userinfo, query and fragment are rejected. |
+| `default_headers` | Ordered binary header pairs, including supported omission markers. Constructor defaults and immutable copy merge; environment behavior follows pinned Python. |
+| `set_default_headers` | Replacement of custom defaults, only in `with_options`; mutually exclusive with `default_headers`. |
 
 The URL restrictions, particularly rejecting query strings, are limitations of
 this implementation, **not Python SDK behavior**. Values are configuration only;
 connection leases and buffered HTTP requests are internal transport facilities.
 Other options, `null` and `omit` at these positions are rejected explicitly.
 `undefined` in supported overrides preserves the inherited value. Environment
-is not re-read by `with_options`.
+for API key/base URL is not re-read by `with_options`. `OPENAI_CUSTOM_HEADERS`
+is re-read at construction and copy, with inherited/explicit pairs overlaid
+before the final case-insensitive request merge. See [API](API.md#options) for
+formats, precedence and removal. Authorization override/removal remains an open
+temporary compatibility gap, not a permanent adaptation; the current restriction
+also applies to Client/environment headers. The full SDK/platform header catalog
+is outside the implemented subset.
 
 A credential callback is evaluated only for a Bearer-authenticated request,
 before opening a connection, never during `new` or `with_options`. It runs in

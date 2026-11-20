@@ -19,7 +19,9 @@ existing rebar3 build.
 - [api_key.erl](api_key.erl): supply a ready binary key, derive immutable options, and close
   the shared context through the derived Client; repeated close is safe.
   Explicit `base_url` overrides environment; the derived URL changes only that
-  handle's options, without opening a connection or re-reading environment.
+  handle's options, without opening a connection or re-reading URL environment.
+  The same example merges `default_headers` and replaces them with
+  `set_default_headers`; custom-header environment is read at creation/copy.
 - [api_key_provider.erl](api_key_provider.erl): supply a user callback. Creating
   the Client does not evaluate it. Actual key retrieval during a request will
   be demonstrated when a public resource API is available.

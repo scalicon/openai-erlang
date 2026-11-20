@@ -29,10 +29,24 @@
 -define(MAX_LEASES, 8).
 
 -type api_key() :: binary() | fun(() -> binary()).
--type options() :: #{api_key => api_key() | undefined, base_url => binary() | undefined}.
--type normalized_options() :: #{api_key => api_key(), base_url => binary()}.
--type config() :: #{api_key := api_key(), base_url := binary()}.
--type overrides() :: #{api_key => api_key(), base_url => binary()}.
+-type options() :: #{
+    api_key => api_key() | undefined,
+    base_url => binary() | undefined,
+    default_headers => openai_request:headers() | undefined,
+    set_default_headers => openai_request:headers() | undefined
+}.
+-type normalized_options() :: #{
+    api_key => api_key(),
+    base_url => binary(),
+    default_headers => openai_request:headers(),
+    set_default_headers => openai_request:headers()
+}.
+-type config() :: #{
+    api_key := api_key(), base_url := binary(), default_headers => openai_request:headers()
+}.
+-type overrides() :: #{
+    api_key => api_key(), base_url => binary(), default_headers => openai_request:headers()
+}.
 -opaque client() :: #{coordinator := pid(), context := reference(), overrides := overrides()}.
 -type lease() :: #{
     coordinator := pid(),
@@ -133,10 +147,14 @@
 
 -doc "Validate options and synchronously start a temporary context under the running application.".
 -spec new(options()) -> {ok, client()} | failure().
+new(#{set_default_headers := _}) ->
+    failure(unsupported_option, <<"set_default_headers is only supported by with_options">>);
 new(Options) ->
     case options(Options) of
-        {ok, Normalized} -> new_config(credentials(Normalized));
-        Error -> Error
+        {ok, Normalized} ->
+            new_config(credentials(Normalized));
+        Error ->
+            Error
     end.
 
 -doc "Derive immutable overrides without registering them in the coordinator.".
@@ -768,9 +786,14 @@ start_context(Supervisor, Config) ->
 
 -spec derive(client(), normalized_options()) -> {ok, client()} | failure().
 derive(#{context := Context, overrides := Parent} = Client, Options) when is_map(Parent) ->
-    case call(Client, {check, Context}, with_options) of
-        ok -> {ok, Client#{overrides := maps:merge(Parent, Options)}};
-        Error -> Error
+    case call(Client, {config, Context, Parent}, with_options) of
+        #{api_key := _} = Config ->
+            case client_headers(Config, Options) of
+                {ok, Overrides} -> {ok, Client#{overrides := maps:merge(Parent, Overrides)}};
+                Error -> Error
+            end;
+        Error ->
+            Error
     end;
 derive(_, _) ->
     invalid_handle().
@@ -922,13 +945,24 @@ fault_tag(Tag) ->
 options(Options) when is_map(Options) ->
     case maps:fold(fun option/3, {ok, #{}}, Options) of
         {ok, Normalized} ->
-            {ok,
-                maps:filter(
-                    fun(_, Value) ->
-                        Value =/= undefined
-                    end,
-                    Normalized
-                )};
+            Filtered = maps:filter(
+                fun(_, Value) ->
+                    Value =/= undefined
+                end,
+                Normalized
+            ),
+            case
+                maps:is_key(default_headers, Filtered) andalso
+                    maps:is_key(set_default_headers, Filtered)
+            of
+                true ->
+                    failure(
+                        invalid_argument,
+                        <<"default_headers and set_default_headers are mutually exclusive">>
+                    );
+                false ->
+                    {ok, Filtered}
+            end;
         Error ->
             Error
     end;
@@ -937,13 +971,18 @@ options(_) ->
 
 option(_, _, {error, _} = Error) ->
     Error;
-option(Key, Value, {ok, Acc}) when Key =:= api_key; Key =:= base_url ->
+option(Key, Value, {ok, Acc}) when
+    Key =:= api_key;
+    Key =:= base_url;
+    Key =:= default_headers;
+    Key =:= set_default_headers
+->
     case valid_option(Key, Value) of
         true -> {ok, Acc#{Key => Value}};
-        false -> failure(invalid_argument, <<"Invalid api_key or base_url option">>)
+        false -> failure(invalid_argument, <<"Invalid Client option value">>)
     end;
 option(_, _, _) ->
-    failure(unsupported_option, <<"Only api_key and base_url atom keys are supported">>).
+    failure(unsupported_option, <<"Unsupported Client option">>).
 
 valid_option(_, undefined) ->
     true;
@@ -953,7 +992,9 @@ valid_option(api_key, Value) ->
     utf8(Value) andalso byte_size(Value) > 0 andalso
         binary:match(Value, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch;
 valid_option(base_url, Value) ->
-    utf8(Value) andalso valid_url(Value).
+    utf8(Value) andalso valid_url(Value);
+valid_option(Key, Value) when Key =:= default_headers; Key =:= set_default_headers ->
+    openai_request:validate_headers(Value) =:= ok.
 
 utf8(Value) when is_binary(Value) ->
     unicode:characters_to_binary(Value, utf8, utf8) =:= Value;
@@ -980,7 +1021,10 @@ valid_url(Value) ->
 
 -spec credentials(normalized_options()) -> {ok, config()} | failure().
 credentials(#{api_key := _} = Options) ->
-    base_url(Options);
+    case base_url(Options) of
+        {ok, Config} -> client_headers(#{}, Config);
+        Error -> Error
+    end;
 credentials(Options) ->
     environment_credentials(os:getenv("OPENAI_API_KEY"), Options).
 
@@ -997,6 +1041,77 @@ base_url(Options) ->
                 false -> failure(invalid_argument, <<"Invalid OPENAI_BASE_URL value">>)
             end
     end.
+
+%% Python copy merges case-sensitive dictionaries before the final wire merge.
+-spec client_headers(normalized_options(), normalized_options()) ->
+    {ok, normalized_options()} | failure().
+client_headers(Existing, Options) ->
+    case environment_headers() of
+        {ok, Env} ->
+            Explicit =
+                case maps:find(set_default_headers, Options) of
+                    {ok, Replacement} ->
+                        dictionary_headers([], Replacement);
+                    error ->
+                        dictionary_headers(
+                            maps:get(default_headers, Existing, []),
+                            maps:get(default_headers, Options, [])
+                        )
+                end,
+            Headers = dictionary_headers(Env, Explicit),
+            Clean = maps:remove(set_default_headers, Options),
+            case
+                Headers =/= [] orelse maps:is_key(default_headers, Existing) orelse
+                    maps:is_key(default_headers, Options) orelse
+                    maps:is_key(set_default_headers, Options)
+            of
+                true -> {ok, Clean#{default_headers => Headers}};
+                false -> {ok, Clean}
+            end;
+        Error ->
+            Error
+    end.
+
+-spec environment_headers() -> {ok, openai_request:headers()} | failure().
+environment_headers() ->
+    case os:getenv("OPENAI_CUSTOM_HEADERS") of
+        false ->
+            {ok, []};
+        Value ->
+            Lines = binary:split(unicode:characters_to_binary(Value), <<"\n">>, [global]),
+            Headers = lists:filtermap(
+                fun(Line) ->
+                    case binary:split(Line, <<":">>) of
+                        [Name, HeaderValue] ->
+                            {true, {string:trim(Name), string:trim(HeaderValue)}};
+                        _ ->
+                            false
+                    end
+                end,
+                Lines
+            ),
+            case openai_request:validate_headers(Headers) of
+                ok -> {ok, dictionary_headers([], Headers)};
+                _ -> failure(invalid_argument, <<"Invalid OPENAI_CUSTOM_HEADERS value">>)
+            end
+    end.
+
+-spec dictionary_headers(openai_request:headers(), openai_request:headers()) ->
+    openai_request:headers().
+dictionary_headers(Left, Right) ->
+    lists:foldl(
+        fun
+            ({_, undefined}, Acc) ->
+                Acc;
+            ({Name, Value}, Acc) ->
+                case lists:keymember(Name, 1, Acc) of
+                    true -> lists:keyreplace(Name, 1, Acc, {Name, Value});
+                    false -> Acc ++ [{Name, Value}]
+                end
+        end,
+        [],
+        Left ++ Right
+    ).
 
 environment_credentials(false, _) ->
     failure(missing_credentials, <<"Set api_key or OPENAI_API_KEY">>);

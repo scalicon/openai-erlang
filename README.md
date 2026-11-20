@@ -70,8 +70,9 @@ after
 end.
 ```
 
-Only the atom keys `api_key` and `base_url` are supported; other keys return an
-error. API keys may be ordinary binaries or zero-arity callbacks returning binaries;
+Supported atom keys are `api_key`, `base_url` and `default_headers`;
+`with_options` also accepts `set_default_headers`. Other keys return an error.
+API keys may be ordinary binaries or zero-arity callbacks returning binaries;
 avoid logging full handles/configuration. See [contracts](docs/CONTRACTS.md) for
 callback lifecycle, environment fallback and HTTPS URL restrictions.
 

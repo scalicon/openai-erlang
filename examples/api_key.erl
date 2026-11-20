@@ -16,13 +16,16 @@ run() ->
     %% Explicit URLs take precedence over OPENAI_BASE_URL; no connection is opened.
     {ok, Client} = openai:new(#{
         api_key => <<"fake-example-key">>,
-        base_url => <<"https://example.com/v1">>
+        base_url => <<"https://example.com/v1">>,
+        default_headers => [{<<"X-Example">>, <<"base">>}]
     }),
     try
         {ok, Derived} = openai:with_options(Client, #{
-            base_url => <<"https://example.com/custom///">>
+            base_url => <<"https://example.com/custom///">>,
+            default_headers => [{<<"X-Example">>, <<"derived">>}]
         }),
-        ok = openai:close(Derived),
+        {ok, Replaced} = openai:with_options(Derived, #{set_default_headers => []}),
+        ok = openai:close(Replaced),
         io:format("Derived Client closed the shared context; no network requests made.~n")
     after
         ok = openai:close(Client)
