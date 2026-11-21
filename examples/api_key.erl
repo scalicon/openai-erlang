@@ -21,6 +21,7 @@ run() ->
         project => <<"proj-example">>,
         timeout => #{connect => 5000, read => 30000, write => 30000, pool => 600000},
         total_timeout_ms => null,
+        max_retries => 2,
         default_headers => [{<<"X-Example">>, <<"base">>}],
         default_query => #{<<"example">> => [<<"base">>, <<"second">>]}
     }),
@@ -29,6 +30,8 @@ run() ->
             %% Disable phases independently from the optional total budget.
             timeout => null,
             total_timeout_ms => 30000,
+            %% Disable retries for this handle; the original retains its budget.
+            max_retries => 0,
             base_url => <<"https://example.com/custom///">>,
             organization => <<"org-derived">>,
             project => <<"proj-derived">>,

@@ -10,13 +10,13 @@
 
 -export([valid/1, valid_duration/1, default/0, phases/1, deadline/2, remaining/1, wait/1, minimum/2]).
 
--export_type([duration/0, timeout/0, phases/0, deadline/0]).
+-export_type([duration/0, request_timeout/0, phases/0, deadline/0]).
 
 -type duration() :: non_neg_integer() | null.
 -type phases() :: #{
     connect := duration(), read := duration(), write := duration(), pool := duration()
 }.
--type timeout() :: duration() | phases().
+-type request_timeout() :: duration() | phases().
 -type deadline() :: integer() | infinity.
 
 -spec valid(term()) -> boolean().
@@ -31,7 +31,7 @@ valid_duration(null) ->
 valid_duration(Value) ->
     is_integer(Value) andalso Value >= 0.
 
--spec phases(timeout()) -> phases().
+-spec phases(request_timeout()) -> phases().
 phases(#{connect := _} = Map) ->
     Map;
 phases(Value) ->

@@ -2153,6 +2153,7 @@ client(Config) ->
 
 options(Config) ->
     #{
+        max_retries => 0,
         timeout_ms => 3000,
         cacerts => maps:get(cacerts, proplists:get_value(fixture, Config))
     }.

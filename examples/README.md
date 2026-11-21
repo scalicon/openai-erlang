@@ -32,6 +32,8 @@ existing rebar3 build.
   It also sets a complete phase `timeout` map, then disables phases in a derived
   handle with an explicit `total_timeout_ms`. These are independent settings;
   the example makes no request and does not demonstrate expiry.
+  It also sets `max_retries` and disables retries on the derived handle; actual
+  attempt/replay behavior will be demonstrated with a public resource method.
 - [api_key_provider.erl](api_key_provider.erl): supply a user callback. Creating
   the Client does not evaluate it. Actual key retrieval during a request will
   be demonstrated when a public resource API is available.

@@ -55,8 +55,8 @@ callbacks are outside this cleanup guarantee.
 Python accepts a synchronous zero-argument callable (an awaitable-returning
 callable for AsyncOpenAI) and refreshes it for each Bearer attempt. Erlang uses
 the same callback mechanism for both mappings, keeping immutable handles;
-no public property of the last computed key is provided. Retry evaluation
-remains to be implemented and verified with retries.
+no public property of the last computed key is provided. Each retry attempt
+evaluates the callback again; redirect hops within an attempt do not.
 
 Client contexts are independent of their creators and are not automatically
 restarted after failure. Derived handles keep immutable overrides and share the
@@ -224,7 +224,7 @@ These fixed internal limits are not Python SDK limits or public options.
 Gun flow credits count messages, not bytes: a received chunk and in-flight data
 may exceed the remaining body budget. This does not bound total VM memory,
 pre-admission callers/drivers or SDK streaming buffers.
-Resource methods, streaming, HTTP/2, retries and
+Resource methods, streaming, HTTP/2 and
 Content-Encoding decoding are not implemented. Public request examples will
 accompany resource APIs.
 
@@ -280,12 +280,14 @@ pinned Python raises TypeError in this case. A later request override can restor
 Authorization, or a request `omit` can explicitly allow it to remain absent.
 The constructor still requires a configured API key/callback as before.
 
-For a Bearer operation the callback is evaluated once even with override/removal.
+For each Bearer attempt the callback is evaluated once even with override/removal.
 The resolved key is a generated default; explicit Client/request authorization
 still follows the merge rules. Callback failure returns `credential_provider_failed`
 before opening a connection or sending the request, without environment fallback,
 exception reason/stack or returned values in diagnostics. No mutable last-key
-property is exposed. Re-evaluation on retries remains a future retry-policy gate.
+property is exposed. A new retry starts with the original effective configuration
+and re-evaluates the callback, including after a foreign-origin redirect chain.
+Credentials stripped within that chain stay stripped for its remaining hops.
 
 Host, Content-Length, Transfer-Encoding and Connection remain reserved. An absolute
 HTTPS request URL normally matches the scheme, case-insensitive host and
@@ -406,7 +408,69 @@ but cancel, owner death, Client close and application shutdown still trigger
 monitor-confirmed cleanup. Cleanup has its own finite 2000ms budget; expiry yields
 `cleanup_timeout` and does not prove that resources terminated. Timeout errors have
 `kind => timeout` and `phase => connect | read | write | total`; credentials and
-arbitrary callback/peer state are not included. Retry policy is not implemented.
+arbitrary callback/peer state are not included. Phase timeouts can be retried as
+described below; a total deadline is never retried or renewed.
+
+### HTTP retries
+
+`max_retries` defaults to 2 additional attempts. Client construction and immutable
+copy accept a nonnegative integer, with absent/`undefined` inheriting; request
+overrides take precedence. `0` disables retries. `null`, negatives, floats and
+booleans return safe `invalid_argument`. Python technically accepts bool as an
+integer; rejecting Erlang booleans is an explicit type adaptation. No retry
+environment variable is read. The same mechanism serves sync/async mappings.
+
+Buffered HTTP errors retry by default for 408, 409, 429 and 500–599. An exact
+`x-should-retry: true` permits other error statuses (including a non-followed 3xx);
+`false` suppresses retries. Successful 2xx responses are not retried. Header names
+are case-insensitive; these hint values are case-sensitive. Before the hint,
+a finite parsed server delay greater than 120 seconds vetoes a retry.
+
+`Retry-After-ms` has priority over numeric `Retry-After`, then an HTTP date.
+A successfully parsed zero, negative or nonfinite numeric value selects backoff
+without falling through to a lower-priority header. Invalid numeric values may
+fall through. Positive numeric overflow is an excessive delay and vetoes retry;
+literal `inf`/`nan` instead select backoff. Positive finite delays up to and including
+120 seconds are honored without jitter. Dates use wall time; waiting uses a
+monotonic clock. Otherwise delay is `min(500 * 2^retry_index, 8000)` milliseconds,
+reduced by uniformly sampled 0–25% jitter, starting at index zero. The final delay
+is rounded upwards to a whole millisecond, an Erlang timing adaptation.
+
+Connection failures and connect/read/write timeouts are retryable. Python
+`TooManyRedirects` is a request error and retries the entire original operation;
+the exhausted Erlang result retains `too_many_redirects`. Callback failures,
+validation/security errors, cancellation, Client close, total deadline, capacity
+refusal, body limit and unconfirmed cleanup do not start another attempt.
+Malformed model/JSON classification happens above the raw transport and is not a
+transport retry. HTTP status results stay raw; exhaustion returns the last HTTP
+response unchanged, or the last transport error, without an exhaustion wrapper.
+
+Each attempt starts with the original prepared request and effective Client
+configuration, not the previous redirect's request. Binary/raw and prepared JSON
+bodies are replayable unchanged; streaming/file producers are outside this subset.
+All methods may retry, including POST. Replayability does not imply exactly-once
+execution. Pinned Python configures no automatic idempotency header; neither does
+this SDK. An explicitly supplied `Idempotency-Key` is preserved across attempts,
+subject to the same redirect header isolation as other custom headers.
+
+`x-stainless-retry-count` is zero-based per attempt and unchanged across its hops.
+Like Python, it is added after Client defaults; only explicit request headers can
+override or omit it. Request `undefined` inherits the generated count. This does
+not implement the remaining SDK/platform header catalog.
+
+The preceding connection must be checked in or destructively released with
+confirmation before backoff. A complete reusable error response may reuse its
+connection; an incomplete/failed response cannot. Backoff holds request admission
+capacity, not a busy connection. It uses the driver's receive timeout, so cancel,
+owner death, Client/application shutdown and the optional total deadline remain
+active. Phase timers restart for actual transport phases of the next attempt;
+the total deadline covers attempts, redirects, callbacks, cleanup and backoff.
+Cleanup keeps its separate finite budget and expiry never proves cleanup.
+
+Read timing remains at Gun event/data boundaries; pool timeout is inapplicable
+without a queue. HTTPS CONNECT write parity and full direct blocked-write TLS
+cleanup remain unverified under the existing research gates. Retry support does
+not establish either property or streaming replay/backpressure guarantees.
 
 ### HTTPS transport settings
 

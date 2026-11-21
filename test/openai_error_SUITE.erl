@@ -172,6 +172,7 @@ with_server(Options, Fun) ->
     F = openai_https_fixture:start(Options),
     try
         {ok, C} = openai:new(#{
+            max_retries => 0,
             api_key => <<"fake-test-key">>,
             base_url => <<(maps:get(url, F))/binary, "v1">>,
             trust_env => false,

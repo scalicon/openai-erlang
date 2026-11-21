@@ -1043,6 +1043,7 @@ with_client(F, Options, Fun) ->
         maps:merge(
             #{
                 api_key => <<"fake-key">>,
+                max_retries => 0,
                 base_url => <<(maps:get(url, F))/binary, "v1">>,
                 trust_env => false,
                 tls => #{cacerts => maps:get(cacerts, F)}

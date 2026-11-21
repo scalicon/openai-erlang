@@ -53,7 +53,8 @@
         }
 }.
 -type options() :: #{
-    timeout => openai_timeout:timeout() | undefined,
+    timeout => openai_timeout:request_timeout() | undefined,
+    max_retries => non_neg_integer() | undefined,
     total_timeout_ms => openai_timeout:duration() | undefined,
     follow_redirects => boolean() | undefined,
     max_redirects => non_neg_integer() | undefined,
@@ -71,7 +72,8 @@
     set_default_query => openai_request:query_defaults() | undefined
 }.
 -type normalized_options() :: #{
-    timeout => openai_timeout:timeout(),
+    timeout => openai_timeout:request_timeout(),
+    max_retries => non_neg_integer(),
     total_timeout_ms => openai_timeout:duration(),
     follow_redirects => boolean(),
     max_redirects => non_neg_integer(),
@@ -90,7 +92,8 @@
     set_default_query => openai_request:query_defaults()
 }.
 -type config() :: #{
-    timeout => openai_timeout:timeout(),
+    timeout => openai_timeout:request_timeout(),
+    max_retries => non_neg_integer(),
     total_timeout_ms => openai_timeout:duration(),
     follow_redirects => boolean(),
     max_redirects => non_neg_integer(),
@@ -106,7 +109,8 @@
     default_query => openai_request:query_defaults()
 }.
 -type overrides() :: #{
-    timeout => openai_timeout:timeout(),
+    timeout => openai_timeout:request_timeout(),
+    max_retries => non_neg_integer(),
     total_timeout_ms => openai_timeout:duration(),
     follow_redirects => boolean(),
     max_redirects => non_neg_integer(),
@@ -886,7 +890,12 @@ new_config({ok, Config}) ->
             start_context(
                 Supervisor,
                 maps:merge(
-                    #{timeout => openai_timeout:default(), total_timeout_ms => null}, Config
+                    #{
+                        timeout => openai_timeout:default(),
+                        total_timeout_ms => null,
+                        max_retries => 2
+                    },
+                    Config
                 )
             );
         _ ->
@@ -1132,6 +1141,7 @@ option(Key, Value, {ok, Acc}) when
     Key =:= set_default_query;
     Key =:= follow_redirects;
     Key =:= max_redirects;
+    Key =:= max_retries;
     Key =:= tls;
     Key =:= trust_env;
     Key =:= proxy
@@ -1151,7 +1161,7 @@ valid_option(total_timeout_ms, Value) ->
     openai_timeout:valid_duration(Value);
 valid_option(Key, Value) when Key =:= follow_redirects; Key =:= trust_env ->
     is_boolean(Value);
-valid_option(max_redirects, Value) ->
+valid_option(Key, Value) when Key =:= max_redirects; Key =:= max_retries ->
     is_integer(Value) andalso Value >= 0;
 valid_option(tls, Value) ->
     openai_tls:valid(Value);

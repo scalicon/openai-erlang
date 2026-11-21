@@ -29,7 +29,8 @@ One driver owns one operation while a connection worker remains the Gun owner.
     request_id => binary()
 }.
 -type options() :: #{
-    timeout => openai_timeout:timeout() | undefined,
+    timeout => openai_timeout:request_timeout() | undefined,
+    max_retries => non_neg_integer() | undefined,
     total_timeout_ms => openai_timeout:duration() | undefined,
     timeout_ms => openai_timeout:duration() | undefined,
     cacerts => system | [binary()],
@@ -46,6 +47,11 @@ One driver owns one operation while a connection worker remains the Gun owner.
     coordinator_monitor := reference(),
     request := openai_request:prepared(),
     config => openai_client:config(),
+    original_config => openai_client:config(),
+    max_retries => non_neg_integer(),
+    retries_taken := non_neg_integer(),
+    retry_deadline => integer(),
+    interrupted := boolean(),
     wire => openai_request:wire(),
     started := integer(),
     deadline := openai_timeout:deadline(),
@@ -63,6 +69,7 @@ One driver owns one operation while a connection worker remains the Gun owner.
         | acquiring
         | writing
         | reading
+        | backoff
         | finishing,
     credential_worker => {pid(), reference(), reference()},
     credential_result => binary() | failed,
@@ -82,7 +89,9 @@ One driver owns one operation while a connection worker remains the Gun owner.
 
 -doc """
 Perform one operation with phase timeouts and an optional total deadline,
-followed by bounded cleanup. timeout_ms is the legacy internal alias of
+followed by bounded cleanup. max_retries inherits the Client budget (default 2);
+retries replay the original binary/prepared JSON after confirmed release/checkin.
+timeout_ms is the legacy internal alias of
 total_timeout_ms; specifying both aliases is invalid, even with undefined.
 Caller supplies a fresh ref before calling; another process may cancel it once
 registered. No unsolicited result messages are sent to the caller.
@@ -181,7 +190,9 @@ init(Coordinator, Context, Overrides, Request, Options, Started, Owner) ->
         stage => waiting,
         chunks => [],
         bytes => 0,
-        redirects => 0
+        redirects => 0,
+        retries_taken => 0,
+        interrupted => false
     },
     try
         loop(State)
@@ -217,7 +228,12 @@ configure(Config, State) ->
     Options = maps:get(options, State),
     Timeouts = openai_timeout:phases(option(timeout, Options, Config, openai_timeout:default())),
     Deadline = openai_timeout:deadline(maps:get(started, State), total_option(Options, Config)),
-    New = State#{deadline := Deadline, timeouts => Timeouts},
+    New = State#{
+        deadline := Deadline,
+        timeouts => Timeouts,
+        original_config => Config,
+        max_retries => option(max_retries, Options, Config, 2)
+    },
     case openai_timeout:remaining(Deadline) of
         0 -> interrupt_result(timeout_result(total), New);
         _ -> credentials(Config, New)
@@ -242,11 +258,23 @@ loop(#{stage := Stage, deadline := Deadline} = State) ->
         case Stage of
             finishing -> maps:get(cleanup_deadline, State);
             credential_cleanup -> maps:get(cleanup_deadline, State);
+            backoff -> openai_timeout:minimum(Deadline, maps:get(retry_deadline, State));
             _ -> openai_timeout:minimum(Deadline, maps:get(phase_deadline, State))
         end,
     case openai_timeout:remaining(Limit) =:= 0 of
         true when Stage =:= finishing -> report(State, error_result(cleanup_timeout));
         true when Stage =:= credential_cleanup -> report(State, error_result(cleanup_timeout));
+        true when Stage =:= backoff ->
+            case openai_timeout:remaining(Deadline) of
+                0 ->
+                    loop(interrupt_result(timeout_result(total), State));
+                _ ->
+                    loop(
+                        credentials(
+                            maps:get(original_config, State), maps:remove(retry_deadline, State)
+                        )
+                    )
+            end;
         true when Stage =:= waiting ->
             receive
                 {'$gen_call', {Owner, _} = From, execute} when Owner =:= map_get(owner, State) ->
@@ -433,9 +461,12 @@ before_acquire(Config, State) ->
                             finish(Error, false, State);
                         Wire ->
                             case {maps:get(deadline, State) > now_ms(), lifecycle_message(State)} of
-                                {false, _} -> interrupt_result(timeout_result(total), State);
-                                {_, {stop, Kind}} -> interrupt(Kind, State);
-                                {true, continue} -> acquire(Config, State#{wire => Wire})
+                                {false, _} ->
+                                    interrupt_result(timeout_result(total), State);
+                                {_, {stop, Kind}} ->
+                                    interrupt(Kind, State);
+                                {true, continue} ->
+                                    acquire(Config, State#{wire => retry_header(Wire, State)})
                             end
                     end;
                 false ->
@@ -712,16 +743,98 @@ finished(#{next_wire := Wire, config := Config} = State) ->
         {true, continue} -> acquire(Config, Ready)
     end;
 finished(State) ->
-    report(State, maps:get(final, State)).
+    Result = maps:get(final, State),
+    case {lifecycle_message(State), openai_timeout:remaining(maps:get(deadline, State))} of
+        {{stop, Kind}, _} ->
+            report(State, error_result(Kind));
+        {_, 0} ->
+            report(State, timeout_result(total));
+        {continue, _} ->
+            case
+                not maps:get(interrupted, State) andalso
+                    maps:get(retries_taken, State) < maps:get(max_retries, State, 0) andalso
+                    openai_retry:eligible(Result, erlang:system_time(millisecond))
+            of
+                true -> backoff(State);
+                false -> report(State, Result)
+            end
+    end.
+
+%% A retry starts from original input, never from the final redirect's wire/config.
+%% Reaching here confirms checkin or destructive release of the previous attempt.
+backoff(State) ->
+    Headers =
+        case maps:get(final, State) of
+            {ok, #{headers := H}} -> H;
+            _ -> []
+        end,
+    Taken = maps:get(retries_taken, State),
+    Delay = openai_retry:delay_ms(
+        Taken, Headers, erlang:system_time(millisecond), 1.0 - rand:uniform()
+    ),
+    case maps:find(gun_monitor, State) of
+        {ok, M} -> demonitor(M, [flush]);
+        error -> ok
+    end,
+    New = maps:without(
+        [
+            wire,
+            config,
+            final,
+            mode,
+            cleanup_deadline,
+            pending,
+            lease,
+            gun_monitor,
+            stream,
+            status,
+            headers,
+            credential_result
+        ],
+        State
+    ),
+    New#{
+        stage := backoff,
+        retry_deadline => now_ms() + Delay,
+        retries_taken := Taken + 1,
+        attempt := make_ref(),
+        redirects := 0,
+        chunks := [],
+        bytes := 0,
+        phase_deadline := infinity
+    }.
+
+%% Python adds the count after default-header merging. Only explicit request
+%% headers (including omit) suppress it; Client defaults alone do not.
+retry_header(#{headers := Headers} = Wire, #{
+    request := #{header_layers := Layers}, retries_taken := N
+}) ->
+    Explicit = lists:any(
+        fun({K, V}) ->
+            string:lowercase(K) =:= <<"x-stainless-retry-count">> andalso V =/= undefined
+        end,
+        lists:append(Layers)
+    ),
+    case Explicit of
+        true ->
+            Wire;
+        false ->
+            {ok, Merged} = openai_request:merge_headers([
+                Headers,
+                [{<<"x-stainless-retry-count">>, integer_to_binary(N)}]
+            ]),
+            Wire#{headers := Merged}
+    end.
 
 -spec cleanup_failed(state()) -> no_return().
 cleanup_failed(#{next_wire := _} = State) ->
     report(State, error_result(cleanup_timeout));
 cleanup_failed(State) ->
+    %% Never enter retry scheduling without a cleanup acknowledgement.
     report(State, maps:get(final, State)).
 
 interrupt(Kind, State) ->
-    interrupt_result(error_result(Kind), maps:remove(next_wire, State)).
+    interrupt_result(error_result(Kind), maps:remove(next_wire, State#{interrupted := true})).
 
 interrupt_result(_Error, #{stage := finishing, final := {error, _}} = State) ->
     case maps:get(mode, State) of
@@ -780,7 +893,9 @@ header(Name, Headers) ->
     end.
 
 valid_options(Options) when is_map(Options) ->
-    keys(Options, [timeout, total_timeout_ms, timeout_ms, cacerts, follow_redirects]) andalso
+    keys(Options, [timeout, total_timeout_ms, timeout_ms, cacerts, follow_redirects, max_retries]) andalso
+        (maps:get(max_retries, Options, undefined) =:= undefined orelse
+            openai_retry:valid(maps:get(max_retries, Options))) andalso
         valid_timeout(Options) andalso
         is_boolean(maps:get(follow_redirects, Options, true)) andalso
         valid_trust(maps:get(cacerts, Options, system));

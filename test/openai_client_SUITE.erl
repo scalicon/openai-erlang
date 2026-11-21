@@ -640,7 +640,7 @@ validation(_) ->
     ),
     ?assertMatch(
         {error, #{kind := unsupported_option}},
-        boundary_call(openai, with_options, [Client, #{max_retries => 0}])
+        boundary_call(openai, with_options, [Client, #{unknown_option => 0}])
     ),
     lists:foreach(
         fun(Value) ->

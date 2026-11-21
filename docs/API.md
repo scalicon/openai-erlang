@@ -150,6 +150,7 @@ HTTPX configuration parity. See [transport scope](CONTRACTS.md#http-client-and-t
 | `set_default_query` | Same query map, only in `with_options/2` | Rejected with `unsupported_option` | Replace the whole inherited query |
 | `follow_redirects` | Boolean | `true`, matching the Python SDK wrapper | Preserve inherited value |
 | `max_redirects` | Nonnegative integer | `20` | Preserve inherited value |
+| `max_retries` | Nonnegative integer; booleans and `null` are invalid | `2` (up to three attempts) | Preserve inherited value; `0` disables retries |
 | `tls` | Typed TLS map; see below | System trust, subject to certificate environment | Preserve loaded settings; an explicit map replaces TLS settings |
 | `trust_env` | Boolean | `true` for certificate environment | Preserve; changing it resolves TLS settings again |
 | `proxy` | `null`, HTTPS binary URL or typed proxy map | `null` (direct) | Preserve; `null` selects direct transport |
@@ -167,7 +168,7 @@ The URL policy is a current implementation restriction.
 
 `timeout` maps require exactly `connect`, `read`, `write` and `pool`; all values
 are nonnegative integer milliseconds or `null` (`openai:duration_ms()`).
-The complete value has type `openai:timeout()`. A scalar supplies all four phase
+The complete value has type `openai:request_timeout()`. A scalar supplies all four phase
 values; a map replaces the whole value. `null` disables phase timers, while
 `undefined` inherits. `total_timeout_ms` is a separate Erlang extension and is
 disabled by default; a scalar `timeout` does not create a total deadline.
@@ -180,6 +181,16 @@ For example, create with `openai:new(#{api_key => Key, timeout => 10000})`, then
 derive with `openai:with_options(Client, #{timeout => null, total_timeout_ms => 30000})`.
 The first sets phase limits without a total cap; the derived handle instead has
 only a total cap. Neither call sends a request. Close the shared Client in `after`.
+
+`max_retries` controls additional attempts, with no environment variable.
+For example, create with `openai:new(#{api_key => Key, max_retries => 2})`, then
+derive with `openai:with_options(Client, #{max_retries => 0})` to disable retries
+for that handle without changing the original. `undefined` inherits.
+The shared mechanism maps both Python
+[`OpenAI` and `AsyncOpenAI.max_retries`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_base_client.py).
+See the [retry contract](CONTRACTS.md#http-retries) for statuses, server hints,
+callback refresh, replay and cancellation. Retries can repeat side effects;
+the SDK does not automatically send an `Idempotency-Key`.
 
 `organization` supplies the OpenAI-Organization header. Python counterpart:
 [`OpenAI(organization=...)` and `copy(organization=...)`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_client_auth.py).
