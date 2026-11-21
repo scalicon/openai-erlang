@@ -370,7 +370,9 @@ dispatch(
                     interrupt_result(timeout_result(total), New);
                 {true, Key} when is_binary(Key) ->
                     Config = maps:get(config, State),
-                    before_acquire(Config#{api_key := Key}, New);
+                    before_acquire(
+                        Config#{api_key := selected_key(Config#{api_key := Key}, State)}, New
+                    );
                 {true, failed} ->
                     finish(error_result(credential_provider_failed), false, New)
             end
@@ -413,15 +415,37 @@ dispatch(_, State) ->
     State.
 
 %% User code runs outside the driver loop, before any connection checkout.
-%% Every request in the current internal subset uses Bearer authentication.
-credentials(#{api_key := Provider} = Config, State) when is_function(Provider, 0) ->
+-spec credentials(openai_client:config(), state()) -> state().
+credentials(Config, State) ->
+    Security = maps:get(security, maps:get(request, State)),
+    case {maps:get(bearer_auth, Security, false), maps:get(api_key, Config)} of
+        {true, Provider} when is_function(Provider, 0) ->
+            credential_provider(Provider, Config, State);
+        _ ->
+            before_acquire(Config#{api_key := selected_key(Config, State)}, State)
+    end.
+
+-spec selected_key(openai_client:config(), state()) -> binary() | null.
+selected_key(Config, State) ->
+    Security = maps:get(security, maps:get(request, State)),
+    case {maps:get(bearer_auth, Security, false), maps:get(api_key, Config)} of
+        {true, Key} when is_binary(Key), byte_size(Key) > 0 -> Key;
+        _ ->
+            case maps:get(admin_api_key_auth, Security, false) of
+                true -> maps:get(admin_api_key, Config, null);
+                false -> null
+            end
+    end.
+
+-spec credential_provider(fun(() -> binary()), openai_client:config(), state()) -> state().
+credential_provider(Provider, Config, State) ->
     Driver = self(),
     Ref = make_ref(),
     {Pid, M} = spawn_opt(
         fun() ->
             Result =
                 try Provider() of
-                    Key when is_binary(Key), byte_size(Key) > 0 ->
+                    Key when is_binary(Key) ->
                         case
                             unicode:characters_to_binary(Key, utf8, utf8) =:= Key andalso
                                 binary:match(Key, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch
@@ -438,9 +462,7 @@ credentials(#{api_key := Provider} = Config, State) when is_function(Provider, 0
         end,
         [link, monitor]
     ),
-    State#{config => Config, stage := credentials, credential_worker => {Pid, M, Ref}};
-credentials(Config, State) ->
-    before_acquire(Config, State).
+    State#{config => Config, stage := credentials, credential_worker => {Pid, M, Ref}}.
 
 before_acquire(Config, State) ->
     case lifecycle_message(State) of

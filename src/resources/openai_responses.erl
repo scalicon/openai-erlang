@@ -320,7 +320,10 @@ prepare_existing(ID, Params, Options, Method) when
             end,
         {ok,
             {<<"/responses/", Segment/binary>>, BodyOptions#{
-                response_mode => Mode, query => Query, headers => Headers
+                response_mode => Mode,
+                security => #{bearer_auth => true},
+                query => Query,
+                headers => Headers
             }}}
     catch
         throw:Kind when Kind =:= invalid_argument; Kind =:= unsupported_option -> failure(Kind);
@@ -409,6 +412,7 @@ prepare_body(Params, Options, Model) when is_map(Params), is_map(Options) ->
         Base = maps:with([timeout, total_timeout_ms, max_retries, follow_redirects], Options),
         {ok, Base#{
             response_mode => Mode,
+            security => #{bearer_auth => true},
             json => Combined,
             headers => absent(maps:get(extra_headers, Options, undefined), []),
             query => absent(maps:get(extra_query, Options, undefined), [])

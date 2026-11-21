@@ -21,7 +21,8 @@ are supported; binary keys and all unknown keys are rejected:
 
 | Option | Current validation/default |
 |---|---|
-| `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or a zero-arity function returning such a binary. If unset/`undefined` at `new`, read `OPENAI_API_KEY` once; missing credentials fail. An invalid explicit value never falls back to environment. |
+| `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or a zero-arity function returning a UTF-8 binary without NUL/CR/LF. If unset/`undefined` at `new`, read `OPENAI_API_KEY` once; absent regular credentials are allowed with an admin credential. An invalid explicit value never falls back to environment. |
+| `admin_api_key` | UTF-8 binary without NUL/CR/LF, including empty; absent/null/undefined reads OPENAI_ADMIN_KEY at construction. Copy rules and per-request security are below. No callable admin provider. |
 | `base_url` | Absolute HTTPS URL with a nonempty host and a valid port. If unset/`undefined` at `new`, read `OPENAI_BASE_URL`, otherwise use `<<"https://api.openai.com/v1">>` when the variable is unset. Invalid explicit/environment values fail. Userinfo, query and fragment are rejected. |
 | `data_residency` | Seven named HTTP regions as binaries, or absent/`undefined`/`null` for no selection; details below. Explicit region conflicts with explicit `base_url`, including `null`. |
 | `organization` | UTF-8 binary without NUL/CR/LF (empty allowed), `null` or `omit`; absent/`undefined` means no argument. Construction and copy have distinct rules below. |
@@ -1091,3 +1092,63 @@ Counterparts: pinned Python
 [CompactedResponse](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/compacted_response.py),
 [compaction item](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/response_compaction_item.py),
 [count model](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/input_token_count_response.py).
+
+## Admin credentials and request security
+
+`admin_api_key` is an ordinary binary, separate from `api_key`, not an auth
+provider or transport identity. A Client with only an admin credential is valid;
+creation/derivation never invokes callbacks or connects. At construction,
+absent/undefined/null maps to Python None and reads `OPENAI_ADMIN_KEY`. An
+explicit binary wins without reading it, including an empty binary. Copy uses
+`given or inherited`: absent, undefined, null or empty inherit the effective
+admin value. If that result is null, the environment is read again; inherited
+empty stays empty. Immutable Erlang handles replace Python's mutable attribute.
+`omit` and callable admin values are unsupported. Eager UTF-8/NUL/CR/LF checks
+are the existing Erlang validation adaptation, without echoing invalid values.
+
+An absent regular API-key environment permits admin-only construction. An empty
+regular environment is likewise treated as absent when an admin credential is
+available; without admin the existing invalid-empty environment error remains.
+Explicit invalid regular keys still fail without fallback. Copy never re-reads
+the regular API-key environment. Both credentials live in the existing base
+config/handle overrides, without registry, closures or extra processes.
+Controlled status output redacts both; arbitrary handle/config printing does not.
+
+Public generic request/verb options accept `openai:security()`: an atom-key map
+with only optional booleans `bearer_auth` and `admin_api_key_auth`. Absence means
+both true, matching pinned FinalRequestOptions; an explicit map replaces those
+defaults, and missing flags mean false. With both enabled, a nonempty regular key
+takes precedence, then admin is used if the regular key is absent/empty.
+Admin-only never uses or evaluates the regular key/provider; bearer-only never
+falls back to admin. No authentication method is inferred from URL spelling.
+All implemented Responses resources select bearer-only and reject a caller's
+security override, so an admin-only Client cannot silently send admin to them.
+
+Bearer callbacks retain the existing monitored worker/deadline/cancel/cleanup
+mechanism and run once per attempt, also when request headers override/omit
+Authorization. Admin-only/disabled Bearer flags skip that worker entirely.
+A returned empty binary is not a provider exception: it permits admin fallback
+only if enabled, otherwise final auth validation gives `missing_credentials`
+unless headers provide authentication or explicitly omit it. Exceptions/exits,
+invalid return types and unsafe text give `credential_provider_failed`, without
+reason/stack/value exposure or fallback. Retries re-read the original effective
+credentials and re-evaluate only the enabled Bearer provider; redirects reuse
+the prior wire and do not refresh either credential.
+
+Generated auth goes through the existing exact-case Client/header dictionary
+merge and final case-insensitive wire merge. There is one final Authorization
+or none. Headers override generated credentials. Missing final Authorization is
+allowed only with explicit per-request Authorization omit; Client-only omission
+without a request exemption is a local `missing_credentials` error. Local refusal
+happens before connection checkout and is not retried as a transport failure.
+Admin credentials obey the same foreign-target explicit omission, redirect
+stripping (including A→B→A) and certificate isolation as existing account auth.
+Connections remain keyed by origin/TLS settings, not either credential.
+
+Provider/workload/X.509 and WebSocket integration are separate unsupported
+capabilities, not implemented by these two flags. Generic JSON admin requests
+are not a dedicated admin resource/Page API or proof of real admin privileges.
+Counterparts: [constructor/copy/auth selection](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_client_auth.py),
+[admin header](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_client.py#L551),
+[finite security/defaults](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_models.py#L945),
+[sync/async auth tests](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/tests/test_client.py#L552).

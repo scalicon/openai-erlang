@@ -8,7 +8,7 @@
 
 -moduledoc "Sequential and concurrent public GETs to a caller-supplied HTTPS endpoint; local fixture uses fake keys.".
 
--export([run/2]).
+-export([run/2, run_admin/2]).
 
 -type worker() :: {pid(), reference()}.
 
@@ -51,6 +51,31 @@ run(BaseURL, CAFile) ->
         concurrent(Client)
     after
         %% concurrent/1 confirms every worker DOWN before returning or raising.
+        ok = openai:close(Client)
+    end.
+
+-doc "Local fake-key generic admin GET with explicit security; this is not an admin resource/Page API.".
+-spec run_admin(binary(), binary()) -> ok.
+run_admin(BaseURL, CAFile) ->
+    {ok, _} = application:ensure_all_started(openai),
+    {ok, Client} = openai:new(#{
+        api_key => <<"fake-regular-key">>,
+        admin_api_key => <<"fake-admin-key">>,
+        base_url => BaseURL,
+        trust_env => false,
+        tls => #{cacertfile => CAFile},
+        max_retries => 0,
+        total_timeout_ms => 5000
+    }),
+    try
+        {ok, _} =
+            Result = openai:get(Client, <<"/organization/projects">>, #{
+                security => #{admin_api_key_auth => true},
+                response_mode => json,
+                query => #{<<"limit">> => 1}
+            }),
+        print(admin, Result)
+    after
         ok = openai:close(Client)
     end.
 

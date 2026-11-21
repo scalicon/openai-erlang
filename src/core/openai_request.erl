@@ -22,7 +22,11 @@
     merge_query/2
 ]).
 
--export_type([request/0, prepared/0, headers/0, query/0, query_defaults/0, json_value/0, wire/0]).
+-export_type([
+    request/0, prepared/0, headers/0, query/0, query_defaults/0, json_value/0, wire/0, security/0
+]).
+
+-type security() :: #{bearer_auth => boolean(), admin_api_key_auth => boolean()}.
 
 -type method() :: get | head | post | put | patch | delete | options.
 -type headers() :: [{binary(), binary() | omit | undefined}].
@@ -49,6 +53,7 @@
     | #{binary() => json_value()}.
 -type request() :: #{
     ref := reference(),
+    security => security(),
     method := method(),
     path := binary(),
     query => query(),
@@ -63,6 +68,7 @@
     method := binary(),
     path := binary(),
     query := query(),
+    security := security(),
     header_layers := [headers()],
     body := binary()
 }.
@@ -96,9 +102,19 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
         check(
             lists:all(
                 fun(K) ->
-                    lists:member(K, [ref, method, path, query, headers, body, json])
+                    lists:member(K, [ref, method, path, query, headers, body, json, security])
                 end,
                 maps:keys(Request)
+            )
+        ),
+        Security = maps:get(security, Request, #{bearer_auth => true, admin_api_key_auth => true}),
+        check(is_map(Security)),
+        check(
+            lists:all(
+                fun({K, V}) ->
+                    (K =:= bearer_auth orelse K =:= admin_api_key_auth) andalso is_boolean(V)
+                end,
+                maps:to_list(Security)
             )
         ),
         check(binary:match(Path, <<"#">>) =:= nomatch),
@@ -132,6 +148,7 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
                 _ -> []
             end,
         Prepared = #{
+            security => Security,
             url_query => URLQuery,
             ref => Ref,
             method => iolist_to_binary(string:uppercase(atom_to_binary(Method))),
@@ -149,12 +166,12 @@ prepare(_) ->
     invalid().
 
 -doc "Build the wire request from checked config and a prepared request. Authorization is per request.".
--spec build(binary(), binary(), prepared()) -> wire() | failure().
+-spec build(binary(), binary() | null, prepared()) -> wire() | failure().
 build(Base, Key, Request) ->
     build(Base, Key, [], Request).
 
 -doc "Build with Client custom headers between generated defaults and request overrides.".
--spec build(binary(), binary(), headers(), prepared()) -> wire() | failure().
+-spec build(binary(), binary() | null, headers(), prepared()) -> wire() | failure().
 build(Base, Key, ClientHeaders, Request) ->
     build(Base, Key, ClientHeaders, #{}, Request).
 
@@ -162,12 +179,13 @@ build(Base, Key, ClientHeaders, Request) ->
 Merge auth/default/Client/request headers once and encode the effective query.
 Return missing_credentials if auth is absent without an explicit request omit.
 """.
--spec build(binary(), binary(), headers(), query_defaults(), prepared()) -> wire() | failure().
+-spec build(binary(), binary() | null, headers(), query_defaults(), prepared()) ->
+    wire() | failure().
 build(Base, Key, ClientHeaders, ClientQuery, Prepared) ->
     build(Base, Key, ClientHeaders, ClientQuery, [], Prepared).
 
 -doc "Pure builder with explicit SDK metadata defaults, separate from account/custom Client headers.".
--spec build(binary(), binary(), headers(), query_defaults(), headers(), prepared()) ->
+-spec build(binary(), binary() | null, headers(), query_defaults(), headers(), prepared()) ->
     wire() | failure().
 build(Base, Key, ClientHeaders, ClientQuery, SDKHeaders, Prepared) ->
     %% The driver checks before credentials; this also protects direct builder use.
@@ -197,8 +215,13 @@ build_wire(
             true -> [];
             false -> ClientHeaders
         end,
+    Auth =
+        case Key of
+            null -> [];
+            _ -> [{<<"authorization">>, <<"Bearer ", Key/binary>>}]
+        end,
     MergedHeaders = headers([
-        [{<<"authorization">>, <<"Bearer ", Key/binary>>}],
+        Auth,
         openai_headers:merge_defaults(Defaults ++ SDKHeaders, EffectiveHeaders),
         Custom,
         Final

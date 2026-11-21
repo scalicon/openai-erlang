@@ -19,6 +19,8 @@ existing rebar3 build.
 
 - [api_key.erl](api_key.erl): supply a ready binary key, derive immutable options, and close
   the shared context through the derived Client; repeated close is safe.
+  It also sets a fake admin key and derives a replacement; these are values only,
+  without credential evaluation or administration requests.
   Explicit `base_url` overrides environment; the derived URL changes only that
   handle's options, without opening a connection or re-reading URL environment.
   The same example merges `default_headers` and replaces them with
@@ -131,6 +133,44 @@ ok = api_key:run_tls(list_to_binary(os:getenv("LOCAL_CA_FILE")),
 
 This loads and validates material and closes the Client. It makes no request;
 client-certificate acceptance by a server is covered by the local HTTPS tests.
+
+## Local admin security
+
+The existing [public_requests.erl](public_requests.erl) also exports `run_admin/2`:
+one generic public GET with explicit admin-only security. Both credentials are
+fake; the strict Cowboy scenario verifies the selected Authorization without
+printing it. This is not a live admin call, dedicated admin resource or Page API.
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/client-examples
+erlc -Werror -o _checkout/tmp/client-examples examples/public_requests.erl examples/api_key.erl test/openai_https_fixture.erl
+OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
+  -pa _checkout/tmp/client-examples -eval '
+{ok, _} = application:ensure_all_started(openai),
+{ok, _} = application:ensure_all_started(cowboy),
+Fixture = openai_https_fixture:start(#{routes => #{
+    <<"/v1/organization/projects">> => [#{
+        expect => #{method => <<"GET">>, query => <<"limit=1">>,
+            headers => #{<<"authorization">> => <<"Bearer fake-admin-key">>}},
+        response => #{status => 200,headers => #{<<"content-type">> => <<"application/json">>},
+            body => <<"{\"ok\":true}">>}}]}}),
+CAFile = <<"_checkout/tmp/admin-example-ca.pem">>,
+try
+    PEM = public_key:pem_encode([
+        {list_to_existing_atom("Certificate"), DER, not_encrypted} || DER <- maps:get(cacerts, Fixture)
+    ]),
+    ok = file:write_file(CAFile, PEM),
+    ok = api_key:run(),
+    ok = public_requests:run_admin(<<(maps:get(url, Fixture))/binary, "v1">>, CAFile),
+    ok = openai_https_fixture:assert_complete(Fixture)
+after
+    ok = openai_https_fixture:stop(Fixture),
+    _ = application:stop(openai),
+    ok = file:delete(CAFile)
+end,
+halt().'
+```
 
 ## Count, compaction and background cancellation
 

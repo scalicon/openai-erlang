@@ -65,6 +65,7 @@
     organization => organization() | undefined,
     project => project() | undefined,
     api_key => api_key() | undefined,
+    admin_api_key => binary() | null | undefined,
     base_url => binary() | undefined,
     default_headers => openai_request:headers() | undefined,
     set_default_headers => openai_request:headers() | undefined,
@@ -84,7 +85,8 @@
     data_residency => data_residency() | null,
     organization => organization(),
     project => project(),
-    api_key => api_key(),
+    api_key => api_key() | null,
+    admin_api_key => binary() | null,
     base_url => binary(),
     default_headers => openai_request:headers(),
     set_default_headers => openai_request:headers(),
@@ -103,7 +105,8 @@
     transport => transport(),
     organization => organization(),
     project => project(),
-    api_key := api_key(),
+    api_key := api_key() | null,
+    admin_api_key := binary() | null,
     base_url := binary(),
     default_headers => openai_request:headers(),
     default_query => openai_request:query_defaults()
@@ -120,7 +123,8 @@
     transport => transport(),
     organization => organization(),
     project => project(),
-    api_key => api_key(),
+    api_key => api_key() | null,
+    admin_api_key => binary() | null,
     base_url => binary(),
     default_headers => openai_request:headers(),
     default_query => openai_request:query_defaults()
@@ -260,7 +264,7 @@ with_options(Client, Options) ->
         Error -> Error
     end.
 
--doc "Internal effective configuration accessor; its result contains the plaintext API key.".
+-doc "Internal effective configuration accessor; its result contains plaintext credentials.".
 -spec config(client()) -> {ok, config()} | failure().
 config(#{context := Context, overrides := Overrides} = Client) ->
     case call(Client, {config, Context, Overrides}, config) of
@@ -945,7 +949,7 @@ start_context(Supervisor, Config) ->
 derive(#{context := Context, overrides := Parent} = Client, Options) when is_map(Parent) ->
     case call(Client, {config, Context, Parent}, with_options) of
         #{api_key := _} = Config ->
-            case identity_options(Config, Options) of
+            case derived_options(Config, Options) of
                 {ok, Overrides} -> {ok, Client#{overrides := maps:merge(Parent, Overrides)}};
                 Error -> Error
             end;
@@ -954,6 +958,39 @@ derive(#{context := Context, overrides := Parent} = Client, Options) when is_map
     end;
 derive(_, _) ->
     invalid_handle().
+
+-spec derived_options(config(), normalized_options()) -> {ok, normalized_options()} | failure().
+derived_options(Config, Options) ->
+    case admin_option(Config, Options) of
+        {ok, WithAdmin} -> identity_options(Config, WithAdmin);
+        Error -> Error
+    end.
+
+%% Constructor None/env; copy uses `given or inherited`, then None/env again.
+-spec admin_option(normalized_options(), normalized_options()) ->
+    {ok, normalized_options()} | failure().
+admin_option(Existing, Options) ->
+    Given = maps:get(admin_api_key, Options, null),
+    Inherited =
+        case Given of
+            null -> maps:get(admin_api_key, Existing, null);
+            <<>> when map_size(Existing) > 0 -> maps:get(admin_api_key, Existing, null);
+            _ -> Given
+        end,
+    Value =
+        case Inherited of
+            null ->
+                case os:getenv("OPENAI_ADMIN_KEY") of
+                    false -> null;
+                    Env -> unicode:characters_to_binary(Env)
+                end;
+            _ ->
+                Inherited
+        end,
+    case valid_option(admin_api_key, Value) of
+        true -> {ok, Options#{admin_api_key => Value}};
+        false -> failure(invalid_argument, <<"Invalid admin credential value">>)
+    end.
 
 -spec call(client(), request(), operation()) -> reply().
 call(#{coordinator := Pid, context := Context, overrides := Overrides}, Request, Operation) when
@@ -1146,6 +1183,7 @@ option(Key, Value, {ok, Acc}) when
     Key =:= timeout;
     Key =:= total_timeout_ms;
     Key =:= api_key;
+    Key =:= admin_api_key;
     Key =:= base_url;
     Key =:= data_residency;
     Key =:= organization;
@@ -1182,6 +1220,10 @@ valid_option(tls, Value) ->
     openai_tls:valid(Value);
 valid_option(proxy, Value) ->
     valid_proxy(Value);
+valid_option(admin_api_key, null) ->
+    true;
+valid_option(admin_api_key, Value) ->
+    utf8(Value) andalso binary:match(Value, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch;
 valid_option(api_key, Value) when is_function(Value, 0) ->
     true;
 valid_option(api_key, Value) ->
@@ -1239,12 +1281,23 @@ residency_options(Options) ->
 
 -spec credentials(normalized_options()) -> {ok, config()} | failure().
 credentials(#{api_key := _} = Options) ->
+    admin_credentials(Options);
+credentials(Options) ->
+    environment_credentials(os:getenv("OPENAI_API_KEY"), Options).
+
+admin_credentials(Options) ->
+    case admin_option(#{}, Options) of
+        {ok, WithAdmin} -> checked_credentials(WithAdmin);
+        Error -> Error
+    end.
+
+checked_credentials(#{api_key := null, admin_api_key := null}) ->
+    failure(missing_credentials, <<"Set api_key/admin_api_key or their environment variables">>);
+checked_credentials(Options) ->
     case base_url(Options) of
         {ok, Config} -> identity_options(#{}, Config);
         Error -> Error
-    end;
-credentials(Options) ->
-    environment_credentials(os:getenv("OPENAI_API_KEY"), Options).
+    end.
 
 base_url(#{base_url := _} = Options) ->
     {ok, Options};
@@ -1539,8 +1592,18 @@ dictionary_headers(Left, Right) ->
         Left ++ Right
     ).
 
-environment_credentials(false, _) ->
-    failure(missing_credentials, <<"Set api_key or OPENAI_API_KEY">>);
+environment_credentials(false, Options) ->
+    admin_credentials(Options#{api_key => null});
+environment_credentials([], Options) ->
+    %% Preserve the existing invalid-empty API env error unless admin-only auth is available.
+    case admin_option(#{}, Options) of
+        {ok, #{admin_api_key := Admin} = WithAdmin} when is_binary(Admin) ->
+            checked_credentials(WithAdmin#{api_key => null});
+        {ok, _} ->
+            failure(invalid_argument, <<"Invalid OPENAI_API_KEY value">>);
+        Error ->
+            Error
+    end;
 environment_credentials(Env, Options) ->
     Key = unicode:characters_to_binary(Env),
     case valid_option(api_key, Key) of

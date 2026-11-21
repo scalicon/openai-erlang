@@ -31,12 +31,14 @@ See docs/CONTRACTS.md.
     duration_ms/0,
     request/0,
     request_options/0,
+    security/0,
     verb_options/0,
     response_value/0,
     result/0
 ]).
 
 -type client() :: openai_client:client().
+-type security() :: openai_request:security().
 -type options() :: openai_client:options().
 -type error() :: openai_client:error().
 -type request_timeout() :: openai_timeout:request_timeout().
@@ -51,6 +53,7 @@ See docs/CONTRACTS.md.
 }.
 -type request_options() :: #{
     response_mode := openai_response:mode(),
+    security => security(),
     timeout => request_timeout() | undefined,
     total_timeout_ms => duration_ms() | undefined,
     max_retries => non_neg_integer() | undefined,
@@ -58,6 +61,7 @@ See docs/CONTRACTS.md.
 }.
 -type verb_options() :: #{
     response_mode := openai_response:mode(),
+    security => security(),
     timeout => request_timeout() | undefined,
     total_timeout_ms => duration_ms() | undefined,
     max_retries => non_neg_integer() | undefined,
@@ -107,6 +111,9 @@ json returns JSON-native data; none returns null without body parsing;
 responses, text and binary return opaque buffered
 Response values; {raw, Mode} returns a deferred-parse Response wrapper. Use
 openai_response:body/1 for text/binary bytes and metadata/1 for wrapper metadata.
+security accepts only boolean bearer_auth/admin_api_key_auth flags; absent means
+both true, bearer first and admin fallback. An explicit map replaces that default;
+missing flags are false. Resource wrappers select their own authentication.
 Non-2xx results are classified after retries, including raw mode. Unsupported
 options/modes fail before credential evaluation or networking. No resource method,
 streaming, multipart or arbitrary Python cast/coercion is implied.
@@ -114,12 +121,16 @@ streaming, multipart or arbitrary Python cast/coercion is implied.
 -spec request(client(), request(), request_options()) -> result().
 request(Client, Request, #{response_mode := Mode} = Options) when is_map(Request) ->
     RequestKeys = [method, path, query, headers, json, body],
-    OptionKeys = [response_mode, timeout, total_timeout_ms, max_retries, follow_redirects],
+    OptionKeys = [
+        response_mode, security, timeout, total_timeout_ms, max_retries, follow_redirects
+    ],
     case valid_mode(Mode) andalso keys(Request, RequestKeys) andalso keys(Options, OptionKeys) of
         true ->
             case
                 openai_http:request(
-                    Client, Request#{ref => make_ref()}, maps:remove(response_mode, Options)
+                    Client,
+                    maps:merge(Request#{ref => make_ref()}, maps:with([security], Options)),
+                    maps:without([response_mode, security], Options)
                 )
             of
                 {ok, Http} -> openai_response:from_http(Http, Mode);

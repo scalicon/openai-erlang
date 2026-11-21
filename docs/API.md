@@ -7,6 +7,7 @@
 - [openai:close/1](#openaiclose1)
 - [openai:platform_headers/0](#openaiplatform_headers0)
 - [Client request methods](#client-request-methods)
+  - [Request security](#request-security)
 - [Responses](#responses)
   - [openai_responses:create/2,3](#openai_responsescreate23)
   - [openai_responses:retrieve/2,3,4](#openai_responsesretrieve234)
@@ -59,7 +60,7 @@ Return a derived handle with immutable overrides. It shares the original
 context's lifecycle; it does not mutate the original or other derived handles.
 `openai:with_options(Client, #{})` inherits effective options, subject to the
 documented environment rules: custom headers are re-read, and absent/`null`
-organization/project may read their environment again. This can change the
+organization/project or an inherited null admin key may read their environment again. This can change the
 derived configuration or produce a validation error. API-key/base-URL environment
 is not re-read. An explicit API key replaces an inherited binary or callback;
 absent/`undefined` preserves it. See [Options](#options) and
@@ -156,7 +157,7 @@ bytes. Supported body omission/null rules are in the
 [serialization contract](CONTRACTS.md#request-serialization).
 An internal request reference is generated; callers do not supply one.
 
-`request_options()` requires `response_mode`. It also accepts `timeout`,
+`request_options()` requires `response_mode`. It also accepts `security`, `timeout`,
 `total_timeout_ms`, `max_retries`, and `follow_redirects`; absent/`undefined`
 timing/retry options inherit Client values. `verb_options()` additionally accepts
 `query`, `headers`, `json` and `body`; the verb fixes method and takes `path` as
@@ -200,6 +201,38 @@ Handle results with `case`, including `authentication_error`, `rate_limit`,
 status/transport/timeout errors; inspect safe `kind`/`status` rather than logging
 the entire Error. See [errors](#error-values), [contracts](CONTRACTS.md#public-client-requests)
 and the runnable sequential/concurrent [example](../examples/public_requests.erl).
+
+### Request security
+
+`openai:security()` is a map with only optional boolean fields `bearer_auth`
+and `admin_api_key_auth`. Absent `security` defaults to both true for generic
+Client requests, matching Python FinalRequestOptions. An explicit map replaces
+that default; missing flags are false. With both enabled, a nonempty regular key
+wins, otherwise admin key is used. Admin-only never evaluates the API-key
+callback or falls back to it. Bearer-only never falls back to admin. No URL-path
+heuristic selects credentials.
+
+All implemented Responses resource methods select bearer-only internally;
+they do not accept a caller `security` override. Existing header precedence,
+override/omission and missing-auth errors still apply. See the
+[detailed security contract](CONTRACTS.md#admin-credentials-and-request-security).
+
+```erlang
+{ok, Client} = openai:new(#{admin_api_key => <<"fake-admin-key">>,
+    base_url => LocalBaseURL, tls => #{cacertfile => LocalCAFile}}),
+try
+    openai:get(Client, <<"/organization/projects">>, #{
+        security => #{admin_api_key_auth => true},
+        query => #{<<"limit">> => 1}, response_mode => json})
+after
+    ok = openai:close(Client)
+end.
+```
+
+Use a local fixture/fake key for the [runnable example](../examples/README.md#local-admin-security).
+Real administration calls require an appropriate admin credential and permissions.
+This is a generic JSON request, not an implemented administration resource or Page.
+Python counterpart: [`SecurityOptions` and default flags](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_models.py#L945).
 
 ## Responses
 
@@ -434,7 +467,8 @@ HTTPX configuration parity. See [transport scope](CONTRACTS.md#http-client-and-t
 
 | Key | Accepted value | `new/1` default | `with_options/2` when absent/`undefined` |
 |---|---|---|---|
-| `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or `fun(() -> binary())` returning such a key | Read `OPENAI_API_KEY` once | Preserve the inherited key or callback |
+| `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or `fun(() -> binary())` returning a UTF-8 binary without NUL/CR/LF | Read `OPENAI_API_KEY` once | Preserve the inherited key or callback |
+| `admin_api_key` | UTF-8 binary without NUL/CR/LF, including empty, or `null`/`undefined`; no callable | Read `OPENAI_ADMIN_KEY` for absent/`null`/`undefined` | Inherit; inherited null re-reads environment |
 | `base_url` | Absolute HTTPS URL with nonempty host, valid port and no userinfo/query/fragment | Read `OPENAI_BASE_URL`, otherwise `<<"https://api.openai.com/v1">>` | Preserve the inherited URL |
 | `data_residency` | `<<"global">>`, `<<"us">>`, `<<"eu">>`, `<<"ae">>`, `<<"au">>`, `<<"in">>`, `<<"jp">>`, `null` or `undefined` | Absent/`null`/`undefined`: no region selection | Preserve URL when absent/`null`/`undefined`; a region replaces it |
 | `organization` | UTF-8 binary without NUL/CR/LF (including empty), `null` or `omit` | Read `OPENAI_ORG_ID` for absent/`undefined`/`null`; otherwise use the explicit value | Inherit; an inherited `null` reads environment again |
@@ -454,12 +488,25 @@ HTTPX configuration parity. See [transport scope](CONTRACTS.md#http-client-and-t
 
 At `new/1`, an absent or `undefined` key uses environment fallback. An explicit
 valid binary or callback takes precedence; an invalid explicit value fails
-without fallback. Missing environment credentials return `missing_credentials`;
-an empty or invalid environment value returns `invalid_argument`.
+without fallback. A Client with only admin credentials is allowed. Missing both
+credentials returns `missing_credentials`; invalid environment values return
+`invalid_argument`. An empty API-key environment is allowed as absent when admin
+credentials are available; otherwise the existing invalid-empty error remains.
 `with_options/2` never re-reads the API-key environment. `null` and `omit` are
 not supported whole-option values except for the documented organization/project
-and data_residency rules below, or `proxy`, `timeout` and `total_timeout_ms` with `null`.
+and data_residency rules below, or `admin_api_key`, `proxy`, `timeout` and `total_timeout_ms` with `null`.
 The URL policy is a current implementation restriction.
+
+Explicit admin key overrides its environment, including an empty binary.
+Copy/with_options uses Python's given-or-inherited rule: absent, undefined, null
+and empty admin values inherit; if that result is null, environment is read again.
+There is no mutable `client.admin_api_key` property; derive a handle instead.
+An empty callback result is a missing Bearer key: generic requests can use an
+enabled admin key; bearer-only returns `missing_credentials` unless headers
+provide/explicitly omit authentication. Exceptions or invalid callback values
+remain `credential_provider_failed`, without environment/admin fallback.
+Python counterparts: [constructor/copy](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_client_auth.py),
+[admin header](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_client.py#L551).
 
 `timeout` maps require exactly `connect`, `read`, `write` and `pool`; all values
 are nonnegative integer milliseconds or `null` (`openai:duration_ms()`).

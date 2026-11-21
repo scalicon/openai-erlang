@@ -1,0 +1,550 @@
+{
+  "reference_version": "3.52.0",
+  "declared_sha": "311924f055110122991cc23b988a1836793551a1",
+  "commit_verification": "unverified",
+  "network_requests": 0,
+  "construction": [
+    {
+      "name": "admin_only",
+      "admin": "admin",
+      "api": null,
+      "expected": {
+        "admin": "admin",
+        "copy_admin": null
+      }
+    },
+    {
+      "name": "admin_env",
+      "admin": null,
+      "api": null,
+      "env": "env-admin",
+      "expected": {
+        "admin": "env-admin",
+        "copy_admin": null
+      }
+    },
+    {
+      "name": "explicit",
+      "admin": "explicit",
+      "api": "regular",
+      "env": "env-admin",
+      "expected": {
+        "admin": "explicit",
+        "copy_admin": null
+      }
+    },
+    {
+      "name": "empty",
+      "admin": "",
+      "api": null,
+      "env": "env-admin",
+      "expected": {
+        "admin": "",
+        "copy_admin": null
+      }
+    },
+    {
+      "name": "copy_empty",
+      "admin": "inherited",
+      "api": "regular",
+      "env": "env-admin",
+      "copy": "",
+      "expected": {
+        "admin": "inherited",
+        "copy_admin": "inherited"
+      }
+    },
+    {
+      "name": "copy_null",
+      "admin": "inherited",
+      "api": "regular",
+      "env": "env-admin",
+      "copy": null,
+      "expected": {
+        "admin": "inherited",
+        "copy_admin": "inherited"
+      }
+    },
+    {
+      "name": "copy_absent",
+      "admin": "inherited",
+      "api": "regular",
+      "copy_absent": true,
+      "expected": {
+        "admin": "inherited",
+        "copy_admin": "inherited"
+      }
+    },
+    {
+      "name": "copy_replace",
+      "admin": "inherited",
+      "api": "regular",
+      "copy": "replacement",
+      "expected": {
+        "admin": "inherited",
+        "copy_admin": "replacement"
+      }
+    },
+    {
+      "name": "copy_env_refresh",
+      "admin": null,
+      "api": "regular",
+      "copy_absent": true,
+      "later_env": "later",
+      "expected": {
+        "admin": null,
+        "copy_admin": "later"
+      }
+    },
+    {
+      "name": "missing",
+      "admin": null,
+      "api": null,
+      "expected": {
+        "error": "missing_credentials"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "default_both",
+      "api": "regular",
+      "admin": "admin",
+      "expected": {
+        "requests": [
+          {
+            "authorization": "Bearer regular",
+            "method": "GET",
+            "path": "/v1/probe"
+          }
+        ],
+        "callback_calls": 0,
+        "error_class": null
+      }
+    },
+    {
+      "name": "default_admin_fallback",
+      "api": null,
+      "admin": "admin",
+      "expected": {
+        "requests": [
+          {
+            "authorization": "Bearer admin",
+            "method": "GET",
+            "path": "/v1/probe"
+          }
+        ],
+        "callback_calls": 0,
+        "error_class": null
+      }
+    },
+    {
+      "name": "admin_only_select",
+      "api": "regular",
+      "admin": "admin",
+      "security": {
+        "admin_api_key_auth": true
+      },
+      "expected": {
+        "requests": [
+          {
+            "authorization": "Bearer admin",
+            "method": "GET",
+            "path": "/v1/probe"
+          }
+        ],
+        "callback_calls": 0,
+        "error_class": null
+      }
+    },
+    {
+      "name": "bearer_only",
+      "api": "regular",
+      "admin": "admin",
+      "security": {
+        "bearer_auth": true
+      },
+      "expected": {
+        "requests": [
+          {
+            "authorization": "Bearer regular",
+            "method": "GET",
+            "path": "/v1/probe"
+          }
+        ],
+        "callback_calls": 0,
+        "error_class": null
+      }
+    },
+    {
+      "name": "both",
+      "api": "regular",
+      "admin": "admin",
+      "security": {
+        "bearer_auth": true,
+        "admin_api_key_auth": true
+      },
+      "expected": {
+        "requests": [
+          {
+            "authorization": "Bearer regular",
+            "method": "GET",
+            "path": "/v1/probe"
+          }
+        ],
+        "callback_calls": 0,
+        "error_class": null
+      }
+    },
+    {
+      "name": "no_admin_fallback",
+      "api": null,
+      "admin": "admin",
+      "security": {
+        "bearer_auth": true
+      },
+      "expected": {
+        "requests": [],
+        "callback_calls": 0,
+        "error_class": "TypeError"
+      }
+    },
+    {
+      "name": "no_bearer_fallback",
+      "api": "regular",
+      "admin": null,
+      "security": {
+        "admin_api_key_auth": true
+      },
+      "expected": {
+        "requests": [],
+        "callback_calls": 0,
+        "error_class": "TypeError"
+      }
+    },
+    {
+      "name": "empty_security",
+      "api": "regular",
+      "admin": "admin",
+      "security": {},
+      "expected": {
+        "requests": [],
+        "callback_calls": 0,
+        "error_class": "TypeError"
+      }
+    },
+    {
+      "name": "false_flags",
+      "api": "regular",
+      "admin": "admin",
+      "security": {
+        "bearer_auth": false,
+        "admin_api_key_auth": false
+      },
+      "expected": {
+        "requests": [],
+        "callback_calls": 0,
+        "error_class": "TypeError"
+      }
+    },
+    {
+      "name": "empty_admin",
+      "api": null,
+      "admin": "",
+      "security": {
+        "admin_api_key_auth": true
+      },
+      "expected": {
+        "requests": [
+          {
+            "authorization": "Bearer ",
+            "method": "GET",
+            "path": "/v1/probe"
+          }
+        ],
+        "callback_calls": 0,
+        "error_class": null
+      }
+    },
+    {
+      "name": "override",
+      "api": null,
+      "admin": "admin",
+      "security": {
+        "bearer_auth": true
+      },
+      "headers": [
+        [
+          "aUtHoRiZaTiOn",
+          "Bearer custom"
+        ]
+      ],
+      "expected": {
+        "requests": [
+          {
+            "authorization": "Bearer custom",
+            "method": "GET",
+            "path": "/v1/probe"
+          }
+        ],
+        "callback_calls": 0,
+        "error_class": null
+      }
+    },
+    {
+      "name": "omit",
+      "api": null,
+      "admin": "admin",
+      "security": {},
+      "headers": [
+        [
+          "Authorization",
+          "__omit__"
+        ]
+      ],
+      "expected": {
+        "requests": [
+          {
+            "authorization": null,
+            "method": "GET",
+            "path": "/v1/probe"
+          }
+        ],
+        "callback_calls": 0,
+        "error_class": null
+      }
+    },
+    {
+      "name": "client_override",
+      "api": "regular",
+      "admin": "admin",
+      "security": {
+        "admin_api_key_auth": true
+      },
+      "defaults": [
+        [
+          "Authorization",
+          "Bearer client"
+        ]
+      ],
+      "expected": {
+        "requests": [
+          {
+            "authorization": "Bearer client",
+            "method": "GET",
+            "path": "/v1/probe"
+          }
+        ],
+        "callback_calls": 0,
+        "error_class": null
+      }
+    },
+    {
+      "name": "mixed",
+      "api": "regular",
+      "admin": "admin",
+      "security": {
+        "admin_api_key_auth": true
+      },
+      "headers": [
+        [
+          "authorization",
+          "Bearer lower"
+        ],
+        [
+          "Authorization",
+          "Bearer upper"
+        ]
+      ],
+      "expected": {
+        "requests": [
+          {
+            "authorization": "Bearer upper",
+            "method": "GET",
+            "path": "/v1/probe"
+          }
+        ],
+        "callback_calls": 0,
+        "error_class": null
+      }
+    },
+    {
+      "name": "client_omit",
+      "api": "regular",
+      "admin": "admin",
+      "defaults": [
+        [
+          "Authorization",
+          "__omit__"
+        ]
+      ],
+      "expected": {
+        "requests": [],
+        "callback_calls": 0,
+        "error_class": "TypeError"
+      }
+    },
+    {
+      "name": "provider_admin",
+      "api": "provider",
+      "admin": "admin",
+      "security": {
+        "admin_api_key_auth": true
+      },
+      "expected": {
+        "requests": [
+          {
+            "authorization": "Bearer admin",
+            "method": "GET",
+            "path": "/v1/probe"
+          }
+        ],
+        "callback_calls": 0,
+        "error_class": null
+      }
+    },
+    {
+      "name": "provider_missing_admin",
+      "api": "provider",
+      "admin": null,
+      "security": {
+        "admin_api_key_auth": true
+      },
+      "expected": {
+        "requests": [],
+        "callback_calls": 0,
+        "error_class": "TypeError"
+      }
+    },
+    {
+      "name": "provider_both",
+      "api": "provider",
+      "admin": "admin",
+      "expected": {
+        "requests": [
+          {
+            "authorization": "Bearer callback-1",
+            "method": "GET",
+            "path": "/v1/probe"
+          }
+        ],
+        "callback_calls": 1,
+        "error_class": null
+      }
+    },
+    {
+      "name": "provider_empty",
+      "api": "provider_empty",
+      "admin": "admin",
+      "expected": {
+        "requests": [
+          {
+            "authorization": "Bearer admin",
+            "method": "GET",
+            "path": "/v1/probe"
+          }
+        ],
+        "callback_calls": 1,
+        "error_class": null
+      }
+    },
+    {
+      "name": "provider_empty_bearer",
+      "api": "provider_empty",
+      "admin": "admin",
+      "security": {
+        "bearer_auth": true
+      },
+      "expected": {
+        "requests": [],
+        "callback_calls": 1,
+        "error_class": "TypeError"
+      }
+    },
+    {
+      "name": "provider_raise_admin",
+      "api": "provider_raise",
+      "admin": "admin",
+      "security": {
+        "admin_api_key_auth": true
+      },
+      "expected": {
+        "requests": [
+          {
+            "authorization": "Bearer admin",
+            "method": "GET",
+            "path": "/v1/probe"
+          }
+        ],
+        "callback_calls": 0,
+        "error_class": null
+      }
+    },
+    {
+      "name": "provider_raise_bearer",
+      "api": "provider_raise",
+      "admin": "admin",
+      "security": {
+        "bearer_auth": true
+      },
+      "headers": [
+        [
+          "Authorization",
+          "__omit__"
+        ]
+      ],
+      "expected": {
+        "requests": [],
+        "callback_calls": 1,
+        "error_class": "RuntimeError"
+      }
+    },
+    {
+      "name": "provider_retry",
+      "api": "provider",
+      "admin": "admin",
+      "retry": true,
+      "expected": {
+        "requests": [
+          {
+            "authorization": "Bearer callback-1",
+            "method": "GET",
+            "path": "/v1/probe"
+          },
+          {
+            "authorization": "Bearer callback-2",
+            "method": "GET",
+            "path": "/v1/probe"
+          }
+        ],
+        "callback_calls": 2,
+        "error_class": null
+      }
+    },
+    {
+      "name": "admin_retry",
+      "api": "provider_raise",
+      "admin": "admin",
+      "security": {
+        "admin_api_key_auth": true
+      },
+      "retry": true,
+      "expected": {
+        "requests": [
+          {
+            "authorization": "Bearer admin",
+            "method": "GET",
+            "path": "/v1/probe"
+          },
+          {
+            "authorization": "Bearer admin",
+            "method": "GET",
+            "path": "/v1/probe"
+          }
+        ],
+        "callback_calls": 0,
+        "error_class": null
+      }
+    }
+  ]
+}

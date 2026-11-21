@@ -16,6 +16,7 @@ run() ->
     %% Explicit URLs take precedence over OPENAI_BASE_URL; no connection is opened.
     {ok, Client} = openai:new(#{
         api_key => <<"fake-example-key">>,
+        admin_api_key => <<"fake-admin-key">>,
         base_url => <<"https://example.com/v1">>,
         organization => <<"org-example">>,
         project => <<"proj-example">>,
@@ -32,6 +33,7 @@ run() ->
             total_timeout_ms => 30000,
             %% Disable retries for this handle; the original retains its budget.
             max_retries => 0,
+            admin_api_key => <<"fake-derived-admin-key">>,
             base_url => <<"https://example.com/custom///">>,
             organization => <<"org-derived">>,
             project => <<"proj-derived">>,
