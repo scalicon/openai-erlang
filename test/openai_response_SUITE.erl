@@ -1,0 +1,339 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+%%
+%% Licensed under the Apache License, Version 2.0.
+%% See LICENSE.md in the project root for the full license text.
+
+-module(openai_response_SUITE).
+
+-include_lib("stdlib/include/assert.hrl").
+
+-export([suite/0, all/0]).
+-export([
+    presence/1,
+    aliases/1,
+    exclusions/1,
+    nested_models/1,
+    unsupported/1,
+    invalid_options/1,
+    output_text/1,
+    modes/1,
+    metadata/1,
+    captured_lifecycle/1,
+    controlled_response/1
+]).
+
+suite() ->
+    [{timetrap, {seconds, 20}}].
+
+all() ->
+    [
+        presence,
+        aliases,
+        exclusions,
+        nested_models,
+        unsupported,
+        invalid_options,
+        output_text,
+        modes,
+        metadata,
+        captured_lifecycle,
+        controlled_response
+    ].
+
+presence(_) ->
+    Data = (sample())#{
+        <<"user">> => null,
+        <<"future">> => #{<<"null">> => null},
+        <<"unicode">> => <<"東京 🙂"/utf8>>
+    },
+    R = model(Data),
+    ?assertEqual(Data, openai_response:to_map(R)),
+    ?assertEqual(error, maps:find(<<"temperature">>, openai_response:to_map(R))),
+    WithDefaults = openai_response:to_map(R, #{exclude_unset => false}),
+    ?assertEqual(null, maps:get(<<"temperature">>, WithDefaults)),
+    ?assertNot(maps:is_key(<<"absent_required">>, WithDefaults)),
+    ?assertEqual(Data, json:decode(openai_response:to_json(R))),
+    ?assertEqual(Data, json:decode(openai_response:to_json(R, #{indent => compact}))),
+    ?assertEqual(Data, json:decode(openai_response:to_json(R, #{indent => 0}))),
+    ?assertNotEqual(nomatch, binary:match(openai_response:to_json(R), <<"\n">>)).
+
+aliases(_) ->
+    Schema = #{<<"type">> => <<"object">>, <<"properties">> => #{<<"null">> => null}},
+    Format = #{<<"type">> => <<"json_schema">>, <<"name">> => <<"sample">>, <<"schema">> => Schema},
+    R = model((sample())#{<<"text">> => #{<<"format">> => Format}}),
+    Renamed = openai_response:to_map(R, #{use_api_names => false}),
+    F = maps:get(<<"format">>, maps:get(<<"text">>, Renamed)),
+    ?assertEqual(Schema, maps:get(<<"schema_">>, F)),
+    ?assertNot(maps:is_key(<<"schema">>, F)),
+    ?assertEqual(openai_response:to_map(R), json:decode(openai_response:to_json(R))),
+    Conflict = model((sample())#{<<"text">> => #{<<"format">> => Format#{<<"schema_">> => #{}}}}),
+    ?assertMatch({error, #{kind := invalid_response}}, openai_response:to_map(Conflict)).
+
+exclusions(_) ->
+    Data = (sample())#{
+        <<"user">> => null,
+        <<"extra_null">> => null,
+        <<"metadata">> => #{<<"retained">> => null},
+        <<"future">> => [null, #{<<"x">> => null}]
+    },
+    R = model(Data),
+    NoNull = openai_response:to_map(R, #{exclude_none => true}),
+    ?assertNot(maps:is_key(<<"user">>, NoNull)),
+    ?assertNot(maps:is_key(<<"extra_null">>, NoNull)),
+    ?assertEqual(#{<<"retained">> => null}, maps:get(<<"metadata">>, NoNull)),
+    ?assertEqual([null, #{<<"x">> => null}], maps:get(<<"future">>, NoNull)),
+    NoDefaults = openai_response:to_map(R, #{exclude_defaults => true}),
+    ?assertNot(maps:is_key(<<"user">>, NoDefaults)),
+    ?assert(maps:is_key(<<"extra_null">>, NoDefaults)),
+    All = openai_response:to_map(R, #{exclude_unset => false, exclude_none => true}),
+    ?assertNot(maps:is_key(<<"temperature">>, All)).
+
+nested_models(_) ->
+    Output = #{
+        <<"type">> => <<"message">>,
+        <<"id">> => <<"msg_local">>,
+        <<"role">> => <<"assistant">>,
+        <<"status">> => <<"completed">>,
+        <<"content">> => [
+            #{
+                <<"type">> => <<"output_text">>,
+                <<"text">> => <<"hi">>,
+                <<"annotations">> => []
+            },
+            #{<<"type">> => <<"refusal">>, <<"refusal">> => <<"no">>}
+        ]
+    },
+    R = model((sample())#{<<"output">> => [Output]}),
+    [M] = maps:get(<<"output">>, openai_response:to_map(R, #{exclude_unset => false})),
+    ?assertEqual(null, maps:get(<<"phase">>, M)),
+    [Text, Refusal] = maps:get(<<"content">>, M),
+    ?assertEqual(null, maps:get(<<"logprobs">>, Text)),
+    ?assertEqual(#{<<"type">> => <<"refusal">>, <<"refusal">> => <<"no">>}, Refusal),
+    lists:foreach(
+        fun(Type) ->
+            Value = model((sample())#{<<"text">> => #{<<"format">> => #{<<"type">> => Type}}}),
+            WithDefaults = openai_response:to_map(Value, #{exclude_unset => false}),
+            ?assertEqual(null, maps:get(<<"verbosity">>, maps:get(<<"text">>, WithDefaults)))
+        end,
+        [<<"text">>, <<"json_object">>]
+    ),
+    Unknown = (sample())#{<<"output">> => [#{<<"type">> => <<"future_type">>, <<"extra">> => 1}]},
+    ?assertEqual(Unknown, openai_response:to_map(model(Unknown))),
+    ?assertMatch(
+        {error, #{kind := unsupported_option}},
+        openai_response:to_map(model(Unknown), #{exclude_none => true})
+    ).
+
+unsupported(_) ->
+    R = model(sample()),
+    lists:foreach(
+        fun(Options) ->
+            ?assertMatch({error, _}, openai_response:to_map(R, Options))
+        end,
+        [#{mode => python}, #{warnings => false}, #{indent => 2}, #{exclude_none => null}]
+    ),
+    lists:foreach(
+        fun(Options) ->
+            ?assertMatch({error, _}, openai_response:to_json(R, Options))
+        end,
+        [#{indent => -1}, #{indent => null}, #{exclude => []}]
+    ),
+    Opaque = model((sample())#{<<"usage">> => #{<<"input_tokens">> => 1}}),
+    ?assertMatch(#{<<"usage">> := _}, openai_response:to_map(Opaque)),
+    ?assertMatch(
+        {error, #{kind := unsupported_option}},
+        openai_response:to_map(Opaque, #{exclude_unset => false})
+    ),
+    ?assertMatch({error, #{kind := invalid_argument}}, openai_response:parse(R)).
+
+invalid_options(_) ->
+    R = model(sample()),
+    lists:foreach(
+        fun(Json) ->
+            %% Exercise untyped external configuration at the runtime boundary.
+            Options = json:decode(Json),
+            ?assertMatch({error, #{kind := invalid_argument}}, openai_response:to_map(R, Options)),
+            ?assertMatch({error, #{kind := invalid_argument}}, openai_response:to_json(R, Options))
+        end,
+        [<<"[]">>, <<"null">>, <<"\"binary\"">>, <<"42">>]
+    ).
+
+output_text(_) ->
+    Text = fun(V) ->
+        #{<<"type">> => <<"output_text">>, <<"text">> => V, <<"annotations">> => []}
+    end,
+    Message = fun(C) ->
+        #{<<"type">> => <<"message">>, <<"content">> => C}
+    end,
+    Data = (sample())#{
+        <<"text">> => #{<<"unrelated">> => <<"not output">>},
+        <<"output">> => [
+            #{<<"type">> => <<"function_call">>, <<"text">> => <<"ignore">>},
+            Message([
+                Text(<<"hello ">>),
+                #{<<"type">> => <<"refusal">>, <<"refusal">> => <<"ignore">>},
+                Text(null)
+            ]),
+            Message([Text(<<"世界"/utf8>>)])
+        ]
+    },
+    ?assertEqual(<<"hello 世界"/utf8>>, openai_response:output_text(model(Data))),
+    ?assertEqual(<<>>, openai_response:output_text(model(sample()))),
+    ?assertMatch(
+        {error, #{kind := invalid_response}},
+        openai_response:output_text(model((sample())#{<<"output">> => [Message([Text(42)])]}))
+    ),
+    lists:foreach(
+        fun(Bad) ->
+            ?assertMatch(
+                {error, #{kind := invalid_response}},
+                openai_response:output_text(model((sample())#{<<"output">> => [Bad]}))
+            )
+        end,
+        [
+            #{<<"type">> => <<"message">>},
+            Message([#{<<"type">> => <<"output_text">>}]),
+            Message([42]),
+            Message(null)
+        ]
+    ).
+
+modes(_) ->
+    lists:foreach(
+        fun(Data) ->
+            Http = http(iolist_to_binary(json:encode(Data))),
+            {ok, Data} = openai_response:from_http(Http, json),
+            {ok, Raw} = openai_response:from_http(Http, {raw, json}),
+            ?assertEqual({ok, Data}, openai_response:parse(Raw)),
+            ?assertMatch({error, _}, openai_response:to_map(Raw))
+        end,
+        [[1, null], null, 1, true, <<"text">>]
+    ),
+    {ok, Binary} = openai_response:from_http(http(<<0, 255, 1>>), binary),
+    ?assertEqual(<<0, 255, 1>>, openai_response:body(Binary)),
+    ?assertEqual(200, maps:get(status, openai_response:metadata(Binary))),
+    ?assertMatch({error, #{kind := invalid_argument}}, openai_response:to_map(Binary)),
+    ?assertMatch(
+        {error, #{kind := invalid_response}},
+        openai_response:from_http(http(<<255>>), text)
+    ),
+    {ok, Text} = openai_response:from_http(http(<<"hello">>), text),
+    ?assertEqual(<<"hello">>, openai_response:body(Text)),
+    lists:foreach(
+        fun(Bytes) ->
+            {ok, Raw} = openai_response:from_http(http(Bytes), {raw, responses}),
+            ?assertEqual(Bytes, openai_response:body(Raw)),
+            ?assertMatch(
+                {error, #{kind := invalid_response, status := 200, raw_body := Bytes}},
+                openai_response:parse(Raw)
+            )
+        end,
+        [<<>>, <<"not json">>, <<"[]">>]
+    ).
+
+metadata(_) ->
+    Data = (sample())#{
+        <<"_request_id">> => <<"api data">>,
+        <<"future">> => #{<<"id">> => <<"nested">>}
+    },
+    Http = (http(iolist_to_binary(json:encode(Data))))#{
+        headers := [
+            {<<"X-Request-ID">>, <<"one">>},
+            {<<"x-request-id">>, <<"two">>},
+            {<<"X-Test">>, <<"value">>}
+        ]
+    },
+    {ok, Raw} = openai_response:from_http(Http, {raw, responses}),
+    {ok, R} = openai_response:parse(Raw),
+    ?assertEqual(<<"one, two">>, openai_response:request_id(R)),
+    ?assertEqual(maps:get(headers, Http), maps:get(headers, openai_response:metadata(R))),
+    ?assertEqual(Data, openai_response:to_map(R)),
+    ?assertEqual(Data, json:decode(openai_response:to_json(R))),
+    ?assertEqual(undefined, openai_response:request_id(model(sample()))).
+
+captured_lifecycle(_) ->
+    with_server(#{data_dir => data_dir()}, fun(C) ->
+        {ok, Http} = request(C, <<"/models">>),
+        {ok, Bytes} = file:read_file(filename:join(data_dir(), "success.body.json")),
+        ?assertEqual(Bytes, maps:get(body, Http)),
+        %% The models capture is generic JSON, not a Responses schema sample.
+        {ok, Data} = openai_response:from_http(Http, json),
+        ?assertEqual(json:decode(Bytes), Data),
+        {ok, Raw} = openai_response:from_http(Http, {raw, json}),
+        Id = openai_response:request_id(Raw),
+        ok = openai:close(C),
+        ok = application:stop(openai),
+        ?assertEqual(Bytes, openai_response:body(Raw)),
+        ?assertEqual(Id, openai_response:request_id(Raw)),
+        ?assertEqual({ok, Data}, openai_response:parse(Raw))
+    end).
+
+controlled_response(_) ->
+    Bytes = iolist_to_binary(json:encode(sample())),
+    Routes = #{
+        <<"/v1/response">> => [
+            #{
+                response => #{
+                    status => 200,
+                    headers => #{<<"x-request-id">> => <<"fake-response-id">>},
+                    body => Bytes
+                }
+            }
+        ]
+    },
+    with_server(#{routes => Routes}, fun(C) ->
+        {ok, Http} = request(C, <<"/response">>),
+        {ok, R} = openai_response:from_http(Http, responses),
+        ok = openai:close(C),
+        ?assertEqual(sample(), openai_response:to_map(R)),
+        ?assertEqual(<<"fake-response-id">>, openai_response:request_id(R)),
+        ?assertEqual(<<>>, openai_response:output_text(R))
+    end).
+
+sample() ->
+    #{
+        <<"id">> => <<"resp_local_sample">>,
+        <<"created_at">> => 1.0,
+        <<"model">> => <<"fake-model">>,
+        <<"object">> => <<"response">>,
+        <<"parallel_tool_calls">> => true,
+        <<"tool_choice">> => <<"auto">>,
+        <<"tools">> => [],
+        <<"output">> => []
+    }.
+
+http(Bytes) ->
+    #{status => 200, headers => [], body => Bytes}.
+
+model(Data) ->
+    {ok, R} = openai_response:from_http(http(iolist_to_binary(json:encode(Data))), responses),
+    R.
+
+data_dir() ->
+    filename:join(filename:dirname(code:which(?MODULE)), "openai_http_SUITE_data").
+
+request(C, Path) ->
+    openai_http:request(C, #{ref => make_ref(), method => get, path => Path}, #{}).
+
+with_server(Options, Fun) ->
+    {ok, _} = application:ensure_all_started(openai),
+    {ok, _} = application:ensure_all_started(cowboy),
+    F = openai_https_fixture:start(Options),
+    try
+        {ok, C} = openai:new(#{
+            api_key => <<"fake-test-key">>,
+            base_url => <<(maps:get(url, F))/binary, "v1">>,
+            trust_env => false,
+            tls => #{cacerts => maps:get(cacerts, F)}
+        }),
+        try
+            Fun(C)
+        after
+            ok = openai:close(C)
+        end,
+        ok = openai_https_fixture:assert_complete(F)
+    after
+        ok = openai_https_fixture:stop(F),
+        _ = application:stop(openai)
+    end.

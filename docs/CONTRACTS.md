@@ -501,6 +501,11 @@ follows the raw-preservation and structured-merge rules described above.
 
 ## Values, presence and serialization
 
+Buffered Response value helpers and HTTP error classification are implemented
+above the raw transport; resource methods, Page and Stream APIs remain future
+work. Response creation/parsing is internal until a public resource returns the
+value. It does not create a process or change HTTP cleanup/reuse behavior.
+
 An ordinary model-based Response is an opaque immutable **value**, without a
 process. It retains API data, field-presence information, applicable model
 descriptors and separate metadata. JSON objects decode to maps with binary keys,
@@ -569,6 +574,29 @@ return an explicit error. Python-object serialization mode and Pydantic-specific
 Python `indent=None`, and non-negative integer indentation is supported by the
 contract. JSON key order and byte-for-byte formatting parity are not promised.
 
+The implemented descriptors cover ordinary `Response` field presence/null
+defaults, `ResponseOutputMessage`, `ResponseOutputText`, `ResponseOutputRefusal`,
+`ResponseTextConfig`, and its text/JSON-object/JSON-schema format configs.
+The JSON-schema config maps API `schema` to model `schema_`; the schema dictionary
+itself remains user data. This is format-configuration serialization, not
+structured-output parsing or JSON Schema validation. Unknown fields remain data.
+Other nested model branches (including usage, tools, annotations and logprobs)
+are preserved as JSON-native values with default serialization. If a non-default
+serialization capability needs their unavailable descriptors, it explicitly
+returns `unsupported_option`. Empty lists have no nested models to transform.
+This subset does not claim Python loose coercion/strict-validation or complete
+Pydantic behavior. Model mode expects a JSON object; JSON/text/binary modes are
+selected explicitly by the internal caller, not inferred from Content-Type.
+Text mode is UTF-8, not a general charset decoder. Malformed expected data returns
+`invalid_response` with available HTTP metadata/original bytes. Buffered raw parse
+retains its selected mode, never sends a request and is repeatable.
+
+`output_text` follows the pinned Response property: only `output` entries whose
+type is `message`, then content whose type is `output_text`, contribute their
+non-null text, in original order and with no separator. No matches gives `<<>>`.
+Malformed selected text/messages return `invalid_response`, adapting Python
+attribute/join failures to an error value rather than silently collecting text.
+
 Metadata uses case-insensitive `x-request-id` lookup and preserves repeated
 headers as a list of binary name/value pairs. It never enters `to_map`/`to_json`.
 Only the top-level HTTP Response/Page receives request metadata; nested objects
@@ -593,7 +621,21 @@ remains binary. Keep available `status`, `request_id`, `headers`, `body`,
 SDK atom; external error names/values never become atoms. This preserves a
 missing/null distinction that Python optional attributes may collapse to `None`.
 
-Examples of future value/serialization interfaces (not implemented yet):
+HTTP error classification unwraps a JSON `error` field as Python does; otherwise
+the decoded JSON or trimmed non-JSON binary is `body`. The Erlang extension
+`raw_body` always keeps the exact original bytes, including surrounding whitespace.
+Non-UTF-8 error bytes remain binary. Scalar string/null/integer/boolean error
+codes are supported, with Python string conversion for integers/booleans;
+other code shapes currently return `invalid_response` while retaining the payload.
+This is a typed error-projection limitation, not full arbitrary Python `str` coercion.
+Safe `message` contains only the HTTP status, never appended API body, headers,
+credentials or callback diagnostics. The data fields are available explicitly;
+the SDK does not automatically log them. Timeout/connection/cancellation/provider
+failures without a response do not acquire invented status/headers/body fields.
+
+Given an existing model Response, the implemented value helpers can be used as
+below. This is not an example of obtaining a Response from an available public
+resource method; that request example is deferred until the first method:
 
 ```erlang
 Data = openai_response:to_map(Response),

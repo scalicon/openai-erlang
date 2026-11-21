@@ -183,7 +183,8 @@
     | invalid_response
     | cleanup_timeout
     | too_many_redirects
-    | invalid_redirect.
+    | invalid_redirect
+    | openai_error:api_kind().
 -type fault_tag() ::
     badarg
     | badmatch
@@ -205,6 +206,14 @@
     operation => operation(),
     phase => startup | acceptance | termination | connect | read | write | total,
     close_state => unconfirmed | closing,
+    status => 200..599,
+    request_id => binary(),
+    headers => [{binary(), binary()}],
+    body => openai_request:json_value(),
+    raw_body => binary(),
+    type => openai_request:json_value(),
+    code => openai_request:json_value(),
+    param => openai_request:json_value(),
     cause => diagnostic()
 }.
 -type failure() :: {error, error()}.

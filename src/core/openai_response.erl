@@ -1,0 +1,493 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+%%
+%% Licensed under the Apache License, Version 2.0.
+%% See LICENSE.md in the project root for the full license text.
+
+-module(openai_response).
+
+-moduledoc """
+Immutable buffered response values; no process, owner or network operations.
+Values will be returned by resource methods. The internal from_http adapter is
+also used in tests; manually adapted values are not public resource results.
+Serialization covers the explicitly described ordinary Responses model subset.
+""".
+
+-export([
+    from_http/2,
+    to_map/1, to_map/2,
+    to_json/1, to_json/2,
+    metadata/1,
+    request_id/1,
+    body/1,
+    parse/1,
+    output_text/1
+]).
+
+-export_type([response/0, mode/0, options/0, json_options/0, metadata/0]).
+
+-type mode() :: responses | json | text | binary | {raw, responses | json | text | binary}.
+-type options() :: #{
+    use_api_names => boolean(),
+    exclude_unset => boolean(),
+    exclude_defaults => boolean(),
+    exclude_none => boolean()
+}.
+-type json_options() :: #{
+    use_api_names => boolean(),
+    exclude_unset => boolean(),
+    exclude_defaults => boolean(),
+    exclude_none => boolean(),
+    indent => non_neg_integer() | compact
+}.
+-type metadata() :: #{
+    status := 200..599,
+    headers := [{binary(), binary()}],
+    request_id := binary() | undefined
+}.
+-opaque response() :: #{
+    '$openai_response' := true,
+    mode := mode(),
+    data := openai_request:json_value(),
+    bytes := binary(),
+    metadata := metadata()
+}.
+-type descriptor() ::
+    responses
+    | message
+    | output_text
+    | refusal
+    | text_config
+    | json_schema
+    | format
+    | raw
+    | opaque
+    | {list, descriptor()}
+    | output
+    | content.
+-type result() :: {ok, response() | openai_request:json_value()} | {error, openai:error()}.
+
+-doc """
+Internal buffered HTTP adapter. responses selects the audited ordinary Response
+model, json returns JSON-native data, and {raw, Mode} defers parsing. Non-2xx
+results are classified here; the underlying HTTP transport remains raw.
+""".
+-spec from_http(openai_error:http(), mode()) -> result().
+from_http(#{status := Status} = Http, Mode) when Status >= 200, Status < 300 ->
+    protect(fun() ->
+        true = valid_mode(Mode),
+        #{body := Bytes, headers := Headers} = Http,
+        Meta = #{status => Status, headers => Headers, request_id => header_id(Headers)},
+        parse_buffer(Bytes, Mode, Meta)
+    end);
+from_http(#{status := _} = Http, _) ->
+    {error, openai_error:from_http(Http)}.
+
+valid_mode(responses) ->
+    true;
+valid_mode(json) ->
+    true;
+valid_mode(text) ->
+    true;
+valid_mode(binary) ->
+    true;
+valid_mode({raw, Mode}) ->
+    lists:member(Mode, [responses, json, text, binary]);
+valid_mode(_) ->
+    false.
+
+adapt(Bytes, {raw, _} = Mode, Meta) ->
+    {ok, value(Bytes, Mode, null, Meta)};
+adapt(Bytes, json, _) ->
+    {ok, json:decode(Bytes)};
+adapt(Bytes, responses, Meta) ->
+    Data = json:decode(Bytes),
+    case is_map(Data) of
+        true -> ok;
+        false -> throw(invalid_response)
+    end,
+    {ok, value(Bytes, responses, Data, Meta)};
+adapt(Bytes, text, Meta) ->
+    case is_binary(unicode:characters_to_binary(Bytes)) of
+        true -> ok;
+        false -> throw(invalid_response)
+    end,
+    {ok, value(Bytes, text, null, Meta)};
+adapt(Bytes, binary, Meta) ->
+    {ok, value(Bytes, binary, null, Meta)}.
+
+value(Bytes, Mode, Data, Meta) ->
+    #{'$openai_response' => true, bytes => Bytes, mode => Mode, data => Data, metadata => Meta}.
+
+parse_buffer(Bytes, Mode, #{status := Status, headers := Headers, request_id := Id} = Meta) ->
+    case
+        protect(fun() ->
+            adapt(Bytes, Mode, Meta)
+        end)
+    of
+        {error, Error} ->
+            Available = Error#{
+                status => Status, headers => Headers, body => Bytes, raw_body => Bytes
+            },
+            case Id of
+                undefined -> {error, Available};
+                _ -> {error, Available#{request_id => Id}}
+            end;
+        Success ->
+            Success
+    end.
+
+-doc "Returns API data, e.g. #{<<\"id\">> => <<\"resp_1\">>}; metadata is excluded.".
+-spec to_map(response()) -> map() | {error, openai:error()}.
+to_map(Response) ->
+    to_map(Response, #{}).
+
+-doc "Serialization defaults: API names, exclude unset; retain explicit nulls and defaults.".
+-spec to_map(response(), options()) -> map() | {error, openai:error()}.
+to_map(#{'$openai_response' := true, mode := responses, data := Data}, Options) ->
+    protect(fun() ->
+        Opts = options(Options, false),
+        model(Data, responses, Opts)
+    end);
+to_map(_, _) ->
+    error_value(invalid_argument).
+
+-doc "Returns UTF-8 JSON bytes, default indent 2; API metadata is never serialized.".
+-spec to_json(response()) -> binary() | {error, openai:error()}.
+to_json(Response) ->
+    to_json(Response, #{}).
+
+-doc "Use #{indent => compact} for compact JSON. Unknown options return an error.".
+-spec to_json(response(), json_options()) -> binary() | {error, openai:error()}.
+to_json(#{'$openai_response' := true, mode := responses, data := Data}, Options) ->
+    protect(fun() ->
+        Opts = options(Options, true),
+        Map = model(Data, responses, Opts),
+        Encoded =
+            case maps:get(indent, Options, 2) of
+                compact -> json:encode(Map);
+                N -> json:format(Map, #{indent => N, max => 0})
+            end,
+        iolist_to_binary(Encoded)
+    end);
+to_json(_, _) ->
+    error_value(invalid_argument).
+
+-doc "Returns #{status => 200, headers => [...], request_id => BinaryOrUndefined}, without I/O.".
+-spec metadata(response()) -> metadata() | {error, openai:error()}.
+metadata(#{'$openai_response' := true, metadata := Meta}) ->
+    Meta;
+metadata(_) ->
+    error_value(invalid_argument).
+
+-doc "Returns the top-level HTTP x-request-id as a binary; undefined when absent.".
+-spec request_id(response()) -> binary() | undefined | {error, openai:error()}.
+request_id(#{'$openai_response' := true, metadata := #{request_id := Id}}) ->
+    Id;
+request_id(_) ->
+    error_value(invalid_argument).
+
+-doc "Returns original buffered body bytes, e.g. <<\"hello\">>; never encodes model data.".
+-spec body(response()) -> binary() | {error, openai:error()}.
+body(#{'$openai_response' := true, bytes := Bytes}) ->
+    Bytes;
+body(_) ->
+    error_value(invalid_argument).
+
+-doc "Parses a buffered raw value with its original mode/metadata; returns {ok, Parsed} or error.".
+-spec parse(response()) -> result().
+parse(#{'$openai_response' := true, bytes := Bytes, mode := {raw, Mode}, metadata := Meta}) ->
+    protect(fun() ->
+        parse_buffer(Bytes, Mode, Meta)
+    end);
+parse(_) ->
+    error_value(invalid_argument).
+
+-doc "Concatenates message/content output_text.text without separators; no matches => <<>>.".
+-spec output_text(response()) -> binary() | {error, openai:error()}.
+output_text(#{'$openai_response' := true, mode := responses, data := Data}) ->
+    protect(fun() ->
+        Outputs = maps:get(<<"output">>, Data),
+        iolist_to_binary(lists:flatmap(fun output_parts/1, Outputs))
+    end);
+output_text(_) ->
+    error_value(invalid_argument).
+
+output_parts(#{<<"type">> := <<"message">>, <<"content">> := Content}) ->
+    lists:flatmap(
+        fun
+            (#{<<"type">> := <<"output_text">>, <<"text">> := null}) ->
+                [];
+            (#{<<"type">> := <<"output_text">>, <<"text">> := Text}) when is_binary(Text) ->
+                [Text];
+            (#{<<"type">> := <<"output_text">>}) ->
+                throw(invalid_response);
+            (#{<<"type">> := _}) ->
+                [];
+            (_) ->
+                throw(invalid_response)
+        end,
+        Content
+    );
+output_parts(#{<<"type">> := Type}) when Type =/= <<"message">> ->
+    [];
+output_parts(_) ->
+    throw(invalid_response).
+
+options(Map, Json) when is_map(Map) ->
+    Defaults = #{
+        use_api_names => true,
+        exclude_unset => true,
+        exclude_defaults => false,
+        exclude_none => false
+    },
+    maps:foreach(
+        fun(K, V) ->
+            case {K, Json} of
+                {indent, true} ->
+                    true = (V =:= compact orelse (is_integer(V) andalso V >= 0));
+                _ ->
+                    case maps:is_key(K, Defaults) of
+                        true -> true = is_boolean(V);
+                        false -> throw(unsupported_option)
+                    end
+            end
+        end,
+        Map
+    ),
+    maps:merge(Defaults, maps:remove(indent, Map));
+options(_, _) ->
+    throw(invalid_argument).
+
+model(Data, Type, Opts) when is_map(Data) ->
+    Fields = fields(Type),
+    Names = lists:flatmap(
+        fun({Wire, Name, _, _}) ->
+            [Wire, Name]
+        end,
+        Fields
+    ),
+    Extras = maps:filter(
+        fun(K, V) ->
+            not lists:member(K, Names) andalso not exclude_null(V, Opts)
+        end,
+        Data
+    ),
+    lists:foldl(
+        fun(Field, Acc) ->
+            field(Field, Data, Opts, Acc)
+        end,
+        Extras,
+        Fields
+    );
+model(Data, _, _) ->
+    Data.
+
+field({Wire, Name, Default, Child}, Data, Opts, Acc) ->
+    case Wire =/= Name andalso maps:is_key(Wire, Data) andalso maps:is_key(Name, Data) of
+        true -> throw(invalid_response);
+        false -> ok
+    end,
+    Found =
+        case maps:find(Wire, Data) of
+            error -> maps:find(Name, Data);
+            Value -> Value
+        end,
+    Present =
+        case {Found, maps:get(exclude_unset, Opts), Default} of
+            {error, false, null} -> {ok, null};
+            _ -> Found
+        end,
+    case Present of
+        error ->
+            Acc;
+        {ok, V} ->
+            Drop =
+                exclude_null(V, Opts) orelse
+                    (maps:get(exclude_defaults, Opts) andalso Default =:= null andalso V =:= null),
+            case Drop of
+                true ->
+                    Acc;
+                false ->
+                    Key =
+                        case maps:get(use_api_names, Opts) of
+                            true -> Wire;
+                            false -> Name
+                        end,
+                    Acc#{Key => child(V, Child, Opts)}
+            end
+    end.
+
+exclude_null(V, Opts) ->
+    V =:= null andalso maps:get(exclude_none, Opts).
+
+-spec child(openai_request:json_value(), descriptor(), options()) -> openai_request:json_value().
+child(null, _, _) ->
+    null;
+child(V, raw, _) ->
+    V;
+child([], opaque, _) ->
+    [];
+child(V, opaque, _) when not is_map(V), not is_list(V) ->
+    V;
+child(V, opaque, Opts) ->
+    case Opts =:= options(#{}, false) of
+        true -> V;
+        false -> throw(unsupported_option)
+    end;
+child(V, {list, Type}, Opts) when is_list(V) ->
+    [child(X, Type, Opts) || X <- V];
+child(#{<<"type">> := <<"message">>} = V, output, Opts) ->
+    model(V, message, Opts);
+child(#{<<"type">> := <<"output_text">>} = V, content, Opts) ->
+    model(V, output_text, Opts);
+child(#{<<"type">> := <<"refusal">>} = V, content, Opts) ->
+    model(V, refusal, Opts);
+child(#{<<"type">> := <<"json_schema">>} = V, format, Opts) ->
+    model(V, json_schema, Opts);
+child(#{<<"type">> := Type} = V, format, Opts) when
+    Type =:= <<"text">>; Type =:= <<"json_object">>
+->
+    model(V, format, Opts);
+child(V, Type, Opts) when Type =:= output; Type =:= content; Type =:= format ->
+    child(V, opaque, Opts);
+child(V, {list, _}, _) ->
+    V;
+child(V, Type, Opts) ->
+    model(V, Type, Opts).
+
+%% Explicit descriptors for the audited ordinary Responses subset only.
+fields(responses) ->
+    required([
+        <<"id">>,
+        <<"created_at">>,
+        <<"model">>,
+        <<"object">>,
+        <<"parallel_tool_calls">>
+    ]) ++
+        [
+            {<<"output">>, <<"output">>, required, {list, output}},
+            {<<"tool_choice">>, <<"tool_choice">>, required, opaque},
+            {<<"tools">>, <<"tools">>, required, opaque},
+            {<<"text">>, <<"text">>, null, text_config}
+        ] ++
+        defaults([
+            <<"access_programs">>,
+            <<"error">>,
+            <<"incomplete_details">>,
+            <<"instructions">>,
+            <<"metadata">>,
+            <<"temperature">>,
+            <<"top_p">>,
+            <<"background">>,
+            <<"completed_at">>,
+            <<"conversation">>,
+            <<"image">>,
+            <<"input_transformations">>,
+            <<"max_output_tokens">>,
+            <<"max_tool_calls">>,
+            <<"moderation">>,
+            <<"previous_response_id">>,
+            <<"prompt">>,
+            <<"prompt_cache_diagnostics">>,
+            <<"prompt_cache_key">>,
+            <<"prompt_cache_options">>,
+            <<"prompt_cache_retention">>,
+            <<"reasoning">>,
+            <<"safety_identifier">>,
+            <<"service_tier">>,
+            <<"status">>,
+            <<"tool_usage">>,
+            <<"top_logprobs">>,
+            <<"truncation">>,
+            <<"usage">>,
+            <<"user">>
+        ]);
+fields(message) ->
+    required([<<"id">>, <<"role">>, <<"status">>, <<"type">>]) ++
+        [
+            {<<"content">>, <<"content">>, required, {list, content}},
+            {<<"phase">>, <<"phase">>, null, raw}
+        ];
+fields(output_text) ->
+    required([<<"text">>, <<"type">>]) ++
+        [
+            {<<"annotations">>, <<"annotations">>, required, opaque},
+            {<<"logprobs">>, <<"logprobs">>, null, opaque}
+        ];
+fields(refusal) ->
+    required([<<"refusal">>, <<"type">>]);
+fields(text_config) ->
+    [{<<"format">>, <<"format">>, null, format}, {<<"verbosity">>, <<"verbosity">>, null, raw}];
+fields(json_schema) ->
+    required([<<"name">>, <<"type">>]) ++
+        [
+            {<<"schema">>, <<"schema_">>, required, raw},
+            {<<"description">>, <<"description">>, null, raw},
+            {<<"strict">>, <<"strict">>, null, raw}
+        ];
+fields(format) ->
+    required([<<"type">>]).
+
+required(Names) ->
+    [{N, N, required, raw} || N <- Names].
+
+defaults(Names) ->
+    Raw = [
+        <<"metadata">>,
+        <<"temperature">>,
+        <<"top_p">>,
+        <<"background">>,
+        <<"completed_at">>,
+        <<"max_output_tokens">>,
+        <<"max_tool_calls">>,
+        <<"previous_response_id">>,
+        <<"prompt_cache_key">>,
+        <<"prompt_cache_retention">>,
+        <<"safety_identifier">>,
+        <<"service_tier">>,
+        <<"status">>,
+        <<"top_logprobs">>,
+        <<"truncation">>,
+        <<"user">>
+    ],
+    [
+        {N, N, null,
+            case lists:member(N, Raw) of
+                true -> raw;
+                false -> opaque
+            end}
+     || N <- Names
+    ].
+
+header_id(Headers) ->
+    case [V || {K, V} <- Headers, string:lowercase(K) =:= <<"x-request-id">>] of
+        [] -> undefined;
+        Values -> iolist_to_binary(lists:join(<<", ">>, Values))
+    end.
+
+protect(Fun) ->
+    try
+        Fun()
+    catch
+        throw:Kind when
+            Kind =:= invalid_argument; Kind =:= invalid_response; Kind =:= unsupported_option
+        ->
+            error_value(Kind);
+        error:{badmatch, false} ->
+            error_value(invalid_argument);
+        error:_ ->
+            error_value(invalid_response)
+    end.
+
+error_value(Kind) ->
+    Error = #{
+        kind => Kind,
+        message =>
+            case Kind of
+                unsupported_option -> <<"Unsupported response serialization capability">>;
+                invalid_argument -> <<"Invalid response value or options">>;
+                invalid_response -> <<"Invalid buffered response data">>
+            end
+    },
+    {error, Error}.

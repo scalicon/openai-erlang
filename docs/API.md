@@ -3,13 +3,15 @@
 - [openai:new/1](#openainew1)
 - [openai:with_options/2](#openaiwith_options2)
 - [openai:close/1](#openaiclose1)
+- [Response values](#response-values)
 - [Options](#options)
 - [TLS, proxy and redirects](#tls-proxy-and-redirects)
 - [OpenAI and AsyncOpenAI](#openai-and-asyncopenai)
 - [Error values](#error-values)
 
-The implemented public API is `openai:new/1`, `openai:with_options/2` and
-`openai:close/1`. Start the `openai` application first. Client creation and
+The implemented public API includes `openai:new/1`, `openai:with_options/2`,
+`openai:close/1` and the buffered Response helpers below. Start the `openai`
+application before Client operations. Client creation and
 option derivation do not open network connections. Public resource methods
 are not available yet.
 
@@ -84,6 +86,44 @@ An invalid handle returns `invalid_argument`. Timeout errors distinguish
 `phase => acceptance, close_state => unconfirmed` from
 `phase => termination, close_state => closing`. Timeout does not confirm
 cleanup. Active-close failures may return `closed` or `internal_error`.
+
+## Response values
+
+`openai_response:response()` is an opaque immutable value, without a process.
+These helpers are implemented, but public resource methods do not yet produce
+Response values. The internal HTTP adapter is used by CT and future resource
+implementations; a manually adapted test value is not a public request result.
+The following examples describe results **given** a Response, not a way to obtain
+one from an unimplemented endpoint. Values remain usable after Client close.
+
+| Function | Return type | Example value |
+|---|---|---|
+| `openai_response:to_map(Response)` | `map() \| {error, openai:error()}` | `#{<<"id">> => <<"resp_example">>}` |
+| `openai_response:to_map(Response, Options)` | `map() \| {error, openai:error()}` | With `#{exclude_none => true}`, omit null model fields |
+| `openai_response:to_json(Response)` | `binary() \| {error, openai:error()}` | UTF-8 JSON, indent 2 |
+| `openai_response:to_json(Response, Options)` | `binary() \| {error, openai:error()}` | `#{indent => compact}` selects compact JSON |
+| `openai_response:metadata(Response)` | `openai_response:metadata() \| {error, openai:error()}` | `#{status => 200, headers => [], request_id => undefined}` |
+| `openai_response:request_id(Response)` | `binary() \| undefined \| {error, openai:error()}` | `<<"req_example">>` or `undefined` |
+| `openai_response:body(Response)` | `binary() \| {error, openai:error()}` | Original buffered bytes, including for a model value |
+| `openai_response:parse(Raw)` | `{ok, Parsed} \| {error, openai:error()}` | A model wrapper, JSON-native data or buffered text/binary wrapper, according to the stored expected mode |
+| `openai_response:output_text(Response)` | `binary() \| {error, openai:error()}` | `<<"hello">>` or `<<>>` when no output text exists |
+
+The model-based helpers accept the audited ordinary Responses subset.
+`openai_response:options()` has boolean `use_api_names`, `exclude_unset`,
+`exclude_defaults` and `exclude_none`; defaults are respectively `true`, `true`,
+`false`, `false`. `openai_response:json_options()` additionally accepts
+`indent => non_neg_integer() | compact`. An option is not silently ignored when
+the selected nested model lacks its required descriptor: return `unsupported_option`.
+`to_map`/`to_json` reject text/binary/raw wrappers rather than inventing objects.
+Metadata is never part of API data. `output_text` concatenates only
+`output` message/content `output_text.text` values in order, skipping null text,
+without separators; it does not search arbitrary dictionaries for text.
+
+Python counterparts: [`BaseModel.to_dict/to_json`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_models.py),
+[`Response.output_text`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/response.py).
+See [value contracts](CONTRACTS.md#values-presence-and-serialization) for the
+descriptor boundary, JSON-native differences and raw modes. A runnable public
+request/Response example will accompany the first resource method.
 
 ## Options
 
@@ -330,8 +370,28 @@ will accompany the first implemented public resource method.
 Errors are extensible maps with `kind` (atom) and `message` (UTF-8 binary).
 Optional diagnostic fields include `operation`, `phase`, `close_state` and
 `cause`; callers must tolerate extra fields. Match the fields needed, rather
-than requiring an exact map. Controlled SDK errors do not include credentials;
-avoid printing handles, configuration or arbitrary callback data.
+than requiring an exact map. SDK-generated diagnostic messages do not append
+configured credentials; avoid printing handles, configuration or arbitrary
+callback data. Explicit HTTP data fields retain untrusted server data and may
+contain information reflected by the server; do not log the whole error.
+
+The response layer maps HTTP status errors to `bad_request` (400),
+`authentication_error` (401), `permission_denied` (403), `not_found` (404),
+`conflict` (409), `unprocessable_entity` (422), `rate_limit` (429),
+`internal_server_error` (5xx) or `api_status_error` (other non-success statuses).
+Transport `connection_error` and `timeout` remain distinct. Internal raw HTTP
+requests still return every HTTP status as a result; classification is a separate
+layer, not a new public request function.
+
+Available HTTP error fields are `status`, `request_id`, `headers`, selected API
+`body`, `type`, `code` and `param`. Optional `raw_body` is an Erlang extension
+retaining the original HTTP body bytes independently of `Error.body`.
+`Error.body` may be the value extracted from the decoded response's `error` field.
+Missing fields are omitted; explicit API null stays `null`.
+`message` is a safe status summary, not the API message/body or response headers.
+Inspect data fields explicitly; do not log whole errors automatically. See
+[error/value contracts](CONTRACTS.md#values-presence-and-serialization) and the
+[Python error counterpart](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_exceptions.py).
 
 ```erlang
 case openai:new(#{api_key => <<>>}) of
