@@ -641,6 +641,87 @@ Maps use deterministic binary-key order, not Python insertion order.
 WebSocket query rules are separate and unchanged. Embedded HTTP request query
 follows the raw-preservation and structured-merge rules described above.
 
+### Buffered Responses create
+
+`openai_responses:create/2,3` binds the pinned generated `Responses.create`
+signature to the existing public POST pipeline. It adds no transport or process.
+The two supported modes are ordinary `responses` (default) and `{raw, responses}`.
+The complete named body-parameter list is in `openai_responses:create_params()`;
+accepting a parameter does not imply a complete nested model descriptor.
+
+Params use known atom keys. A binary spelling, or both atom/binary spellings, is
+invalid rather than an implicit alias. Extra body dictionaries use binary keys;
+atom keys there are invalid, including collisions with binary keys. Unknown named
+atom parameters/options are unsupported; unknown API fields can be supplied
+explicitly through `extra_body`. Nested API data keys/text remain binaries and
+external data never creates atoms. Model IDs are open binaries.
+
+As in the pinned method, all named arguments are optional locally, including
+model/input. The SDK does not insert model, store, max_output_tokens or other
+server defaults and does not validate server-required fields/ranges. Known atom
+names are converted to their API names. Missing, `undefined` and `omit` remove a
+named argument. Explicit null is preserved, including `stream => null`, which
+selects buffered processing. `undefined` is the Erlang absent-value adaptation.
+
+`extra_body` is a shallow, later merge over the prepared named body: a nested
+object replaces that entire named object; top-level `omit` removes the named
+field; `undefined` contributes no override; explicit field null survives. Whole
+extra_body null/undefined means no extra mapping. Extra headers/query have the
+existing request-over-Client precedence, ordered binary pairs and query encoding.
+Whole extra_headers/extra_query null/undefined supplies no request override.
+Do not pre-collapse header casing or query repetition in the resource layer.
+
+Omission is supported at explicit SDK TypedDict boundaries, never by a global
+recursive filter. The following table defines the conversion boundary; each
+remaining union is either JSON pass-through or explicitly rejected:
+
+| Parameter/branch | Buffered behavior |
+|---|---|
+| `input` binary | Send UTF-8 text unchanged. |
+| `input` message objects with role/content or type=message | TypedDict omission on that message; content strings unchanged, content input_text objects receive TypedDict omission. No message defaults are inserted. |
+| Other input items/content variants: image/audio/file, previous output/refusal, reasoning, function/custom/computer/search/code/shell/MCP/compaction/program/item-reference variants | JSON-native pass-through without model-specific transforms. No tool execution, file loading, Base64 conversion or iterable conversion. Sentinels inside these opaque branches are invalid JSON arguments. |
+| `text` and its `format` object | TypedDict omission; API `schema` remains `schema` on requests. The schema dictionary is user JSON, not a TypedDict to prune or a validation instruction for the SDK. Unknown format tags remain JSON data. |
+| `reasoning`, `access_programs`, `prompt`, `prompt_cache_options`, `stream_options` | TypedDict omission at that object boundary; prompt.variables remains arbitrary user JSON. |
+| `context_management`, `conversation` string/object union, `image`, `moderation`, `include`, `tool_choice` string/object union, all `tools` variants, input_text.prompt_cache_breakpoint | JSON-native pass-through without nested model-specific transforms. Nested sentinels are rejected rather than silently pruned. |
+| `metadata`, schema/variables dictionaries, unknown extra-body fields | Arbitrary JSON preserved, including nested nulls and array order. No recursive omission or atom-key aliases. |
+| Python datetime/BaseModel/file/generator values, non-JSON atoms or nested SDK sentinels outside the boundaries above | Explicit safe invalid_argument; no Python-object coercion/validation framework. |
+| `stream=true`, directly or through extra_body, lazy HTTP body wrappers and arbitrary resource casts | Explicit unsupported_option before callback/network. Only buffered false/null/absent stream is supported. |
+
+These are representation checks, not a claim of Python strict validation or a
+complete union audit. Each uncovered branch above is allowed only as JSON; its
+model-specific omission/coercion/advanced serialization remains unsupported.
+
+Both modes classify final non-2xx results after retries; raw mode does not suppress
+HTTP errors. Successful HTTP with Response.status failed/incomplete stays a
+successful Response value, preserving its error/incomplete_details fields.
+Original raw_body and selected Error.body remain distinct. Retryable POST does
+not imply exactly-once generation; a lost response can hide a completed action.
+
+The raw value is already fully buffered: metadata/status/headers/request_id/body
+are available immediately, parse is repeatable and performs no I/O. Parsed values
+keep the same originating metadata. Client close does not invalidate either value.
+Unlike Python's buffered LegacyAPIResponse object, it has no close/is_closed or
+mutable HTTP request object; there is no remaining lease to release. The existing
+response_mode selects raw behavior without reproducing a private Python control
+header. This is separate from with_streaming_response and create(stream=True).
+
+Ordinary descriptors additionally cover ResponseUsage, its input/output/cache-write
+details, ResponseError code/message/param/type, IncompleteDetails and Reasoning.
+ResponseError.misalignment and other tool/annotation/logprob/output unions remain
+opaque; default serialization preserves their JSON. Advanced serialization that
+needs their unavailable descriptors returns unsupported_option. Unknown response
+fields remain data; metadata never becomes API JSON. Structured-output parsing,
+schema validation, streaming unions and the rest of the namespace are future work.
+
+Remaining response branches `access_programs`, non-string `instructions`,
+`conversation`, `image`, `input_transformations`, `moderation`, `prompt`,
+`prompt_cache_diagnostics`, `prompt_cache_options`, `tool_usage`, `tool_choice`,
+`tools`, annotations/logprobs/misalignment and unrecognized output/content/format
+variants are JSON pass-through under default serialization. Their model-specific
+aliases/defaults/exclusions are not implemented; a requested traversal requiring
+those descriptors fails explicitly. Scalar/null/empty-list branches need no
+unavailable model traversal. HTTP bytes and unknown fields are retained.
+
 ## Public handles and operations
 
 | Contract | Erlang signatures and return variants | Python counterpart | Ownership and lifecycle |
@@ -658,7 +739,7 @@ follows the raw-preservation and structured-merge rules described above.
 ## Values, presence and serialization
 
 Buffered Response value helpers and HTTP error classification are implemented
-above the raw transport; resource methods, Page and Stream APIs remain future
+above the raw transport; buffered Responses create is implemented, while other resource methods, Page and Stream APIs remain future
 work. Response creation/parsing is internal until a public resource returns the
 value. It does not create a process or change HTTP cleanup/reuse behavior.
 
@@ -736,13 +817,13 @@ defaults, `ResponseOutputMessage`, `ResponseOutputText`, `ResponseOutputRefusal`
 The JSON-schema config maps API `schema` to model `schema_`; the schema dictionary
 itself remains user data. This is format-configuration serialization, not
 structured-output parsing or JSON Schema validation. Unknown fields remain data.
-Other nested model branches (including usage, tools, annotations and logprobs)
+Other nested model branches (including tools, annotations, logprobs and misalignment)
 are preserved as JSON-native values with default serialization. If a non-default
 serialization capability needs their unavailable descriptors, it explicitly
 returns `unsupported_option`. Empty lists have no nested models to transform.
 This subset does not claim Python loose coercion/strict-validation or complete
 Pydantic behavior. Model mode expects a JSON object; JSON/text/binary modes are
-selected explicitly by the internal caller, not inferred from Content-Type.
+selected explicitly by the Client/resource binding, not inferred from Content-Type.
 Text mode is UTF-8, not a general charset decoder. Malformed expected data returns
 `invalid_response` with available HTTP metadata/original bytes. Buffered raw parse
 retains its selected mode, never sends a request and is repeatable.

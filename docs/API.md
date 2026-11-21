@@ -7,6 +7,8 @@
 - [openai:close/1](#openaiclose1)
 - [openai:platform_headers/0](#openaiplatform_headers0)
 - [Client request methods](#client-request-methods)
+- [Responses](#responses)
+  - [openai_responses:create/2,3](#openai_responsescreate23)
 - [Response values](#response-values)
 - [Options](#options)
 - [TLS, proxy and redirects](#tls-proxy-and-redirects)
@@ -14,10 +16,9 @@
 - [Error values](#error-values)
 
 The implemented public API includes the Client lifecycle, buffered request/verb
-functions and Response helpers below. Start the `openai`
+functions, buffered Responses create and Response helpers below. Start the `openai`
 application before Client operations. Client creation and
-option derivation do not open network connections. Public resource methods
-are not available yet.
+option derivation do not open network connections.
 
 See [CONTRACTS](CONTRACTS.md) for shared lifecycle, cleanup guarantees and
 Python compatibility rules, and [examples](../examples/README.md) for exact
@@ -140,7 +141,7 @@ describes Python; ours identifies Erlang/OTP. See the
 All return `{ok, Value} | {error, openai:error()}` through the same Client,
 timeout/retry and Response/error pipeline. Python counterparts are
 [`request`, `get`, `post`, `put`, `patch`, `delete`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_base_client.py).
-These are low-level Client methods; resource methods are not yet implemented.
+These are low-level Client methods; buffered Responses create is documented below.
 
 `openai:request()` requires atom `method` (`get`, `head`, `post`, `put`, `patch`,
 `delete`, `options`) and binary `path`. Optional fields are `query`, `headers`,
@@ -192,11 +193,68 @@ status/transport/timeout errors; inspect safe `kind`/`status` rather than loggin
 the entire Error. See [errors](#error-values), [contracts](CONTRACTS.md#public-client-requests)
 and the runnable sequential/concurrent [example](../examples/public_requests.erl).
 
+## Responses
+
+### openai_responses:create/2,3
+
+`create(Client, Params) -> {ok, openai_response:response()} | {error, openai:error()}`.
+`create(Client, Params, Options)` has the same return type; `/2` uses `#{}`.
+`Client` is `openai:client()`, `Params` is `openai_responses:create_params()`,
+and `Options` is `openai_responses:create_options()`.
+
+Creates a buffered Response with `POST /responses`. All named parameters from
+the pinned Python create signature are accepted as JSON-native values with known
+atom keys. Neither `model` nor `input` is required locally; no server defaults are
+inserted. Missing/`undefined`/`omit` omit a named parameter, while explicit `null`
+remains JSON null. Nested API dictionaries use binary keys. See the exported type
+for the full parameter list and [schema boundaries](CONTRACTS.md#buffered-responses-create)
+for supported conversions and opaque unions.
+
+```erlang
+Params = #{model => <<"gpt-6-luna">>, input => <<"Reply with exactly OK.">>,
+           max_output_tokens => 32, reasoning => #{<<"effort">> => <<"none">>},
+           store => false, stream => false},
+{ok, Response} = openai_responses:create(Client, Params),
+Text = openai_response:output_text(Response).
+```
+
+Options accept `extra_headers` (ordered binary pairs), `extra_query` (the existing
+map/ordered-pair query type), and `extra_body` (binary-key map). Extra body fields
+shallowly override named fields; headers/query have request precedence over Client
+defaults. Whole-extra `null`/`undefined` means no extra override. Existing `timeout`,
+`max_retries`, `total_timeout_ms` and `follow_redirects` request overrides apply.
+Timeout units are milliseconds; the latter two and per-request retries reuse the
+documented Erlang extensions rather than adding generated Python kwargs.
+
+`response_mode` defaults to `responses`; `{raw, responses}` is the only other
+supported mode here. Raw success returns the same opaque value type with original
+buffered bytes and metadata, deferring model parsing:
+
+```erlang
+{ok, Raw} = openai_responses:create(Client, Params,
+    #{response_mode => {raw, responses}, max_retries => 0}),
+Meta = openai_response:metadata(Raw),
+Bytes = openai_response:body(Raw),
+{ok, Parsed} = openai_response:parse(Raw).
+```
+
+Parsing is repeatable and does not send another request. Values remain usable after
+Client close. Both modes return normalized errors for non-2xx status after retries;
+`Error.body` and `Error.raw_body` remain separate. A successful HTTP response whose
+Response status is `failed` or `incomplete` remains `{ok, Response}`. Handle errors
+with `case` as in the [runnable local example](../examples/responses_create.erl).
+
+`stream => true` is explicitly unsupported, including through `extra_body`;
+SSE and lazy HTTP body wrappers are not implemented. Structured-output parsing,
+tool execution and non-JSON Python objects are outside this buffered binding.
+Python counterparts: [Responses.create / with_raw_response](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/responses/responses.py#L1345),
+[request types](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/response_create_params.py).
+
 ## Response values
 
 `openai_response:response()` is an opaque immutable value, without a process.
-Public Client requests produce these values in the documented modes; resource
-methods are not yet implemented. The examples below describe operations on a
+Public Client requests and buffered Responses create produce these values.
+The examples below describe operations on a
 Response obtained through that pipeline. Values remain usable after Client close.
 
 | Function | Return type | Example value |
@@ -226,7 +284,7 @@ Python counterparts: [`BaseModel.to_dict/to_json`](https://github.com/openai/ope
 [`Response.output_text`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/response.py).
 See [value contracts](CONTRACTS.md#values-presence-and-serialization) for the
 descriptor boundary, JSON-native differences and raw modes. A runnable public
-request/Response example will accompany the first resource method.
+request/Response example is available in [responses_create.erl](../examples/responses_create.erl).
 
 ## Options
 
@@ -436,7 +494,7 @@ end.
 ```
 
 This example creates and closes handles without connecting to a proxy. Public
-resource methods are not available yet. Redirect following defaults to `true`;
+download resource methods are not available yet. Redirect following defaults to `true`;
 disabling it returns the original response. The hop limit is independent of
 retries; HTTPS downgrade is rejected.
 

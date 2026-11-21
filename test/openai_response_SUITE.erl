@@ -139,8 +139,8 @@ unsupported(_) ->
         end,
         [#{indent => -1}, #{indent => null}, #{exclude => []}]
     ),
-    Opaque = model((sample())#{<<"usage">> => #{<<"input_tokens">> => 1}}),
-    ?assertMatch(#{<<"usage">> := _}, openai_response:to_map(Opaque)),
+    Opaque = model((sample())#{<<"tool_usage">> => #{<<"future_tool">> => 1}}),
+    ?assertMatch(#{<<"tool_usage">> := _}, openai_response:to_map(Opaque)),
     ?assertMatch(
         {error, #{kind := unsupported_option}},
         openai_response:to_map(Opaque, #{exclude_unset => false})

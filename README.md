@@ -3,8 +3,8 @@
 An unofficial OpenAI SDK for Erlang/OTP by SCALICON INC.
 
 Under development. Public Client lifecycle and buffered request/verb functions,
-retries/timeouts and sequential HTTP/1.1 reuse are implemented.
-Resource methods, streaming and realtime connections are not yet implemented;
+retries/timeouts, sequential HTTP/1.1 reuse and buffered Responses create are implemented.
+Other resource methods, streaming and realtime connections are not yet implemented;
 client creation does not open network connections.
 
 See [public contracts](docs/CONTRACTS.md) for the supported client options and

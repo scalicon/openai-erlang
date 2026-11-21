@@ -8,8 +8,8 @@
 
 -moduledoc """
 Immutable buffered response values; no process, owner or network operations.
-Values will be returned by resource methods. The internal from_http adapter is
-also used in tests; manually adapted values are not public resource results.
+Values are returned by buffered Client requests and Responses create. The internal
+from_http adapter is also used in tests; manually adapted values are not public resource results.
 Serialization covers the explicitly described ordinary Responses model subset.
 """.
 
@@ -62,6 +62,13 @@ Serialization covers the explicitly described ordinary Responses model subset.
     | format
     | raw
     | opaque
+    | usage
+    | input_tokens
+    | output_tokens
+    | cache_write
+    | response_error
+    | incomplete
+    | reasoning
     | {list, descriptor()}
     | output
     | content.
@@ -369,12 +376,14 @@ fields(responses) ->
             {<<"output">>, <<"output">>, required, {list, output}},
             {<<"tool_choice">>, <<"tool_choice">>, required, opaque},
             {<<"tools">>, <<"tools">>, required, opaque},
-            {<<"text">>, <<"text">>, null, text_config}
+            {<<"text">>, <<"text">>, null, text_config},
+            {<<"usage">>, <<"usage">>, null, usage},
+            {<<"error">>, <<"error">>, null, response_error},
+            {<<"incomplete_details">>, <<"incomplete_details">>, null, incomplete},
+            {<<"reasoning">>, <<"reasoning">>, null, reasoning}
         ] ++
         defaults([
             <<"access_programs">>,
-            <<"error">>,
-            <<"incomplete_details">>,
             <<"instructions">>,
             <<"metadata">>,
             <<"temperature">>,
@@ -393,14 +402,12 @@ fields(responses) ->
             <<"prompt_cache_key">>,
             <<"prompt_cache_options">>,
             <<"prompt_cache_retention">>,
-            <<"reasoning">>,
             <<"safety_identifier">>,
             <<"service_tier">>,
             <<"status">>,
             <<"tool_usage">>,
             <<"top_logprobs">>,
             <<"truncation">>,
-            <<"usage">>,
             <<"user">>
         ]);
 fields(message) ->
@@ -427,7 +434,40 @@ fields(json_schema) ->
             {<<"strict">>, <<"strict">>, null, raw}
         ];
 fields(format) ->
-    required([<<"type">>]).
+    required([<<"type">>]);
+fields(usage) ->
+    required([<<"input_tokens">>, <<"output_tokens">>, <<"total_tokens">>]) ++
+        [
+            {<<"input_tokens_details">>, <<"input_tokens_details">>, required, input_tokens},
+            {<<"output_tokens_details">>, <<"output_tokens_details">>, required, output_tokens}
+        ];
+fields(input_tokens) ->
+    required([<<"cached_tokens">>, <<"cache_write_tokens">>]) ++
+        [{<<"cache_write_tokens_details">>, <<"cache_write_tokens_details">>, null, cache_write}];
+fields(output_tokens) ->
+    required([<<"reasoning_tokens">>]);
+fields(cache_write) ->
+    required([<<"ttl_12h_tokens">>, <<"ttl_30m_tokens">>]);
+fields(response_error) ->
+    required([<<"code">>, <<"message">>]) ++
+        [
+            {<<"param">>, <<"param">>, null, raw},
+            {<<"type">>, <<"type">>, null, raw},
+            {<<"misalignment">>, <<"misalignment">>, null, opaque}
+        ];
+fields(incomplete) ->
+    [{<<"reason">>, <<"reason">>, null, raw}];
+fields(reasoning) ->
+    [
+        {N, N, null, raw}
+     || N <- [
+            <<"context">>,
+            <<"effort">>,
+            <<"generate_summary">>,
+            <<"mode">>,
+            <<"summary">>
+        ]
+    ].
 
 required(Names) ->
     [{N, N, required, raw} || N <- Names].

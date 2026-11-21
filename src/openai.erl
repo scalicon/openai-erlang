@@ -16,7 +16,7 @@ Client options include api_key, base_url, data_residency, organization, project,
 default_headers, default_query, follow_redirects, max_redirects, tls, trust_env, proxy,
 timeout, max_retries and the separate optional total_timeout_ms;
 with_options also accepts set_default_headers and set_default_query. Buffered
-request/verb functions share the HTTPS pipeline; resource methods are not available yet.
+request/verb functions and buffered Responses create share the HTTPS pipeline.
 See docs/CONTRACTS.md.
 """.
 

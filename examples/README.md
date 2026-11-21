@@ -2,7 +2,7 @@
 
 Run from the repository root with Erlang/OTP 27+ and rebar3. These examples use
 fake keys and only public Client functions. Lifecycle examples make no network
-requests; the public request example below contacts only a local Cowboy fixture.
+requests; the public request and Responses examples below contact only a local Cowboy fixture.
 No environment key is required. Each example closes its Client in `try/after`.
 
 ```sh
@@ -73,6 +73,46 @@ halt().'
 ```
 
 See the [API reference](../docs/API.md) and [contracts](../docs/CONTRACTS.md).
+
+## Buffered Responses create
+
+[responses_create.erl](responses_create.erl) makes two public local POSTs: ordinary
+Response/output_text, then raw metadata and parse. It uses a fake key and a supplied
+local CA and closes its Client in try/after. The response body is the checked-in,
+clean captured JSON; replay is not a new OpenAI generation.
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/client-examples
+erlc -Werror -o _checkout/tmp/client-examples examples/responses_create.erl test/openai_https_fixture.erl
+OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
+  -pa _checkout/tmp/client-examples -eval '
+{ok, _} = application:ensure_all_started(openai),
+{ok, _} = application:ensure_all_started(cowboy),
+{ok, Body} = file:read_file("test/openai_responses_SUITE_data/create.body.json"),
+Step = #{response => #{status => 200, body => Body,
+    headers => #{<<"content-type">> => <<"application/json">>,
+                 <<"x-request-id">> => <<"local-example-id">>}}},
+Fixture = openai_https_fixture:start(#{routes => #{<<"/v1/responses">> => [Step, Step]}}),
+CAFile = <<"_checkout/tmp/responses-example-ca.pem">>,
+try
+    PEM = public_key:pem_encode([
+        {list_to_existing_atom("Certificate"), DER, not_encrypted} || DER <- maps:get(cacerts, Fixture)
+    ]),
+    ok = file:write_file(CAFile, PEM),
+    ok = responses_create:run(<<(maps:get(url, Fixture))/binary, "v1">>, CAFile),
+    ok = openai_https_fixture:assert_complete(Fixture)
+after
+    ok = openai_https_fixture:stop(Fixture),
+    _ = application:stop(openai),
+    ok = file:delete(CAFile)
+end,
+halt().'
+```
+
+This command sends nothing to OpenAI. A real Responses POST generates output and
+can be billed; it is separate from this fake-key local example. Streaming and
+other resource methods are not demonstrated.
 
 To exercise the same public TLS options with your existing local PEM files, set
 `LOCAL_CA_FILE`, `LOCAL_CLIENT_CERT` and `LOCAL_CLIENT_KEY` to their paths, then run:
