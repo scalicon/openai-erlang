@@ -26,7 +26,8 @@ Serialization covers the explicitly described ordinary Responses model subset.
 
 -export_type([response/0, mode/0, options/0, json_options/0, metadata/0]).
 
--type mode() :: responses | json | text | binary | {raw, responses | json | text | binary}.
+-type mode() ::
+    responses | json | text | binary | none | {raw, responses | json | text | binary | none}.
 -type options() :: #{
     use_api_names => boolean(),
     exclude_unset => boolean(),
@@ -76,7 +77,8 @@ Serialization covers the explicitly described ordinary Responses model subset.
 
 -doc """
 Internal buffered HTTP adapter. responses selects the audited ordinary Response
-model, json returns JSON-native data, and {raw, Mode} defers parsing. Non-2xx
+model, json returns JSON-native data, none returns null without decoding, and
+{raw, Mode} defers parsing. Non-2xx
 results are classified here; the underlying HTTP transport remains raw.
 """.
 -spec from_http(openai_error:http(), mode()) -> result().
@@ -98,13 +100,17 @@ valid_mode(text) ->
     true;
 valid_mode(binary) ->
     true;
+valid_mode(none) ->
+    true;
 valid_mode({raw, Mode}) ->
-    lists:member(Mode, [responses, json, text, binary]);
+    lists:member(Mode, [responses, json, text, binary, none]);
 valid_mode(_) ->
     false.
 
 adapt(Bytes, {raw, _} = Mode, Meta) ->
     {ok, value(Bytes, Mode, null, Meta)};
+adapt(_, none, _) ->
+    {ok, null};
 adapt(Bytes, json, _) ->
     {ok, json:decode(Bytes)};
 adapt(Bytes, responses, Meta) ->

@@ -18,7 +18,8 @@
     escape_path_segment/1,
     merge_headers/1,
     validate_headers/1,
-    validate_query/1
+    validate_query/1,
+    merge_query/2
 ]).
 
 -export_type([request/0, prepared/0, headers/0, query/0, query_defaults/0, json_value/0, wire/0]).
@@ -119,9 +120,10 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
         check(validate_headers(Custom) =:= ok),
         Defaults =
             [{<<"Accept">>, <<"application/json">>}] ++
-                case Json of
-                    true -> [{<<"Content-Type">>, <<"application/json">>}];
-                    false -> []
+                case {Json, Method, maps:is_key(body, Request)} of
+                    {true, _, _} -> [{<<"Content-Type">>, <<"application/json">>}];
+                    {false, delete, false} -> [{<<"Content-Type">>, <<"application/json">>}];
+                    _ -> []
                 end,
         Final =
             case {Method, maps:is_key(body, Request)} of
@@ -194,12 +196,21 @@ build_wire(
             true -> [];
             false -> ClientHeaders
         end,
-    Headers = headers([
+    MergedHeaders = headers([
         [{<<"authorization">>, <<"Bearer ", Key/binary>>}],
         openai_headers:merge_defaults(Defaults ++ SDKHeaders, EffectiveHeaders),
         Custom,
         Final
     ]),
+    %% HTTPX supplies its own Accept default after an SDK DELETE header omission.
+    Headers =
+        case
+            Method =:= <<"DELETE">> andalso
+                not lists:keymember(<<"accept">>, 1, MergedHeaders)
+        of
+            true -> MergedHeaders ++ [{<<"accept">>, <<"*/*">>}];
+            false -> MergedHeaders
+        end,
     Query = combined_query(maps:get(url_query, Prepared, <<>>), ClientQuery, RequestQuery),
     %% The base URL was checked by Client; prepare/1 encoded the request path.
     %% Joining these URI paths must not re-encode either one's percent escapes.
@@ -536,6 +547,18 @@ validate_query(Query) ->
         Error -> Error
     end.
 
+-doc "Merge logical query layers, retaining omission markers until Client merge and encoding.".
+-spec merge_query(query_defaults(), query()) -> {ok, query()} | failure().
+merge_query(Defaults, Request) ->
+    safely(fun() ->
+        Pairs = merged_query(Defaults, Request),
+        _ = query_pairs(Pairs),
+        case is_map(Request) of
+            true -> maps:from_list(Pairs);
+            false -> Pairs
+        end
+    end).
+
 -spec merged_query(query_defaults(), query()) -> [{binary(), query_value() | omit | undefined}].
 merged_query(Defaults, Request) ->
     Pairs = checked_pairs(Request),
@@ -709,8 +732,8 @@ check(true) ->
 check(false) ->
     throw(invalid_argument).
 
--spec safely(fun(() -> prepared() | wire() | binary() | wire_headers())) ->
-    {ok, prepared() | wire() | binary() | wire_headers()} | failure().
+-spec safely(fun(() -> prepared() | wire() | binary() | wire_headers() | query())) ->
+    {ok, prepared() | wire() | binary() | wire_headers() | query()} | failure().
 safely(Fun) ->
     try
         {ok, Fun()}

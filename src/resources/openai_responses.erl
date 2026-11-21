@@ -7,16 +7,23 @@
 -module(openai_responses).
 
 -moduledoc """
-Buffered Responses create bindings over the public Client request pipeline.
+Buffered Responses create/retrieve/delete over the public Client request pipeline.
 All named parameters from the pinned create signature are accepted as JSON-native
 values. Known text-input/config TypedDict positions support omission; other
 input/tool/output unions pass through as JSON without model-specific coercion.
 No streaming, tool execution, file conversion or structured-output parsing.
 """.
 
--export([create/2, create/3]).
+-export([create/2, create/3, retrieve/2, retrieve/3, retrieve/4, delete/2, delete/3]).
 
--export_type([create_params/0, create_options/0, result/0]).
+-export_type([
+    create_params/0,
+    create_options/0,
+    retrieve_params/0,
+    delete_options/0,
+    result/0,
+    delete_result/0
+]).
 
 -type optional(T) :: T | omit | undefined.
 -type json_object() :: #{binary() => openai_request:json_value()}.
@@ -73,6 +80,23 @@ No streaming, tool execution, file conversion or structured-output parsing.
     follow_redirects => boolean()
 }.
 -type result() :: {ok, openai_response:response()} | {error, openai:error()}.
+-type retrieve_params() :: #{
+    include => optional([binary()] | null),
+    include_obfuscation => optional(boolean() | null),
+    starting_after => optional(integer() | null),
+    stream => optional(false | null)
+}.
+-type delete_options() :: #{
+    response_mode => none | {raw, none},
+    extra_headers => openai_request:headers() | null | undefined,
+    extra_query => openai_request:query() | null | undefined,
+    extra_body => typed_object() | null | undefined,
+    timeout => openai:request_timeout() | undefined,
+    total_timeout_ms => openai:duration_ms() | undefined,
+    max_retries => non_neg_integer() | undefined,
+    follow_redirects => boolean()
+}.
+-type delete_result() :: {ok, null | openai_response:response()} | {error, openai:error()}.
 
 -doc """
 Creates a buffered Response, equivalent to create(Client, Params, #{}).
@@ -103,6 +127,149 @@ create(Client, Params, Options) ->
         {error, _} = Error ->
             Error
     end.
+
+-doc "Retrieve a buffered stored Response; shorthand for retrieve(Client, ID, #{}, #{}).".
+-spec retrieve(openai:client(), binary()) -> result().
+retrieve(Client, ID) ->
+    retrieve(Client, ID, #{}, #{}).
+
+-doc "Retrieve with named query Params and inherited request options.".
+-spec retrieve(openai:client(), binary(), retrieve_params()) -> result().
+retrieve(Client, ID, Params) ->
+    retrieve(Client, ID, Params, #{}).
+
+-doc """
+GET a stored Response by a nonempty raw UTF-8 ID, escaped once as a path segment.
+Params: include, include_obfuscation, starting_after and buffered stream=false/null.
+Named query is overridden by extra_query before the existing Client merge/encoding.
+Query null removes an inherited value; undefined inherits. Extra JSON body is
+validated but not sent on GET, as in the pinned Python transport. responses and
+{raw,responses} share the same metadata/error/parse contract as create.
+stream=true and lazy-body modes are unsupported before credentials/networking.
+""".
+-spec retrieve(openai:client(), binary(), retrieve_params(), create_options()) -> result().
+retrieve(Client, ID, Params, Options) ->
+    case prepare_existing(ID, Params, Options, retrieve) of
+        {ok, {Path, RequestOptions}} ->
+            openai:get(Client, Path, RequestOptions);
+        {error, _} = Error ->
+            Error
+    end.
+
+-doc "Delete a stored Response; successful Python NoneType maps to {ok,null}.".
+-spec delete(openai:client(), binary()) -> delete_result().
+delete(Client, ID) ->
+    delete(Client, ID, #{}).
+
+-doc """
+DELETE the raw Response ID. none (default) ignores a successful HTTP body and
+returns {ok,null}, following Python cast_to=NoneType rather than server ack shape.
+{raw,none} preserves original bytes/metadata; repeated parse returns {ok,null}
+without HTTP. Errors are classified before casting. Client close does not
+invalidate buffered values. Generated Accept=*/* precedes explicit extra_headers
+using case-sensitive dictionary positions before the final wire merge.
+""".
+-spec delete(openai:client(), binary(), delete_options()) -> delete_result().
+delete(Client, ID, Options) ->
+    case prepare_existing(ID, #{}, Options, delete) of
+        {ok, {Path, RequestOptions}} ->
+            openai:delete(Client, Path, RequestOptions);
+        {error, _} = Error ->
+            Error
+    end.
+
+-spec prepare_existing(
+    binary(), retrieve_params(), create_options() | delete_options(), retrieve | delete
+) ->
+    {ok, {binary(), openai:verb_options()}} | {error, openai:error()}.
+prepare_existing(ID, Params, Options, Method) when
+    is_binary(ID),
+    byte_size(ID) > 0,
+    is_map(Params),
+    is_map(Options)
+->
+    try
+        {ok, Segment} = openai_request:escape_path_segment(ID),
+        Named = maps:fold(fun query_parameter/3, #{}, Params),
+        %% Reuse the same bounded option/body representation; select only the
+        %% endpoint cast here, not a second HTTP or response adapter.
+        {Allowed, Default} =
+            case Method of
+                retrieve -> {[responses, {raw, responses}], responses};
+                delete -> {[none, {raw, none}], none}
+            end,
+        Mode = maps:get(response_mode, Options, Default),
+        case lists:member(Mode, Allowed) of
+            true -> ok;
+            false -> throw(unsupported_option)
+        end,
+        {ok, Prepared} = prepare(#{}, (maps:remove(extra_body, Options))#{
+            response_mode => responses
+        }),
+        Extra = absent(maps:get(extra_query, Options, undefined), #{}),
+        {ok, Query} = openai_request:merge_query(Named, Extra),
+        QueryPairs =
+            case is_map(Query) of
+                true -> maps:to_list(Query);
+                false -> Query
+            end,
+        case Method of
+            delete ->
+                ok;
+            retrieve ->
+                lists:foreach(
+                    fun
+                        ({<<"stream">>, true}) ->
+                            throw(unsupported_option);
+                        ({<<"stream">>, V}) when
+                            V =:= false; V =:= null; V =:= omit; V =:= undefined
+                        ->
+                            ok;
+                        ({<<"stream">>, _}) ->
+                            throw(invalid_argument);
+                        (_) ->
+                            ok
+                    end,
+                    QueryPairs
+                )
+        end,
+        Headers =
+            case Method of
+                retrieve ->
+                    maps:get(headers, Prepared);
+                delete ->
+                    openai_headers:merge_defaults(
+                        [{<<"Accept">>, <<"*/*">>}], maps:get(headers, Prepared)
+                    )
+            end,
+        %% No synthetic {} DELETE body when Python has no extra_body argument.
+        BodyOptions =
+            case absent(maps:get(extra_body, Options, undefined), undefined) of
+                undefined -> maps:remove(json, Prepared);
+                Body when is_map(Body) -> Prepared#{json => Body};
+                _ -> throw(invalid_argument)
+            end,
+        {ok,
+            {<<"/responses/", Segment/binary>>, BodyOptions#{
+                response_mode => Mode, query => Query, headers => Headers
+            }}}
+    catch
+        throw:Kind when Kind =:= invalid_argument; Kind =:= unsupported_option -> failure(Kind);
+        error:{badmatch, {error, _} = Error} -> Error
+    end;
+prepare_existing(_, _, _, _) ->
+    failure(invalid_argument).
+
+query_parameter(Key, Value, Acc) when is_atom(Key) ->
+    check_keys(#{Key => Value}, [include, include_obfuscation, starting_after, stream]),
+    case {Key, Value} of
+        {_, omit} -> Acc;
+        {_, undefined} -> Acc;
+        {stream, true} -> throw(unsupported_option);
+        _ -> Acc#{atom_to_binary(Key) => Value}
+    end;
+query_parameter(_, _, _) ->
+    throw(invalid_argument).
 
 -spec prepare(create_params(), create_options()) ->
     {ok, openai:verb_options()} | {error, openai:error()}.
@@ -285,4 +452,4 @@ names() ->
     ].
 
 failure(Kind) ->
-    {error, #{kind => Kind, message => <<"Invalid or unsupported Responses create argument">>}}.
+    {error, #{kind => Kind, message => <<"Invalid or unsupported Responses argument">>}}.

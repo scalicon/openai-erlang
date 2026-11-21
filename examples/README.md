@@ -74,12 +74,12 @@ halt().'
 
 See the [API reference](../docs/API.md) and [contracts](../docs/CONTRACTS.md).
 
-## Buffered Responses create
+## Stored Responses lifecycle
 
-[responses_create.erl](responses_create.erl) makes two public local POSTs: ordinary
-Response/output_text, then raw metadata and parse. It uses a fake key and a supplied
-local CA and closes its Client in try/after. The response body is the checked-in,
-clean captured JSON; replay is not a new OpenAI generation.
+[responses_create.erl](responses_create.erl) makes a local create, parsed/raw
+retrieve and raw delete/parse. Deletion is attempted in after even if retrieval
+fails, then Client is closed. A fake key/local CA and sanitized captured bodies
+are used; replay is not a new OpenAI generation. The stored ID is never printed.
 
 ```sh
 ./rebar3 as test compile
@@ -89,11 +89,16 @@ OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
   -pa _checkout/tmp/client-examples -eval '
 {ok, _} = application:ensure_all_started(openai),
 {ok, _} = application:ensure_all_started(cowboy),
-{ok, Body} = file:read_file("test/openai_responses_SUITE_data/create.body.json"),
+{ok, Body} = file:read_file("test/openai_responses_SUITE_data/retrieve.body.json"),
+{ok, Ack} = file:read_file("test/openai_responses_SUITE_data/delete.body.json"),
 Step = #{response => #{status => 200, body => Body,
     headers => #{<<"content-type">> => <<"application/json">>,
                  <<"x-request-id">> => <<"local-example-id">>}}},
-Fixture = openai_https_fixture:start(#{routes => #{<<"/v1/responses">> => [Step, Step]}}),
+Deleted = #{response => #{status => 200, body => Ack,
+    headers => #{<<"content-type">> => <<"application/json">>}}},
+Fixture = openai_https_fixture:start(#{routes => #{
+    <<"/v1/responses">> => [Step],
+    <<"/v1/responses/resp_fixture">> => [Step, Step, Deleted]}}),
 CAFile = <<"_checkout/tmp/responses-example-ca.pem">>,
 try
     PEM = public_key:pem_encode([
@@ -110,9 +115,9 @@ end,
 halt().'
 ```
 
-This command sends nothing to OpenAI. A real Responses POST generates output and
-can be billed; it is separate from this fake-key local example. Streaming and
-other resource methods are not demonstrated.
+This command sends nothing to OpenAI. A real store=true POST can be billed and
+persists a response: HTTP Client close does not delete it. Streaming and other
+resource methods are not demonstrated.
 
 To exercise the same public TLS options with your existing local PEM files, set
 `LOCAL_CA_FILE`, `LOCAL_CLIENT_CERT` and `LOCAL_CLIENT_KEY` to their paths, then run:

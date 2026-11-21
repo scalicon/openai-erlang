@@ -384,7 +384,7 @@ parsing successful data, retaining bytes/status/headers/request ID; `parse/1`
 later returns that mode's existing result (including wrappers for text/binary).
 Raw still classifies non-2xx responses immediately after retry exhaustion.
 Malformed successful JSON is not retried. An empty success body needs text,
-binary or raw mode; arbitrary Python casts, NoneType casts/coercion and automatic
+binary/raw or none mode; finite NoneType is supported, while arbitrary casts/coercion and automatic
 Content-Encoding decoding are not supported. Full schema audit remains separate.
 
 Public request input uses atom method and binary path, with query/headers/json/raw
@@ -722,6 +722,59 @@ aliases/defaults/exclusions are not implemented; a requested traversal requiring
 those descriptors fails explicitly. Scalar/null/empty-list branches need no
 unavailable model traversal. HTTP bytes and unknown fields are retained.
 
+### Stored Response retrieve and delete
+
+Buffered retrieve uses GET `/responses/{ID}` and existing Response/error modes;
+delete uses DELETE with the finite Python NoneType cast. ID is a nonempty UTF-8
+binary, escaped once with the existing path-segment encoder. Slash, percent and
+Unicode are data, not path syntax. Literal dot-segments are rejected; raw `%2e`
+becomes `%252e`, rather than being mistaken for a pre-encoded path. No invented
+ID-prefix/server-range validation is added. Invalid representations fail before
+callback/network and errors do not append the ID or credentials.
+
+Retrieve named query contains include/include_obfuscation/starting_after/stream;
+defaults are absent. Named omission precedes the extra-query merge; extra `omit`
+is a tombstone retained through the Client merge, so it cannot revive defaults.
+Query null participates in merging then disappears in encoding. undefined means
+an absent override in Erlang; it is not a promise to duplicate explicit Python
+NotGiven objects inside an arbitrary Mapping. Maps use deterministic key order;
+ordered extra pairs preserve repetitions/order, with existing sentinel-ambiguity
+checks. No new query encoder or transport is involved. JSON-native extra_body is
+validated but GET sends neither it nor Content-Type, matching the Python transport's
+GET-body suppression. Unlike create's named-body merge, delete's extra_body has
+no named body to merge: its JSON dictionary is not recursively or top-level pruned.
+Unsupported nested SDK sentinel values are errors.
+
+Only buffered false/null/absent stream is supported; true is rejected before
+credentials/network, including any repeated extra-query stream=true value.
+Semantic streaming and lazy HTTP body wrappers remain separate future features.
+Buffered retrieve reuses the existing selected descriptors/opaque union boundaries;
+it does not complete the Responses schema namespace or validate arbitrary tools.
+
+Delete's generated `Accept: */*` is combined with user extra_headers using the
+existing case-sensitive dictionary positions, before final case-insensitive wire
+merging. Client Content-Type overrides remain below request overrides. DELETE
+without body has SDK default Content-Type application/json, as Python does;
+omission can remove this default. Raw-body defaults for other requests are unchanged.
+When Accept is removed from the SDK DELETE headers, the final builder supplies
+`*/*`, matching HTTPX's backend fallback. Other methods' backend defaults are not
+silently changed or declared fully equivalent. Authorization removal is unaffected.
+
+`none` returns `{ok,null}` for any successful status without decoding its body;
+`{raw,none}` retains the exact bytes/metadata and parse returns `{ok,null}`.
+This is Python cast/parse semantics, not a claim about the server acknowledgement
+schema. Empty204, JSON ack, non-JSON and non-UTF-8 success bodies share this cast.
+Error classification occurs first, including raw mode. Generic Client requests
+also accept these two finite modes; arbitrary casts remain unsupported.
+No Response process, registry or deletion-specific HTTP lifecycle is added.
+Raw body/metadata and repeated parsing remain available after Client close.
+
+Client close releases HTTP resources, not stored server objects. Code that creates
+a stored object must arrange its separate server cleanup, including when retrieval
+fails; successful local close is not proof of deletion. An unconfirmed server
+delete remains unconfirmed, regardless of its parsed null representation. NoneType
+raw HTTP data is explicit untrusted data and is not appended to diagnostics.
+
 ## Public handles and operations
 
 | Contract | Erlang signatures and return variants | Python counterpart | Ownership and lifecycle |
@@ -739,7 +792,8 @@ unavailable model traversal. HTTP bytes and unknown fields are retained.
 ## Values, presence and serialization
 
 Buffered Response value helpers and HTTP error classification are implemented
-above the raw transport; buffered Responses create is implemented, while other resource methods, Page and Stream APIs remain future
+above the raw transport; buffered Responses create/retrieve/delete are implemented,
+while other resource methods, Page and Stream APIs remain future
 work. Response creation/parsing is internal until a public resource returns the
 value. It does not create a process or change HTTP cleanup/reuse behavior.
 

@@ -6,11 +6,11 @@
 
 -module(responses_create).
 
--moduledoc "Buffered public Responses create against a caller-supplied local HTTPS fixture.".
+-moduledoc "Public stored Response lifecycle against a caller-supplied local HTTPS fixture.".
 
 -export([run/2]).
 
--doc "Makes two local POSTs with a fake key: parsed and raw/parse; always closes the Client.".
+-doc "Local fake-key create/retrieve/delete; server cleanup precedes Client close even on retrieval failure.".
 -spec run(binary(), binary()) -> ok.
 run(BaseURL, CAFile) ->
     {ok, _} = application:ensure_all_started(openai),
@@ -30,19 +30,38 @@ run(BaseURL, CAFile) ->
             reasoning => #{<<"effort">> => <<"none">>},
             stream => false,
             background => false,
-            store => false
+            store => true
         },
-        show(openai_responses:create(Client, Params)),
-        case openai_responses:create(Client, Params, #{response_mode => {raw, responses}}) of
-            {ok, Raw} ->
-                #{status := Status} = openai_response:metadata(Raw),
-                io:format("Raw status: ~p~n", [Status]),
-                show(openai_response:parse(Raw));
+        case openai_responses:create(Client, Params) of
+            {ok, Created} ->
+                ID = maps:get(<<"id">>, openai_response:to_map(Created)),
+                try
+                    show({ok, Created}),
+                    show(openai_responses:retrieve(Client, ID)),
+                    {ok, Raw} = openai_responses:retrieve(Client, ID, #{}, #{
+                        response_mode => {raw, responses}
+                    }),
+                    show(openai_response:parse(Raw))
+                after
+                    %% Closing HTTP resources does not delete a stored server object.
+                    cleanup(Client, ID)
+                end;
             {error, Error} ->
                 io:format("Create error: ~p~n", [maps:get(kind, Error)])
         end
     after
         ok = openai:close(Client)
+    end.
+
+cleanup(Client, ID) ->
+    case openai_responses:delete(Client, ID, #{response_mode => {raw, none}}) of
+        {ok, Raw} ->
+            #{status := Status} = openai_response:metadata(Raw),
+            {ok, null} = openai_response:parse(Raw),
+            io:format("Delete status: ~p; parsed null~n", [Status]);
+        {error, Error} ->
+            io:format("Delete error: ~p; server cleanup unconfirmed~n", [maps:get(kind, Error)]),
+            error(example_cleanup_unconfirmed)
     end.
 
 show({ok, Response}) ->

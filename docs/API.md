@@ -9,6 +9,8 @@
 - [Client request methods](#client-request-methods)
 - [Responses](#responses)
   - [openai_responses:create/2,3](#openai_responsescreate23)
+  - [openai_responses:retrieve/2,3,4](#openai_responsesretrieve234)
+  - [openai_responses:delete/2,3](#openai_responsesdelete23)
 - [Response values](#response-values)
 - [Options](#options)
 - [TLS, proxy and redirects](#tls-proxy-and-redirects)
@@ -164,9 +166,10 @@ casts, streaming, multipart/files and unknown options are explicitly rejected.
 | `json` | `{ok, openai_request:json_value()}`; maps, lists, scalars and `null`; no wrapper metadata |
 | `text` | `{ok, openai_response:response()}`; UTF-8 bytes via `body/1`, metadata via `metadata/1` |
 | `binary` | `{ok, openai_response:response()}`; original bytes via `body/1`, including empty/non-UTF-8 data |
+| `none` | `{ok, null}` for successful status, without interpreting the body; Python NoneType cast |
 | `{raw, Mode}` | `{ok, openai_response:response()}`; buffered bytes/metadata now, `parse/1` later using the stored mode |
 
-`Mode` inside `raw` is one of `responses`, `json`, `text`, `binary`. Raw does not
+`Mode` inside `raw` is one of `responses`, `json`, `text`, `binary`, `none`. Raw does not
 turn HTTP errors into successes: non-2xx statuses are classified after retries.
 Invalid JSON/text/model shape returns `invalid_response`; an empty 204 body is
 usable as binary/text/raw, not valid JSON. All values remain usable after close.
@@ -250,10 +253,65 @@ tool execution and non-JSON Python objects are outside this buffered binding.
 Python counterparts: [Responses.create / with_raw_response](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/responses/responses.py#L1345),
 [request types](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/response_create_params.py).
 
+### openai_responses:retrieve/2,3,4
+
+`retrieve(Client, ID)`, `retrieve(Client, ID, Params)` and
+`retrieve(Client, ID, Params, Options)` return
+`{ok, openai_response:response()} | {error, openai:error()}`.
+`Client` is `openai:client()` and `ID` is a nonempty UTF-8 binary used as one raw
+path segment; do not pre-encode it. No `resp_` prefix validation is imposed.
+
+`Params` is `openai_responses:retrieve_params()` with optional `include` (binary
+list), `include_obfuscation` (boolean), `starting_after` (integer) and `stream`
+(false/null/absent). There are no inserted query defaults. `undefined`/`omit`
+omit a named parameter; query `null` removes an inherited value at encoding.
+Options use `openai_responses:create_options()`: `responses` default or
+`{raw,responses}`, extra headers/query/body and existing timing/retry overrides.
+Extra query overrides named query before Client merge; arrays use brackets,
+ordered pairs retain explicit repetitions. GET sends no JSON body/Content-Type,
+including when valid JSON `extra_body` is supplied. Streaming/lazy modes remain
+unsupported. Retrieval requires a stored, accessible response; `store=false`
+create IDs must not be assumed retrievable.
+
+```erlang
+{ok, Response} = openai_responses:retrieve(Client, StoredID),
+{ok, Raw} = openai_responses:retrieve(Client, StoredID, #{},
+    #{response_mode => {raw, responses}}),
+{ok, Parsed} = openai_response:parse(Raw).
+```
+
+### openai_responses:delete/2,3
+
+`delete(Client, ID) -> {ok, null} | {error, openai:error()}`.
+`delete(Client, ID, Options) -> {ok, null | openai_response:response()}
+| {error, openai:error()}`. Options are `openai_responses:delete_options()`:
+the same extras/timing/retry fields, with `none` default or `{raw,none}`.
+
+Python `cast_to=NoneType` determines the success value, irrespective of empty,
+JSON or non-JSON server acknowledgement. It does not decode a `deleted` field.
+Raw mode retains the exact body bytes and metadata; repeated parse returns
+`{ok,null}` without HTTP. Non-2xx statuses are classified before either cast.
+Loaded values survive Client close. Generated `Accept: */*` and the DELETE
+backend fallback follow the [detailed contracts](CONTRACTS.md#stored-response-retrieve-and-delete).
+
+```erlang
+{ok, RawDelete} = openai_responses:delete(Client, StoredID,
+    #{response_mode => {raw, none}}),
+Bytes = openai_response:body(RawDelete),
+Meta = openai_response:metadata(RawDelete),
+{ok, null} = openai_response:parse(RawDelete).
+```
+
+Server deletion is distinct from `openai:close/1`, which closes local HTTP
+resources. The [local lifecycle example](../examples/responses_create.erl) attempts
+deletion in `after`, then closes Client; a failed delete is not successful cleanup.
+Python counterparts: [retrieve/delete and raw wrappers](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/responses/responses.py#L1589),
+[query types](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/response_retrieve_params.py).
+
 ## Response values
 
 `openai_response:response()` is an opaque immutable value, without a process.
-Public Client requests and buffered Responses create produce these values.
+Public Client requests and buffered Responses create/retrieve produce these values.
 The examples below describe operations on a
 Response obtained through that pipeline. Values remain usable after Client close.
 

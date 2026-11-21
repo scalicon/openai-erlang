@@ -16,7 +16,7 @@ Client options include api_key, base_url, data_residency, organization, project,
 default_headers, default_query, follow_redirects, max_redirects, tls, trust_env, proxy,
 timeout, max_retries and the separate optional total_timeout_ms;
 with_options also accepts set_default_headers and set_default_query. Buffered
-request/verb functions and buffered Responses create share the HTTPS pipeline.
+request/verb functions and buffered Responses create/retrieve/delete share the HTTPS pipeline.
 See docs/CONTRACTS.md.
 """.
 
@@ -103,7 +103,8 @@ platform_headers() ->
 -doc """
 Buffered HTTPS operation using the shared Client pipeline. The caller supplies
 method/path; an internal request reference is generated. response_mode is required:
-json returns JSON-native data; responses, text and binary return opaque buffered
+json returns JSON-native data; none returns null without body parsing;
+responses, text and binary return opaque buffered
 Response values; {raw, Mode} returns a deferred-parse Response wrapper. Use
 openai_response:body/1 for text/binary bytes and metadata/1 for wrapper metadata.
 Non-2xx results are classified after retries, including raw mode. Unsupported
@@ -163,9 +164,9 @@ verb(_, _, _, _) ->
     invalid_request().
 
 valid_mode({raw, Mode}) ->
-    lists:member(Mode, [responses, json, text, binary]);
+    lists:member(Mode, [responses, json, text, binary, none]);
 valid_mode(Mode) ->
-    lists:member(Mode, [responses, json, text, binary]).
+    lists:member(Mode, [responses, json, text, binary, none]).
 
 keys(Map, Allowed) ->
     lists:all(

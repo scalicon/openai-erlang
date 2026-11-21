@@ -19,7 +19,13 @@
     errors/1,
     descriptors/1,
     retry_timeout/1,
-    raw_boundaries/1
+    raw_boundaries/1,
+    retrieve_paths/1,
+    retrieve_query/1,
+    delete_cast/1,
+    delete_headers/1,
+    stored_errors/1,
+    stored_values/1
 ]).
 
 suite() ->
@@ -36,7 +42,13 @@ all() ->
         errors,
         descriptors,
         retry_timeout,
-        raw_boundaries
+        raw_boundaries,
+        retrieve_paths,
+        retrieve_query,
+        delete_cast,
+        delete_headers,
+        stored_errors,
+        stored_values
     ].
 
 init_per_testcase(_, Config) ->
@@ -468,6 +480,285 @@ raw_boundaries(_) ->
         ?assertEqual({ok, Parsed}, openai_response:parse(Raw))
     end).
 
+retrieve_paths(_) ->
+    IDs = [
+        {<<"simple">>, <<"simple">>},
+        {<<"a/b %雪?#"/utf8>>, <<"a%2Fb%20%25%E9%9B%AA%3F%23">>},
+        {<<"%2e">>, <<"%252e">>}
+    ],
+    Routes = maps:from_list([
+        {<<"/v1/responses/", Path/binary>>, [step(200, response())]}
+     || {_, Path} <- IDs
+    ]),
+    with_routes(Routes, #{}, fun(C) ->
+        lists:foreach(
+            fun({ID, Path}) ->
+                {ok, _} = openai_responses:retrieve(C, ID),
+                I = observed(),
+                ?assertEqual(<<"/v1/responses/", Path/binary>>, maps:get(path, I)),
+                ?assertEqual(<<"GET">>, maps:get(method, I)),
+                ?assertEqual(<<>>, maps:get(body, I)),
+                ?assertNot(maps:is_key(<<"content-type">>, maps:get(headers, I)))
+            end,
+            IDs
+        )
+    end).
+
+retrieve_query(_) ->
+    Routes = #{<<"/v1/responses/fake">> => [step(200, response()) || _ <- [1, 2, 3]]},
+    Options = #{default_query => #{<<"include">> => [<<"client">>], <<"keep">> => <<"yes">>}},
+    with_routes(Routes, Options, fun(C) ->
+        {ok, _} = openai_responses:retrieve(
+            C,
+            <<"fake">>,
+            #{
+                include => [<<"reasoning.encrypted_content">>],
+                include_obfuscation => false,
+                starting_after => 0,
+                stream => false
+            },
+            #{
+                extra_query => [{<<"tag">>, <<"a">>}, {<<"tag">>, <<"b">>}],
+                extra_headers => [
+                    {<<"X-Layer">>, <<"request">>}, {<<"Content-Type">>, <<"ignored">>}
+                ],
+                extra_body => #{<<"stream">> => true, <<"ignored">> => null}
+            }
+        ),
+        A = observed(),
+        ?assertEqual(
+            <<"keep=yes&include%5B%5D=reasoning.encrypted_content&include_obfuscation=false&starting_after=0&stream=false&tag=a&tag=b">>,
+            maps:get(query, A)
+        ),
+        ?assertEqual(<<>>, maps:get(body, A)),
+        ?assertNot(maps:is_key(<<"content-type">>, maps:get(headers, A))),
+        ?assertEqual(<<"request">>, maps:get(<<"x-layer">>, maps:get(headers, A))),
+        {ok, _} = openai_responses:retrieve(
+            C,
+            <<"fake">>,
+            #{include => [<<"named">>]},
+            #{extra_query => #{<<"include">> => omit}}
+        ),
+        ?assertEqual(<<"keep=yes">>, maps:get(query, observed())),
+        {ok, _} = openai_responses:retrieve(
+            C,
+            <<"fake">>,
+            #{include => [<<"named">>], stream => null},
+            #{extra_query => #{<<"include">> => undefined}}
+        ),
+        ?assertEqual(<<"include%5B%5D=named&keep=yes">>, maps:get(query, observed()))
+    end).
+
+delete_cast(_) ->
+    Bodies = [
+        {200, <<"{\"deleted\":true}">>}, {204, <<>>}, {200, <<"not JSON">>}, {200, <<255, 0>>}
+    ],
+    Routes = #{
+        <<"/v1/responses/fake">> => lists:append([[step(S, B), step(S, B)] || {S, B} <- Bodies])
+    },
+    with_routes(Routes, #{}, fun(C) ->
+        Values = lists:map(
+            fun({S, B}) ->
+                ?assertEqual({ok, null}, openai_responses:delete(C, <<"fake">>)),
+                I = observed(),
+                ?assertEqual(<<"DELETE">>, maps:get(method, I)),
+                ?assertEqual(<<>>, maps:get(body, I)),
+                ?assertEqual(<<"*/*">>, maps:get(<<"accept">>, maps:get(headers, I))),
+                ?assertEqual(
+                    <<"application/json">>, maps:get(<<"content-type">>, maps:get(headers, I))
+                ),
+                {ok, Raw} = openai_responses:delete(C, <<"fake">>, #{response_mode => {raw, none}}),
+                _ = observed(),
+                ?assertEqual(B, openai_response:body(Raw)),
+                ?assertMatch(
+                    #{status := S, request_id := <<"local-create-id">>},
+                    openai_response:metadata(Raw)
+                ),
+                ?assertEqual({ok, null}, openai_response:parse(Raw)),
+                ?assertEqual({ok, null}, openai_response:parse(Raw)),
+                Raw
+            end,
+            Bodies
+        ),
+        ok = openai:close(C),
+        lists:foreach(
+            fun(Raw) ->
+                ?assertEqual({ok, null}, openai_response:parse(Raw))
+            end,
+            Values
+        )
+    end).
+
+delete_headers(_) ->
+    Routes = #{<<"/v1/responses/fake">> => [step(200, <<>>) || _ <- [1, 2, 3]]},
+    with_routes(
+        Routes,
+        #{
+            default_headers => [
+                {<<"Content-Type">>, <<"client/type">>},
+                {<<"Accept">>, <<"client/accept">>}
+            ]
+        },
+        fun(C) ->
+            ?assertEqual(
+                {ok, null},
+                openai_responses:delete(
+                    C,
+                    <<"fake">>,
+                    #{extra_headers => [{<<"accept">>, <<"lower">>}, {<<"Accept">>, <<"upper">>}]}
+                )
+            ),
+            A = observed(),
+            ?assertEqual(<<"lower">>, maps:get(<<"accept">>, maps:get(headers, A))),
+            ?assertEqual(<<"client/type">>, maps:get(<<"content-type">>, maps:get(headers, A))),
+            ?assertEqual(
+                {ok, null},
+                openai_responses:delete(
+                    C,
+                    <<"fake">>,
+                    #{extra_headers => [{<<"Accept">>, omit}, {<<"Content-Type">>, omit}]}
+                )
+            ),
+            B = observed(),
+            ?assertEqual(<<"*/*">>, maps:get(<<"accept">>, maps:get(headers, B))),
+            ?assertNot(maps:is_key(<<"content-type">>, maps:get(headers, B))),
+            ?assertEqual(
+                {ok, null},
+                openai_responses:delete(
+                    C,
+                    <<"fake">>,
+                    #{
+                        extra_headers => [{<<"Accept">>, undefined}],
+                        extra_body => #{<<"reason">> => null}
+                    }
+                )
+            ),
+            D = observed(),
+            ?assertEqual(<<"*/*">>, maps:get(<<"accept">>, maps:get(headers, D))),
+            ?assertEqual(#{<<"reason">> => null}, json:decode(maps:get(body, D)))
+        end
+    ).
+
+stored_errors(_) ->
+    Parent = self(),
+    External = json:decode(<<"{\"stream\":true,\"retrieve\":\"none\",\"delete\":\"responses\"}">>),
+    Modes = #{<<"none">> => none, <<"responses">> => responses},
+    with_routes(
+        #{},
+        #{
+            api_key => fun() ->
+                Parent ! provider_called,
+                <<"fake">>
+            end
+        },
+        fun(C) ->
+            lists:foreach(
+                fun(ID) ->
+                    ?assertMatch(
+                        {error, #{kind := invalid_argument}}, openai_responses:retrieve(C, ID)
+                    ),
+                    ?assertMatch(
+                        {error, #{kind := invalid_argument}}, openai_responses:delete(C, ID)
+                    )
+                end,
+                [<<>>, <<".">>, <<"..">>, <<255>>]
+            ),
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai_responses:retrieve(
+                    C,
+                    <<"fake">>,
+                    maps:put(include, [], json:decode(<<"{\"include\":[]}">>))
+                )
+            ),
+            ?assertMatch(
+                {error, #{kind := unsupported_option}},
+                openai_responses:retrieve(C, <<"fake">>, #{
+                    stream => maps:get(<<"stream">>, External)
+                })
+            ),
+            ?assertMatch(
+                {error, #{kind := unsupported_option}},
+                openai_responses:retrieve(
+                    C,
+                    <<"fake">>,
+                    #{},
+                    #{extra_query => [{<<"stream">>, false}, {<<"stream">>, true}]}
+                )
+            ),
+            ?assertMatch(
+                {error, #{kind := unsupported_option}},
+                openai_responses:delete(C, <<"fake">>, #{
+                    response_mode => maps:get(maps:get(<<"delete">>, External), Modes)
+                })
+            ),
+            ?assertMatch(
+                {error, #{kind := unsupported_option}},
+                openai_responses:retrieve(C, <<"fake">>, #{}, #{
+                    response_mode => maps:get(maps:get(<<"retrieve">>, External), Modes)
+                })
+            ),
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai_responses:delete(
+                    C,
+                    <<"fake">>,
+                    #{extra_body => #{<<"not-pruned">> => omit}}
+                )
+            ),
+            receive
+                provider_called -> error(unexpected_provider)
+            after 0 -> ok
+            end
+        end
+    ),
+    Body = <<"{\"error\":{\"message\":\"fake missing\",\"type\":\"invalid_request_error\"}}">>,
+    Routes = #{<<"/v1/responses/fake">> => [step(404, Body), step(500, <<"not JSON">>)]},
+    with_routes(Routes, #{}, fun(C) ->
+        ?assertMatch(
+            {error, #{kind := not_found, raw_body := Body}},
+            openai_responses:retrieve(C, <<"fake">>)
+        ),
+        _ = observed(),
+        ?assertMatch(
+            {error, #{kind := internal_server_error, raw_body := <<"not JSON">>}},
+            openai_responses:delete(C, <<"fake">>, #{response_mode => {raw, none}})
+        ),
+        _ = observed()
+    end).
+
+stored_values(Config) ->
+    {ok, Body} = file:read_file(
+        filename:join(proplists:get_value(data_dir, Config), "retrieve.body.json")
+    ),
+    {ok, Ack} = file:read_file(
+        filename:join(proplists:get_value(data_dir, Config), "delete.body.json")
+    ),
+    with_routes(
+        #{<<"/v1/responses/fake">> => [step(200, Body), step(200, Body), step(200, Ack)]}, #{}, fun(
+            C
+        ) ->
+            {ok, R} = openai_responses:retrieve(C, <<"fake">>, #{}),
+            _ = observed(),
+            {ok, Raw} = openai_responses:retrieve(C, <<"fake">>, #{}, #{
+                response_mode => {raw, responses}
+            }),
+            _ = observed(),
+            {ok, P} = openai_response:parse(Raw),
+            ?assertEqual(Body, openai_response:body(Raw)),
+            ?assertEqual(json:decode(Body), openai_response:to_map(P)),
+            {ok, Deleted} = openai_responses:delete(C, <<"fake">>, #{response_mode => {raw, none}}),
+            _ = observed(),
+            ?assertEqual(Ack, openai_response:body(Deleted)),
+            ?assertEqual({ok, null}, openai_response:parse(Deleted)),
+            ok = openai:close(C),
+            ?assertEqual(Ack, openai_response:body(Deleted)),
+            ?assertEqual({ok, null}, openai_response:parse(Deleted)),
+            ?assertEqual({ok, P}, openai_response:parse(Raw)),
+            ?assertEqual(json:decode(Body), openai_response:to_map(R))
+        end
+    ).
+
 step(Status, Body) ->
     #{
         response => #{
@@ -494,7 +785,10 @@ observed() ->
     end.
 
 with_server(Steps, Options, Fun) ->
-    F = openai_https_fixture:start(#{observer => self(), routes => #{<<"/v1/responses">> => Steps}}),
+    with_routes(#{<<"/v1/responses">> => Steps}, Options, Fun).
+
+with_routes(Routes, Options, Fun) ->
+    F = openai_https_fixture:start(#{observer => self(), routes => Routes}),
     try
         {ok, C} = openai:new(
             maps:merge(
