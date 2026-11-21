@@ -27,6 +27,7 @@
     proxy_read/1,
     lifecycle/1,
     direct_write/1,
+    direct_write_unwind/1,
     redirects/1
 ]).
 
@@ -51,6 +52,7 @@ all() ->
         lifecycle,
         read_lifecycle,
         direct_write,
+        direct_write_unwind,
         redirects
     ].
 
@@ -424,8 +426,19 @@ read_lifecycle(Config) ->
     ).
 
 direct_write(Config) ->
+    direct_write(Config, normal).
+
+direct_write_unwind(Config) ->
+    lists:foreach(
+        fun(Outcome) ->
+            ?assertError(injected_direct_write_assertion, direct_write(Config, Outcome))
+        end,
+        [setup_unwind, unwind]
+    ).
+
+direct_write(Config, Outcome) ->
     with_client(Config, #{timeout => phases(null, null, 180, null)}, fun(C, Coordinator) ->
-        ?assertMatch({ok, #{status := 200}}, call(C, <<"/models">>, #{})),
+        ?assertEqual({ok, 200}, direct_write_outcome(call(C, <<"/models">>, #{}))),
         {_, #{connection := Server}} = observed(),
         [#{gun := Gun, worker := Worker}] = maps:values(
             maps:get(connections, sys:get_state(Coordinator))
@@ -443,66 +456,201 @@ direct_write(Config) ->
             lists:member(tls_sender, Modules)
         ],
         Resources = resources(Coordinator),
-        TLSResources = [{P, monitor(process, P)} || P <- [Receiver, Sender, Server]],
-        %% A suspended TLS sender makes ssl:send block, independently of inet_drv
-        %% buffering. This tests the transport call, not remote TCP consumption.
-        true = erlang:suspend_process(Sender),
+        TLSResources = [
+            {Role, P, monitor(process, P)}
+         || {Role, P} <- [{receiver, Receiver}, {sender, Sender}, {server, Server}]
+        ],
         {match_spec, SslPattern} = erlang:trace_info({ssl, send, 2}, match_spec),
         {match_spec, SendPattern} = erlang:trace_info(send, match_spec),
-        _ = erlang:trace_pattern({ssl, send, 2}, true, [local]),
-        _ = erlang:trace_pattern(send, [{['_', stop], [], []}], []),
-        1 = erlang:trace(Coordinator, true, [send, {tracer, self()}]),
-        1 = erlang:trace(Gun, true, [call, arity, running, {tracer, self()}]),
+        %% Gate the caller so every assertion after suspension has an unwind path,
+        %% including trace setup. No request may race ahead of the blocking setup.
+        H = direct_write_owner(C),
         try
-            H = async_request(
-                C,
-                #{
-                    ref => make_ref(),
-                    method => post,
-                    path => <<"/upload">>,
-                    body => <<"fake body">>
-                },
-                #{}
-            ),
-            receive
-                {trace, Gun, call, {ssl, send, 2}} -> ok
-            after 3000 -> error(no_transport_send)
-            end,
-            send_blocked(Gun),
-            1 = erlang:trace(Gun, false, [running, call]),
-            receive
-                {trace, Coordinator, send, stop, Worker} -> ok
-            after 2500 -> error(no_write_timeout_cleanup)
-            end,
-            ?assertMatch({error, #{kind := timeout, phase := write}}, result(H)),
-            downs(Resources),
-            %% No resume has helped the timeout or worker/Gun DOWN assertions.
-            %% A suspended OTP TLS process can still need test-assisted teardown;
-            %% this case does not establish autonomous cleanup of all TLS children.
-            io:format(
-                "TLS sender still suspended after timeout and worker/Gun DOWN: ~p~n",
-                [process_info(Sender, status) =:= {status, suspended}]
-            )
-        after
-            _ = erlang:trace_pattern({ssl, send, 2}, SslPattern, [local]),
-            _ = erlang:trace_pattern(send, SendPattern, []),
-            _ = erlang:trace(Coordinator, false, [all]),
-            _ =
-                try
-                    erlang:trace(Gun, false, [all])
-                catch
-                    error:badarg -> ok
-                end,
+            true = erlang:suspend_process(Sender),
             try
-                erlang:resume_process(Sender)
-            catch
-                error:badarg -> ok
+                case Outcome of
+                    setup_unwind -> error(injected_direct_write_assertion);
+                    _ -> ok
+                end,
+                _ = erlang:trace_pattern({ssl, send, 2}, true, [local]),
+                _ = erlang:trace_pattern(send, [{['_', stop], [], []}], []),
+                1 = erlang:trace(Coordinator, true, [send, {tracer, self()}]),
+                1 = erlang:trace(Gun, true, [call, arity, running, {tracer, self()}]),
+                element(1, H) ! start,
+                receive
+                    {trace, Gun, call, {ssl, send, 2}} -> ok
+                after 3000 -> error(no_transport_send)
+                end,
+                send_blocked(Gun),
+                case Outcome of
+                    unwind -> error(injected_direct_write_assertion);
+                    normal -> ok
+                end,
+                1 = erlang:trace(Gun, false, [running, call]),
+                receive
+                    {trace, Coordinator, send, stop, Worker} -> ok
+                after 2500 -> error(no_write_timeout_cleanup)
+                end,
+                ?assertEqual({error, timeout, write}, direct_write_outcome(result(H))),
+                downs(Resources),
+                %% Runtime evidence ends here. Resume, test-lease cancellation
+                %% and explicit TLS close happen only in the following teardown.
+                tls_diagnostics(runtime_proof_complete, TLSResources)
+            after
+                try
+                    _ = erlang:trace_pattern({ssl, send, 2}, SslPattern, [local]),
+                    _ = erlang:trace_pattern(send, SendPattern, []),
+                    stop_tracing(Coordinator),
+                    stop_tracing(Gun)
+                after
+                    %% Resume alone does not close a TLS connection. It may also
+                    %% run the queued send after its Gun caller has already died.
+                    try
+                        resume_sender(Sender)
+                    after
+                        tls_diagnostics(test_teardown, TLSResources),
+                        try
+                            %% On unwind Gun can still own the socket. Quiesce
+                            %% this test's leases through the existing SDK owner.
+                            cancel_direct_write_connections(C, Coordinator)
+                        after
+                            case ssl:close(Socket, 0) of
+                                ok ->
+                                    ok;
+                                {error, closed} ->
+                                    ok;
+                                {error, _} ->
+                                    error({test_tls_close_failed, tls_summary(TLSResources)})
+                            end,
+                            tls_downs(TLSResources)
+                        end
+                    end
+                end
+            end
+        after
+            try
+                finish_direct_write_owner(H)
+            after
+                lists:foreach(fun({_, M}) -> demonitor(M, [flush]) end, Resources)
             end
         end,
-        downs(TLSResources),
-        ?assertMatch({ok, #{status := 200}}, call(C, <<"/models">>, #{})),
-        _ = observed()
+        ?assertEqual({ok, 200}, direct_write_outcome(call(C, <<"/models">>, #{}))),
+        _ = observed(),
+        ok
     end).
+
+direct_write_outcome({ok, #{status := Status}}) ->
+    {ok, Status};
+direct_write_outcome({error, #{kind := Kind} = Error}) ->
+    {error, Kind, maps:get(phase, Error, undefined)};
+direct_write_outcome(_) ->
+    invalid_result.
+
+cancel_direct_write_connections(Client, Coordinator) ->
+    try sys:get_state(Coordinator) of
+        #{connections := Connections} ->
+            lists:foreach(
+                fun(Attempt) ->
+                    ok = openai_client:cancel(Client, Attempt)
+                end,
+                maps:keys(Connections)
+            )
+    catch
+        exit:{noproc, _} -> ok
+    end.
+
+direct_write_owner(C) ->
+    Parent = self(),
+    Ref = make_ref(),
+    {Pid, Monitor} = spawn_monitor(fun() ->
+        receive
+            start ->
+                Result = openai_http:request(
+                    C,
+                    #{
+                        ref => Ref, method => post, path => <<"/upload">>, body => <<"fake body">>
+                    },
+                    #{}
+                ),
+                Parent ! {http_result, self(), Result},
+                receive
+                    finish -> ok
+                end;
+            finish ->
+                ok
+        end
+    end),
+    {Pid, Monitor, Ref}.
+
+finish_direct_write_owner({Pid, OriginalMonitor, _}) ->
+    Monitor = monitor(process, Pid),
+    Pid ! finish,
+    down(Monitor, Pid),
+    demonitor(OriginalMonitor, [flush]),
+    receive
+        {http_result, Pid, _} -> ok
+    after 0 -> ok
+    end.
+
+stop_tracing(Pid) ->
+    try erlang:trace(Pid, false, [all]) of
+        _ -> ok
+    catch
+        error:badarg ->
+            case process_info(Pid, status) of
+                undefined -> ok;
+                _ -> error(trace_cleanup_failed)
+            end
+    end.
+
+resume_sender(Pid) ->
+    try erlang:resume_process(Pid) of
+        true -> ok
+    catch
+        error:badarg ->
+            case process_info(Pid, status) of
+                undefined -> ok;
+                _ -> error({sender_resume_failed, tls_resource(sender, Pid)})
+            end
+    end.
+
+tls_downs(Resources) ->
+    lists:foreach(
+        fun({Role, Pid, Monitor}) ->
+            receive
+                {'DOWN', Monitor, process, Pid, _} -> ok
+            after 4000 ->
+                error({tls_resource_still_alive, tls_resource(Role, Pid), tls_summary(Resources)})
+            end
+        end,
+        Resources
+    ).
+
+tls_diagnostics(Stage, Resources) ->
+    io:format("TLS test ~p: ~p~n", [Stage, tls_summary(Resources)]).
+
+tls_summary(Resources) ->
+    [tls_resource(Role, Pid) || {Role, Pid, _} <- Resources].
+
+tls_resource(Role, Pid) ->
+    case process_info(Pid, [status, current_function]) of
+        undefined ->
+            #{
+                role => Role,
+                pid => Pid,
+                alive => false,
+                status => undefined,
+                current_function => undefined
+            };
+        Info ->
+            #{
+                role => Role,
+                pid => Pid,
+                alive => true,
+                status => proplists:get_value(status, Info),
+                current_function => proplists:get_value(current_function, Info)
+            }
+    end.
 
 tls_receiver(Pid) ->
     case proc_lib:initial_call(Pid) of

@@ -478,7 +478,11 @@ regression suspends the TLS sender and observes Gun blocked inside transport sen
 It confirms the write timeout result and worker/Gun termination without resuming
 that sender. Full TLS-child/socket cleanup with the sender still suspended is
 not established: the no-resume experiment left resources alive, and test teardown
-resumes the sender before confirming their termination. This is a timer/worker
+resumes the sender and explicitly closes the test connection before confirming
+receiver/sender/server termination. Assertion unwind follows the same teardown:
+any still-owned test leases are cancelled through the SDK before TLS close.
+These assisted steps follow the runtime timeout/worker/Gun assertions and do not
+prove autonomous cleanup. This is a timer/worker
 termination check, not proof of autonomous cleanup of a blocked send or
 peer-induced TCP backpressure. That cleanup coverage remains unverified and is
 tracked as separate direct-TLS cleanup research, not part of the HTTPS CONNECT
