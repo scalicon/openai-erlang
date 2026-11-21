@@ -1,7 +1,8 @@
 # Client examples
 
 Run from the repository root with Erlang/OTP 27+ and rebar3. These examples use
-fake keys and only public Client functions; they make no network requests.
+fake keys and only public Client functions. Lifecycle examples make no network
+requests; the public request example below contacts only a local Cowboy fixture.
 No environment key is required. Each example closes its Client in `try/after`.
 
 ```sh
@@ -35,8 +36,41 @@ existing rebar3 build.
   It also sets `max_retries` and disables retries on the derived handle; actual
   attempt/replay behavior will be demonstrated with a public resource method.
 - [api_key_provider.erl](api_key_provider.erl): supply a user callback. Creating
-  the Client does not evaluate it. Actual key retrieval during a request will
-  be demonstrated when a public resource API is available.
+  the Client does not evaluate it; this lifecycle-only example makes no request.
+
+## Sequential and concurrent public requests
+
+[public_requests.erl](public_requests.erl) makes five GETs against the existing
+local models fixture: sequential JSON, same-origin absolute generic/raw plus parse, a fake-key 401,
+and two concurrent successful GETs. It prints safe result summaries, waits for
+worker termination, and closes the shared Client afterwards, including on error.
+There are no real credentials or OpenAI calls. The fixture is test-only.
+
+Run from the project root:
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/client-examples
+erlc -Werror -o _checkout/tmp/client-examples examples/public_requests.erl
+OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin -pa _build/test/lib/openai/test \
+  -pa _checkout/tmp/client-examples -eval '
+{ok, _} = application:ensure_all_started(openai),
+{ok, _} = application:ensure_all_started(cowboy),
+Fixture = openai_https_fixture:start(),
+CAFile = <<"_checkout/tmp/public-example-ca.pem">>,
+try
+    PEM = public_key:pem_encode([
+        {list_to_existing_atom("Certificate"), DER, not_encrypted} || DER <- maps:get(cacerts, Fixture)
+    ]),
+    ok = file:write_file(CAFile, PEM),
+    ok = public_requests:run(<<(maps:get(url, Fixture))/binary, "v1">>, CAFile)
+after
+    ok = openai_https_fixture:stop(Fixture),
+    _ = application:stop(openai),
+    ok = file:delete(CAFile)
+end,
+halt().'
+```
 
 See the [API reference](../docs/API.md) and [contracts](../docs/CONTRACTS.md).
 

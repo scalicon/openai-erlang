@@ -10,7 +10,7 @@
 
 -behaviour(gen_server).
 
--export([new/1, with_options/2, close/1, config/1, start_link/2]).
+-export([new/1, with_options/2, close/1, is_closed/1, config/1, start_link/2]).
 -export([acquire/4, release/1, cancel/2]).
 -export([http_target/1, http_cancel/3]).
 -export([
@@ -167,7 +167,8 @@
     connections := #{reference() => entry()},
     requests := #{reference() => driver()}
 }.
--type operation() :: new | with_options | close | config | acquire | release | cancel | request.
+-type operation() ::
+    new | with_options | close | is_closed | config | acquire | release | cancel | request.
 -type error_kind() ::
     invalid_argument
     | unsupported_option
@@ -223,6 +224,7 @@
 -type failure() :: {error, error()}.
 -type request() ::
     {check, reference()}
+    | {is_closed, reference()}
     | {config, reference(), overrides()}
     | {close, reference()}
     | {acquire, reference(), overrides(), reference(), pos_integer(), trust()}
@@ -233,7 +235,7 @@
     | {http_cancel, reference(), reference()}
     | {checkout, reference(), binary(), reference(), openai_timeout:phases(), trust()}
     | {checkin, reference(), reference(), reference()}.
--type reply() :: ok | closing | config() | {ok, lease()} | {ok, config()} | failure().
+-type reply() :: ok | boolean() | closing | config() | {ok, lease()} | {ok, config()} | failure().
 -type closed_reason() :: {shutdown, {client_closed, reference()}}.
 
 -doc "Validate options and synchronously start a temporary context under the running application.".
@@ -340,6 +342,17 @@ close(#{coordinator := Pid, context := Context, overrides := Overrides} = Client
 close(_) ->
     invalid_handle().
 
+-doc "Internal status snapshot; closed includes closing/dead contexts, not proof of cleanup.".
+-spec is_closed(client()) -> boolean() | failure().
+is_closed(#{context := Context} = Client) ->
+    case call(Client, {is_closed, Context}, is_closed) of
+        Closed when is_boolean(Closed) -> Closed;
+        {error, #{kind := closed}} -> true;
+        {error, _} = Error -> Error
+    end;
+is_closed(_) ->
+    invalid_handle().
+
 -doc """
 Internal startup linked to the calling supervisor. Context is a reference
 created by make_ref() for matching requests to this client context; Config
@@ -374,6 +387,8 @@ init({Context, Config}) ->
     | {reply, closing, state(), {continue, close}}.
 handle_call({close, Context}, _, #{context := Context} = State) ->
     {reply, closing, State#{status => closing}, {continue, close}};
+handle_call({is_closed, Context}, _, #{context := Context, status := Status} = State) ->
+    {reply, Status =/= running, State};
 handle_call({connection_started, Attempt, Lease, Worker, Gun}, _, State) ->
     register_connection(Attempt, Lease, Worker, Gun, State);
 handle_call({release, Context, Attempt, Lease}, From, #{context := Context} = State) ->

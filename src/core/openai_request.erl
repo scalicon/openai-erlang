@@ -14,7 +14,7 @@
     foreign/2,
     destination/2,
     redirect/3,
-    build/3, build/4, build/5,
+    build/3, build/4, build/5, build/6,
     escape_path_segment/1,
     merge_headers/1,
     validate_headers/1,
@@ -118,9 +118,9 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
         Custom = maps:get(headers, Request, []),
         check(validate_headers(Custom) =:= ok),
         Defaults =
-            [{<<"accept">>, <<"application/json">>}] ++
+            [{<<"Accept">>, <<"application/json">>}] ++
                 case Json of
-                    true -> [{<<"content-type">>, <<"application/json">>}];
+                    true -> [{<<"Content-Type">>, <<"application/json">>}];
                     false -> []
                 end,
         Final =
@@ -161,18 +161,26 @@ Return missing_credentials if auth is absent without an explicit request omit.
 """.
 -spec build(binary(), binary(), headers(), query_defaults(), prepared()) -> wire() | failure().
 build(Base, Key, ClientHeaders, ClientQuery, Prepared) ->
+    build(Base, Key, ClientHeaders, ClientQuery, [], Prepared).
+
+-doc "Pure builder with explicit SDK metadata defaults, separate from account/custom Client headers.".
+-spec build(binary(), binary(), headers(), query_defaults(), headers(), prepared()) ->
+    wire() | failure().
+build(Base, Key, ClientHeaders, ClientQuery, SDKHeaders, Prepared) ->
     %% The driver checks before credentials; this also protects direct builder use.
     case validate_origin(Base, Prepared) of
-        ok -> build_wire(Base, Key, ClientHeaders, ClientQuery, Prepared);
+        ok -> build_wire(Base, Key, ClientHeaders, ClientQuery, SDKHeaders, Prepared);
         Error -> Error
     end.
 
--spec build_wire(binary(), binary(), headers(), query_defaults(), prepared()) -> wire() | failure().
+-spec build_wire(binary(), binary(), headers(), query_defaults(), headers(), prepared()) ->
+    wire() | failure().
 build_wire(
     Base,
     Key,
     ClientHeaders,
     ClientQuery,
+    SDKHeaders,
     #{
         method := Method,
         path := Path,
@@ -187,8 +195,8 @@ build_wire(
             false -> ClientHeaders
         end,
     Headers = headers([
-        [{<<"authorization">>, <<"Bearer ", Key/binary>>} | Defaults],
-        EffectiveHeaders,
+        [{<<"authorization">>, <<"Bearer ", Key/binary>>}],
+        openai_headers:merge_defaults(Defaults ++ SDKHeaders, EffectiveHeaders),
         Custom,
         Final
     ]),

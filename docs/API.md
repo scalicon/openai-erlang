@@ -2,15 +2,19 @@
 
 - [openai:new/1](#openainew1)
 - [openai:with_options/2](#openaiwith_options2)
+- [openai:copy/2](#openaicopy2)
+- [openai:is_closed/1](#openaiis_closed1)
 - [openai:close/1](#openaiclose1)
+- [openai:platform_headers/0](#openaiplatform_headers0)
+- [Client request methods](#client-request-methods)
 - [Response values](#response-values)
 - [Options](#options)
 - [TLS, proxy and redirects](#tls-proxy-and-redirects)
 - [OpenAI and AsyncOpenAI](#openai-and-asyncopenai)
 - [Error values](#error-values)
 
-The implemented public API includes `openai:new/1`, `openai:with_options/2`,
-`openai:close/1` and the buffered Response helpers below. Start the `openai`
+The implemented public API includes the Client lifecycle, buffered request/verb
+functions and Response helpers below. Start the `openai`
 application before Client operations. Client creation and
 option derivation do not open network connections. Public resource methods
 are not available yet.
@@ -69,6 +73,28 @@ Errors include `invalid_argument` for an invalid handle/value,
 `unsupported_option`, `closed` for an unavailable context, and normalized
 `timeout`/`internal_error` failures. No callback is evaluated here.
 
+## openai:copy/2
+
+Signature: `openai:copy(openai:client(), openai:options()) -> {ok, openai:client()} | {error, openai:error()}`.
+
+Alias of [with_options/2](#openaiwith_options2), including validation, environment
+re-read rules and errors. It creates no new context or process. For example,
+`openai:copy(Client, #{max_retries => 0})` derives a handle sharing close lifecycle.
+Python [`copy` and `with_options`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_client.py)
+are also aliases; the supported Erlang options remain those in [Options](#options).
+
+## openai:is_closed/1
+
+Signature: `openai:is_closed(openai:client()) -> boolean() | {error, openai:error()}`.
+
+Return `false` for a running context and `true` for closing/terminated contexts,
+including a coordinator that crashed or belongs to an earlier application run.
+The result is a snapshot, not a reservation for another request or confirmation
+of cleanup. Invalid handles return `invalid_argument`; unexpected/query timeout
+failures remain normalized errors. Example: `true = openai:is_closed(Client)`
+after close. Python counterpart:
+[`is_closed()`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_base_client.py).
+
 ## openai:close/1
 
 Signature: `openai:close(openai:client()) -> ok | {error, openai:error()}`.
@@ -87,14 +113,91 @@ An invalid handle returns `invalid_argument`. Timeout errors distinguish
 `phase => termination, close_state => closing`. Timeout does not confirm
 cleanup. Active-close failures may return `closed` or `internal_error`.
 
+## openai:platform_headers/0
+
+Signature: `openai:platform_headers() -> nonempty_list({binary(), binary()})`.
+
+Return six ordered binary pairs for language, package version, OS, architecture,
+runtime and runtime version. No Client is needed. The package version is `unknown`
+if the application is not loaded. Actual requests include these defaults, with
+Client/request header override/removal rules. Example:
+`Headers = openai:platform_headers()`.
+Python [`client.platform_headers()`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_base_client.py)
+describes Python; ours identifies Erlang/OTP. See the
+[platform contract](CONTRACTS.md#client-platform-headers) for values and differences.
+
+## Client request methods
+
+| Function | Signature |
+|---|---|
+| Generic request | `openai:request(openai:client(), openai:request(), openai:request_options()) -> openai:result()` |
+| GET | `openai:get(openai:client(), binary(), openai:verb_options()) -> openai:result()` |
+| POST | `openai:post(openai:client(), binary(), openai:verb_options()) -> openai:result()` |
+| PUT | `openai:put(openai:client(), binary(), openai:verb_options()) -> openai:result()` |
+| PATCH | `openai:patch(openai:client(), binary(), openai:verb_options()) -> openai:result()` |
+| DELETE | `openai:delete(openai:client(), binary(), openai:verb_options()) -> openai:result()` |
+
+All return `{ok, Value} | {error, openai:error()}` through the same Client,
+timeout/retry and Response/error pipeline. Python counterparts are
+[`request`, `get`, `post`, `put`, `patch`, `delete`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_base_client.py).
+These are low-level Client methods; resource methods are not yet implemented.
+
+`openai:request()` requires atom `method` (`get`, `head`, `post`, `put`, `patch`,
+`delete`, `options`) and binary `path`. Optional fields are `query`, `headers`,
+`json` and binary `body`. `json` is JSON-native input; `body` is raw bytes, the
+counterpart of Python `content`. Do not supply both an actual JSON body and raw
+bytes. Supported body omission/null rules are in the
+[serialization contract](CONTRACTS.md#request-serialization).
+An internal request reference is generated; callers do not supply one.
+
+`request_options()` requires `response_mode`. It also accepts `timeout`,
+`total_timeout_ms`, `max_retries`, and `follow_redirects`; absent/`undefined`
+timing/retry options inherit Client values. `verb_options()` additionally accepts
+`query`, `headers`, `json` and `body`; the verb fixes method and takes `path` as
+its second argument. TLS/proxy settings belong to Client options. Arbitrary
+casts, streaming, multipart/files and unknown options are explicitly rejected.
+
+| `response_mode` | Successful return value |
+|---|---|
+| `responses` | `{ok, openai_response:response()}` for the audited ordinary Response subset |
+| `json` | `{ok, openai_request:json_value()}`; maps, lists, scalars and `null`; no wrapper metadata |
+| `text` | `{ok, openai_response:response()}`; UTF-8 bytes via `body/1`, metadata via `metadata/1` |
+| `binary` | `{ok, openai_response:response()}`; original bytes via `body/1`, including empty/non-UTF-8 data |
+| `{raw, Mode}` | `{ok, openai_response:response()}`; buffered bytes/metadata now, `parse/1` later using the stored mode |
+
+`Mode` inside `raw` is one of `responses`, `json`, `text`, `binary`. Raw does not
+turn HTTP errors into successes: non-2xx statuses are classified after retries.
+Invalid JSON/text/model shape returns `invalid_response`; an empty 204 body is
+usable as binary/text/raw, not valid JSON. All values remain usable after close.
+This explicit mode selection is a limited analogue of Python's required
+`cast_to`, not arbitrary Pydantic coercion or complete model parity.
+
+```erlang
+{ok, Models} = openai:get(Client, <<"/models">>, #{response_mode => json}),
+{ok, Raw} = openai:request(Client, #{method => get, path => <<"/models">>},
+    #{response_mode => {raw, json}}),
+#{status := 200} = openai_response:metadata(Raw),
+{ok, Models} = openai_response:parse(Raw).
+```
+
+Paths can be relative to the API base URL or absolute HTTPS URLs under the
+[URL/security contract](CONTRACTS.md#request-serialization). An absolute URL uses
+its own path; foreign origins require explicit request Authorization omission.
+For example, `openai:get(Client, <<"https://api.openai.com/v1/models">>,
+#{response_mode => json})` matches a Client using that origin. This is a call
+example, not a request automatically run by the SDK.
+
+Handle results with `case`, including `authentication_error`, `rate_limit`,
+status/transport/timeout errors; inspect safe `kind`/`status` rather than logging
+the entire Error. See [errors](#error-values), [contracts](CONTRACTS.md#public-client-requests)
+and the runnable sequential/concurrent [example](../examples/public_requests.erl).
+
 ## Response values
 
 `openai_response:response()` is an opaque immutable value, without a process.
-These helpers are implemented, but public resource methods do not yet produce
-Response values. The internal HTTP adapter is used by CT and future resource
-implementations; a manually adapted test value is not a public request result.
-The following examples describe results **given** a Response, not a way to obtain
-one from an unimplemented endpoint. Values remain usable after Client close.
+Public Client requests produce these values in the documented modes; resource
+methods are not yet implemented. The examples below describe operations on a
+Response obtained through that pipeline. Values remain usable after Client close.
 
 | Function | Return type | Example value |
 |---|---|---|
@@ -306,8 +409,8 @@ A callback is stored without evaluation by both Client functions. Evaluation
 occurs only for a Bearer-authenticated request, before connection checkout.
 It must return a valid binary key. Failure is normalized as
 `credential_provider_failed` without environment fallback or revealing the
-exception reason, stack or value. There is no public request method yet;
-the callback example therefore demonstrates creation only. Callback lifecycle
+exception reason, stack or value. Public request methods evaluate it for each
+Bearer attempt. The lifecycle-only callback example still makes no request. Callback lifecycle
 and the difference from Python's mutable last-key property are described in
 [CONTRACTS](CONTRACTS.md#supported-client-lifecycle).
 
@@ -373,8 +476,8 @@ Python `OpenAI` and `AsyncOpenAI` map to one Erlang Client; there is no separate
 AsyncClient. A synchronous call waits for its result in the calling process.
 Concurrent requests run in separate Erlang processes sharing a Client as allowed
 by its lifecycle contract. A sync/async mapping records matching verified behavior,
-not two separate implementations. A runnable example of concurrent public requests
-will accompany the first implemented public resource method.
+not two separate implementations. See the runnable
+[concurrent Client GET example](../examples/public_requests.erl).
 
 ## Error values
 
@@ -392,7 +495,7 @@ The response layer maps HTTP status errors to `bad_request` (400),
 `internal_server_error` (5xx) or `api_status_error` (other non-success statuses).
 Transport `connection_error` and `timeout` remain distinct. Internal raw HTTP
 requests still return every HTTP status as a result; classification is a separate
-layer, not a new public request function.
+layer used by the public Client request functions.
 
 Available HTTP error fields are `status`, `request_id`, `headers`, selected API
 `body`, `type`, `code` and `param`. Optional `raw_body` is an Erlang extension

@@ -15,20 +15,60 @@ Client creation and application startup do not open network connections.
 Client options include api_key, base_url, data_residency, organization, project,
 default_headers, default_query, follow_redirects, max_redirects, tls, trust_env, proxy,
 timeout, max_retries and the separate optional total_timeout_ms;
-with_options also accepts set_default_headers and set_default_query. Internal HTTPS
-transport is implemented; public resource methods are not available yet.
+with_options also accepts set_default_headers and set_default_query. Buffered
+request/verb functions share the HTTPS pipeline; resource methods are not available yet.
 See docs/CONTRACTS.md.
 """.
 
--export([new/1, with_options/2, close/1]).
+-export([new/1, with_options/2, copy/2, is_closed/1, close/1, platform_headers/0]).
+-export([request/3, get/3, post/3, put/3, patch/3, delete/3]).
 
--export_type([client/0, options/0, error/0, request_timeout/0, duration_ms/0]).
+-export_type([
+    client/0,
+    options/0,
+    error/0,
+    request_timeout/0,
+    duration_ms/0,
+    request/0,
+    request_options/0,
+    verb_options/0,
+    response_value/0,
+    result/0
+]).
 
 -type client() :: openai_client:client().
 -type options() :: openai_client:options().
 -type error() :: openai_client:error().
 -type request_timeout() :: openai_timeout:request_timeout().
 -type duration_ms() :: openai_timeout:duration().
+-type request() :: #{
+    method := get | head | post | put | patch | delete | options,
+    path := binary(),
+    query => openai_request:query(),
+    headers => openai_request:headers(),
+    json => openai_request:json_value() | omit | undefined,
+    body => binary()
+}.
+-type request_options() :: #{
+    response_mode := openai_response:mode(),
+    timeout => request_timeout() | undefined,
+    total_timeout_ms => duration_ms() | undefined,
+    max_retries => non_neg_integer() | undefined,
+    follow_redirects => boolean()
+}.
+-type verb_options() :: #{
+    response_mode := openai_response:mode(),
+    timeout => request_timeout() | undefined,
+    total_timeout_ms => duration_ms() | undefined,
+    max_retries => non_neg_integer() | undefined,
+    follow_redirects => boolean(),
+    query => openai_request:query(),
+    headers => openai_request:headers(),
+    json => openai_request:json_value() | omit | undefined,
+    body => binary()
+}.
+-type response_value() :: openai_response:response() | openai_request:json_value().
+-type result() :: {ok, response_value()} | {error, error()}.
 
 -doc "Creates a local client context without network I/O. Requires a running openai application.".
 -spec new(options()) -> {ok, client()} | {error, error()}.
@@ -40,7 +80,100 @@ new(Options) ->
 with_options(Client, Options) ->
     openai_client:with_options(Client, Options).
 
--doc "Closes the shared context. ok confirms coordinator termination; repeated close is safe.".
+-doc "Alias of with_options/2: immutable overrides, shared lifecycle, no new context or process.".
+-spec copy(client(), options()) -> {ok, client()} | {error, error()}.
+copy(Client, Options) ->
+    with_options(Client, Options).
+
+-doc "Status snapshot: true for closing/dead contexts. Does not certify resource cleanup or reserve admission.".
+-spec is_closed(client()) -> boolean() | {error, error()}.
+is_closed(Client) ->
+    openai_client:is_closed(Client).
+
+-doc "Active close confirms HTTP cleanup/termination; already dead contexts are safe no-ops without historical cleanup proof.".
 -spec close(client()) -> ok | {error, error()}.
 close(Client) ->
     openai_client:close(Client).
+
+-doc "Six platform header pairs identifying this SDK and Erlang/OTP; version is unknown if the application is not loaded.".
+-spec platform_headers() -> nonempty_list({<<_:64, _:_*8>>, binary()}).
+platform_headers() ->
+    openai_headers:platform().
+
+-doc """
+Buffered HTTPS operation using the shared Client pipeline. The caller supplies
+method/path; an internal request reference is generated. response_mode is required:
+json returns JSON-native data; responses, text and binary return opaque buffered
+Response values; {raw, Mode} returns a deferred-parse Response wrapper. Use
+openai_response:body/1 for text/binary bytes and metadata/1 for wrapper metadata.
+Non-2xx results are classified after retries, including raw mode. Unsupported
+options/modes fail before credential evaluation or networking. No resource method,
+streaming, multipart or arbitrary Python cast/coercion is implied.
+""".
+-spec request(client(), request(), request_options()) -> result().
+request(Client, Request, #{response_mode := Mode} = Options) when is_map(Request) ->
+    RequestKeys = [method, path, query, headers, json, body],
+    OptionKeys = [response_mode, timeout, total_timeout_ms, max_retries, follow_redirects],
+    case valid_mode(Mode) andalso keys(Request, RequestKeys) andalso keys(Options, OptionKeys) of
+        true ->
+            case
+                openai_http:request(
+                    Client, Request#{ref => make_ref()}, maps:remove(response_mode, Options)
+                )
+            of
+                {ok, Http} -> openai_response:from_http(Http, Mode);
+                {error, _} = Error -> Error
+            end;
+        false ->
+            invalid_request()
+    end;
+request(_, _, _) ->
+    invalid_request().
+
+-doc "Buffered GET; request fields query/headers/json/body are supplied in Options alongside required response_mode.".
+-spec get(client(), binary(), verb_options()) -> result().
+get(Client, Path, Options) ->
+    verb(Client, get, Path, Options).
+
+-doc "Buffered POST. json is JSON data; body is immutable raw bytes (Python content), not a stream.".
+-spec post(client(), binary(), verb_options()) -> result().
+post(Client, Path, Options) ->
+    verb(Client, post, Path, Options).
+
+-doc "Buffered PUT using the same options, modes and result variants as request/3.".
+-spec put(client(), binary(), verb_options()) -> result().
+put(Client, Path, Options) ->
+    verb(Client, put, Path, Options).
+
+-doc "Buffered PATCH using the same options, modes and result variants as request/3.".
+-spec patch(client(), binary(), verb_options()) -> result().
+patch(Client, Path, Options) ->
+    verb(Client, patch, Path, Options).
+
+-doc "Buffered DELETE; an empty success body can be read in binary/text/raw mode rather than decoded as JSON.".
+-spec delete(client(), binary(), verb_options()) -> result().
+delete(Client, Path, Options) ->
+    verb(Client, delete, Path, Options).
+
+verb(Client, Method, Path, Options) when is_map(Options) ->
+    Fields = [query, headers, json, body],
+    Request = (maps:with(Fields, Options))#{method => Method, path => Path},
+    request(Client, Request, maps:without(Fields, Options));
+verb(_, _, _, _) ->
+    invalid_request().
+
+valid_mode({raw, Mode}) ->
+    lists:member(Mode, [responses, json, text, binary]);
+valid_mode(Mode) ->
+    lists:member(Mode, [responses, json, text, binary]).
+
+keys(Map, Allowed) ->
+    lists:all(
+        fun(Key) ->
+            lists:member(Key, Allowed)
+        end,
+        maps:keys(Map)
+    ).
+
+invalid_request() ->
+    {error, #{kind => invalid_argument, message => <<"Invalid public request or options">>}}.

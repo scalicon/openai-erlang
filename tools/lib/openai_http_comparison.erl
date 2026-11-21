@@ -916,10 +916,12 @@ header_metadata() ->
         status => <<"known gap">>,
         scope => <<"Observed SDK/default request headers">>,
         python_contract => <<"Python SDK and HTTP client add the recorded default headers">>,
-        erlang_contract => <<"Current transport omits these defaults; Accept is explicit">>,
+        erlang_contract =>
+            <<"Erlang platform/retry/read-timeout defaults are emitted; saved traces may predate them">>,
         source => python_source(<<"_base_client.py">>),
         erlang_source => <<"src/transport/openai_http.erl">>,
-        reason => <<"Default-header parity remains work; observed names and values are retained">>,
+        reason =>
+            <<"Runtime identities intentionally differ; remaining backend defaults and historical traces are recorded explicitly">>,
         mapping => <<"Only enumerated header names may differ; unknown differences fail">>,
         tests => [
             <<"header_audit_test">>, <<"empty_get_framing_test">>, <<"offline_reference_test">>

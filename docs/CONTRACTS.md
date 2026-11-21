@@ -225,10 +225,13 @@ Gun flow credits count messages, not bytes: a received chunk and in-flight data
 may exceed the remaining body budget. This does not bound total VM memory,
 pre-admission callers/drivers or SDK streaming buffers.
 Resource methods, streaming, HTTP/2 and
-Content-Encoding decoding are not implemented. Public request examples will
-accompany resource APIs.
+Content-Encoding decoding are not implemented. Public Client request examples
+are available; resource-specific examples will accompany resource APIs.
 
 ### Request serialization
+
+Public Client methods expose this existing serializer; request shapes and modes
+are listed in [API](API.md#client-request-methods). Resource methods remain future work.
 
 The internal builder distinguishes raw identifiers from assembled paths: raw
 segments escape `/` and `%`; assembled paths retain valid percent escapes and
@@ -349,6 +352,91 @@ Cookie storage/Set-Cookie/redirect cookies are not implemented; no cookie parity
 is claimed. HTTP/SOCKS proxy and provider/WSS integration remain future
 capabilities. Non-GET JSON bodies generate Content-Type; the SDK/platform header
 catalog is incomplete. Query merge/encoding rules follow below.
+
+### Public Client requests
+
+`copy/2` is exactly `with_options/2`: supported option validation, immutable
+overrides, environment re-read rules and shared HTTP lifecycle are unchanged.
+Closing either handle closes that context. Python exposes `with_options` as an
+alias of `copy`; this mapping does not enable its unsupported provider, injection
+or WebSocket options. `is_closed/1` observes coordinator status: running is false;
+closing or dead is true, including stale handles after application restart.
+It neither admits another operation atomically nor confirms historical cleanup.
+Malformed handles and unexpected/unconfirmed queries return normalized errors.
+Existing close ACK/cleanup/DOWN/timeout guarantees above remain unchanged.
+
+All public request/verb methods use one buffered HTTP pipeline. They validate
+shape/mode/options before credential evaluation or checkout, create an internal
+request reference, inherit effective Client settings and classify the final HTTP
+result only after retry policy finishes. Request timeout/retry overrides retain
+their existing precedence; a total deadline is not reset across attempts/hops.
+Transport errors pass through normalized; raw HTTP transport remains internal
+and unchanged in its status-result contract. There is no second network driver,
+async client implementation or resource-specific model parser in this facade.
+
+Required `response_mode` adapts Python's required `cast_to` to the existing finite
+mode set. `json` returns JSON-native data directly. `responses` returns the audited
+ordinary model value, while `text` and `binary` retain opaque buffered Response
+wrappers so body/metadata accessors remain consistent. This is an explicit Erlang
+adaptation of Python str/bytes return values, not identical return types. `text`
+validates UTF-8; `binary` preserves bytes. Raw wraps any supported mode without
+parsing successful data, retaining bytes/status/headers/request ID; `parse/1`
+later returns that mode's existing result (including wrappers for text/binary).
+Raw still classifies non-2xx responses immediately after retry exhaustion.
+Malformed successful JSON is not retried. An empty success body needs text,
+binary or raw mode; arbitrary Python casts, NoneType casts/coercion and automatic
+Content-Encoding decoding are not supported. Full schema audit remains separate.
+
+Public request input uses atom method and binary path, with query/headers/json/raw
+binary body. Verb helpers fix method and pass the same fields in their options.
+Python body maps to Erlang json, Python content to binary body. Existing positional
+omission/null/GET/raw-body semantics are unchanged; unsupported request fields,
+files/multipart/iterators and streaming fail explicitly. URL/TLS/auth/redirect
+restrictions remain those already documented, including explicit Authorization
+omission for a direct foreign origin. No public cancellation/async framework is
+introduced; owner/Client shutdown still use the existing monitored driver lifecycle.
+
+Concurrent callers use independent Erlang processes with one shared Client or
+immutable derived handles. Network waits and response processing stay outside
+the coordinator. A caller must join its workers before closing the shared Client
+when it wants their results; close during requests instead triggers existing cleanup.
+Returned Response values are process-free and remain usable after close.
+
+### Client platform headers
+
+`platform_headers/0` is a pure read-only helper returning six ordered binary pairs,
+adapting Python's instance method/dictionary. It needs no Client or new process.
+Defaults identify this library, never Python:
+
+| Header | Erlang default |
+|---|---|
+| X-Stainless-Lang | `erlang` |
+| X-Stainless-Package-Version | Loaded application's actual version; `unknown` if not loaded |
+| X-Stainless-OS | VM OS mapped to MacOS/Linux/Windows/FreeBSD/OpenBSD, otherwise Unknown |
+| X-Stainless-Arch | x64/arm64/arm/x32, otherwise `other:` plus the VM machine name |
+| X-Stainless-Runtime | `Erlang/OTP` |
+| X-Stainless-Runtime-Version | VM OTP release (major release, not a fabricated Python or full patch version) |
+
+Requests additionally generate `User-Agent: OpenAI/Erlang <package-version>` and
+`X-Stainless-Async: false`. The latter describes synchronous-returning functions;
+it does not prohibit concurrent processes. Python sync uses false, while Python
+async uses `async:<library>`: the single Erlang mechanism deliberately does not
+imitate either Python runtime/library identity.
+
+Defaults merge with Client headers using case-sensitive dictionary positions,
+then existing case-insensitive wire merging with request overrides/removals.
+Client configuration ordering/casing and omission markers are preserved until
+that final merge. Ordinary SDK metadata is separate from account/custom headers
+for foreign-origin isolation. Once a redirect strips a custom override, it is
+not regenerated during that chain. Effective read timeout is emitted in seconds
+as `x-stainless-read-timeout` for non-null read settings; null generates no value.
+Like retry-count, this late generated header overwrites Client defaults, but an
+explicit request value/omit takes precedence. Request undefined inherits.
+Remaining backend-default differences, compression and full Python header/type
+parity are not implied by implementing these fields.
+In particular, omitting User-Agent removes it on the Erlang wire; Python's SDK
+omission is followed by HTTPX adding its own backend User-Agent. This observed
+backend difference is not hidden as identical wire behavior.
 
 ### HTTP timeouts
 

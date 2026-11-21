@@ -454,6 +454,7 @@ before_acquire(Config, State) ->
                             maps:get(api_key, Config),
                             client_headers(Config),
                             maps:get(default_query, Config, #{}),
+                            openai_headers:defaults(),
                             maps:get(request, State)
                         )
                     of
@@ -804,27 +805,29 @@ backoff(State) ->
         phase_deadline := infinity
     }.
 
-%% Python adds the count after default-header merging. Only explicit request
-%% headers (including omit) suppress it; Client defaults alone do not.
-retry_header(#{headers := Headers} = Wire, #{
-    request := #{header_layers := Layers}, retries_taken := N
-}) ->
-    Explicit = lists:any(
-        fun({K, V}) ->
-            string:lowercase(K) =:= <<"x-stainless-retry-count">> andalso V =/= undefined
-        end,
-        lists:append(Layers)
-    ),
-    case Explicit of
-        true ->
-            Wire;
-        false ->
-            {ok, Merged} = openai_request:merge_headers([
-                Headers,
-                [{<<"x-stainless-retry-count">>, integer_to_binary(N)}]
-            ]),
-            Wire#{headers := Merged}
-    end.
+%% Python adds attempt/read-timeout headers after default-header merging. Only
+%% explicit request headers (including omit) suppress them; Client defaults do not.
+retry_header(
+    #{headers := Headers} = Wire,
+    #{
+        request := #{header_layers := Layers}, retries_taken := N
+    } = State
+) ->
+    Defaults =
+        [{<<"x-stainless-retry-count">>, integer_to_binary(N)}] ++
+            openai_headers:read_timeout(maps:get(read, maps:get(timeouts, State))),
+    Generated = [
+        {K, V}
+     || {K, V} <- Defaults,
+        not lists:any(
+            fun({Name, Value}) ->
+                string:lowercase(Name) =:= K andalso Value =/= undefined
+            end,
+            lists:append(Layers)
+        )
+    ],
+    {ok, Merged} = openai_request:merge_headers([Headers, Generated]),
+    Wire#{headers := Merged}.
 
 -spec cleanup_failed(state()) -> no_return().
 cleanup_failed(#{next_wire := _} = State) ->
