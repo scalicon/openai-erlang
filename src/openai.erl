@@ -13,7 +13,8 @@ Creates independent client contexts, derives immutable option overrides and
 explicitly closes shared contexts. The openai application must be started first.
 Client creation and application startup do not open network connections.
 Client options include api_key, base_url, data_residency, organization, project,
-default_headers, default_query, follow_redirects, max_redirects, tls, trust_env and proxy;
+default_headers, default_query, follow_redirects, max_redirects, tls, trust_env, proxy,
+timeout and the separate optional total_timeout_ms;
 with_options also accepts set_default_headers and set_default_query. Internal HTTPS
 transport is implemented; public resource methods are not available yet.
 See docs/CONTRACTS.md.
@@ -21,11 +22,13 @@ See docs/CONTRACTS.md.
 
 -export([new/1, with_options/2, close/1]).
 
--export_type([client/0, options/0, error/0]).
+-export_type([client/0, options/0, error/0, timeout/0, duration_ms/0]).
 
 -type client() :: openai_client:client().
 -type options() :: openai_client:options().
 -type error() :: openai_client:error().
+-type timeout() :: openai_timeout:timeout().
+-type duration_ms() :: openai_timeout:duration().
 
 -doc "Creates a local client context without network I/O. Requires a running openai application.".
 -spec new(options()) -> {ok, client()} | {error, error()}.

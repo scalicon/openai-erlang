@@ -604,7 +604,7 @@ validation(_) ->
     ?assertMatch({error, #{kind := invalid_argument}}, boundary_call(openai, new, [[]])),
     ?assertMatch(
         {error, #{kind := unsupported_option}},
-        boundary_call(openai, new, [(options())#{timeout => 1000}])
+        boundary_call(openai, new, [(options())#{unknown_option => 1000}])
     ),
     ?assertMatch(
         {error, #{kind := unsupported_option}},

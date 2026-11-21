@@ -18,7 +18,6 @@ One driver owns one operation while a connection worker remains the Gun owner.
 
 -define(MAX_BODY_BYTES, 1048576).
 -define(CLEANUP_MS, 2000).
--define(DEFAULT_TIMEOUT_MS, 5000).
 
 -type headers() :: [{binary(), binary()}].
 -type request() :: openai_request:request().
@@ -30,7 +29,9 @@ One driver owns one operation while a connection worker remains the Gun owner.
     request_id => binary()
 }.
 -type options() :: #{
-    timeout_ms => pos_integer(),
+    timeout => openai_timeout:timeout() | undefined,
+    total_timeout_ms => openai_timeout:duration() | undefined,
+    timeout_ms => openai_timeout:duration() | undefined,
     cacerts => system | [binary()],
     follow_redirects => boolean()
 }.
@@ -46,12 +47,23 @@ One driver owns one operation while a connection worker remains the Gun owner.
     request := openai_request:prepared(),
     config => openai_client:config(),
     wire => openai_request:wire(),
-    deadline := integer(),
+    started := integer(),
+    deadline := openai_timeout:deadline(),
+    timeouts => openai_timeout:phases(),
+    phase => read | write,
+    phase_deadline := openai_timeout:deadline(),
     attempt := reference(),
     pending => gen_server:request_id(),
     options := options(),
     stage :=
-        waiting | registering | credentials | credential_cleanup | acquiring | reading | finishing,
+        waiting
+        | registering
+        | credentials
+        | credential_cleanup
+        | acquiring
+        | writing
+        | reading
+        | finishing,
     credential_worker => {pid(), reference(), reference()},
     credential_result => binary() | failed,
     lease => openai_client:lease(),
@@ -69,7 +81,9 @@ One driver owns one operation while a connection worker remains the Gun owner.
 }.
 
 -doc """
-Perform one operation under a single deadline, followed by bounded cleanup.
+Perform one operation with phase timeouts and an optional total deadline,
+followed by bounded cleanup. timeout_ms is the legacy internal alias of
+total_timeout_ms; specifying both aliases is invalid, even with undefined.
 Caller supplies a fresh ref before calling; another process may cancel it once
 registered. No unsolicited result messages are sent to the caller.
 """.
@@ -80,9 +94,7 @@ request(Client, Request, Options) ->
         true ->
             case openai_request:prepare(Request) of
                 {ok, Prepared} ->
-                    Deadline = Started + maps:get(timeout_ms, Options, ?DEFAULT_TIMEOUT_MS),
-                    Wait = erlang:max(1, Deadline - now_ms()) + ?CLEANUP_MS,
-                    execute(Client, Prepared, Options, Deadline, Wait);
+                    execute(Client, Prepared, Options, Started);
                 Error ->
                     Error
             end;
@@ -97,28 +109,24 @@ cancel(Client, Ref) when is_reference(Ref) ->
 cancel(_, _) ->
     error_result(invalid_argument).
 
-execute(Client, Request, Options, Deadline, Wait) ->
+execute(Client, Request, Options, Started) ->
     case openai_client:http_target(Client) of
         {ok, Coordinator, Context, Overrides} ->
             case
                 proc_lib:start(
                     ?MODULE,
                     init,
-                    [Coordinator, Context, Overrides, Request, Options, Deadline, self()],
-                    1000
+                    [Coordinator, Context, Overrides, Request, Options, Started, self()],
+                    infinity
                 )
             of
                 {ok, Pid} ->
-                    case Deadline - now_ms() of
-                        Remaining when Remaining > 0 ->
-                            Budget = erlang:min(Wait, Remaining + ?CLEANUP_MS),
-                            try
-                                gen_server:call(Pid, execute, Budget)
-                            catch
-                                exit:Reason -> execute_error(Reason, Deadline)
-                            end;
-                        _ ->
-                            error_result(timeout)
+                    %% The driver enforces operation and cleanup timers. A caller
+                    %% timeout would otherwise race cleanup or reintroduce a cap.
+                    try
+                        gen_server:call(Pid, execute, infinity)
+                    catch
+                        exit:Reason -> execute_error(Reason)
                     end;
                 {error, _} ->
                     error_result(internal_error)
@@ -127,26 +135,18 @@ execute(Client, Request, Options, Deadline, Wait) ->
             Error
     end.
 
-execute_error({timeout, {gen_server, call, _}}, _) ->
-    error_result(timeout);
-execute_error({noproc, {gen_server, call, _}}, Deadline) ->
-    closed_or_timeout(Deadline);
-execute_error({normal, {gen_server, call, _}}, Deadline) ->
-    closed_or_timeout(Deadline);
-execute_error({{shutdown, http_driver_failed}, {gen_server, call, _}}, _) ->
+execute_error({noproc, {gen_server, call, _}}) ->
+    error_result(closed);
+execute_error({normal, {gen_server, call, _}}) ->
+    error_result(closed);
+execute_error({{shutdown, http_driver_failed}, {gen_server, call, _}}) ->
     error_result(internal_error);
-execute_error({shutdown, {gen_server, call, _}}, _) ->
+execute_error({shutdown, {gen_server, call, _}}) ->
     error_result(closed);
-execute_error({{shutdown, _}, {gen_server, call, _}}, _) ->
+execute_error({{shutdown, _}, {gen_server, call, _}}) ->
     error_result(closed);
-execute_error(_, _) ->
+execute_error(_) ->
     error_result(connection_error).
-
-closed_or_timeout(Deadline) ->
-    case Deadline > now_ms() of
-        true -> error_result(closed);
-        false -> error_result(timeout)
-    end.
 
 -doc false.
 -spec init(
@@ -158,7 +158,7 @@ closed_or_timeout(Deadline) ->
     integer(),
     pid()
 ) -> no_return().
-init(Coordinator, Context, Overrides, Request, Options, Deadline, Owner) ->
+init(Coordinator, Context, Overrides, Request, Options, Started, Owner) ->
     process_flag(trap_exit, true),
     OwnerM = monitor(process, Owner),
     CoordinatorM = monitor(process, Coordinator),
@@ -174,7 +174,9 @@ init(Coordinator, Context, Overrides, Request, Options, Deadline, Owner) ->
         owner_monitor => OwnerM,
         coordinator_monitor => CoordinatorM,
         request => Request,
-        deadline => Deadline,
+        started => Started,
+        deadline => openai_timeout:deadline(Started, total_option(Options, Overrides)),
+        phase_deadline => infinity,
         attempt => Attempt,
         stage => waiting,
         chunks => [],
@@ -194,25 +196,74 @@ init(Coordinator, Context, Overrides, Request, Options, Deadline, Owner) ->
 now_ms() ->
     erlang:monotonic_time(millisecond).
 
+option(Key, Options, Config, Default) ->
+    case maps:get(Key, Options, undefined) of
+        undefined -> maps:get(Key, Config, Default);
+        Value -> Value
+    end.
+
+total_option(Options, Config) ->
+    Key =
+        case maps:is_key(timeout_ms, Options) of
+            true -> timeout_ms;
+            false -> total_timeout_ms
+        end,
+    case maps:get(Key, Options, undefined) of
+        undefined -> maps:get(total_timeout_ms, Config, null);
+        Value -> Value
+    end.
+
+configure(Config, State) ->
+    Options = maps:get(options, State),
+    Timeouts = openai_timeout:phases(option(timeout, Options, Config, openai_timeout:default())),
+    Deadline = openai_timeout:deadline(maps:get(started, State), total_option(Options, Config)),
+    New = State#{deadline := Deadline, timeouts => Timeouts},
+    case openai_timeout:remaining(Deadline) of
+        0 -> interrupt_result(timeout_result(total), New);
+        _ -> credentials(Config, New)
+    end.
+
+expired(#{deadline := Deadline} = State) ->
+    Phase =
+        case openai_timeout:remaining(Deadline) of
+            0 -> total;
+            _ -> maps:get(phase, State)
+        end,
+    interrupt_result(timeout_result(Phase), maps:remove(next_wire, State)).
+
+phase(Phase, At, #{timeouts := Timeouts} = State) ->
+    State#{
+        phase => Phase, phase_deadline := openai_timeout:deadline(At, maps:get(Phase, Timeouts))
+    }.
+
 -spec loop(state()) -> no_return().
 loop(#{stage := Stage, deadline := Deadline} = State) ->
     Limit =
         case Stage of
             finishing -> maps:get(cleanup_deadline, State);
             credential_cleanup -> maps:get(cleanup_deadline, State);
-            _ -> Deadline
+            _ -> openai_timeout:minimum(Deadline, maps:get(phase_deadline, State))
         end,
-    Remaining = Limit - now_ms(),
-    case Remaining =< 0 of
+    case openai_timeout:remaining(Limit) =:= 0 of
         true when Stage =:= finishing -> report(State, error_result(cleanup_timeout));
         true when Stage =:= credential_cleanup -> report(State, error_result(cleanup_timeout));
-        true when Stage =:= waiting -> exit(normal);
+        true when Stage =:= waiting ->
+            receive
+                {'$gen_call', {Owner, _} = From, execute} when Owner =:= map_get(owner, State) ->
+                    report(State#{from := From}, timeout_result(total));
+                {'DOWN', M, process, _, _} when
+                    M =:= map_get(owner_monitor, State); M =:= map_get(coordinator_monitor, State)
+                ->
+                    exit(normal);
+                {'EXIT', C, _} when C =:= map_get(coordinator, State) ->
+                    exit(normal)
+            end;
         true ->
-            loop(interrupt(timeout, State));
+            loop(expired(State));
         false ->
             receive
                 Message -> loop(consume(Message, State))
-            after Remaining -> loop(State)
+            after openai_timeout:wait(Limit) -> loop(State)
             end
     end.
 
@@ -225,7 +276,7 @@ consume({'DOWN', M, process, Pid, _} = Message, #{credential_worker := {Pid, M, 
 consume(Message, #{deadline := Deadline} = State) ->
     case Deadline > now_ms() of
         true -> dispatch(Message, State);
-        false -> interrupt(timeout, State)
+        false -> interrupt_result(timeout_result(total), maps:remove(next_wire, State))
     end.
 
 dispatch(
@@ -253,8 +304,23 @@ dispatch({'DOWN', M, process, _, _}, #{coordinator_monitor := M} = State) ->
     interrupt(closed, State);
 dispatch({'EXIT', Pid, _}, #{coordinator := Pid} = State) ->
     interrupt(closed, State);
-dispatch({'DOWN', M, process, _, Reason}, #{gun_monitor := M, stage := reading} = State) ->
+dispatch({'DOWN', M, process, _, Reason}, #{gun_monitor := M, stage := Stage} = State) when
+    Stage =:= reading; Stage =:= writing
+->
     interrupt_result(connection_error(Reason), State);
+dispatch(
+    {http_phase, Gun, Ref, write, Action, At},
+    #{stage := writing, stream := Ref, lease := #{connection := Gun}} = State
+) ->
+    case Action of
+        start -> phase(write, At, State);
+        stop -> phase(read, At, State#{stage := reading})
+    end;
+dispatch(
+    {http_phase, Gun, Ref, read, progress, At},
+    #{stage := reading, stream := Ref, lease := #{connection := Gun}} = State
+) ->
+    phase(read, At, State);
 dispatch(
     {credential_result, Pid, Ref, Result},
     #{stage := credentials, credential_worker := {Pid, _, Ref}} = State
@@ -273,7 +339,7 @@ dispatch(
                 {maps:get(deadline, State) > now_ms(), maps:get(credential_result, State, failed)}
             of
                 {false, _} ->
-                    interrupt(timeout, New);
+                    interrupt_result(timeout_result(total), New);
                 {true, Key} when is_binary(Key) ->
                     Config = maps:get(config, State),
                     before_acquire(Config#{api_key := Key}, New);
@@ -287,7 +353,7 @@ dispatch(Message, #{stage := registering, pending := Pending} = State) ->
             case
                 openai_request:validate_origin(maps:get(base_url, Config), maps:get(request, State))
             of
-                ok -> credentials(Config, State);
+                ok -> configure(Config, State);
                 {error, _} = Error -> finish(Error, false, State)
             end;
         {reply, {error, _} = Error} ->
@@ -304,7 +370,7 @@ dispatch(Message, #{stage := acquiring, pending := Pending} = State) ->
         {error, _} -> finish(error_result(closed), false, State);
         no_reply -> State
     end;
-dispatch(Message, #{stage := reading} = State) ->
+dispatch(Message, #{stage := Stage} = State) when Stage =:= reading; Stage =:= writing ->
     response_message(Message, State);
 dispatch(Message, #{stage := finishing, pending := Pending, mode := Mode} = State) ->
     case gen_server:check_response(Message, Pending) of
@@ -367,13 +433,13 @@ before_acquire(Config, State) ->
                             finish(Error, false, State);
                         Wire ->
                             case {maps:get(deadline, State) > now_ms(), lifecycle_message(State)} of
-                                {false, _} -> interrupt(timeout, State);
+                                {false, _} -> interrupt_result(timeout_result(total), State);
                                 {_, {stop, Kind}} -> interrupt(Kind, State);
                                 {true, continue} -> acquire(Config, State#{wire => Wire})
                             end
                     end;
                 false ->
-                    interrupt(timeout, State)
+                    interrupt_result(timeout_result(total), State)
             end;
         {stop, Kind} ->
             interrupt(Kind, State)
@@ -395,7 +461,6 @@ acquire(
         coordinator := Coordinator,
         context := Context,
         attempt := Attempt,
-        deadline := Deadline,
         options := Options
     } = State
 ) ->
@@ -416,8 +481,7 @@ acquire(
         end,
     Pending = gen_server:send_request(
         Coordinator,
-        {checkout, Context, URL, Attempt, erlang:max(1, erlang:min(30000, Deadline - now_ms())),
-            Transport0#{tls := TLS}}
+        {checkout, Context, URL, Attempt, maps:get(timeouts, State), Transport0#{tls := TLS}}
     ),
     State#{config => Config, pending => Pending, stage := acquiring}.
 
@@ -453,28 +517,39 @@ send_request(
     New = State#{lease => Lease, gun_monitor => monitor(process, Gun)},
     case {Deadline > now_ms(), lifecycle_message(New)} of
         {false, _} ->
-            interrupt(timeout, New);
+            interrupt_result(timeout_result(total), New);
         {_, {stop, Kind}} ->
             interrupt(Kind, New);
         {true, continue} ->
-            Stream = gun:request(
-                Gun,
-                Method,
-                Target,
-                Headers,
-                Body,
-                maps:merge(#{reply_to => self(), flow => 1}, maps:get(route, Lease, #{}))
-            ),
-            New#{stage := reading, stream => Stream}
+            case maps:get(write, maps:get(timeouts, State)) of
+                0 -> interrupt_result(timeout_result(write), New);
+                _ -> start_send(Gun, Method, Target, Headers, Body, Lease, New)
+            end
     end.
 
+start_send(Gun, Method, Target, Headers, Body, Lease, State) ->
+    Stream = gun:request(
+        Gun,
+        Method,
+        Target,
+        Headers,
+        Body,
+        maps:merge(#{reply_to => self(), flow => 1}, maps:get(route, Lease, #{}))
+    ),
+    State#{stage := writing, stream => Stream, phase_deadline := infinity}.
+
+response_message(
+    {gun_inform, Gun, Stream, _, _},
+    #{lease := #{connection := Gun}, stream := Stream} = State
+) ->
+    phase(read, now_ms(), State);
 response_message(
     {gun_response, Gun, Stream, Fin, Status, Headers},
     #{lease := #{connection := Gun}, stream := Stream} = State
 ) when
     Status >= 200, Status =< 599
 ->
-    New = State#{status => Status, headers => Headers},
+    New = phase(read, now_ms(), State#{status => Status, headers => Headers}),
     case Fin of
         fin -> response_complete([], New);
         nofin -> New
@@ -494,7 +569,12 @@ response_message(
         true ->
             interrupt(body_too_large, State);
         false ->
-            New = State#{bytes := Size, chunks := [Data | Chunks]},
+            Updated = State#{bytes := Size, chunks := [Data | Chunks]},
+            New =
+                case byte_size(Data) > 0 of
+                    true -> phase(read, now_ms(), Updated);
+                    false -> Updated
+                end,
             case Fin of
                 fin ->
                     response_complete([], New);
@@ -619,9 +699,15 @@ finished(#{next_wire := Wire, config := Config} = State) ->
         ],
         State
     ),
-    Ready = New#{wire := Wire, attempt := make_ref(), chunks := [], bytes := 0},
+    Ready = New#{
+        wire := Wire,
+        attempt := make_ref(),
+        chunks := [],
+        bytes := 0,
+        phase_deadline := infinity
+    },
     case {maps:get(deadline, Ready) > now_ms(), lifecycle_message(Ready)} of
-        {false, _} -> interrupt(timeout, Ready);
+        {false, _} -> interrupt_result(timeout_result(total), Ready);
         {_, {stop, Kind}} -> interrupt(Kind, Ready);
         {true, continue} -> acquire(Config, Ready)
     end;
@@ -694,7 +780,8 @@ header(Name, Headers) ->
     end.
 
 valid_options(Options) when is_map(Options) ->
-    keys(Options, [timeout_ms, cacerts, follow_redirects]) andalso valid_timeout(Options) andalso
+    keys(Options, [timeout, total_timeout_ms, timeout_ms, cacerts, follow_redirects]) andalso
+        valid_timeout(Options) andalso
         is_boolean(maps:get(follow_redirects, Options, true)) andalso
         valid_trust(maps:get(cacerts, Options, system));
 valid_options(_) ->
@@ -709,8 +796,21 @@ keys(Map, Allowed) ->
     ).
 
 valid_timeout(Options) ->
-    Timeout = maps:get(timeout_ms, Options, ?DEFAULT_TIMEOUT_MS),
-    is_integer(Timeout) andalso Timeout > 0 andalso Timeout =< 16#ffffffff - ?CLEANUP_MS.
+    not (maps:is_key(timeout_ms, Options) andalso maps:is_key(total_timeout_ms, Options)) andalso
+        lists:all(
+            fun({Key, Value}) ->
+                Value =:= undefined orelse
+                    case Key of
+                        timeout -> openai_timeout:valid(Value);
+                        _ -> openai_timeout:valid_duration(Value)
+                    end
+            end,
+            maps:to_list(maps:with([timeout, total_timeout_ms, timeout_ms], Options))
+        ).
+
+timeout_result(Phase) ->
+    {error, Error} = error_result(timeout),
+    {error, Error#{phase => Phase}}.
 
 valid_trust(system) ->
     true;
@@ -724,7 +824,7 @@ error_result(Kind) ->
         case Kind of
             invalid_argument -> <<"Invalid buffered HTTP request or options">>;
             credential_provider_failed -> <<"Credential provider failed">>;
-            timeout -> <<"HTTP operation deadline expired">>;
+            timeout -> <<"HTTP timeout expired">>;
             cancelled -> <<"HTTP request cancelled">>;
             closed -> <<"Client context closed">>;
             body_too_large -> <<"HTTP response exceeds the internal body limit">>;

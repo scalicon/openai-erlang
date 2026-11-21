@@ -29,6 +29,9 @@ existing rebar3 build.
   fake HTTPS proxy using public options. No proxy listener is needed to run it:
   creation/derivation do not connect. See [TLS settings](../docs/API.md#tls-proxy-and-redirects)
   for local CA and client-certificate PEM configuration.
+  It also sets a complete phase `timeout` map, then disables phases in a derived
+  handle with an explicit `total_timeout_ms`. These are independent settings;
+  the example makes no request and does not demonstrate expiry.
 - [api_key_provider.erl](api_key_provider.erl): supply a user callback. Creating
   the Client does not evaluate it. Actual key retrieval during a request will
   be demonstrated when a public resource API is available.

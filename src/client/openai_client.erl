@@ -53,6 +53,8 @@
         }
 }.
 -type options() :: #{
+    timeout => openai_timeout:timeout() | undefined,
+    total_timeout_ms => openai_timeout:duration() | undefined,
     follow_redirects => boolean() | undefined,
     max_redirects => non_neg_integer() | undefined,
     tls => openai_tls:settings() | undefined,
@@ -69,6 +71,8 @@
     set_default_query => openai_request:query_defaults() | undefined
 }.
 -type normalized_options() :: #{
+    timeout => openai_timeout:timeout(),
+    total_timeout_ms => openai_timeout:duration(),
     follow_redirects => boolean(),
     max_redirects => non_neg_integer(),
     tls => openai_tls:settings(),
@@ -86,6 +90,8 @@
     set_default_query => openai_request:query_defaults()
 }.
 -type config() :: #{
+    timeout => openai_timeout:timeout(),
+    total_timeout_ms => openai_timeout:duration(),
     follow_redirects => boolean(),
     max_redirects => non_neg_integer(),
     tls => openai_tls:settings(),
@@ -100,6 +106,8 @@
     default_query => openai_request:query_defaults()
 }.
 -type overrides() :: #{
+    timeout => openai_timeout:timeout(),
+    total_timeout_ms => openai_timeout:duration(),
     follow_redirects => boolean(),
     max_redirects => non_neg_integer(),
     tls => openai_tls:settings(),
@@ -134,7 +142,7 @@
     holder_monitor := reference() | undefined,
     lease := reference(),
     phase := connecting | ready | idle | stopping,
-    timer := reference(),
+    timer := reference() | undefined,
     key := reuse_key(),
     route => #{tunnel => gun:stream_ref()},
     from := gen_server:from() | undefined,
@@ -195,7 +203,7 @@
     kind := error_kind(),
     message := binary(),
     operation => operation(),
-    phase => startup | acceptance | termination,
+    phase => startup | acceptance | termination | connect | read | write | total,
     close_state => unconfirmed | closing,
     cause => diagnostic()
 }.
@@ -208,9 +216,9 @@
     | {release, reference(), reference(), reference()}
     | {cancel, reference(), reference()}
     | {connection_started, reference(), reference(), pid(), pid()}
-    | {http_register, reference(), overrides(), reference(), integer()}
+    | {http_register, reference(), overrides(), reference(), openai_timeout:deadline()}
     | {http_cancel, reference(), reference()}
-    | {checkout, reference(), binary(), reference(), pos_integer(), trust()}
+    | {checkout, reference(), binary(), reference(), openai_timeout:phases(), trust()}
     | {checkin, reference(), reference(), reference()}.
 -type reply() :: ok | closing | config() | {ok, lease()} | {ok, config()} | failure().
 -type closed_reason() :: {shutdown, {client_closed, reference()}}.
@@ -250,7 +258,7 @@ config(_) ->
 -doc "Internal exclusive connection acquisition; Attempt is a fresh caller-created reference.".
 -spec acquire(client(), reference(), pos_integer(), trust()) -> {ok, lease()} | failure().
 acquire(#{context := Context, overrides := Overrides} = Client, Attempt, Timeout, Trust) when
-    is_reference(Attempt), is_integer(Timeout), Timeout > 0, Timeout =< 30000
+    is_reference(Attempt), is_integer(Timeout), Timeout > 0, Timeout =< 16#ffffffff
 ->
     transport_call(Client, {acquire, Context, Overrides, Attempt, Timeout, Trust}, acquire);
 acquire(_, _, _, _) ->
@@ -408,6 +416,14 @@ handle_info({connection_ready, Attempt, Lease, Worker, Gun, Route}, State) ->
     connection_ready(Attempt, Lease, Worker, Gun, Route, State);
 handle_info({connection_failed, Attempt, Lease, Worker}, State) ->
     connection_failed(Attempt, Lease, Worker, State);
+handle_info({connection_timeout, Attempt, Lease, Worker, Phase}, #{connections := Entries} = State) ->
+    case maps:find(Attempt, Entries) of
+        {ok, #{lease := Lease, worker := Worker} = Entry} ->
+            {error, Error} = failure(timeout, <<"HTTP transport phase expired">>),
+            {noreply, put_stopping(Attempt, Entry, {error, Error#{phase => Phase}}, State)};
+        _ ->
+            {noreply, State}
+    end;
 handle_info({connect_timeout, Attempt, Lease}, State) ->
     timeout_attempt(Attempt, Lease, State);
 handle_info({'DOWN', Monitor, process, _, _}, State) ->
@@ -468,7 +484,7 @@ call_timeout() ->
 -spec acquire_connection(
     reference(),
     config(),
-    pos_integer(),
+    pos_integer() | openai_timeout:phases(),
     trust(),
     gen_server:from(),
     state()
@@ -504,7 +520,7 @@ start_connection(
                 holder_monitor => monitor(process, Holder),
                 lease => Lease,
                 phase => connecting,
-                timer => erlang:send_after(Timeout, self(), {connect_timeout, Attempt, Lease}),
+                timer => connection_timer(Timeout, Attempt, Lease),
                 from => From,
                 waiters => [],
                 key => reuse_key(URL, Trust)
@@ -540,7 +556,7 @@ connection_ready(
 ) ->
     case maps:find(Attempt, Entries) of
         {ok, #{lease := Lease, worker := Worker, gun := Gun, phase := connecting} = Entry} ->
-            _ = erlang:cancel_timer(maps:get(timer, Entry)),
+            cancel_timer(maps:get(timer, Entry)),
             Handle = #{
                 coordinator => self(),
                 context => Context,
@@ -599,7 +615,7 @@ put_stopping(Attempt, Entry, Error, #{connections := Entries} = State) ->
 -spec stop_entry(entry(), failure()) -> entry().
 stop_entry(Entry, Error) ->
     reply_pending(Entry, Error),
-    _ = erlang:cancel_timer(maps:get(timer, Entry)),
+    cancel_timer(maps:get(timer, Entry)),
     stop_worker(Entry),
     Entry#{phase := stopping, from := undefined}.
 
@@ -669,6 +685,12 @@ entry_down(Monitor, #{holder_monitor := Monitor} = Entry) ->
     stop_entry(Entry, failure(cancelled, <<"Connection holder terminated">>));
 entry_down(Monitor, #{worker_monitor := Monitor} = Entry) ->
     stop_entry(Entry#{worker := undefined}, connection_error());
+entry_down(Monitor, #{gun_monitor := Monitor, phase := connecting, worker := Worker} = Entry) when
+    is_pid(Worker)
+->
+    %% The worker observes native phase errors before its Gun DOWN. Let its
+    %% correlated result win over this independently delivered monitor signal.
+    Entry#{gun := undefined};
 entry_down(Monitor, #{gun_monitor := Monitor} = Entry) ->
     stop_entry(Entry#{gun := undefined}, connection_error());
 entry_down(_, Entry) ->
@@ -682,7 +704,7 @@ completed(_) ->
 
 -spec finalize(entry()) -> ok.
 finalize(Entry) ->
-    _ = erlang:cancel_timer(maps:get(timer, Entry)),
+    cancel_timer(maps:get(timer, Entry)),
     clear_holder(Entry),
     lists:foreach(
         fun(From) ->
@@ -707,6 +729,18 @@ transition(State) ->
 
 connection_error() ->
     failure(connection_error, <<"Connection failed">>).
+
+%% HTTP phases are timed by the worker. Legacy acquire keeps its explicit budget.
+connection_timer(Timeout, Attempt, Lease) when is_integer(Timeout) ->
+    erlang:send_after(Timeout, self(), {connect_timeout, Attempt, Lease});
+connection_timer(#{connect := _}, _, _) ->
+    undefined.
+
+cancel_timer(undefined) ->
+    ok;
+cancel_timer(Ref) ->
+    _ = erlang:cancel_timer(Ref),
+    ok.
 
 %% Reuse is confined to this context and these actual transport settings.
 %% Bearer credentials are per-request headers, never connection identity.
@@ -840,7 +874,12 @@ finish_requests(#{requests := Requests, connections := Entries} = State) ->
 new_config({ok, Config}) ->
     case {whereis(openai_sup), lists:keymember(openai, 1, application:which_applications())} of
         {Supervisor, true} when is_pid(Supervisor) ->
-            start_context(Supervisor, Config);
+            start_context(
+                Supervisor,
+                maps:merge(
+                    #{timeout => openai_timeout:default(), total_timeout_ms => null}, Config
+                )
+            );
         _ ->
             unavailable(new)
     end;
@@ -854,7 +893,13 @@ start_context(Supervisor, Config) ->
     %% stuck supervisor can delay new; there is no hard overall startup deadline.
     try openai_sup:start_client(Supervisor, Context, Config) of
         {ok, Pid} when is_pid(Pid) ->
-            {ok, #{coordinator => Pid, context => Context, overrides => #{}}};
+            %% Immutable timing snapshots let a driver enforce inherited total
+            %% deadlines while waiting for coordinator admission/configuration.
+            {ok, #{
+                coordinator => Pid,
+                context => Context,
+                overrides => maps:with([timeout, total_timeout_ms], Config)
+            }};
         {error, Reason} ->
             call_error(new, Reason);
         _ ->
@@ -1065,6 +1110,8 @@ options(_) ->
 option(_, _, {error, _} = Error) ->
     Error;
 option(Key, Value, {ok, Acc}) when
+    Key =:= timeout;
+    Key =:= total_timeout_ms;
     Key =:= api_key;
     Key =:= base_url;
     Key =:= data_residency;
@@ -1089,6 +1136,10 @@ option(_, _, _) ->
 
 valid_option(_, undefined) ->
     true;
+valid_option(timeout, Value) ->
+    openai_timeout:valid(Value);
+valid_option(total_timeout_ms, Value) ->
+    openai_timeout:valid_duration(Value);
 valid_option(Key, Value) when Key =:= follow_redirects; Key =:= trust_env ->
     is_boolean(Value);
 valid_option(max_redirects, Value) ->

@@ -31,7 +31,7 @@ are supported; binary keys and all unknown keys are rejected:
 | `default_query` | Binary-key map, shallow constructor/copy defaults. Logical request values override whole same-named defaults before HTTP encoding. |
 | `set_default_query` | Whole-map replacement, only in `with_options`; mutually exclusive with `default_query`. No new environment source. |
 
-The URL restrictions, particularly rejecting query strings, are limitations of
+These base_url restrictions, including rejecting its query string, are limitations of
 this implementation, **not Python SDK behavior**. Values are configuration only;
 connection leases and buffered HTTP requests are internal transport facilities.
 Other options and undocumented `null`/`omit` positions are rejected explicitly.
@@ -44,8 +44,9 @@ header catalog is outside the implemented subset.
 
 A credential callback is evaluated only for a Bearer-authenticated request,
 before opening a connection, never during `new` or `with_options`. It runs in
-a temporary linked, monitored worker so the driver can enforce the operation
-deadline and handle cancellation. Cleanup waits for worker `DOWN`; callback
+a temporary linked, monitored worker so the driver can enforce an enabled total
+deadline and handle cancellation. Phase timeouts do not bound user code.
+Cleanup waits for worker `DOWN`; callback
 failure returns `credential_provider_failed` without sending the request or
 falling back to environment. Errors expose no callback reason, stack or value.
 Binary keys do not create a credential worker. User-created processes inside
@@ -93,9 +94,10 @@ that part of the Python contract; they are not an equivalent of HTTP-client
 injection or full HTTPX configuration. Explicit close/application shutdown follow
 the lifecycle guarantees above, without Python object-finalization semantics.
 Typed TLS, HTTPS proxy and redirect options cover the implemented transport
-subset described [below](#https-transport-settings). Configurable timeout/limits,
-HTTP/SOCKS proxy and environment routing, cookies and custom hooks/transports
-remain separate gaps. Internal deadlines/capacity do not establish parity for them.
+subset described [below](#https-transport-settings); [timeout settings](#http-timeouts)
+cover the documented phase/total subset. Configurable capacity limits, HTTP/SOCKS
+proxy and environment routing, cookies and custom hooks/transports remain gaps.
+Fixed internal capacity does not establish parity for them.
 
 ### Organization
 
@@ -207,7 +209,8 @@ no residency live smoke has run.
 ### Transport status
 
 Buffered HTTPS and sequential HTTP/1.1 reuse are implemented internally, with
-cancellation, operation deadlines and bounded cleanup. HTTP statuses, including
+cancellation, phase timeouts, optional operation deadlines and bounded cleanup.
+HTTP statuses, including
 401, remain raw transport results; future public resource APIs must perform SDK
 error classification, including the equivalent of Python AuthenticationError.
 
@@ -221,7 +224,7 @@ These fixed internal limits are not Python SDK limits or public options.
 Gun flow credits count messages, not bytes: a received chunk and in-flight data
 may exceed the remaining body budget. This does not bound total VM memory,
 pre-admission callers/drivers or SDK streaming buffers.
-Resource methods, streaming, HTTP/2, retries, redirect following and
+Resource methods, streaming, HTTP/2, retries and
 Content-Encoding decoding are not implemented. Public request examples will
 accompany resource APIs.
 
@@ -336,7 +339,7 @@ is removed and is not restored on a later return to the original origin.
 Foreign hops also remove account headers and inherited Client custom header names.
 This is stricter than Python's retention of custom/account headers. HTTPS downgrade
 or an unsupported Location returns `invalid_redirect`; exceeding the hop budget
-returns `too_many_redirects`. Redirects share the original overall deadline and
+returns `too_many_redirects`. Redirects share the optional original overall deadline and
 cancellation/cleanup. They are not transport-failure retries or hidden replay.
 Cross-origin hops release the previous connection after confirmed cleanup before
 acquiring the next one, so a redirect chain does not fill the context's idle slots.
@@ -344,6 +347,66 @@ Cookie storage/Set-Cookie/redirect cookies are not implemented; no cookie parity
 is claimed. HTTP/SOCKS proxy and provider/WSS integration remain future
 capabilities. Non-GET JSON bodies generate Content-Type; the SDK/platform header
 catalog is incomplete. Query merge/encoding rules follow below.
+
+### HTTP timeouts
+
+Client and request phase timeout values use integer milliseconds, adapting Python
+seconds/Timeout objects. Defaults are connect 5000 and read/write/pool 600000.
+A scalar sets every phase; a map requires exactly all four fields and replaces
+the entire timeout value. `null` disables phases; absent/`undefined` inherits.
+Request overrides win over immutable derived Client settings, then original
+Client settings. Invalid values return safe `invalid_argument` errors; no timeout
+environment variable is read. There is no injected HTTP-client configuration.
+
+`total_timeout_ms` is an independent Erlang extension, disabled (`null`) by default.
+When enabled, its monotonic deadline starts on entry to the operation, including
+preparation, admission, credentials, all redirect hops and response reading.
+Chunks and redirects never reset it. `timeout => null` leaves an explicitly
+inherited total cap intact; set `total_timeout_ms => null` to disable that too.
+The internal `timeout_ms` spelling remains an explicit alias of total timeout for
+existing tooling/tests. Both total spellings together are rejected, even with
+`undefined`; absent legacy options no longer impose the former 5000ms total cap.
+
+DNS resolution, TCP connect and each TLS handshake receive their own connect
+budget starting at that operation. Proxy TLS and target TLS are separate operations.
+CONNECT request sending uses write and its response waiting uses read; target
+readiness still requires `gun_tunnel_up`. Reuse skips completed connection phases.
+The former overall 30000ms checkout cap is not applied to HTTP phase settings.
+
+Read waiting begins after transport send, then resets on actual observable response
+progress (response start, headers and nonempty body data), not service messages.
+It does not cap the sum of body transfer time. Gun does not expose every partial
+header/chunk-framing socket read: this is a progress timer at the Gun event/data
+boundary, not a claim of identical raw-socket read timing to HTTPX. Total, when
+enabled, still limits the whole transfer.
+
+Direct write timing spans Gun's real transport send start/return, not the
+return of asynchronous `gun:request`. A completion event alone does not certify
+send success: subsequent Gun errors still fail the operation. It never proves
+remote application receipt or draining an inet driver buffer. The controlled
+regression suspends the TLS sender and observes Gun blocked inside transport send.
+It confirms the write timeout result and worker/Gun termination without resuming
+that sender. Full TLS-child/socket cleanup with the sender still suspended is
+not established: the no-resume experiment left resources alive, and test teardown
+resumes the sender before confirming their termination. This is a timer/worker
+termination check, not proof of autonomous cleanup of a blocked send or
+peer-induced TCP backpressure. That cleanup coverage remains unverified and is
+tracked as separate direct-TLS cleanup research, not part of the HTTPS CONNECT
+write-timeout investigation. An artificially suspended OTP process does not
+establish how cleanup behaves under real transport backpressure.
+Timeout cancels the operation and excludes the
+connection from reuse. HTTPS CONNECT write limitations are documented below.
+Pool has no waiting queue in this implementation: its configured field is
+inapplicable, and `capacity_exceeded` is not `PoolTimeout` or a phase timeout.
+
+Zero expires on entering its phase; a ready reused connection skips connect.
+Credential callbacks precede transport phases, so only an enabled total deadline
+limits a hung callback. With all timers disabled a request may wait indefinitely,
+but cancel, owner death, Client close and application shutdown still trigger
+monitor-confirmed cleanup. Cleanup has its own finite 2000ms budget; expiry yields
+`cleanup_timeout` and does not prove that resources terminated. Timeout errors have
+`kind => timeout` and `phase => connect | read | write | total`; credentials and
+arbitrary callback/peer state are not included. Retry policy is not implemented.
 
 ### HTTPS transport settings
 
@@ -383,6 +446,15 @@ not implemented by this HTTPS proxy subset. Cookie handling will need its own
 request/redirect lifecycle tests; dropping explicit Cookie on a redirect does not
 constitute a cookie jar.
 
+Write-timeout parity through HTTPS CONNECT is not established. Gun 2.8.0's
+TLS-proxy send path contains implicit five-second `gen_statem` calls; their
+effect on blocked writes has not been reproduced. This is a source-level
+observation, not a confirmed bug or an independently enforced write timeout.
+Reproduction, upstream discussion and validation are tracked against
+[Gun issue 413](https://github.com/ninenines/gun/issues/413). No dependency patch
+or workaround is applied. Successful CONNECT requests do not establish this
+timeout behavior; it remains outside the verified guarantees.
+
 ### HTTP query defaults and encoding
 
 Query values are UTF-8 binaries, integers, finite floats, booleans, `null`, lists
@@ -410,8 +482,8 @@ Python Mapping represents repeated values with arrays, not duplicate logical
 keys. Consequently, duplicate request keys containing any `omit` or `undefined`
 are rejected with `invalid_argument`, rather than guessing a merge rule.
 Maps use deterministic binary-key order, not Python insertion order.
-WebSocket query rules are separate and unchanged. Embedded query in URLs
-remains unsupported; use the structured query fields.
+WebSocket query rules are separate and unchanged. Embedded HTTP request query
+follows the raw-preservation and structured-merge rules described above.
 
 ## Public handles and operations
 

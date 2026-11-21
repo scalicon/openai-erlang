@@ -19,11 +19,16 @@ run() ->
         base_url => <<"https://example.com/v1">>,
         organization => <<"org-example">>,
         project => <<"proj-example">>,
+        timeout => #{connect => 5000, read => 30000, write => 30000, pool => 600000},
+        total_timeout_ms => null,
         default_headers => [{<<"X-Example">>, <<"base">>}],
         default_query => #{<<"example">> => [<<"base">>, <<"second">>]}
     }),
     try
         {ok, Derived} = openai:with_options(Client, #{
+            %% Disable phases independently from the optional total budget.
+            timeout => null,
+            total_timeout_ms => 30000,
             base_url => <<"https://example.com/custom///">>,
             organization => <<"org-derived">>,
             project => <<"proj-derived">>,

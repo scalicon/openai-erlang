@@ -15,7 +15,11 @@
 -type settings() :: #{
     observer := pid() | undefined,
     proxy := #{
-        target := binary(), authorization => binary(), status => 200..599, hold => boolean()
+        target := binary(),
+        authorization => binary(),
+        status => 200..599,
+        hold => boolean(),
+        hold_handshake => boolean()
     }
 }.
 
@@ -25,6 +29,16 @@ start_link(Ref, Transport, Settings) ->
 
 -spec init(ranch:ref(), module(), settings()) -> ok.
 init(Ref, Transport, #{proxy := Proxy} = Settings) ->
+    case maps:get(hold_handshake, Proxy, false) of
+        true ->
+            notify(Settings, {fixture_tls_waiting, self()}),
+            receive
+                proceed_tls -> ok
+            after 40000 -> exit(tls_fixture_deadline)
+            end;
+        false ->
+            ok
+    end,
     {ok, Socket} = ranch:handshake(Ref),
     try
         {Method, Authority, Headers} = request(Transport, Socket, <<>>),

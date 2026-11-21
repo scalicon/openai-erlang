@@ -19,7 +19,10 @@
     gun_monitor := reference(),
     transport := openai_client:transport(),
     url := binary(),
-    timeout := pos_integer(),
+    timeout := openai_timeout:phases(),
+    phase := connect | read | write,
+    phase_deadline := openai_timeout:deadline(),
+    ready := boolean(),
     tunnel := undefined | gun:stream_ref(),
     stopping := boolean()
 }.
@@ -30,11 +33,13 @@
     reference(),
     reference(),
     binary(),
-    pos_integer(),
+    pos_integer() | openai_timeout:phases(),
     openai_client:trust()
 ) -> {ok, pid()} | {error, term()}.
 start_link(Coordinator, Attempt, Lease, URL, Timeout, Trust) ->
-    proc_lib:start_link(?MODULE, init, [Coordinator, Attempt, Lease, URL, Timeout, Trust], 1000).
+    proc_lib:start_link(
+        ?MODULE, init, [Coordinator, Attempt, Lease, URL, Timeout, Trust], infinity
+    ).
 
 -doc false.
 -spec init(
@@ -42,7 +47,7 @@ start_link(Coordinator, Attempt, Lease, URL, Timeout, Trust) ->
     reference(),
     reference(),
     binary(),
-    pos_integer(),
+    pos_integer() | openai_timeout:phases(),
     openai_client:trust()
 ) -> no_return().
 init(Coordinator, Attempt, Lease, URL, Timeout, Trust) ->
@@ -52,9 +57,13 @@ init(Coordinator, Attempt, Lease, URL, Timeout, Trust) ->
     Monitor = monitor(process, Coordinator),
     proc_lib:init_ack({ok, self()}),
     Transport = transport(Trust),
+    Phases = openai_timeout:phases(Timeout),
     Result =
         try
-            open(Coordinator, Attempt, Lease, URL, Timeout, Transport)
+            case maps:get(connect, Phases) of
+                0 -> {error, {timeout, connect}};
+                _ -> open(Coordinator, Attempt, Lease, URL, Phases, Transport)
+            end
         catch
             _:_ -> {error, startup_failed}
         end,
@@ -69,10 +78,16 @@ init(Coordinator, Attempt, Lease, URL, Timeout, Trust) ->
                 gun_monitor => monitor(process, Gun),
                 transport => Transport,
                 url => URL,
-                timeout => Timeout,
+                timeout => Phases,
+                phase => connect,
+                phase_deadline => infinity,
+                ready => false,
                 tunnel => undefined,
                 stopping => false
             });
+        {error, {timeout, Phase}} ->
+            Coordinator ! {connection_timeout, Attempt, Lease, self(), Phase},
+            exit(normal);
         {error, _} ->
             Coordinator ! {connection_failed, Attempt, Lease, self()},
             exit(normal)
@@ -86,20 +101,22 @@ open(Coordinator, Attempt, Lease, URL, Timeout, #{tls := TLS0, proxy := Proxy}) 
         end,
     #{host := Host} = Uri = uri_string:parse(Endpoint),
     TLS = openai_tls:options(Host, TLS1),
+    Connect = native_timeout(maps:get(connect, Timeout)),
     gun:open(binary_to_list(Host), maps:get(port, Uri, 443), #{
         transport => tls,
         protocols => [http],
         supervise => false,
         retry => 0,
-        domain_lookup_timeout => Timeout,
-        connect_timeout => Timeout,
-        tls_handshake_timeout => Timeout,
+        domain_lookup_timeout => Connect,
+        connect_timeout => Connect,
+        tls_handshake_timeout => Connect,
         tls_opts => TLS,
         event_handler => {openai_connection_events, {Coordinator, Attempt, Lease, self()}}
     }).
 
 -spec loop(state()) -> no_return().
-loop(
+loop(State0) ->
+    State = expire(State0),
     #{
         coordinator := Coordinator,
         monitor := Monitor,
@@ -107,16 +124,20 @@ loop(
         lease := Lease,
         gun := Gun,
         gun_monitor := GunMonitor,
+        ready := Ready,
         stopping := Stopping
-    } = State
-) ->
+    } = State,
     receive
         {gun_up, Gun, http} when not Stopping ->
             case maps:get(proxy, maps:get(transport, State)) of
                 null ->
                     Coordinator ! {connection_ready, Attempt, Lease, self(), Gun},
-                    loop(State);
+                    loop(State#{ready := true, phase_deadline := infinity});
                 #{headers := Headers} ->
+                    %% TODO https://github.com/ninenines/gun/issues/413
+                    %% Gun 2.8.0 uses implicit 5-second gen_statem calls in TLS-proxy sends.
+                    %% Blocked-write impact is not reproduced; revisit timeout enforcement
+                    %% after upstream behavior is clarified.
                     #{host := Host} = URI = uri_string:parse(maps:get(url, State)),
                     Tunnel = gun:connect(
                         Gun,
@@ -128,22 +149,19 @@ loop(
                             tls_opts => openai_tls:options(
                                 Host, maps:get(tls, maps:get(transport, State))
                             ),
-                            tls_handshake_timeout => maps:get(timeout, State)
+                            tls_handshake_timeout => native_timeout(
+                                maps:get(connect, maps:get(timeout, State))
+                            )
                         },
                         Headers
                     ),
                     loop(State#{tunnel := Tunnel})
             end;
-        {gun_tunnel_up, Gun, Tunnel, http} when not Stopping ->
-            _ =
-                case maps:get(tunnel, State) of
-                    Tunnel ->
-                        Coordinator !
-                            {connection_ready, Attempt, Lease, self(), Gun, #{tunnel => Tunnel}};
-                    _ ->
-                        ok
-                end,
-            loop(State);
+        {gun_tunnel_up, Gun, Tunnel, http} when
+            not Stopping, not Ready, Tunnel =:= map_get(tunnel, State)
+        ->
+            Coordinator ! {connection_ready, Attempt, Lease, self(), Gun, #{tunnel => Tunnel}},
+            loop(State#{ready := true, phase_deadline := infinity});
         {gun_response, Gun, _, _, Status, _} when Status < 200; Status >= 300 ->
             Coordinator ! {connection_failed, Attempt, Lease, self()},
             loop(stop(State));
@@ -153,6 +171,8 @@ loop(
         {gun_error, Gun, _} ->
             Coordinator ! {connection_failed, Attempt, Lease, self()},
             loop(stop(State));
+        {http_phase, Gun, _, Phase, Action, At} when not Stopping, not Ready ->
+            loop(phase(Phase, Action, At, State));
         {'DOWN', GunMonitor, process, Gun, _} ->
             exit(normal);
         {'DOWN', Monitor, process, Coordinator, _} ->
@@ -168,7 +188,41 @@ loop(
             loop(State);
         _ ->
             loop(State)
+    after openai_timeout:wait(maps:get(phase_deadline, State)) ->
+        loop(State)
     end.
+
+native_timeout(null) ->
+    infinity;
+native_timeout(Value) when Value > 16#ffffffff ->
+    infinity;
+native_timeout(Value) ->
+    Value.
+
+phase(Phase, expired, _, State) ->
+    phase_expired(Phase, State);
+phase(write, stop, At, State) ->
+    phase(read, start, At, State);
+phase(Phase, stop, _, #{phase := Phase} = State) ->
+    State#{phase_deadline := infinity};
+phase(Phase, Action, At, #{timeout := Timeout} = State) when
+    Action =:= start; Action =:= progress
+->
+    State#{phase := Phase, phase_deadline := openai_timeout:deadline(At, maps:get(Phase, Timeout))};
+phase(_, _, _, State) ->
+    State.
+
+expire(#{stopping := false, phase := Phase, phase_deadline := Deadline} = State) ->
+    case openai_timeout:remaining(Deadline) of
+        0 -> phase_expired(Phase, State);
+        _ -> State
+    end;
+expire(State) ->
+    State.
+
+phase_expired(Phase, #{coordinator := C, attempt := A, lease := L} = State) ->
+    C ! {connection_timeout, A, L, self(), Phase},
+    stop(State).
 
 -spec transport(openai_client:trust()) -> openai_client:transport().
 transport(#{tls := _, proxy := _} = Options) ->
@@ -185,4 +239,4 @@ stop(#{gun := Gun} = State) ->
     %% only acknowledges the cast; retain the monitor and bounded escalation.
     ok = gun:shutdown(Gun),
     _ = erlang:send_after(1000, self(), {force_close, Gun}),
-    State#{stopping := true}.
+    State#{stopping := true, phase_deadline := infinity}.

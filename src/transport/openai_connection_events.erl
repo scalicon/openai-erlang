@@ -9,8 +9,8 @@
 -moduledoc """
 Internal Gun PID registration before networking, so worker failure cannot leave
 an untracked connection. await_up would observe readiness too late for this role.
-The remaining delegates are required gun_event callbacks using Gun defaults,
-not copies of its client API. No response, SSE or WebSocket processing is added.
+Phase notifications contain only identities and timestamps, never request headers
+or payload. The remaining delegates are required gun_event callbacks.
 """.
 
 -behaviour(gun_event).
@@ -47,40 +47,50 @@ not copies of its client API. No response, SSE or WebSocket processing is added.
 ]).
 
 -doc "Gun cannot start networking unless the live attempt has registered its PID and monitor.".
--spec init(gun_event:init_event(), {pid(), reference(), reference(), pid()}) -> undefined.
+-spec init(gun_event:init_event(), {pid(), reference(), reference(), pid()}) -> pid().
 init(_, {Coordinator, Attempt, Lease, Worker}) ->
-    case gen_server:call(Coordinator, {connection_started, Attempt, Lease, Worker, self()}, 1000) of
-        ok -> undefined;
+    case
+        gen_server:call(Coordinator, {connection_started, Attempt, Lease, Worker, self()}, infinity)
+    of
+        ok -> Worker;
         _ -> exit(shutdown)
     end.
 
 %% Gun's event behaviour requires these callbacks. Keep its default behaviour;
-%% registration is the only SDK action, no response data goes to the coordinator.
+%% Only registration and phase metadata are added; no response data goes to the coordinator.
 domain_lookup_start(E, S) ->
+    connect_event(E, S, start),
     gun_default_event_h:domain_lookup_start(E, S).
 
 domain_lookup_end(E, S) ->
+    connect_event(E, S, stop),
     gun_default_event_h:domain_lookup_end(E, S).
 
 connect_start(E, S) ->
+    connect_event(E, S, start),
     gun_default_event_h:connect_start(E, S).
 
 connect_end(E, S) ->
+    connect_event(E, S, stop),
     gun_default_event_h:connect_end(E, S).
 
 tls_handshake_start(E, S) ->
+    connect_event(E, S, start),
     gun_default_event_h:tls_handshake_start(E, S).
 
 tls_handshake_end(E, S) ->
+    connect_event(E, S, stop),
     gun_default_event_h:tls_handshake_end(E, S).
 
 request_start(E, S) ->
+    request_event(E, write, start),
     gun_default_event_h:request_start(E, S).
 
 request_headers(E, S) ->
     gun_default_event_h:request_headers(E, S).
 
 request_end(E, S) ->
+    request_event(E, write, stop),
     gun_default_event_h:request_end(E, S).
 
 push_promise_start(E, S) ->
@@ -90,6 +100,7 @@ push_promise_end(E, S) ->
     gun_default_event_h:push_promise_end(E, S).
 
 response_start(E, S) ->
+    request_event(E, read, progress),
     gun_default_event_h:response_start(E, S).
 
 response_inform(E, S) ->
@@ -136,3 +147,28 @@ disconnect(E, S) ->
 
 terminate(E, S) ->
     gun_default_event_h:terminate(E, S).
+
+connect_event(E, Worker, Action) ->
+    _ =
+        case maps:get(error, E, undefined) of
+            timeout -> Worker ! {http_phase, self(), connect, connect, expired, now_ms()};
+            {error, timeout} -> Worker ! {http_phase, self(), connect, connect, expired, now_ms()};
+            _ -> Worker ! {http_phase, self(), connect, connect, Action, now_ms()}
+        end,
+    ok.
+
+request_event(#{reply_to := To, stream_ref := Ref}, Phase, Action) ->
+    %% Raw Gun users of a lease must not receive SDK lifecycle messages.
+    _ =
+        case is_pid(To) andalso node(To) =:= node() andalso proc_lib:initial_call(To) of
+            {openai_http, _, _} ->
+                To ! {http_phase, self(), Ref, Phase, Action, now_ms()};
+            {openai_connection_worker, _, _} ->
+                To ! {http_phase, self(), Ref, Phase, Action, now_ms()};
+            _ ->
+                ok
+        end,
+    ok.
+
+now_ms() ->
+    erlang:monotonic_time(millisecond).

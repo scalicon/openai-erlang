@@ -113,6 +113,8 @@ HTTPX configuration parity. See [transport scope](CONTRACTS.md#http-client-and-t
 | `tls` | Typed TLS map; see below | System trust, subject to certificate environment | Preserve loaded settings; an explicit map replaces TLS settings |
 | `trust_env` | Boolean | `true` for certificate environment | Preserve; changing it resolves TLS settings again |
 | `proxy` | `null`, HTTPS binary URL or typed proxy map | `null` (direct) | Preserve; `null` selects direct transport |
+| `timeout` | Nonnegative integer milliseconds, `null`, or a complete phase map | `#{connect => 5000, read => 600000, write => 600000, pool => 600000}` | Preserve inherited value |
+| `total_timeout_ms` | Nonnegative integer milliseconds or `null` | `null` (disabled) | Preserve inherited value |
 
 At `new/1`, an absent or `undefined` key uses environment fallback. An explicit
 valid binary or callback takes precedence; an invalid explicit value fails
@@ -120,8 +122,24 @@ without fallback. Missing environment credentials return `missing_credentials`;
 an empty or invalid environment value returns `invalid_argument`.
 `with_options/2` never re-reads the API-key environment. `null` and `omit` are
 not supported whole-option values except for the documented organization/project
-and data_residency rules below, or `proxy => null`.
+and data_residency rules below, or `proxy`, `timeout` and `total_timeout_ms` with `null`.
 The URL policy is a current implementation restriction.
+
+`timeout` maps require exactly `connect`, `read`, `write` and `pool`; all values
+are nonnegative integer milliseconds or `null` (`openai:duration_ms()`).
+The complete value has type `openai:timeout()`. A scalar supplies all four phase
+values; a map replaces the whole value. `null` disables phase timers, while
+`undefined` inherits. `total_timeout_ms` is a separate Erlang extension and is
+disabled by default; a scalar `timeout` does not create a total deadline.
+Pool waiting is inapplicable because capacity refusal is immediate. Write-timeout
+guarantees through HTTPS CONNECT remain unverified. See the detailed
+[timeout contract](CONTRACTS.md#http-timeouts) and Python
+[`OpenAI` / `AsyncOpenAI` timeout counterpart](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_constants.py).
+
+For example, create with `openai:new(#{api_key => Key, timeout => 10000})`, then
+derive with `openai:with_options(Client, #{timeout => null, total_timeout_ms => 30000})`.
+The first sets phase limits without a total cap; the derived handle instead has
+only a total cap. Neither call sends a request. Close the shared Client in `after`.
 
 `organization` supplies the OpenAI-Organization header. Python counterpart:
 [`OpenAI(organization=...)` and `copy(organization=...)`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_client_auth.py).
