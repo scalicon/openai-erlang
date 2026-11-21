@@ -11,6 +11,9 @@
   - [openai_responses:create/2,3](#openai_responsescreate23)
   - [openai_responses:retrieve/2,3,4](#openai_responsesretrieve234)
   - [openai_responses:delete/2,3](#openai_responsesdelete23)
+  - [openai_responses:cancel/2,3](#openai_responsescancel23)
+  - [openai_responses:compact/2,3](#openai_responsescompact23)
+  - [openai_responses_input_tokens:count/2,3](#openai_responses_input_tokenscount23)
 - [Response values](#response-values)
 - [Options](#options)
 - [TLS, proxy and redirects](#tls-proxy-and-redirects)
@@ -18,7 +21,7 @@
 - [Error values](#error-values)
 
 The implemented public API includes the Client lifecycle, buffered request/verb
-functions, buffered Responses create and Response helpers below. Start the `openai`
+functions, buffered Responses resources and model helpers below. Start the `openai`
 application before Client operations. Client creation and
 option derivation do not open network connections.
 
@@ -163,13 +166,15 @@ casts, streaming, multipart/files and unknown options are explicitly rejected.
 | `response_mode` | Successful return value |
 |---|---|
 | `responses` | `{ok, openai_response:response()}` for the audited ordinary Response subset |
+| `compaction` / `input_token_count` | `{ok, openai_response:response()}` for the distinct CompactedResponse / InputTokenCountResponse model |
 | `json` | `{ok, openai_request:json_value()}`; maps, lists, scalars and `null`; no wrapper metadata |
 | `text` | `{ok, openai_response:response()}`; UTF-8 bytes via `body/1`, metadata via `metadata/1` |
 | `binary` | `{ok, openai_response:response()}`; original bytes via `body/1`, including empty/non-UTF-8 data |
 | `none` | `{ok, null}` for successful status, without interpreting the body; Python NoneType cast |
 | `{raw, Mode}` | `{ok, openai_response:response()}`; buffered bytes/metadata now, `parse/1` later using the stored mode |
 
-`Mode` inside `raw` is one of `responses`, `json`, `text`, `binary`, `none`. Raw does not
+`Mode` inside `raw` is one of `responses`, `compaction`, `input_token_count`,
+`json`, `text`, `binary`, `none`. Raw does not
 turn HTTP errors into successes: non-2xx statuses are classified after retries.
 Invalid JSON/text/model shape returns `invalid_response`; an empty 204 body is
 usable as binary/text/raw, not valid JSON. All values remain usable after close.
@@ -307,6 +312,77 @@ resources. The [local lifecycle example](../examples/responses_create.erl) attem
 deletion in `after`, then closes Client; a failed delete is not successful cleanup.
 Python counterparts: [retrieve/delete and raw wrappers](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/responses/responses.py#L1589),
 [query types](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/response_retrieve_params.py).
+
+### openai_responses:cancel/2,3
+
+`cancel(Client, ID)` and `cancel(Client, ID, Options)` return
+`{ok, openai_response:response()} | {error, openai:error()}`. ID is a nonempty raw
+UTF-8 binary escaped once. Options are `openai_responses:create_options()`:
+`responses` (default) or `{raw,responses}`, plus existing extras/timing/retries.
+There are no named body parameters; `extra_body` can supply JSON properties.
+
+This is server-side cancellation of a background Response, not cancellation of
+the local HTTP request. Completion can win the race; inspect the returned status
+rather than treating HTTP 200 as proof of cancellation. Deletion remains a
+separate server operation.
+
+```erlang
+{ok, Result} = openai_responses:cancel(Client, ResponseID),
+State = maps:get(<<"status">>, openai_response:to_map(Result)).
+```
+
+Python counterpart: [`responses.cancel`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/responses/responses.py#L1667).
+
+### openai_responses:compact/2,3
+
+`compact(Client, Params)` and `compact(Client, Params, Options)` return
+`{ok, openai_response:response()} | {error, openai:error()}` for CompactedResponse.
+`Params` is `openai_responses:compact_params()`: required `model` (binary or null);
+optional `image`, `input`, `instructions`, `previous_response_id`,
+`prompt_cache_key`, `prompt_cache_options`, `prompt_cache_retention`, `service_tier`.
+No local requirement for input and no invented server defaults.
+
+Options are `openai_responses:compact_options()` with `compaction` default or
+`{raw,compaction}`, and the existing extras/timing/retry fields. The model has
+`id/created_at/object/output/usage` and optional `image`; it is not ordinary
+Response. Preserve opaque encrypted output; `output_text` is unsupported.
+Standalone compaction does not create an ordinary stored Response to delete.
+
+```erlang
+{ok, Raw} = openai_responses:compact(Client,
+    #{model => <<"gpt-6-luna">>, input => <<"Hi.">>},
+    #{response_mode => {raw, compaction}}),
+{ok, Compacted} = openai_response:parse(Raw),
+Window = maps:get(<<"output">>, openai_response:to_map(Compacted)).
+```
+
+Python counterpart: [`responses.compact`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/responses/responses.py#L1707).
+See the [schema and serialization boundaries](CONTRACTS.md#buffered-cancel-compaction-and-input-token-count).
+
+### openai_responses_input_tokens:count/2,3
+
+`count(Client, Params)` and `count(Client, Params, Options)` return
+`{ok, openai_response:response()} | {error, openai:error()}` for InputTokenCountResponse.
+`Params` is `openai_responses_input_tokens:count_params()`; all twelve fields are
+optional: `conversation`, `input`, `instructions`, `model`, `parallel_tool_calls`,
+`personality`, `previous_response_id`, `reasoning`, `text`, `tool_choice`, `tools`,
+`truncation`. `#{}` matches the pinned SDK no-argument call; the server can reject it.
+
+Options are `openai_responses_input_tokens:count_options()`: `input_token_count`
+default or `{raw,input_token_count}`, plus existing extras/timing/retry fields.
+The model has `input_tokens` and `object`; it does not generate an answer or
+return a stored Response ID. `output_text` is unsupported.
+
+```erlang
+{ok, Count} = openai_responses_input_tokens:count(Client,
+    #{model => <<"gpt-6-luna">>, input => <<"Hi.">>}),
+Tokens = maps:get(<<"input_tokens">>, openai_response:to_map(Count)).
+```
+
+Python counterpart: [`responses.input_tokens.count`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/responses/input_tokens.py#L48).
+Both new models share buffered body/metadata/request_id, repeated raw parse and
+post-Client-close value lifetime. See [contracts](CONTRACTS.md#buffered-cancel-compaction-and-input-token-count)
+and the [local example](../examples/README.md#count-compaction-and-background-cancellation).
 
 ## Response values
 

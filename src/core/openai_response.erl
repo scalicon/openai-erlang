@@ -8,9 +8,10 @@
 
 -moduledoc """
 Immutable buffered response values; no process, owner or network operations.
-Values are returned by buffered Client requests and Responses create. The internal
+Values are returned by buffered Client requests and Responses resources. The internal
 from_http adapter is also used in tests; manually adapted values are not public resource results.
-Serialization covers the explicitly described ordinary Responses model subset.
+Serialization covers the audited ordinary Response, CompactedResponse and
+InputTokenCountResponse subsets, each selected by its own finite mode.
 """.
 
 -export([
@@ -27,7 +28,14 @@ Serialization covers the explicitly described ordinary Responses model subset.
 -export_type([response/0, mode/0, options/0, json_options/0, metadata/0]).
 
 -type mode() ::
-    responses | json | text | binary | none | {raw, responses | json | text | binary | none}.
+    responses
+    | compaction
+    | input_token_count
+    | json
+    | text
+    | binary
+    | none
+    | {raw, responses | compaction | input_token_count | json | text | binary | none}.
 -type options() :: #{
     use_api_names => boolean(),
     exclude_unset => boolean(),
@@ -55,6 +63,11 @@ Serialization covers the explicitly described ordinary Responses model subset.
 }.
 -type descriptor() ::
     responses
+    | compaction
+    | compaction_image
+    | compaction_item
+    | compact_output
+    | input_token_count
     | message
     | output_text
     | refusal
@@ -92,6 +105,10 @@ from_http(#{status := Status} = Http, Mode) when Status >= 200, Status < 300 ->
 from_http(#{status := _} = Http, _) ->
     {error, openai_error:from_http(Http)}.
 
+valid_mode(compaction) ->
+    true;
+valid_mode(input_token_count) ->
+    true;
 valid_mode(responses) ->
     true;
 valid_mode(json) ->
@@ -103,7 +120,7 @@ valid_mode(binary) ->
 valid_mode(none) ->
     true;
 valid_mode({raw, Mode}) ->
-    lists:member(Mode, [responses, json, text, binary, none]);
+    lists:member(Mode, [responses, compaction, input_token_count, json, text, binary, none]);
 valid_mode(_) ->
     false.
 
@@ -113,13 +130,15 @@ adapt(_, none, _) ->
     {ok, null};
 adapt(Bytes, json, _) ->
     {ok, json:decode(Bytes)};
-adapt(Bytes, responses, Meta) ->
+adapt(Bytes, Mode, Meta) when
+    Mode =:= responses; Mode =:= compaction; Mode =:= input_token_count
+->
     Data = json:decode(Bytes),
     case is_map(Data) of
         true -> ok;
         false -> throw(invalid_response)
     end,
-    {ok, value(Bytes, responses, Data, Meta)};
+    {ok, value(Bytes, Mode, Data, Meta)};
 adapt(Bytes, text, Meta) ->
     case is_binary(unicode:characters_to_binary(Bytes)) of
         true -> ok;
@@ -157,10 +176,12 @@ to_map(Response) ->
 
 -doc "Serialization defaults: API names, exclude unset; retain explicit nulls and defaults.".
 -spec to_map(response(), options()) -> map() | {error, openai:error()}.
-to_map(#{'$openai_response' := true, mode := responses, data := Data}, Options) ->
+to_map(#{'$openai_response' := true, mode := Mode, data := Data}, Options) when
+    Mode =:= responses; Mode =:= compaction; Mode =:= input_token_count
+->
     protect(fun() ->
         Opts = options(Options, false),
-        model(Data, responses, Opts)
+        model(Data, Mode, Opts)
     end);
 to_map(_, _) ->
     error_value(invalid_argument).
@@ -172,10 +193,12 @@ to_json(Response) ->
 
 -doc "Use #{indent => compact} for compact JSON. Unknown options return an error.".
 -spec to_json(response(), json_options()) -> binary() | {error, openai:error()}.
-to_json(#{'$openai_response' := true, mode := responses, data := Data}, Options) ->
+to_json(#{'$openai_response' := true, mode := Mode, data := Data}, Options) when
+    Mode =:= responses; Mode =:= compaction; Mode =:= input_token_count
+->
     protect(fun() ->
         Opts = options(Options, true),
-        Map = model(Data, responses, Opts),
+        Map = model(Data, Mode, Opts),
         Encoded =
             case maps:get(indent, Options, 2) of
                 compact -> json:encode(Map);
@@ -350,6 +373,16 @@ child(V, opaque, Opts) ->
     end;
 child(V, {list, Type}, Opts) when is_list(V) ->
     [child(X, Type, Opts) || X <- V];
+child(#{<<"type">> := <<"compaction">>} = V, compact_output, Opts) ->
+    model(V, compaction_item, Opts);
+child(
+    #{<<"type">> := <<"message">>, <<"role">> := <<"assistant">>} = V,
+    compact_output,
+    Opts
+) ->
+    model(V, message, Opts);
+child(V, compact_output, Opts) ->
+    child(V, opaque, Opts);
 child(#{<<"type">> := <<"message">>} = V, output, Opts) ->
     model(V, message, Opts);
 child(#{<<"type">> := <<"output_text">>} = V, content, Opts) ->
@@ -370,6 +403,22 @@ child(V, Type, Opts) ->
     model(V, Type, Opts).
 
 %% Explicit descriptors for the audited ordinary Responses subset only.
+fields(compaction) ->
+    required([<<"id">>, <<"created_at">>, <<"object">>]) ++
+        [
+            {<<"output">>, <<"output">>, required, {list, compact_output}},
+            {<<"usage">>, <<"usage">>, required, usage},
+            {<<"image">>, <<"image">>, null, compaction_image}
+        ];
+fields(compaction_image) ->
+    required([<<"context_compression">>]);
+fields(compaction_item) ->
+    required([<<"id">>, <<"encrypted_content">>, <<"type">>]) ++
+        [
+            {<<"created_by">>, <<"created_by">>, null, raw}
+        ];
+fields(input_token_count) ->
+    required([<<"input_tokens">>, <<"object">>]);
 fields(responses) ->
     required([
         <<"id">>,

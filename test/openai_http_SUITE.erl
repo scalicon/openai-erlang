@@ -304,7 +304,7 @@ client_headers(Config) ->
     try
         Original = header_request(C, [], Config),
         ?assertEqual(<<"last">>, maps:get(<<"x-foo">>, Original)),
-        ?assertNot(maps:is_key(<<"accept">>, Original)),
+        ?assertEqual(<<"*/*">>, maps:get(<<"accept">>, Original)),
         {ok, Typed} = openai:with_options(C, #{
             default_headers => [
                 {<<"Content-Type">>, <<"custom">>}
@@ -335,7 +335,7 @@ client_headers(Config) ->
         ),
         ?assertEqual(<<"request">>, maps:get(<<"x-foo">>, RH)),
         ?assertNot(maps:is_key(<<"x-bar">>, RH)),
-        ?assertNot(maps:is_key(<<"accept">>, RH)),
+        ?assertEqual(<<"*/*">>, maps:get(<<"accept">>, RH)),
         {ok, Removed} = openai:with_options(C, #{
             default_headers => [
                 {<<"X-FOO">>, omit}, {<<"X-REMOVE">>, omit}
@@ -1513,7 +1513,7 @@ serialization_wire(Config) ->
     ?assertNotEqual(nomatch, binary:match(maps:get(body, Info), <<"1e+16">>)),
     Headers = maps:get(headers, Info),
     ?assertEqual(<<"last">>, maps:get(<<"x-mode">>, Headers)),
-    ?assertEqual(false, maps:is_key(<<"accept">>, Headers)),
+    ?assertEqual(<<"*/*">>, maps:get(<<"accept">>, Headers)),
     ?assertEqual(<<"application/json">>, maps:get(<<"content-type">>, Headers)),
     ?assertEqual(<<"Bearer fake-test-key">>, maps:get(authorization, Info)),
     {ok, _} = openai_http:request(

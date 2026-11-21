@@ -16,7 +16,7 @@ Client options include api_key, base_url, data_residency, organization, project,
 default_headers, default_query, follow_redirects, max_redirects, tls, trust_env, proxy,
 timeout, max_retries and the separate optional total_timeout_ms;
 with_options also accepts set_default_headers and set_default_query. Buffered
-request/verb functions and buffered Responses create/retrieve/delete share the HTTPS pipeline.
+Request/verb functions and buffered Responses resources share the HTTPS pipeline.
 See docs/CONTRACTS.md.
 """.
 
@@ -164,9 +164,9 @@ verb(_, _, _, _) ->
     invalid_request().
 
 valid_mode({raw, Mode}) ->
-    lists:member(Mode, [responses, json, text, binary, none]);
+    lists:member(Mode, [responses, compaction, input_token_count, json, text, binary, none]);
 valid_mode(Mode) ->
-    lists:member(Mode, [responses, json, text, binary, none]).
+    lists:member(Mode, [responses, compaction, input_token_count, json, text, binary, none]).
 
 keys(Map, Allowed) ->
     lists:all(

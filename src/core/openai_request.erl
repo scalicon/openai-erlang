@@ -123,6 +123,7 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
                 case {Json, Method, maps:is_key(body, Request)} of
                     {true, _, _} -> [{<<"Content-Type">>, <<"application/json">>}];
                     {false, delete, false} -> [{<<"Content-Type">>, <<"application/json">>}];
+                    {false, post, false} -> [{<<"Content-Type">>, <<"application/json">>}];
                     _ -> []
                 end,
         Final =
@@ -202,10 +203,10 @@ build_wire(
         Custom,
         Final
     ]),
-    %% HTTPX supplies its own Accept default after an SDK DELETE header omission.
+    %% HTTPX supplies its own Accept default after an SDK POST/DELETE omission.
     Headers =
         case
-            Method =:= <<"DELETE">> andalso
+            (Method =:= <<"DELETE">> orelse Method =:= <<"POST">>) andalso
                 not lists:keymember(<<"accept">>, 1, MergedHeaders)
         of
             true -> MergedHeaders ++ [{<<"accept">>, <<"*/*">>}];

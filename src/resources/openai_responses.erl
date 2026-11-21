@@ -7,18 +7,30 @@
 -module(openai_responses).
 
 -moduledoc """
-Buffered Responses create/retrieve/delete over the public Client request pipeline.
+Buffered Responses create/retrieve/delete/cancel/compact over the public Client request pipeline.
 All named parameters from the pinned create signature are accepted as JSON-native
 values. Known text-input/config TypedDict positions support omission; other
 input/tool/output unions pass through as JSON without model-specific coercion.
 No streaming, tool execution, file conversion or structured-output parsing.
 """.
 
--export([create/2, create/3, retrieve/2, retrieve/3, retrieve/4, delete/2, delete/3]).
+-export([
+    create/2, create/3,
+    retrieve/2, retrieve/3, retrieve/4,
+    delete/2, delete/3,
+    cancel/2, cancel/3,
+    compact/2, compact/3
+]).
+
+%% Internal preparation shared with the input_tokens resource, not a transport API.
+-export([prepare_body/3]).
 
 -export_type([
     create_params/0,
     create_options/0,
+    compact_params/0,
+    compact_options/0,
+    model_options/1,
     retrieve_params/0,
     delete_options/0,
     result/0,
@@ -69,8 +81,10 @@ No streaming, tool execution, file conversion or structured-output parsing.
     truncation => optional(binary() | null),
     user => optional(binary())
 }.
--type create_options() :: #{
-    response_mode => responses | {raw, responses},
+-type create_options() :: model_options(responses).
+-type compact_options() :: model_options(compaction).
+-type model_options(Mode) :: #{
+    response_mode => Mode | {raw, Mode},
     extra_headers => openai_request:headers() | null | undefined,
     extra_query => openai_request:query() | null | undefined,
     extra_body => typed_object() | null | undefined,
@@ -85,6 +99,17 @@ No streaming, tool execution, file conversion or structured-output parsing.
     include_obfuscation => optional(boolean() | null),
     starting_after => optional(integer() | null),
     stream => optional(false | null)
+}.
+-type compact_params() :: #{
+    model := binary() | null,
+    image => optional(typed_object()),
+    input => optional(binary() | [input_item()] | null),
+    instructions => optional(binary() | null),
+    previous_response_id => optional(binary() | null),
+    prompt_cache_key => optional(binary() | null),
+    prompt_cache_options => optional(typed_object() | null),
+    prompt_cache_retention => optional(binary() | null),
+    service_tier => optional(binary() | null)
 }.
 -type delete_options() :: #{
     response_mode => none | {raw, none},
@@ -178,8 +203,51 @@ delete(Client, ID, Options) ->
             Error
     end.
 
+-doc "Cancel a server-side background Response; shorthand for cancel(Client, ID, #{}).".
+-spec cancel(openai:client(), binary()) -> result().
+cancel(Client, ID) ->
+    cancel(Client, ID, #{}).
+
+-doc """
+POST /responses/{escaped ID}/cancel, returning Response or {raw,responses}.
+This is a server resource operation, not cancellation of the local HTTP request.
+Eligibility and races with completion are server outcomes, not inferred from ID.
+extra_body supplies the optional JSON body without inventing an empty object.
+Errors, timeouts, retries and buffered metadata use the existing Client pipeline.
+""".
+-spec cancel(openai:client(), binary(), create_options()) -> result().
+cancel(Client, ID, Options) ->
+    case prepare_existing(ID, #{}, Options, cancel) of
+        {ok, {Path, RequestOptions}} ->
+            openai:post(Client, <<Path/binary, "/cancel">>, RequestOptions);
+        {error, _} = Error ->
+            Error
+    end.
+
+-doc "Compact a context using required model (binary or null) and optional named fields.".
+-spec compact(openai:client(), compact_params()) -> result().
+compact(Client, Params) ->
+    compact(Client, Params, #{}).
+
+-doc """
+POST /responses/compact; default mode compaction or {raw,compaction}.
+CompactedResponse is distinct from ordinary Response: output_text is unsupported.
+model must be supplied, including explicit null; no input/default model is added.
+Extra body overrides shallowly. Known typed input/config positions support omission;
+other unions remain JSON-native, without model-specific coercion. No store/output-cap
+option, automatic follow-up generation, streaming or lazy-body wrapper is added.
+""".
+-spec compact(openai:client(), compact_params(), compact_options()) -> result().
+compact(Client, Params, Options) ->
+    case prepare_body(Params, Options, compaction) of
+        {ok, RequestOptions} ->
+            openai:post(Client, <<"/responses/compact">>, RequestOptions);
+        {error, _} = Error ->
+            Error
+    end.
+
 -spec prepare_existing(
-    binary(), retrieve_params(), create_options() | delete_options(), retrieve | delete
+    binary(), retrieve_params(), create_options() | delete_options(), retrieve | delete | cancel
 ) ->
     {ok, {binary(), openai:verb_options()}} | {error, openai:error()}.
 prepare_existing(ID, Params, Options, Method) when
@@ -196,6 +264,7 @@ prepare_existing(ID, Params, Options, Method) when
         {Allowed, Default} =
             case Method of
                 retrieve -> {[responses, {raw, responses}], responses};
+                cancel -> {[responses, {raw, responses}], responses};
                 delete -> {[none, {raw, none}], none}
             end,
         Mode = maps:get(response_mode, Options, Default),
@@ -214,7 +283,7 @@ prepare_existing(ID, Params, Options, Method) when
                 false -> Query
             end,
         case Method of
-            delete ->
+            _ when Method =:= delete; Method =:= cancel ->
                 ok;
             retrieve ->
                 lists:foreach(
@@ -235,7 +304,7 @@ prepare_existing(ID, Params, Options, Method) when
         end,
         Headers =
             case Method of
-                retrieve ->
+                _ when Method =:= retrieve; Method =:= cancel ->
                     maps:get(headers, Prepared);
                 delete ->
                     openai_headers:merge_defaults(
@@ -273,7 +342,17 @@ query_parameter(_, _, _) ->
 
 -spec prepare(create_params(), create_options()) ->
     {ok, openai:verb_options()} | {error, openai:error()}.
-prepare(Params, Options) when is_map(Params), is_map(Options) ->
+prepare(Params, Options) ->
+    prepare_body(Params, Options, responses).
+
+-doc "Internal named-body preparation shared only by the buffered Responses resources.".
+-spec prepare_body(
+    map(),
+    model_options(responses | compaction | input_token_count),
+    responses | compaction | input_token_count
+) ->
+    {ok, openai:verb_options()} | {error, openai:error()}.
+prepare_body(Params, Options, Model) when is_map(Params), is_map(Options) ->
     try
         check_keys(Options, [
             response_mode,
@@ -285,20 +364,47 @@ prepare(Params, Options) when is_map(Params), is_map(Options) ->
             max_retries,
             follow_redirects
         ]),
-        Mode = maps:get(response_mode, Options, responses),
-        case Mode =:= responses orelse Mode =:= {raw, responses} of
+        Mode = maps:get(response_mode, Options, Model),
+        case Mode =:= Model orelse Mode =:= {raw, Model} of
             true -> ok;
             false -> throw(unsupported_option)
         end,
-        Body = maps:fold(fun parameter/3, #{}, Params),
+        case Model of
+            compaction ->
+                case maps:find(model, Params) of
+                    {ok, Value} when is_binary(Value); Value =:= null -> ok;
+                    _ -> throw(invalid_argument)
+                end;
+            _ ->
+                ok
+        end,
+        Allowed = body_names(Model),
+        Body = maps:fold(
+            fun(Key, Value, Acc) ->
+                case is_atom(Key) andalso lists:member(Key, Allowed) of
+                    true when
+                        Model =:= compaction, Key =:= image, Value =/= omit, Value =/= undefined
+                    ->
+                        Acc#{<<"image">> => typed(Value, #{})};
+                    true ->
+                        parameter(Key, Value, Acc);
+                    false when is_atom(Key) -> throw(unsupported_option);
+                    false ->
+                        throw(invalid_argument)
+                end
+            end,
+            #{},
+            Params
+        ),
         Extra = absent(maps:get(extra_body, Options, undefined), #{}),
         true = is_map(Extra),
         Combined = maps:fold(fun extra/3, Body, Extra),
-        case maps:get(<<"stream">>, Combined, false) of
-            false -> ok;
-            null -> ok;
-            true -> throw(unsupported_option);
-            _ -> throw(invalid_argument)
+        case {Model, maps:get(<<"stream">>, Combined, false)} of
+            {responses, false} -> ok;
+            {responses, null} -> ok;
+            {responses, true} -> throw(unsupported_option);
+            {responses, _} -> throw(invalid_argument);
+            _ -> ok
         end,
         Base = maps:with([timeout, total_timeout_ms, max_retries, follow_redirects], Options),
         {ok, Base#{
@@ -313,11 +419,11 @@ prepare(Params, Options) when is_map(Params), is_map(Options) ->
         error:{badmatch, false} ->
             failure(invalid_argument)
     end;
-prepare(_, _) ->
+prepare_body(_, _, _) ->
     failure(invalid_argument).
 
 parameter(Key, Value, Acc) when is_atom(Key) ->
-    case lists:member(Key, names()) of
+    case lists:member(Key, names() ++ [personality]) of
         true ->
             case Value of
                 omit -> Acc;
@@ -413,6 +519,36 @@ check_keys(Options, Allowed) ->
         true -> ok;
         false -> throw(unsupported_option)
     end.
+
+body_names(responses) ->
+    names();
+body_names(compaction) ->
+    [
+        model,
+        image,
+        input,
+        instructions,
+        previous_response_id,
+        prompt_cache_key,
+        prompt_cache_options,
+        prompt_cache_retention,
+        service_tier
+    ];
+body_names(input_token_count) ->
+    [
+        conversation,
+        input,
+        instructions,
+        model,
+        parallel_tool_calls,
+        personality,
+        previous_response_id,
+        reasoning,
+        text,
+        tool_choice,
+        tools,
+        truncation
+    ].
 
 names() ->
     [

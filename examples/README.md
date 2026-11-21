@@ -131,3 +131,48 @@ ok = api_key:run_tls(list_to_binary(os:getenv("LOCAL_CA_FILE")),
 
 This loads and validates material and closes the Client. It makes no request;
 client-certificate acceptance by a server is covered by the local HTTPS tests.
+
+## Count, compaction and background cancellation
+
+[response_operations.erl](response_operations.erl) uses public methods with a fake
+key/local CA. It counts, parses raw CompactedResponse, creates a local background
+Response and requests server cancellation. It prints the actual state, then
+attempts deletion in `after` and closes Client. IDs/encrypted content are not
+printed. This replay makes no OpenAI calls.
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/client-examples
+erlc -Werror -o _checkout/tmp/client-examples examples/response_operations.erl test/openai_https_fixture.erl
+OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
+  -pa _checkout/tmp/client-examples -eval '
+{ok, _} = application:ensure_all_started(openai),
+{ok, _} = application:ensure_all_started(cowboy),
+{ok, Count} = file:read_file("test/openai_response_operations_SUITE_data/count.body.json"),
+{ok, Compact} = file:read_file("test/openai_response_operations_SUITE_data/compact.body.json"),
+{ok, Cancel} = file:read_file("test/openai_response_operations_SUITE_data/cancel.body.json"),
+Step = fun(Body) ->
+    #{response => #{status => 200, body => Body,
+        headers => #{<<"content-type">> => <<"application/json">>}}}
+end,
+Fixture = openai_https_fixture:start(#{routes => #{
+    <<"/v1/responses/input_tokens">> => [Step(Count)],
+    <<"/v1/responses/compact">> => [Step(Compact)],
+    <<"/v1/responses">> => [Step(Cancel)],
+    <<"/v1/responses/resp_fixture/cancel">> => [Step(Cancel)],
+    <<"/v1/responses/resp_fixture">> => [Step(<<"ack">>)]}}),
+CAFile = <<"_checkout/tmp/operations-example-ca.pem">>,
+try
+    PEM = public_key:pem_encode([
+        {list_to_existing_atom("Certificate"), DER, not_encrypted} || DER <- maps:get(cacerts, Fixture)
+    ]),
+    ok = file:write_file(CAFile, PEM),
+    ok = response_operations:run(<<(maps:get(url, Fixture))/binary, "v1">>, CAFile),
+    ok = openai_https_fixture:assert_complete(Fixture)
+after
+    ok = openai_https_fixture:stop(Fixture),
+    _ = application:stop(openai),
+    ok = file:delete(CAFile)
+end,
+halt().'
+```

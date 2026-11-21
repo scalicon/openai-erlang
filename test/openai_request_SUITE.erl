@@ -397,7 +397,7 @@ json_header_removal(_) ->
         })
     ),
     ?assertEqual(undefined, proplists:get_value(<<"content-type">>, H)),
-    ?assertEqual(undefined, proplists:get_value(<<"accept">>, H)).
+    ?assertEqual(<<"*/*">>, proplists:get_value(<<"accept">>, H)).
 
 req(Overrides) ->
     maps:merge(#{ref => make_ref(), method => get, path => <<"/echo">>}, Overrides).

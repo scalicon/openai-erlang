@@ -1,0 +1,61 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+%%
+%% Licensed under the Apache License, Version 2.0.
+%% See LICENSE.md in the project root for the full license text.
+
+-module(openai_responses_input_tokens).
+
+-moduledoc """
+Buffered input-token counting over the public Client pipeline.
+Named fields follow the pinned input_tokens.count signature. Typed text-input,
+reasoning and text-format positions reuse the audited Responses subset; other
+input/tool unions remain JSON-native, without recursive model-specific conversion.
+""".
+
+-export([count/2, count/3]).
+
+-export_type([count_params/0, count_options/0]).
+
+-type optional(T) :: T | omit | undefined.
+-type object() :: #{binary() => openai_request:json_value() | omit | undefined}.
+-type input_item() :: #{binary() => openai_request:json_value() | omit | undefined | [object()]}.
+-type text_config() :: #{binary() => openai_request:json_value() | omit | undefined | object()}.
+-type count_params() :: #{
+    conversation => optional(binary() | object() | null),
+    input => optional(binary() | [input_item()] | null),
+    instructions => optional(binary() | null),
+    model => optional(binary() | null),
+    parallel_tool_calls => optional(boolean() | null),
+    personality => optional(binary()),
+    previous_response_id => optional(binary() | null),
+    reasoning => optional(object() | null),
+    text => optional(text_config() | null),
+    tool_choice => optional(binary() | object() | null),
+    tools => optional([object()] | null),
+    truncation => optional(binary())
+}.
+-type count_options() :: openai_responses:model_options(input_token_count).
+
+-doc "Count input tokens with optional named Params; shorthand for count(Client, Params, #{}).".
+-spec count(openai:client(), count_params()) -> openai_responses:result().
+count(Client, Params) ->
+    count(Client, Params, #{}).
+
+-doc """
+POST /responses/input_tokens. No named parameter is locally required; use #{} for
+the pinned no-argument call. Mode input_token_count (default) or {raw,input_token_count}
+returns the distinct count model, not ordinary Response; output_text is invalid.
+extra_body overrides named JSON shallowly; extra_headers/query, timeout and retries
+reuse the Client pipeline. Raw bytes/metadata survive repeat parse and Client close.
+This does not generate an answer, create a stored Response or implement a tokenizer.
+No streaming/lazy-body wrapper or full nested-union coercion is provided.
+""".
+-spec count(openai:client(), count_params(), count_options()) -> openai_responses:result().
+count(Client, Params, Options) ->
+    case openai_responses:prepare_body(Params, Options, input_token_count) of
+        {ok, RequestOptions} ->
+            openai:post(Client, <<"/responses/input_tokens">>, RequestOptions);
+        {error, _} = Error ->
+            Error
+    end.

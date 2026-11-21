@@ -792,10 +792,11 @@ raw HTTP data is explicit untrusted data and is not appended to diagnostics.
 ## Values, presence and serialization
 
 Buffered Response value helpers and HTTP error classification are implemented
-above the raw transport; buffered Responses create/retrieve/delete are implemented,
+above the raw transport; buffered Responses create/retrieve/delete, cancel,
+compact and input-token count are implemented,
 while other resource methods, Page and Stream APIs remain future
-work. Response creation/parsing is internal until a public resource returns the
-value. It does not create a process or change HTTP cleanup/reuse behavior.
+work. Model adaptation uses the internal parser and returns immutable values
+through these public resources. It does not create a process or change HTTP cleanup/reuse behavior.
 
 An ordinary model-based Response is an opaque immutable **value**, without a
 process. It retains API data, field-presence information, applicable model
@@ -1028,3 +1029,65 @@ Pinned source counterparts:
 [sentinels](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_types.py),
 [raw response parsing](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_response.py),
 [model regression tests](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/tests/test_models.py).
+
+## Buffered cancel, compaction and input token count
+
+These resources reuse the Client pipeline, HTTP errors, retries, timeout and
+local lifecycle. `cancel` is POST on the escaped Response ID's `/cancel` path:
+server-side background cancellation, separate from local HTTP cancellation.
+Completion can win the race; preserve the actual returned state/error rather
+than equating HTTP 200 with `status=cancelled`. No automatic polling, replacement
+generation or deletion follows cancellation.
+
+`compaction` selects a distinct CompactedResponse descriptor: `id`, `created_at`,
+`object`, `output`, `usage`, and optional `image` default null. Image describes
+`context_compression`. Compaction items describe `id`, `type`, opaque binary
+`encrypted_content`, and optional `created_by` default null. Existing usage and
+assistant-message/content descriptors are reused only for matching variants.
+Other retained input/output unions remain JSON-native; encrypted output is not
+decoded, shortened or reordered. Standalone compaction is stateless; its ID is
+not treated as an ordinary stored Response to retrieve/delete. No named `store`
+or output-cap parameter is invented.
+
+`input_token_count` selects InputTokenCountResponse: `input_tokens` and `object`.
+It is distinct from the nested usage-details descriptor and receives no ordinary
+Response defaults. Counting generates no answer or stored Response ID. All count
+parameters are optional in the pinned SDK. Compact instead requires the `model`
+argument, accepting explicit null. No model/input default is inserted locally;
+server eligibility is not inferred from types.
+
+Both models use the existing opaque immutable container. `to_map/1,2`,
+`to_json/1,2`, `body/1`, `metadata/1`, `request_id/1` retain their return/error
+contracts. Serialization defaults exclude unset and keep explicit null; known
+nullable defaults are inserted only with `exclude_unset=false`. Unknown fields
+are retained; metadata never enters API JSON. Root names are API names; reused
+descriptors keep their aliases. `output_text/1` returns `invalid_argument` for
+either model. Raw `{raw,compaction}` and `{raw,input_token_count}` preserve bytes
+and metadata; repeatable `parse/1` performs no HTTP and returns the corresponding
+model, also after Client close. Serialization requires a parsed model. Errors
+are classified before cast; unsupported modes/options fail explicitly.
+
+Nine compact and twelve count named bindings do not imply full nested-union
+support. Typed input-message/input-text, reasoning, text-format and prompt-cache
+positions reuse the audited subset; compact additionally handles typed image
+omission. Other input/tool/conversation variants pass through as JSON-native,
+without Python model-specific conversion. Sentinels there are rejected, not
+recursively removed. Erlang lists replace Python iterables; text/keys are
+binaries. Named missing/omit/undefined are absent (undefined is an Erlang absent
+argument adaptation); ordinary JSON preserves null. Extra body overrides/removes
+fields shallowly, without bypassing required argument presence; headers/query
+retain existing precedence. Schema-based exclusions on opaque unaudited branches
+return `unsupported_option` rather than silently pretending to serialize them.
+Lazy HTTP bodies and semantic streaming remain unsupported.
+
+A POST without JSON or raw body retains the pinned SDK's generated
+`Content-Type: application/json`, subject to Client/request override or omission.
+Omitted SDK Accept gets POST's HTTPX-compatible backend default `*/*`.
+Existing GET Content-Type removal and raw-body rules are unchanged.
+
+Counterparts: pinned Python
+[cancel/compact](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/responses/responses.py#L1667),
+[count](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/responses/input_tokens.py#L48),
+[CompactedResponse](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/compacted_response.py),
+[compaction item](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/response_compaction_item.py),
+[count model](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/input_token_count_response.py).

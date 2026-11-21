@@ -4,7 +4,8 @@ Gun **2.8.0** is the sole SDK transport dependency and starts with the `openai`
 application. Application startup does not open network connections. The internal
 SDK transport implements buffered HTTPS over HTTP/1.1 with sequential connection
 reuse. Controlled SSE-over-HTTPS and WSS fixtures exercise Gun; SDK streaming
-and WebSocket APIs are not implemented. Buffered Responses create/retrieve/delete use this same
+and WebSocket APIs are not implemented. Buffered Responses create/retrieve/delete,
+cancel, compact and input-token count use this same
 pipeline. HTTP/2 is not enabled.
 
 Gun and Cowlib **2.22.0** are locked in `rebar.lock`. Cowboy **2.21.0** and Ranch
