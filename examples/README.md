@@ -5,6 +5,23 @@ fake keys and only public Client functions. Lifecycle examples make no network
 requests; the public request and Responses examples below contact only a local Cowboy fixture.
 No environment key is required. Each example closes its Client in `try/after`.
 
+## Local webhook verification
+
+This example signs synthetic bytes and verifies them through the public API,
+including an override, tampering and verification after Client close. It makes
+no network request and is not evidence of an authentic OpenAI webhook delivery.
+In an HTTP receiver, pass the original body bytes and received signature headers.
+No JSON parse/re-encode is needed. See [API](../docs/API.md#webhooks).
+
+```sh
+./rebar3 compile
+mkdir -p _checkout/tmp/client-examples
+erlc -Werror -o _checkout/tmp/client-examples examples/webhook_signature.erl
+erl -noshell -pa _build/default/lib/*/ebin -pa _checkout/tmp/client-examples -s webhook_signature run -s init stop
+```
+
+## Client lifecycle
+
 ```sh
 rebar3 compile
 mkdir -p _checkout/tmp/client-examples

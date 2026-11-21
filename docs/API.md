@@ -15,6 +15,8 @@
   - [openai_responses:cancel/2,3](#openai_responsescancel23)
   - [openai_responses:compact/2,3](#openai_responsescompact23)
   - [openai_responses_input_tokens:count/2,3](#openai_responses_input_tokenscount23)
+- [Webhooks](#webhooks)
+  - [openai_webhooks:verify_signature/3,4](#openai_webhooksverify_signature34)
 - [Response values](#response-values)
 - [Options](#options)
 - [TLS, proxy and redirects](#tls-proxy-and-redirects)
@@ -22,7 +24,8 @@
 - [Error values](#error-values)
 
 The implemented public API includes the Client lifecycle, buffered request/verb
-functions, buffered Responses resources and model helpers below. Start the `openai`
+functions, buffered Responses resources, local webhook signature verification
+and model helpers below. Start the `openai`
 application before Client operations. Client creation and
 option derivation do not open network connections.
 
@@ -60,7 +63,7 @@ Return a derived handle with immutable overrides. It shares the original
 context's lifecycle; it does not mutate the original or other derived handles.
 `openai:with_options(Client, #{})` inherits effective options, subject to the
 documented environment rules: custom headers are re-read, and absent/`null`
-organization/project or an inherited null admin key may read their environment again. This can change the
+organization/project or an inherited null admin key/webhook secret may read their environment again. This can change the
 derived configuration or produce a validation error. API-key/base-URL environment
 is not re-read. An explicit API key replaces an inherited binary or callback;
 absent/`undefined` preserves it. See [Options](#options) and
@@ -417,6 +420,42 @@ Both new models share buffered body/metadata/request_id, repeated raw parse and
 post-Client-close value lifetime. See [contracts](CONTRACTS.md#buffered-cancel-compaction-and-input-token-count)
 and the [local example](../examples/README.md#count-compaction-and-background-cancellation).
 
+## Webhooks
+
+### openai_webhooks:verify_signature/3,4
+
+Signatures:
+
+- `verify_signature(Client, Payload, Headers) -> ok | {error, openai:error()}`.
+- `verify_signature(Client, Payload, Headers, Options) -> ok | {error, openai:error()}`.
+
+`Client` is an `openai:client()`, `Payload` the original UTF-8 binary HTTP body,
+and `Headers` an ordered list of `{binary(), binary()}` pairs. Pass the bytes
+received, without decoding/re-encoding JSON. Verification is local: it makes no
+request, invokes no Bearer provider, and remains available after HTTP Client close.
+
+Options (`openai_webhooks:options()`) are `secret => binary() | null | undefined`
+and `tolerance => integer()`. An absent/null/undefined secret uses the Client's
+immutable snapshot; an explicit binary, including empty, overrides it. Tolerance
+is **seconds**, default `300`; the boundaries are inclusive. Negative tolerance
+rejects every timestamp. Unknown options and invalid inputs, missing secret/header,
+invalid UTF-8 or malformed secret encoding return `invalid_argument`.
+Invalid/stale/future timestamps and signature mismatches return
+`invalid_webhook_signature`. Errors do not include inputs.
+
+```erlang
+%% OriginalBody and IncomingHeaders come from your HTTP receiver.
+openai_webhooks:verify_signature(Client, OriginalBody, IncomingHeaders).
+openai_webhooks:verify_signature(Client, OriginalBody, IncomingHeaders,
+    #{secret => <<"whsec_c3ludGhldGlj">>, tolerance => 300}).
+```
+
+See the [runnable synthetic example](../examples/webhook_signature.erl) and
+[detailed contract](CONTRACTS.md#webhook-secret-and-local-signature-verification).
+Python counterparts: synchronous `client.webhooks.verify_signature(...)` on both
+[`OpenAI` and `AsyncOpenAI`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/webhooks/webhooks.py#L505).
+`unwrap` and webhook event models are not implemented.
+
 ## Response values
 
 `openai_response:response()` is an opaque immutable value, without a process.
@@ -469,6 +508,7 @@ HTTPX configuration parity. See [transport scope](CONTRACTS.md#http-client-and-t
 |---|---|---|---|
 | `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or `fun(() -> binary())` returning a UTF-8 binary without NUL/CR/LF | Read `OPENAI_API_KEY` once | Preserve the inherited key or callback |
 | `admin_api_key` | UTF-8 binary without NUL/CR/LF, including empty, or `null`/`undefined`; no callable | Read `OPENAI_ADMIN_KEY` for absent/`null`/`undefined` | Inherit; inherited null re-reads environment |
+| `webhook_secret` | UTF-8 binary (including empty), `null` or `undefined`; no callable | Read `OPENAI_WEBHOOK_SECRET` for absent/`null`/`undefined` | Inherit; an inherited null re-reads environment; explicit empty also inherits |
 | `base_url` | Absolute HTTPS URL with nonempty host, valid port and no userinfo/query/fragment | Read `OPENAI_BASE_URL`, otherwise `<<"https://api.openai.com/v1">>` | Preserve the inherited URL |
 | `data_residency` | `<<"global">>`, `<<"us">>`, `<<"eu">>`, `<<"ae">>`, `<<"au">>`, `<<"in">>`, `<<"jp">>`, `null` or `undefined` | Absent/`null`/`undefined`: no region selection | Preserve URL when absent/`null`/`undefined`; a region replaces it |
 | `organization` | UTF-8 binary without NUL/CR/LF (including empty), `null` or `omit` | Read `OPENAI_ORG_ID` for absent/`undefined`/`null`; otherwise use the explicit value | Inherit; an inherited `null` reads environment again |
@@ -494,13 +534,18 @@ credentials returns `missing_credentials`; invalid environment values return
 credentials are available; otherwise the existing invalid-empty error remains.
 `with_options/2` never re-reads the API-key environment. `null` and `omit` are
 not supported whole-option values except for the documented organization/project
-and data_residency rules below, or `admin_api_key`, `proxy`, `timeout` and `total_timeout_ms` with `null`.
+and data_residency rules below, or `admin_api_key`, `webhook_secret`, `proxy`, `timeout` and `total_timeout_ms` with `null`.
 The URL policy is a current implementation restriction.
 
 Explicit admin key overrides its environment, including an empty binary.
 Copy/with_options uses Python's given-or-inherited rule: absent, undefined, null
 and empty admin values inherit; if that result is null, environment is read again.
 There is no mutable `client.admin_api_key` property; derive a handle instead.
+`webhook_secret` follows the same constructor/copy given-or-inherited rules,
+but is only for local [signature verification](#openai_webhooksverify_signature34),
+never HTTP authentication. A webhook secret alone is not an API credential.
+For example, `openai:copy(Client, #{webhook_secret => <<"synthetic-secret">>})`
+replaces the snapshot without changing the original Client.
 An empty callback result is a missing Bearer key: generic requests can use an
 enabled admin key; bearer-only returns `missing_credentials` unless headers
 provide/explicitly omit authentication. Exceptions or invalid callback values

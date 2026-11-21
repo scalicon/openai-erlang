@@ -23,6 +23,7 @@ are supported; binary keys and all unknown keys are rejected:
 |---|---|
 | `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or a zero-arity function returning a UTF-8 binary without NUL/CR/LF. If unset/`undefined` at `new`, read `OPENAI_API_KEY` once; absent regular credentials are allowed with an admin credential. An invalid explicit value never falls back to environment. |
 | `admin_api_key` | UTF-8 binary without NUL/CR/LF, including empty; absent/null/undefined reads OPENAI_ADMIN_KEY at construction. Copy rules and per-request security are below. No callable admin provider. |
+| `webhook_secret` | UTF-8 binary, including empty; absent/null/undefined reads OPENAI_WEBHOOK_SECRET at construction. Only used for local webhook verification; not an API credential. |
 | `base_url` | Absolute HTTPS URL with a nonempty host and a valid port. If unset/`undefined` at `new`, read `OPENAI_BASE_URL`, otherwise use `<<"https://api.openai.com/v1">>` when the variable is unset. Invalid explicit/environment values fail. Userinfo, query and fragment are rejected. |
 | `data_residency` | Seven named HTTP regions as binaries, or absent/`undefined`/`null` for no selection; details below. Explicit region conflicts with explicit `base_url`, including `null`. |
 | `organization` | UTF-8 binary without NUL/CR/LF (empty allowed), `null` or `omit`; absent/`undefined` means no argument. Construction and copy have distinct rules below. |
@@ -211,9 +212,15 @@ no residency live smoke has run.
 
 Buffered HTTPS and sequential HTTP/1.1 reuse are implemented internally, with
 cancellation, phase timeouts, optional operation deadlines and bounded cleanup.
-HTTP statuses, including
-401, remain raw transport results; future public resource APIs must perform SDK
-error classification, including the equivalent of Python AuthenticationError.
+The internal transport preserves HTTP status, headers and body, including 401.
+The implemented Error layer classifies status errors for public Client requests
+and Responses methods, including `authentication_error` for 401, before response
+casting or raw parsing. See [Error values](API.md#error-values).
+
+Buffered Responses `create`, `retrieve`, `delete`, `cancel`, `compact` and
+`input_tokens.count` are available through the public resource modules, including
+their buffered raw-response modes. They reuse the Client request pipeline,
+Response/error layer, retries and timeouts; see [Responses](API.md#responses).
 
 Current internal limits per HTTP context are 8 registered requests and 8 connections
 (including pending, busy, idle and closing connections). Exhaustion returns
@@ -225,9 +232,13 @@ These fixed internal limits are not Python SDK limits or public options.
 Gun flow credits count messages, not bytes: a received chunk and in-flight data
 may exceed the remaining body budget. This does not bound total VM memory,
 pre-admission callers/drivers or SDK streaming buffers.
-Resource methods, streaming, HTTP/2 and
-Content-Encoding decoding are not implemented. Public Client request examples
-are available; resource-specific examples will accompany resource APIs.
+Semantic streaming, lazy HTTP body wrappers, Page APIs, realtime connections,
+HTTP/2 and Content-Encoding decoding remain unimplemented. Other HTTP resource
+methods and the full nested schema graph are not provided by the buffered subset.
+Public Client and buffered Responses examples are available in
+[examples](../examples/README.md). Local webhook signature verification is
+[implemented separately](#webhook-secret-and-local-signature-verification);
+it does not send an HTTP request or implement `unwrap` or webhook event models.
 
 ### Request serialization
 
@@ -927,8 +938,8 @@ the SDK does not automatically log them. Timeout/connection/cancellation/provide
 failures without a response do not acquire invented status/headers/body fields.
 
 Given an existing model Response, the implemented value helpers can be used as
-below. This is not an example of obtaining a Response from an available public
-resource method; that request example is deferred until the first method:
+below. For obtaining a Response through a public resource method, see
+[Responses](API.md#responses) and the [runnable examples](../examples/README.md).
 
 ```erlang
 Data = openai_response:to_map(Response),
@@ -1152,3 +1163,58 @@ Counterparts: [constructor/copy/auth selection](https://github.com/openai/openai
 [admin header](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_client.py#L551),
 [finite security/defaults](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_models.py#L945),
 [sync/async auth tests](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/tests/test_client.py#L552).
+
+## Webhook secret and local signature verification
+
+`webhook_secret` is a plain UTF-8 binary or null, separate from API/admin
+credentials. Constructor absent/undefined/null reads `OPENAI_WEBHOOK_SECRET`;
+an explicit binary, including empty, takes precedence. Copy/with_options uses
+Python's given-or-inherited rule: absent/undefined/null/empty inherits, and an
+effective null re-reads environment. An inherited empty binary stays empty.
+Callable secrets and `omit` are invalid. A secret alone does not admit a Client
+without API/admin credentials. No mutable Python-style Client property is exposed.
+
+Each opaque Client contains an immutable snapshot of its effective webhook secret.
+Copies replace/inherit that value independently, without registering derived values
+in the coordinator. Local verification uses the snapshot after HTTP context close;
+it does not check HTTP availability or invoke API-key
+callbacks. There is no additional process or registry. Controlled SDK diagnostics
+and `format_status` redact secrets; arbitrary printing of a handle is not protected.
+
+`openai_webhooks:verify_signature/3,4` uses the original UTF-8 binary body, never
+decoded/re-encoded JSON. Header input is ordered binary pairs; required names
+`webhook-signature`, `webhook-timestamp`, `webhook-id` are case-insensitive, with
+the first matching pair used. Headers are incoming verification data, not the
+outbound header-merge API. An explicit helper secret (including empty) overrides
+the Client; absent/null/undefined inherits. Tolerance is an integer in **seconds**,
+default 300, not the millisecond HTTP timeout option. Zero allows the current
+second only; negative tolerance rejects all timestamps. With integer Unix seconds
+`Now`, accept timestamps in the inclusive interval `[Now-tolerance, Now+tolerance]`.
+Leading zeroes, signs, whitespace and decimal underscores are parsed numerically;
+the **original timestamp text** remains in the signing string.
+
+The signed bytes are `webhook-id ++ "." ++ original-timestamp ++ "." ++ original-body`.
+An ordinary secret is UTF-8 bytes; a `whsec_` prefix selects Python-compatible
+permissive Base64 decoding of its suffix, including ignored non-alphabet ASCII
+characters and surplus padding. Malformed encoding is an input error. Compute
+HMAC-SHA256 and Base64-encode the digest. Split the signature header on whitespace;
+remove a leading `v1,` from each candidate, retaining bare/other-version candidates
+for comparison as Python does. Compare in order, stopping at the first match.
+ASCII candidates of equal public length use `crypto:hash_equals/2` for constant-time
+content comparison; unequal lengths cannot match. A non-ASCII candidate reached
+before a match is an input error, matching Python's `compare_digest` restriction.
+
+Success is `ok` (Python returns None). Invalid timestamp text, replay-window failure
+and mismatch return `{error, #{kind => invalid_webhook_signature, ...}}`.
+Missing secret/header, malformed secret, invalid UTF-8, wrong types, non-map or
+unknown options return `invalid_argument`. This normalizes Python's ValueError,
+TypeError, UnicodeDecodeError and Base64 exceptions into safe Erlang results.
+Error messages never contain payload, headers, secret or exception details.
+UTF-8 binaries/ordered header pairs and immutable handles are Erlang adaptations;
+there is no JSON model construction, `unwrap`, event schema or HTTP receiver here.
+Synthetic signatures prove local behavior, not authentic OpenAI delivery.
+
+Counterparts: [shared algorithm](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_webhooks.py),
+[sync/async helper](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/webhooks/webhooks.py#L484),
+[constructor/copy](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_client_auth.py),
+[signature tests](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/tests/lib/test_webhook_signature.py).

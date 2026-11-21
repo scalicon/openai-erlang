@@ -11,6 +11,7 @@
 -behaviour(gen_server).
 
 -export([new/1, with_options/2, close/1, is_closed/1, config/1, start_link/2]).
+-export([webhook_secret/1]).
 -export([acquire/4, release/1, cancel/2]).
 -export([http_target/1, http_cancel/3]).
 -export([
@@ -66,6 +67,7 @@
     project => project() | undefined,
     api_key => api_key() | undefined,
     admin_api_key => binary() | null | undefined,
+    webhook_secret => binary() | null | undefined,
     base_url => binary() | undefined,
     default_headers => openai_request:headers() | undefined,
     set_default_headers => openai_request:headers() | undefined,
@@ -87,6 +89,7 @@
     project => project(),
     api_key => api_key() | null,
     admin_api_key => binary() | null,
+    webhook_secret => binary() | null,
     base_url => binary(),
     default_headers => openai_request:headers(),
     set_default_headers => openai_request:headers(),
@@ -107,6 +110,7 @@
     project => project(),
     api_key := api_key() | null,
     admin_api_key := binary() | null,
+    webhook_secret := binary() | null,
     base_url := binary(),
     default_headers => openai_request:headers(),
     default_query => openai_request:query_defaults()
@@ -125,6 +129,7 @@
     project => project(),
     api_key => api_key() | null,
     admin_api_key => binary() | null,
+    webhook_secret => binary() | null,
     base_url => binary(),
     default_headers => openai_request:headers(),
     default_query => openai_request:query_defaults()
@@ -178,6 +183,7 @@
     | unsupported_option
     | missing_credentials
     | credential_provider_failed
+    | invalid_webhook_signature
     | application_not_started
     | client_start_failed
     | closed
@@ -251,7 +257,10 @@ new(#{set_default_query := _}) ->
 new(Options) ->
     case options(Options) of
         {ok, Normalized} ->
-            new_config(credentials(Normalized));
+            case webhook_option(#{}, Normalized) of
+                {ok, WithSecret} -> new_config(credentials(WithSecret));
+                Error -> Error
+            end;
         Error ->
             Error
     end.
@@ -272,6 +281,15 @@ config(#{context := Context, overrides := Overrides} = Client) ->
         Error -> Error
     end;
 config(_) ->
+    invalid_handle().
+
+-doc "Internal immutable secret snapshot for local verification, including after HTTP close.".
+-spec webhook_secret(client()) -> {ok, binary() | null} | failure().
+webhook_secret(#{coordinator := Pid, context := Context, overrides := #{webhook_secret := Secret}}) when
+    is_pid(Pid), is_reference(Context), (is_binary(Secret) orelse Secret =:= null)
+->
+    {ok, Secret};
+webhook_secret(_) ->
     invalid_handle().
 
 -doc "Internal exclusive connection acquisition; Attempt is a fresh caller-created reference.".
@@ -935,7 +953,7 @@ start_context(Supervisor, Config) ->
             {ok, #{
                 coordinator => Pid,
                 context => Context,
-                overrides => maps:with([timeout, total_timeout_ms], Config)
+                overrides => maps:with([timeout, total_timeout_ms, webhook_secret], Config)
             }};
         {error, Reason} ->
             call_error(new, Reason);
@@ -961,9 +979,40 @@ derive(_, _) ->
 
 -spec derived_options(config(), normalized_options()) -> {ok, normalized_options()} | failure().
 derived_options(Config, Options) ->
-    case admin_option(Config, Options) of
-        {ok, WithAdmin} -> identity_options(Config, WithAdmin);
-        Error -> Error
+    case webhook_option(Config, Options) of
+        {ok, WithSecret} ->
+            case admin_option(Config, WithSecret) of
+                {ok, WithAdmin} -> identity_options(Config, WithAdmin);
+                Error -> Error
+            end;
+        Error ->
+            Error
+    end.
+
+%% Like Python copy: empty/None inherits, then an effective None re-reads env.
+-spec webhook_option(normalized_options(), normalized_options()) ->
+    {ok, normalized_options()} | failure().
+webhook_option(Existing, Options) ->
+    Given = maps:get(webhook_secret, Options, null),
+    Inherited =
+        case Given of
+            null -> maps:get(webhook_secret, Existing, null);
+            <<>> when map_size(Existing) > 0 -> maps:get(webhook_secret, Existing, null);
+            _ -> Given
+        end,
+    Value =
+        case Inherited of
+            null ->
+                case os:getenv("OPENAI_WEBHOOK_SECRET") of
+                    false -> null;
+                    Env -> unicode:characters_to_binary(Env)
+                end;
+            _ ->
+                Inherited
+        end,
+    case valid_option(webhook_secret, Value) of
+        true -> {ok, Options#{webhook_secret => Value}};
+        false -> failure(invalid_argument, <<"Invalid webhook secret value">>)
     end.
 
 %% Constructor None/env; copy uses `given or inherited`, then None/env again.
@@ -1184,6 +1233,7 @@ option(Key, Value, {ok, Acc}) when
     Key =:= total_timeout_ms;
     Key =:= api_key;
     Key =:= admin_api_key;
+    Key =:= webhook_secret;
     Key =:= base_url;
     Key =:= data_residency;
     Key =:= organization;
@@ -1224,6 +1274,10 @@ valid_option(admin_api_key, null) ->
     true;
 valid_option(admin_api_key, Value) ->
     utf8(Value) andalso binary:match(Value, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch;
+valid_option(webhook_secret, null) ->
+    true;
+valid_option(webhook_secret, Value) ->
+    utf8(Value);
 valid_option(api_key, Value) when is_function(Value, 0) ->
     true;
 valid_option(api_key, Value) ->

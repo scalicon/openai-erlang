@@ -5,8 +5,12 @@ An unofficial OpenAI SDK for Erlang/OTP by SCALICON INC.
 Under development. Public Client lifecycle and buffered request/verb functions,
 retries/timeouts, sequential HTTP/1.1 reuse and buffered Responses create/retrieve/delete,
 cancel, compact and input-token count are implemented.
-Other resource methods, streaming and realtime connections are not yet implemented;
+Other HTTP resource methods, streaming and realtime connections are not yet implemented;
 client creation does not open network connections.
+
+Local [webhook signature verification](docs/API.md#webhooks) uses `webhook_secret`
+and `openai_webhooks:verify_signature/3,4`, including after HTTP Client close.
+It makes no network request; `unwrap` and webhook event models are not implemented.
 
 See [public contracts](docs/CONTRACTS.md) for the supported client options and
 lifecycle, and the agreed future resource/value interfaces.

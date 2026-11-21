@@ -1,0 +1,1459 @@
+{
+  "python_version": "3.52.0",
+  "declared_reference_sha": "311924f055110122991cc23b988a1836793551a1",
+  "commit_verification": "unverified",
+  "provenance": "Pinned source/version checked; local synthetic signatures; MockTransport not needed; no network; both classes before/after close",
+  "source_sha256": {
+    "lib/_webhooks.py": "ef636b9c0cdfcccd782fece682cf341cef9aad455719c312eec8dab75734e33c",
+    "lib/_client_auth.py": "1f638b49e63a77a94dbac45aa5efa564da6b146ee329655b7ffc4107220414ab",
+    "resources/webhooks/webhooks.py": "f730653c5937f4c723f5519c7e86823fcba0ee088c270ecbd8e02fd10e49c654"
+  },
+  "now": 1800000000,
+  "verification": [
+    {
+      "name": "plain",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "prefixed",
+      "client_secret": "whsec_c3ludGhldGljLXNlY3JldA==",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "prefixed_ignored_chars",
+      "client_secret": "whsec_!c3ludGhldGljLXNlY3JldA==",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "prefixed_extra_padding",
+      "client_secret": "whsec_c3ludGhldGljLXNlY3JldA=====",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "bare",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "multiple",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,wrong\tv1,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o= v2,unused"
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "nonascii_after_match",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o= v1,é"
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "nonascii_before_match",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,é v1,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_argument",
+          "after_close": "invalid_argument"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_argument",
+          "after_close": "invalid_argument"
+        }
+      }
+    },
+    {
+      "name": "boundary_-300_300",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1799999700"
+        ],
+        [
+          "webhook-signature",
+          "v1,N6Vmhgrrncn7OHZ8ctG9sYJE7wO7ukeusdzhep1Lx30="
+        ]
+      ],
+      "options": {
+        "tolerance": 300
+      },
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "boundary_300_300",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000300"
+        ],
+        [
+          "webhook-signature",
+          "v1,+Y7EKa6fwhNCwdhr2G4V+iOI/WJ48YkXWNuS33S1vfA="
+        ]
+      ],
+      "options": {
+        "tolerance": 300
+      },
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "boundary_-301_300",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1799999699"
+        ],
+        [
+          "webhook-signature",
+          "v1,QjVu5MhnHV7XZ765QYkUPIOr3wGPALFnuVaKFu8AG7c="
+        ]
+      ],
+      "options": {
+        "tolerance": 300
+      },
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        }
+      }
+    },
+    {
+      "name": "boundary_301_300",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000301"
+        ],
+        [
+          "webhook-signature",
+          "v1,R+JCmkqoCDvEVRZ4ndu8LoXNY7m41wh0azZHEsbh6UU="
+        ]
+      ],
+      "options": {
+        "tolerance": 300
+      },
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        }
+      }
+    },
+    {
+      "name": "boundary_0_0",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o="
+        ]
+      ],
+      "options": {
+        "tolerance": 0
+      },
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "boundary_-1_0",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1799999999"
+        ],
+        [
+          "webhook-signature",
+          "v1,7OKo4ZuPhVFSBARvR15hSGtSU4l92+CFZ7X68WOF6dk="
+        ]
+      ],
+      "options": {
+        "tolerance": 0
+      },
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        }
+      }
+    },
+    {
+      "name": "boundary_1_0",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000001"
+        ],
+        [
+          "webhook-signature",
+          "v1,6wzN6JpQT2Q1YSIkU564qz36VSwQVvBEHUZhx91qPzA="
+        ]
+      ],
+      "options": {
+        "tolerance": 0
+      },
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        }
+      }
+    },
+    {
+      "name": "boundary_0_-1",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o="
+        ]
+      ],
+      "options": {
+        "tolerance": -1
+      },
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        }
+      }
+    },
+    {
+      "name": "timestamp_'01800000000'",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "01800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,YrwOnAHhZKsNcYt9nqlRp76jogwDBNOemu/N3XYVc8Y="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "timestamp_'+1800000000'",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "+1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,hEsKByLMJ70JggBckhsKkwSkbTM4BhJ7ESPcPRCRyo8="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "timestamp_' 1800000000 '",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          " 1800000000 "
+        ],
+        [
+          "webhook-signature",
+          "v1,9gqCHO/Wwk7zqD53S8xEKEm/cvBUy9uBffpwN6bNoFY="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "timestamp_'1_800_000_000'",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1_800_000_000"
+        ],
+        [
+          "webhook-signature",
+          "v1,uKBeaCTl6Uq9kCIxX/d/7DVdMk8saWJIYpo85X3aZzM="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "invalid_timestamp_''",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          ""
+        ],
+        [
+          "webhook-signature",
+          "v1,p1kU/nVDgnHOOf7haOA42/aHvv2Tud6FXIUYI/0d6xU="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        }
+      }
+    },
+    {
+      "name": "invalid_timestamp_'invalid'",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "invalid"
+        ],
+        [
+          "webhook-signature",
+          "v1,3j8AVcs1JeB8O8h8d6NMhw61IQgU1z5djvRGoz20CE4="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        }
+      }
+    },
+    {
+      "name": "invalid_timestamp_'1.5'",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1.5"
+        ],
+        [
+          "webhook-signature",
+          "v1,Iw4zBDr+lKc8Trc14aN0AjGWbuHWMwi+fKEX4hyyxtI="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        }
+      }
+    },
+    {
+      "name": "invalid_timestamp_'1__800000000'",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1__800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,hDY6NobVtsGe7pTDFIWHwfx4iWGex+ni4QCEv5VHUas="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        }
+      }
+    },
+    {
+      "name": "tampered",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9IA==",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        }
+      }
+    },
+    {
+      "name": "different_json_bytes",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyJuIjoxLCJtZXNzYWdlIjoiZGlmZmVyZW50In0=",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        }
+      }
+    },
+    {
+      "name": "missing_header",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_argument",
+          "after_close": "invalid_argument"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_argument",
+          "after_close": "invalid_argument"
+        }
+      }
+    },
+    {
+      "name": "empty_signature",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          ""
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        }
+      }
+    },
+    {
+      "name": "unknown_version",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v2,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        }
+      }
+    },
+    {
+      "name": "missing_secret",
+      "client_secret": null,
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_argument",
+          "after_close": "invalid_argument"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_argument",
+          "after_close": "invalid_argument"
+        }
+      }
+    },
+    {
+      "name": "malformed_secret",
+      "client_secret": "whsec_a",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_argument",
+          "after_close": "invalid_argument"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_argument",
+          "after_close": "invalid_argument"
+        }
+      }
+    },
+    {
+      "name": "invalid_utf8",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "/w==",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_argument",
+          "after_close": "invalid_argument"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_argument",
+          "after_close": "invalid_argument"
+        }
+      }
+    },
+    {
+      "name": "override",
+      "client_secret": "wrong",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o="
+        ]
+      ],
+      "options": {
+        "secret": "synthetic-secret"
+      },
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "inherit_null",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o="
+        ]
+      ],
+      "options": {
+        "secret": null
+      },
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "empty_override",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,e2U3oU9HE3raBufmp5qUSB8tGLLPFqfHLoSiV415u28="
+        ]
+      ],
+      "options": {
+        "secret": ""
+      },
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "empty_client",
+      "client_secret": "",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,e2U3oU9HE3raBufmp5qUSB8tGLLPFqfHLoSiV415u28="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "unicode_secret",
+      "client_secret": "🔑",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,ab0L4uzJzYu/Q/T0TvYmW/kbNOgxSVHvtq5LP3iXCPs="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "unicode_signature_separator",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "1800000000"
+        ],
+        [
+          "webhook-signature",
+          "v1,wrong v1,in1jmLqZPPwY5yedy79OOBydGenmaQhBdVxpNBKcC0o="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "unicode_timestamp_'١٨٠٠٠٠٠٠٠٠'",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "١٨٠٠٠٠٠٠٠٠"
+        ],
+        [
+          "webhook-signature",
+          "v1,XLTfInOHJl98dnvhkudO/Gz+GOi4qJiJgp2k0Wq5eHQ="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "unicode_timestamp_'１８００００００００'",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "１８００００００００"
+        ],
+        [
+          "webhook-signature",
+          "v1,HE/uxfQo90u3rsQwe0CoLjW4i9nGAxRU+5Z1yQE37bE="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    },
+    {
+      "name": "unicode_timestamp_'\\x1c1800000000\\x1f'",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          "\u001c1800000000\u001f"
+        ],
+        [
+          "webhook-signature",
+          "v1,F6TZdxI6R1kYdQ/5XeJTdiBXqmAKtFN8Lb1ayu+/2Zo="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        },
+        "AsyncOpenAI": {
+          "before_close": "invalid_webhook_signature",
+          "after_close": "invalid_webhook_signature"
+        }
+      }
+    },
+    {
+      "name": "unicode_timestamp_'\\xa01800000000\\xa0'",
+      "client_secret": "synthetic-secret",
+      "payload_base64": "eyAibWVzc2FnZSI6ICLQn9GA0LjQstGW0YIg8J+MjSIsICJuIjogMSB9",
+      "headers": [
+        [
+          "Webhook-Id",
+          "evt_test"
+        ],
+        [
+          "WEBHOOK-TIMESTAMP",
+          " 1800000000 "
+        ],
+        [
+          "webhook-signature",
+          "v1,muk8+DaMDHud5HRxy8M8odrN5833T1Aiy362anzCYEU="
+        ]
+      ],
+      "options": {},
+      "expected": {
+        "OpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        },
+        "AsyncOpenAI": {
+          "before_close": "ok",
+          "after_close": "ok"
+        }
+      }
+    }
+  ],
+  "construction": [
+    {
+      "name": "absent",
+      "env": null,
+      "expected": {
+        "OpenAI": {
+          "original": null,
+          "derived": null
+        },
+        "AsyncOpenAI": {
+          "original": null,
+          "derived": null
+        }
+      }
+    },
+    {
+      "name": "env",
+      "env": "env-secret",
+      "expected": {
+        "OpenAI": {
+          "original": "env-secret",
+          "derived": "env-secret"
+        },
+        "AsyncOpenAI": {
+          "original": "env-secret",
+          "derived": "env-secret"
+        }
+      }
+    },
+    {
+      "name": "null_env",
+      "env": "env-secret",
+      "secret": null,
+      "expected": {
+        "OpenAI": {
+          "original": "env-secret",
+          "derived": "env-secret"
+        },
+        "AsyncOpenAI": {
+          "original": "env-secret",
+          "derived": "env-secret"
+        }
+      }
+    },
+    {
+      "name": "explicit",
+      "env": "env-secret",
+      "secret": "explicit",
+      "expected": {
+        "OpenAI": {
+          "original": "explicit",
+          "derived": "explicit"
+        },
+        "AsyncOpenAI": {
+          "original": "explicit",
+          "derived": "explicit"
+        }
+      }
+    },
+    {
+      "name": "empty",
+      "env": "env-secret",
+      "secret": "",
+      "expected": {
+        "OpenAI": {
+          "original": "",
+          "derived": ""
+        },
+        "AsyncOpenAI": {
+          "original": "",
+          "derived": ""
+        }
+      }
+    },
+    {
+      "name": "copy_empty",
+      "secret": "old",
+      "copy": "",
+      "expected": {
+        "OpenAI": {
+          "original": "old",
+          "derived": "old"
+        },
+        "AsyncOpenAI": {
+          "original": "old",
+          "derived": "old"
+        }
+      }
+    },
+    {
+      "name": "copy_null",
+      "secret": "old",
+      "copy": null,
+      "expected": {
+        "OpenAI": {
+          "original": "old",
+          "derived": "old"
+        },
+        "AsyncOpenAI": {
+          "original": "old",
+          "derived": "old"
+        }
+      }
+    },
+    {
+      "name": "copy_replace",
+      "secret": "old",
+      "copy": "new",
+      "expected": {
+        "OpenAI": {
+          "original": "old",
+          "derived": "new"
+        },
+        "AsyncOpenAI": {
+          "original": "old",
+          "derived": "new"
+        }
+      }
+    },
+    {
+      "name": "copy_absent",
+      "secret": "old",
+      "copy_absent": true,
+      "expected": {
+        "OpenAI": {
+          "original": "old",
+          "derived": "old"
+        },
+        "AsyncOpenAI": {
+          "original": "old",
+          "derived": "old"
+        }
+      }
+    },
+    {
+      "name": "copy_refresh",
+      "secret": null,
+      "copy_absent": true,
+      "later_env": "later",
+      "expected": {
+        "OpenAI": {
+          "original": null,
+          "derived": "later"
+        },
+        "AsyncOpenAI": {
+          "original": null,
+          "derived": "later"
+        }
+      }
+    },
+    {
+      "name": "copy_empty_inherited",
+      "secret": "",
+      "copy_absent": true,
+      "later_env": "later",
+      "expected": {
+        "OpenAI": {
+          "original": "",
+          "derived": ""
+        },
+        "AsyncOpenAI": {
+          "original": "",
+          "derived": ""
+        }
+      }
+    }
+  ]
+}
