@@ -1129,7 +1129,9 @@ origin(URL) ->
     #{scheme := Scheme, host := Host} = URI = uri_string:parse(URL),
     {string:lowercase(Scheme), string:lowercase(Host), maps:get(port, URI, 443)}.
 
-finished(#{sse := #{transport_end := true} = SSE, final := {ok, _}, gun_monitor := _} = State) ->
+finished(#{sse := #{transport_end := true} = SSE, final := {ok, _}, gun_monitor := _} = State) when
+    not is_map_key(close, SSE)
+->
     demonitor(maps:get(gun_monitor, State), [flush]),
     maps:get(coordinator, State) !
         {http_result_sent, maps:get(ref, maps:get(request, State)), self()},
@@ -1410,10 +1412,12 @@ report(#{sse := SSE, coordinator := Coordinator, request := #{ref := Ref}} = Sta
                     {ok, _} -> ok;
                     _ -> Result
                 end,
-            case maps:get(waiter, SSE) of
-                undefined -> ok;
-                F -> gen_server:reply(F, ClosedResult)
-            end,
+            lists:foreach(
+                fun(F) ->
+                    gen_server:reply(F, ClosedResult)
+                end,
+                maps:get(close_waiters, SSE)
+            ),
             exit(normal);
         false ->
             Reply =
@@ -1559,6 +1563,13 @@ sse_open(
             end
     end.
 
+sse_call(close, From, #{sse := #{close := true, close_waiters := Waiters} = SSE} = State) ->
+    State#{sse := SSE#{close_waiters := [From | Waiters]}};
+sse_call(_, From, #{sse := #{close := true}} = State) ->
+    %% A close waiter is not a competing reader. Do not mutate its cleanup
+    %% acknowledgement or the retained protocol state while closing.
+    gen_server:reply(From, sse_error(closed)),
+    State;
 sse_call(Action, {Caller, _} = From, #{sse := SSE, stage := Stage} = State) ->
     Owner = maps:get(owner, State),
     case {Action, Caller =:= Owner, maps:get(waiter, SSE)} of
@@ -1576,14 +1587,22 @@ sse_call(Action, {Caller, _} = From, #{sse := SSE, stage := Stage} = State) ->
                     gen_server:reply(From, ok),
                     exit(normal);
                 false ->
-                    finish({ok, #{}}, false, State#{sse := SSE#{waiter := From, close => true}})
+                    finish({ok, #{}}, false, State#{
+                        sse := SSE#{
+                            waiter := undefined, close => true, close_waiters => [From]
+                        }
+                    })
             end;
         {close, _, Waiter} ->
             case Waiter of
                 undefined -> ok;
                 _ -> gen_server:reply(Waiter, error_result(closed))
             end,
-            finish({ok, #{}}, false, State#{sse := SSE#{waiter := From, close => true}});
+            finish({ok, #{}}, false, State#{
+                sse := SSE#{
+                    waiter := undefined, close => true, close_waiters => [From]
+                }
+            });
         {_, false, _} ->
             gen_server:reply(From, sse_error(not_owner)),
             State;

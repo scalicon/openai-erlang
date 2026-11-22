@@ -28,6 +28,7 @@
 -export([heartbeat/1, heartbeat_interrupt/1, reader_guards/1, positive_limits/1]).
 -export([done_no_replay/1, consumer_exception/1, review_vectors/1]).
 -export([eof_tail/1, retained_limits/1, cursor_protocol/1]).
+-export([close_pending/1]).
 
 suite() ->
     [{timetrap, {seconds, 30}}].
@@ -66,7 +67,8 @@ all() ->
         review_vectors,
         eof_tail,
         retained_limits,
-        cursor_protocol
+        cursor_protocol,
+        close_pending
     ].
 
 init_per_suite(Config) ->
@@ -1761,6 +1763,187 @@ with_regression_stream(Body, Params, Options, Fun) ->
         ok = openai:close(C),
         ok = openai_https_fixture:stop(F)
     end.
+
+close_pending(Config) ->
+    {ok, Heartbeat} = file:read_file(capture_path(Config, "keepalive", ".sse")),
+    {ok, Structured} = file:read_file(capture_path(Config, "structured", ".sse")),
+    lists:foreach(
+        fun(Mode) ->
+            controlled(fun(C, Coordinator) ->
+                Parent = self(),
+                {Owner, OM} = spawn_monitor(fun() ->
+                    Format =
+                        case Mode of
+                            validator ->
+                                #{
+                                    name => <<"Answer">>,
+                                    schema => #{},
+                                    parse => fun(B) ->
+                                        Parent ! {race_paused, self()},
+                                        receive
+                                            race_continue -> {ok, json:decode(B)}
+                                        end
+                                    end
+                                };
+                            _ ->
+                                undefined
+                        end,
+                    {ok, Raw} = openai:get(C, <<"/sse">>, #{
+                        response_mode => responses,
+                        stream => true,
+                        timeout => null,
+                        total_timeout_ms => null
+                    }),
+                    Initial = openai_responses_stream:new(Format, []),
+                    ok = openai_stream:state(Raw, Initial),
+                    S = openai_stream:as_responses(Raw),
+                    Parent ! {race_open, self(), S},
+                    Result =
+                        case Mode of
+                            validator ->
+                                openai_responses_stream:get_final_response(S);
+                            _ ->
+                                %% Deterministic checkpoint between processing the real
+                                %% heartbeat and the helper's next pull. No SDK hook.
+                                {ok, K} = openai_stream:raw_next(S),
+                                {ok, Before} = openai_stream:state(S),
+                                {ok, [], After} = openai_responses_stream:handle_event(K, Before),
+                                ok = openai_stream:state(S, After),
+                                Parent ! {race_paused, self()},
+                                receive
+                                    race_continue -> openai_stream:next(S)
+                                end
+                        end,
+                    Kinds = [
+                        race_kind(Result),
+                        race_kind(openai_stream:state(S)),
+                        race_kind(openai_stream:state(S, Initial)),
+                        race_kind(openai_stream:metadata(S)),
+                        race_kind(
+                            openai_stream:fail(
+                                S,
+                                {error, #{
+                                    kind => closed,
+                                    message => <<"Stream closed">>
+                                }}
+                            )
+                        )
+                    ],
+                    Parent ! {race_result, self(), Kinds},
+                    receive
+                        race_release -> ok
+                    after 4000 -> error(owner_not_released)
+                    end
+                end),
+                S =
+                    receive
+                        {race_open, Owner, Cursor} -> Cursor
+                    after 2000 -> error(no_stream)
+                    end,
+                H = handler(),
+                H !
+                    {chunk,
+                        case Mode of
+                            validator -> Structured;
+                            _ -> Heartbeat
+                        end},
+                chunk_sent(H),
+                receive
+                    {race_paused, Owner} -> ok
+                after 2000 -> error(no_checkpoint)
+                end,
+                [Request] = maps:values(maps:get(requests, sys:get_state(Coordinator))),
+                Driver = maps:get(pid, Request),
+                Resources = monitored(Coordinator),
+                1 = erlang:trace(Driver, true, [send, 'receive']),
+                ok = sys:suspend(Coordinator),
+                try
+                    %% Withhold the real correlated cleanup acknowledgement. For
+                    %% natural_end, close also overtakes a pending fin/checkin.
+                    case Mode of
+                        natural_end ->
+                            %% Resume a real pull so Gun grants credit and observes
+                            %% fin; otherwise flow control correctly leaves it unread.
+                            Owner ! race_continue,
+                            H ! {finish, <<>>},
+                            receive
+                                {trace, Driver, send, {'$gen_call', _, {checkin, _, _, _}},
+                                    Coordinator} ->
+                                    ok
+                            after 2000 -> error(no_fin_checkin)
+                            end;
+                        _ ->
+                            ok
+                    end,
+                    {Closer, CM} = spawn_monitor(fun() ->
+                        Parent ! {race_close, self(), openai_stream:close(S)}
+                    end),
+                    receive
+                        {trace, Driver, send, {'$gen_call', _, {cancel, _, _}}, Coordinator} -> ok
+                    after 2000 -> error(close_not_accepted)
+                    end,
+                    {Other, XM} = spawn_monitor(fun() ->
+                        Parent ! {race_close, self(), openai_stream:close(S)}
+                    end),
+                    receive
+                        {trace, Driver, 'receive', {'$gen_call', {Other, _}, {sse, _, close}}} -> ok
+                    after 2000 -> error(second_close_not_accepted)
+                    end,
+                    case Mode of
+                        natural_end -> ok;
+                        _ -> Owner ! race_continue
+                    end,
+                    receive
+                        {race_result, Owner, Kinds} ->
+                            ?assertEqual([closed, closed, closed, closed, closed], Kinds)
+                    after 2000 -> error(no_closed_result)
+                    end,
+                    ?assert(is_process_alive(Driver)),
+                    receive
+                        {race_close, _, _} -> error(close_replied_before_cleanup)
+                    after 0 -> ok
+                    end,
+                    ok = sys:resume(Coordinator),
+                    receive
+                        {race_close, Closer, R1} -> ?assertEqual(ok, R1)
+                    after 3000 -> error(no_first_close_result)
+                    end,
+                    receive
+                        {race_close, Other, R2} -> ?assertEqual(ok, R2)
+                    after 3000 -> error(no_second_close_result)
+                    end,
+                    down(CM, Closer),
+                    down(XM, Other),
+                    downs(Resources),
+                    Owner ! race_release,
+                    down(OM, Owner),
+                    ok = openai:close(C)
+                after
+                    _ =
+                        try
+                            sys:resume(Coordinator)
+                        catch
+                            exit:_ -> ok
+                        end,
+                    _ =
+                        try
+                            erlang:trace(Driver, false, [send, 'receive'])
+                        catch
+                            error:badarg -> ok
+                        end,
+                    Owner ! race_continue,
+                    Owner ! race_release,
+                    _ = openai_stream:close(S)
+                end
+            end)
+        end,
+        [heartbeat, natural_end, validator]
+    ).
+
+race_kind({error, #{kind := Kind}}) ->
+    Kind;
+race_kind(_) ->
+    unexpected_success.
 
 stream_resources() ->
     [Coordinator] = [P || {_, P, _, _} <- supervisor:which_children(openai_sup)],

@@ -1150,6 +1150,13 @@ A non-owner read returns `kind => not_owner`; competing reads return
 failures and access after close are normalized, never raw `noproc`/Gun exits.
 After close, reads return `kind => closed`; the snapshot is no longer accessible.
 
+For HTTP streams, close acceptance is the boundary: subsequent reads, metadata
+and protocol state operations return `closed` while cleanup is still pending.
+They cannot replace the close caller or mutate retained protocol state. Reader
+and close waiters are separate; another close caller joins the existing cleanup
+without restarting its budget. Successful close still requires cleanup
+confirmation and driver DOWN, including when close overtakes natural EOF/checkin.
+
 Stream cursor exhaustion and resource completion are distinct. Deliver events
 in endpoint-defined order; failed/incomplete remain events and normal exhaustion
 then returns `eos`. Transport/decode errors are reported separately before the
