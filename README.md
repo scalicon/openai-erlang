@@ -15,6 +15,13 @@ Local [webhook signature verification](docs/API.md#webhooks) uses `webhook_secre
 and `openai_webhooks:verify_signature/3,4`, including after HTTP Client close.
 It makes no network request; `unwrap` and webhook event models are not implemented.
 
+HTTP [provider authentication](docs/API.md#http-providers) supports supplied
+Vertex/Bedrock bearer credentials, Bedrock SigV4 and native AWS/Google credential subsets implemented in Erlang/OTP.
+[Subject workload authentication](docs/API.md#subject-workload-authentication)
+provides lazy exchange/cache and an explicitly owned shared Auth. Native discovery,
+Protected HTTP X.509 and lazy GCP/Azure subject descriptors are available;
+executable discovery, MFA and provider/workload WSS integration remain incomplete.
+
 See [public contracts](docs/CONTRACTS.md) for the supported client options and
 lifecycle, and the agreed future resource/value interfaces.
 

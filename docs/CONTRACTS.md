@@ -23,6 +23,8 @@ are supported; binary keys and all unknown keys are rejected:
 
 | Option | Current validation/default |
 |---|---|
+| `provider` | Vertex/Bedrock factory definition; current supported modes and native-discovery limits are [below](#http-provider-and-subject-authentication). |
+| `workload_identity` | Subject/X.509 identity or explicit workload Auth; no API-key environment fallback. Shared Google credential Auth belongs to provider credentials, not this option. |
 | `api_key` | UTF-8 binary without NUL/CR/LF, callback, null or undefined. Absent/null/undefined at construction reads OPENAI_API_KEY; explicit empty does not. Empty/absent regular credentials require an admin credential. Copy null/empty inherits the effective key/callback. Invalid values never fall back. |
 | `admin_api_key` | UTF-8 binary without NUL/CR/LF, including empty; absent/null/undefined reads OPENAI_ADMIN_KEY at construction. Copy rules and per-request security are below. No callable admin provider. |
 | `webhook_secret` | UTF-8 binary, including empty; absent/null/undefined reads OPENAI_WEBHOOK_SECRET at construction. Only used for local webhook verification; not an API credential. |
@@ -136,8 +138,9 @@ name can be overridden (or removed) by the later canonical generated entry.
 This also applies to custom headers originating in `OPENAI_CUSTOM_HEADERS`.
 Only the final wire merge is case-insensitive. Request headers override that
 result regardless of casing, and request `omit` removes it. A canonical custom
-`omit` likewise removes it. Provider/workload identity and WebSocket organization
-behavior are outside this contract's implemented HTTP subset.
+`omit` likewise removes it. Provider-specific HTTP credential/account isolation is
+[below](#http-provider-and-subject-authentication); WebSocket organization behavior
+is outside this contract's implemented HTTP subset.
 
 ### Project
 
@@ -165,7 +168,8 @@ generated value without changing the Client option itself.
 
 Erlang uses binary values and immutable handles rather than Python strings and
 mutable client properties. NUL/CR/LF rejection is eager header-safety validation.
-Provider/workload identity and WebSocket behavior are outside this HTTP subset.
+Provider-specific HTTP behavior is [below](#http-provider-and-subject-authentication).
+Provider/workload WebSocket behavior remains outside this HTTP subset.
 Local tests verify formation/precedence of both headers; live application of project
 or organization by OpenAI has not been verified.
 
@@ -214,7 +218,7 @@ There is no mutable setter or new environment variable for residency.
 
 The implemented direct/raw Realtime subset also resolves WebSocket routing from
 the effective Client configuration; see [Realtime WSS](#direct-raw-realtime-wss).
-Provider/workload/X.509 transitions remain future integration gates.
+X.509 supports global/us/eu mTLS transitions. Provider/workload WSS remains a future gate.
 Local mappings/build-request/CT checks and a global-endpoint live request do not
 constitute regional delivery or storage evidence.
 
@@ -674,7 +678,7 @@ Close/cancel/startup failure retain the established monitor-based cleanup and
 bounded escalation. A pending CONNECT may require escalation and exceed close's
 confirmation budget: timeout still means closing, not confirmed cleanup. Gun and
 its tunnel processes must terminate before cleanup is claimed. HTTP/SOCKS proxies,
-proxy environment/NO_PROXY, cookies, SDK WSS and provider/X.509 integration are
+proxy environment/NO_PROXY, cookies, SDK WSS and provider/workload WSS integration are
 not implemented by this HTTPS proxy subset. Cookie handling will need its own
 request/redirect lifecycle tests; dropping explicit Cookie on a redirect does not
 constitute a cookie jar.
@@ -1233,8 +1237,9 @@ Admin credentials obey the same foreign-target explicit omission, redirect
 stripping (including A→B→A) and certificate isolation as existing account auth.
 Connections remain keyed by origin/TLS settings, not either credential.
 
-Provider/workload/X.509 and WebSocket integration are separate unsupported
-capabilities, not implemented by these two flags. Generic JSON admin requests
+Provider ownership and subject/X.509 workload auth have separate rules below;
+provider/workload WebSocket integration is not implemented by these two flags.
+Generic JSON admin requests
 are not a dedicated admin resource/Page API or proof of real admin privileges.
 Counterparts: [constructor/copy/auth selection](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_client_auth.py),
 [admin header](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_client.py#L551),
@@ -1419,3 +1424,256 @@ Counterparts: [Realtime resource/Connection](https://github.com/openai/openai-py
 [WS query](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_base_client.py#L577),
 [native options](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/websocket_connection_options.py),
 [raw-byte contract tests](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/tests/lib/test_realtime_websocket_contract.py).
+
+## HTTP provider and subject authentication
+
+Provider factories are immutable definitions, not processes, plugins or credential
+registries. They capture routing/source selection without invoking callbacks or
+network discovery. Vertex project/location use truthy explicit values then
+`GOOGLE_CLOUD_PROJECT`/`GOOGLE_CLOUD_LOCATION` at factory time; an explicit HTTPS
+root bypasses those fields. The global host differs from regional hosts. Vertex
+owns Authorization, rejects final account/project/api-key headers, confines
+authentication to its configured origin and disables redirect following.
+Its callback must return a nonempty printable ASCII bearer token without spaces.
+The current Erlang callback is bounded by total deadline/cancellation, following
+the synchronous reference path. Pinned async Vertex additionally applies the
+request read timeout to supplied-token evaluation; that timing mapping remains
+unimplemented. No full async provider timeout parity is claimed.
+
+Bedrock distinguishes Mantle and Runtime endpoints/partitions. Supplied binary
+bearer, token callback and explicit AWS modes are mutually exclusive. An absent
+factory `api_key` may select `AWS_BEARER_TOKEN_BEDROCK`; explicit `null` suppresses
+that fallback. Selection is captured by the factory; a selected environment
+bearer is read again per attempt. Empty explicit credentials are invalid.
+The factory's own `base_url` absence reads `AWS_BEDROCK_BASE_URL`, while `null`
+suppresses it. Region resolves explicit → AWS region environment → selected
+profile. Profile resolution may read files at Client construction/copy, but
+credentials/callback/exchange remain lazy. Canonical endpoint family/region
+conflicts fail locally.
+
+Providers reject top-level API/admin credentials, workload identity and routing
+overrides; they do not inherit account-key, organization/project or custom-header
+environment. Explicit Client headers still participate in normal merging.
+Changing provider clears inherited custom/account defaults; same-provider copy
+inherits them. After final header merging, custom Authorization must be absent
+before provider preparation. A provider can restore Authorization after omission:
+omission does not turn provider auth off. Provider auth is provider-owned rather
+than an admin-key fallback chosen by generic request security flags.
+
+SigV4 signs the final buffered method/URL/query/headers/body, including SDK attempt
+headers, with a frozen credential snapshot and fresh UTC date on every attempt.
+The AWS signing headers are replaced, not accumulated. Normalization, payload
+hash and scope follow the locked signer vectors; session credentials are supported.
+SigV4 disables redirect following and rejects an explicit request to enable it.
+Supplied AWS callbacks are interruptible one-shot workers, not cached closures;
+ordinary binary bearer/static AWS paths allocate no credential callback worker.
+
+The native AWS implementation currently covers normal environment credentials,
+static shared/config profiles and profile-based region selection. Explicit
+profile skips top-level environment credentials. Static credentials remain cached
+within one view; ordinary copy starts independent lazy state. Expiring environment
+credentials retain that selected source on refresh, with 15-minute advisory and
+10-minute mandatory windows: advisory failure may retain an unexpired snapshot;
+mandatory failure propagates. No idle timer, eviction or implicit chain reselection
+is introduced. Role/web-identity/SSO sources retain their selected configuration
+and credential snapshots. Configured unsupported MFA/executable branches reject
+instead of silently choosing lower-priority credentials.
+
+Implemented native AWS modes include legacy EC2/boto files, ordinary AssumeRole/
+source-profile chains, web identity, legacy/session SSO with OIDC refresh,
+Login cache/DPoP refresh and ECS/IMDS. Source files support quoted profiles,
+indented values and nested service dictionaries without flattening them into
+credentials. Native STS/SSO/Login use their own retry policy: legacy defaults
+five attempts, standard three, configurable by native AWS settings; these are
+not OpenAI API retries. Standard retries retain the per-client quota. Native
+service endpoint/environment overrides, STS regional/legacy signing region,
+common partition suffixes and FIPS/dual-stack settings are separate from the
+provider's API endpoint. Advanced/experimental retry and configuration surface
+is not complete: adaptive and AWS_NEW_RETRIES_2026 fail explicitly. Interactive
+MFA is not implemented: a configured mfa_serial returns unsupported_option
+before STS and never opens a terminal prompt. This is not full botocore parity.
+An MFA callback mapping is reserved for later implementation: its required live
+AssumeRole validation has no authorized credentials, role or MFA device available.
+In the pinned refresher, even the first failed refresh consumes that refresher's
+single invocation; a newly constructed runtime has a fresh refresher. No such
+callback option is currently exposed by this SDK.
+Programs are never launched. Botocore's `credential_process`
+uses argv plus `communicate()` without a communication timeout; Google executable
+credentials use `subprocess.run` with a source-defined timeout (noninteractive
+default 30 seconds, range 5–120 seconds). Python timeout cleanup kills/waits for
+the direct child; neither source establishes a general descendant-tree guarantee.
+Bounded cancellation/owner/context-shutdown cleanup is an additional Erlang SDK
+requirement. OTP port DOWN alone does not prove OS-child exit. The SDK remains Erlang/OTP-only: no own C helper, NIF or native controller is
+part of this scope. No numeric-PID signalling is used as a cleanup proof; these modes
+return `unsupported_option` before process launch. The normal public HTTPS-only
+policy is unchanged for public requests. Internal ECS/IMDS and basic GCE ADC
+use the same narrow metadata exception as the Azure/GCP subject helpers below.
+ECS defaults to2-second attempts (three attempts), IMDS to1 second (one attempt),
+with source environment settings for IMDS. IMDSv2 obtains its token before role
+and credential retrieval; configured v1 disablement prevents fallback. API
+credentials and certificates never enter these requests. This does not establish
+full native compatibility. IMDS expiry extension uses the source15-minute
+window plus120–600-second jitter; ECS expiry is not extended. Empty/invalid JSON
+metadata responses retry within the source attempt budget. Source-specific
+credentials never fall through to API bearer authentication.
+
+Google file descriptors use binary-keyed JSON configuration loaded lazily from
+`file`, or supplied as `info`, plus separate typed `tls`/`trust_env`/HTTPS `proxy`.
+Explicit credentials select that source without ADC. Default file discovery uses
+`GOOGLE_APPLICATION_CREDENTIALS`, then the Cloud SDK ADC file and basic GCE
+metadata. GCE checks metadata-flavor, obtains account information and a scoped
+token; no project/region is inferred from API success. GCE metadata supports
+none/default/strict mTLS selection with its own certificate paths. Default mode
+can fall back to approved HTTP metadata after TLS/HTTP failure; strict cannot.
+Agent Identity certificate discovery and certificate-chain POST use the source
+opt-out rules and SPIFFE trust-domain check. Startup polling is restricted to
+the well-known credential directory and remains cancellable in the auth job. Each ordinary copy selects independent
+state. Loaded credential configuration and refreshed refresh_token stay in that
+view; source files are not re-read on each cached request. Google file loading
+retains a validated source selection when its first remote refresh fails;
+an ordinary copy performs its own discovery. Default ADC external-account loading
+can make the reference Resource Manager project lookup, using the file quota
+project before the environment override is applied to API requests. A finite
+explicit file/info descriptor constructs credentials directly and does not make
+that default-loader lookup. Nested impersonation source tokens are cached within
+their owning view, separately from the resulting impersonated token.
+Google file loading
+requests the cloud-platform scope, with IAM source scopes for impersonation.
+Quota project snapshots `GOOGLE_CLOUD_QUOTA_PROJECT` before the file value at
+initial discovery and is sent
+as x-goog-user-project when nonempty. Expiry absent/null means no expiry; refresh
+threshold is225 seconds. Accepted zero expiry is used by the current call and
+refreshes on the next lookup. Native-token headers are not subjected to the
+stricter user-supplied Vertex callback token rule.
+
+Current Google file flows cover authorized-user OAuth refresh, RS256
+service-account assertions, external-account file/HTTPS text/JSON subjects and
+STS, external authorized-user refresh, service-account impersonation and ES256
+GDCH. GDCH format1/key ID are required; no audience is invented and its CA file
+configures that exchange. Nondefault-universe service accounts use self-signed
+scoped JWTs. External subjects include AWS environment/IMDS signing, approved
+Azure/GCP plaintext metadata, file/HTTPS and certificate sources. Workforce
+userProject applies only without Basic client authentication. Explicit/env/
+context/home/GKE certificate discovery uses a frozen certificate/key snapshot;
+API client certificates are never borrowed. Google OAuth requests use the
+reference three-attempt retry conditions and jitter; external STS remains a
+single request. Token-usage metrics preserve the source credential type without
+pretending the runtime is Python. Arbitrary Credentials subclasses, delegated/
+nonblocking object transformations and every optional source-library setting
+are not represented by the finite file/info descriptor API.
+Explicitly shared Google Auth uses the same standalone context engine; its
+descriptor is already scoped for Vertex. Passing that Auth is an opt-in sharing
+extension, not default shared state or an emulation of arbitrary Python
+Credentials subclasses. Native token access is internal, and that Auth kind
+cannot become an OpenAI workload identity. Ordinary file/info descriptors still
+have independent lazy caches on copy. Executables reject before launch. These positive file flows
+do not establish complete google-auth parity. Google HTTPS exchanges reuse the
+HTTP redirect mechanism with the Requests30-hop bound, retain HTTPS verification
+and reject HTTPS downgrade; metadata never follows redirects.
+
+Waiting for an already-running native Google refresh uses the request's pool
+timeout as the credential-lock budget, bounded by the total deadline. This is
+distinct from HTTP pooling, which has no queue. The refresh that acquired the
+lock uses its HTTP connect/read budgets. A supplied Vertex callback currently
+follows synchronous Python timing: cancellation/total deadline can interrupt it,
+but no hidden read timer starts at callback entry. Pinned asynchronous Python
+applies read timeout to that callback. The single Erlang implementation
+explicitly follows sync timing, including read=0: the callback can complete
+before HTTP read timeout. This is the accepted mapping, not full async timing
+parity. Supplied callbacks do not implement native executable discovery.
+
+Azure subject metadata is fixed to169.254.169.254:80 and
+/metadata/identity/oauth2/token; GCP subject metadata uses the fixed identity path
+on metadata.google.internal/169.254.169.254:80. Connections go directly to the
+approved IP, with no DNS-based retargeting, proxy, API/admin credentials, account
+headers, cookies or API certificates. Only source metadata headers/query are
+sent. Unknown endpoint/port/path overrides are rejected. Source budgets are
+independent milliseconds (default10000, null disables them); the API waiter still
+honors cancellation/death/total deadline and tracked cleanup. Reduced metadata
+configurability and no proxy/redirects are explicit security adaptations. This
+exception does not enable arbitrary public HTTP URLs.
+
+Subject identity uses a user callback (`jwt` or `id`) or lazy Kubernetes JWT file
+descriptor. A refresh reads the subject, sends the reference JSON grant to a
+separate HTTPS exchange endpoint and caches the access token/monotonic expiry.
+Default buffer is 1200 seconds; refresh delay is
+`max(expires_in - min(buffer, expires_in / 2), 0)`. Booleans follow the pinned
+subject numeric-expiry behavior; nonpositive expiry is unusable. Nonfinite JSON
+numbers are not accepted by stdlib JSON. Timing is represented in milliseconds.
+Neither API credentials/custom headers nor API TLS client certificates are
+borrowed for a subject exchange. It has its own trust/settings and 10-second
+HTTP phases, no redirects or subject-exchange retries; API total deadline still
+bounds its caller. Proxy-environment/NO_PROXY support remains incomplete as for
+the existing Gun transport; explicit HTTPS proxy settings are separate.
+
+Every ordinary identity `copy`/`with_options` receives a fresh view reference.
+Allocation occurs on first use; idle entries contain only cache/source/error
+data, with no idle process/port/connection/timer. Used view data stays until shared
+HTTP context close, even if its immutable handle is dropped. This accepted
+lifetime adaptation has no eviction or eight-view bound and is not a VM memory
+guarantee. Same-view callers share one refresh. Waiting caller death/deadline
+detaches that caller; the last waiter cancels the job. A replacement refresh
+waits for job DOWN and its tracked auth HTTP resources to finish cleanup.
+Private auth I/O shares the existing driver/worker registry but not public request
+admission slots; it must not become a ninth request blocked behind eight API
+callers awaiting credentials. API payloads remain in their request drivers.
+
+An explicit `openai_auth` is an opt-in shared object with its own temporary root
+context and deterministic close. Borrowing Clients do not own it; closing either
+side does not close the other. Its constructor is lazy, creation/copy do not run
+subject code, and creator death alone does not close the context. Application
+shutdown cancels its jobs and I/O. Active close uses the existing cleanup marker
+only after resources terminate; dead-context close is a no-op without historical
+cleanup proof. No second async SDK/helper process hierarchy is created.
+Auth close waits up to two seconds for confirmed cleanup after close acceptance;
+ordinary Client close retains its existing one-second cleanup wait. A timeout
+is not successful cleanup confirmation.
+
+Only auth actually selected for a request can trigger subject acquisition or auth
+401 replay. Explicit final Authorization and request omission bypass exchange;
+Client-only omission with no request exemption fails before subject evaluation.
+Admin-only security uses the admin key without the subject. An authenticated 401
+conditionally invalidates the token actually used, confirms prior resource cleanup,
+then replays the original buffered request once within that SDK attempt.
+If the replay also returns 401, its rejected token is conditionally invalidated
+without a third auth-driven send; the next independent request obtains a fresh token.
+Ordinary retries remain separately bounded and reuse original effective config/total deadline.
+A stale 401 must not discard a newer token. Raw transport status/results remain
+unchanged; public error classification remains at the Client/resource layer.
+
+The confirmed pinned edge `copy(api_key="")` from a subject-identity Client
+disables workload authentication and sends the literal `Bearer workload-identity-auth`.
+That compatibility transition alone creates the placeholder value. It is never an
+internal exchange credential, ordinary workload key or validation bypass. The
+original Client is unchanged; no subject callback/exchange occurs for that copy.
+
+Callback failures are safe errors without original reason/stack/value. OAuth
+400/401/403 expose `kind=oauth_error`, status, explicit `body`/`raw_body` and
+`oauth_error` code when present. Their message is generic, unlike Python's optional
+`error_description` projection, so response text is not automatically diagnostic.
+These fields are data for deliberate inspection, not automatic log content.
+Protected X.509 uses the fixed https://mtls.auth.openai.com/oauth/token URL and
+the API Client's verified TLS/client-certificate transport, stripped of API
+credentials/headers/query. It sends the x509 token type without subject_token.
+Exchange phases use min(request phase,10000), with disabled phases capped at10000.
+Exchange retries are min(Client max_retries,2), independent of request retry
+override; hints allow zero and up to120 seconds, without jitter. Terminal OAuth
+400/401/403 do not retry and expose a safe error-only body plus explicit original
+raw bytes. Access token/type/positive finite expiry are checked. Proactive
+transient refresh failure may retain an unexpired token and retry refresh after
+500ms; terminal failure or expired tokens cannot use that fallback.
+
+X.509 API requests remain at the effective configured origin, validate Host and
+reject API-key/proxy credential headers, including underscore spellings. Explicit
+Authorization/removal bypasses exchange but not these checks; redirects are off.
+Ambient Authorization is filtered on X.509 construction/transition; explicit
+Client/request overrides remain. Default URL/residency provenance is retained
+across immutable copies, so mode changes remap default/global/us/eu endpoints
+without rewriting explicitly configured roots. Client certificates never become
+foreign-origin credentials. Provider/workload Realtime integration remains
+unimplemented by these HTTP modes.
+
+Counterparts: [provider preparation](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_client_auth.py),
+[subject cache/exchange](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/auth/_workload.py),
+[AWS adapter](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_bedrock_auth.py),
+[locked native dependencies](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/uv.lock).

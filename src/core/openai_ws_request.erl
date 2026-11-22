@@ -53,6 +53,10 @@ valid_url(_) ->
     false.
 
 -spec prepare(openai_client:config(), options()) -> {ok, prepared()} | failure().
+prepare(#{provider := Provider}, _) when Provider =/= null ->
+    failure(unsupported_option);
+prepare(#{workload_identity := Identity}, _) when Identity =/= null ->
+    failure(unsupported_option);
 prepare(Config, Options) ->
     try
         true = is_map(Options),

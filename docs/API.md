@@ -20,6 +20,9 @@
   - [openai_realtime_connection](#openai_realtime_connection)
 - [Webhooks](#webhooks)
   - [openai_webhooks:verify_signature/3,4](#openai_webhooksverify_signature34)
+- [HTTP providers](#http-providers)
+- [Subject workload authentication](#subject-workload-authentication)
+  - [X.509 workload authentication](#x509-workload-authentication)
 - [Response values](#response-values)
 - [Options](#options)
 - [TLS, proxy and redirects](#tls-proxy-and-redirects)
@@ -609,7 +612,9 @@ HTTPX configuration parity. See [transport scope](CONTRACTS.md#http-client-and-t
 
 | Key | Accepted value | `new/1` default | `with_options/2` when absent/`undefined` |
 |---|---|---|---|
-| `api_key` | UTF-8 binary without NUL/CR/LF, callback, `null` or `undefined`; empty needs another configured credential | Absent/null/undefined reads `OPENAI_API_KEY` once; explicit empty does not | Null/empty/undefined inherits the key or callback |
+| `provider` | Factory value from `openai_providers:vertex/1` or `bedrock/1`; see supported modes below | `null`; account credential/routing environment is not inherited by a provider | Preserve factory, configure a fresh auth view; explicit `null` exits provider mode |
+| `workload_identity` | Subject/X.509 identity map or explicit `openai_auth:auth()`; see below | `null`; a configured identity suppresses API-key environment fallback | Preserve identity; ordinary identity copies have independent caches; an explicit Auth is shared |
+| `api_key` | UTF-8 binary without NUL/CR/LF, callback, `null` or `undefined`; empty needs another configured credential | Absent/null/undefined reads `OPENAI_API_KEY` once; explicit empty does not | Null/empty/undefined inherits the ordinary key or callback; subject-auth transition is described [below](#subject-workload-authentication) |
 | `admin_api_key` | UTF-8 binary without NUL/CR/LF, including empty, or `null`/`undefined`; no callable | Read `OPENAI_ADMIN_KEY` for absent/`null`/`undefined` | Inherit; inherited null re-reads environment |
 | `webhook_secret` | UTF-8 binary (including empty), `null` or `undefined`; no callable | Read `OPENAI_WEBHOOK_SECRET` for absent/`null`/`undefined` | Inherit; an inherited null re-reads environment; explicit empty also inherits |
 | `websocket_base_url` | HTTPS/WSS binary URL (query allowed), empty binary, `null` or `undefined` | Derive from effective HTTP base; no dedicated environment variable | Inherit for absent/undefined/null/empty; a nonempty explicit URL replaces WS routing |
@@ -812,6 +817,129 @@ exception reason, stack or value. Public request methods evaluate it for each
 Bearer attempt. The lifecycle-only callback example still makes no request. Callback lifecycle
 and the difference from Python's mutable last-key property are described in
 [CONTRACTS](CONTRACTS.md#supported-client-lifecycle).
+
+## HTTP providers
+
+`openai_providers:vertex(Options)` and `openai_providers:bedrock(Options)` return
+`{ok, openai_providers:provider()} | {error, openai:error()}`. Pass the factory
+value as `openai:new(#{provider => Provider})`. Top-level `api_key`,
+`admin_api_key`, `base_url`, `data_residency` and `workload_identity` cannot
+also configure a provider's credentials/routing. Provider options belong inside
+the factory. No callback/network operation occurs at construction/copy;
+profile-based region resolution may read local configuration.
+
+Implemented request modes:
+
+| Provider | Configuration | Authentication |
+|---|---|---|
+| Vertex | `base_url`, or `project`/`location` with Google environment fallback | `token_provider => fun(() -> binary())`, evaluated once per attempt |
+| Bedrock | `endpoint => mantle` (default) or `runtime`, `region` and optional `base_url` | `api_key` binary, `token_provider`, or selected `AWS_BEARER_TOKEN_BEDROCK` |
+| Bedrock SigV4 | Same endpoint settings | `access_key_id` + `secret_access_key`, optional `session_token`; or `credential_provider` returning an atom-keyed map with those binary values |
+| Bedrock native subset | Explicit `profile`, or default AWS source selection | Environment/static/legacy files, ordinary AssumeRole/web identity, cached/session SSO, Login/DPoP and ECS/IMDS, per auth view |
+| Vertex Google file subset | `credentials => #{file => Path}` or `#{info => JSONMap}`; optional separate `tls`, `trust_env`, `proxy` in that descriptor | Authorized-user refresh, service-account JWT, external-account file/HTTPS/certificate/AWS subjects, external authorized user, impersonation and GDCH exchanges |
+
+Native executable discovery remains unsupported; supplied callbacks are a
+separate mechanism. MFA is not implemented, and a configured mfa_serial is
+rejected before STS without a prompt. Advanced native configuration remains
+limited; see [CONTRACTS](CONTRACTS.md#http-provider-and-subject-authentication).
+Google explicit-file or `GOOGLE_APPLICATION_CREDENTIALS`/Cloud SDK/GCE discovery
+is lazy. The configured Google file types have the subset described in
+[CONTRACTS](CONTRACTS.md#http-provider-and-subject-authentication), not arbitrary
+Python Credentials objects or complete native parity.
+
+An explicitly shared Google credential runtime uses the same owned Auth context:
+`{ok, Auth} = openai_auth:new(#{google_credentials => Descriptor})`, then
+`openai_providers:vertex(#{base_url => URL, credentials => Auth})`. Close Auth
+explicitly after its borrowing Clients. This is opt-in sharing with a separate
+lifetime, not the default for ordinary descriptor/copy handles. Native token
+retrieval/invalidation is internal: public `get_token`/`invalidate_token` reject
+this Auth kind with `invalid_argument`. It is not a `workload_identity` value.
+Configured unsupported sources return `unsupported_option` before execution or
+network acquisition. Executable programs are never launched. This is not full
+provider/native compatibility. Current static profile parsing does not implement
+the complete botocore configuration surface. The implementation uses Erlang/OTP
+only; no native executable cleanup helper is included.
+
+```erlang
+{ok, Provider} = openai_providers:vertex(#{
+    project => <<"example-project">>, location => <<"global">>,
+    token_provider => fun() -> <<"supplied-bearer-token">> end
+}),
+{ok, Client} = openai:new(#{provider => Provider}).
+```
+
+Close `Client` in `try/after` when using it. See the
+[local fake-key examples](../examples/README.md#local-provider-and-subject-authentication),
+[detailed auth contract](CONTRACTS.md#http-provider-and-subject-authentication),
+and pinned [Vertex](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/providers/vertex.py)
+and [Bedrock](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/providers/bedrock.py).
+
+## Subject workload authentication
+
+An identity has binary `identity_provider_id` and `service_account_id`, a
+`provider => #{token_type => jwt | id, get_token => fun(() -> binary())}`, and
+optional numeric `refresh_buffer_seconds` (default `1200`, seconds).
+Use `openai:new(#{workload_identity => Identity})` for a context-owned lazy cache.
+No subject evaluation or exchange occurs at `new`/`copy`. Every ordinary identity
+copy has an independent cache; concurrent uses of the same handle share refresh.
+X.509 authentication is described below. GCP and Azure helpers return lazy typed
+subject-provider descriptors; they do not contact metadata at construction.
+
+For the pinned subject-auth copy transition only, `copy(Client, #{api_key => <<>>})`
+disables workload auth and sends the reference literal `Bearer workload-identity-auth`.
+It does not evaluate the subject or change the original Client.
+
+For explicit sharing and a separate lifetime:
+
+```erlang
+Identity = #{identity_provider_id => <<"idp_example">>,
+    service_account_id => <<"sa_example">>,
+    provider => #{token_type => jwt, get_token => fun() -> <<"subject-token">> end}},
+{ok, Auth} = openai_auth:new(Identity),
+{ok, Client} = openai:new(#{workload_identity => Auth}).
+```
+
+Close `Client` and then `Auth` in `try/after`. Client close does not close a
+borrowed Auth. Auth close does not close borrowing HTTP clients; later token
+acquisition returns `closed`. This explicit shared object is an Erlang extension.
+Active Auth close has a separate two-second cleanup wait; timeout does not
+confirm cleanup. It does not change the ordinary Client close budget.
+
+| Function | Result / parameters |
+|---|---|
+| `openai_auth:new(Identity)` / `new(Identity, Options)` | `{ok, auth()} | {error, openai:error()}`; options: HTTPS `token_exchange_url`, separate `tls`, `trust_env` and HTTPS `proxy`; default exchange is `https://auth.openai.com/oauth/token` |
+| `openai_auth:get_token(Auth)` / `get_token(Auth, #{total_timeout_ms => N})` | `{ok, binary()} | {error, openai:error()}`; `N` is nonnegative milliseconds or `null`; default `null`; source HTTP phases retain their separate 10-second budget |
+| `openai_auth:invalidate_token(Auth)` / `invalidate_token(Auth, Expected)` | `ok | {error, openai:error()}`; binary invalidates only that cached token, `null` always invalidates; no exchange |
+| `openai_auth:close(Auth)` | `ok | {error, openai:error()}`; confirmed owned-resource cleanup for an active context, safe dead-context no-op with the same historical-cleanup limit as Client close |
+| `openai_auth:k8s_service_account_token_provider()` / `...(Path)` | `{ok, subject_provider()} | {error, openai:error()}`; UTF-8 binary path, default `/var/run/secrets/kubernetes.io/serviceaccount/token`; refresh reads and strips the file, not construction or each cached use |
+| `openai_auth:gcp_id_token_provider()` / `...(Options)` | Lazy ID-token descriptor; `audience` binary defaults to `https://api.openai.com/v1`; `timeout` milliseconds or null, default `10000` |
+| `openai_auth:azure_managed_identity_token_provider()` / `...(Options)` | Lazy JWT descriptor; binary `resource` defaults to `https://management.azure.com/`, `api_version` to `2018-02-01`; optional binary/null `object_id`, `client_id`, `msi_res_id`; millisecond/null `timeout`, default `10000` |
+
+Errors include safe `subject_token_provider_failed`, `credential_provider_failed`,
+`oauth_error`, `timeout`, `closed` and transport errors. Messages do not contain
+subject/access tokens or callback exception details. See
+[CONTRACTS](CONTRACTS.md#http-provider-and-subject-authentication) and pinned
+[subject helper/cache](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/auth/_workload.py).
+Sync/async callers use this same Erlang mechanism in separate calling processes.
+
+### X.509 workload authentication
+
+```erlang
+Identity = #{type => x509, identity_provider_id => <<"idp_example">>,
+    service_account_id => <<"sa_example">>},
+{ok, Client} = openai:new(#{workload_identity => Identity,
+    tls => #{certfile => <<"client.pem">>, keyfile => <<"client-key.pem">>}}).
+```
+
+Use `try/after` to close Client. The default API endpoint is
+`https://mtls.api.openai.com/v1`; `data_residency` supports global/us/eu for this
+mode. The authentication endpoint is fixed and cannot be replaced through
+`token_exchange_url`. Identity IDs must be nonempty binaries; optional
+`refresh_buffer_seconds` is nonnegative, default `1200`. API TLS settings supply
+the client certificate, with peer/hostname verification. This authenticates tokens
+using X.509 and is distinct from merely enabling transport mTLS.
+See [protected exchange/lifecycle rules](CONTRACTS.md#http-provider-and-subject-authentication)
+and pinned [X.509 implementation](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/auth/_x509.py).
 
 ## TLS, proxy and redirects
 

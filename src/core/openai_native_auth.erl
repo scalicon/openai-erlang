@@ -1,0 +1,705 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+
+-module(openai_native_auth).
+
+-moduledoc "Internal native credential acquisition; executable sources are never launched.".
+
+-export([refresh/2, refresh/4, region/1]).
+
+-spec refresh(openai_providers:definition(), map()) -> {ok, map()} | {error, openai:error()}.
+refresh(#{name := bedrock} = Definition, State) ->
+    refresh(Definition, State, undefined, undefined);
+refresh(_, _) ->
+    failure(unsupported_option).
+
+-spec refresh(
+    openai_providers:definition(),
+    map(),
+    {pid(), reference()} | undefined,
+    reference() | undefined
+) ->
+    {ok, map()} | {error, openai:error()}.
+refresh(#{name := bedrock, source := Source}, State, Target, View) ->
+    try
+        Credential = acquire(
+            Source, with_sink(State, maps:get(source_sink, Source, undefined)), Target, View
+        ),
+        case Credential of
+            {ok, #{credentials := Value, expires := Expires, state := Selected}} ->
+                Refresh =
+                    case Expires of
+                        infinity -> infinity;
+                        _ -> Expires - 900000
+                    end,
+                {ok, #{
+                    token => Value, expires => Expires, refresh => Refresh, source_state => Selected
+                }};
+            Error ->
+                Error
+        end
+    catch
+        _:_ -> failure(credential_provider_failed)
+    end;
+refresh(_, _, _, _) ->
+    failure(unsupported_option).
+
+acquire(_, #{type := aws_remote} = State, Target, View) ->
+    remote(State, Target, View);
+acquire(_, #{type := aws_env}, _, _) ->
+    case environment() of
+        absent -> failure(credential_provider_failed);
+        Result -> Result
+    end;
+acquire(_, #{type := aws_static, credentials := Credentials} = State, _, _) ->
+    {ok, #{credentials => Credentials, expires => infinity, state => State}};
+acquire(Source, _, Target, View) ->
+    {Profile, Explicit} = profile(Source),
+    ConfigBytes = file("AWS_CONFIG_FILE", ".aws/config"),
+    SharedBytes = file("AWS_SHARED_CREDENTIALS_FILE", ".aws/credentials"),
+    Config = service_config(
+        source_config(Source, section(ConfigBytes, config_profile(Profile))), ConfigBytes
+    ),
+    true =
+        not Explicit orelse has_section(ConfigBytes, config_profile(Profile)) orelse
+            has_section(SharedBytes, Profile),
+    case Explicit of
+        true ->
+            profile_credentials(Profile, Config, Target, View, []);
+        false ->
+            case environment() of
+                {ok, Env} ->
+                    {ok, Env};
+                absent ->
+                    case nonempty_env("AWS_WEB_IDENTITY_TOKEN_FILE", null) of
+                        null ->
+                            profile_credentials(Profile, Config, Target, View, []);
+                        TokenFile ->
+                            Web = Config#{
+                                <<"web_identity_token_file">> => TokenFile,
+                                <<"role_arn">> => nonempty_env(
+                                    "AWS_ROLE_ARN", maps:get(<<"role_arn">>, Config, null)
+                                ),
+                                <<"role_session_name">> => nonempty_env(
+                                    "AWS_ROLE_SESSION_NAME",
+                                    maps:get(<<"role_session_name">>, Config, session_name())
+                                )
+                            },
+                            remote(#{type => aws_remote, mode => web, config => Web}, Target, View)
+                    end
+            end
+    end.
+
+-spec region(map()) -> {ok, binary()} | {error, openai:error()}.
+region(Source) ->
+    try
+        {Profile, _} = profile(Source),
+        Config = section(file("AWS_CONFIG_FILE", ".aws/config"), config_profile(Profile)),
+        Shared = section(file("AWS_SHARED_CREDENTIALS_FILE", ".aws/credentials"), Profile),
+        case maps:get(<<"region">>, maps:merge(Config, Shared), <<>>) of
+            <<>> -> failure(credential_provider_failed);
+            Region -> {ok, Region}
+        end
+    catch
+        _:_ -> failure(credential_provider_failed)
+    end.
+
+profile(#{type := aws_profile, profile := Profile}) ->
+    {Profile, true};
+profile(_) ->
+    Value = env("AWS_DEFAULT_PROFILE", env("AWS_PROFILE", <<"default">>)),
+    {
+        case Value of
+            <<>> -> <<"default">>;
+            _ -> Value
+        end,
+        false
+    }.
+
+config_profile(<<"default">>) ->
+    <<"default">>;
+config_profile(Profile) ->
+    <<"profile ", Profile/binary>>.
+
+environment() ->
+    case env("AWS_ACCESS_KEY_ID", <<>>) of
+        <<>> ->
+            absent;
+        Access ->
+            Secret = env("AWS_SECRET_ACCESS_KEY", <<>>),
+            true = Secret =/= <<>>,
+            Token = nonempty_env("AWS_SECURITY_TOKEN", nonempty_env("AWS_SESSION_TOKEN", null)),
+            Expires = expiry(nonempty_env("AWS_CREDENTIAL_EXPIRATION", null)),
+            {ok, #{
+                state => #{type => aws_env},
+                credentials => #{
+                    access_key_id => Access,
+                    secret_access_key => Secret,
+                    session_token => Token
+                },
+                expires => Expires
+            }}
+    end.
+
+profile_credentials(Profile, Config, Target, View, Visited) ->
+    Shared = section(file("AWS_SHARED_CREDENTIALS_FILE", ".aws/credentials"), Profile),
+    Full = maps:merge(Config, Shared),
+    %% Higher-priority role/web-identity/SSO modes must not silently fall through
+    %% to a lower-priority static credential. They remain explicit open modes.
+    case Full of
+        #{<<"web_identity_token_file">> := _} ->
+            remote(
+                #{
+                    type => aws_remote,
+                    mode => web,
+                    config => Full#{
+                        <<"role_session_name">> => maps:get(
+                            <<"role_session_name">>, Full, session_name()
+                        )
+                    }
+                },
+                Target,
+                View
+            );
+        #{<<"role_arn">> := _} ->
+            role(Profile, Full, Target, View, Visited);
+        #{<<"sso_session">> := _} ->
+            sso(Full, Target, View);
+        #{<<"sso_start_url">> := _} ->
+            sso(Full, Target, View);
+        _ ->
+            case static(Shared) of
+                absent -> lower_profile(Full, Config, Target, View);
+                Result -> Result
+            end
+    end.
+
+role(Profile, Full, Target, View, Visited) ->
+    case maps:is_key(<<"mfa_serial">>, Full) of
+        true ->
+            failure(unsupported_option);
+        false ->
+            Source = maps:get(<<"source_profile">>, Full, null),
+            Named = maps:get(<<"credential_source">>, Full, null),
+            true = (Source =/= null) =/= (Named =/= null),
+            Base =
+                case {Source, Named} of
+                    {null, <<"Environment">>} ->
+                        environment();
+                    {null, <<"EcsContainer">>} ->
+                        metadata(
+                            ecs, maps:remove(source_sink, Full), selection_target(Target), View
+                        );
+                    {null, <<"Ec2InstanceMetadata">>} ->
+                        metadata(
+                            imds, maps:remove(source_sink, Full), selection_target(Target), View
+                        );
+                    {null, _} ->
+                        failure(unsupported_option);
+                    {Profile, null} ->
+                        static(Full);
+                    {SourceProfile, null} ->
+                        true = not lists:member(SourceProfile, [Profile | Visited]),
+                        Config0 = section(
+                            file("AWS_CONFIG_FILE", ".aws/config"), config_profile(SourceProfile)
+                        ),
+                        Config = service_config(
+                            source_config(maps:remove(source_sink, Full), Config0),
+                            file("AWS_CONFIG_FILE", ".aws/config")
+                        ),
+                        profile_credentials(SourceProfile, Config, selection_target(Target), View, [
+                            Profile | Visited
+                        ])
+                end,
+            case Base of
+                {ok, Snapshot} ->
+                    remote(
+                        #{
+                            type => aws_remote,
+                            mode => role,
+                            base => Snapshot,
+                            config => Full#{
+                                <<"role_session_name">> => maps:get(
+                                    <<"role_session_name">>, Full, session_name()
+                                )
+                            }
+                        },
+                        Target,
+                        View
+                    );
+                {error, _} = Error ->
+                    Error;
+                absent ->
+                    failure(credential_provider_failed)
+            end
+    end.
+
+remote(State, {select, Target}, View) ->
+    case maps:get(mode, State) of
+        metadata ->
+            remote_state(State, Target, View);
+        login ->
+            case openai_aws_auth:login_load(maps:get(cache_file, State)) of
+                {ok, Value} -> {ok, Value#{state => State#{loaded => true}}};
+                Error -> Error
+            end;
+        _ ->
+            {ok, #{credentials => null, expires => pending, state => State}}
+    end;
+remote(State, Target, View) ->
+    Sink = maps:get(source_sink, State, maps:get(source_sink, maps:get(config, State), undefined)),
+    case maps:get(mode, State) of
+        metadata -> ok;
+        login -> ok;
+        _ -> openai_auth_cache:publish(Sink, State)
+    end,
+    remote_state(State, Target, View).
+
+selection_target({select, _} = Target) ->
+    Target;
+selection_target(Target) ->
+    {select, Target}.
+
+with_sink(#{type := aws_remote} = State, Sink) ->
+    State#{source_sink => Sink};
+with_sink(State, _) ->
+    State.
+
+remote_state(_, undefined, _) ->
+    failure(unsupported_option);
+remote_state(#{mode := login, config := C, cache_file := File} = State, Target, View) ->
+    Sink = maps:get(source_sink, State, maps:get(source_sink, C, undefined)),
+    Extra = #{
+        source_sink => Sink,
+        source_snapshot => State#{loaded => true},
+        login_refresh => maps:get(loaded, State, false)
+    },
+    case openai_aws_auth:login(maps:merge(C, Extra), File, Target, View) of
+        {ok, Value} -> {ok, Value#{state => State#{loaded => true}}};
+        Error -> Error
+    end;
+remote_state(#{mode := metadata, config := C} = State, Target, View) ->
+    case openai_aws_metadata:refresh(C, Target, View) of
+        {ok, Value} -> {ok, Value#{state => State}};
+        Error -> Error
+    end;
+remote_state(#{mode := sso, config := C, cache_file := CacheFile} = State, Target, View) ->
+    case
+        openai_aws_auth:sso(C, CacheFile, maps:get(token_snapshot, State, undefined), Target, View)
+    of
+        {ok, #{token_snapshot := Token} = Value} ->
+            {ok, (maps:remove(token_snapshot, Value))#{state => State#{token_snapshot => Token}}};
+        Error ->
+            Error
+    end;
+remote_state(#{mode := Mode, config := C} = State, {_, _} = Target, View) ->
+    {Action, Authentication, Extra, New} =
+        case Mode of
+            web ->
+                {ok, Bytes} = file:read_file(maps:get(<<"web_identity_token_file">>, C)),
+                true = unicode:characters_to_binary(Bytes) =:= Bytes,
+                {<<"AssumeRoleWithWebIdentity">>, null, [{<<"WebIdentityToken">>, Bytes}], State};
+            role ->
+                Base = maps:get(base, State),
+                Now = erlang:monotonic_time(millisecond),
+                Current =
+                    case maps:get(expires, Base) of
+                        pending ->
+                            {ok, Updated} = acquire(#{}, maps:get(state, Base), Target, View),
+                            Updated;
+                        Expiry when is_number(Expiry), Expiry - Now =< 900000 ->
+                            {ok, Updated} = acquire(#{}, maps:get(state, Base), Target, View),
+                            Updated;
+                        _ ->
+                            Base
+                    end,
+                UpdatedState = State#{base := Current},
+                openai_auth_cache:publish(
+                    maps:get(source_sink, State, maps:get(source_sink, C, undefined)), UpdatedState
+                ),
+                {<<"AssumeRole">>, maps:get(credentials, Current), [], UpdatedState}
+        end,
+    Optional =
+        case Mode of
+            role ->
+                optional_fields(C, [
+                    {<<"external_id">>, <<"ExternalId">>},
+                    {<<"duration_seconds">>, <<"DurationSeconds">>}
+                ]);
+            web ->
+                []
+        end,
+    Fields =
+        [
+            {<<"Action">>, Action},
+            {<<"RoleArn">>, maps:get(<<"role_arn">>, C)},
+            {<<"RoleSessionName">>, maps:get(<<"role_session_name">>, C)}
+        ] ++ Extra ++
+            Optional,
+    case openai_aws_auth:sts(C, Authentication, Fields, Target, View) of
+        {ok, Value} -> {ok, Value#{state => New}};
+        Error -> Error
+    end.
+
+optional_fields(C, Keys) ->
+    [{Wire, V} || {Key, Wire} <- Keys, V <- [maps:get(Key, C, null)], is_binary(V)].
+
+session_name() ->
+    <<"botocore-session-", (integer_to_binary(erlang:system_time(second)))/binary>>.
+
+sso(Full, Target, View) ->
+    Session = maps:get(<<"sso_session">>, Full, null),
+    {C, CacheKey} =
+        case Session of
+            null ->
+                {Full, maps:get(<<"sso_start_url">>, Full)};
+            Name ->
+                Config = section(
+                    file("AWS_CONFIG_FILE", ".aws/config"), <<"sso-session ", Name/binary>>
+                ),
+                lists:foreach(
+                    fun(K) ->
+                        case maps:find(K, Full) of
+                            {ok, V} -> true = V =:= maps:get(K, Config);
+                            error -> ok
+                        end
+                    end,
+                    [<<"sso_start_url">>, <<"sso_region">>]
+                ),
+                {maps:merge(Full, Config), Name}
+        end,
+    true = lists:all(
+        fun(K) ->
+            V = maps:get(K, C),
+            is_binary(V) andalso V =/= <<>>
+        end,
+        [<<"sso_start_url">>, <<"sso_region">>, <<"sso_account_id">>, <<"sso_role_name">>]
+    ),
+    Hash = string:lowercase(binary:encode_hex(crypto:hash(sha, CacheKey))),
+    CacheFile = filename:join([
+        sso_home(C), ".aws", "sso", "cache", binary_to_list(<<Hash/binary, ".json">>)
+    ]),
+    remote(#{type => aws_remote, mode => sso, config => C, cache_file => CacheFile}, Target, View).
+
+-ifdef(TEST).
+
+source_config(Source, Config) ->
+    maps:merge(Config, maps:with([test_home, test_metadata_peer, source_sink], Source)).
+
+sso_home(Config) ->
+    maps:get(test_home, Config, default_home()).
+
+-else.
+
+source_config(Source, Config) ->
+    maps:merge(Config, maps:with([source_sink], Source)).
+
+sso_home(_) ->
+    default_home().
+
+-endif.
+
+lower_profile(#{<<"login_session">> := Session} = Full, _, Target, View) ->
+    Directory =
+        case os:getenv("AWS_LOGIN_CACHE_DIRECTORY") of
+            false -> filename:join([default_home(), ".aws", "login", "cache"]);
+            Given -> expand(Given)
+        end,
+    Hash = string:lowercase(binary:encode_hex(crypto:hash(sha256, Session))),
+    File = filename:join(Directory, binary_to_list(<<Hash/binary, ".json">>)),
+    remote(#{type => aws_remote, mode => login, config => Full, cache_file => File}, Target, View);
+lower_profile(Full, Config, Target, View) ->
+    case
+        maps:is_key(<<"login_session">>, Full) orelse
+            maps:is_key(<<"credential_process">>, Full)
+    of
+        true ->
+            failure(unsupported_option);
+        false ->
+            case static(Config) of
+                absent ->
+                    case legacy() of
+                        absent -> metadata(default, Full, Target, View);
+                        Credentials -> Credentials
+                    end;
+                Result ->
+                    Result
+            end
+    end.
+
+metadata(_, _, undefined, _) ->
+    failure(unsupported_option);
+metadata(Mode, Config, Target, View) ->
+    Selected =
+        case Mode of
+            default -> openai_aws_metadata:select(Config);
+            _ -> openai_aws_metadata:select(Mode, Config)
+        end,
+    case Selected of
+        absent ->
+            failure(credential_provider_failed);
+        {ok, Source} ->
+            remote(#{type => aws_remote, mode => metadata, config => Source}, Target, View)
+    end.
+
+legacy() ->
+    case os:getenv("AWS_CREDENTIAL_FILE") of
+        false ->
+            boto_files();
+        Path ->
+            {ok, Bytes} = file:read_file(expand(Path)),
+            Pairs = lists:foldl(
+                fun(Line, Acc) ->
+                    case binary:split(Line, <<"=">>) of
+                        [K, V] -> Acc#{string:trim(K) => string:trim(V)};
+                        _ -> Acc
+                    end
+                end,
+                #{},
+                binary:split(Bytes, <<"\n">>, [global])
+            ),
+            case maps:find(<<"AWSAccessKeyId">>, Pairs) of
+                error ->
+                    boto_files();
+                {ok, Access} ->
+                    static(#{
+                        <<"aws_access_key_id">> => Access,
+                        <<"aws_secret_access_key">> => maps:get(<<"AWSSecretKey">>, Pairs)
+                    })
+            end
+    end.
+
+boto_files() ->
+    Paths =
+        case os:getenv("BOTO_CONFIG") of
+            false -> ["/etc/boto.cfg", filename:join(default_home(), ".boto")];
+            Path -> [expand(Path)]
+        end,
+    boto_files(Paths).
+
+boto_files([]) ->
+    absent;
+boto_files([Path | Rest]) ->
+    case file:read_file(Path) of
+        {ok, Bytes} ->
+            Config = maps:without(
+                [<<"aws_session_token">>, <<"aws_security_token">>],
+                section(Bytes, <<"Credentials">>)
+            ),
+            case static(Config) of
+                absent -> boto_files(Rest);
+                Credentials -> Credentials
+            end;
+        {error, enoent} ->
+            boto_files(Rest);
+        {error, _} ->
+            error(credential_file_unavailable)
+    end.
+
+expand(Path) ->
+    Expanded = expand_variables(unicode:characters_to_list(Path)),
+    case Expanded of
+        "~/" ++ Rest -> filename:join(default_home(), Rest);
+        _ -> Expanded
+    end.
+
+expand_variables([]) ->
+    [];
+expand_variables([$$, ${ | Rest]) ->
+    {Name, Tail} = lists:splitwith(
+        fun(C) ->
+            C =/= $}
+        end,
+        Rest
+    ),
+    case Tail of
+        [$} | Next] -> variable(Name, "${" ++ Name ++ "}") ++ expand_variables(Next);
+        [] -> "${" ++ Rest
+    end;
+expand_variables([$$ | Rest]) ->
+    {Name, Next} = lists:splitwith(
+        fun(C) ->
+            (C >= $a andalso C =< $z) orelse (C >= $A andalso C =< $Z) orelse
+                (C >= $0 andalso C =< $9) orelse C =:= $_
+        end,
+        Rest
+    ),
+    variable(Name, "$" ++ Name) ++ expand_variables(Next);
+expand_variables([C | Rest]) ->
+    [C | expand_variables(Rest)].
+
+variable(Name, Original) ->
+    case Name of
+        [] ->
+            Original;
+        _ ->
+            case os:getenv(Name) of
+                false -> Original;
+                V -> V
+            end
+    end.
+
+static(Config) ->
+    case maps:get(<<"aws_access_key_id">>, Config, <<>>) of
+        <<>> ->
+            absent;
+        Access ->
+            Secret = maps:get(<<"aws_secret_access_key">>, Config, <<>>),
+            true = Secret =/= <<>>,
+            Token = maps:get(
+                <<"aws_security_token">>,
+                Config,
+                maps:get(<<"aws_session_token">>, Config, null)
+            ),
+            Credentials = #{
+                access_key_id => Access,
+                secret_access_key => Secret,
+                session_token => Token
+            },
+            {ok, #{
+                credentials => Credentials,
+                expires => infinity,
+                state => #{type => aws_static, credentials => Credentials}
+            }}
+    end.
+
+expiry(null) ->
+    infinity;
+expiry(Value) ->
+    At = calendar:rfc3339_to_system_time(binary_to_list(Value), [{unit, millisecond}]),
+    erlang:monotonic_time(millisecond) + At - erlang:system_time(millisecond).
+
+file(Environment, Relative) ->
+    Path =
+        case os:getenv(Environment) of
+            false -> filename:join(default_home(), Relative);
+            Given -> Given
+        end,
+    case file:read_file(expand(Path)) of
+        {ok, Bytes} -> Bytes;
+        {error, enoent} -> <<>>;
+        {error, _} -> erlang:error(credential_file_unavailable)
+    end.
+
+default_home() ->
+    case os:getenv("HOME") of
+        false ->
+            {ok, [[Home]]} = init:get_argument(home),
+            Home;
+        Home ->
+            Home
+    end.
+
+has_section(Bytes, Wanted) ->
+    lists:any(
+        fun(Line) ->
+            case string:trim(Line) of
+                <<"[", Rest/binary>> -> section_name(Rest) =:= Wanted;
+                _ -> false
+            end
+        end,
+        binary:split(Bytes, <<"\n">>, [global])
+    ).
+
+%% Keep nested profile/service dictionaries nested, never credential aliases.
+section(Bytes, Wanted) ->
+    {_, Result, _, _} = lists:foldl(
+        fun(Line0, {Current, Acc, Parent, Seen}) ->
+            Line = string:trim(Line0),
+            case Line of
+                <<>> ->
+                    {Current, Acc, Parent, Seen};
+                <<"#", _/binary>> ->
+                    {Current, Acc, Parent, Seen};
+                <<";", _/binary>> ->
+                    {Current, Acc, Parent, Seen};
+                <<"[", Rest/binary>> ->
+                    Name = section_name(Rest),
+                    false = maps:is_key(Rest, Seen),
+                    Next =
+                        case Name =:= Wanted of
+                            true -> #{};
+                            false -> Acc
+                        end,
+                    {Name, Next, null, Seen#{Rest => true}};
+                _ when Current =:= Wanted ->
+                    {ParentKey, ParentIndent} =
+                        case Parent of
+                            null -> {null, 0};
+                            P -> P
+                        end,
+                    Indent = byte_size(Line0) - byte_size(string:trim(Line0, leading)),
+                    Indented = Indent > ParentIndent,
+                    case Indented andalso Parent =/= null of
+                        true ->
+                            Previous = maps:get(ParentKey, Acc),
+                            Value =
+                                case Previous of
+                                    <<>> ->
+                                        {K, V} = ini_pair(Line),
+                                        #{K => V};
+                                    M when is_map(M) ->
+                                        {K, V} = ini_pair(Line),
+                                        M#{K => V};
+                                    B when is_binary(B) -> <<B/binary, "\n", Line/binary>>
+                                end,
+                            {Current, Acc#{ParentKey := Value}, Parent, Seen};
+                        false ->
+                            {K, V} = ini_pair(Line),
+                            false = maps:is_key(K, Acc),
+                            {Current, Acc#{K => V}, {K, Indent}, Seen}
+                    end;
+                _ ->
+                    {Current, Acc, Parent, Seen}
+            end
+        end,
+        {undefined, #{}, null, #{}},
+        binary:split(Bytes, <<"\n">>, [global])
+    ),
+    Result.
+
+ini_pair(Line) ->
+    [K, V] = re:split(Line, <<"[=:]">>, [{parts, 2}, {return, binary}]),
+    Key = string:lowercase(string:trim(K)),
+    true = Key =/= <<>>,
+    {Key, string:trim(V)}.
+
+section_name(Rest) ->
+    true = byte_size(Rest) > 0 andalso binary:last(Rest) =:= $],
+    Name = binary:part(Rest, 0, byte_size(Rest) - 1),
+    case binary:split(Name, <<" ">>) of
+        [Prefix, <<Quote, Tail/binary>>] when Quote =:= $"; Quote =:= $' ->
+            true = byte_size(Tail) > 0 andalso binary:last(Tail) =:= Quote,
+            <<Prefix/binary, " ", (binary:part(Tail, 0, byte_size(Tail) - 1))/binary>>;
+        _ ->
+            Name
+    end.
+
+service_config(C, Bytes) ->
+    case maps:find(<<"services">>, C) of
+        {ok, Name} when is_binary(Name) ->
+            Services = section(Bytes, <<"services ", Name/binary>>),
+            C#{
+                <<"service_endpoints">> => maps:from_list([
+                    {K, URL}
+                 || {K, #{<<"endpoint_url">> := URL}} <- maps:to_list(Services)
+                ])
+            };
+        _ ->
+            C
+    end.
+
+nonempty_env(Name, Default) ->
+    case env(Name, Default) of
+        <<>> -> Default;
+        Value -> Value
+    end.
+
+env(Name, Default) ->
+    case os:getenv(Name) of
+        false -> Default;
+        Value -> unicode:characters_to_binary(Value)
+    end.
+
+failure(Kind) ->
+    {error, #{kind => Kind, message => <<"Native credential acquisition did not complete">>}}.

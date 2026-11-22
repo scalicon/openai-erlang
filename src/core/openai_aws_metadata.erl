@@ -1,0 +1,268 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+
+-module(openai_aws_metadata).
+
+-moduledoc "Internal container/instance metadata credentials, with the narrow metadata transport.".
+
+-export([select/1, select/2, refresh/3, expiration/4]).
+
+-type source() :: #{
+    kind := aws_ecs | aws_imds,
+    url := binary(),
+    timeout := non_neg_integer(),
+    attempts := non_neg_integer(),
+    test_peer => term(),
+    v1_disabled => boolean()
+}.
+
+-spec select(map()) -> {ok, source()} | absent.
+select(Config) ->
+    case select(ecs, Config) of
+        absent -> select(imds, Config);
+        Result -> Result
+    end.
+
+-spec select(ecs | imds, map()) -> {ok, source()} | absent.
+select(ecs, Config) ->
+    case
+        {
+            os:getenv("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI"),
+            os:getenv("AWS_CONTAINER_CREDENTIALS_FULL_URI")
+        }
+    of
+        {Relative, _} when is_list(Relative) ->
+            {ok,
+                routing(Config, #{
+                    kind => aws_ecs,
+                    url => <<"http://169.254.170.2", (bytes(Relative))/binary>>,
+                    timeout => 2000,
+                    attempts => 3
+                })};
+        {false, Full} when is_list(Full) ->
+            {ok,
+                routing(Config, #{
+                    kind => aws_ecs,
+                    url => bytes(Full),
+                    timeout => 2000,
+                    attempts => 3
+                })};
+        _ ->
+            absent
+    end;
+select(imds, Config) ->
+    case string:lowercase(env("AWS_EC2_METADATA_DISABLED", <<"false">>)) of
+        <<"true">> ->
+            absent;
+        _ ->
+            Base =
+                case os:getenv("AWS_EC2_METADATA_SERVICE_ENDPOINT") of
+                    false ->
+                        case
+                            string:lowercase(
+                                env("AWS_EC2_METADATA_SERVICE_ENDPOINT_MODE", <<"ipv4">>)
+                            )
+                        of
+                            <<"ipv4">> -> <<"http://169.254.169.254">>;
+                            <<"ipv6">> -> <<"http://[fd00:ec2::254]">>
+                        end;
+                    Given ->
+                        string:trim(bytes(Given), trailing, "/")
+                end,
+            {ok,
+                routing(Config, #{
+                    kind => aws_imds,
+                    url => Base,
+                    timeout => setting(
+                        "AWS_METADATA_SERVICE_TIMEOUT", <<"metadata_service_timeout">>, Config, 1
+                    ) * 1000,
+                    attempts => setting(
+                        "AWS_METADATA_SERVICE_NUM_ATTEMPTS",
+                        <<"metadata_service_num_attempts">>,
+                        Config,
+                        1
+                    ),
+                    v1_disabled => string:lowercase(
+                        env(
+                            "AWS_EC2_METADATA_V1_DISABLED",
+                            maps:get(<<"ec2_metadata_v1_disabled">>, Config, <<"false">>)
+                        )
+                    ) =:= <<"true">>
+                })}
+    end.
+
+-spec refresh(map(), {pid(), reference()}, reference()) -> {ok, map()} | {error, openai:error()}.
+refresh(#{kind := Kind} = Source, Target, View) ->
+    try
+        Data =
+            case Kind of
+                aws_ecs ->
+                    Headers = container_headers(),
+                    response(Source, maps:get(url, Source), Headers, Target, View);
+                aws_imds ->
+                    Token = token(Source, Target, View),
+                    true = Token =/= null orelse not maps:get(v1_disabled, Source),
+                    Headers =
+                        case Token of
+                            null -> [];
+                            _ -> [{<<"x-aws-ec2-metadata-token">>, Token}]
+                        end,
+                    Root = <<
+                        (maps:get(url, Source))/binary,
+                        "/latest/meta-data/iam/security-credentials/"
+                    >>,
+                    {ok, #{status := 200, body := Roles}} = attempt(
+                        Source, Root, Headers, Target, View, maps:get(attempts, Source)
+                    ),
+                    Role = Roles,
+                    true =
+                        re:run(Role, <<"\\A[A-Za-z0-9_+=,.@-]+\\z">>, [{capture, none}]) =:= match,
+                    Result = response(Source, <<Root/binary, Role/binary>>, Headers, Target, View),
+                    <<"Success">> = maps:get(<<"Code">>, Result),
+                    Result
+            end,
+        #{
+            <<"AccessKeyId">> := A,
+            <<"SecretAccessKey">> := S,
+            <<"Token">> := TokenValue,
+            <<"Expiration">> := Expiration
+        } = Data,
+        Time = calendar:rfc3339_to_system_time(binary_to_list(Expiration), [{unit, millisecond}]),
+        {ok, #{
+            credentials => #{
+                access_key_id => A, secret_access_key => S, session_token => TokenValue
+            },
+            expires => erlang:monotonic_time(millisecond) +
+                expiration(Kind, Time, erlang:system_time(millisecond), 119 + rand:uniform(481)) -
+                erlang:system_time(millisecond)
+        }}
+    catch
+        _:_ -> failure()
+    end.
+
+token(Source, Target, View) ->
+    URL = <<(maps:get(url, Source))/binary, "/latest/api/token">>,
+    Headers = [
+        {<<"x-aws-ec2-metadata-token-ttl-seconds">>, <<"21600">>}, {<<"Content-Type">>, omit}
+    ],
+    Result = attempt(
+        Source#{method => put}, URL, Headers, Target, View, maps:get(attempts, Source)
+    ),
+    case Result of
+        {ok, #{status := 200, body := Token}} -> Token;
+        {ok, #{status := 400}} -> error(invalid_imds_token_request);
+        _ -> null
+    end.
+
+response(Source, URL, Headers, Target, View) ->
+    {ok, #{status := 200, body := Body}} = attempt(
+        Source#{json_response => true}, URL, Headers, Target, View, maps:get(attempts, Source)
+    ),
+    json:decode(Body).
+
+attempt(_, _, _, _, _, 0) ->
+    failure();
+attempt(Source, URL, Headers, Target, View, Count) ->
+    Result = openai_metadata:fetch(Source, URL, Headers, [], Target, View),
+    Valid =
+        case Result of
+            {ok, #{status := 200, body := B}} ->
+                case maps:get(json_response, Source, false) of
+                    true ->
+                        try
+                            _ = json:decode(B),
+                            true
+                        catch
+                            _:_ -> false
+                        end;
+                    false ->
+                        maps:get(method, Source, get) =:= put orelse B =/= <<>>
+                end;
+            _ ->
+                false
+        end,
+    case {Valid, Result} of
+        {true, _} ->
+            Result;
+        {_, {ok, #{status := Status}}} when
+            map_get(method, Source) =:= put,
+            (Status =:= 400 orelse Status =:= 403 orelse Status =:= 404 orelse Status =:= 405)
+        ->
+            Result;
+        {_, {error, #{kind := Kind}}} when
+            Kind =:= cancelled; Kind =:= closed; Kind =:= cleanup_timeout
+        ->
+            Result;
+        _ when Count > 1 ->
+            Delay =
+                case maps:get(kind, Source) of
+                    aws_ecs -> 1000;
+                    aws_imds -> 0
+                end,
+            receive
+            after Delay -> attempt(Source, URL, Headers, Target, View, Count - 1)
+            end;
+        _ ->
+            Result
+    end.
+
+container_headers() ->
+    Token =
+        case os:getenv("AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE") of
+            false ->
+                env("AWS_CONTAINER_AUTHORIZATION_TOKEN", null);
+            File ->
+                {ok, Bytes} = file:read_file(File),
+                Bytes
+        end,
+    case Token of
+        null ->
+            [];
+        _ ->
+            true = binary:match(Token, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch,
+            [{<<"Authorization">>, Token}]
+    end.
+
+setting(Name, Key, Config, Default) ->
+    N = binary_to_integer(env(Name, maps:get(Key, Config, integer_to_binary(Default)))),
+    true = N >= 0,
+    N.
+
+env(Name, Default) ->
+    case os:getenv(Name) of
+        false -> Default;
+        V -> bytes(V)
+    end.
+
+bytes(Value) ->
+    Bytes = unicode:characters_to_binary(Value),
+    true = is_binary(Bytes),
+    Bytes.
+
+-ifdef(TEST).
+
+routing(Config, Source) ->
+    case maps:find(test_metadata_peer, Config) of
+        {ok, Peer} -> Source#{test_peer => Peer};
+        error -> Source
+    end.
+
+-else.
+
+routing(_, Source) ->
+    Source.
+
+-endif.
+
+failure() ->
+    {error, #{kind => credential_provider_failed, message => <<"AWS metadata acquisition failed">>}}.
+
+-spec expiration(aws_ecs | aws_imds, integer(), integer(), 120..600) -> integer().
+expiration(aws_imds, Expires, Now, Jitter) ->
+    Window = (900 + Jitter) * 1000,
+    case Now >= Expires - Window of
+        true -> Now + Window;
+        false -> Expires
+    end;
+expiration(aws_ecs, Expires, _, _) ->
+    Expires.

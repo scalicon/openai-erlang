@@ -16,6 +16,7 @@
     observer := pid() | undefined,
     proxy := #{
         target := binary(),
+        authorities => [binary()],
         authorization => binary(),
         status => 200..599,
         hold => boolean(),
@@ -46,7 +47,8 @@ init(Ref, Transport, #{proxy := Proxy} = Settings) ->
         Expected = <<Host/binary, ":", (integer_to_binary(Port))/binary>>,
         Auth = proplists:get_value(<<"proxy-authorization">>, Headers, undefined),
         Valid =
-            Method =:= <<"CONNECT">> andalso Authority =:= Expected andalso
+            Method =:= <<"CONNECT">> andalso
+                lists:member(Authority, maps:get(authorities, Proxy, [Expected])) andalso
                 Auth =:= maps:get(authorization, Proxy, undefined) andalso
                 not lists:keymember(<<"authorization">>, 1, Headers),
         notify(Settings, {fixture_connect, self(), Valid}),

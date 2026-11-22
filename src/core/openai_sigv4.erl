@@ -1,0 +1,324 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+
+-module(openai_sigv4).
+
+-moduledoc "Internal buffered Bedrock signing over final request bytes.".
+
+-export([sign/5, sign_google/4, host_header/1]).
+
+-export_type([credentials/0]).
+
+-type credentials() :: #{
+    access_key_id := binary(),
+    secret_access_key := binary(),
+    session_token => binary() | null
+}.
+
+-spec sign(openai_request:wire(), credentials(), binary(), binary(), binary()) ->
+    {ok, openai_request:wire()} | {error, openai:error()}.
+sign(Wire, Credentials, Region, Service, Timestamp) ->
+    sign(Wire, Credentials, Region, Service, Timestamp, aws).
+
+-spec sign_google(openai_request:wire(), credentials(), binary(), binary()) ->
+    {ok, openai_request:wire()} | {error, openai:error()}.
+sign_google(Wire, Credentials, Region, Timestamp) ->
+    #{host := Host} = uri_string:parse(maps:get(url, Wire)),
+    [Service | _] = binary:split(Host, <<".">>, [global]),
+    sign(Wire, Credentials, Region, Service, Timestamp, google).
+
+sign(Wire, Credentials, Region, Service, Timestamp, Style) ->
+    try
+        #{access_key_id := Access, secret_access_key := Secret} = Credentials,
+        true = valid(Access) andalso valid(Region),
+        true =
+            is_binary(Secret) andalso byte_size(Secret) > 0 andalso
+                unicode:characters_to_binary(Secret) =:= Secret,
+        true =
+            Style =:= google orelse
+                lists:member(Service, [<<"bedrock">>, <<"bedrock-mantle">>, <<"sts">>]),
+        <<Date:8/binary, "T", _:6/binary, "Z">> = Timestamp,
+        {match, _} = re:run(Timestamp, <<"^[0-9]{8}T[0-9]{6}Z$">>),
+        #{scheme := Scheme, host := Host} = URL = uri_string:parse(maps:get(url, Wire)),
+        true = lower(Scheme) =:= <<"https">>,
+        Headers0 = [
+            {lower(K), V}
+         || {K, V} <- maps:get(headers, Wire), not signing_header(lower(K))
+        ],
+        Headers1 = date_headers(Timestamp, Headers0),
+        Headers2 =
+            case maps:get(session_token, Credentials, null) of
+                null ->
+                    Headers1;
+                Token ->
+                    true = valid(Token),
+                    Headers1 ++ [{<<"x-amz-security-token">>, Token}]
+            end,
+        Hash = hex(crypto:hash(sha256, maps:get(body, Wire))),
+        Headers =
+            case {Style, Service} of
+                {google, _} -> Headers2;
+                {_, <<"sts">>} -> Headers2;
+                _ -> Headers2 ++ [{<<"x-amz-content-sha256">>, Hash}]
+            end,
+        ToSign = signed_headers(Headers, authority(lower(Host), URL)),
+        Names = join([K || {K, _} <- ToSign], <<";">>),
+        CanonicalHeaders = [[K, $:, V, $\n] || {K, V} <- ToSign],
+        Canonical = [
+            maps:get(method, Wire),
+            $\n,
+            signing_path(Style, maps:get(path, URL, <<"/">>)),
+            $\n,
+            signing_query(Style, maps:get(query, URL, <<>>)),
+            $\n,
+            CanonicalHeaders,
+            $\n,
+            Names,
+            $\n,
+            Hash
+        ],
+        Scope = join([Date, Region, Service, <<"aws4_request">>], <<"/">>),
+        String = [
+            <<"AWS4-HMAC-SHA256\n">>,
+            Timestamp,
+            $\n,
+            Scope,
+            $\n,
+            hex(crypto:hash(sha256, Canonical))
+        ],
+        DateKey = hmac(<<"AWS4", Secret/binary>>, Date),
+        RegionKey = hmac(DateKey, Region),
+        ServiceKey = hmac(RegionKey, Service),
+        Key = hmac(ServiceKey, <<"aws4_request">>),
+        Authorization = iolist_to_binary([
+            <<"AWS4-HMAC-SHA256 Credential=">>,
+            Access,
+            $/,
+            Scope,
+            <<", SignedHeaders=">>,
+            Names,
+            <<", Signature=">>,
+            hex(hmac(Key, String))
+        ]),
+        {ok, Wire#{headers := Headers ++ [{<<"authorization">>, Authorization}]}}
+    catch
+        _:_ -> {error, #{kind => invalid_argument, message => <<"Invalid signing inputs">>}}
+    end.
+
+signing_path(aws, Path) ->
+    canonical_path(Path);
+signing_path(google, Path) ->
+    Normal = string:trim(uri_string:percent_decode(canonical_path(Path)), trailing, "/"),
+    case {Path, Normal} of
+        {_, <<>>} ->
+            <<"/">>;
+        {<<"//", C, _/binary>>, _} when C =/= $/ ->
+            %% Python urljoin treats the normalized //segment as an authority.
+            [<<>>, _Authority | Rest] = binary:split(Normal, <<"/">>, [global]),
+            <<"/", (join(Rest, <<"/">>))/binary>>;
+        _ ->
+            Normal
+    end.
+
+signing_query(aws, Query) ->
+    canonical_query(Query);
+signing_query(google, Query) ->
+    Pairs = [{K, V} || {K, V} <- uri_string:dissect_query(Query), is_binary(V), V =/= <<>>],
+    canonical_query(
+        binary:replace(iolist_to_binary(uri_string:compose_query(Pairs)), <<"+">>, <<"%20">>, [
+            global
+        ])
+    ).
+
+-spec valid(term()) -> boolean().
+valid(Value) when is_binary(Value), byte_size(Value) > 0 ->
+    lists:all(
+        fun(C) ->
+            C >= 32 andalso C =< 126
+        end,
+        binary_to_list(Value)
+    );
+valid(_) ->
+    false.
+
+-spec lower(binary()) -> binary().
+lower(Value) ->
+    string:lowercase(Value).
+
+-spec signing_header(binary()) -> boolean().
+signing_header(Name) ->
+    lists:member(Name, [
+        <<"authorization">>,
+        <<"x-amz-content-sha256">>,
+        <<"x-amz-date">>,
+        <<"x-amz-security-token">>
+    ]).
+
+-spec date_headers(binary(), [{binary(), binary()}]) -> [{binary(), binary()}].
+date_headers(Timestamp, Headers) ->
+    case lists:keymember(<<"date">>, 1, Headers) of
+        false ->
+            Headers ++ [{<<"x-amz-date">>, Timestamp}];
+        true ->
+            <<Y:4/binary, M:2/binary, D:2/binary, "T", H:2/binary, I:2/binary, S:2/binary, "Z">> =
+                Timestamp,
+            Date = {{binary_to_integer(Y), binary_to_integer(M), binary_to_integer(D)}, {
+                binary_to_integer(H), binary_to_integer(I), binary_to_integer(S)
+            }},
+            lists:keyreplace(
+                <<"date">>,
+                1,
+                Headers,
+                {<<"date">>, http_date(Date)}
+            )
+    end.
+
+-spec http_date(calendar:datetime()) -> binary().
+http_date({{Y, M, D}, {H, I, S}}) ->
+    Day = element(
+        calendar:day_of_the_week(Y, M, D),
+        {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}
+    ),
+    Month = element(
+        M, {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
+    ),
+    iolist_to_binary(
+        io_lib:format(
+            "~s, ~2..0B ~s ~4..0B ~2..0B:~2..0B:~2..0B -0000",
+            [Day, D, Month, Y, H, I, S]
+        )
+    ).
+
+-spec host_header(binary()) -> binary().
+host_header(URL) ->
+    #{host := Host} = URI = uri_string:parse(URL),
+    authority(lower(Host), URI).
+
+-spec authority(binary(), uri_string:uri_map()) -> binary().
+authority(Host0, URL) ->
+    Host =
+        case binary:match(Host0, <<":">>) of
+            nomatch -> Host0;
+            _ -> <<"[", Host0/binary, "]">>
+        end,
+    case maps:get(port, URL, 443) of
+        443 -> Host;
+        Port -> <<Host/binary, ":", (integer_to_binary(Port))/binary>>
+    end.
+
+-spec signed_headers([{binary(), binary()}], binary()) -> [{binary(), binary()}].
+signed_headers(Headers, Host) ->
+    All =
+        case lists:keymember(<<"host">>, 1, Headers) of
+            true -> Headers;
+            false -> Headers ++ [{<<"host">>, Host}]
+        end,
+    Blacklist = [
+        <<"baggage">>,
+        <<"connection">>,
+        <<"expect">>,
+        <<"keep-alive">>,
+        <<"proxy-authenticate">>,
+        <<"proxy-authorization">>,
+        <<"te">>,
+        <<"traceparent">>,
+        <<"tracestate">>,
+        <<"trailer">>,
+        <<"transfer-encoding">>,
+        <<"upgrade">>,
+        <<"user-agent">>,
+        <<"x-amzn-trace-id">>
+    ],
+    Groups = lists:foldl(
+        fun({K, V}, Acc) ->
+            case lists:member(K, Blacklist) of
+                true ->
+                    Acc;
+                false ->
+                    maps:update_with(
+                        K,
+                        fun(Old) ->
+                            <<Old/binary, ",", (trim_value(V))/binary>>
+                        end,
+                        trim_value(V),
+                        Acc
+                    )
+            end
+        end,
+        #{},
+        All
+    ),
+    lists:sort(maps:to_list(Groups)).
+
+-spec trim_value(binary()) -> binary().
+trim_value(Value) ->
+    join(re:split(string:trim(Value), <<"\\s+">>, [{return, binary}, trim]), <<" ">>).
+
+-spec canonical_query(binary()) -> binary().
+canonical_query(<<>>) ->
+    <<>>;
+canonical_query(Query) ->
+    Pairs = [
+        case binary:split(Pair, <<"=">>) of
+            [K, V] -> {K, V};
+            [K] -> {K, <<>>}
+        end
+     || Pair <- binary:split(Query, <<"&">>, [global])
+    ],
+    join([<<K/binary, "=", V/binary>> || {K, V} <- lists:sort(Pairs)], <<"&">>).
+
+-spec canonical_path(binary()) -> binary().
+canonical_path(Path) ->
+    Parts = binary:split(Path, <<"/">>, [global]),
+    Segments = lists:reverse(
+        lists:foldl(
+            fun
+                (<<>>, Acc) ->
+                    Acc;
+                (<<".">>, Acc) ->
+                    Acc;
+                (<<"..">>, [_ | Rest]) ->
+                    Rest;
+                (<<"..">>, []) ->
+                    [];
+                (Part, Acc) ->
+                    [Part | Acc]
+            end,
+            [],
+            Parts
+        )
+    ),
+    Base = <<"/", (join(Segments, <<"/">>))/binary>>,
+    Normalized =
+        case Path =/= <<>> andalso binary:last(Path) =:= $/ andalso Base =/= <<"/">> of
+            true -> <<Base/binary, "/">>;
+            false -> Base
+        end,
+    iolist_to_binary([quote(C) || <<C>> <= Normalized]).
+
+-spec quote(byte()) -> nonempty_binary() | 1..255.
+quote(C) when
+    C >= $a, C =< $z;
+    C >= $A, C =< $Z;
+    C >= $0, C =< $9;
+    C =:= $-;
+    C =:= $_;
+    C =:= $.;
+    C =:= $~;
+    C =:= $/
+->
+    C;
+quote(C) ->
+    <<$%, (binary:encode_hex(<<C>>))/binary>>.
+
+-spec hmac(binary(), iodata()) -> binary().
+hmac(Key, Data) ->
+    crypto:mac(hmac, sha256, Key, Data).
+
+-spec hex(binary()) -> <<_:_*16>>.
+hex(Bytes) ->
+    binary:encode_hex(Bytes, lowercase).
+
+-spec join([binary()], binary()) -> binary().
+join(Values, Separator) ->
+    iolist_to_binary(lists:join(Separator, Values)).

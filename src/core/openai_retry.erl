@@ -8,7 +8,7 @@
 
 -moduledoc "Internal buffered retry policy. Clock and jitter inputs are explicit; no waiting or I/O.".
 
--export([valid/1, eligible/2, delay_ms/4]).
+-export([valid/1, eligible/2, delay_ms/4, numeric/2, date_delay/2]).
 
 -type hint() :: absent | nonfinite | excessive | number().
 -type result() :: openai_http:result().
@@ -67,6 +67,7 @@ header(Name, Headers) ->
         Values -> iolist_to_binary(lists:join(<<", ">>, Values))
     end.
 
+-spec numeric(binary() | undefined, pos_integer()) -> hint().
 numeric(undefined, _) ->
     absent;
 numeric(Value, Scale) ->
@@ -158,6 +159,7 @@ overflow(1) ->
 overflow(-1) ->
     nonfinite.
 
+-spec date_delay(binary() | undefined, integer()) -> absent | number().
 date_delay(undefined, _) ->
     absent;
 date_delay(Text, Now) ->

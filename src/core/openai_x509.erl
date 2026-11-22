@@ -1,0 +1,270 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+
+-module(openai_x509).
+
+-moduledoc "Internal protected X.509 exchange and API authority checks; no subject callback.".
+
+-export([source/2, is_identity/1, base_url/1, preflight/2, refresh/3, retry_delay/3]).
+
+-define(EXCHANGE, <<"https://mtls.auth.openai.com/oauth/token">>).
+
+-spec is_identity(term()) -> boolean().
+is_identity(#{type := x509}) ->
+    true;
+is_identity(Auth) ->
+    case openai_auth:borrowed(Auth) of
+        {ok, _, _, #{kind := x509}} -> true;
+        _ -> false
+    end.
+
+-spec base_url(null | <<_:16, _:_*32>>) -> <<_:192, _:_*24>>.
+base_url(null) ->
+    <<"https://mtls.api.openai.com/v1">>;
+base_url(<<"global">>) ->
+    base_url(null);
+base_url(<<"us">>) ->
+    <<"https://mtls-us.api.openai.com/v1">>;
+base_url(<<"eu">>) ->
+    <<"https://mtls-eu.api.openai.com/v1">>.
+
+-spec source(map(), openai_auth:options()) -> {ok, map()} | {error, openai:error()}.
+source(Identity, Options) ->
+    try
+        #{type := x509, identity_provider_id := Id, service_account_id := Account} = Identity,
+        true =
+            maps:keys(Identity) --
+                [type, identity_provider_id, service_account_id, refresh_buffer_seconds] =:= [],
+        true = text(Id) andalso text(Account),
+        Buffer = maps:get(refresh_buffer_seconds, Identity, 1200),
+        true = is_number(Buffer) andalso Buffer >= 0,
+        true = maps:keys(Options) -- [tls, trust_env, proxy] =:= [],
+        true = openai_tls:valid(maps:get(tls, Options, #{})),
+        true = is_boolean(maps:get(trust_env, Options, true)),
+        {ok, #{kind => x509, identity => Identity, options => Options}}
+    catch
+        _:_ -> invalid()
+    end.
+
+text(B) ->
+    is_binary(B) andalso byte_size(B) > 0 andalso unicode:characters_to_binary(B) =:= B.
+
+-spec preflight(binary(), openai_request:wire()) -> ok | {error, openai:error()}.
+preflight(Base, #{url := URL, headers := Headers}) ->
+    try
+        true = origin(Base) =:= origin(URL),
+        true =
+            not lists:any(
+                fun({K, _}) ->
+                    Name = binary:replace(string:lowercase(K), <<"_">>, <<"-">>, [global]),
+                    lists:member(Name, [<<"api-key">>, <<"x-api-key">>, <<"proxy-authorization">>]) orelse
+                        binary:at(K, 0) =:= $:
+                end,
+                Headers
+            ),
+        case [V || {<<"host">>, V} <- Headers] of
+            [] ->
+                ok;
+            [Host] ->
+                true =
+                    binary:match(Host, [<<"/">>, <<"?">>, <<"#">>, <<"@">>, <<"\\">>]) =:= nomatch,
+                true = origin(<<"https://", Host/binary>>) =:= origin(URL)
+        end,
+        ok
+    catch
+        _:_ -> invalid()
+    end.
+
+origin(URL) ->
+    #{scheme := Scheme, host := Host} = URI = uri_string:parse(URL),
+    true = string:lowercase(Scheme) =:= <<"https">>,
+    true = maps:keys(maps:with([userinfo, fragment], URI)) =:= [],
+    {string:lowercase(Host), maps:get(port, URI, 443)}.
+
+-spec refresh(
+    #{
+        kind := x509,
+        identity := map(),
+        options := map(),
+        timeout => openai_timeout:request_timeout(),
+        max_retries => non_neg_integer()
+    },
+    {pid(), reference()},
+    reference()
+) ->
+    {ok, #{token := binary(), expires := integer(), refresh := integer()}} | {error, map()}.
+refresh(#{identity := Identity, options := Options} = Source, Target, View) ->
+    case openai_client:auth_transport(Target, View, ?EXCHANGE, Options) of
+        {ok, Client} ->
+            Payload = #{
+                <<"grant_type">> => <<"urn:ietf:params:oauth:grant-type:token-exchange">>,
+                <<"subject_token_type">> => <<"urn:openai:params:oauth:token-type:x509">>,
+                <<"identity_provider_id">> => maps:get(identity_provider_id, Identity),
+                <<"service_account_id">> => maps:get(service_account_id, Identity)
+            },
+            Phases = maps:map(
+                fun(_, Value) ->
+                    case Value of
+                        null -> 10000;
+                        _ -> min(Value, 10000)
+                    end
+                end,
+                openai_timeout:phases(maps:get(timeout, Source, 10000))
+            ),
+            exchange(
+                Client,
+                Payload,
+                Phases,
+                Identity,
+                min(maps:get(max_retries, Source, 2), 2),
+                0
+            );
+        Error ->
+            Error
+    end.
+
+exchange(Client, Payload, Timeout, Identity, Max, Attempt) ->
+    Result = openai_http:request(
+        Client,
+        #{ref => make_ref(), method => post, path => ?EXCHANGE, security => #{}, json => Payload},
+        #{timeout => Timeout, total_timeout_ms => null, max_retries => 0, follow_redirects => false}
+    ),
+    case {Attempt < Max, retry_delay(Result, Attempt, erlang:system_time(millisecond))} of
+        {true, {retry, Delay}} ->
+            %% This is the monitored refresh job, never the coordinator/driver.
+            %% Last waiter death cancels it and its tracked HTTP I/O.
+            receive
+            after Delay -> exchange(Client, Payload, Timeout, Identity, Max, Attempt + 1)
+            end;
+        _ ->
+            response(Result, Identity)
+    end.
+
+-spec retry_delay(openai_http:result(), non_neg_integer(), integer()) ->
+    stop | {retry, non_neg_integer()}.
+retry_delay({ok, #{status := Status, headers := Headers}}, Attempt, Now) ->
+    Hint = proplists:get_value(<<"x-should-retry">>, Headers),
+    case
+        Status =/= 400 andalso Status =/= 401 andalso Status =/= 403 andalso
+            Hint =/= <<"false">> andalso
+            (Hint =:= <<"true">> orelse lists:member(Status, [408, 409, 429]) orelse Status >= 500)
+    of
+        true -> delay(Headers, Attempt, Now);
+        false -> stop
+    end;
+retry_delay({error, #{kind := Kind}}, Attempt, Now) when
+    Kind =:= connection_error; Kind =:= timeout
+->
+    delay([], Attempt, Now);
+retry_delay(_, _, _) ->
+    stop.
+
+delay(Headers, Attempt, Now) ->
+    case number(proplists:get_value(<<"retry-after-ms">>, Headers), 1) of
+        {ok, MS} when MS >= 0, MS =< 120000 -> {retry, ceil(MS)};
+        excessive ->
+            stop;
+        {ok, MS} when MS > 120000 -> stop;
+        _ ->
+            case seconds(proplists:get_value(<<"retry-after">>, Headers), Now) of
+                {ok, MS} when MS >= 0, MS =< 120000 -> {retry, ceil(MS)};
+                excessive -> stop;
+                {ok, MS} when MS > 120000 -> stop;
+                _ -> {retry, min(500 * (1 bsl Attempt), 8000)}
+            end
+    end.
+
+number(undefined, _) ->
+    invalid;
+number(B, Scale) ->
+    case string:lowercase(string:trim(B)) of
+        Positive when
+            Positive =:= <<"inf">>;
+            Positive =:= <<"+inf">>;
+            Positive =:= <<"infinity">>;
+            Positive =:= <<"+infinity">>
+        ->
+            excessive;
+        _ ->
+            case openai_retry:numeric(B, Scale) of
+                N when is_number(N) -> {ok, N};
+                excessive -> excessive;
+                _ -> invalid
+            end
+    end.
+
+seconds(undefined, _) ->
+    invalid;
+seconds(B, Now) ->
+    case number(B, 1000) of
+        invalid ->
+            case openai_retry:date_delay(B, Now) of
+                N when is_number(N) -> {ok, N};
+                _ -> invalid
+            end;
+        N ->
+            N
+    end.
+
+response({ok, #{status := Status, body := Bytes} = HTTP}, Identity) when
+    Status >= 200, Status < 300
+->
+    try
+        Data = json:decode(Bytes),
+        #{<<"access_token">> := Token, <<"expires_in">> := Expires} = Data,
+        true =
+            is_binary(Token) andalso
+                re:run(Token, <<"\\A[A-Za-z0-9._~+/-]+=*\\z">>, [{capture, none}]) =:= match,
+        true = is_number(Expires) andalso Expires > 0,
+        Type = maps:get(<<"token_type">>, Data, <<"bearer">>),
+        true = is_binary(Type) andalso string:lowercase(Type) =:= <<"bearer">>,
+        Now = erlang:monotonic_time(millisecond),
+        Buffer = maps:get(refresh_buffer_seconds, Identity, 1200),
+        {ok, #{
+            token => Token,
+            expires => Now + trunc(Expires * 1000),
+            refresh => Now + trunc(max(Expires - min(Buffer, Expires / 2), 0) * 1000)
+        }}
+    catch
+        _:_ -> failure(credential_provider_failed, transient(HTTP))
+    end;
+response({ok, #{status := Status, body := Bytes} = HTTP}, _) when
+    Status =:= 400; Status =:= 401; Status =:= 403
+->
+    Body =
+        try
+            case json:decode(Bytes) of
+                #{<<"error">> := E} when is_binary(E) -> #{<<"error">> => E};
+                _ -> null
+            end
+        catch
+            _:_ -> null
+        end,
+    {error, #{
+        kind => oauth_error,
+        message => <<"Token exchange rejected">>,
+        status => maps:get(status, HTTP),
+        body => Body,
+        raw_body => Bytes
+    }};
+response({ok, HTTP}, _) ->
+    failure(credential_provider_failed, transient(HTTP));
+response({error, #{kind := Kind}} = Error, _) when Kind =:= connection_error; Kind =:= timeout ->
+    {error, (element(2, Error))#{auth_transient => true}};
+response(Error, _) ->
+    Error.
+
+transient(#{status := Status, headers := Headers}) ->
+    lists:member(Status, [408, 409, 429]) orelse Status >= 500 orelse
+        (not lists:member(Status, [400, 401, 403]) andalso
+            proplists:get_value(<<"x-should-retry">>, Headers) =:= <<"true">>).
+
+failure(Kind, Transient) ->
+    {error, #{
+        kind => Kind, message => <<"Credential acquisition failed">>, auth_transient => Transient
+    }}.
+
+invalid() ->
+    {error, #{
+        kind => invalid_argument, message => <<"Invalid X.509 workload configuration or authority">>
+    }}.

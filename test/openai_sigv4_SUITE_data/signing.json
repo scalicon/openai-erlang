@@ -1,0 +1,78 @@
+[
+  {
+    "url": "https://example.test/a//b/../c%2Fd?z=2&a=3&a=1&bare",
+    "headers": {
+      "host": "example.test",
+      "content-type": "application/json",
+      "x-test": "  a   b\tc  ",
+      "user-agent": "ignored"
+    },
+    "body": "{\"input\":\"hello\"}",
+    "service": "bedrock-mantle",
+    "token": null,
+    "expected": {
+      "host": "example.test",
+      "content-type": "application/json",
+      "x-test": "  a   b\tc  ",
+      "user-agent": "ignored",
+      "x-amz-content-sha256": "402397da9d5fb35c9dd2bde9646e07b821eb8c53bac5362303a0e52a925c9caf",
+      "x-amz-date": "20250102T030405Z",
+      "authorization": "AWS4-HMAC-SHA256 Credential=FAKEACCESS/20250102/us-east-1/bedrock-mantle/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date;x-test, Signature=51d44d9d0086e5d03db06a9eb01ee0316bc894948f119e2ddfdf7678d16aa5e0"
+    }
+  },
+  {
+    "url": "https://example.test:8443/openai/v1/responses",
+    "headers": {
+      "host": "example.test:8443",
+      "content-type": "application/json",
+      "connection": "keep-alive"
+    },
+    "body": "{\"input\":\"hello\"}",
+    "service": "bedrock",
+    "token": "fake-session",
+    "expected": {
+      "host": "example.test:8443",
+      "content-type": "application/json",
+      "connection": "keep-alive",
+      "x-amz-content-sha256": "402397da9d5fb35c9dd2bde9646e07b821eb8c53bac5362303a0e52a925c9caf",
+      "x-amz-date": "20250102T030405Z",
+      "x-amz-security-token": "fake-session",
+      "authorization": "AWS4-HMAC-SHA256 Credential=FAKEACCESS/20250102/us-east-1/bedrock/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date;x-amz-security-token, Signature=2356859529b25030ae6eb5a332ed17fed7e38351bcbdc80f3abed4cac6c8880c"
+    }
+  },
+  {
+    "url": "https://example.test/a/",
+    "headers": {
+      "host": "example.test",
+      "date": "old",
+      "content-type": "application/json"
+    },
+    "body": "{\"input\":\"hello\"}",
+    "service": "bedrock-mantle",
+    "token": null,
+    "expected": {
+      "host": "example.test",
+      "content-type": "application/json",
+      "x-amz-content-sha256": "402397da9d5fb35c9dd2bde9646e07b821eb8c53bac5362303a0e52a925c9caf",
+      "date": "Thu, 02 Jan 2025 03:04:05 -0000",
+      "authorization": "AWS4-HMAC-SHA256 Credential=FAKEACCESS/20250102/us-east-1/bedrock-mantle/aws4_request, SignedHeaders=content-type;date;host;x-amz-content-sha256, Signature=09b6cb6af616e11e70a5b1ebf11154011c9519f8ce2b3533ab088eb78b03a07d"
+    }
+  },
+  {
+    "url": "https://[::1]:8443/a%20b",
+    "headers": {
+      "host": "[::1]:8443",
+      "content-type": "application/json"
+    },
+    "body": "{\"input\":\"hello\"}",
+    "service": "bedrock",
+    "token": null,
+    "expected": {
+      "host": "[::1]:8443",
+      "content-type": "application/json",
+      "x-amz-content-sha256": "402397da9d5fb35c9dd2bde9646e07b821eb8c53bac5362303a0e52a925c9caf",
+      "x-amz-date": "20250102T030405Z",
+      "authorization": "AWS4-HMAC-SHA256 Credential=FAKEACCESS/20250102/us-east-1/bedrock/aws4_request, SignedHeaders=content-type;host;x-amz-content-sha256;x-amz-date, Signature=507bc24dcae28c391179c4e438920e099702b6a98567fcee50dbb2453954cebb"
+    }
+  }
+]

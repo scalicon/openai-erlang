@@ -27,6 +27,9 @@
     observer => pid(),
     routes => routes(),
     proxy => map(),
+    dns_names => [string()],
+    uri_names => [string()],
+    plain_http => boolean(),
     client_auth => boolean()
 }.
 -type fixture() :: #{
@@ -46,7 +49,8 @@
     headers := headers(),
     authorization := binary() | undefined,
     body := binary(),
-    connection := pid()
+    connection := pid(),
+    client_certificate := boolean()
 }.
 -type diagnostic() :: #{
     kind := unknown_route | exhausted_route | request_mismatch,
@@ -82,7 +86,9 @@ start(Options) ->
     ok = validate_options(Options),
     SAN = #'Extension'{
         extnID = ?'id-ce-subjectAltName',
-        extnValue = [{dNSName, "localhost"}],
+        extnValue =
+            [{dNSName, Name} || Name <- maps:get(dns_names, Options, ["localhost"])] ++
+                [{uniformResourceIdentifier, Name} || Name <- maps:get(uri_names, Options, [])],
         critical = false
     },
     Key = {namedCurve, ?'secp256r1'},
@@ -125,6 +131,12 @@ start_listener(Name, TLS, Settings, Scenario) ->
     SocketOpts = [{ip, {127, 0, 0, 1}}, {port, 0} | TLS],
     {ok, Listener} =
         case Settings of
+            #{plain_http := true} ->
+                cowboy:start_clear(
+                    Name,
+                    #{socket_opts => [{ip, {127, 0, 0, 1}}, {port, 0}]},
+                    #{env => #{dispatch => Dispatch}}
+                );
             #{proxy := _} ->
                 ranch:start_listener(
                     Name,
@@ -150,12 +162,17 @@ start_listener(Name, TLS, Settings, Scenario) ->
         #{} -> ok
     end,
     Port = integer_to_binary(ranch:get_port(Name)),
+    Scheme =
+        case maps:get(plain_http, Settings, false) of
+            true -> <<"http">>;
+            false -> <<"https">>
+        end,
     maps:merge(Scenario, #{
         listener => Name,
         cacerts => proplists:get_value(cacerts, TLS),
         tls => TLS,
-        url => <<"https://localhost:", Port/binary, "/">>,
-        wrong_host => <<"https://127.0.0.1:", Port/binary, "/">>
+        url => <<Scheme/binary, "://localhost:", Port/binary, "/">>,
+        wrong_host => <<Scheme/binary, "://127.0.0.1:", Port/binary, "/">>
     }).
 
 -spec stop(fixture()) -> ok.
@@ -189,7 +206,8 @@ init(Req0, Settings) ->
         headers => cowboy_req:headers(Req),
         authorization => cowboy_req:header(<<"authorization">>, Req),
         body => Body,
-        connection => maps:get(pid, Req)
+        connection => maps:get(pid, Req),
+        client_certificate => maps:get(cert, Req, undefined) =/= undefined
     },
     notify(Settings, {fixture_request, self(), Info}),
     Path = cowboy_req:path(Req),
@@ -213,6 +231,19 @@ respond(<<"/v1/models">>, Req, Info, #{data_dir := Dir}) ->
 respond(<<"/v1/echo">>, Req, Info, _) ->
     Echo = maps:remove(connection, Info),
     cowboy_req:reply(200, #{<<"content-type">> => <<"application/json">>}, json:encode(Echo), Req);
+respond(<<"/v1/auth-replay">>, Req, Info, Settings) ->
+    case maps:get(authorization, Info) of
+        <<"Bearer auth-old">> ->
+            Stream = cowboy_req:stream_reply(
+                401, #{<<"content-type">> => <<"application/json">>}, Req
+            ),
+            notify(Settings, {fixture_stream, self()}),
+            chunks(Stream, Settings);
+        <<"Bearer auth-new">> ->
+            cowboy_req:reply(200, #{<<"content-type">> => <<"application/json">>}, <<"{}">>, Req);
+        _ ->
+            cowboy_req:reply(400, #{}, <<"Unsupported auth replay input">>, Req)
+    end;
 respond(<<"/v1/hold">>, Req, _, Settings) ->
     receive
         release -> cowboy_req:reply(200, #{}, <<"released">>, Req)
@@ -318,10 +349,23 @@ notify(#{observer := Observer}, Message) ->
 validate_options(Options) ->
     Valid =
         is_map(Options) andalso
+            is_boolean(maps:get(plain_http, Options, false)) andalso
+            (not maps:get(plain_http, Options, false) orelse
+                (not maps:is_key(proxy, Options) andalso
+                    maps:get(client_auth, Options, false) =:= false)) andalso
             not (maps:is_key(proxy, Options) andalso maps:is_key(routes, Options)) andalso
             lists:all(
                 fun(K) ->
-                    lists:member(K, [routes, observer, data_dir, proxy, client_auth])
+                    lists:member(K, [
+                        routes,
+                        observer,
+                        data_dir,
+                        proxy,
+                        client_auth,
+                        dns_names,
+                        uri_names,
+                        plain_http
+                    ])
                 end,
                 maps:keys(Options)
             ) andalso

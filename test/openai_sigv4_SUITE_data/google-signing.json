@@ -1,0 +1,50 @@
+[
+  {
+    "url": "https://sts.us-east-1.amazonaws.com?Action=GetCallerIdentity&Version=2011-06-15",
+    "headers": {
+      "host": "sts.us-east-1.amazonaws.com"
+    },
+    "body": "",
+    "service": "sts",
+    "token": "fake-session",
+    "google": true,
+    "expected": {
+      "authorization": "AWS4-HMAC-SHA256 Credential=FAKEACCESS/20250102/us-east-1/sts/aws4_request, SignedHeaders=host;x-amz-date;x-amz-security-token, Signature=243c6270e75d3037e6db16f666e94063b6e40a399099a184033b1c080e77b62a",
+      "host": "sts.us-east-1.amazonaws.com",
+      "x-amz-date": "20250102T030405Z",
+      "x-amz-security-token": "fake-session"
+    }
+  },
+  {
+    "url": "https://sts.us-east-1.amazonaws.com/a//b/../c%2Fd/?q=a+b&blank=&q=a%2Bb",
+    "headers": {
+      "host": "sts.us-east-1.amazonaws.com"
+    },
+    "body": "",
+    "service": "sts",
+    "token": "fake-session",
+    "google": true,
+    "expected": {
+      "authorization": "AWS4-HMAC-SHA256 Credential=FAKEACCESS/20250102/us-east-1/sts/aws4_request, SignedHeaders=host;x-amz-date;x-amz-security-token, Signature=3ffc079b03e4a2379dbbbbc0afe7fe57b67fca63f6c67ac6979dc61059c72936",
+      "host": "sts.us-east-1.amazonaws.com",
+      "x-amz-date": "20250102T030405Z",
+      "x-amz-security-token": "fake-session"
+    }
+  },
+  {
+    "url": "https://sts.us-east-1.amazonaws.com:8443//a/?b=2&a=1",
+    "headers": {
+      "host": "sts.us-east-1.amazonaws.com"
+    },
+    "body": "",
+    "service": "sts",
+    "token": "fake-session",
+    "google": true,
+    "expected": {
+      "authorization": "AWS4-HMAC-SHA256 Credential=FAKEACCESS/20250102/us-east-1/sts/aws4_request, SignedHeaders=host;x-amz-date;x-amz-security-token, Signature=54969d380d7769b3a70c0e63b04b990523012c21f6ada7dd2cbf8ea44646e240",
+      "host": "sts.us-east-1.amazonaws.com",
+      "x-amz-date": "20250102T030405Z",
+      "x-amz-security-token": "fake-session"
+    }
+  }
+]

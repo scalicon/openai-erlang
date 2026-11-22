@@ -14,6 +14,7 @@
 -export([webhook_secret/1]).
 -export([acquire/4, release/1, cancel/2]).
 -export([http_target/1, http_cancel/3]).
+-export([new_auth/0, auth_close/1, auth_token/5, auth_invalidate/3, auth_transport/4]).
 -export([
     init/1,
     handle_call/3,
@@ -28,6 +29,10 @@
 
 %% Temporary implementation limit, not a Python SDK default or public option.
 -define(MAX_LEASES, 8).
+
+%% Pinned Python copy(api_key="") transition out of subject workload auth only.
+%% Never used for auth I/O, workload requests or missing-credential validation.
+-define(WORKLOAD_TRANSITION_KEY, <<"workload-identity-auth">>).
 
 -type api_key() ::
     binary()
@@ -46,6 +51,9 @@
         tls => openai_tls:settings()
     }.
 -type transport() :: #{
+    metadata_peer => inet:ip_address(),
+    metadata_secure => boolean(),
+    metadata_origin => {binary(), inet:port_number()},
     ws => true,
     tls := [ssl:tls_client_option()],
     proxy :=
@@ -55,6 +63,8 @@
         }
 }.
 -type options() :: #{
+    workload_identity => openai_auth:identity() | openai_auth:auth() | null | undefined,
+    provider => openai_providers:provider() | null | undefined,
     timeout => openai_timeout:request_timeout() | undefined,
     max_retries => non_neg_integer() | undefined,
     total_timeout_ms => openai_timeout:duration() | undefined,
@@ -77,6 +87,14 @@
     set_default_query => openai_request:query_defaults() | null | undefined
 }.
 -type normalized_options() :: #{
+    auth_signing => map() | null,
+    routing => #{default := boolean(), residency := data_residency() | null},
+    ambient_authorizations => [binary()],
+    provider_runtime => openai_providers:definition(),
+    workload_identity => openai_auth:identity() | openai_auth:auth() | null,
+    auth_source => map(),
+    provider => openai_providers:provider() | null,
+    auth_view => reference(),
     timeout => openai_timeout:request_timeout(),
     max_retries => non_neg_integer(),
     total_timeout_ms => openai_timeout:duration(),
@@ -100,6 +118,16 @@
     set_default_query => openai_request:query_defaults()
 }.
 -type config() :: #{
+    auth_signing => map() | null,
+    routing => #{default := boolean(), residency := data_residency() | null},
+    ambient_authorizations => [binary()],
+    provider_runtime => openai_providers:definition(),
+    workload_identity => openai_auth:identity() | openai_auth:auth() | null,
+    auth_source => map(),
+    auth_io => reference(),
+    auth_job => pid(),
+    provider => openai_providers:provider() | null,
+    auth_view => reference(),
     timeout => openai_timeout:request_timeout(),
     max_retries => non_neg_integer(),
     total_timeout_ms => openai_timeout:duration(),
@@ -120,6 +148,16 @@
     default_query => openai_request:query_defaults()
 }.
 -type overrides() :: #{
+    auth_signing => map() | null,
+    routing => #{default := boolean(), residency := data_residency() | null},
+    ambient_authorizations => [binary()],
+    provider_runtime => openai_providers:definition(),
+    workload_identity => openai_auth:identity() | openai_auth:auth() | null,
+    auth_source => map(),
+    auth_io => reference(),
+    auth_job => pid(),
+    provider => openai_providers:provider() | null,
+    auth_view => reference(),
     timeout => openai_timeout:request_timeout(),
     max_retries => non_neg_integer(),
     total_timeout_ms => openai_timeout:duration(),
@@ -167,6 +205,8 @@
     waiters := [gen_server:from()]
 }.
 -type driver() :: #{
+    auth_io => reference(),
+    auth_view => reference(),
     pid := pid(),
     monitor := reference(),
     down := boolean(),
@@ -175,6 +215,7 @@
 }.
 %% State has no derived handles/credentials. Closed means the process is gone.
 -type state() :: #{
+    auth := openai_auth_cache:cache(),
     context := reference(),
     config := config(),
     status := running | closing,
@@ -188,6 +229,8 @@
     | unsupported_option
     | missing_credentials
     | credential_provider_failed
+    | subject_token_provider_failed
+    | oauth_error
     | invalid_webhook_signature
     | not_owner
     | busy
@@ -233,6 +276,7 @@
     headers => [{binary(), binary()}],
     body => openai_request:json_value(),
     raw_body => binary(),
+    oauth_error => openai_request:json_value(),
     ws_close => #{code => integer(), reason => binary()},
     type => openai_request:json_value(),
     code => openai_request:json_value(),
@@ -241,7 +285,9 @@
 }.
 -type failure() :: {error, error()}.
 -type request() ::
-    {check, reference()}
+    {auth_get, reference(), reference(), map(), openai_timeout:deadline(), reference() | undefined}
+    | {auth_invalidate, reference(), reference(), binary() | null}
+    | {check, reference()}
     | {is_closed, reference()}
     | {config, reference(), overrides()}
     | {close, reference()}
@@ -253,7 +299,15 @@
     | {http_cancel, reference(), reference()}
     | {checkout, reference(), binary(), reference(), openai_timeout:phases(), trust()}
     | {checkin, reference(), reference(), reference()}.
--type reply() :: ok | boolean() | closing | config() | {ok, lease()} | {ok, config()} | failure().
+-type reply() ::
+    ok
+    | boolean()
+    | closing
+    | config()
+    | {ok, lease()}
+    | {ok, config()}
+    | {ok, binary() | openai_sigv4:credentials()}
+    | failure().
 -type closed_reason() :: {shutdown, {client_closed, reference()}}.
 
 -doc "Validate options and synchronously start a temporary context under the running application.".
@@ -367,16 +421,25 @@ transport_call(_, _, _) ->
 
 -doc "Active close confirms resource cleanup; an already dead coordinator is a safe no-op.".
 -spec close(client()) -> ok | failure().
-close(#{coordinator := Pid, context := Context, overrides := Overrides} = Client) when
+close(Client) ->
+    close_with_budget(Client, call_timeout()).
+
+-spec auth_close(client()) -> ok | failure().
+auth_close(Client) ->
+    close_with_budget(Client, 2000).
+
+close_with_budget(
+    #{coordinator := Pid, context := Context, overrides := Overrides} = Client, Wait
+) when
     is_pid(Pid), node(Pid) =:= node(), is_reference(Context), is_map(Overrides)
 ->
     Monitor = monitor(process, Pid),
     try
-        close_result(call(Client, {close, Context}, close), Pid, Monitor, Context)
+        close_result(call(Client, {close, Context}, close), Pid, Monitor, Context, Wait)
     after
         demonitor(Monitor, [flush])
     end;
-close(_) ->
+close_with_budget(_, _) ->
     invalid_handle().
 
 -doc "Internal status snapshot; closed includes closing/dead contexts, not proof of cleanup.".
@@ -414,7 +477,8 @@ init({Context, Config}) ->
         config => Config,
         status => running,
         connections => #{},
-        requests => #{}
+        requests => #{},
+        auth => openai_auth_cache:new()
     }}.
 
 -doc false.
@@ -442,6 +506,32 @@ handle_call({check, Context}, _, #{context := Context} = State) ->
     {reply, ok, State};
 handle_call({config, Context, Overrides}, _, #{context := Context, config := Base} = State) ->
     {reply, maps:merge(Base, Overrides), State};
+handle_call(
+    {auth_get, Context, View, Source, Deadline, Request},
+    From,
+    #{context := Context, auth := Cache} = State
+) ->
+    case
+        openai_auth_cache:get(
+            View,
+            Source,
+            {self(), Context},
+            Deadline,
+            From,
+            Request,
+            Cache,
+            erlang:monotonic_time(millisecond)
+        )
+    of
+        {reply, Reply, New} ->
+            {reply, Reply, mark_auth_request(Request, View, State#{auth := New})};
+        {noreply, New} ->
+            {noreply, mark_auth_request(Request, View, State#{auth := New})}
+    end;
+handle_call(
+    {auth_invalidate, Context, View, Expected}, _, #{context := Context, auth := Cache} = State
+) ->
+    {reply, ok, State#{auth := openai_auth_cache:invalidate(View, Expected, Cache)}};
 handle_call(
     {acquire, Context, Overrides, Attempt, Timeout, Trust},
     From,
@@ -492,7 +582,23 @@ handle_info({connection_timeout, Attempt, Lease, Worker, Phase}, #{connections :
 handle_info({connect_timeout, Attempt, Lease}, State) ->
     timeout_attempt(Attempt, Lease, State);
 handle_info({'DOWN', Monitor, process, _, _}, State) ->
-    resource_down(Monitor, State);
+    resource_down(Monitor, State#{auth := openai_auth_cache:down(Monitor, maps:get(auth, State))});
+handle_info({auth_source_selected, View, Pid, JobRef, Selected}, #{auth := Cache} = State) when
+    is_map(Selected)
+->
+    {noreply, State#{auth := openai_auth_cache:selected(View, Pid, JobRef, Selected, Cache)}};
+handle_info({auth_result, View, Pid, JobRef, Result}, #{auth := Cache} = State) ->
+    transition(State#{
+        auth := openai_auth_cache:result(
+            View,
+            Pid,
+            JobRef,
+            Result,
+            Cache
+        )
+    });
+handle_info({auth_timeout, View, M}, #{auth := Cache} = State) ->
+    transition(State#{auth := openai_auth_cache:timeout(View, M, Cache)});
 handle_info({http_result_sent, Ref, Pid}, #{requests := Requests} = State) ->
     case maps:find(Ref, Requests) of
         {ok, #{pid := Pid} = Driver} ->
@@ -505,7 +611,8 @@ handle_info(_, State) ->
 
 -doc false.
 -spec terminate(term(), state()) -> ok.
-terminate(_, #{connections := Connections, requests := Requests}) ->
+terminate(_, #{connections := Connections, requests := Requests, auth := Cache}) ->
+    _ = openai_auth_cache:close(Cache),
     %% Parent shutdown bypasses handle_continue(close). Do not wait in this
     %% callback: workers trap the link exit and also monitor this coordinator.
     maps:foreach(
@@ -715,7 +822,7 @@ stop_all(#{connections := Entries} = State) ->
         fun(Attempt, Entry, Acc) ->
             put_stopping(Attempt, Entry, closed(), Acc)
         end,
-        State,
+        State#{auth := openai_auth_cache:close(maps:get(auth, State))},
         Entries
     ).
 
@@ -778,7 +885,12 @@ finalize(Entry) ->
         maps:get(waiters, Entry)
     ).
 
-transition(
+transition(State0) ->
+    ActiveIO = [View || #{auth_io := View} <- maps:values(maps:get(requests, State0))],
+    Cache = openai_auth_cache:settle(maps:get(auth, State0), ActiveIO),
+    transition_complete(finish_requests(State0#{auth := Cache})).
+
+transition_complete(
     #{
         status := closing,
         context := Context,
@@ -788,8 +900,11 @@ transition(
 ) when map_size(Entries) =:= 0, map_size(Requests) =:= 0 ->
     %% Only this path certifies cleanup, including a context with no connections.
     %% All concurrent close monitors observe the same context-specific proof.
-    {stop, {shutdown, {client_closed, Context}}, State};
-transition(State) ->
+    case openai_auth_cache:active(maps:get(auth, State)) of
+        false -> {stop, {shutdown, {client_closed, Context}}, State};
+        true -> {noreply, State}
+    end;
+transition_complete(State) ->
     {noreply, State}.
 
 connection_error() ->
@@ -874,10 +989,36 @@ clear_holder(#{holder_monitor := Monitor}) ->
     ok.
 
 register_request(Config, Ref, Deadline, From, #{requests := Requests} = State) ->
+    IO = maps:get(auth_io, Config, undefined),
+    Private =
+        case IO of
+            undefined ->
+                false;
+            _ ->
+                openai_auth_cache:permits(
+                    IO, maps:get(auth_job, Config, undefined), maps:get(auth, State)
+                )
+        end,
+    PublicCount = length([R || R <- maps:values(Requests), not maps:is_key(auth_io, R)]),
+    case IO =/= undefined andalso not Private of
+        true ->
+            {reply, closed(), State};
+        false ->
+            register_admitted(
+                Config,
+                Ref,
+                Deadline,
+                From,
+                State,
+                Private orelse PublicCount < ?MAX_LEASES
+            )
+    end.
+
+register_admitted(Config, Ref, Deadline, From, #{requests := Requests} = State, Capacity) ->
     case
         {
             maps:is_key(Ref, Requests),
-            map_size(Requests) < ?MAX_LEASES,
+            Capacity,
             Deadline > erlang:monotonic_time(millisecond)
         }
     of
@@ -890,13 +1031,18 @@ register_request(Config, Ref, Deadline, From, #{requests := Requests} = State) -
         {false, true, true} ->
             Pid = element(1, From),
             link(Pid),
-            Driver = #{
+            Driver0 = #{
                 pid => Pid,
                 monitor => monitor(process, Pid),
                 down => false,
                 reported => false,
                 waiters => []
             },
+            Driver =
+                case maps:find(auth_io, Config) of
+                    error -> Driver0;
+                    {ok, View} -> Driver0#{auth_io => View}
+                end,
             {reply, {ok, Config}, State#{requests := Requests#{Ref => Driver}}}
     end.
 
@@ -911,14 +1057,19 @@ cancel_request(Ref, From, #{requests := Requests} = State) ->
 
 finish_requests(#{requests := Requests, connections := Entries} = State) ->
     Remaining = maps:filter(
-        fun(_, Driver) ->
-            Owned = lists:any(
+        fun(Ref, Driver) ->
+            ConnectionOwned = lists:any(
                 fun(#{holder := Holder}) ->
                     Holder =:= maps:get(pid, Driver)
                 end,
                 maps:values(Entries)
             ),
-            case maps:get(down, Driver) andalso not Owned of
+            AuthOwned =
+                case maps:find(auth_view, Driver) of
+                    {ok, View} -> openai_auth_cache:owns(View, Ref, maps:get(auth, State));
+                    error -> false
+                end,
+            case maps:get(down, Driver) andalso not ConnectionOwned andalso not AuthOwned of
                 true ->
                     lists:foreach(
                         fun(F) ->
@@ -934,6 +1085,12 @@ finish_requests(#{requests := Requests, connections := Entries} = State) ->
         Requests
     ),
     State#{requests := Remaining}.
+
+mark_auth_request(Ref, View, #{requests := Requests} = State) ->
+    case maps:find(Ref, Requests) of
+        {ok, Driver} -> State#{requests := Requests#{Ref := Driver#{auth_view => View}}};
+        error -> State
+    end.
 
 -spec new_config({ok, config()} | failure()) -> {ok, client()} | failure().
 new_config({ok, Config}) ->
@@ -955,6 +1112,111 @@ new_config({ok, Config}) ->
     end;
 new_config(Error) ->
     Error.
+
+%% Internal standalone auth owner uses exactly the existing context lifecycle.
+%% No credential/environment discovery is performed by this constructor.
+-spec new_auth() -> {ok, client()} | failure().
+new_auth() ->
+    new_config(
+        {ok, #{
+            api_key => null,
+            admin_api_key => null,
+            webhook_secret => null,
+            base_url => <<"https://api.openai.com/v1">>,
+            transport => #{tls => [], proxy => null},
+            follow_redirects => false,
+            max_redirects => 0,
+            trust_env => false
+        }}
+    ).
+
+-spec auth_token(
+    client() | {pid(), reference()},
+    reference(),
+    map(),
+    openai_timeout:deadline(),
+    reference() | undefined
+) ->
+    {ok,
+        binary()
+        | openai_sigv4:credentials()
+        | #{google_token := binary(), quota_project := binary() | null}}
+    | failure().
+auth_token(#{coordinator := Pid, context := Context}, View, Source, Deadline, Request) ->
+    auth_call(Pid, {auth_get, Context, View, Source, Deadline, Request});
+auth_token({Pid, Context}, View, Source, Deadline, Request) when
+    is_pid(Pid), is_reference(Context)
+->
+    auth_call(Pid, {auth_get, Context, View, Source, Deadline, Request});
+auth_token(_, _, _, _, _) ->
+    invalid_handle().
+
+-spec auth_invalidate(client() | {pid(), reference()}, reference(), binary() | null) ->
+    ok | failure().
+auth_invalidate(#{coordinator := Pid, context := Context}, View, Expected) ->
+    auth_call(Pid, {auth_invalidate, Context, View, Expected}, call_timeout());
+auth_invalidate({Pid, Context}, View, Expected) when is_pid(Pid), is_reference(Context) ->
+    auth_call(Pid, {auth_invalidate, Context, View, Expected}, call_timeout());
+auth_invalidate(_, _, _) ->
+    invalid_handle().
+
+auth_call(Pid, Message) ->
+    auth_call(Pid, Message, infinity).
+
+auth_call(Pid, Message, Wait) ->
+    try
+        gen_server:call(Pid, Message, Wait)
+    catch
+        exit:{timeout, _} -> failure(timeout, <<"Auth operation was not confirmed">>);
+        exit:_ -> closed()
+    end.
+
+%% Only a currently tracked refresh job may register private auth I/O. Its
+%% drivers and connections remain in the same cleanup registry, but do not
+%% consume public admission slots while those slots wait for authentication.
+-spec auth_transport({pid(), reference()}, reference(), binary(), map()) ->
+    {ok, client()} | failure().
+auth_transport({Pid, Context}, View, URL, Options) ->
+    case auth_transport_options(Options) of
+        {{ok, TLS}, {ok, Proxy}} ->
+            {ok, #{
+                coordinator => Pid,
+                context => Context,
+                overrides => #{
+                    api_key => null,
+                    admin_api_key => null,
+                    webhook_secret => null,
+                    provider => null,
+                    workload_identity => null,
+                    base_url => URL,
+                    organization => null,
+                    project => null,
+                    default_headers => [],
+                    default_query => #{},
+                    transport => maps:get(resolved_transport, Options, #{tls => TLS, proxy => Proxy}),
+                    auth_io => View,
+                    auth_signing => maps:get(signing, Options, null),
+                    auth_job => self(),
+                    follow_redirects => maps:get(redirect_limit, Options, 0) > 0,
+                    max_redirects => maps:get(redirect_limit, Options, 0),
+                    max_retries => 0
+                }
+            }};
+        _ ->
+            failure(invalid_argument, <<"Invalid auth transport settings">>)
+    end.
+
+auth_transport_options(#{resolved_transport := #{tls := TLS, proxy := Proxy}}) ->
+    {{ok, TLS}, {ok, Proxy}};
+auth_transport_options(Options) ->
+    Env = maps:get(trust_env, Options, true),
+    {
+        case maps:find(resolved_tls, Options) of
+            {ok, Snapshot} when is_list(Snapshot) -> {ok, Snapshot};
+            error -> openai_tls:resolve(maps:get(tls, Options, #{}), Env)
+        end,
+        resolve_proxy(maps:get(proxy, Options, null), Env)
+    }.
 
 -spec start_context(pid(), config()) -> {ok, client()} | failure().
 start_context(Supervisor, Config) ->
@@ -1001,6 +1263,128 @@ derive(_, _, _) ->
 
 -spec derived_options(config(), normalized_options()) -> {ok, normalized_options()} | failure().
 derived_options(Config, Options0) ->
+    case routing_copy(Config, Options0) of
+        {ok, Options} ->
+            case maps:get(provider, Options, maps:get(provider, Config, null)) of
+                null -> workload_copy_or_ordinary(Config, Options);
+                Provider -> provider_copy(Config, Options#{provider => Provider})
+            end;
+        Error ->
+            Error
+    end.
+
+routing_copy(Config, Options) ->
+    Old = maps:get(workload_identity, Config, null),
+    Next =
+        case {maps:get(workload_identity, Options, null), maps:get(api_key, Options, null)} of
+            {null, null} -> Old;
+            {null, _} -> null;
+            {I, _} -> I
+        end,
+    Changed = openai_x509:is_identity(Old) =/= openai_x509:is_identity(Next),
+    Routing = maps:get(routing, Config, #{default => false, residency => null}),
+    Explicit =
+        case maps:get(base_url, Options, null) of
+            null -> false;
+            _ -> true
+        end,
+    Region = maps:get(residency, maps:get(routing, Options, Routing), null),
+    try
+        case {maps:is_key(routing, Options), Changed, Explicit, Region} of
+            {true, _, _, _} ->
+                URL = residency_url(Region, Next),
+                {ok, Options#{base_url => URL, routing => #{default => false, residency => Region}}};
+            {false, true, false, R} when R =/= null ->
+                {ok, Options#{
+                    base_url => residency_url(R, Next),
+                    routing => Routing,
+                    websocket_base_url => null
+                }};
+            {false, true, false, null} ->
+                case maps:get(default, Routing) of
+                    true -> base_url((maps:remove(base_url, Options))#{workload_identity => Next});
+                    false -> {ok, Options#{routing => Routing}}
+                end;
+            {false, true, true, null} ->
+                case {maps:get(base_url, Options), maps:get(default, Routing)} of
+                    {<<>>, true} ->
+                        base_url((maps:remove(base_url, Options))#{workload_identity => Next});
+                    _ ->
+                        {ok, Options#{routing => #{default => false, residency => null}}}
+                end;
+            {false, _, true, _} ->
+                {ok, Options#{routing => #{default => false, residency => null}}};
+            _ ->
+                {ok, Options#{routing => Routing}}
+        end
+    catch
+        _:_ -> failure(invalid_argument, <<"Unsupported X.509 residency">>)
+    end.
+
+workload_copy_or_ordinary(Config, Options) ->
+    Explicit = maps:get(workload_identity, Options, null),
+    Next =
+        case {Explicit, maps:get(api_key, Options, null)} of
+            {null, Key} when Key =/= null -> null;
+            {null, _} -> maps:get(workload_identity, Config, null);
+            {Identity, _} -> Identity
+        end,
+    case Next of
+        null ->
+            case ordinary_derived_options(Config, workload_transition(Config, Options)) of
+                {ok, New} -> {ok, New#{workload_identity => null, auth_source => #{}}};
+                Error -> Error
+            end;
+        _ ->
+            workload_copy(Config, Options#{workload_identity => Next}, Explicit =:= null)
+    end.
+
+workload_transition(#{workload_identity := Identity}, #{api_key := <<>>} = Options) when
+    Identity =/= null
+->
+    Options#{api_key := ?WORKLOAD_TRANSITION_KEY};
+workload_transition(_, Options) ->
+    Options.
+
+workload_copy(Config, Options, Inherit) ->
+    case workload_definition(Options) of
+        {ok, Defined} ->
+            Source =
+                case Inherit of
+                    true -> maps:get(auth_source, Config, maps:get(auth_source, Defined));
+                    false -> maps:get(auth_source, Defined)
+                end,
+            case ordinary_derived_options(Config, Defined) of
+                {ok, New} ->
+                    {ok, New#{
+                        api_key => null,
+                        workload_identity => maps:get(workload_identity, Options),
+                        auth_source => Source,
+                        auth_view => make_ref()
+                    }};
+                Error ->
+                    Error
+            end;
+        Error ->
+            Error
+    end.
+
+ordinary_derived_options(#{provider := Provider} = Config, Options) when Provider =/= null ->
+    Inherited = maps:without(
+        [
+            provider,
+            auth_view,
+            api_key,
+            admin_api_key,
+            base_url,
+            organization,
+            project,
+            default_headers
+        ],
+        Config
+    ),
+    credentials(maps:merge(Inherited, Options#{provider => null}));
+ordinary_derived_options(Config, Options0) ->
     Inherited = maps:filter(
         fun(K, V) ->
             not ((K =:= api_key orelse K =:= base_url) andalso (V =:= null orelse V =:= <<>>))
@@ -1090,24 +1474,25 @@ call(#{coordinator := Pid, context := Context, overrides := Overrides}, Request,
 call(_, _, _) ->
     invalid_handle().
 
--spec close_result(reply(), pid(), reference(), reference()) -> ok | failure().
-close_result(closing, Pid, Monitor, Context) ->
-    await_closed(Pid, Monitor, Context, closing);
-close_result({error, #{kind := closed}}, Pid, Monitor, Context) ->
-    await_closed(Pid, Monitor, Context, unconfirmed);
-close_result({error, #{kind := timeout}}, Pid, Monitor, Context) ->
+-spec close_result(reply(), pid(), reference(), reference(), pos_integer()) -> ok | failure().
+close_result(closing, Pid, Monitor, Context, Wait) ->
+    await_closed(Pid, Monitor, Context, closing, Wait);
+close_result({error, #{kind := closed}}, Pid, Monitor, Context, Wait) ->
+    await_closed(Pid, Monitor, Context, unconfirmed, Wait);
+close_result({error, #{kind := timeout}}, Pid, Monitor, Context, _Wait) ->
     receive
         {'DOWN', Monitor, process, Pid, Reason} -> down_result(Reason, Context)
     after 0 -> close_timeout(acceptance, unconfirmed)
     end;
-close_result({error, _} = Error, _, _, _) ->
+close_result({error, _} = Error, _, _, _, _) ->
     Error.
 
--spec await_closed(pid(), reference(), reference(), unconfirmed | closing) -> ok | failure().
-await_closed(Pid, Monitor, Context, State) ->
+-spec await_closed(pid(), reference(), reference(), unconfirmed | closing, pos_integer()) ->
+    ok | failure().
+await_closed(Pid, Monitor, Context, State, Wait) ->
     receive
         {'DOWN', Monitor, process, Pid, Reason} -> down_result(Reason, Context)
-    after call_timeout() -> close_timeout(termination, State)
+    after Wait -> close_timeout(termination, State)
     end.
 
 down_result({shutdown, {client_closed, Context}}, Context) ->
@@ -1278,6 +1663,8 @@ option(_, _, {error, _} = Error) ->
     Error;
 option(Key, Value, {ok, Acc}) when
     Key =:= timeout;
+    Key =:= provider;
+    Key =:= workload_identity;
     Key =:= total_timeout_ms;
     Key =:= api_key;
     Key =:= admin_api_key;
@@ -1307,6 +1694,27 @@ option(_, _, _) ->
 
 valid_option(_, undefined) ->
     true;
+valid_option(provider, null) ->
+    true;
+valid_option(provider, Provider) ->
+    case openai_providers:definition(Provider) of
+        {ok, _} -> true;
+        _ -> false
+    end;
+valid_option(workload_identity, null) ->
+    true;
+valid_option(workload_identity, Identity) when is_map(Identity) ->
+    case openai_auth:source(Identity, #{}) of
+        {ok, #{kind := native_google}} -> false;
+        {ok, _} -> true;
+        _ -> false
+    end;
+valid_option(workload_identity, Auth) ->
+    case openai_auth:borrowed(Auth) of
+        {ok, _, _, #{kind := native_google}} -> false;
+        {ok, _, _, _} -> true;
+        _ -> false
+    end;
 valid_option(timeout, Value) ->
     openai_timeout:valid(Value);
 valid_option(total_timeout_ms, Value) ->
@@ -1393,21 +1801,149 @@ residency_options(Options) ->
         null ->
             Clean;
         <<"global">> ->
-            Clean#{base_url => <<"https://api.openai.com/v1">>, websocket_base_url => null};
+            Clean#{
+                base_url => <<"https://api.openai.com/v1">>,
+                websocket_base_url => null,
+                routing => #{default => false, residency => <<"global">>}
+            };
         Region ->
             Clean#{
                 base_url => <<"https://", Region/binary, ".api.openai.com/v1">>,
-                websocket_base_url => null
+                websocket_base_url => null,
+                routing => #{default => false, residency => Region}
             }
     end.
 
+residency_url(Region, Identity) ->
+    case openai_x509:is_identity(Identity) of
+        true -> openai_x509:base_url(Region);
+        false when Region =:= <<"global">> -> <<"https://api.openai.com/v1">>;
+        false -> <<"https://", Region/binary, ".api.openai.com/v1">>
+    end.
+
 -spec credentials(normalized_options()) -> {ok, config()} | failure().
+credentials(#{provider := Provider} = Options) when Provider =/= null ->
+    provider_new(Options);
+credentials(#{workload_identity := Identity} = Options) when Identity =/= null ->
+    case workload_definition(Options) of
+        {ok, Defined} ->
+            case admin_option(#{}, Defined) of
+                {ok, WithAdmin} ->
+                    case base_url(WithAdmin) of
+                        {ok, Config} -> identity_options(#{}, Config);
+                        Error -> Error
+                    end;
+                Error ->
+                    Error
+            end;
+        Error ->
+            Error
+    end;
 credentials(#{api_key := null} = Options) ->
     environment_credentials(os:getenv("OPENAI_API_KEY"), Options);
 credentials(#{api_key := _} = Options) ->
     admin_credentials(Options);
 credentials(Options) ->
     environment_credentials(os:getenv("OPENAI_API_KEY"), Options).
+
+workload_definition(#{workload_identity := Identity} = Options) ->
+    case maps:get(api_key, Options, null) of
+        null ->
+            Definition = workload_source(Identity),
+            case Definition of
+                {ok, Source} ->
+                    {ok, Options#{api_key => null, auth_view => make_ref(), auth_source => Source}};
+                Error ->
+                    Error
+            end;
+        _ ->
+            failure(invalid_argument, <<"api_key and workload_identity are mutually exclusive">>)
+    end.
+
+workload_source(Identity) when is_map(Identity) ->
+    openai_auth:source(Identity, #{});
+workload_source(Auth) ->
+    case openai_auth:borrowed(Auth) of
+        {ok, _, _, #{kind := native_google}} ->
+            failure(invalid_argument, <<"Google Auth belongs to provider credentials">>);
+        {ok, _, _, #{kind := x509}} ->
+            {ok, #{borrowed => Auth, kind => x509}};
+        {ok, _, _, _} ->
+            {ok, #{borrowed => Auth}};
+        Error ->
+            Error
+    end.
+
+provider_new(Options) ->
+    case provider_config(Options) of
+        {ok, Config} -> client_headers(#{}, Config);
+        Error -> Error
+    end.
+
+provider_copy(Config, Options) ->
+    case provider_config(Options) of
+        {ok, Normalized} ->
+            Changed = maps:get(provider, Config, null) =/= maps:get(provider, Options),
+            Inherited =
+                case Changed of
+                    true -> maps:without([default_headers, organization, project], Config);
+                    false -> Config
+                end,
+            case webhook_option(Config, Normalized) of
+                {ok, WithSecret} ->
+                    Defaults = #{
+                        organization => maps:get(organization, Inherited, null),
+                        project => maps:get(project, Inherited, null),
+                        default_headers => []
+                    },
+                    Given = maps:merge(Defaults, WithSecret),
+                    IdentityOptions = lists:foldl(
+                        fun(Key, Acc) ->
+                            Value = maps:get(Key, Acc, null),
+                            case lists:member(Value, [null, omit, <<>>]) of
+                                true -> Acc#{Key => maps:get(Key, Inherited, null)};
+                                false -> Acc
+                            end
+                        end,
+                        Given,
+                        [organization, project]
+                    ),
+                    client_headers(Inherited, IdentityOptions);
+                Error ->
+                    Error
+            end;
+        Error ->
+            Error
+    end.
+
+provider_config(#{provider := Provider} = Options) ->
+    Conflicts = [
+        K
+     || K <- [api_key, admin_api_key, base_url, workload_identity],
+        maps:get(K, Options, null) =/= null
+    ],
+    case Conflicts of
+        [] -> configure_provider(Options, Provider);
+        _ -> failure(invalid_argument, <<"Provider conflicts with account routing or credentials">>)
+    end.
+
+configure_provider(Options, Provider) ->
+    case openai_providers:configure(Provider) of
+        {ok, #{base_url := URL} = Runtime} when is_binary(URL) ->
+            {ok, Options#{
+                api_key => null,
+                admin_api_key => null,
+                base_url => URL,
+                auth_view => make_ref(),
+                workload_identity => null,
+                auth_source => #{},
+                provider_runtime => Runtime
+            }};
+        {ok, _} ->
+            failure(unsupported_option, <<"Provider region discovery is not available">>);
+        Error ->
+            Error
+    end.
 
 admin_credentials(Options) ->
     case admin_option(#{}, Options) of
@@ -1430,16 +1966,37 @@ base_url(#{base_url := null} = Options) ->
 base_url(#{base_url := <<>>}) ->
     failure(invalid_argument, <<"Invalid base_url value">>);
 base_url(#{base_url := _} = Options) ->
-    {ok, Options};
+    case maps:get(routing, Options, #{default => false, residency => null}) of
+        #{residency := Region} = Routing when Region =/= null ->
+            try
+                {ok, Options#{
+                    base_url := residency_url(Region, maps:get(workload_identity, Options, null)),
+                    routing => Routing
+                }}
+            catch
+                _:_ -> failure(invalid_argument, <<"Unsupported X.509 residency">>)
+            end;
+        Routing ->
+            {ok, Options#{routing => Routing}}
+    end;
 base_url(Options) ->
     case os:getenv("OPENAI_BASE_URL") of
         false ->
-            {ok, Options#{base_url => <<"https://api.openai.com/v1">>}};
+            URL =
+                case openai_x509:is_identity(maps:get(workload_identity, Options, null)) of
+                    true -> openai_x509:base_url(null);
+                    false -> <<"https://api.openai.com/v1">>
+                end,
+            {ok, Options#{base_url => URL, routing => #{default => true, residency => null}}};
         Env ->
             URL = unicode:characters_to_binary(Env),
             case URL =/= <<>> andalso valid_option(base_url, URL) of
-                true -> {ok, Options#{base_url => URL}};
-                false -> failure(invalid_argument, <<"Invalid OPENAI_BASE_URL value">>)
+                true ->
+                    {ok, Options#{
+                        base_url => URL, routing => #{default => false, residency => null}
+                    }};
+                false ->
+                    failure(invalid_argument, <<"Invalid OPENAI_BASE_URL value">>)
             end
     end.
 
@@ -1493,20 +2050,77 @@ identity_option(Key, Environment, Existing, Options) ->
 -spec client_headers(normalized_options(), normalized_options()) ->
     {ok, normalized_options()} | failure().
 client_headers(Existing, Options) ->
-    case environment_headers() of
-        {ok, Env} ->
+    Environment =
+        case maps:get(provider, Options, maps:get(provider, Existing, null)) of
+            null -> environment_headers();
+            _ -> {ok, []}
+        end,
+    case Environment of
+        {ok, Env0} ->
+            Identity = maps:get(
+                workload_identity, Options, maps:get(workload_identity, Existing, null)
+            ),
+            X509 = openai_x509:is_identity(Identity),
+            Env =
+                case X509 of
+                    true -> [{K, V} || {K, V} <- Env0, string:lowercase(K) =/= <<"authorization">>];
+                    false -> Env0
+                end,
+            Previous =
+                case
+                    X509 andalso
+                        not openai_x509:is_identity(maps:get(workload_identity, Existing, null))
+                of
+                    true ->
+                        Ambient = maps:get(ambient_authorizations, Existing, []),
+                        [
+                            {K, V}
+                         || {K, V} <- maps:get(default_headers, Existing, []),
+                            not (string:lowercase(K) =:= <<"authorization">> andalso
+                                lists:member(V, Ambient))
+                        ];
+                    false ->
+                        maps:get(default_headers, Existing, [])
+                end,
             Explicit =
                 case maps:find(set_default_headers, Options) of
                     {ok, Replacement} ->
                         dictionary_headers([], Replacement);
                     error ->
                         dictionary_headers(
-                            maps:get(default_headers, Existing, []),
+                            Previous,
                             maps:get(default_headers, Options, [])
                         )
                 end,
             Headers = dictionary_headers(Env, Explicit),
-            Clean = maps:remove(set_default_headers, Options),
+            Clean0 = maps:remove(set_default_headers, Options),
+            HasAuthorization = fun(Pairs) ->
+                lists:any(
+                    fun({K, _}) ->
+                        string:lowercase(K) =:= <<"authorization">>
+                    end,
+                    Pairs
+                )
+            end,
+            NewAmbient =
+                case X509 orelse HasAuthorization(Explicit) of
+                    true -> [];
+                    false -> [V || {K, V} <- Env, string:lowercase(K) =:= <<"authorization">>]
+                end,
+            InheritedAmbient =
+                case
+                    HasAuthorization(
+                        maps:get(
+                            default_headers,
+                            Options,
+                            maps:get(set_default_headers, Options, [])
+                        )
+                    )
+                of
+                    true -> [];
+                    false -> maps:get(ambient_authorizations, Existing, [])
+                end,
+            Clean = Clean0#{ambient_authorizations => lists:usort(NewAmbient ++ InheritedAmbient)},
             case
                 Headers =/= [] orelse maps:is_key(default_headers, Existing) orelse
                     maps:is_key(default_headers, Options) orelse

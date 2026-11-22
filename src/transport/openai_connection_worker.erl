@@ -112,6 +112,42 @@ init(Coordinator, Attempt, Lease, URL, Timeout, Trust) ->
             exit(normal)
     end.
 
+open(
+    Coordinator,
+    Attempt,
+    Lease,
+    URL,
+    Timeout,
+    #{metadata_peer := Peer, metadata_origin := {Host, Port}, proxy := null} = Transport
+) ->
+    Secure = maps:get(metadata_secure, Transport, false),
+    Scheme =
+        case Secure of
+            true -> <<"https">>;
+            false -> <<"http">>
+        end,
+    #{scheme := Scheme, host := Host, port := Port} = uri_string:parse(URL),
+    Connect = native_timeout(maps:get(connect, Timeout)),
+    Options = #{
+        protocols => [http],
+        supervise => false,
+        retry => 0,
+        domain_lookup_timeout => Connect,
+        connect_timeout => Connect,
+        event_handler => {openai_connection_events, {Coordinator, Attempt, Lease, self()}}
+    },
+    SocketOptions =
+        case Secure of
+            false ->
+                #{transport => tcp};
+            true ->
+                #{
+                    transport => tls,
+                    tls_opts => openai_tls:options(Host, maps:get(tls, Transport)),
+                    tls_handshake_timeout => Connect
+                }
+        end,
+    gun:open(Peer, Port, maps:merge(Options, SocketOptions));
 open(Coordinator, Attempt, Lease, URL, Timeout, #{tls := TLS0, proxy := Proxy} = Transport) ->
     {Endpoint, TLS1} =
         case Proxy of

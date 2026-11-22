@@ -15,6 +15,7 @@
     destination/2,
     redirect/3,
     build/3, build/4, build/5, build/6,
+    build_unsigned/5,
     escape_path_segment/1,
     merge_headers/1,
     validate_headers/1,
@@ -64,6 +65,7 @@
     json => json_value() | omit | undefined
 }.
 -type prepared() :: #{
+    internal_unsigned => boolean(),
     url_query => binary(),
     origin => {binary(), binary(), inet:port_number()},
     ref := reference(),
@@ -194,7 +196,21 @@ build(Base, Key, ClientHeaders, ClientQuery, SDKHeaders, Prepared) ->
         Error -> Error
     end.
 
--spec build_wire(binary(), binary(), headers(), query_defaults(), headers(), prepared()) ->
+%% Internal auth preparation only: provider/exchange code owns final auth.
+%% This is not an anonymous request option accepted by prepare/1.
+-spec build_unsigned(binary(), headers(), query_defaults(), headers(), prepared()) ->
+    wire() | failure().
+build_unsigned(Base, ClientHeaders, ClientQuery, SDKHeaders, Prepared) ->
+    build(
+        Base,
+        null,
+        ClientHeaders,
+        ClientQuery,
+        SDKHeaders,
+        Prepared#{internal_unsigned => true}
+    ).
+
+-spec build_wire(binary(), binary() | null, headers(), query_defaults(), headers(), prepared()) ->
     wire() | failure().
 build_wire(
     Base,
@@ -268,7 +284,10 @@ build_wire(
         end,
         Custom
     ),
-    case lists:keymember(<<"authorization">>, 1, Headers) orelse RequestOmit of
+    case
+        lists:keymember(<<"authorization">>, 1, Headers) orelse RequestOmit orelse
+            maps:get(internal_unsigned, Prepared, false)
+    of
         true ->
             #{
                 url => <<(destination(Base, Prepared))/binary, Target/binary>>,

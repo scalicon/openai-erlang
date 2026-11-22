@@ -52,7 +52,136 @@ end,
 halt().'
 ```
 
+## Local provider and subject authentication
+
+[providers.erl](providers.erl) uses supplied Vertex/Bedrock bearer and Bedrock
+SigV4 credentials. [workload_identity.erl](workload_identity.erl) demonstrates
+deferred subject evaluation, explicit shared Auth, cached use, invalidation and
+independent Auth/Client close. All credentials, IDs, token responses and API data
+below are synthetic. This runs six local GETs and two local token-exchange POSTs;
+it does not invoke cloud discovery or contact OpenAI. X.509/native discovery
+coverage is not demonstrated by these examples.
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/client-examples
+erlc -Werror -o _checkout/tmp/client-examples examples/providers.erl examples/workload_identity.erl
+OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
+  -pa _checkout/tmp/client-examples -pa _build/test/lib/openai/test -eval '
+{ok, _} = application:ensure_all_started(openai),
+{ok, _} = application:ensure_all_started(cowboy),
+Step = #{response => #{status => 200,
+    headers => #{<<"content-type">> => <<"application/json">>}, body => <<"{\"data\":[]}">>}},
+Token = #{response => #{status => 200,
+    headers => #{<<"content-type">> => <<"application/json">>},
+    body => <<"{\"access_token\":\"fake-openai-token\",\"expires_in\":3600}">>}},
+Fixture = openai_https_fixture:start(#{routes => #{
+    <<"/v1/models">> => lists:duplicate(6, Step),
+    <<"/oauth/token">> => lists:duplicate(2, Token)}}),
+CAFile = <<"_checkout/tmp/client-examples/auth-example-ca.pem">>,
+try
+    PEM = public_key:pem_encode([
+        {list_to_existing_atom("Certificate"), DER, not_encrypted}
+        || DER <- maps:get(cacerts, Fixture)]),
+    ok = file:write_file(CAFile, PEM),
+    Base = <<(maps:get(url, Fixture))/binary, "v1">>,
+    Exchange = <<(maps:get(url, Fixture))/binary, "oauth/token">>,
+    ok = providers:run(Base, CAFile),
+    ok = workload_identity:run(Base, Exchange, CAFile),
+    ok = openai_https_fixture:assert_complete(Fixture)
+after
+    ok = openai_https_fixture:stop(Fixture),
+    _ = application:stop(openai),
+    ok = file:delete(CAFile)
+end,
+halt().'
+```
+
+## Local protected X.509 and Google file flow
+
+This command uses the same Cowboy fixture and controlled CONNECT relay. Eight
+HTTP requests stay on loopback: X.509 exchange/API, Google service-account
+exchange/API, a shared Google Auth exchange with two independent HTTP clients
+and a signed GET from a controlled fake AWS profile.
+Certificates and the RSA key are newly generated fake material.
+The relay preserves the fixed X.509 auth authority/SNI while routing its TCP
+connection locally; peer/hostname and client-certificate verification stay on.
+The metadata helper example constructs descriptors only and sends no metadata
+request. These are local examples, not authentic cloud evidence.
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/client-examples
+erlc -Werror -o _checkout/tmp/client-examples examples/providers.erl examples/workload_identity.erl
+OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
+  -pa _checkout/tmp/client-examples -pa _build/test/lib/openai/test -eval '
+{ok, _} = application:ensure_all_started(openai),
+{ok, _} = application:ensure_all_started(cowboy),
+Dir = filename:join("_checkout/tmp/client-examples", "auth-" ++ integer_to_list(erlang:system_time(microsecond))),
+ok = filelib:ensure_dir(filename:join(Dir, "placeholder")),
+Step = fun(Body) -> #{response => #{status => 200, body => Body,
+    headers => #{<<"content-type">> => <<"application/json">>}}} end,
+Token = Step(<<"{\"access_token\":\"fake-access\",\"expires_in\":3600}">>),
+X = openai_https_fixture:start(#{client_auth => true,
+    dns_names => ["localhost", "mtls.auth.openai.com"], routes => #{
+    <<"/oauth/token">> => [Token], <<"/v1/models">> => [Step(<<"{}">>)]}}),
+try
+    G = openai_https_fixture:start(#{routes => #{
+        <<"/google/token">> => [Token, Token],
+        <<"/v1/models">> => lists:duplicate(4, Step(<<"{}">>))}}),
+    try
+        #{port := XP} = uri_string:parse(maps:get(url, X)),
+        Proxy = openai_https_fixture:start(#{proxy => #{target => maps:get(url, X),
+            authorities => [<<"mtls.auth.openai.com:443">>, <<"localhost:", (integer_to_binary(XP))/binary>>]}}),
+        try
+            TLS = maps:get(tls, X), {KeyType, KeyDER} = proplists:get_value(key, TLS),
+            Cert = filename:join(Dir, "client.pem"), Key = filename:join(Dir, "client-key.pem"),
+            ok = file:write_file(Cert, public_key:pem_encode([
+                {list_to_existing_atom("Certificate"), proplists:get_value(cert, TLS), not_encrypted}])),
+            ok = file:write_file(Key, public_key:pem_encode([{KeyType, KeyDER, not_encrypted}])),
+            ok = workload_identity:run_x509(<<(maps:get(url, X))/binary, "v1">>,
+                #{cacerts => maps:get(cacerts, X), certfile => list_to_binary(Cert), keyfile => list_to_binary(Key)},
+                #{url => maps:get(url, Proxy), tls => #{cacerts => maps:get(cacerts, Proxy)}}),
+            CA = filename:join(Dir, "google-ca.pem"),
+            ok = file:write_file(CA, public_key:pem_encode([
+                {list_to_existing_atom("Certificate"), D, not_encrypted} || D <- maps:get(cacerts, G)])),
+            RSA = public_key:generate_key({rsa, 2048, 65537}),
+            PEM = public_key:pem_encode([public_key:pem_entry_encode(element(1, RSA), RSA)]),
+            Info = #{<<"type">> => <<"service_account">>, <<"client_email">> => <<"fake@example.invalid">>,
+                <<"private_key">> => PEM, <<"token_uri">> => <<(maps:get(url, G))/binary, "google/token">>},
+            ok = providers:run_google(<<(maps:get(url, G))/binary, "v1">>, list_to_binary(CA), Info),
+            ok = providers:run_shared_google(<<(maps:get(url, G))/binary, "v1">>, list_to_binary(CA), Info),
+            Previous = [{N, os:getenv(N)} || N <- ["AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE"]],
+            try
+                ConfigFile = filename:join(Dir, "aws-config"),
+                SharedFile = filename:join(Dir, "aws-credentials"),
+                ok = file:write_file(ConfigFile, <<>>),
+                ok = file:write_file(SharedFile, <<"[example]\naws_access_key_id=FAKEACCESS\naws_secret_access_key=fake-secret\n">>),
+                true = os:putenv("AWS_CONFIG_FILE", ConfigFile),
+                true = os:putenv("AWS_SHARED_CREDENTIALS_FILE", SharedFile),
+                ok = providers:run_native_aws(<<(maps:get(url, G))/binary, "v1">>, list_to_binary(CA), <<"example">>)
+            after
+                lists:foreach(fun
+                    ({N, false}) -> true = os:unsetenv(N);
+                    ({N, V}) -> true = os:putenv(N, V)
+                end, Previous)
+            end,
+            ok = workload_identity:metadata_descriptors(),
+            ok = openai_https_fixture:assert_complete(X),
+            ok = openai_https_fixture:assert_complete(G)
+        after ok = openai_https_fixture:stop(Proxy) end
+    after ok = openai_https_fixture:stop(G) end
+after
+    ok = openai_https_fixture:stop(X),
+    _ = application:stop(openai),
+    ok = file:del_dir_r(Dir)
+end,
+halt().'
+```
+
 ## Client lifecycle
+
+See also [local provider and subject authentication](#local-provider-and-subject-authentication).
 
 ```sh
 rebar3 compile

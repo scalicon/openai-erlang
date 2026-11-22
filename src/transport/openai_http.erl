@@ -73,7 +73,17 @@ One driver owns one operation while a connection worker remains the Gun owner.
         | backoff
         | finishing,
     credential_worker => {pid(), reference(), reference()},
-    credential_result => binary() | failed,
+    credential_result =>
+        binary()
+        | openai_sigv4:credentials()
+        | openai_google_auth:credential()
+        | {error, openai:error()}
+        | failed,
+    workload_token => binary(),
+    auth_replayed => boolean(),
+    auth_invalidate => binary(),
+    auth_invalidate_only => boolean(),
+    provider_definition => openai_providers:definition(),
     lease => openai_client:lease(),
     gun_monitor => reference(),
     stream => gun:stream_ref(),
@@ -369,13 +379,10 @@ dispatch(
             of
                 {false, _} ->
                     interrupt_result(timeout_result(total), New);
-                {true, Key} when is_binary(Key) ->
-                    Config = maps:get(config, State),
-                    before_acquire(
-                        Config#{api_key := selected_key(Config#{api_key := Key}, State)}, New
-                    );
                 {true, failed} ->
-                    finish(error_result(credential_provider_failed), false, New)
+                    finish(error_result(credential_provider_failed), false, New);
+                {true, Key} ->
+                    credential_complete(Key, New)
             end
     end;
 dispatch(Message, #{stage := registering, pending := Pending} = State) ->
@@ -418,12 +425,275 @@ dispatch(_, State) ->
 %% User code runs outside the driver loop, before any connection checkout.
 -spec credentials(openai_client:config(), state()) -> state().
 credentials(Config, State) ->
+    case maps:is_key(auth_io, Config) of
+        true ->
+            before_acquire(Config, State#{config => Config});
+        false ->
+            case maps:get(provider, Config, null) of
+                null -> account_credentials(Config, State);
+                Provider -> provider_credentials(Provider, Config, State)
+            end
+    end.
+
+account_credentials(Config, State) ->
+    Security = maps:get(security, maps:get(request, State)),
+    case
+        maps:get(workload_identity, Config, null) =/= null andalso
+            maps:get(bearer_auth, Security, false)
+    of
+        true -> workload_credentials(Config, State);
+        false -> key_credentials(Config, State)
+    end.
+
+key_credentials(Config, State) ->
     Security = maps:get(security, maps:get(request, State)),
     case {maps:get(bearer_auth, Security, false), maps:get(api_key, Config)} of
         {true, Provider} when is_function(Provider, 0) ->
             credential_provider(Provider, Config, State);
         _ ->
             before_acquire(Config#{api_key := selected_key(Config, State)}, State)
+    end.
+
+credential_complete({error, _} = Error, State) ->
+    finish(Error, false, State);
+credential_complete(_, #{auth_invalidate_only := true} = State) ->
+    finished(maps:without([workload_token, auth_invalidate_only], State));
+credential_complete(Key, #{provider_definition := Definition} = State) ->
+    provider_authorized(Definition, Key, State);
+credential_complete(Key, State) when is_binary(Key) ->
+    Config = maps:get(config, State),
+    case maps:get(workload_identity, Config, null) of
+        null ->
+            before_acquire(Config#{api_key := selected_key(Config#{api_key := Key}, State)}, State);
+        _ ->
+            workload_authorized(Key, Config, State)
+    end.
+
+workload_authorized(Key, Config, #{wire := #{headers := Headers} = Wire} = State) ->
+    {ok, Final} = openai_request:merge_headers([
+        Headers,
+        [{<<"authorization">>, <<"Bearer ", Key/binary>>}]
+    ]),
+    case {openai_timeout:remaining(maps:get(deadline, State)), lifecycle_message(State)} of
+        {0, _} ->
+            interrupt_result(timeout_result(total), State);
+        {_, {stop, Kind}} ->
+            interrupt(Kind, State);
+        {_, continue} ->
+            acquire(Config, State#{wire := Wire#{headers := Final}, workload_token => Key})
+    end.
+
+workload_credentials(Config, State) ->
+    Request = maps:get(request, State),
+    case
+        openai_request:build_unsigned(
+            maps:get(base_url, Config),
+            client_headers(Config),
+            maps:get(default_query, Config, #{}),
+            openai_headers:defaults(),
+            Request
+        )
+    of
+        {error, _} = Error ->
+            finish(Error, false, State);
+        Wire ->
+            workload_wire(Config, State, Wire)
+    end.
+
+workload_wire(Config, State, #{headers := Headers} = Wire) ->
+    Request = maps:get(request, State),
+    case x509_preflight(Config, Wire) of
+        {error, _} = Error ->
+            finish(Error, false, State);
+        ok ->
+            [_, Custom, _] = maps:get(header_layers, Request),
+            Omitted = lists:any(
+                fun({K, V}) ->
+                    string:lowercase(K) =:= <<"authorization">> andalso V =:= omit
+                end,
+                Custom
+            ),
+            ClientOmit = lists:any(
+                fun({K, V}) ->
+                    string:lowercase(K) =:= <<"authorization">> andalso V =:= omit
+                end,
+                client_headers(Config)
+            ),
+            Header = proplists:get_value(<<"authorization">>, Headers),
+            %% Recognize an explicitly supplied reference marker; never create
+            %% one to represent internal auth or bypass missing-auth validation.
+            NeedsExchange =
+                Header =:= undefined orelse Header =:= <<"Bearer workload-identity-auth">>,
+            case {not NeedsExchange orelse Omitted, ClientOmit andalso Header =:= undefined} of
+                {true, _} ->
+                    acquire(Config, State#{config => Config, wire => retry_header(Wire, State)});
+                {false, true} ->
+                    finish(error_result(missing_credentials), false, State);
+                {false, false} ->
+                    DriverTarget = {maps:get(coordinator, State), maps:get(context, State)},
+                    View = maps:get(auth_view, Config),
+                    Source0 = maps:get(auth_source, Config),
+                    Source =
+                        case Source0 of
+                            #{kind := x509} ->
+                                Source0#{
+                                    options => #{resolved_transport => maps:get(transport, Config)},
+                                    timeout => maps:get(timeouts, State),
+                                    max_retries => maps:get(max_retries, Config, 2)
+                                };
+                            _ ->
+                                Source0
+                        end,
+                    Deadline = maps:get(deadline, State),
+                    Ref = maps:get(ref, Request),
+                    Expected = maps:get(auth_invalidate, State, undefined),
+                    Fun = fun() ->
+                        workload_token(Source, DriverTarget, View, Deadline, Ref, Expected)
+                    end,
+                    State#{
+                        config => Config,
+                        wire => retry_header(Wire, State),
+                        stage := credentials,
+                        credential_worker => openai_credentials:start(Fun, auth)
+                    }
+            end
+    end.
+
+workload_token(#{borrowed := Auth}, _, _, Deadline, _, Expected) ->
+    case Expected of
+        undefined -> ok;
+        _ -> ok = openai_auth:invalidate_token(Auth, Expected)
+    end,
+    Total =
+        case openai_timeout:remaining(Deadline) of
+            infinity -> null;
+            Ms -> Ms
+        end,
+    openai_auth:get_token(Auth, #{total_timeout_ms => Total});
+workload_token(Source, Target, View, Deadline, Ref, Expected) ->
+    case Expected of
+        undefined -> ok;
+        _ -> ok = openai_client:auth_invalidate(Target, View, Expected)
+    end,
+    openai_client:auth_token(Target, View, Source, Deadline, Ref).
+
+provider_credentials(Provider, Config, State) ->
+    {ok, Fallback} = openai_providers:definition(Provider),
+    Definition = maps:get(provider_runtime, Config, Fallback),
+    case
+        openai_request:build_unsigned(
+            maps:get(base_url, Config),
+            client_headers(Config),
+            maps:get(default_query, Config, #{}),
+            openai_headers:defaults(),
+            maps:get(request, State)
+        )
+    of
+        {error, _} = Error ->
+            finish(Error, false, State);
+        Wire ->
+            case openai_providers:preflight(Definition, Wire) of
+                ok ->
+                    provider_source(
+                        Definition,
+                        Config,
+                        State#{
+                            wire => retry_header(Wire, State),
+                            config => Config,
+                            provider_definition => Definition
+                        }
+                    );
+                Error ->
+                    finish(Error, false, State)
+            end
+    end.
+
+provider_source(#{name := Name, source := #{type := Type}} = Definition, Config, State) ->
+    Signing = lists:member(Type, [aws_static, aws_provider, aws_default, aws_profile]),
+    ExplicitFollow = maps:get(follow_redirects, maps:get(options, State), false),
+    case Signing andalso ExplicitFollow of
+        true ->
+            finish(error_result(unsupported_option), false, State);
+        false ->
+            New =
+                case Name =:= vertex orelse Signing of
+                    true ->
+                        State#{options := (maps:get(options, State))#{follow_redirects => false}};
+                    false ->
+                        State
+                end,
+            provider_evaluate(Definition, Config, New)
+    end.
+
+provider_evaluate(#{source := #{type := bearer, token := Token}} = Definition, _, State) ->
+    provider_authorized(Definition, Token, State);
+provider_evaluate(#{source := #{type := environment_bearer}} = Definition, _, State) ->
+    Token =
+        case os:getenv("AWS_BEARER_TOKEN_BEDROCK") of
+            false -> <<>>;
+            Value -> unicode:characters_to_binary(Value)
+        end,
+    provider_authorized(Definition, Token, State);
+provider_evaluate(
+    #{source := #{type := aws_static, credentials := Credentials}} = Definition, _, State
+) ->
+    provider_authorized(Definition, Credentials, State);
+provider_evaluate(#{source := #{type := Type, callback := Callback}}, _, State) when
+    Type =:= token_provider; Type =:= aws_provider
+->
+    Kind =
+        case Type of
+            token_provider -> token;
+            aws_provider -> aws
+        end,
+    case lifecycle_message(State) of
+        continue ->
+            State#{
+                stage := credentials,
+                credential_worker => openai_credentials:start(Callback, Kind)
+            };
+        {stop, Reason} ->
+            interrupt(Reason, State)
+    end;
+provider_evaluate(#{source := #{type := google_shared, auth := Auth}}, _, State) ->
+    {ok, Owner, View, Source} = openai_auth:borrowed(Auth),
+    Deadline = maps:get(deadline, State),
+    Phases = maps:get(timeouts, State),
+    Fun = fun() ->
+        openai_client:auth_token(Owner, View, Source#{timeout => Phases}, Deadline, undefined)
+    end,
+    State#{stage := credentials, credential_worker => openai_credentials:start(Fun, auth)};
+provider_evaluate(#{source := #{type := Type}} = Definition, Config, State) when
+    Type =:= aws_default; Type =:= aws_profile; Type =:= google_default; Type =:= google_credentials
+->
+    Target = {maps:get(coordinator, State), maps:get(context, State)},
+    View = maps:get(auth_view, Config),
+    Deadline = maps:get(deadline, State),
+    Ref = maps:get(ref, maps:get(request, State)),
+    Fun = fun() ->
+        openai_client:auth_token(
+            Target,
+            View,
+            #{provider_definition => Definition, timeout => maps:get(timeouts, State)},
+            Deadline,
+            Ref
+        )
+    end,
+    State#{stage := credentials, credential_worker => openai_credentials:start(Fun, auth)};
+provider_evaluate(_, _, State) ->
+    finish(error_result(unsupported_option), false, State).
+
+provider_authorized(Definition, Credential, State) ->
+    case {openai_timeout:remaining(maps:get(deadline, State)), lifecycle_message(State)} of
+        {0, _} ->
+            interrupt_result(timeout_result(total), State);
+        {_, {stop, Reason}} ->
+            interrupt(Reason, State);
+        {_, continue} ->
+            case openai_providers:authorize(Definition, maps:get(wire, State), Credential) of
+                {ok, Wire} -> acquire(maps:get(config, State), State#{wire := Wire});
+                Error -> finish(Error, false, State)
+            end
     end.
 
 -spec selected_key(openai_client:config(), state()) -> binary() | null.
@@ -449,16 +719,7 @@ before_acquire(Config, State) ->
             case maps:get(deadline, State) > now_ms() of
                 true ->
                     %% Build once before checkout, so local auth errors do not connect.
-                    case
-                        openai_request:build(
-                            maps:get(base_url, Config),
-                            maps:get(api_key, Config),
-                            client_headers(Config),
-                            maps:get(default_query, Config, #{}),
-                            openai_headers:defaults(),
-                            maps:get(request, State)
-                        )
-                    of
+                    case build_wire(Config, State) of
                         {error, _} = Error ->
                             finish(Error, false, State);
                         Wire ->
@@ -478,6 +739,57 @@ before_acquire(Config, State) ->
             interrupt(Kind, State)
     end.
 
+build_wire(#{auth_io := _} = Config, State) ->
+    Result = openai_request:build_unsigned(
+        maps:get(base_url, Config), [], #{}, [], maps:get(request, State)
+    ),
+    case {maps:get(transport, Config), Result} of
+        {#{metadata_origin := {Host, Port}}, #{url := URL} = Wire} ->
+            #{scheme := <<"https">>, host := Host, port := Port} = URI = uri_string:parse(URL),
+            Scheme =
+                case maps:get(metadata_secure, maps:get(transport, Config), false) of
+                    true -> <<"https">>;
+                    false -> <<"http">>
+                end,
+            Authority =
+                case {Scheme, Port} of
+                    {<<"http">>, 80} -> Host;
+                    {<<"https">>, 443} -> Host;
+                    _ -> <<Host/binary, ":", (integer_to_binary(Port))/binary>>
+                end,
+            Wire#{
+                url := uri_string:recompose(URI#{scheme := Scheme}),
+                headers := [{<<"host">>, Authority} | maps:get(headers, Wire)]
+            };
+        _ ->
+            sign_auth_wire(Config, Result)
+    end;
+build_wire(Config, State) ->
+    openai_request:build(
+        maps:get(base_url, Config),
+        maps:get(api_key, Config),
+        client_headers(Config),
+        maps:get(default_query, Config, #{}),
+        openai_headers:defaults(),
+        maps:get(request, State)
+    ).
+
+sign_auth_wire(
+    #{auth_signing := #{credentials := Credentials, region := Region}},
+    #{url := URL, headers := Headers} = Wire
+) ->
+    WithHost = Wire#{headers := [{<<"host">>, openai_sigv4:host_header(URL)} | Headers]},
+    {{Y, M, D}, {H, Min, S}} = calendar:universal_time(),
+    Timestamp = iolist_to_binary(
+        io_lib:format("~4..0B~2..0B~2..0BT~2..0B~2..0B~2..0BZ", [Y, M, D, H, Min, S])
+    ),
+    case openai_sigv4:sign(WithHost, Credentials, Region, <<"sts">>, Timestamp) of
+        {ok, Signed} -> Signed;
+        Error -> Error
+    end;
+sign_auth_wire(_, Result) ->
+    Result.
+
 %% Observe queued cancellation/death before starting network work or sending bytes.
 lifecycle_message(#{owner_monitor := OwnerM, coordinator_monitor := CoordinatorM, coordinator := C}) ->
     receive
@@ -488,7 +800,28 @@ lifecycle_message(#{owner_monitor := OwnerM, coordinator_monitor := CoordinatorM
     after 0 -> continue
     end.
 
-acquire(
+x509_preflight(Config, Wire) ->
+    case openai_x509:is_identity(maps:get(workload_identity, Config, null)) of
+        true -> openai_x509:preflight(maps:get(base_url, Config), Wire);
+        false -> ok
+    end.
+
+acquire(Config, State) ->
+    case x509_preflight(Config, maps:get(wire, State)) of
+        {error, _} = Error ->
+            finish(Error, false, State);
+        ok ->
+            New =
+                case openai_x509:is_identity(maps:get(workload_identity, Config, null)) of
+                    true ->
+                        State#{options := (maps:get(options, State))#{follow_redirects => false}};
+                    false ->
+                        State
+                end,
+            acquire_checked(Config, New)
+    end.
+
+acquire_checked(
     Config,
     #{
         coordinator := Coordinator,
@@ -758,15 +1091,88 @@ finished(State) ->
         {_, 0} ->
             report(State, timeout_result(total));
         {continue, _} ->
-            case
-                not maps:get(interrupted, State) andalso
-                    maps:get(retries_taken, State) < maps:get(max_retries, State, 0) andalso
-                    openai_retry:eligible(Result, erlang:system_time(millisecond))
-            of
-                true -> backoff(State);
-                false -> report(State, Result)
+            case auth_replayable(State) of
+                true ->
+                    maybe_auth_replay(State, Result);
+                false ->
+                    case
+                        not maps:get(interrupted, State) andalso
+                            maps:get(retries_taken, State) < maps:get(max_retries, State, 0) andalso
+                            openai_retry:eligible(Result, erlang:system_time(millisecond))
+                    of
+                        true -> backoff(State);
+                        false -> report(State, Result)
+                    end
             end
     end.
+
+auth_replayable(#{final := {ok, #{status := 401}}, workload_token := _} = State) ->
+    not maps:get(interrupted, State);
+auth_replayable(_) ->
+    false.
+
+maybe_auth_replay(#{final := {ok, #{status := 401}}, workload_token := Token} = State, Result) ->
+    case maps:get(auth_replayed, State, false) of
+        true ->
+            Config = maps:get(original_config, State),
+            Source = maps:get(auth_source, Config),
+            Target = {maps:get(coordinator, State), maps:get(context, State)},
+            View = maps:get(auth_view, Config),
+            %% Invalidation still runs after replay exhaustion. Use the existing
+            %% monitored credential job so lifecycle/deadline remain responsive.
+            Fun = fun() ->
+                case Source of
+                    #{borrowed := Auth} -> ok = openai_auth:invalidate_token(Auth, Token);
+                    _ -> ok = openai_client:auth_invalidate(Target, View, Token)
+                end,
+                {ok, Token}
+            end,
+            State#{
+                stage := credentials,
+                final := Result,
+                auth_invalidate_only => true,
+                credential_worker => openai_credentials:start(Fun, auth)
+            };
+        false ->
+            New = clear_attempt(State),
+            credentials(maps:get(original_config, State), New#{
+                auth_replayed => true,
+                auth_invalidate => Token,
+                attempt := make_ref(),
+                redirects := 0,
+                chunks := [],
+                bytes := 0,
+                phase_deadline := infinity
+            })
+    end;
+maybe_auth_replay(State, Result) ->
+    report(State, Result).
+
+clear_attempt(State) ->
+    case maps:find(gun_monitor, State) of
+        {ok, M} -> _ = demonitor(M, [flush]);
+        error -> ok
+    end,
+    maps:without(
+        [
+            wire,
+            config,
+            final,
+            mode,
+            cleanup_deadline,
+            pending,
+            lease,
+            gun_monitor,
+            stream,
+            status,
+            headers,
+            credential_result,
+            workload_token,
+            provider_definition,
+            auth_invalidate
+        ],
+        State
+    ).
 
 %% A retry starts from original input, never from the final redirect's wire/config.
 %% Reaching here confirms checkin or destructive release of the previous attempt.
@@ -797,12 +1203,16 @@ backoff(State) ->
             stream,
             status,
             headers,
-            credential_result
+            credential_result,
+            auth_invalidate,
+            workload_token,
+            provider_definition
         ],
         State
     ),
     New#{
         stage := backoff,
+        auth_replayed => false,
         retry_deadline => now_ms() + Delay,
         retries_taken := Taken + 1,
         attempt := make_ref(),
@@ -814,6 +1224,8 @@ backoff(State) ->
 
 %% Python adds attempt/read-timeout headers after default-header merging. Only
 %% explicit request headers (including omit) suppress them; Client defaults do not.
+retry_header(Wire, #{config := #{auth_io := _}}) ->
+    Wire;
 retry_header(
     #{headers := Headers} = Wire,
     #{
@@ -863,6 +1275,10 @@ finish(Result, false, #{credential_worker := {Pid, _, _}} = State) ->
     State#{
         stage := credential_cleanup, final => Result, cleanup_deadline => now_ms() + ?CLEANUP_MS
     };
+finish(Result, _Reusable, #{config := #{auth_io := _}} = State) ->
+    release_request(State#{
+        stage := finishing, final => Result, cleanup_deadline => now_ms() + ?CLEANUP_MS
+    });
 finish(Result, Reusable, State) ->
     New = State#{stage := finishing, final => Result, cleanup_deadline => now_ms() + ?CLEANUP_MS},
     case Reusable of
@@ -948,6 +1364,8 @@ error_result(Kind) ->
     Message =
         case Kind of
             invalid_argument -> <<"Invalid buffered HTTP request or options">>;
+            missing_credentials -> <<"Could not resolve HTTP authentication">>;
+            unsupported_option -> <<"Unsupported authentication or transport mode">>;
             credential_provider_failed -> <<"Credential provider failed">>;
             timeout -> <<"HTTP timeout expired">>;
             cancelled -> <<"HTTP request cancelled">>;

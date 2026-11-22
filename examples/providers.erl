@@ -1,0 +1,125 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+
+-module(providers).
+
+-moduledoc "Public provider requests to a supplied local HTTPS fixture, with fake credentials.".
+
+-export([run/2, run_google/3, run_shared_google/3, run_native_aws/3]).
+
+-doc "One public local signed GET using a deliberately configured fake AWS profile.".
+-spec run_native_aws(binary(), binary(), binary()) -> ok.
+run_native_aws(BaseURL, CAFile, Profile) ->
+    {ok, Provider} = openai_providers:bedrock(#{
+        base_url => BaseURL,
+        region => <<"us-east-1">>,
+        api_key => null,
+        profile => Profile
+    }),
+    {ok, C} = openai:new(#{
+        provider => Provider,
+        tls => #{cacertfile => CAFile},
+        trust_env => false,
+        max_retries => 0,
+        total_timeout_ms => 5000
+    }),
+    try
+        {ok, #{}} = openai:get(C, <<"/models">>, #{response_mode => json}),
+        io:format("Local native AWS profile signed GET: ok~n")
+    after
+        ok = openai:close(C)
+    end.
+
+-doc "Send three local GETs using Vertex bearer, Bedrock bearer and Bedrock SigV4.".
+-spec run(binary(), binary()) -> ok.
+run(BaseURL, CAFile) ->
+    {ok, _} = application:ensure_all_started(openai),
+    {ok, Vertex} = openai_providers:vertex(#{
+        base_url => BaseURL,
+        token_provider => fun() ->
+            <<"fake-vertex-token">>
+        end
+    }),
+    {ok, Bedrock} = openai_providers:bedrock(#{
+        base_url => BaseURL, api_key => <<"fake-bedrock-token">>
+    }),
+    {ok, Signed} = openai_providers:bedrock(#{
+        base_url => BaseURL,
+        region => <<"us-east-1">>,
+        access_key_id => <<"FAKEACCESS">>,
+        secret_access_key => <<"fake-secret">>
+    }),
+    lists:foreach(
+        fun(Provider) ->
+            {ok, C} = openai:new(#{
+                provider => Provider,
+                webhook_secret => <<>>,
+                tls => #{cacertfile => CAFile},
+                trust_env => false,
+                max_retries => 0,
+                total_timeout_ms => 5000
+            }),
+            try
+                {ok, #{<<"data">> := []}} = openai:get(C, <<"/models">>, #{response_mode => json}),
+                io:format("Local provider GET: ok~n")
+            after
+                ok = openai:close(C)
+            end
+        end,
+        [Vertex, Bedrock, Signed]
+    ).
+
+-doc "One public local Vertex GET after a synthetic service-account HTTPS exchange.".
+-spec run_google(binary(), binary(), map()) -> ok.
+run_google(BaseURL, CAFile, Info) ->
+    {ok, Provider} = openai_providers:vertex(#{
+        base_url => BaseURL,
+        credentials => #{info => Info, tls => #{cacertfile => CAFile}, trust_env => false}
+    }),
+    {ok, C} = openai:new(#{
+        provider => Provider,
+        tls => #{cacertfile => CAFile},
+        trust_env => false,
+        max_retries => 0,
+        total_timeout_ms => 5000
+    }),
+    try
+        {ok, #{}} = openai:get(C, <<"/models">>, #{response_mode => json}),
+        io:format("Local Google service-account exchange/API: ok~n")
+    after
+        ok = openai:close(C)
+    end.
+
+-doc "Reuse an explicitly owned Google Auth across two independently closed HTTP Clients.".
+-spec run_shared_google(binary(), binary(), map()) -> ok.
+run_shared_google(BaseURL, CAFile, Info) ->
+    {ok, Auth} = openai_auth:new(#{
+        google_credentials => #{
+            info => Info,
+            tls => #{cacertfile => CAFile},
+            trust_env => false
+        }
+    }),
+    try
+        {ok, Provider} = openai_providers:vertex(#{base_url => BaseURL, credentials => Auth}),
+        lists:foreach(
+            fun(_) ->
+                {ok, C} = openai:new(#{
+                    provider => Provider,
+                    tls => #{cacertfile => CAFile},
+                    trust_env => false,
+                    max_retries => 0,
+                    total_timeout_ms => 5000
+                }),
+                try
+                    {ok, #{}} = openai:get(C, <<"/models">>, #{response_mode => json})
+                after
+                    ok = openai:close(C)
+                end
+            end,
+            [1, 2]
+        ),
+        io:format("Explicit Google Auth shared across independent HTTP lifetimes: ok~n")
+    after
+        ok = openai_auth:close(Auth)
+    end.

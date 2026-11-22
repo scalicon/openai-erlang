@@ -1,0 +1,1297 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+
+-module(openai_google_auth).
+
+-moduledoc "Internal non-executable Google file credentials, using context-owned auth I/O.".
+
+-include_lib("public_key/include/public_key.hrl").
+
+-export([refresh/5, valid_descriptor/1]).
+
+-export_type([credential/0]).
+
+-type credential() :: #{
+    google_token := binary(), quota_project := binary() | null, usage_metric => binary() | null
+}.
+
+-define(SCOPE, <<"https://www.googleapis.com/auth/cloud-platform">>).
+-define(TOKEN, <<"https://oauth2.googleapis.com/token">>).
+
+-spec valid_descriptor(term()) -> boolean().
+valid_descriptor(D) when is_map(D) ->
+    maps:keys(D) -- [file, info, tls, trust_env, proxy] =:= [] andalso
+        maps:is_key(file, D) =/= maps:is_key(info, D) andalso
+        openai_tls:valid(maps:get(tls, D, #{})) andalso is_boolean(maps:get(trust_env, D, true)) andalso
+        case D of
+            #{file := Path} ->
+                is_binary(Path) andalso Path =/= <<>> andalso
+                    unicode:characters_to_binary(Path) =:= Path;
+            #{info := Info} ->
+                is_map(Info)
+        end;
+valid_descriptor(_) ->
+    false.
+
+-spec refresh(map(), map(), {pid(), reference()}, reference(), map()) ->
+    {ok, map()} | {error, openai:error()}.
+refresh(Source, State, Target, View, Phases) ->
+    try
+        {Loaded, Options0} = selected(Source, State),
+        BaseOptions = test_options(Source, Options0),
+        Quota =
+            case maps:get(type, State, undefined) of
+                google ->
+                    maps:get(<<"quota_project_id">>, Loaded, null);
+                _ ->
+                    case os:getenv("GOOGLE_CLOUD_QUOTA_PROJECT") of
+                        false -> maps:get(<<"quota_project_id">>, Loaded, null);
+                        V -> unicode:characters_to_binary(V)
+                    end
+            end,
+        true = Quota =:= null orelse is_binary(Quota),
+        Config = Loaded#{
+            <<"quota_project_id">> => Quota,
+            adc_file_quota => maps:get(
+                adc_file_quota, Loaded, maps:get(<<"quota_project_id">>, Loaded, null)
+            )
+        },
+        Snapshot = #{type => google, config => Config, options => BaseOptions},
+        Ready = not maps:get(adc_lookup, Config, false) orelse maps:get(adc_checked, Config, false),
+        Options = BaseOptions#{
+            source_sink => maps:get(source_sink, Source, undefined),
+            source_snapshot => Snapshot,
+            source_ready => Ready
+        },
+        Discovery = initial_project_lookup(Config),
+        {Token0, Expiry0, Updated0} = credentials(Config, Options, Target, View, Phases),
+        {Token, Expiry, Updated} =
+            case Discovery of
+                null ->
+                    {Token0, Expiry0, Updated0};
+                ProjectURL ->
+                    Q =
+                        case maps:get(adc_file_quota, Config, null) of
+                            V0 when is_binary(V0), V0 =/= <<>> -> [{<<"x-goog-user-project">>, V0}];
+                            _ -> []
+                        end,
+                    _ = optional_project(
+                        ProjectURL,
+                        [{<<"authorization">>, <<"Bearer ", Token0/binary>>} | Q],
+                        Options,
+                        Target,
+                        View,
+                        Phases
+                    ),
+                    Discovered = Updated0#{adc_checked => true},
+                    Following = selected_options(Options#{source_ready := true}, Discovered),
+                    publish_selection(Following),
+                    case
+                        is_number(Expiry0) andalso
+                            Expiry0 - erlang:monotonic_time(millisecond) =< 225000
+                    of
+                        true -> credentials(Discovered, Following, Target, View, Phases);
+                        false -> {Token0, Expiry0, Discovered}
+                    end
+            end,
+        {ok, #{
+            token => #{
+                google_token => Token, quota_project => Quota, usage_metric => usage_metric(Updated)
+            },
+            expires => Expiry,
+            refresh => earlier(Expiry, 225000),
+            source_state => #{
+                type => google,
+                config => Updated#{<<"quota_project_id">> => Quota},
+                options => BaseOptions
+            }
+        }}
+    catch
+        throw:{auth_error, Error} -> Error;
+        throw:unsupported -> failure(unsupported_option);
+        _:_ -> failure(credential_provider_failed)
+    end.
+
+usage_metric(#{<<"type">> := <<"authorized_user">>}) ->
+    <<"cred-type/u">>;
+usage_metric(#{<<"type">> := <<"compute_engine">>}) ->
+    <<"cred-type/mds">>;
+usage_metric(#{<<"type">> := <<"impersonated_service_account">>}) ->
+    <<"cred-type/imp">>;
+usage_metric(#{<<"type">> := <<"service_account">>} = C) ->
+    case maps:get(<<"universe_domain">>, C, <<"googleapis.com">>) of
+        <<"googleapis.com">> -> <<"cred-type/sa">>;
+        _ -> <<"cred-type/jwt">>
+    end;
+usage_metric(_) ->
+    null.
+
+selected(_, #{type := google, config := Config, options := Options}) ->
+    {Config, Options};
+selected(#{type := google_credentials, credentials := Descriptor}, _) ->
+    true = maps:keys(Descriptor) -- [file, info, tls, trust_env, proxy] =:= [],
+    true = maps:is_key(file, Descriptor) =/= maps:is_key(info, Descriptor),
+    Config =
+        case Descriptor of
+            #{file := Path} ->
+                credential_config(read(Path));
+            #{info := Given} when is_map(Given) ->
+                credential_config(Given#{<<"scopes">> => [?SCOPE]})
+        end,
+    {Config, maps:with([tls, trust_env, proxy], Descriptor)};
+selected(#{type := google_default}, _) ->
+    case os:getenv("GOOGLE_APPLICATION_CREDENTIALS") of
+        false ->
+            Directory =
+                case os:getenv("CLOUDSDK_CONFIG") of
+                    false -> filename:join([os:getenv("HOME"), ".config", "gcloud"]);
+                    D -> D
+                end,
+            Path = filename:join(Directory, "application_default_credentials.json"),
+            case filelib:is_regular(Path) of
+                true -> {(credential_config(read(Path)))#{adc_lookup => true}, #{}};
+                false -> {#{<<"type">> => <<"compute_engine">>, <<"scopes">> => [?SCOPE]}, #{}}
+            end;
+        File ->
+            {(credential_config(read(File)))#{adc_lookup => true}, #{}}
+    end.
+
+read(Path) ->
+    {ok, Bytes} = file:read_file(Path),
+    Config = json:decode(Bytes),
+    true = is_map(Config),
+    Config#{<<"scopes">> => [?SCOPE]}.
+
+credential_config(C) ->
+    true = lists:all(fun is_binary/1, maps:keys(C)),
+    _ =
+        case maps:get(<<"type">>, C, null) of
+            <<"impersonated_service_account">> ->
+                Nested = maps:get(<<"source_credentials">>, C),
+                true = lists:member(maps:get(<<"type">>, Nested, null), [
+                    <<"authorized_user">>,
+                    <<"service_account">>,
+                    <<"external_account_authorized_user">>
+                ]),
+                _ = credential_config(Nested);
+            _ ->
+                ok
+        end,
+    case
+        lists:member(maps:get(<<"type">>, C, null), [
+            <<"authorized_user">>,
+            <<"service_account">>,
+            <<"external_account">>,
+            <<"external_account_authorized_user">>,
+            <<"impersonated_service_account">>,
+            <<"gdch_service_account">>
+        ])
+    of
+        true -> C;
+        false -> throw(unsupported)
+    end.
+
+selected_options(#{source_snapshot := Snapshot, source_nested := true} = O, Config) ->
+    Parent = maps:get(config, Snapshot),
+    O#{source_snapshot := Snapshot#{config := Parent#{<<"source_credentials">> := Config}}};
+selected_options(#{source_snapshot := Snapshot} = O, Config) ->
+    O#{source_snapshot := Snapshot#{config := Config}}.
+
+publish_selection(#{source_ready := true, source_snapshot := Snapshot} = O) ->
+    openai_auth_cache:publish(maps:get(source_sink, O, undefined), Snapshot);
+publish_selection(_) ->
+    ok.
+
+nested_credentials(C, O, Target, View, Phases) ->
+    case C of
+        #{nested_token := Token, nested_expiry := Expiry} when Expiry =:= infinity ->
+            {Token, Expiry, C};
+        #{nested_token := Token, nested_expiry := Expiry} ->
+            case Expiry - erlang:monotonic_time(millisecond) > 225000 of
+                true -> {Token, Expiry, C};
+                false -> nested_refresh(C, O, Target, View, Phases)
+            end;
+        _ ->
+            nested_refresh(C, O, Target, View, Phases)
+    end.
+
+nested_refresh(C, O, Target, View, Phases) ->
+    Nested = selected_options(O#{source_nested => true}, C),
+    {Token, Expiry, Updated} = credentials(C, Nested, Target, View, Phases),
+    {Token, Expiry, Updated#{nested_token => Token, nested_expiry => Expiry}}.
+
+initial_project_lookup(#{<<"type">> := <<"external_account">>, adc_lookup := true} = C) ->
+    Number =
+        case
+            re:run(maps:get(<<"audience">>, C, <<>>), <<"(?:^|/)projects/([^/]+)">>, [
+                {capture, [1], binary}
+            ])
+        of
+            {match, [N]} -> N;
+            nomatch -> maps:get(<<"workforce_pool_user_project">>, C, null)
+        end,
+    case maps:get(adc_checked, C, false) orelse Number =:= null orelse Number =:= <<>> of
+        true ->
+            null;
+        false ->
+            Domain = maps:get(<<"universe_domain">>, C, <<"googleapis.com">>),
+            <<"https://cloudresourcemanager.", Domain/binary, "/v1/projects/", Number/binary>>
+    end;
+initial_project_lookup(_) ->
+    null.
+
+optional_project(URL, Headers, O, Target, View, Phases) ->
+    {ok, Client} = openai_client:auth_transport(Target, View, URL, O),
+    case
+        openai_http:request(
+            Client,
+            #{
+                ref => make_ref(),
+                method => get,
+                path => URL,
+                security => #{},
+                headers => Headers
+            },
+            #{
+                timeout => Phases,
+                total_timeout_ms => null,
+                max_retries => 0,
+                follow_redirects => true
+            }
+        )
+    of
+        {ok, #{body := Body}} ->
+            _ = json:decode(Body),
+            ok;
+        Error ->
+            throw({auth_error, Error})
+    end.
+
+credentials(#{<<"type">> := <<"authorized_user">>} = C, O, Target, View, Phases) ->
+    case cached_user(C) of
+        {ok, Token, Expiry} -> {Token, Expiry, C};
+        absent -> authorized_refresh(C, O, Target, View, Phases)
+    end;
+credentials(#{<<"type">> := <<"compute_engine">>} = C, O, Target, View, Phases) ->
+    compute_engine(C, O, Target, View, Phases);
+credentials(
+    #{<<"type">> := <<"service_account">>, <<"universe_domain">> := Domain} = C, _, _, _, _
+) when
+    Domain =/= <<"googleapis.com">>
+->
+    Email = required(<<"client_email">>, C),
+    Now = erlang:system_time(second),
+    Token = jwt(
+        #{
+            <<"iss">> => Email,
+            <<"sub">> => Email,
+            <<"iat">> => Now,
+            <<"exp">> => Now + 3600,
+            <<"scope">> => scope(C)
+        },
+        C,
+        rsa
+    ),
+    {Token, erlang:monotonic_time(millisecond) + 3600000, C};
+credentials(#{<<"type">> := <<"service_account">>} = C, O, Target, View, Phases) ->
+    service_account(C, O, Target, View, Phases);
+credentials(#{<<"type">> := <<"external_account_authorized_user">>} = C, O, Target, View, Phases) ->
+    external_user(C, O, Target, View, Phases);
+credentials(#{<<"type">> := <<"impersonated_service_account">>} = C, O, Target, View, Phases) ->
+    validate_impersonation(C),
+    Source = maps:get(<<"source_credentials">>, C),
+    true = lists:member(maps:get(<<"type">>, Source, null), [
+        <<"authorized_user">>, <<"service_account">>, <<"external_account_authorized_user">>
+    ]),
+    Scoped =
+        case maps:get(<<"type">>, Source) of
+            <<"authorized_user">> -> Source;
+            _ -> Source#{<<"scopes">> => [<<"https://www.googleapis.com/auth/iam">>]}
+        end,
+    {Access, _, Updated} = nested_credentials(Scoped, O, Target, View, Phases),
+    Parent = C#{<<"source_credentials">> := Updated},
+    NextOptions = selected_options(O, Parent),
+    publish_selection(NextOptions),
+    impersonate(Parent, Access, NextOptions, Target, View, Phases);
+credentials(#{<<"type">> := <<"external_account">>} = C, O, Target, View, Phases) ->
+    external_account(C, O, Target, View, Phases);
+credentials(#{<<"type">> := <<"gdch_service_account">>} = C, O, Target, View, Phases) ->
+    gdch(C, O, Target, View, Phases);
+credentials(_, _, _, _, _) ->
+    throw(unsupported).
+
+compute_engine(C, O, Target, View, Phases) ->
+    true = env("NO_GCE_CHECK", <<>>) =/= <<"true">>,
+    %% These overrides cannot widen the SDK's narrow metadata peer allowlist.
+    lists:foreach(
+        fun(Name) ->
+            case os:getenv(Name) of
+                false -> ok;
+                V when V =:= "metadata.google.internal"; V =:= "169.254.169.254" -> ok;
+                _ -> throw(unsupported)
+            end
+        end,
+        ["GCE_METADATA_HOST", "GCE_METADATA_ROOT", "GCE_METADATA_IP"]
+    ),
+    Source = metadata_tls(O#{kind => gcp_adc, timeout => Phases}),
+    Headers = [{<<"Metadata-Flavor">>, <<"Google">>}],
+    _ =
+        case maps:get(metadata_selected, C, false) of
+            false ->
+                Ping = metadata_fetch(
+                    Source#{metadata_ping => true},
+                    <<"http://169.254.169.254/">>,
+                    Headers,
+                    [],
+                    Target,
+                    View
+                ),
+                Detected =
+                    case Ping of
+                        {ok, #{status := 200, headers := PingHeaders}} ->
+                            proplists:get_value(<<"metadata-flavor">>, PingHeaders) =:=
+                                <<"Google">>;
+                        _ ->
+                            false
+                    end,
+                true = Detected orelse gce_residency(Source),
+                {ok, _} = metadata_fetch(
+                    Source,
+                    <<"http://metadata.google.internal/computeMetadata/v1/project/project-id">>,
+                    Headers,
+                    [],
+                    Target,
+                    View
+                );
+            true ->
+                ok
+        end,
+    Root =
+        <<"http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/">>,
+    InfoURL =
+        <<"http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/",
+            (maps:get(metadata_email, C, <<"default">>))/binary, "/">>,
+    MetadataOptions = selected_options(O, C#{metadata_selected => true}),
+    publish_selection(MetadataOptions),
+    {ok, #{status := 200, body := InfoBody}} = metadata_fetch(
+        Source,
+        InfoURL,
+        Headers,
+        [{<<"recursive">>, <<"true">>}],
+        Target,
+        View
+    ),
+    #{<<"email">> := Email} = json:decode(InfoBody),
+    Scopes = maps:get(<<"scopes">>, C),
+    publish_selection(selected_options(O, C#{metadata_selected => true, metadata_email => Email})),
+    {TokenSource, TokenHeaders} = agent_request(Source, Headers),
+    {ok, #{status := 200, body := TokenBody}} = metadata_fetch(
+        TokenSource,
+        <<Root/binary, "token">>,
+        TokenHeaders,
+        [{<<"scopes">>, iolist_to_binary(lists:join(<<",">>, Scopes))}],
+        Target,
+        View
+    ),
+    token(json:decode(TokenBody), C#{metadata_selected => true, metadata_email => Email}).
+
+agent_request(Source, Headers) ->
+    Enabled0 = string:trim(env("GOOGLE_API_ENABLE_RUNTIME_BOUND_TOKEN", <<>>)),
+    Enabled =
+        case Enabled0 of
+            <<>> -> env("GOOGLE_API_PREVENT_AGENT_TOKEN_SHARING_FOR_GCP_SERVICES", <<"true">>);
+            _ -> Enabled0
+        end,
+    CertOption =
+        case env("GOOGLE_API_USE_CLIENT_CERTIFICATE", <<>>) of
+            <<>> -> env("CLOUDSDK_CONTEXT_AWARE_USE_CLIENT_CERTIFICATE", <<>>);
+            V -> V
+        end,
+    Allowed =
+        string:lowercase(string:trim(Enabled)) =/= <<"false">> andalso
+            (CertOption =:= <<>> orelse string:lowercase(CertOption) =:= <<"true">>),
+    case Allowed andalso agent_certificate() of
+        false ->
+            {Source, Headers};
+        {ok, Chain} ->
+            {
+                Source#{
+                    method => post,
+                    body => iolist_to_binary(json:encode(#{<<"certificate_chain">> => Chain}))
+                },
+                [{<<"Content-Type">>, <<"application/json">>} | Headers]
+            }
+    end.
+
+agent_certificate() ->
+    try
+        Path =
+            case nonempty_env("GOOGLE_API_CERTIFICATE_CONFIG") of
+                null ->
+                    true =
+                        nonempty_env("CLOUDSDK_CONTEXT_AWARE_CERTIFICATE_CONFIG_FILE_PATH") =:=
+                            null,
+                    false = filelib:is_regular(
+                        filename:join(cloud_directory(), "certificate_config.json")
+                    ),
+                    "/var/run/secrets/workload-spiffe-credentials/x509.credential-bundle.private-key.pem";
+                ConfigPath ->
+                    agent_path(ConfigPath, lists:duplicate(50, 100) ++ lists:duplicate(50, 500))
+            end,
+        {ok, Bytes} = file:read_file(Path),
+        {match, Matches} = re:run(
+            Bytes,
+            <<"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----">>,
+            [global, dotall, {capture, first, binary}]
+        ),
+        Blocks = [B || [B] <- Matches],
+        true = length(binary:matches(Bytes, <<"-----BEGIN CERTIFICATE-----">>)) =:= length(Blocks),
+        true = length(binary:matches(Bytes, <<"-----END CERTIFICATE-----">>)) =:= length(Blocks),
+        Chain = iolist_to_binary(lists:join(<<"\n">>, Blocks) ++ [<<"\n">>]),
+        [Leaf | _] = [
+            public_key:pkix_decode_cert(D, otp)
+         || {'Certificate', D, _} <- public_key:pem_decode(Chain)
+        ],
+        #'OTPCertificate'{tbsCertificate = #'OTPTBSCertificate'{extensions = Extensions}} = Leaf,
+        URIs = lists:append([
+            Names
+         || #'Extension'{extnID = ?'id-ce-subjectAltName', extnValue = Names} <- Extensions
+        ]),
+        true = lists:any(
+            fun
+                ({uniformResourceIdentifier, URI}) ->
+                    case uri_string:parse(URI) of
+                        #{scheme := "spiffe", host := Host} ->
+                            re:run(
+                                Host,
+                                "\\Aagents(?:-nonprod)?\\.global\\.(?:org|proj)-[0-9]+\\.system\\.id\\.goog\\z",
+                                [{capture, none}]
+                            ) =:= match;
+                        _ ->
+                            false
+                    end;
+                (_) ->
+                    false
+            end,
+            URIs
+        ),
+        {ok, Chain}
+    catch
+        _:_ -> false
+    end.
+
+agent_path(_, []) ->
+    error(agent_certificate_not_ready);
+agent_path(ConfigPath, [Delay | Rest]) ->
+    try
+        #{<<"cert_configs">> := #{<<"workload">> := #{<<"cert_path">> := Path}}} = read(ConfigPath),
+        case filelib:is_regular(Path) andalso filelib:file_size(Path) > 0 of
+            true ->
+                Path;
+            false ->
+                true = agent_directory(ConfigPath) andalso agent_directory(Path),
+                receive
+                after Delay -> agent_path(ConfigPath, Rest)
+                end
+        end
+    catch
+        error:{badmatch, {error, enoent}} ->
+            true = agent_directory(ConfigPath),
+            receive
+            after Delay -> agent_path(ConfigPath, Rest)
+            end
+    end.
+
+agent_directory(Path) ->
+    Absolute = filename:split(filename:absname(Path)),
+    Root = filename:split("/var/run/secrets/workload-spiffe-credentials"),
+    case lists:prefix(Root, Absolute) of
+        false ->
+            false;
+        true ->
+            filelib:safe_relative_path(
+                filename:join(lists:nthtail(length(Root), Absolute)),
+                "/var/run/secrets/workload-spiffe-credentials"
+            ) =/= unsafe
+    end.
+
+env(Name, Default) ->
+    case os:getenv(Name) of
+        false -> Default;
+        V -> unicode:characters_to_binary(V)
+    end.
+
+metadata_tls(O) ->
+    Mode = string:lowercase(
+        case os:getenv("GCE_METADATA_MTLS_MODE") of
+            false -> "none";
+            V -> V
+        end
+    ),
+    true = lists:member(Mode, ["none", "default", "strict"]),
+    {CA, Combined} = metadata_files(O),
+    Exists = filelib:is_regular(CA) andalso filelib:is_regular(Combined),
+    case {Mode, Exists} of
+        {"none", _} ->
+            maps:remove(tls, O);
+        {"default", false} ->
+            maps:remove(tls, O);
+        {_, true} ->
+            O#{
+                mds_mtls => true,
+                mds_fallback => Mode =:= "default",
+                tls => #{
+                    cacertfile => list_to_binary(CA),
+                    certfile => list_to_binary(Combined),
+                    keyfile => list_to_binary(Combined)
+                }
+            };
+        {"strict", false} ->
+            error(metadata_certificates_unavailable)
+    end.
+
+metadata_fetch(Source, URL, Headers, Query, Target, View) ->
+    Count =
+        case maps:get(metadata_ping, Source, false) of
+            true ->
+                try
+                    binary_to_integer(env("GCE_METADATA_DETECT_RETRIES", <<"3">>))
+                catch
+                    _:_ -> 3
+                end;
+            false ->
+                5
+        end,
+    metadata_fetch(Source, URL, Headers, Query, Target, View, Count, 0).
+
+metadata_fetch(_, _, _, _, _, _, Count, _) when Count =< 0 ->
+    failure(credential_provider_failed);
+metadata_fetch(Source, URL, Headers, Query, Target, View, Count, Attempt) ->
+    Actual =
+        case maps:get(mds_mtls, Source, false) of
+            true ->
+                URI = uri_string:parse(URL),
+                uri_string:recompose(URI#{
+                    scheme := <<"https">>, host := <<"metadata.google.internal">>
+                });
+            false ->
+                URL
+        end,
+    Result = openai_metadata:fetch(Source, Actual, Headers, Query, Target, View),
+    Current =
+        case {maps:get(mds_fallback, Source, false), Result} of
+            {true, {ok, #{status := Status}}} when Status >= 400 ->
+                openai_metadata:fetch(maps:remove(tls, Source), URL, Headers, Query, Target, View);
+            {true, {error, #{kind := Kind}}} when Kind =:= connection_error; Kind =:= timeout ->
+                openai_metadata:fetch(maps:remove(tls, Source), URL, Headers, Query, Target, View);
+            _ ->
+                Result
+        end,
+    Retry =
+        case Current of
+            {error, #{kind := K}} ->
+                K =:= connection_error orelse K =:= timeout;
+            {ok, #{status := Status0}} ->
+                not maps:get(metadata_ping, Source, false) andalso
+                    lists:member(Status0, [500, 503, 504, 408, 429])
+        end,
+    case Retry andalso Count > 1 of
+        true ->
+            Delay = ceil(math:pow(2, Attempt) * (0.9 + 0.2 * rand:uniform()) * 1000),
+            receive
+            after Delay ->
+                metadata_fetch(Source, URL, Headers, Query, Target, View, Count - 1, Attempt + 1)
+            end;
+        false ->
+            Current
+    end.
+
+default_metadata_files() ->
+    case os:type() of
+        {win32, _} ->
+            {"C:/ProgramData/Google/ComputeEngine/mds-mtls-root.crt",
+                "C:/ProgramData/Google/ComputeEngine/mds-mtls-client.key"};
+        _ ->
+            {"/run/google-mds-mtls/root.crt", "/run/google-mds-mtls/client.key"}
+    end.
+
+-ifdef(TEST).
+
+test_options(Source, Options) ->
+    maps:merge(
+        maps:merge(Options, maps:get(test_default_options, Source, #{})),
+        maps:with([test_peer, test_mds_files, test_dmi_file, test_gke_bundle], Source)
+    ).
+
+metadata_files(O) ->
+    maps:get(test_mds_files, O, default_metadata_files()).
+
+gce_residency(Source) ->
+    gce_product(maps:get(test_dmi_file, Source, "/sys/class/dmi/id/product_name")).
+
+gke_bundle(O) ->
+    maps:get(
+        test_gke_bundle,
+        O,
+        <<"/var/run/secrets/workload-spiffe-credentials/x509.credential-bundle.private-key.pem">>
+    ).
+
+-else.
+
+test_options(_, Options) ->
+    Options.
+
+metadata_files(_) ->
+    default_metadata_files().
+
+gce_residency(_) ->
+    case os:type() of
+        {unix, linux} -> gce_product("/sys/class/dmi/id/product_name");
+        _ -> false
+    end.
+
+gke_bundle(_) ->
+    <<"/var/run/secrets/workload-spiffe-credentials/x509.credential-bundle.private-key.pem">>.
+
+-endif.
+
+gce_product(File) ->
+    case file:read_file(File) of
+        {ok, Bytes} ->
+            case string:trim(Bytes) of
+                <<"Google", _/binary>> -> true;
+                _ -> false
+            end;
+        _ ->
+            false
+    end.
+
+cached_user(#{<<"token">> := Token, <<"expiry">> := Time}) when is_binary(Token), is_binary(Time) ->
+    Expiry = calendar:rfc3339_to_system_time(binary_to_list(Time), [{unit, millisecond}]),
+    Remaining = Expiry - erlang:system_time(millisecond),
+    case Remaining > 225000 of
+        true -> {ok, checked_token(Token), erlang:monotonic_time(millisecond) + Remaining};
+        false -> absent
+    end;
+cached_user(_) ->
+    absent.
+
+authorized_refresh(C, O, Target, View, Phases) ->
+    %% google-auth intentionally uses the standard OAuth endpoint for this type,
+    %% ignoring an arbitrary token_uri in the ADC file.
+    Fields =
+        [
+            {<<"grant_type">>, <<"refresh_token">>},
+            {<<"client_id">>, required(<<"client_id">>, C)},
+            {<<"client_secret">>, required(<<"client_secret">>, C)},
+            {<<"refresh_token">>, required(<<"refresh_token">>, C)}
+        ] ++
+            case scope(C) of
+                null -> [];
+                <<>> -> [];
+                SC -> [{<<"scope">>, SC}]
+            end ++
+            case maps:find(<<"rapt_token">>, C) of
+                error -> [];
+                {ok, RAPT} -> [{<<"rapt">>, RAPT}]
+            end,
+    Data = post(?TOKEN, Fields, O#{oauth_retry => true}, Target, View, Phases),
+    token(Data, C).
+
+service_account(C, O, Target, View, Phases) ->
+    Email = required(<<"client_email">>, C),
+    URL = required(<<"token_uri">>, C),
+    Now = erlang:system_time(second),
+    Claims = #{
+        <<"iss">> => Email,
+        <<"aud">> => ?TOKEN,
+        <<"iat">> => Now,
+        <<"exp">> => Now + 3600,
+        <<"scope">> => scope(C)
+    },
+    JWT = jwt(Claims, C, rsa),
+    Data = post(
+        URL,
+        [
+            {<<"grant_type">>, <<"urn:ietf:params:oauth:grant-type:jwt-bearer">>},
+            {<<"assertion">>, JWT}
+        ],
+        O#{oauth_retry => true},
+        Target,
+        View,
+        Phases
+    ),
+    token(Data, C).
+
+external_user(C, O, Target, View, Phases) ->
+    URL = required(<<"token_url">>, C),
+    ID = required(<<"client_id">>, C),
+    Secret = required(<<"client_secret">>, C),
+    Basic = <<"Basic ", (base64:encode(<<ID/binary, ":", Secret/binary>>))/binary>>,
+    Data = post(
+        URL,
+        [
+            {<<"grant_type">>, <<"refresh_token">>},
+            {<<"refresh_token">>, required(<<"refresh_token">>, C)}
+        ],
+        O#{headers => [{<<"authorization">>, Basic}]},
+        Target,
+        View,
+        Phases
+    ),
+    token(Data, C).
+
+external_account(
+    #{sts_token := Token, sts_expiry := Expires, <<"service_account_impersonation_url">> := _} = C,
+    O,
+    Target,
+    View,
+    Phases
+) ->
+    case Expires =:= infinity orelse Expires - erlang:monotonic_time(millisecond) > 225000 of
+        true ->
+            S = maps:get(<<"credential_source">>, C),
+            Options =
+                case maps:find(<<"certificate">>, S) of
+                    {ok, Certificate} ->
+                        {_, WithCertificate} = certificate_subject(Certificate, O),
+                        WithCertificate;
+                    error ->
+                        O
+                end,
+            impersonate(C, Token, Options, Target, View, Phases);
+        false ->
+            external_exchange(C, O, Target, View, Phases)
+    end;
+external_account(C, O, Target, View, Phases) ->
+    external_exchange(C, O, Target, View, Phases).
+
+external_exchange(C, O, Target, View, Phases) ->
+    case maps:is_key(<<"service_account_impersonation_url">>, C) of
+        true -> validate_impersonation(C);
+        false -> ok
+    end,
+    Source = maps:get(<<"credential_source">>, C),
+    true =
+        length([
+            K
+         || K <- [<<"file">>, <<"url">>, <<"certificate">>, <<"executable">>, <<"environment_id">>],
+            maps:get(K, Source, null) =/= null
+        ]) =:= 1,
+    {Subject, ExchangeOptions} =
+        case maps:find(<<"certificate">>, Source) of
+            {ok, Certificate} ->
+                certificate_subject(Certificate, O);
+            error ->
+                SelectedSubject =
+                    case maps:is_key(<<"environment_id">>, Source) of
+                        true ->
+                            Now = erlang:system_time(second),
+                            Date = calendar:system_time_to_rfc3339(Now, [
+                                {unit, second}, {offset, "Z"}
+                            ]),
+                            Timestamp = binary:replace(
+                                binary:replace(list_to_binary(Date), <<"-">>, <<>>, [global]),
+                                <<":">>,
+                                <<>>,
+                                [global]
+                            ),
+                            openai_google_aws:subject(
+                                Source,
+                                required(<<"audience">>, C),
+                                O,
+                                Target,
+                                View,
+                                Phases,
+                                Timestamp
+                            );
+                        false ->
+                            subject(Source, O, Target, View, Phases)
+                    end,
+                {SelectedSubject, O}
+        end,
+    Audience = required(<<"audience">>, C),
+    Fields0 = [
+        {<<"grant_type">>, <<"urn:ietf:params:oauth:grant-type:token-exchange">>},
+        {<<"requested_token_type">>, <<"urn:ietf:params:oauth:token-type:access_token">>},
+        {<<"subject_token_type">>, required(<<"subject_token_type">>, C)},
+        {<<"subject_token">>, Subject},
+        {<<"audience">>, Audience},
+        {<<"scope">>,
+            case maps:is_key(<<"service_account_impersonation_url">>, C) of
+                true -> <<"https://www.googleapis.com/auth/iam">>;
+                false -> scope(C)
+            end}
+    ],
+    {ExtraFields, AuthOptions} =
+        case maps:get(<<"client_id">>, C, null) of
+            ID when is_binary(ID), ID =/= <<>> ->
+                Secret =
+                    case maps:get(<<"client_secret">>, C, null) of
+                        null -> <<>>;
+                        V -> V
+                    end,
+                Basic = <<"Basic ", (base64:encode(<<ID/binary, ":", Secret/binary>>))/binary>>,
+                {[], ExchangeOptions#{headers => [{<<"Authorization">>, Basic}]}};
+            _ ->
+                Extra =
+                    case maps:get(<<"workforce_pool_user_project">>, C, null) of
+                        null ->
+                            [];
+                        <<>> ->
+                            [];
+                        Project ->
+                            [
+                                {<<"options">>,
+                                    iolist_to_binary(json:encode(#{<<"userProject">> => Project}))}
+                            ]
+                    end,
+                {Extra, ExchangeOptions}
+        end,
+    Fields = [{K, V} || {K, V} <- Fields0 ++ ExtraFields, V =/= null, V =/= <<>>],
+    Data = post(required(<<"token_url">>, C), Fields, AuthOptions, Target, View, Phases),
+    {Access, Expiry, Updated} = token(Data, C),
+    case maps:is_key(<<"service_account_impersonation_url">>, C) of
+        true ->
+            Cached = Updated#{sts_token => Access, sts_expiry => Expiry},
+            Following = selected_options(ExchangeOptions, Cached),
+            publish_selection(Following),
+            impersonate(Cached, Access, Following, Target, View, Phases);
+        false ->
+            {Access, Expiry, Updated}
+    end.
+
+gdch(C, O, Target, View, Phases) ->
+    <<"1">> = maps:get(<<"format_version">>, C),
+    _ = required(<<"private_key_id">>, C),
+    %% Vertex does not invent a GDCH audience; the unconfigured value is null.
+    Audience = maps:get(<<"audience">>, C, null),
+    URL = required(<<"token_uri">>, C),
+    Name =
+        <<"system:serviceaccount:", (required(<<"project">>, C))/binary, ":",
+            (required(<<"name">>, C))/binary>>,
+    Now = erlang:system_time(second),
+    JWT = jwt(
+        #{
+            <<"iss">> => Name,
+            <<"sub">> => Name,
+            <<"aud">> => URL,
+            <<"iat">> => Now,
+            <<"exp">> => Now + 3600
+        },
+        C,
+        ec
+    ),
+    Data = request(
+        post,
+        URL,
+        [{<<"content-type">>, <<"application/json">>}],
+        json:encode(#{
+            <<"grant_type">> => <<"urn:ietf:params:oauth:grant-type:token-exchange">>,
+            <<"audience">> => Audience,
+            <<"requested_token_type">> => <<"urn:ietf:params:oauth:token-type:access_token">>,
+            <<"subject_token">> => JWT,
+            <<"subject_token_type">> => <<"urn:ietf:params:oauth:token-type:jwt">>
+        }),
+        case maps:get(<<"ca_cert_path">>, C, null) of
+            null -> O#{oauth_retry => true};
+            CAFile -> O#{tls => #{cacertfile => CAFile}, oauth_retry => true}
+        end,
+        Target,
+        View,
+        Phases
+    ),
+    token(json:decode(Data), C).
+
+validate_impersonation(C) ->
+    URL = required(<<"service_account_impersonation_url">>, C),
+    {LastSlash, _} = lists:last(binary:matches(URL, <<"/">>)),
+    {Action, _} = binary:match(URL, <<":generateAccessToken">>),
+    true = LastSlash < Action,
+    ok.
+
+impersonate(C, Access, O, Target, View, Phases) ->
+    URL = maps:get(<<"service_account_impersonation_url">>, C),
+    External = maps:get(<<"type">>, C) =:= <<"external_account">>,
+    Options =
+        case External of
+            true -> maps:get(<<"service_account_impersonation">>, C, #{});
+            false -> #{}
+        end,
+    Lifetime = maps:get(<<"token_lifetime_seconds">>, Options, 3600),
+    Body = json:encode(#{
+        <<"delegates">> =>
+            case External of
+                true -> null;
+                false -> maps:get(<<"delegates">>, C, null)
+            end,
+        <<"scope">> => [?SCOPE],
+        <<"lifetime">> => <<(integer_to_binary(Lifetime))/binary, "s">>
+    }),
+    Bytes = request(
+        post,
+        URL,
+        [
+            {<<"content-type">>, <<"application/json">>},
+            {<<"authorization">>, <<"Bearer ", Access/binary>>}
+        ],
+        Body,
+        O,
+        Target,
+        View,
+        Phases
+    ),
+    #{<<"accessToken">> := Token, <<"expireTime">> := Time} = json:decode(Bytes),
+    Expires = calendar:rfc3339_to_system_time(binary_to_list(Time), [{unit, millisecond}]),
+    {
+        checked_token(Token),
+        erlang:monotonic_time(millisecond) + Expires - erlang:system_time(millisecond),
+        C
+    }.
+
+subject(#{<<"executable">> := _}, _, _, _, _) ->
+    %% Fail before process launch until the OS-child cleanup gate is resolved.
+    throw(unsupported);
+subject(#{<<"environment_id">> := _}, _, _, _, _) ->
+    throw(unsupported);
+subject(#{<<"file">> := Path} = S, _, _, _, _) ->
+    {ok, Bytes} = file:read_file(Path),
+    subject_bytes(Bytes, S);
+subject(#{<<"url">> := URL} = S, O, Target, View, Phases) ->
+    Headers = maps:to_list(maps:get(<<"headers">>, S, #{})),
+    Bytes =
+        case uri_string:parse(URL) of
+            #{scheme := <<"http">>, host := Host} = URI ->
+                Kind =
+                    case {Host, maps:get(path, URI, <<>>)} of
+                        {<<"169.254.169.254">>, <<"/computeMetadata/", _/binary>>} -> gcp;
+                        {<<"169.254.169.254">>, _} -> azure;
+                        {<<"metadata.google.internal">>, _} -> gcp;
+                        _ -> throw(unsupported)
+                    end,
+                Allowed =
+                    case Kind of
+                        azure -> {<<"metadata">>, <<"true">>};
+                        gcp -> {<<"metadata-flavor">>, <<"Google">>}
+                    end,
+                true = lists:all(
+                    fun({K, V}) ->
+                        {string:lowercase(K), V} =:= Allowed
+                    end,
+                    Headers
+                ),
+                Query = uri_string:dissect_query(maps:get(query, URI, <<>>)),
+                CleanURL = uri_string:recompose(maps:remove(query, URI)),
+                M = (maps:with([test_peer], O))#{kind => Kind, timeout => Phases},
+                {ok, #{status := 200, body := Body}} = openai_metadata:fetch(
+                    M, CleanURL, Headers, Query, Target, View
+                ),
+                Body;
+            _ ->
+                request(get, URL, Headers, undefined, O, Target, View, Phases)
+        end,
+    subject_bytes(Bytes, S);
+subject(_, _, _, _, _) ->
+    throw(unsupported).
+
+certificate_subject(Certificate, O) ->
+    Explicit = maps:get(<<"certificate_config_location">>, Certificate, null),
+    Default = maps:get(<<"use_default_certificate_config">>, Certificate, false),
+    true = (Explicit =/= null andalso not Default) orelse (Explicit =:= null andalso Default),
+    Path =
+        case Explicit of
+            null ->
+                case nonempty_env("GOOGLE_API_CERTIFICATE_CONFIG") of
+                    null ->
+                        case nonempty_env("CLOUDSDK_CONTEXT_AWARE_CERTIFICATE_CONFIG_FILE_PATH") of
+                            null -> filename:join(cloud_directory(), "certificate_config.json");
+                            Context -> Context
+                        end;
+                    Environment ->
+                        Environment
+                end;
+            Given ->
+                Given
+        end,
+    {CertFile, KeyFile} = certificate_paths(Path, Default, O),
+    {Certs, Snapshot} = certificate_snapshot(CertFile, KeyFile, O),
+    [Leaf | _] = Certs,
+    Trust =
+        case maps:get(<<"trust_chain_path">>, Certificate, null) of
+            null -> [];
+            TrustFile -> certificates(TrustFile)
+        end,
+    Chain =
+        case Trust of
+            [] ->
+                [Leaf];
+            [Leaf | Rest] ->
+                true = not lists:member(Leaf, Rest),
+                [Leaf | Rest];
+            [First | Rest] ->
+                true = not lists:member(Leaf, Rest),
+                [Leaf, First | Rest]
+        end,
+    %% Match Python json.dumps spacing inside the opaque subject-token string.
+    Token = iolist_to_binary([
+        "[", lists:join(", ", [json:encode(base64:encode(D)) || D <- Chain]), "]"
+    ]),
+    {Token, O#{resolved_tls => Snapshot}}.
+
+certificate_snapshot(CertFile, KeyFile, O) ->
+    {ok, CertBytes} = file:read_file(CertFile),
+    KeyBytes =
+        case CertFile =:= KeyFile of
+            true ->
+                CertBytes;
+            false ->
+                {ok, K} = file:read_file(KeyFile),
+                K
+        end,
+    Certs = [D || {'Certificate', D, _} <- public_key:pem_decode(CertBytes)],
+    true = Certs =/= [],
+    [Entry | _] = [
+        E
+     || {T, _, _} = E <- public_key:pem_decode(KeyBytes),
+        T =:= 'ECPrivateKey' orelse T =:= 'RSAPrivateKey' orelse T =:= 'PrivateKeyInfo'
+    ],
+    Settings = maps:get(tls, O, #{}),
+    Key = public_key:pem_entry_decode(Entry, binary_to_list(maps:get(password, Settings, <<>>))),
+    Type = element(1, Key),
+    {ok, Trust} = openai_tls:resolve(
+        maps:without([certfile, keyfile, password], Settings), maps:get(trust_env, O, true)
+    ),
+    {Certs, [
+        {certs_keys, [#{cert => Certs, key => {Type, public_key:der_encode(Type, Key)}}]} | Trust
+    ]}.
+
+certificate_paths(Path, Default, O) ->
+    Config =
+        case filelib:is_regular(Path) of
+            true -> read(Path);
+            false -> #{}
+        end,
+    Workload = maps:get(<<"workload">>, maps:get(<<"cert_configs">>, Config, #{}), null),
+    Home = filename:join(cloud_directory(), "certificate_config.json"),
+    case Workload of
+        W when is_map(W) -> {required(<<"cert_path">>, W), required(<<"key_path">>, W)};
+        null when Default ->
+            case Path =/= Home andalso filelib:is_regular(Home) of
+                true ->
+                    certificate_paths(Home, false, O);
+                false ->
+                    true = not filelib:is_regular(Path),
+                    true = nonempty_env("GOOGLE_API_CERTIFICATE_CONFIG") =:= null,
+                    true =
+                        nonempty_env("CLOUDSDK_CONTEXT_AWARE_CERTIFICATE_CONFIG_FILE_PATH") =:=
+                            null,
+                    Bundle = gke_bundle(O),
+                    true = filelib:is_regular(Bundle),
+                    {Bundle, Bundle}
+            end;
+        _ ->
+            error(certificate_configuration_unavailable)
+    end.
+
+certificates(Path) ->
+    {ok, Bytes} = file:read_file(Path),
+    [
+        begin
+            _ = public_key:pkix_decode_cert(D, otp),
+            D
+        end
+     || {'Certificate', D, _} <- public_key:pem_decode(Bytes)
+    ].
+
+nonempty_env(Name) ->
+    case os:getenv(Name) of
+        false -> null;
+        "" -> null;
+        V -> V
+    end.
+
+cloud_directory() ->
+    case os:getenv("CLOUDSDK_CONFIG") of
+        false -> filename:join([os:getenv("HOME"), ".config", "gcloud"]);
+        D -> D
+    end.
+
+subject_bytes(Bytes, S) ->
+    Format = maps:get(<<"format">>, S, #{}),
+    case maps:get(<<"type">>, Format, <<"text">>) of
+        <<"text">> ->
+            checked_token(Bytes);
+        <<"json">> ->
+            checked_token(
+                maps:get(maps:get(<<"subject_token_field_name">>, Format), json:decode(Bytes))
+            )
+    end.
+
+scope(C) ->
+    case maps:get(<<"scopes">>, C, null) of
+        null -> null;
+        B when is_binary(B) -> B;
+        L when is_list(L) -> iolist_to_binary(lists:join(<<" ">>, L))
+    end.
+
+token(#{<<"access_token">> := Token} = Data, C) ->
+    Expiry =
+        case maps:get(<<"expires_in">>, Data, null) of
+            null ->
+                infinity;
+            Value ->
+                Seconds =
+                    case Value of
+                        B when is_binary(B) -> binary_to_integer(string:trim(B));
+                        true -> 1;
+                        false -> 0;
+                        N when is_number(N) -> N
+                    end,
+                erlang:monotonic_time(millisecond) + trunc(Seconds * 1000)
+        end,
+    Updated =
+        case maps:find(<<"refresh_token">>, Data) of
+            {ok, New} -> C#{<<"refresh_token">> => New};
+            error -> C
+        end,
+    {checked_token(Token), Expiry, Updated}.
+
+checked_token(Token) ->
+    true =
+        is_binary(Token) andalso
+            binary:match(Token, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch,
+    Token.
+
+required(Key, C) ->
+    V = maps:get(Key, C),
+    true = is_binary(V) andalso byte_size(V) > 0,
+    V.
+
+earlier(infinity, _) ->
+    infinity;
+earlier(Time, Buffer) ->
+    Time - Buffer.
+
+post(URL, Fields, O, Target, View, Phases) ->
+    Bytes = request(
+        post,
+        URL,
+        [
+            {<<"content-type">>, <<"application/x-www-form-urlencoded">>}
+            | maps:get(headers, O, [])
+        ],
+        uri_string:compose_query(Fields),
+        maps:remove(headers, O),
+        Target,
+        View,
+        Phases
+    ),
+    json:decode(Bytes).
+
+request(Method, URL, Headers, Body, O, Target, View, Phases) ->
+    request(Method, URL, Headers, Body, O, Target, View, Phases, 0).
+
+request(Method, URL, Headers, Body, O, Target, View, Phases, Attempt) ->
+    publish_selection(O),
+    case openai_client:auth_transport(Target, View, URL, O#{redirect_limit => 30}) of
+        {ok, Client} ->
+            R0 = #{
+                ref => make_ref(),
+                method => Method,
+                path => URL,
+                security => #{},
+                headers => Headers
+            },
+            R =
+                case Body of
+                    undefined -> R0;
+                    _ -> R0#{body => iolist_to_binary(Body)}
+                end,
+            case
+                openai_http:request(Client, R, #{
+                    timeout => Phases,
+                    total_timeout_ms => null,
+                    max_retries => 0,
+                    follow_redirects => true
+                })
+            of
+                {ok, #{status := 200, body := Bytes}} ->
+                    Bytes;
+                {ok, #{status := Status, body := Bytes}} ->
+                    case
+                        maps:get(oauth_retry, O, false) andalso Attempt < 2 andalso
+                            oauth_retryable(Status, Bytes)
+                    of
+                        true ->
+                            Delay = ceil(
+                                math:pow(2, Attempt) * (0.9 + 0.2 * rand:uniform()) * 1000
+                            ),
+                            receive
+                            after Delay ->
+                                request(
+                                    Method, URL, Headers, Body, O, Target, View, Phases, Attempt + 1
+                                )
+                            end;
+                        false ->
+                            throw({auth_error, failure(credential_provider_failed)})
+                    end;
+                Error ->
+                    throw({auth_error, Error})
+            end;
+        Error ->
+            throw({auth_error, Error})
+    end.
+
+oauth_retryable(Status, _) when
+    Status =:= 500; Status =:= 503; Status =:= 504; Status =:= 408; Status =:= 429
+->
+    true;
+oauth_retryable(_, Bytes) ->
+    try
+        Data = json:decode(Bytes),
+        Code = maps:get(<<"error">>, Data, <<>>),
+        Desc = maps:get(<<"error_description">>, Data, <<>>),
+        is_binary(Code) andalso is_binary(Desc) andalso
+            lists:any(
+                fun(V) ->
+                    lists:member(V, [
+                        <<"internal_failure">>, <<"server_error">>, <<"temporarily_unavailable">>
+                    ])
+                end,
+                [Code, Desc]
+            )
+    catch
+        _:_ -> false
+    end.
+
+jwt(Claims, C, Algorithm) ->
+    Alg =
+        case Algorithm of
+            rsa -> <<"RS256">>;
+            ec -> <<"ES256">>
+        end,
+    H = #{<<"typ">> => <<"JWT">>, <<"alg">> => Alg},
+    Header =
+        case maps:find(<<"private_key_id">>, C) of
+            {ok, ID} -> H#{<<"kid">> => ID};
+            error -> H
+        end,
+    Bytes = <<(b64(json:encode(Header)))/binary, ".", (b64(json:encode(Claims)))/binary>>,
+    [Entry | _] = public_key:pem_decode(required(<<"private_key">>, C)),
+    Key = public_key:pem_entry_decode(Entry),
+    Signature0 = public_key:sign(Bytes, sha256, Key),
+    Signature =
+        case Algorithm of
+            rsa ->
+                Signature0;
+            ec ->
+                {'ECDSA-Sig-Value', R, S} = public_key:der_decode('ECDSA-Sig-Value', Signature0),
+                <<R:256, S:256>>
+        end,
+    <<Bytes/binary, ".", (b64(Signature))/binary>>.
+
+b64(Bytes) ->
+    base64:encode(iolist_to_binary(Bytes), #{mode => urlsafe, padding => false}).
+
+failure(Kind) ->
+    {error, #{kind => Kind, message => <<"Google credential acquisition failed">>}}.
