@@ -372,7 +372,8 @@ json_presence_and_routing(_) ->
     Get = wire(#{json => #{<<"value">> => true}, headers => [{<<"Content-Type">>, <<"custom">>}]}),
     ?assertEqual(<<>>, maps:get(body, Get)),
     ?assertEqual(undefined, proplists:get_value(<<"content-type">>, maps:get(headers, Get))),
-    ?assertEqual(<<"raw">>, maps:get(body, wire(#{body => <<"raw">>}))),
+    ?assertEqual(<<>>, maps:get(body, wire(#{body => <<"raw">>}))),
+    ?assertEqual(<<>>, maps:get(body, wire(#{body => <<"raw">>, json => #{}}))),
     invalid(#{method => post, body => <<>>, json => #{}}),
     lists:foreach(
         fun(Value) ->

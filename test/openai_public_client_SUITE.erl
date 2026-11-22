@@ -13,6 +13,7 @@
     copy_status/1,
     crash_restart/1,
     verbs/1,
+    content_type/1,
     modes/1,
     captures/1,
     validation/1,
@@ -33,6 +34,7 @@ all() ->
         copy_status,
         crash_restart,
         verbs,
+        content_type,
         modes,
         captures,
         validation,
@@ -150,6 +152,67 @@ verbs(_) ->
         _ = observed()
     end).
 
+%% Pinned _base_client._build_request: defaults precede custom headers; GET drops bodies.
+content_type(_) ->
+    with_server(#{}, #{}, fun(C, _) ->
+        {ok, Derived} = openai:with_options(C, #{
+            default_headers => [{<<"Content-Type">>, <<"client">>}]
+        }),
+        lists:foreach(
+            fun(Method) ->
+                lists:foreach(
+                    fun({Input, Bytes}) ->
+                        lists:foreach(
+                            fun({Client, Headers, Type}) ->
+                                R = maps:merge(
+                                    #{
+                                        method => Method, path => <<"/echo">>, headers => Headers
+                                    },
+                                    Input
+                                ),
+                                ?assertMatch(
+                                    {ok, _},
+                                    openai:request(Client, R, #{
+                                        response_mode => binary
+                                    })
+                                ),
+                                Info = observed(),
+                                ExpectedType =
+                                    case Method of
+                                        get -> undefined;
+                                        _ -> Type
+                                    end,
+                                ExpectedBody =
+                                    case Method of
+                                        get -> <<>>;
+                                        _ -> Bytes
+                                    end,
+                                ?assertEqual(ExpectedBody, maps:get(body, Info)),
+                                ?assertEqual(
+                                    ExpectedType,
+                                    maps:get(<<"content-type">>, maps:get(headers, Info), undefined)
+                                )
+                            end,
+                            [
+                                {C, [], <<"application/json">>},
+                                {Derived, [], <<"client">>},
+                                {Derived, [{<<"cOnTeNt-TyPe">>, <<"request">>}], <<"request">>},
+                                {Derived, [{<<"content-type">>, omit}], undefined}
+                            ]
+                        )
+                    end,
+                    [
+                        {#{}, <<>>},
+                        {#{json => null}, <<>>},
+                        {#{json => #{<<"value">> => true}}, <<"{\"value\":true}">>},
+                        {#{body => <<"raw">>}, <<"raw">>}
+                    ]
+                )
+            end,
+            [get, post, put, patch, delete, head, options]
+        )
+    end).
+
 modes(_) ->
     Sample = #{<<"id">> => <<"resp-local">>, <<"output">> => [], <<"future">> => null},
     Data = iolist_to_binary(json:encode(Sample)),
@@ -240,9 +303,14 @@ validation(_) ->
                 #{response_mode => json, files => []},
                 #{response_mode => json, timeout => -1},
                 #{response_mode => json, max_retries => true},
-                #{response_mode => json, ref => make_ref()},
-                #{response_mode => json, json => #{<<"x">> => 1}, body => <<"bad">>}
+                #{response_mode => json, ref => make_ref()}
             ]
+        ),
+        ?assertMatch(
+            {error, #{kind := invalid_argument}},
+            openai:post(C, <<"/echo">>, #{
+                response_mode => json, json => #{<<"x">> => 1}, body => <<"bad">>
+            })
         ),
         receive
             called_provider -> error(callback_on_invalid_request)

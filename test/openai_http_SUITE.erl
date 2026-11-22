@@ -1553,17 +1553,15 @@ get_content_type(Config) ->
             ?assertEqual(<<>>, maps:get(body, Info)),
             ?assertEqual(false, maps:is_key(<<"content-type">>, maps:get(headers, Info)))
         end,
-        [#{}, #{json => undefined}, #{json => null}, #{json => #{<<"value">> => true}}]
-    ),
-    Raw = (request(get, <<"/echo">>))#{
-        body => <<"raw">>,
-        json => undefined,
-        headers => [{<<"Content-Type">>, <<"custom">>}]
-    },
-    {ok, _} = openai_http:request(client(Config), Raw, options(Config)),
-    RawInfo = observed(),
-    ?assertEqual(<<"raw">>, maps:get(body, RawInfo)),
-    ?assertEqual(<<"custom">>, maps:get(<<"content-type">>, maps:get(headers, RawInfo))).
+        [
+            #{},
+            #{json => undefined},
+            #{json => null},
+            #{json => #{<<"value">> => true}},
+            #{body => <<"raw">>},
+            #{body => <<"raw">>, json => #{<<"value">> => true}}
+        ]
+    ).
 
 base_url_paths(Config) ->
     Paths = [

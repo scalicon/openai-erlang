@@ -111,8 +111,8 @@ code(true, Error) ->
 code(false, Error) ->
     Error#{code => <<"False">>};
 code(_, Error) ->
-    %% Arbitrary Python str(object) coercion is outside this typed subset.
-    Error#{kind := invalid_response, message := <<"Unsupported API error code value">>}.
+    %% Unprojected code values remain in body; they never change the HTTP kind.
+    Error.
 
 status_kind(400) ->
     bad_request;

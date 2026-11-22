@@ -67,8 +67,56 @@ aliases(_) ->
     ?assertEqual(Schema, maps:get(<<"schema_">>, F)),
     ?assertNot(maps:is_key(<<"schema">>, F)),
     ?assertEqual(openai_response:to_map(R), json:decode(openai_response:to_json(R))),
-    Conflict = model((sample())#{<<"text">> => #{<<"format">> => Format#{<<"schema_">> => #{}}}}),
-    ?assertMatch({error, #{kind := invalid_response}}, openai_response:to_map(Conflict)).
+    %% Pinned Response model: wire alias first; extras override after name selection.
+    Base = #{<<"type">> => <<"json_schema">>, <<"name">> => <<"fake">>, <<"future">> => 7},
+    Wire = #{<<"wire">> => true},
+    Extra = #{<<"name">> => true},
+    lists:foreach(
+        fun({Input, API, Model}) ->
+            Value = model((sample())#{<<"text">> => #{<<"format">> => maps:merge(Base, Input)}}),
+            lists:foreach(
+                fun({UseAPI, Expected}) ->
+                    Options = #{use_api_names => UseAPI},
+                    Map = openai_response:to_map(Value, Options),
+                    ExpectedFormat = maps:merge(Base, Expected),
+                    ?assertEqual(ExpectedFormat, maps:get(<<"format">>, maps:get(<<"text">>, Map))),
+                    ?assertEqual(Map, json:decode(openai_response:to_json(Value, Options)))
+                end,
+                [{true, API}, {false, Model}]
+            )
+        end,
+        [
+            {#{<<"schema">> => Wire}, #{<<"schema">> => Wire}, #{<<"schema_">> => Wire}},
+            {#{<<"schema_">> => Extra}, #{}, #{}},
+            {
+                #{<<"schema">> => Wire, <<"schema_">> => Extra},
+                #{<<"schema">> => Wire, <<"schema_">> => Extra},
+                #{<<"schema_">> => Extra}
+            },
+            {
+                #{<<"schema">> => Wire, <<"schema_">> => null},
+                #{<<"schema">> => Wire, <<"schema_">> => null},
+                #{<<"schema_">> => null}
+            }
+        ]
+    ),
+    NullExtra = model((sample())#{
+        <<"text">> => #{
+            <<"format">> =>
+                maps:merge(Base, #{<<"schema">> => Wire, <<"schema_">> => null})
+        }
+    }),
+    lists:foreach(
+        fun({UseAPI, Key}) ->
+            Options = #{use_api_names => UseAPI, exclude_none => true},
+            Map = openai_response:to_map(NullExtra, Options),
+            ?assertEqual(
+                Base#{Key => Wire}, maps:get(<<"format">>, maps:get(<<"text">>, Map))
+            ),
+            ?assertEqual(Map, json:decode(openai_response:to_json(NullExtra, Options)))
+        end,
+        [{true, <<"schema">>}, {false, <<"schema_">>}]
+    ).
 
 exclusions(_) ->
     Data = (sample())#{

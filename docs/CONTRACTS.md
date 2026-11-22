@@ -1,7 +1,9 @@
 # Public contracts
 
-Local Client lifecycle is implemented for the restricted options below. Resource,
-Stream, Connection, Page and response-value APIs remain agreed future interfaces.
+Client lifecycle, buffered Client/Responses requests, Response/error values,
+local webhook verification and direct/raw Realtime WSS are implemented in the
+subsets below. Stream, Page, lazy wrappers and typed Realtime events remain future
+interfaces.
 Reference:
 OpenAI Python SDK **v3.52.0**, commit `311924f055110122991cc23b988a1836793551a1`.
 Python counterparts follow pinned source; the Realtime WS close target below
@@ -33,10 +35,17 @@ are supported; binary keys and all unknown keys are rejected:
 | `set_default_headers` | Replacement of custom defaults, only in `with_options`; mutually exclusive with `default_headers`. |
 | `default_query` | Binary-key map, shallow constructor/copy defaults. Logical request values override whole same-named defaults before HTTP encoding. |
 | `set_default_query` | Whole-map replacement, only in `with_options`; mutually exclusive with `default_query`. No new environment source. |
+| `timeout` | Nonnegative integer milliseconds, `null`, or a complete connect/read/write/pool map; default connect 5000, other phases 600000. Pool waiting is not implemented. |
+| `total_timeout_ms` | Nonnegative integer milliseconds or `null`; default `null` disables this separate operation deadline. |
+| `max_retries` | Nonnegative integer, default 2; booleans and `null` rejected. |
+| `follow_redirects` | Boolean, default `true`; at most 20 hops. |
+| `tls` | Typed CA/client-certificate settings with mandatory peer/hostname verification; details in the transport contract below. |
+| `trust_env` | Boolean, default `true`; controls certificate environment, not full proxy-environment support. |
+| `proxy` | `null` (default direct), HTTPS URL or typed HTTPS CONNECT proxy map; HTTP/SOCKS proxies remain unsupported. |
 
 These base_url restrictions, including rejecting its query string, are limitations of
 this implementation, **not Python SDK behavior**. Values are configuration only;
-connection leases and buffered HTTP requests are internal transport facilities.
+connection leases are internal; public buffered requests use these settings.
 Other options and undocumented `null`/`omit` positions are rejected explicitly.
 `undefined` in supported overrides preserves the inherited value. Environment
 for API key/base URL is not re-read by `with_options`. `OPENAI_CUSTOM_HEADERS`
@@ -203,11 +212,11 @@ without retaining a separate region property/process. URL joining adds a missing
 slash as usual; it does not promise Python URL-object representation identity.
 There is no mutable setter or new environment variable for residency.
 
-Pinned Python also replaces inherited WebSocket routing and handles provider/
-X.509 mode transitions. These are future capability gates, not implemented by
-this HTTP-only option. Unsupported provider/workload/WS options remain rejected.
-Local mappings/build-request/CT checks do not constitute regional live evidence;
-no residency live smoke has run.
+The implemented direct/raw Realtime subset also resolves WebSocket routing from
+the effective Client configuration; see [Realtime WSS](#direct-raw-realtime-wss).
+Provider/workload/X.509 transitions remain future integration gates.
+Local mappings/build-request/CT checks and a global-endpoint live request do not
+constitute regional delivery or storage evidence.
 
 ### Transport status
 
@@ -256,9 +265,11 @@ reject literal/percent-encoded dot-segments. HTTP query rules follow below.
 JSON data uses binary keys/text and compact UTF-8 encoding. An absent whole JSON
 body, `undefined`, `omit` or whole-body `null` sends no JSON body; nested `null`
 is encoded. Sentinels inside arbitrary JSON maps/arrays are errors, not pruning
-instructions. Raw binary and a present JSON body are mutually exclusive. GET
-without raw body suppresses structured JSON and Content-Type whether `json` is
-absent, unset, null or provided; existing raw-body transport behavior is retained.
+instructions. For non-GET methods, raw binary and a present JSON body are mutually
+exclusive. GET ignores both raw and structured bodies, including when both are
+provided, and removes Content-Type after the header merge. Other methods start
+with Content-Type application/json even without a body or with raw bytes;
+Client/request headers may override or omit it. Omission does not regenerate it.
 JSON object key order is not Python insertion order.
 
 Client header defaults use ordered binary name/value pairs. Invalid names,
@@ -297,7 +308,8 @@ inherits and is not explicit omission. Client-only `omit` that leaves no final
 Authorization returns `missing_credentials` without sending an HTTP request:
 pinned Python raises TypeError in this case. A later request override can restore
 Authorization, or a request `omit` can explicitly allow it to remain absent.
-The constructor still requires a configured API key/callback as before.
+Construction requires a regular or admin credential; an admin-only Client is
+valid but does not make its admin key a fallback for Bearer-only resources.
 
 For each Bearer attempt the callback is evaluated once even with override/removal.
 The resolved key is a generated default; explicit Client/request authorization
@@ -366,7 +378,7 @@ Cross-origin hops release the previous connection after confirmed cleanup before
 acquiring the next one, so a redirect chain does not fill the context's idle slots.
 Cookie storage/Set-Cookie/redirect cookies are not implemented; no cookie parity
 is claimed. HTTP/SOCKS proxy and provider/WSS integration remain future
-capabilities. Non-GET JSON bodies generate Content-Type; the SDK/platform header
+capabilities. Non-GET requests default to Content-Type application/json; the SDK/platform header
 catalog is incomplete. Query merge/encoding rules follow below.
 
 ### Public Client requests
@@ -374,8 +386,9 @@ catalog is incomplete. Query merge/encoding rules follow below.
 `copy/2` is exactly `with_options/2`: supported option validation, immutable
 overrides, environment re-read rules and shared HTTP lifecycle are unchanged.
 Closing either handle closes that context. Python exposes `with_options` as an
-alias of `copy`; this mapping does not enable its unsupported provider, injection
-or WebSocket options. `is_closed/1` observes coordinator status: running is false;
+alias of `copy`; this mapping does not enable unsupported provider or HTTP-client
+injection options. Supported websocket_base_url uses the same immutable copy.
+`is_closed/1` observes coordinator status: running is false;
 closing or dead is true, including stale handles after application restart.
 It neither admits another operation atomically nor confirms historical cleanup.
 Malformed handles and unexpected/unconfirmed queries return normalized errors.
@@ -771,7 +784,7 @@ Delete's generated `Accept: */*` is combined with user extra_headers using the
 existing case-sensitive dictionary positions, before final case-insensitive wire
 merging. Client Content-Type overrides remain below request overrides. DELETE
 without body has SDK default Content-Type application/json, as Python does;
-omission can remove this default. Raw-body defaults for other requests are unchanged.
+omission can remove this default, including on other non-GET raw/empty requests.
 When Accept is removed from the SDK DELETE headers, the final builder supplies
 `*/*`, matching HTTPX's backend fallback. Other methods' backend defaults are not
 silently changed or declared fully equivalent. Authorization removal is unaffected.
@@ -859,7 +872,7 @@ revive a default. Not every nullable Python option permits clearing an inherited
 
 Successful data/metadata accessors return their value directly; `parse/1` uses
 the explicit `{ok, Parsed}` result shown above. Invalid handles/options,
-wrong value kinds, alias collisions or unavailable serialization capabilities
+wrong value kinds or unavailable serialization capabilities
 return `{error, Error}`; unsupported options are never silently ignored. Loaded
 Response/Page values remain usable after Client close; Stream metadata requires
 its existing process and survives natural completion/network request release.
@@ -875,7 +888,8 @@ compares with declared model defaults, even for explicitly supplied values.
 `exclude_none` excludes null model fields according to model serialization rules;
 it is not a global filter on arbitrary dictionary entries or array elements.
 Unknown fields survive unless an applicable, supported exclusion rule says
-otherwise. Alias collisions must not silently discard data.
+otherwise. Known descriptor aliases and extra-field collisions follow the
+pinned model's serialization precedence described below.
 
 Descriptors/defaults/aliases are added **with their resource implementations**.
 Do not build the full schema catalog here, guess defaults from values, or claim
@@ -890,7 +904,11 @@ The implemented descriptors cover ordinary `Response` field presence/null
 defaults, `ResponseOutputMessage`, `ResponseOutputText`, `ResponseOutputRefusal`,
 `ResponseTextConfig`, and its text/JSON-object/JSON-schema format configs.
 The JSON-schema config maps API `schema` to model `schema_`; the schema dictionary
-itself remains user data. This is format-configuration serialization, not
+itself remains user data. The wire alias establishes field presence. A lone
+`schema_` does not establish that field. When both names occur, `schema_` is an
+extra: it remains alongside `schema` with use_api_names=true and wins the name
+collision with use_api_names=false. Extra nulls follow exclude_none independently
+of the field. This is format-configuration serialization, not
 structured-output parsing or JSON Schema validation. Unknown fields remain data.
 Other nested model branches (including tools, annotations, logprobs and misalignment)
 are preserved as JSON-native values with default serialization. If a non-default
@@ -938,8 +956,10 @@ the decoded JSON or trimmed non-JSON binary is `body`. The Erlang extension
 `raw_body` always keeps the exact original bytes, including surrounding whitespace.
 Non-UTF-8 error bytes remain binary. Scalar string/null/integer/boolean error
 codes are supported, with Python string conversion for integers/booleans;
-other code shapes currently return `invalid_response` while retaining the payload.
-This is a typed error-projection limitation, not full arbitrary Python `str` coercion.
+other code shapes remain in `body` without a projected `code` field. The HTTP
+error kind never changes because of code shape. This projection subset still
+does not implement arbitrary Python `str` coercion, including float/object/list
+codes; it must not be mistaken for full attribute parity.
 Safe `message` contains only the HTTP status, never appended API body, headers,
 credentials or callback diagnostics. The data fields are available explicitly;
 the SDK does not automatically log them. Timeout/connection/cancellation/provider

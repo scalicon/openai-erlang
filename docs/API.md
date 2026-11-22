@@ -158,8 +158,9 @@ These are low-level Client methods; buffered Responses create is documented belo
 `openai:request()` requires atom `method` (`get`, `head`, `post`, `put`, `patch`,
 `delete`, `options`) and binary `path`. Optional fields are `query`, `headers`,
 `json` and binary `body`. `json` is JSON-native input; `body` is raw bytes, the
-counterpart of Python `content`. Do not supply both an actual JSON body and raw
-bytes. Supported body omission/null rules are in the
+counterpart of Python `content`. GET ignores both and removes Content-Type.
+Other methods reject simultaneous JSON and raw bodies, and default to
+Content-Type application/json unless overridden or omitted. Body omission/null rules are in the
 [serialization contract](CONTRACTS.md#request-serialization).
 An internal request reference is generated; callers do not supply one.
 

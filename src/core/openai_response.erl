@@ -299,7 +299,10 @@ model(Data, Type, Opts) when is_map(Data) ->
     Fields = fields(Type),
     Names = lists:flatmap(
         fun({Wire, Name, _, _}) ->
-            [Wire, Name]
+            case maps:is_key(Wire, Data) of
+                true -> [Wire];
+                false -> [Wire, Name]
+            end
         end,
         Fields
     ),
@@ -309,26 +312,20 @@ model(Data, Type, Opts) when is_map(Data) ->
         end,
         Data
     ),
-    lists:foldl(
+    Known = lists:foldl(
         fun(Field, Acc) ->
             field(Field, Data, Opts, Acc)
         end,
-        Extras,
+        #{},
         Fields
-    );
+    ),
+    %% Model extras win collisions after aliases are selected for serialization.
+    maps:merge(Known, Extras);
 model(Data, _, _) ->
     Data.
 
 field({Wire, Name, Default, Child}, Data, Opts, Acc) ->
-    case Wire =/= Name andalso maps:is_key(Wire, Data) andalso maps:is_key(Name, Data) of
-        true -> throw(invalid_response);
-        false -> ok
-    end,
-    Found =
-        case maps:find(Wire, Data) of
-            error -> maps:find(Name, Data);
-            Value -> Value
-        end,
+    Found = maps:find(Wire, Data),
     Present =
         case {Found, maps:get(exclude_unset, Opts), Default} of
             {error, false, null} -> {ok, null};

@@ -90,6 +90,8 @@ HTTP query maps and arrays use brackets; explicit ordered pairs may repeat keys.
 Null query values vanish after logical defaults/request merging.
 Only top-level query/header merge positions and the whole JSON-body position
 accept SDK sentinels. Arbitrary JSON dictionaries/arrays are never pruned.
+GET ignores raw and JSON bodies and removes Content-Type. Other methods start
+with application/json Content-Type, subject to Client/request override or omission.
 The assembled path preserves existing percent escapes; use escape_path_segment/1
 for a raw identifier first. A foreign HTTPS origin requires explicit per-request
 Authorization omission. Embedded query follows the reference Mapping merge;
@@ -132,20 +134,16 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
             end,
         Query = maps:get(query, Request, []),
         check(validate_query(Query) =:= ok),
-        {Body, Json} = body(Request, Method),
+        {Body, _} = body(Request, Method),
         Custom = maps:get(headers, Request, []),
         check(validate_headers(Custom) =:= ok),
-        Defaults =
-            [{<<"Accept">>, <<"application/json">>}] ++
-                case {Json, Method, maps:is_key(body, Request)} of
-                    {true, _, _} -> [{<<"Content-Type">>, <<"application/json">>}];
-                    {false, delete, false} -> [{<<"Content-Type">>, <<"application/json">>}];
-                    {false, post, false} -> [{<<"Content-Type">>, <<"application/json">>}];
-                    _ -> []
-                end,
+        Defaults = [
+            {<<"Accept">>, <<"application/json">>},
+            {<<"Content-Type">>, <<"application/json">>}
+        ],
         Final =
-            case {Method, maps:is_key(body, Request)} of
-                {get, false} -> [{<<"content-type">>, omit}];
+            case Method of
+                get -> [{<<"content-type">>, omit}];
                 _ -> []
             end,
         Prepared = #{
@@ -710,6 +708,8 @@ fixed_float(M, Exp) ->
     end.
 
 -spec body(request(), method()) -> {binary(), boolean()}.
+body(_, get) ->
+    {<<>>, false};
 body(Request, Method) ->
     Json = maps:get(json, Request, undefined),
     Present = Json =/= undefined andalso Json =/= omit andalso Json =/= null,
@@ -719,9 +719,6 @@ body(Request, Method) ->
             check(is_binary(Raw)),
             {Raw, false};
         {error, false, _} ->
-            {<<>>, false};
-        {error, true, get} ->
-            check_json(Json),
             {<<>>, false};
         {error, true, _} ->
             check_json(Json),

@@ -13,6 +13,7 @@
     all/0,
     status_matrix/1,
     fields/1,
+    code_shapes/1,
     raw_bodies/1,
     captured_error/1,
     transport_errors/1
@@ -22,7 +23,7 @@ suite() ->
     [{timetrap, {seconds, 20}}].
 
 all() ->
-    [status_matrix, fields, raw_bodies, captured_error, transport_errors].
+    [status_matrix, fields, code_shapes, raw_bodies, captured_error, transport_errors].
 
 status_matrix(_) ->
     Cases = [
@@ -89,7 +90,47 @@ fields(_) ->
     ?assertNot(maps:is_key(code, Missing)),
     ?assertEqual(null, maps:get(code, classify(<<"{\"code\":null}">>))),
     ?assertEqual(<<"True">>, maps:get(code, classify(<<"{\"code\":true}">>))),
-    ?assertEqual(invalid_response, maps:get(kind, classify(<<"{\"code\":{}}">>))).
+    ?assertEqual(authentication_error, maps:get(kind, classify(<<"{\"code\":{}}">>))).
+
+code_shapes(_) ->
+    Values = [
+        null,
+        <<"private-code">>,
+        23,
+        1.5,
+        true,
+        false,
+        #{},
+        [],
+        #{<<"x">> => [true, null, <<"private-code">>]}
+    ],
+    Cases = lists:zip(lists:seq(1, length(Values)), Values),
+    Routes = maps:from_list([
+        {path(N), [
+            #{
+                response => #{
+                    status => 401,
+                    headers => #{},
+                    body => iolist_to_binary(json:encode(#{<<"error">> => #{<<"code">> => V}}))
+                }
+            }
+        ]}
+     || {N, V} <- Cases
+    ]),
+    with_server(#{routes => Routes}, fun(C) ->
+        lists:foreach(
+            fun({N, V}) ->
+                {ok, Http} = request(C, <<"/status/", (integer_to_binary(N))/binary>>),
+                {error, Error} = openai_response:from_http(Http, responses),
+                ?assertEqual(authentication_error, maps:get(kind, Error)),
+                ?assertEqual(401, maps:get(status, Error)),
+                ?assertEqual(#{<<"code">> => V}, maps:get(body, Error)),
+                ?assertEqual(maps:get(body, Http), maps:get(raw_body, Error)),
+                ?assertEqual(<<"HTTP status 401">>, maps:get(message, Error))
+            end,
+            Cases
+        )
+    end).
 
 raw_bodies(_) ->
     lists:foreach(
