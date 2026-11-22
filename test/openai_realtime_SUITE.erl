@@ -521,7 +521,7 @@ handshake_errors(_) ->
                 }},
                 R
             ),
-            with_fixture(fun(Other) ->
+            _ = with_fixture(fun(Other) ->
                 {ok, Wrong} = openai:copy(C, #{
                     tls => #{cacerts => maps:get(cacerts, Other)}, websocket_base_url => URL
                 }),
