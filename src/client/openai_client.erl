@@ -66,15 +66,15 @@
     data_residency => data_residency() | null | undefined,
     organization => organization() | undefined,
     project => project() | undefined,
-    api_key => api_key() | undefined,
+    api_key => api_key() | null | undefined,
     admin_api_key => binary() | null | undefined,
     webhook_secret => binary() | null | undefined,
     websocket_base_url => binary() | null | undefined,
-    base_url => binary() | undefined,
-    default_headers => openai_request:headers() | undefined,
-    set_default_headers => openai_request:headers() | undefined,
-    default_query => openai_request:query_defaults() | undefined,
-    set_default_query => openai_request:query_defaults() | undefined
+    base_url => binary() | null | undefined,
+    default_headers => openai_request:headers() | null | undefined,
+    set_default_headers => openai_request:headers() | null | undefined,
+    default_query => openai_request:query_defaults() | null | undefined,
+    set_default_query => openai_request:query_defaults() | null | undefined
 }.
 -type normalized_options() :: #{
     timeout => openai_timeout:request_timeout(),
@@ -93,7 +93,7 @@
     admin_api_key => binary() | null,
     webhook_secret => binary() | null,
     websocket_base_url => binary() | null,
-    base_url => binary(),
+    base_url => binary() | null,
     default_headers => openai_request:headers(),
     set_default_headers => openai_request:headers(),
     default_query => openai_request:query_defaults(),
@@ -1001,7 +1001,13 @@ derive(_, _, _) ->
 
 -spec derived_options(config(), normalized_options()) -> {ok, normalized_options()} | failure().
 derived_options(Config, Options0) ->
-    Options = websocket_option(Config, Options0),
+    Inherited = maps:filter(
+        fun(K, V) ->
+            not ((K =:= api_key orelse K =:= base_url) andalso (V =:= null orelse V =:= <<>>))
+        end,
+        Options0
+    ),
+    Options = websocket_option(Config, Inherited),
     case webhook_option(Config, Options) of
         {ok, WithSecret} ->
             case admin_option(Config, WithSecret) of
@@ -1229,8 +1235,15 @@ options(Options) when is_map(Options) ->
     case maps:fold(fun option/3, {ok, #{}}, Options) of
         {ok, Normalized} ->
             Filtered = maps:filter(
-                fun(_, Value) ->
-                    Value =/= undefined
+                fun(Key, Value) ->
+                    Value =/= undefined andalso
+                        not (Value =:= null andalso
+                            lists:member(Key, [
+                                default_headers,
+                                set_default_headers,
+                                default_query,
+                                set_default_query
+                            ]))
                 end,
                 Normalized
             ),
@@ -1318,9 +1331,13 @@ valid_option(websocket_base_url, Value) ->
     openai_ws_request:valid_url(Value);
 valid_option(api_key, Value) when is_function(Value, 0) ->
     true;
+valid_option(api_key, null) ->
+    true;
 valid_option(api_key, Value) ->
-    utf8(Value) andalso byte_size(Value) > 0 andalso
+    utf8(Value) andalso
         binary:match(Value, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch;
+valid_option(base_url, Value) when Value =:= null; Value =:= <<>> ->
+    true;
 valid_option(base_url, Value) ->
     utf8(Value) andalso valid_url(Value);
 valid_option(data_residency, null) ->
@@ -1333,6 +1350,13 @@ valid_option(Key, Value) when
     true;
 valid_option(Key, Value) when Key =:= organization; Key =:= project ->
     utf8(Value) andalso binary:match(Value, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch;
+valid_option(Key, null) when
+    Key =:= default_headers;
+    Key =:= set_default_headers;
+    Key =:= default_query;
+    Key =:= set_default_query
+->
+    true;
 valid_option(Key, Value) when Key =:= default_headers; Key =:= set_default_headers ->
     openai_request:validate_headers(Value) =:= ok;
 valid_option(Key, Value) when Key =:= default_query; Key =:= set_default_query ->
@@ -1378,6 +1402,8 @@ residency_options(Options) ->
     end.
 
 -spec credentials(normalized_options()) -> {ok, config()} | failure().
+credentials(#{api_key := null} = Options) ->
+    environment_credentials(os:getenv("OPENAI_API_KEY"), Options);
 credentials(#{api_key := _} = Options) ->
     admin_credentials(Options);
 credentials(Options) ->
@@ -1391,12 +1417,18 @@ admin_credentials(Options) ->
 
 checked_credentials(#{api_key := null, admin_api_key := null}) ->
     failure(missing_credentials, <<"Set api_key/admin_api_key or their environment variables">>);
+checked_credentials(#{api_key := <<>>, admin_api_key := null}) ->
+    failure(missing_credentials, <<"Set api_key/admin_api_key or their environment variables">>);
 checked_credentials(Options) ->
     case base_url(Options) of
         {ok, Config} -> identity_options(#{}, Config);
         Error -> Error
     end.
 
+base_url(#{base_url := null} = Options) ->
+    base_url(maps:remove(base_url, Options));
+base_url(#{base_url := <<>>}) ->
+    failure(invalid_argument, <<"Invalid base_url value">>);
 base_url(#{base_url := _} = Options) ->
     {ok, Options};
 base_url(Options) ->
@@ -1405,7 +1437,7 @@ base_url(Options) ->
             {ok, Options#{base_url => <<"https://api.openai.com/v1">>}};
         Env ->
             URL = unicode:characters_to_binary(Env),
-            case valid_option(base_url, URL) of
+            case URL =/= <<>> andalso valid_option(base_url, URL) of
                 true -> {ok, Options#{base_url => URL}};
                 false -> failure(invalid_argument, <<"Invalid OPENAI_BASE_URL value">>)
             end
@@ -1693,15 +1725,7 @@ dictionary_headers(Left, Right) ->
 environment_credentials(false, Options) ->
     admin_credentials(Options#{api_key => null});
 environment_credentials([], Options) ->
-    %% Preserve the existing invalid-empty API env error unless admin-only auth is available.
-    case admin_option(#{}, Options) of
-        {ok, #{admin_api_key := Admin} = WithAdmin} when is_binary(Admin) ->
-            checked_credentials(WithAdmin#{api_key => null});
-        {ok, _} ->
-            failure(invalid_argument, <<"Invalid OPENAI_API_KEY value">>);
-        Error ->
-            Error
-    end;
+    admin_credentials(Options#{api_key => <<>>});
 environment_credentials(Env, Options) ->
     Key = unicode:characters_to_binary(Env),
     case valid_option(api_key, Key) of

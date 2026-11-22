@@ -33,8 +33,15 @@ run(BaseURL, CAFile) ->
             store => true
         },
         case openai_responses:create(Client, Params) of
+            {ok, Text} when is_binary(Text) ->
+                %% No usable stored ID: do not invent a retrieve/delete target.
+                show({ok, Text});
             {ok, Created} ->
-                ID = maps:get(<<"id">>, openai_response:to_map(Created)),
+                ID =
+                    case openai_response:to_map(Created) of
+                        #{<<"id">> := ResponseID} -> ResponseID;
+                        _ -> error(example_create_outcome_unknown)
+                    end,
                 try
                     show({ok, Created}),
                     show(openai_responses:retrieve(Client, ID)),
@@ -64,6 +71,10 @@ cleanup(Client, ID) ->
             error(example_cleanup_unconfirmed)
     end.
 
+show({ok, Text}) when is_binary(Text) ->
+    io:format("Non-JSON success: ~p text bytes; no model or stored ID confirmed~n", [
+        byte_size(Text)
+    ]);
 show({ok, Response}) ->
     case openai_response:output_text(Response) of
         Text when is_binary(Text) ->

@@ -142,6 +142,8 @@ flush_results(Token) ->
 
 print(Label, {ok, #{<<"data">> := Models}}) when is_list(Models) ->
     io:format("~p: ok (~p models)~n", [Label, length(Models)]);
+print(Label, {ok, Text}) when is_binary(Text) ->
+    io:format("~p: text (~p UTF-8 bytes)~n", [Label, byte_size(Text)]);
 print(Label, {ok, _}) ->
     io:format("~p: ok~n", [Label]);
 print(Label, {error, Error}) ->

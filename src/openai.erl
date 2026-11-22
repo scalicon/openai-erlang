@@ -126,22 +126,43 @@ request(Client, Request, #{response_mode := Mode} = Options) when is_map(Request
         response_mode, security, timeout, total_timeout_ms, max_retries, follow_redirects
     ],
     case valid_mode(Mode) andalso keys(Request, RequestKeys) andalso keys(Options, OptionKeys) of
-        true ->
+        true -> request_mode(Client, Request, Options, Mode);
+        false -> invalid_request()
+    end;
+request(_, _, _) ->
+    invalid_request().
+
+request_mode(Client, Request, Options, Mode) ->
+    Headers = maps:get(headers, Request, []),
+    case openai_request:validate_headers(Headers) of
+        ok ->
+            RawHeaders =
+                case Mode of
+                    {raw, _} ->
+                        Marker = {<<"X-Stainless-Raw-Response">>, <<"true">>},
+                        case lists:keymember(element(1, Marker), 1, Headers) of
+                            true -> lists:keyreplace(element(1, Marker), 1, Headers, Marker);
+                            false -> Headers ++ [Marker]
+                        end;
+                    _ ->
+                        Headers
+                end,
             case
                 openai_http:request(
                     Client,
-                    maps:merge(Request#{ref => make_ref()}, maps:with([security], Options)),
+                    maps:merge(
+                        Request#{ref => make_ref(), headers => RawHeaders},
+                        maps:with([security], Options)
+                    ),
                     maps:without([response_mode, security], Options)
                 )
             of
                 {ok, Http} -> openai_response:from_http(Http, Mode);
                 {error, _} = Error -> Error
             end;
-        false ->
-            invalid_request()
-    end;
-request(_, _, _) ->
-    invalid_request().
+        Error ->
+            Error
+    end.
 
 -doc "Buffered GET; request fields query/headers/json/body are supplied in Options alongside required response_mode.".
 -spec get(client(), binary(), verb_options()) -> result().

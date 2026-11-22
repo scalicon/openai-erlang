@@ -14,6 +14,9 @@
     crash_restart/1,
     verbs/1,
     content_type/1,
+    buffered_results/1,
+    raw_markers/1,
+    nullable_headers/1,
     modes/1,
     captures/1,
     validation/1,
@@ -35,6 +38,9 @@ all() ->
         crash_restart,
         verbs,
         content_type,
+        buffered_results,
+        raw_markers,
+        nullable_headers,
         modes,
         captures,
         validation,
@@ -213,6 +219,199 @@ content_type(_) ->
         )
     end).
 
+buffered_results(_) ->
+    Cases = [
+        {<<"/plain">>, <<"text/plain">>, <<"not json">>, responses, <<"not json">>},
+        {<<"/json-text">>, <<"text/plain">>, <<"{}">>, json, <<"{}">>},
+        {<<"/latin">>, <<"text/plain; charset=iso-8859-1">>, <<233>>, text, <<"é"/utf8>>},
+        {<<"/scalar">>, <<"application/json">>, <<"42">>, responses, 42}
+    ],
+    Routes = maps:from_list([
+        {
+            <<"/v1", P/binary>>,
+            lists:duplicate(2, #{
+                response => #{
+                    status => 200,
+                    headers => #{
+                        <<"content-type">> => H, <<"x-request-id">> => <<"fake-buffered">>
+                    },
+                    body => B
+                }
+            })
+        }
+     || {P, H, B, _, _} <- Cases
+    ]),
+    with_server(#{routes => Routes}, #{}, fun(C, _) ->
+        RawValues = lists:map(
+            fun({P, _, B, M, Expected}) ->
+                ?assertEqual({ok, Expected}, openai:get(C, P, #{response_mode => M})),
+                _ = observed(),
+                {ok, Raw} = openai:get(C, P, #{response_mode => {raw, M}}),
+                _ = observed(),
+                ?assertEqual(B, openai_response:body(Raw)),
+                ?assertEqual(<<"fake-buffered">>, openai_response:request_id(Raw)),
+                ?assertEqual({ok, Expected}, openai_response:parse(Raw)),
+                {Raw, Expected}
+            end,
+            Cases
+        ),
+        ok = openai:close(C),
+        lists:foreach(
+            fun({Raw, Expected}) ->
+                ?assertEqual({ok, Expected}, openai_response:parse(Raw))
+            end,
+            RawValues
+        )
+    end).
+
+raw_markers(_) ->
+    {ok, Body} = file:read_file(capture("success.body.json")),
+    Parsed = json:decode(Body),
+    ResourceSteps = lists:duplicate(4, step(200, <<"{\"output\":[]}">>)),
+    %% Keep controlled /models alongside a resource-only route in a separate instance.
+    with_server(#{}, #{}, fun(C, _) ->
+        lists:foreach(
+            fun({Marker, Expected}) ->
+                Headers =
+                    case Marker of
+                        undefined -> [];
+                        _ -> [{<<"X-Stainless-Raw-Response">>, Marker}]
+                    end,
+                Result = openai:get(C, <<"/models">>, #{response_mode => json, headers => Headers}),
+                _ = observed(),
+                case Expected of
+                    parsed ->
+                        ?assertEqual({ok, Parsed}, Result);
+                    raw ->
+                        {ok, R} = Result,
+                        ?assertEqual({ok, Parsed}, openai_response:parse(R));
+                    unsupported ->
+                        ?assertMatch({error, #{kind := unsupported_option}}, Result)
+                end
+            end,
+            [
+                {undefined, parsed},
+                {<<>>, parsed},
+                {<<"true">>, raw},
+                {<<"false">>, unsupported},
+                {<<"TRUE">>, unsupported},
+                {<<"stream">>, unsupported}
+            ]
+        ),
+        {ok, D} = openai:copy(C, #{
+            default_headers => [{<<"X-Stainless-Raw-Response">>, <<"true">>}]
+        }),
+        {ok, Raw} = openai:get(D, <<"/models">>, #{response_mode => json}),
+        _ = observed(),
+        ?assertEqual({ok, Parsed}, openai_response:parse(Raw)),
+        ?assertEqual(
+            {ok, Parsed},
+            openai:get(D, <<"/models">>, #{
+                response_mode => json,
+                headers => [{<<"x-stainless-raw-response">>, omit}]
+            })
+        ),
+        _ = observed(),
+        {ok, Invalid} = openai:copy(D, #{api_key => <<"fake-invalid-key">>}),
+        ?assertMatch(
+            {error, #{kind := authentication_error}},
+            openai:get(Invalid, <<"/models">>, #{
+                response_mode => json, headers => [{<<"x-stainless-raw-response">>, <<"stream">>}]
+            })
+        ),
+        _ = observed()
+    end),
+    with_server(#{routes => #{<<"/v1/responses">> => ResourceSteps}}, #{}, fun(C, _) ->
+        Cases = [
+            {[], <<"true">>},
+            {[{<<"X-Stainless-Raw-Response">>, omit}], <<"true">>},
+            {[{<<"x-stainless-raw-response">>, <<"false">>}], <<"true">>},
+            {
+                [
+                    {<<"X-Stainless-Raw-Response">>, omit},
+                    {<<"x-stainless-raw-response">>, <<"false">>}
+                ],
+                <<"false">>
+            }
+        ],
+        lists:foreach(
+            fun({H, Wire}) ->
+                Result = openai_responses:create(C, #{input => <<"fake">>}, #{
+                    response_mode => {raw, responses}, extra_headers => H
+                }),
+                Info = observed(),
+                ?assertEqual(
+                    Wire, maps:get(<<"x-stainless-raw-response">>, maps:get(headers, Info))
+                ),
+                case Wire of
+                    <<"true">> ->
+                        {ok, R} = Result,
+                        {ok, Value} = openai_response:parse(R),
+                        ?assertEqual(#{<<"output">> => []}, openai_response:to_map(Value));
+                    _ ->
+                        ?assertMatch({error, #{kind := unsupported_option}}, Result)
+                end
+            end,
+            Cases
+        )
+    end),
+    Saved = os:getenv("OPENAI_CUSTOM_HEADERS"),
+    try
+        true = os:putenv("OPENAI_CUSTOM_HEADERS", "X-Stainless-Raw-Response: true"),
+        with_server(#{}, #{}, fun(C, _) ->
+            {ok, R} = openai:get(C, <<"/models">>, #{response_mode => json}),
+            _ = observed(),
+            ?assertEqual({ok, Parsed}, openai_response:parse(R))
+        end)
+    after
+        case Saved of
+            false -> true = os:unsetenv("OPENAI_CUSTOM_HEADERS");
+            _ -> true = os:putenv("OPENAI_CUSTOM_HEADERS", Saved)
+        end
+    end.
+
+nullable_headers(_) ->
+    with_server(
+        #{routes => #{<<"/v1/value">> => lists:duplicate(3, step(200, <<"{}">>))}},
+        #{
+            default_headers => [{<<"X-Base">>, <<"kept">>}], default_query => #{<<"base">> => 1}
+        },
+        fun(C, _) ->
+            {ok, D} = openai:copy(C, #{
+                api_key => null, base_url => null, default_headers => null, default_query => null
+            }),
+            ?assertMatch(
+                {ok, _},
+                openai:get(D, <<"/value">>, #{
+                    response_mode => json,
+                    headers => [
+                        {<<"X-Bytes">>, <<233>>}, {<<"X-UTF8">>, <<"é"/utf8>>}
+                    ]
+                })
+            ),
+            I = observed(),
+            H = maps:get(headers, I),
+            ?assertEqual(<<233>>, maps:get(<<"x-bytes">>, H)),
+            ?assertEqual(<<"é"/utf8>>, maps:get(<<"x-utf8">>, H)),
+            ?assertEqual(<<"kept">>, maps:get(<<"x-base">>, H)),
+            ?assertEqual(<<"base=1">>, maps:get(query, I)),
+            {ok, E} = openai:copy(D, #{set_default_headers => [], set_default_query => #{}}),
+            ?assertMatch({ok, _}, openai:get(E, <<"/value">>, opts())),
+            Empty = observed(),
+            ?assertNot(maps:is_key(<<"x-base">>, maps:get(headers, Empty))),
+            ?assertEqual(<<>>, maps:get(query, Empty)),
+            ?assertMatch({ok, _}, openai:get(C, <<"/value">>, opts())),
+            ?assertEqual(<<"base=1">>, maps:get(query, observed())),
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai:get(C, <<"/value">>, #{
+                    response_mode => json, headers => [{<<"X-Bad">>, <<"private\rvalue">>}]
+                })
+            ),
+            no_request()
+        end
+    ).
+
 modes(_) ->
     Sample = #{<<"id">> => <<"resp-local">>, <<"output">> => [], <<"future">> => null},
     Data = iolist_to_binary(json:encode(Sample)),
@@ -238,6 +437,7 @@ modes(_) ->
                 {ok, Parsed} = openai_response:parse(Raw),
                 case Mode of
                     json -> ?assertEqual(Sample, Parsed);
+                    text -> ?assertEqual(Data, Parsed);
                     _ -> ?assertEqual(Data, openai_response:body(Parsed))
                 end
             end,
@@ -246,13 +446,10 @@ modes(_) ->
         ?assertEqual({ok, [null, 1, <<"text">>]}, openai:get(C, <<"/list">>, opts())),
         ?assertEqual({ok, null}, openai:get(C, <<"/null">>, opts())),
         {ok, Text} = openai:get(C, <<"/text">>, #{response_mode => text}),
-        ?assertEqual(<<"text 世界"/utf8>>, openai_response:body(Text)),
+        ?assertEqual(<<"text 世界"/utf8>>, Text),
         {ok, Bytes} = openai:get(C, <<"/bytes">>, #{response_mode => binary}),
         ?assertEqual(<<0, 255, 1>>, openai_response:body(Bytes)),
-        ?assertMatch(
-            {error, #{kind := invalid_response}},
-            openai:get(C, <<"/bytes">>, #{response_mode => text})
-        ),
+        ?assertEqual({ok, <<16#fffd/utf8>>}, openai:get(C, <<"/bytes">>, #{response_mode => text})),
         {ok, Empty} = openai:delete(C, <<"/empty">>, #{response_mode => binary}),
         ?assertEqual(<<>>, openai_response:body(Empty)),
         ?assertMatch({error, #{kind := invalid_response}}, openai:get(C, <<"/bad">>, opts())),
@@ -515,7 +712,9 @@ timeouts(_) ->
             openai:get(C, <<"/hold">>, (opts())#{total_timeout_ms => 0})
         ),
         no_request(),
-        H = async(fun() -> openai:get(C, <<"/hold">>, (opts())#{timeout => 100}) end),
+        H = async(fun() ->
+            openai:get(C, <<"/hold">>, (opts())#{timeout => 100})
+        end),
         _ = observed(),
         Rs = resources(Co),
         ?assertMatch({error, #{kind := timeout, phase := read}}, result(H)),
@@ -528,9 +727,13 @@ timeouts(_) ->
 concurrency(_) ->
     with_server(#{}, #{}, fun(C, _) ->
         {ok, D} = openai:copy(C, #{api_key => <<"fake-other">>}),
-        First = async(fun() -> openai:get(C, <<"/hold">>, #{response_mode => binary}) end),
+        First = async(fun() ->
+            openai:get(C, <<"/hold">>, #{response_mode => binary})
+        end),
         {H1, I1} = observation(),
-        Second = async(fun() -> openai:get(D, <<"/hold">>, #{response_mode => binary}) end),
+        Second = async(fun() ->
+            openai:get(D, <<"/hold">>, #{response_mode => binary})
+        end),
         {H2, I2} = observation(),
         ?assertEqual(<<"Bearer fake-test-key">>, maps:get(authorization, I1)),
         ?assertEqual(<<"Bearer fake-other">>, maps:get(authorization, I2)),
@@ -595,7 +798,9 @@ step(Status, Body) ->
             status => Status,
             body => Body,
             headers => #{
-                <<"x-request-id">> => <<"fake-public-id">>, <<"retry-after-ms">> => <<"1">>
+                <<"x-request-id">> => <<"fake-public-id">>,
+                <<"retry-after-ms">> => <<"1">>,
+                <<"content-type">> => <<"application/json">>
             }
         }
     }.
@@ -695,7 +900,12 @@ resources(Co) ->
     [{P, monitor(process, P)} || P <- lists:usort(Ps)].
 
 downs(Rs) ->
-    lists:foreach(fun({P, M}) -> down(M, P) end, Rs).
+    lists:foreach(
+        fun({P, M}) ->
+            down(M, P)
+        end,
+        Rs
+    ).
 
 down(M, P) ->
     receive

@@ -27,7 +27,7 @@ run(BaseURL, CAFile) ->
             model => <<"gpt-6-luna">>, input => <<"Hi.">>
         }),
         io:format("Input tokens: ~p~n", [
-            maps:get(<<"input_tokens">>, openai_response:to_map(Count))
+            maps:get(<<"input_tokens">>, object(Count))
         ]),
         {ok, Raw} = openai_responses:compact(
             Client,
@@ -41,7 +41,7 @@ run(BaseURL, CAFile) ->
         {ok, Compacted} = openai_response:parse(Raw),
         {ok, Compacted} = openai_response:parse(Raw),
         io:format("Compacted object: ~s~n", [
-            maps:get(<<"object">>, openai_response:to_map(Compacted))
+            maps:get(<<"object">>, object(Compacted))
         ]),
         {ok, Created} = openai_responses:create(Client, #{
             model => <<"gpt-6-luna">>,
@@ -51,12 +51,12 @@ run(BaseURL, CAFile) ->
             max_output_tokens => 32,
             reasoning => #{<<"effort">> => <<"none">>}
         }),
-        ID = maps:get(<<"id">>, openai_response:to_map(Created)),
+        ID = maps:get(<<"id">>, object(Created)),
         try
             case openai_responses:cancel(Client, ID) of
                 {ok, Cancelled} ->
                     io:format("Server state after cancel: ~s~n", [
-                        maps:get(<<"status">>, openai_response:to_map(Cancelled))
+                        maps:get(<<"status">>, object(Cancelled))
                     ]);
                 {error, #{kind := Kind}} ->
                     io:format("Cancel failed: ~p; still attempting deletion~n", [Kind])
@@ -73,4 +73,10 @@ run(BaseURL, CAFile) ->
         end
     after
         ok = openai:close(Client)
+    end.
+
+object(Value) ->
+    case openai_response:to_map(Value) of
+        Map when is_map(Map) -> Map;
+        _ -> error(example_expected_model)
     end.

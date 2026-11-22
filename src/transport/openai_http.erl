@@ -26,7 +26,8 @@ One driver owns one operation while a connection worker remains the Gun owner.
     headers := headers(),
     body := binary(),
     trailers := headers(),
-    request_id => binary()
+    request_id => binary(),
+    raw_response => binary()
 }.
 -type options() :: #{
     timeout => openai_timeout:request_timeout() | undefined,
@@ -647,10 +648,16 @@ response_complete(Trailers, #{status := Status, headers := Headers, chunks := Ch
         trailers => Trailers,
         body => iolist_to_binary(lists:reverse(Chunks))
     },
+    Marker = header(<<"x-stainless-raw-response">>, maps:get(headers, maps:get(wire, State))),
+    WithMarker =
+        case Marker of
+            undefined -> Response;
+            _ -> Response#{raw_response => Marker}
+        end,
     WithId =
         case header(<<"x-request-id">>, Headers) of
-            undefined -> Response;
-            Id -> Response#{request_id => Id}
+            undefined -> WithMarker;
+            Id -> WithMarker#{request_id => Id}
         end,
     Connection = header(<<"connection">>, Headers),
     Reusable =

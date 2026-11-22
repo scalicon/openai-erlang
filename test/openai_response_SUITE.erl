@@ -18,6 +18,7 @@
     invalid_options/1,
     output_text/1,
     modes/1,
+    buffered_vectors/1,
     metadata/1,
     captured_lifecycle/1,
     controlled_response/1
@@ -36,6 +37,7 @@ all() ->
         invalid_options,
         output_text,
         modes,
+        buffered_vectors,
         metadata,
         captured_lifecycle,
         controlled_response
@@ -262,12 +264,9 @@ modes(_) ->
     ?assertEqual(<<0, 255, 1>>, openai_response:body(Binary)),
     ?assertEqual(200, maps:get(status, openai_response:metadata(Binary))),
     ?assertMatch({error, #{kind := invalid_argument}}, openai_response:to_map(Binary)),
-    ?assertMatch(
-        {error, #{kind := invalid_response}},
-        openai_response:from_http(http(<<255>>), text)
-    ),
+    ?assertEqual({ok, <<16#fffd/utf8>>}, openai_response:from_http(http(<<255>>), text)),
     {ok, Text} = openai_response:from_http(http(<<"hello">>), text),
-    ?assertEqual(<<"hello">>, openai_response:body(Text)),
+    ?assertEqual(<<"hello">>, Text),
     lists:foreach(
         fun(Bytes) ->
             {ok, Raw} = openai_response:from_http(http(Bytes), {raw, responses}),
@@ -277,8 +276,9 @@ modes(_) ->
                 openai_response:parse(Raw)
             )
         end,
-        [<<>>, <<"not json">>, <<"[]">>]
-    ).
+        [<<>>, <<"not json">>]
+    ),
+    ?assertEqual({ok, []}, openai_response:from_http(http(<<"[]">>), responses)).
 
 metadata(_) ->
     Data = (sample())#{
@@ -352,7 +352,77 @@ sample() ->
     }.
 
 http(Bytes) ->
-    #{status => 200, headers => [], body => Bytes}.
+    #{status => 200, headers => [{<<"content-type">>, <<"application/json">>}], body => Bytes}.
+
+buffered_vectors(Config) ->
+    lists:foreach(
+        fun(Name) ->
+            ?assertMatch(
+                {error, #{kind := unsupported_option}},
+                openai_response:from_http(
+                    #{
+                        status => 200,
+                        headers => [{<<"content-type">>, <<"text/plain; charset=", Name/binary>>}],
+                        body => <<233>>
+                    },
+                    text
+                )
+            ),
+            ?assertMatch(
+                {error, #{kind := unsupported_option}},
+                openai_response:from_http(
+                    #{
+                        status => 200,
+                        headers => [{<<"content-type">>, <<"text/plain; charset=", Name/binary>>}],
+                        body => <<>>
+                    },
+                    text
+                )
+            )
+        end,
+        [<<"l-a-t-i-n1">>, <<"utf16le">>, <<"utf32be">>, <<"rot_13">>, <<"base64_codec">>, <<>>]
+    ),
+    {ok, Saved} = file:read_file(
+        filename:join(proplists:get_value(data_dir, Config), "buffered-vectors.json")
+    ),
+    #{<<"responses">> := Cases} = json:decode(Saved),
+    lists:foreach(
+        fun(V) ->
+            Bytes = base64:decode(maps:get(<<"body">>, V)),
+            Headers = maps:to_list(maps:get(<<"headers">>, V)),
+            Mode =
+                case maps:get(<<"mode">>, V) of
+                    <<"responses">> -> responses;
+                    <<"text">> -> text;
+                    <<"json">> -> json
+                end,
+            Http = #{status => 200, headers => Headers, body => Bytes},
+            Actual = openai_response:from_http(Http, Mode),
+            Unsupported = maps:get(<<"erlang_error">>, V, null) =:= <<"unsupported_option">>,
+            case {Unsupported, maps:find(<<"exception">>, V)} of
+                {true, _} ->
+                    ?assertMatch({error, #{kind := unsupported_option}}, Actual);
+                {false, {ok, _}} ->
+                    ?assertMatch({error, #{kind := invalid_response}}, Actual);
+                {false, error} ->
+                    {ok, Value} = Actual,
+                    Expected = maps:get(<<"value">>, V),
+                    Data =
+                        case {Mode, is_map(Value)} of
+                            {json, _} -> Value;
+                            {_, true} -> openai_response:to_map(Value);
+                            _ -> Value
+                        end,
+                    ?assertEqual(Expected, Data)
+            end,
+            {ok, Raw} = openai_response:from_http(Http, {raw, Mode}),
+            ?assertEqual(Bytes, openai_response:body(Raw)),
+            ?assertEqual(Headers, maps:get(headers, openai_response:metadata(Raw))),
+            ?assertEqual(Actual, openai_response:parse(Raw)),
+            ?assertEqual(Actual, openai_response:parse(Raw))
+        end,
+        Cases
+    ).
 
 model(Data) ->
     {ok, R} = openai_response:from_http(http(iolist_to_binary(json:encode(Data))), responses),

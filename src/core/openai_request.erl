@@ -20,7 +20,8 @@
     validate_headers/1,
     validate_query/1,
     merge_query/2,
-    encode_query/1
+    encode_query/1,
+    float_string/1
 ]).
 
 -export_type([
@@ -660,6 +661,8 @@ query_item(_, _) ->
     throw(invalid_argument).
 
 %% Match Python str(float)'s fixed/scientific threshold and exponent spelling.
+-doc "Internal finite JSON float spelling shared by query, JSON and Error.code projection.".
+-spec float_string(float()) -> binary().
 float_string(Value) ->
     case binary:split(float_to_binary(Value, [short]), <<"e">>) of
         [Fixed] ->

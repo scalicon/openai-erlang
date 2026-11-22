@@ -93,7 +93,8 @@ No streaming, tool execution, file conversion or structured-output parsing.
     max_retries => non_neg_integer() | undefined,
     follow_redirects => boolean()
 }.
--type result() :: {ok, openai_response:response()} | {error, openai:error()}.
+-type result() ::
+    {ok, openai_response:response() | openai_request:json_value()} | {error, openai:error()}.
 -type retrieve_params() :: #{
     include => optional([binary()] | null),
     include_obfuscation => optional(boolean() | null),

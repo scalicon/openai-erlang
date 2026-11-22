@@ -33,6 +33,7 @@
     repeated_credentials/1,
     distinct_credentials/1,
     validation/1,
+    nullable_options/1,
     environment/1,
     base_url_environment/1,
     data_residency/1,
@@ -67,6 +68,7 @@ all() ->
         repeated_credentials,
         distinct_credentials,
         validation,
+        nullable_options,
         environment,
         base_url_environment,
         data_residency,
@@ -571,8 +573,115 @@ override_key(repeated, _, Shared) ->
 override_key(distinct, Index, _) ->
     large_key(Index).
 
+nullable_options(_) ->
+    Names = ["OPENAI_API_KEY", "OPENAI_ADMIN_KEY", "OPENAI_BASE_URL", "OPENAI_CUSTOM_HEADERS"],
+    Saved = [{N, os:getenv(N)} || N <- Names],
+    try
+        true = os:putenv("OPENAI_API_KEY", "fake-env-key"),
+        true = os:unsetenv("OPENAI_ADMIN_KEY"),
+        true = os:putenv("OPENAI_BASE_URL", "https://env.test/v1"),
+        true = os:putenv("OPENAI_CUSTOM_HEADERS", "X-Env: present"),
+        {ok, C} = openai:new(#{
+            api_key => null,
+            base_url => null,
+            default_headers => null,
+            default_query => null
+        }),
+        try
+            ?assertMatch(
+                {ok, #{api_key := <<"fake-env-key">>, base_url := <<"https://env.test/v1">>}},
+                openai_client:config(C)
+            ),
+            {ok, D} = openai:copy(C, #{
+                default_headers => [{<<"X-Base">>, <<"kept">>}],
+                default_query => #{<<"base">> => 1}
+            }),
+            true = os:putenv("OPENAI_API_KEY", "invalid\nkey"),
+            true = os:putenv("OPENAI_BASE_URL", "invalid"),
+            lists:foreach(
+                fun(O) ->
+                    {ok, E} = openai:copy(D, O),
+                    {ok, Config} = openai_client:config(E),
+                    ?assertEqual(<<"fake-env-key">>, maps:get(api_key, Config)),
+                    ?assertEqual(<<"https://env.test/v1">>, maps:get(base_url, Config)),
+                    ?assertEqual(#{<<"base">> => 1}, maps:get(default_query, Config)),
+                    ?assertEqual(
+                        <<"kept">>,
+                        proplists:get_value(<<"X-Base">>, maps:get(default_headers, Config))
+                    )
+                end,
+                [
+                    #{
+                        api_key => null,
+                        base_url => null,
+                        default_headers => null,
+                        default_query => null
+                    },
+                    #{
+                        api_key => <<>>,
+                        base_url => <<>>,
+                        set_default_headers => null,
+                        set_default_query => null
+                    }
+                ]
+            ),
+            {ok, Empty} = openai:copy(D, #{
+                default_headers => null,
+                set_default_headers => [],
+                default_query => null,
+                set_default_query => #{}
+            }),
+            {ok, EmptyConfig} = openai_client:config(Empty),
+            ?assertEqual(#{}, maps:get(default_query, EmptyConfig)),
+            ?assertNot(lists:keymember(<<"X-Base">>, 1, maps:get(default_headers, EmptyConfig))),
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai:copy(D, #{
+                    data_residency => <<"global">>, base_url => null
+                })
+            )
+        after
+            ok = openai:close(C)
+        end,
+        true = os:putenv("OPENAI_API_KEY", "fake-env-key"),
+        true = os:putenv("OPENAI_BASE_URL", "https://env.test/v1"),
+        ?assertMatch({error, #{kind := missing_credentials}}, openai:new(#{api_key => <<>>})),
+        {ok, Admin} = openai:new(#{api_key => <<>>, admin_api_key => <<"fake-admin">>}),
+        try
+            ?assertMatch({ok, #{api_key := <<>>}}, openai_client:config(Admin))
+        after
+            ok = openai:close(Admin)
+        end,
+        Parent = self(),
+        Provider = fun() ->
+            Parent ! unexpected_provider,
+            <<"fake">>
+        end,
+        {ok, P} = openai:new(#{api_key => Provider}),
+        try
+            {ok, Copy} = openai:copy(P, #{api_key => null}),
+            ?assertMatch({ok, #{api_key := Provider}}, openai_client:config(Copy)),
+            receive
+                unexpected_provider -> error(provider_evaluated)
+            after 0 -> ok
+            end
+        after
+            ok = openai:close(P)
+        end
+    after
+        lists:foreach(
+            fun({N, V}) ->
+                case V of
+                    false -> true = os:unsetenv(N);
+                    _ -> true = os:putenv(N, V)
+                end
+            end,
+            Saved
+        )
+    end.
+
 validation(_) ->
-    Invalid = [null, omit, <<>>, <<255>>, <<"bad\nkey">>, "not-a-binary"],
+    Invalid = [omit, <<255>>, <<"bad\nkey">>, "not-a-binary"],
     lists:foreach(
         fun(Key) ->
             ?assertMatch(
@@ -634,10 +743,7 @@ validation(_) ->
         [undefined, null, #{}, self()]
     ),
     {ok, Client} = openai:new(options()),
-    ?assertMatch(
-        {error, #{kind := invalid_argument}},
-        boundary_call(openai, with_options, [Client, #{base_url => null}])
-    ),
+    ?assertMatch({ok, _}, openai:with_options(Client, #{base_url => null})),
     ?assertMatch(
         {error, #{kind := unsupported_option}},
         boundary_call(openai, with_options, [Client, #{unknown_option => 0}])
@@ -762,7 +868,7 @@ data_residency(_) ->
             [<<>>, <<"EU">>, <<"unknown">>, eu, omit, 42, []]
         ),
         ?assertMatch(
-            {error, #{kind := invalid_argument}},
+            {ok, _},
             boundary_call(openai, with_options, [
                 Client, #{data_residency => null, base_url => null}
             ])
@@ -839,10 +945,14 @@ environment(_) ->
             {ok, #{api_key := <<"environment-fixture-key">>}},
             openai_client:config(Derived)
         ),
-        ?assertMatch(
-            {error, #{kind := invalid_argument}},
-            boundary_call(openai, new, [#{api_key => null}])
-        ),
+        {ok, FromNull} = openai:new(#{api_key => null}),
+        try
+            ?assertMatch(
+                {ok, #{api_key := <<"changed-environment-key">>}}, openai_client:config(FromNull)
+            )
+        after
+            ok = openai:close(FromNull)
+        end,
         {Explicit, _} = new(options()),
         ?assertMatch(
             {ok, #{api_key := <<"fixture-secret-do-not-log">>}},
@@ -851,7 +961,7 @@ environment(_) ->
         true = os:unsetenv("OPENAI_API_KEY"),
         ?assertMatch({error, #{kind := missing_credentials}}, openai:new(#{})),
         true = os:putenv("OPENAI_API_KEY", ""),
-        ?assertMatch({error, #{kind := invalid_argument}}, openai:new(#{}))
+        ?assertMatch({error, #{kind := missing_credentials}}, openai:new(#{}))
     after
         case Original of
             false -> true = os:unsetenv("OPENAI_API_KEY");

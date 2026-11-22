@@ -103,8 +103,8 @@ Run from the project root:
 ./rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
 erlc -Werror -o _checkout/tmp/client-examples examples/public_requests.erl
-OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin -pa _build/test/lib/openai/test \
-  -pa _checkout/tmp/client-examples -eval '
+OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
+  -pa _checkout/tmp/client-examples -pa _build/test/lib/openai/test -eval '
 {ok, _} = application:ensure_all_started(openai),
 {ok, _} = application:ensure_all_started(cowboy),
 Fixture = openai_https_fixture:start(),
@@ -131,13 +131,17 @@ See the [API reference](../docs/API.md) and [contracts](../docs/CONTRACTS.md).
 retrieve and raw delete/parse. Deletion is attempted in after even if retrieval
 fails, then Client is closed. A fake key/local CA and sanitized captured bodies
 are used; replay is not a new OpenAI generation. The stored ID is never printed.
+The example handles a non-JSON successful text result separately: it reports the
+fallback without inventing a stored ID. A real create with no usable ID has an
+unknown resource outcome; do not automatically repeat it or claim deletion.
+`response_operations` similarly requires a model before reading model fields.
 
 ```sh
 ./rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/responses_create.erl test/openai_https_fixture.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/responses_create.erl
 OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
-  -pa _checkout/tmp/client-examples -eval '
+  -pa _checkout/tmp/client-examples -pa _build/test/lib/openai/test -eval '
 {ok, _} = application:ensure_all_started(openai),
 {ok, _} = application:ensure_all_started(cowboy),
 {ok, Body} = file:read_file("test/openai_responses_SUITE_data/retrieve.body.json"),
@@ -193,9 +197,9 @@ printing it. This is not a live admin call, dedicated admin resource or Page API
 ```sh
 ./rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/public_requests.erl examples/api_key.erl test/openai_https_fixture.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/public_requests.erl examples/api_key.erl
 OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
-  -pa _checkout/tmp/client-examples -eval '
+  -pa _checkout/tmp/client-examples -pa _build/test/lib/openai/test -eval '
 {ok, _} = application:ensure_all_started(openai),
 {ok, _} = application:ensure_all_started(cowboy),
 Fixture = openai_https_fixture:start(#{routes => #{
@@ -232,9 +236,9 @@ printed. This replay makes no OpenAI calls.
 ```sh
 ./rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/response_operations.erl test/openai_https_fixture.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/response_operations.erl
 OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
-  -pa _checkout/tmp/client-examples -eval '
+  -pa _checkout/tmp/client-examples -pa _build/test/lib/openai/test -eval '
 {ok, _} = application:ensure_all_started(openai),
 {ok, _} = application:ensure_all_started(cowboy),
 {ok, Count} = file:read_file("test/openai_response_operations_SUITE_data/count.body.json"),

@@ -173,10 +173,10 @@ casts, streaming, multipart/files and unknown options are explicitly rejected.
 
 | `response_mode` | Successful return value |
 |---|---|
-| `responses` | `{ok, openai_response:response()}` for the audited ordinary Response subset |
-| `compaction` / `input_token_count` | `{ok, openai_response:response()}` for the distinct CompactedResponse / InputTokenCountResponse model |
+| `responses` | Audited ordinary Response wrapper for a JSON object; JSON-native values or decoded binary text on the non-strict branches below |
+| `compaction` / `input_token_count` | Distinct CompactedResponse / InputTokenCountResponse wrapper for an object; the same non-strict fallback branches |
 | `json` | `{ok, openai_request:json_value()}`; maps, lists, scalars and `null`; no wrapper metadata |
-| `text` | `{ok, openai_response:response()}`; UTF-8 bytes via `body/1`, metadata via `metadata/1` |
+| `text` | `{ok, binary()}`; decoded UTF-8 text, including replacement characters; use raw mode for original bytes/metadata |
 | `binary` | `{ok, openai_response:response()}`; original bytes via `body/1`, including empty/non-UTF-8 data |
 | `none` | `{ok, null}` for successful status, without interpreting the body; Python NoneType cast |
 | `{raw, Mode}` | `{ok, openai_response:response()}`; buffered bytes/metadata now, `parse/1` later using the stored mode |
@@ -184,10 +184,21 @@ casts, streaming, multipart/files and unknown options are explicitly rejected.
 `Mode` inside `raw` is one of `responses`, `compaction`, `input_token_count`,
 `json`, `text`, `binary`, `none`. Raw does not
 turn HTTP errors into successes: non-2xx statuses are classified after retries.
-Invalid JSON/text/model shape returns `invalid_response`; an empty 204 body is
-usable as binary/text/raw, not valid JSON. All values remain usable after close.
-This explicit mode selection is a limited analogue of Python's required
+For JSON Content-Type, malformed JSON returns `invalid_response`. With a non-JSON
+or missing Content-Type, `json` returns decoded text; model modes first attempt
+JSON, otherwise return decoded text. Non-object JSON remains JSON-native data.
+These are the pinned non-strict branches, not a promise of full model coercion.
+An empty body is usable as text/binary/raw; JSON decoding still depends on these
+rules. All values remain usable after close. See [decoding](CONTRACTS.md#buffered-decoding-and-raw-selection)
+for supported charsets and raw-marker precedence. Any explicitly unsupported charset and
+modern/lazy raw-wrapper requests return `unsupported_option` explicitly.
+This mode selection is a limited analogue of Python's required
 `cast_to`, not arbitrary Pydantic coercion or complete model parity.
+
+The exact `X-Stainless-Raw-Response: true` request marker selects a buffered raw
+value even for a parsed mode. Explicit raw modes insert the canonical marker as
+Python's raw helper does; other nonempty values require an unavailable modern
+wrapper and are rejected. An explicit raw mode still works if the marker is absent.
 
 ```erlang
 {ok, Models} = openai:get(Client, <<"/models">>, #{response_mode => json}),
@@ -243,9 +254,15 @@ Python counterpart: [`SecurityOptions` and default flags](https://github.com/ope
 
 ## Responses
 
+Buffered model methods use `openai_responses:result()`:
+`{ok, openai_response:response() | openai_request:json_value()} | {error, openai:error()}`.
+Usually the value is a model wrapper, but pinned non-strict parsing may return
+binary text or another native value. Use model helpers only on model results;
+raw mode preserves metadata/bytes when the parsed result has no wrapper.
+
 ### openai_responses:create/2,3
 
-`create(Client, Params) -> {ok, openai_response:response()} | {error, openai:error()}`.
+`create(Client, Params) -> openai_responses:result()`.
 `create(Client, Params, Options)` has the same return type; `/2` uses `#{}`.
 `Client` is `openai:client()`, `Params` is `openai_responses:create_params()`,
 and `Options` is `openai_responses:create_options()`.
@@ -262,8 +279,11 @@ for supported conversions and opaque unions.
 Params = #{model => <<"gpt-6-luna">>, input => <<"Reply with exactly OK.">>,
            max_output_tokens => 32, reasoning => #{<<"effort">> => <<"none">>},
            store => false, stream => false},
-{ok, Response} = openai_responses:create(Client, Params),
-Text = openai_response:output_text(Response).
+case openai_responses:create(Client, Params) of
+    {ok, Text} when is_binary(Text) -> {non_json_success, Text};
+    {ok, Response} -> openai_response:output_text(Response);
+    {error, Error} -> {error, maps:get(kind, Error)}
+end.
 ```
 
 Options accept `extra_headers` (ordered binary pairs), `extra_query` (the existing
@@ -302,7 +322,7 @@ Python counterparts: [Responses.create / with_raw_response](https://github.com/o
 
 `retrieve(Client, ID)`, `retrieve(Client, ID, Params)` and
 `retrieve(Client, ID, Params, Options)` return
-`{ok, openai_response:response()} | {error, openai:error()}`.
+`openai_responses:result()`.
 `Client` is `openai:client()` and `ID` is a nonempty UTF-8 binary used as one raw
 path segment; do not pre-encode it. No `resp_` prefix validation is imposed.
 
@@ -356,7 +376,7 @@ Python counterparts: [retrieve/delete and raw wrappers](https://github.com/opena
 ### openai_responses:cancel/2,3
 
 `cancel(Client, ID)` and `cancel(Client, ID, Options)` return
-`{ok, openai_response:response()} | {error, openai:error()}`. ID is a nonempty raw
+`openai_responses:result()`. ID is a nonempty raw
 UTF-8 binary escaped once. Options are `openai_responses:create_options()`:
 `responses` (default) or `{raw,responses}`, plus existing extras/timing/retries.
 There are no named body parameters; `extra_body` can supply JSON properties.
@@ -376,7 +396,7 @@ Python counterpart: [`responses.cancel`](https://github.com/openai/openai-python
 ### openai_responses:compact/2,3
 
 `compact(Client, Params)` and `compact(Client, Params, Options)` return
-`{ok, openai_response:response()} | {error, openai:error()}` for CompactedResponse.
+`openai_responses:result()` for CompactedResponse.
 `Params` is `openai_responses:compact_params()`: required `model` (binary or null);
 optional `image`, `input`, `instructions`, `previous_response_id`,
 `prompt_cache_key`, `prompt_cache_options`, `prompt_cache_retention`, `service_tier`.
@@ -402,7 +422,7 @@ See the [schema and serialization boundaries](CONTRACTS.md#buffered-cancel-compa
 ### openai_responses_input_tokens:count/2,3
 
 `count(Client, Params)` and `count(Client, Params, Options)` return
-`{ok, openai_response:response()} | {error, openai:error()}` for InputTokenCountResponse.
+`openai_responses:result()` for InputTokenCountResponse.
 `Params` is `openai_responses_input_tokens:count_params()`; all twelve fields are
 optional: `conversation`, `input`, `instructions`, `model`, `parallel_tool_calls`,
 `personality`, `previous_response_id`, `reasoning`, `text`, `tool_choice`, `tools`,
@@ -554,7 +574,7 @@ Response obtained through that pipeline. Values remain usable after Client close
 | `openai_response:metadata(Response)` | `openai_response:metadata() \| {error, openai:error()}` | `#{status => 200, headers => [], request_id => undefined}` |
 | `openai_response:request_id(Response)` | `binary() \| undefined \| {error, openai:error()}` | `<<"req_example">>` or `undefined` |
 | `openai_response:body(Response)` | `binary() \| {error, openai:error()}` | Original buffered bytes, including for a model value |
-| `openai_response:parse(Raw)` | `{ok, Parsed} \| {error, openai:error()}` | A model wrapper, JSON-native data or buffered text/binary wrapper, according to the stored expected mode |
+| `openai_response:parse(Raw)` | `{ok, Parsed} \| {error, openai:error()}` | A model/binary wrapper, JSON-native value or decoded UTF-8 binary text, according to the stored mode and non-strict rules |
 | `openai_response:output_text(Response)` | `binary() \| {error, openai:error()}` | `<<"hello">>` or `<<>>` when no output text exists |
 
 The model-based helpers accept the audited ordinary Responses subset.
@@ -563,7 +583,8 @@ The model-based helpers accept the audited ordinary Responses subset.
 `false`, `false`. `openai_response:json_options()` additionally accepts
 `indent => non_neg_integer() | compact`. An option is not silently ignored when
 the selected nested model lacks its required descriptor: return `unsupported_option`.
-`to_map`/`to_json` reject text/binary/raw wrappers rather than inventing objects.
+`to_map`/`to_json` reject native fallback values and binary/raw wrappers rather
+than inventing model objects.
 Metadata is never part of API data. `output_text` concatenates only
 `output` message/content `output_text.text` values in order, skipping null text,
 without separators; it does not search arbitrary dictionaries for text.
@@ -588,18 +609,18 @@ HTTPX configuration parity. See [transport scope](CONTRACTS.md#http-client-and-t
 
 | Key | Accepted value | `new/1` default | `with_options/2` when absent/`undefined` |
 |---|---|---|---|
-| `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or `fun(() -> binary())` returning a UTF-8 binary without NUL/CR/LF | Read `OPENAI_API_KEY` once | Preserve the inherited key or callback |
+| `api_key` | UTF-8 binary without NUL/CR/LF, callback, `null` or `undefined`; empty needs another configured credential | Absent/null/undefined reads `OPENAI_API_KEY` once; explicit empty does not | Null/empty/undefined inherits the key or callback |
 | `admin_api_key` | UTF-8 binary without NUL/CR/LF, including empty, or `null`/`undefined`; no callable | Read `OPENAI_ADMIN_KEY` for absent/`null`/`undefined` | Inherit; inherited null re-reads environment |
 | `webhook_secret` | UTF-8 binary (including empty), `null` or `undefined`; no callable | Read `OPENAI_WEBHOOK_SECRET` for absent/`null`/`undefined` | Inherit; an inherited null re-reads environment; explicit empty also inherits |
 | `websocket_base_url` | HTTPS/WSS binary URL (query allowed), empty binary, `null` or `undefined` | Derive from effective HTTP base; no dedicated environment variable | Inherit for absent/undefined/null/empty; a nonempty explicit URL replaces WS routing |
-| `base_url` | Absolute HTTPS URL with nonempty host, valid port and no userinfo/query/fragment | Read `OPENAI_BASE_URL`, otherwise `<<"https://api.openai.com/v1">>` | Preserve the inherited URL |
+| `base_url` | Absolute HTTPS URL without userinfo/query/fragment; `null`/`undefined`; empty allowed only as a copy inheritance argument | Absent/null/undefined reads `OPENAI_BASE_URL`, otherwise default OpenAI URL | Null/empty/undefined preserves the inherited URL |
 | `data_residency` | `<<"global">>`, `<<"us">>`, `<<"eu">>`, `<<"ae">>`, `<<"au">>`, `<<"in">>`, `<<"jp">>`, `null` or `undefined` | Absent/`null`/`undefined`: no region selection | Preserve URL when absent/`null`/`undefined`; a region replaces it |
 | `organization` | UTF-8 binary without NUL/CR/LF (including empty), `null` or `omit` | Read `OPENAI_ORG_ID` for absent/`undefined`/`null`; otherwise use the explicit value | Inherit; an inherited `null` reads environment again |
 | `project` | Same values as `organization` | Read `OPENAI_PROJECT_ID` for absent/`undefined`/`null`; otherwise use the explicit value | Inherit; an inherited `null` reads environment again |
-| `default_headers` | Ordered `{binary(), binary() \| omit \| undefined}` pairs | Merge `OPENAI_CUSTOM_HEADERS` with explicit pairs | Merge inherited pairs and re-read header environment |
-| `set_default_headers` | Same header pairs, only in `with_options/2` | Rejected with `unsupported_option` | Replace inherited custom pairs; header environment still applies |
-| `default_query` | Map with binary keys and supported query values | Empty map; no query environment variable | Shallow merge with inherited query |
-| `set_default_query` | Same query map, only in `with_options/2` | Rejected with `unsupported_option` | Replace the whole inherited query |
+| `default_headers` | Ordered `{binary(), binary() \| omit \| undefined}` pairs or `null`; values are ready header bytes | Merge environment and explicit pairs; null means no explicit pairs | Null inherits; pairs merge and re-read header environment |
+| `set_default_headers` | Same pairs or `null`, only in `with_options/2` | Rejected with `unsupported_option` | Null inherits; empty list clears inherited pairs; environment still applies |
+| `default_query` | Binary-key query map or `null` | Empty map; no query environment variable | Null inherits; map merges shallowly |
+| `set_default_query` | Same map or `null`, only in `with_options/2` | Rejected with `unsupported_option` | Null inherits; empty map clears; map replaces inherited query |
 | `follow_redirects` | Boolean | `true`, matching the Python SDK wrapper | Preserve inherited value |
 | `max_redirects` | Nonnegative integer | `20` | Preserve inherited value |
 | `max_retries` | Nonnegative integer; booleans and `null` are invalid | `2` (up to three attempts) | Preserve inherited value; `0` disables retries |
@@ -609,15 +630,16 @@ HTTPX configuration parity. See [transport scope](CONTRACTS.md#http-client-and-t
 | `timeout` | Nonnegative integer milliseconds, `null`, or a complete phase map | `#{connect => 5000, read => 600000, write => 600000, pool => 600000}` | Preserve inherited value |
 | `total_timeout_ms` | Nonnegative integer milliseconds or `null` | `null` (disabled) | Preserve inherited value |
 
-At `new/1`, an absent or `undefined` key uses environment fallback. An explicit
+At `new/1`, an absent, `null` or `undefined` key uses environment fallback. An explicit
 valid binary or callback takes precedence; an invalid explicit value fails
 without fallback. A Client with only admin credentials is allowed. Missing both
 credentials returns `missing_credentials`; invalid environment values return
-`invalid_argument`. An empty API-key environment is allowed as absent when admin
-credentials are available; otherwise the existing invalid-empty error remains.
-`with_options/2` never re-reads the API-key environment. `null` and `omit` are
-not supported whole-option values except for the documented organization/project
-and data_residency rules below, or `admin_api_key`, `webhook_secret`, `websocket_base_url`, `proxy`, `timeout` and `total_timeout_ms` with `null`.
+`invalid_argument`. An empty key/environment without an admin credential returns
+`missing_credentials`. `with_options/2` never re-reads the API-key environment.
+Whole `default_headers`/`default_query` null means no explicit constructor defaults;
+in copy both those and `set_default_*` null inherit. Empty list/map in a replacement
+clears inherited defaults. Only non-null merge/replacement pairs conflict.
+Other null/omit positions retain their individually documented rules.
 The URL policy is a current implementation restriction.
 
 `websocket_base_url` only changes Realtime WS routing; it does not rewrite HTTP

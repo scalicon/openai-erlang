@@ -90,7 +90,8 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
 
 -doc """
 Internal buffered HTTP adapter. responses selects the audited ordinary Response
-model, json returns JSON-native data, none returns null without decoding, and
+model, json follows Content-Type/non-strict fallback, text returns decoded UTF-8,
+none returns null without decoding, and
 {raw, Mode} defers parsing. Non-2xx
 results are classified here; the underlying HTTP transport remains raw.
 """.
@@ -100,7 +101,7 @@ from_http(#{status := Status} = Http, Mode) when Status >= 200, Status < 300 ->
         true = valid_mode(Mode),
         #{body := Bytes, headers := Headers} = Http,
         Meta = #{status => Status, headers => Headers, request_id => header_id(Headers)},
-        parse_buffer(Bytes, Mode, Meta)
+        parse_buffer(Bytes, raw_mode(Mode, maps:get(raw_response, Http, undefined)), Meta)
     end);
 from_http(#{status := _} = Http, _) ->
     {error, openai_error:from_http(Http)}.
@@ -124,29 +125,63 @@ valid_mode({raw, Mode}) ->
 valid_mode(_) ->
     false.
 
+raw_mode(Mode, Marker) when Marker =:= undefined; Marker =:= <<>> ->
+    Mode;
+raw_mode({raw, _} = Mode, <<"true">>) ->
+    Mode;
+raw_mode(Mode, <<"true">>) ->
+    {raw, Mode};
+raw_mode(_, _) ->
+    throw(unsupported_option).
+
 adapt(Bytes, {raw, _} = Mode, Meta) ->
     {ok, value(Bytes, Mode, null, Meta)};
 adapt(_, none, _) ->
     {ok, null};
-adapt(Bytes, json, _) ->
-    {ok, json:decode(Bytes)};
+adapt(Bytes, json, Meta) ->
+    case json_content(Meta) of
+        true -> {ok, json:decode(Bytes)};
+        false -> {ok, text(Bytes, Meta)}
+    end;
 adapt(Bytes, Mode, Meta) when
     Mode =:= responses; Mode =:= compaction; Mode =:= input_token_count
 ->
-    Data = json:decode(Bytes),
-    case is_map(Data) of
-        true -> ok;
-        false -> throw(invalid_response)
-    end,
-    {ok, value(Bytes, Mode, Data, Meta)};
+    case model_data(Bytes, Meta) of
+        {json, Data} when is_map(Data) -> {ok, value(Bytes, Mode, Data, Meta)};
+        {json, Data} -> {ok, Data};
+        {text, Text} -> {ok, Text}
+    end;
 adapt(Bytes, text, Meta) ->
-    case is_binary(unicode:characters_to_binary(Bytes)) of
-        true -> ok;
-        false -> throw(invalid_response)
-    end,
-    {ok, value(Bytes, text, null, Meta)};
+    {ok, text(Bytes, Meta)};
 adapt(Bytes, binary, Meta) ->
     {ok, value(Bytes, binary, null, Meta)}.
+
+json_content(#{headers := Headers}) ->
+    Type = content_type(Headers),
+    lists:suffix("json", binary_to_list(hd(binary:split(Type, <<";">>)))).
+
+content_type(Headers) ->
+    case [V || {K, V} <- Headers, string:lowercase(K) =:= <<"content-type">>] of
+        [V | _] -> V;
+        [] -> <<>>
+    end.
+
+model_data(Bytes, Meta) ->
+    try json:decode(Bytes) of
+        Data -> {json, Data}
+    catch
+        error:_ ->
+            case json_content(Meta) of
+                true -> throw(invalid_response);
+                false -> {text, text(Bytes, Meta)}
+            end
+    end.
+
+text(Bytes, #{headers := Headers}) ->
+    case openai_text:decode(Bytes, Headers) of
+        {ok, Text} -> Text;
+        {error, #{kind := Kind}} -> throw(Kind)
+    end.
 
 value(Bytes, Mode, Data, Meta) ->
     #{'$openai_response' => true, bytes => Bytes, mode => Mode, data => Data, metadata => Meta}.

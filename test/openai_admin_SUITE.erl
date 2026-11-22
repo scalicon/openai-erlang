@@ -343,7 +343,7 @@ undefined_inheritance(_) ->
                 {ok, AdminOnly} = openai:new(#{admin_api_key => <<"explicit">>, trust_env => false}),
                 try
                     {ok, ACfg} = openai_client:config(AdminOnly),
-                    ?assertEqual(null, maps:get(api_key, ACfg))
+                    ?assertEqual(<<>>, maps:get(api_key, ACfg))
                 after
                     ok = openai:close(AdminOnly)
                 end
@@ -549,7 +549,9 @@ step(Status) ->
         response => #{
             status => Status,
             body => <<"{\"ok\":true}">>,
-            headers => #{<<"retry-after-ms">> => <<"1">>}
+            headers => #{
+                <<"retry-after-ms">> => <<"1">>, <<"content-type">> => <<"application/json">>
+            }
         }
     }.
 

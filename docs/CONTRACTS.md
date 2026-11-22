@@ -23,11 +23,11 @@ are supported; binary keys and all unknown keys are rejected:
 
 | Option | Current validation/default |
 |---|---|
-| `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or a zero-arity function returning a UTF-8 binary without NUL/CR/LF. If unset/`undefined` at `new`, read `OPENAI_API_KEY` once; absent regular credentials are allowed with an admin credential. An invalid explicit value never falls back to environment. |
+| `api_key` | UTF-8 binary without NUL/CR/LF, callback, null or undefined. Absent/null/undefined at construction reads OPENAI_API_KEY; explicit empty does not. Empty/absent regular credentials require an admin credential. Copy null/empty inherits the effective key/callback. Invalid values never fall back. |
 | `admin_api_key` | UTF-8 binary without NUL/CR/LF, including empty; absent/null/undefined reads OPENAI_ADMIN_KEY at construction. Copy rules and per-request security are below. No callable admin provider. |
 | `webhook_secret` | UTF-8 binary, including empty; absent/null/undefined reads OPENAI_WEBHOOK_SECRET at construction. Only used for local webhook verification; not an API credential. |
 | `websocket_base_url` | HTTPS/WSS binary (query allowed), empty, null/undefined; no dedicated environment source. Copy and Realtime route semantics are below. |
-| `base_url` | Absolute HTTPS URL with a nonempty host and a valid port. If unset/`undefined` at `new`, read `OPENAI_BASE_URL`, otherwise use `<<"https://api.openai.com/v1">>` when the variable is unset. Invalid explicit/environment values fail. Userinfo, query and fragment are rejected. |
+| `base_url` | Absolute HTTPS URL with nonempty host and valid port. Absent/null/undefined at construction reads OPENAI_BASE_URL or the standard URL. Null/empty/undefined copy inherits; constructor empty still violates HTTPS URL policy. Userinfo/query/fragment remain rejected. |
 | `data_residency` | Seven named HTTP regions as binaries, or absent/`undefined`/`null` for no selection; details below. Explicit region conflicts with explicit `base_url`, including `null`. |
 | `organization` | UTF-8 binary without NUL/CR/LF (empty allowed), `null` or `omit`; absent/`undefined` means no argument. Construction and copy have distinct rules below. |
 | `project` | Same value types and construction/copy rules as organization, independently using `OPENAI_PROJECT_ID` and OpenAI-Project. |
@@ -201,9 +201,9 @@ With a non-null region, base-URL presence is checked before options normalizatio
 | `null` | Conflict, as Python explicitly supplied None conflicts |
 | Explicit URL | Conflict, even if equal to the selected endpoint |
 
-Without a region, the current Erlang restriction rejecting `base_url => null`
-remains; Python permits None for normal fallback/inheritance. These cases must not
-be conflated with Erlang undefined. Errors never echo supplied option values.
+Without a region, base_url null follows normal constructor fallback/copy inheritance,
+as Python None does. Its explicit presence still conflicts with an explicit region
+before normalization. Errors never echo supplied option values.
 
 Chaining a different region replaces the URL again. A subsequent copy with only
 an explicit base_url replaces the selected endpoint; original/sibling handles stay
@@ -277,8 +277,17 @@ NUL/CR/LF in values and malformed pairs return `invalid_argument` without echoin
 their contents. `with_options(default_headers)` merges by exact, case-sensitive
 name, preserving the position of replaced keys as Python dictionaries do.
 `set_default_headers` replaces custom defaults, not generated SDK headers; `[]`
-clears those inherited custom pairs. Passing both with non-`undefined` values
+clears those inherited custom pairs. Passing both with non-null, non-`undefined` values
 fails with `invalid_argument`. Original and sibling handles remain unchanged.
+
+Custom header binaries are ready bytes, including non-UTF-8, not Python Unicode
+strings. This byte-domain adaptation preserves the existing Erlang wire behavior.
+Direct HTTPX Headers accepts bytes, but pinned SDK header rebuilding through
+multi_items converts them to strings and rejects non-ASCII on re-encoding; do not
+claim SDK bytes-wire parity from the HTTPX constructor alone. Credential and
+organization/project validation remain separate. Whole default_headers/default_query
+null supplies no constructor defaults and inherits on copy; set_default_* null
+also inherits. Use empty list/map replacements to clear inherited values.
 
 Only the final wire merge is case-insensitive. For example, existing `X-Foo: first`
 followed by `x-foo: last` still sends `last` after replacing `X-Foo` alone.
@@ -380,6 +389,45 @@ Cookie storage/Set-Cookie/redirect cookies are not implemented; no cookie parity
 is claimed. HTTP/SOCKS proxy and provider/WSS integration remain future
 capabilities. Non-GET requests default to Content-Type application/json; the SDK/platform header
 catalog is incomplete. Query merge/encoding rules follow below.
+
+### Buffered decoding and raw selection
+
+Buffered parsing follows pinned non-strict response behavior. For a Content-Type
+whose media value ends in `json`, decode JSON; malformed JSON returns
+`invalid_response`. On other or missing Content-Type, JSON mode returns text;
+model modes try JSON first and otherwise return text. JSON objects become model
+values in a model mode; scalars/arrays remain JSON-native in this subset. Model
+methods can therefore succeed without a model wrapper. This does not implement
+all Pydantic loose conversions for nested models.
+
+Text mode returns a decoded UTF-8 binary, not an opaque response. Supported OTP
+codecs are UTF-8 (including UTF-8-SIG), ISO-8859-1/latin1, ASCII, UTF-16 and UTF-32
+with generic BOM selection or explicit LE/BE. Standard Python aliases for these
+families are recognized; casing, hyphens and underscores are normalized for
+charset lookup only. Invalid/truncated sequences use replacement characters;
+generic UTF-16/32 without a required BOM is invalid. Without a charset parameter,
+UTF-8 is used. Every explicitly supplied unsupported charset, including unknown
+labels and non-text codec names, returns safe `unsupported_option` even for an
+empty body. This is narrower than Python/HTTPX, which can fall back to UTF-8 for
+unknown labels and has a broader codec set. Only the supported HTTP text decoders
+and their aliases are retained; no Python codec registry or non-text codecs are
+emulated. Charset coverage and Content-Encoding decompression remain incomplete.
+
+Binary/raw wrappers keep the original received bytes and metadata. Raw parse
+uses the same decoding rules and is repeatable after Client close; text parse
+returns binary. `body/1` never changes its meaning to decoded text. Decoded text
+size is not a total VM memory guarantee; HTTP input limits remain as documented.
+
+The exact request marker `X-Stainless-Raw-Response: true` selects a buffered raw
+wrapper. Other nonempty values select Python's modern response path; that
+capability is explicitly unsupported here, including lazy behavior. Empty/absent
+marker does not enable it. Explicit raw mode remains supported. Raw helpers
+insert the canonical marker into ordered request headers: replace the exact
+canonical spelling in place, otherwise append. Final case-insensitive merge
+still determines which spelling wins. A canonical omit is replaced by true;
+canonical omit followed by lowercase false leaves false and is unsupported.
+Client/environment/request priorities and safe HTTP errors before cast remain
+unchanged. Raw bytes do not imply HTTPX decoded-content or full wrapper parity.
 
 ### Public Client requests
 
@@ -915,9 +963,8 @@ are preserved as JSON-native values with default serialization. If a non-default
 serialization capability needs their unavailable descriptors, it explicitly
 returns `unsupported_option`. Empty lists have no nested models to transform.
 This subset does not claim Python loose coercion/strict-validation or complete
-Pydantic behavior. Model mode expects a JSON object; JSON/text/binary modes are
-selected explicitly by the Client/resource binding, not inferred from Content-Type.
-Text mode is UTF-8, not a general charset decoder. Malformed expected data returns
+Pydantic behavior. Object model values retain descriptors; non-object JSON remains
+JSON-native in the non-strict subset. Malformed expected data returns
 `invalid_response` with available HTTP metadata/original bytes. Buffered raw parse
 retains its selected mode, never sends a request and is repeatable.
 
@@ -954,12 +1001,14 @@ missing/null distinction that Python optional attributes may collapse to `None`.
 HTTP error classification unwraps a JSON `error` field as Python does; otherwise
 the decoded JSON or trimmed non-JSON binary is `body`. The Erlang extension
 `raw_body` always keeps the exact original bytes, including surrounding whitespace.
-Non-UTF-8 error bytes remain binary. Scalar string/null/integer/boolean error
-codes are supported, with Python string conversion for integers/booleans;
-other code shapes remain in `body` without a projected `code` field. The HTTP
-error kind never changes because of code shape. This projection subset still
-does not implement arbitrary Python `str` coercion, including float/object/list
-codes; it must not be mistaken for full attribute parity.
+Non-UTF-8 error bytes remain binary. JSON code values project to Python-style
+strings: numbers, booleans, arrays and objects, with null code retained as null.
+Object order is read from original JSON bytes, including duplicate-key last-value/
+first-position behavior, rather than guessed from a decoded Erlang map. Nested
+strings use Python-style quoting/escaping. Body/raw_body remain unchanged and
+HTTP kind never changes because of code shape. Tested JSON values/numeric
+boundaries do not prove all arbitrary Python objects, Unicode-version properties
+or every floating-point representation; full Error parity is not claimed.
 Safe `message` contains only the HTTP status, never appended API body, headers,
 credentials or callback diagnostics. The data fields are available explicitly;
 the SDK does not automatically log them. Timeout/connection/cancellation/provider

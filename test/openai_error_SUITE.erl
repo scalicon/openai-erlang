@@ -14,6 +14,8 @@
     status_matrix/1,
     fields/1,
     code_shapes/1,
+    code_projection/1,
+    code_projection_fast_path/1,
     raw_bodies/1,
     captured_error/1,
     transport_errors/1
@@ -23,7 +25,16 @@ suite() ->
     [{timetrap, {seconds, 20}}].
 
 all() ->
-    [status_matrix, fields, code_shapes, raw_bodies, captured_error, transport_errors].
+    [
+        status_matrix,
+        fields,
+        code_shapes,
+        code_projection,
+        code_projection_fast_path,
+        raw_bodies,
+        captured_error,
+        transport_errors
+    ].
 
 status_matrix(_) ->
     Cases = [
@@ -131,6 +142,75 @@ code_shapes(_) ->
             Cases
         )
     end).
+
+code_projection(_) ->
+    {ok, Saved} = file:read_file(
+        filename:join([
+            filename:dirname(code:which(?MODULE)),
+            "openai_response_SUITE_data",
+            "buffered-vectors.json"
+        ])
+    ),
+    #{<<"codes">> := Values} = json:decode(Saved),
+    Cases = lists:zip(lists:seq(1, length(Values)), Values),
+    Routes = maps:from_list([
+        {path(N), [
+            #{
+                response => #{
+                    status => 401, headers => #{}, body => maps:get(<<"body">>, V)
+                }
+            }
+        ]}
+     || {N, V} <- Cases
+    ]),
+    with_server(#{routes => Routes}, fun(C) ->
+        lists:foreach(
+            fun({N, V}) ->
+                Raw = maps:get(<<"body">>, V),
+                {ok, Http} = request(C, <<"/status/", (integer_to_binary(N))/binary>>),
+                {error, E} = openai_response:from_http(Http, responses),
+                ?assertEqual(authentication_error, maps:get(kind, E)),
+                ?assertEqual(maps:get(<<"code">>, V), maps:get(code, E)),
+                ?assertEqual(maps:get(<<"error">>, json:decode(Raw)), maps:get(body, E)),
+                ?assertEqual(Raw, maps:get(raw_body, E)),
+                ?assertEqual(<<"HTTP status 401">>, maps:get(message, E))
+            end,
+            Cases
+        )
+    end).
+
+code_projection_fast_path(_) ->
+    {module, openai_error} = code:ensure_loaded(openai_error),
+    Pattern = {openai_error, ordered, 2},
+    1 = erlang:trace_pattern(Pattern, true, [call_count]),
+    try
+        lists:foreach(
+            fun(Raw) ->
+                Error = classify(Raw),
+                ?assertEqual(authentication_error, maps:get(kind, Error)),
+                ?assertEqual(Raw, maps:get(raw_body, Error))
+            end,
+            [
+                <<"not json">>,
+                <<"[]">>,
+                <<"{}">>,
+                <<"{\"code\":null}">>,
+                <<"{\"code\":\"string\"}">>,
+                <<"{\"code\":23}">>,
+                <<"{\"code\":true}">>,
+                <<"{\"code\":false}">>,
+                <<"{\"code\":1.5}">>,
+                <<"{\"code\":[[null,1.5],true]}">>
+            ]
+        ),
+        ?assertEqual({call_count, 0}, erlang:trace_info(Pattern, call_count)),
+        Complex = classify(<<"{\"code\":{\"z\":1,\"a\":2}}">>),
+        ?assertEqual(<<"{'z': 1, 'a': 2}">>, maps:get(code, Complex)),
+        {call_count, N} = erlang:trace_info(Pattern, call_count),
+        ?assert(N > 0)
+    after
+        1 = erlang:trace_pattern(Pattern, false, [call_count])
+    end.
 
 raw_bodies(_) ->
     lists:foreach(
