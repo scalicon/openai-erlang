@@ -1,0 +1,2648 @@
+{
+  "python_version": "3.52.0",
+  "reference_sha": "311924f055110122991cc23b988a1836793551a1",
+  "commit_verification": "unverified",
+  "websockets_version": "15.0.1",
+  "provenance": "Pinned source/version location verified; synthetic native connection capture, no network. SDK raw operations after HTTP close exercised.",
+  "source_sha256": {
+    "lib/_client_auth.py": "1f638b49e63a77a94dbac45aa5efa564da6b146ee329655b7ffc4107220414ab",
+    "_base_client.py": "f065c62d3b33705d7790e7d5b741862251faeef0c68549cfc23032c579aa582a",
+    "_websocket_connection.py": "9aa794f8007eed45fa114ff6babe92e21c57b17eddc52012c629dbfd9bff0ca1",
+    "resources/realtime/realtime.py": "57a32212a3d102145e054727e00c979b616b38d85a2802761dd2f6c2848a0db1"
+  },
+  "cases": [
+    {
+      "name": "default",
+      "sync": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "empty",
+      "ws": "",
+      "sync": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "explicit_wss",
+      "ws": "wss://ws.test/customer///?x=a&x=b",
+      "sync": {
+        "url": "wss://ws.test/customer/realtime?x=a&x=b",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://ws.test/customer/realtime?x=a&x=b",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "explicit_https",
+      "ws": "https://ws.test/customer/%E6%9D%B1///?x=a&x=b",
+      "sync": {
+        "url": "wss://ws.test/customer/%E6%9D%B1/realtime?x=a&x=b",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://ws.test/customer/%E6%9D%B1/realtime?x=a&x=b",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "query",
+      "ws": "wss://ws.test/customer?route=x&route=y&p=url",
+      "default_query": {
+        "p": "default",
+        "tag": [
+          "a",
+          "b"
+        ],
+        "filter": {
+          "old": 1
+        }
+      },
+      "extra_query": {
+        "p": null,
+        "filter": {
+          "new": 2
+        },
+        "n": [
+          "one",
+          "two"
+        ]
+      },
+      "model": "base",
+      "call_id": "last",
+      "sync": {
+        "url": "wss://ws.test/customer/realtime?tag%5B%5D=a&tag%5B%5D=b&route=x&route=y&model=base&p=&filter%5Bnew%5D=2&n=one&n=two&call_id=last",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://ws.test/customer/realtime?tag%5B%5D=a&tag%5B%5D=b&route=x&route=y&model=base&p=&filter%5Bnew%5D=2&n=one&n=two&call_id=last",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "model_override",
+      "model": "base",
+      "call_id": "last",
+      "extra_query": {
+        "model": "override",
+        "call_id": "first"
+      },
+      "sync": {
+        "url": "wss://http.test/v1/realtime?model=override&call_id=last",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://http.test/v1/realtime?model=override&call_id=last",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "callback",
+      "api": "callback",
+      "sync": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "callback",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 1,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "callback",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 1,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "callback_override",
+      "api": "callback",
+      "extra_headers": {
+        "Authorization": "Bearer fake-extra"
+      },
+      "sync": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "extra",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 1,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "extra",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 1,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "callback_omit",
+      "api": "callback",
+      "extra_headers": {
+        "Authorization": "__omit__"
+      },
+      "sync": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "absent",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 1,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "absent",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 1,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "callback_empty",
+      "api": "empty",
+      "sync": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "absent",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 1,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "absent",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 1,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "callback_raises",
+      "api": "raises",
+      "extra_headers": {
+        "Authorization": "__omit__"
+      },
+      "sync": {
+        "result": "RuntimeError",
+        "callback_calls": 1
+      },
+      "async": {
+        "result": "RuntimeError",
+        "callback_calls": 1
+      }
+    },
+    {
+      "name": "admin_only",
+      "api": null,
+      "admin": "fake-admin",
+      "sync": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "absent",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "absent",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "client_auth",
+      "default_headers": {
+        "authorization": "Bearer fake-client"
+      },
+      "sync": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "client",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "client",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "mixed",
+      "default_headers": {
+        "Authorization": "Bearer fake-client",
+        "X-Order": "client"
+      },
+      "extra_headers": {
+        "authorization": "Bearer fake-extra",
+        "x-order": "request"
+      },
+      "sync": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "extra",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-order": "request",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "extra",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-order": "request",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "client_omit",
+      "default_headers": {
+        "Authorization": "__omit__"
+      },
+      "sync": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "absent",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "absent",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "callback_client_auth",
+      "api": "callback",
+      "default_headers": {
+        "Authorization": "Bearer fake-client"
+      },
+      "sync": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "client",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 1,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "client",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 1,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "callback_client_omit",
+      "api": "callback",
+      "default_headers": {
+        "Authorization": "__omit__"
+      },
+      "sync": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "absent",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 1,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "absent",
+        "headers": {
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 1,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "organization_lower",
+      "default_headers": {
+        "openai-organization": "org-custom"
+      },
+      "sync": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "openai-organization": "org-fake",
+          "x-stainless-async": "false",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "openai-organization": "org-fake",
+          "x-stainless-async": "async:asyncio",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "organization_caps",
+      "default_headers": {
+        "OpenAI-Organization": "org-custom"
+      },
+      "sync": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "openai-organization": "org-custom",
+          "x-stainless-async": "false",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "openai-organization": "org-custom",
+          "x-stainless-async": "async:asyncio",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "account_case_order",
+      "default_headers": [
+        [
+          "openai-organization",
+          "org-lower"
+        ],
+        [
+          "OpenAI-Organization",
+          "org-upper"
+        ],
+        [
+          "openai-project",
+          "proj-lower"
+        ]
+      ],
+      "sync": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "openai-organization": "org-upper",
+          "openai-project": "proj-fake",
+          "x-stainless-async": "false"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "openai-organization": "org-upper",
+          "openai-project": "proj-fake",
+          "x-stainless-async": "async:asyncio"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "extra_auth_case_order",
+      "extra_headers": [
+        [
+          "authorization",
+          "Bearer fake-client"
+        ],
+        [
+          "Authorization",
+          "Bearer fake-extra"
+        ]
+      ],
+      "sync": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "extra",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://http.test/v1/realtime",
+        "auth": "extra",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "region_global",
+      "ws": "wss://ws.test/customer",
+      "copy": {
+        "data_residency": "global"
+      },
+      "sync": {
+        "url": "wss://api.openai.com/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://api.openai.com/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "region_us",
+      "ws": "wss://ws.test/customer",
+      "copy": {
+        "data_residency": "us"
+      },
+      "sync": {
+        "url": "wss://us.api.openai.com/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://us.api.openai.com/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "region_eu",
+      "ws": "wss://ws.test/customer",
+      "copy": {
+        "data_residency": "eu"
+      },
+      "sync": {
+        "url": "wss://eu.api.openai.com/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://eu.api.openai.com/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "region_ae",
+      "ws": "wss://ws.test/customer",
+      "copy": {
+        "data_residency": "ae"
+      },
+      "sync": {
+        "url": "wss://ae.api.openai.com/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://ae.api.openai.com/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "region_au",
+      "ws": "wss://ws.test/customer",
+      "copy": {
+        "data_residency": "au"
+      },
+      "sync": {
+        "url": "wss://au.api.openai.com/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://au.api.openai.com/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "region_in",
+      "ws": "wss://ws.test/customer",
+      "copy": {
+        "data_residency": "in"
+      },
+      "sync": {
+        "url": "wss://in.api.openai.com/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://in.api.openai.com/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "region_jp",
+      "ws": "wss://ws.test/customer",
+      "copy": {
+        "data_residency": "jp"
+      },
+      "sync": {
+        "url": "wss://jp.api.openai.com/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://jp.api.openai.com/v1/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "copy_None",
+      "ws": "wss://ws.test/customer",
+      "copy": {
+        "websocket_base_url": null
+      },
+      "sync": {
+        "url": "wss://ws.test/customer/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://ws.test/customer/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "copy_''",
+      "ws": "wss://ws.test/customer",
+      "copy": {
+        "websocket_base_url": ""
+      },
+      "sync": {
+        "url": "wss://ws.test/customer/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://ws.test/customer/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    },
+    {
+      "name": "copy_'wss://replacement.test/own'",
+      "ws": "wss://ws.test/customer",
+      "copy": {
+        "websocket_base_url": "wss://replacement.test/own"
+      },
+      "sync": {
+        "url": "wss://replacement.test/own/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      },
+      "async": {
+        "url": "wss://replacement.test/own/realtime",
+        "auth": "api",
+        "headers": {
+          "authorization": "<redacted>",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "openai-organization": "org-fake",
+          "openai-project": "proj-fake"
+        },
+        "max_size": null,
+        "compression": null,
+        "result": "ok",
+        "callback_calls": 0,
+        "sent": [
+          [
+            "text",
+            "IHsgInR5cGUiOiAic3ludGhldGljIiB9Cg=="
+          ],
+          [
+            "binary",
+            "AP8="
+          ]
+        ],
+        "received": [
+          "IHsgInR5cGUiOiAiZXJyb3IiLCAidGV4dCI6ICLmnbHkuqzwn5mCIiB9Cg==",
+          "AP8=",
+          ""
+        ],
+        "closed": true,
+        "after_http_close": true
+      }
+    }
+  ]
+}

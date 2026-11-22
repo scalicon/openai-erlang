@@ -15,6 +15,9 @@
   - [openai_responses:cancel/2,3](#openai_responsescancel23)
   - [openai_responses:compact/2,3](#openai_responsescompact23)
   - [openai_responses_input_tokens:count/2,3](#openai_responses_input_tokenscount23)
+- [Realtime raw WSS](#realtime-raw-wss)
+  - [openai_realtime:connect/2](#openai_realtimeconnect2)
+  - [openai_realtime_connection](#openai_realtime_connection)
 - [Webhooks](#webhooks)
   - [openai_webhooks:verify_signature/3,4](#openai_webhooksverify_signature34)
 - [Response values](#response-values)
@@ -24,7 +27,7 @@
 - [Error values](#error-values)
 
 The implemented public API includes the Client lifecycle, buffered request/verb
-functions, buffered Responses resources, local webhook signature verification
+functions, buffered Responses resources, direct raw Realtime WSS, local webhook signature verification
 and model helpers below. Start the `openai`
 application before Client operations. Client creation and
 option derivation do not open network connections.
@@ -420,6 +423,84 @@ Both new models share buffered body/metadata/request_id, repeated raw parse and
 post-Client-close value lifetime. See [contracts](CONTRACTS.md#buffered-cancel-compaction-and-input-token-count)
 and the [local example](../examples/README.md#count-compaction-and-background-cancellation).
 
+## Realtime raw WSS
+
+### openai_realtime:connect/2
+
+`openai_realtime:connect(Client, Options) -> {ok, Connection} | {error, openai:error()}`.
+`Connection` is an opaque `openai_realtime_connection:connection()`; the call
+returns after verified TLS and WebSocket upgrade. Python counterpart:
+[`client.realtime.connect(...).enter()` / async context entry](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/realtime/realtime.py#L115).
+There is no separate async Client or lazy manager API.
+
+`Options` (`openai_realtime:connect_options()`) supports optional binary `model`
+and `call_id` (`omit`/`undefined` means absent), `extra_query` and `extra_headers`
+(the existing query/map and ordered header-pair types, empty by default).
+`extra_query` can override model; explicit call_id overrides the query call_id.
+Neither is locally required. `websocket_connection_options` must be empty and
+`on_reconnecting` null; other native/reconnect settings return `unsupported_option`.
+`total_timeout_ms` is an opening-only Erlang extension: nonnegative milliseconds
+or null, absent/undefined inherits the Client total. It covers config/startup
+elapsed time, callback and network opening; it is not a session lifetime limit.
+Supervisor queue waiting still has no hard caller deadline.
+
+```erlang
+{ok, Connection} = openai_realtime:connect(Client,
+    #{model => <<"your-compatible-model">>, total_timeout_ms => 15000}).
+```
+
+This subset is **direct WSS only**. Configured proxy or client-certificate TLS
+settings fail explicitly before callback/network; CA/hostname verification remains
+mandatory. A live HTTP Client is needed for opening; an opened Connection survives
+Client.close. Opening owner death cancels a pending connect; no separate connect
+cancel API is provided. An API-key callback runs once before networking, including
+Authorization override/removal. Admin key is never an automatic fallback; as in
+Python Realtime, an admin-only Client or empty callback may send no Authorization
+and receive a server authentication error. Header overrides still apply.
+
+Errors include safe `invalid_argument`, `unsupported_option`,
+`credential_provider_failed`, `connection_error`, `timeout` and `closed`.
+Rejected HTTP upgrades use the existing status Error classification with original
+body/metadata. No handshake redirect following or automatic retry occurs.
+Detailed URL, credential, timing and queue differences are in
+[CONTRACTS](CONTRACTS.md#direct-raw-realtime-wss).
+
+### openai_realtime_connection
+
+| Function | Result and parameters |
+|---|---|
+| `send_raw(Connection, {text, UTF8Binary} \| {binary, Bytes})` | `ok \| {error, Error}`. Explicit Python str/bytes mapping; no JSON serialization. `ok` confirms transport send completion, not server receipt. |
+| `recv_bytes(Connection)` | `{ok, binary()} \| {error, Error}`. Original bytes of one complete application message; no read timeout. Only the opening owner may receive. |
+| `recv_bytes(Connection, TimeoutMsOrNull)` | Same result. Erlang extension: nonnegative milliseconds/null; zero polls already-buffered data. Timeout preserves undelivered data. |
+| `close(Connection)` | `ok \| {error, Error}`. Defaults code 1000 and empty reason; any holder may close. |
+| `close(Connection, #{code => Code, reason => UTF8Binary})` | Same result; valid RFC client code, reason at most 123 bytes. Active success confirms resource/driver DOWN. Repeat close is safe. |
+
+All functions above belong to `openai_realtime_connection`.
+
+```erlang
+try
+    %% Event bytes are supplied by the application; this example does not
+    %% imply that this event is valid for every OpenAI session/model.
+    ok = openai_realtime_connection:send_raw(Connection, {text, EventBytes}),
+    openai_realtime_connection:recv_bytes(Connection, 5000)
+after
+    ok = openai_realtime_connection:close(Connection)
+end.
+```
+
+Raw server JSON error events are bytes, not automatic SDK errors or a reason to
+close. Peer normal close returns `closed` after queued messages; abnormal closure
+returns `connection_error`, with available `ws_close` code/reason. Non-owner reads
+return `not_owner`. Queue exhaustion/oversized messages are explicit errors;
+see the fixed [buffer budgets](CONTRACTS.md#direct-raw-realtime-wss).
+Typed `send/recv/parse_event`, handlers, reconnect and other WS namespaces are
+not implemented. Fragmentation coverage is incomplete. Python counterparts:
+[`RealtimeConnection`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/realtime/realtime.py#L764),
+[`send_raw/close`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_websocket_connection.py#L246).
+Use the [runnable local echo example](../examples/realtime_raw.erl) with the
+[commands](../examples/README.md#local-raw-realtime-wss) to exercise this subset
+without contacting OpenAI.
+
 ## Webhooks
 
 ### openai_webhooks:verify_signature/3,4
@@ -509,6 +590,7 @@ HTTPX configuration parity. See [transport scope](CONTRACTS.md#http-client-and-t
 | `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or `fun(() -> binary())` returning a UTF-8 binary without NUL/CR/LF | Read `OPENAI_API_KEY` once | Preserve the inherited key or callback |
 | `admin_api_key` | UTF-8 binary without NUL/CR/LF, including empty, or `null`/`undefined`; no callable | Read `OPENAI_ADMIN_KEY` for absent/`null`/`undefined` | Inherit; inherited null re-reads environment |
 | `webhook_secret` | UTF-8 binary (including empty), `null` or `undefined`; no callable | Read `OPENAI_WEBHOOK_SECRET` for absent/`null`/`undefined` | Inherit; an inherited null re-reads environment; explicit empty also inherits |
+| `websocket_base_url` | HTTPS/WSS binary URL (query allowed), empty binary, `null` or `undefined` | Derive from effective HTTP base; no dedicated environment variable | Inherit for absent/undefined/null/empty; a nonempty explicit URL replaces WS routing |
 | `base_url` | Absolute HTTPS URL with nonempty host, valid port and no userinfo/query/fragment | Read `OPENAI_BASE_URL`, otherwise `<<"https://api.openai.com/v1">>` | Preserve the inherited URL |
 | `data_residency` | `<<"global">>`, `<<"us">>`, `<<"eu">>`, `<<"ae">>`, `<<"au">>`, `<<"in">>`, `<<"jp">>`, `null` or `undefined` | Absent/`null`/`undefined`: no region selection | Preserve URL when absent/`null`/`undefined`; a region replaces it |
 | `organization` | UTF-8 binary without NUL/CR/LF (including empty), `null` or `omit` | Read `OPENAI_ORG_ID` for absent/`undefined`/`null`; otherwise use the explicit value | Inherit; an inherited `null` reads environment again |
@@ -534,8 +616,18 @@ credentials returns `missing_credentials`; invalid environment values return
 credentials are available; otherwise the existing invalid-empty error remains.
 `with_options/2` never re-reads the API-key environment. `null` and `omit` are
 not supported whole-option values except for the documented organization/project
-and data_residency rules below, or `admin_api_key`, `webhook_secret`, `proxy`, `timeout` and `total_timeout_ms` with `null`.
+and data_residency rules below, or `admin_api_key`, `webhook_secret`, `websocket_base_url`, `proxy`, `timeout` and `total_timeout_ms` with `null`.
 The URL policy is a current implementation restriction.
+
+`websocket_base_url` only changes Realtime WS routing; it does not rewrite HTTP
+base_url. Construction preserves empty binary, which ultimately uses HTTP routing;
+copy follows Python's given-or-inherited rule. A regional data_residency copy
+clears inherited WS routing. Explicit non-null WS URL, including empty, conflicts
+with a region. For example, `openai:copy(Client, #{websocket_base_url =>
+<<"wss://your-endpoint.example/custom?route=a&route=b">>})` selects
+`/custom/realtime` on that configured endpoint. See
+[full URL/query contract](CONTRACTS.md#direct-raw-realtime-wss) and the pinned
+[constructor/copy source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_client_auth.py).
 
 Explicit admin key overrides its environment, including an empty binary.
 Copy/with_options uses Python's given-or-inherited rule: absent, undefined, null

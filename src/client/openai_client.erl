@@ -46,6 +46,7 @@
         tls => openai_tls:settings()
     }.
 -type transport() :: #{
+    ws => true,
     tls := [ssl:tls_client_option()],
     proxy :=
         null
@@ -68,6 +69,7 @@
     api_key => api_key() | undefined,
     admin_api_key => binary() | null | undefined,
     webhook_secret => binary() | null | undefined,
+    websocket_base_url => binary() | null | undefined,
     base_url => binary() | undefined,
     default_headers => openai_request:headers() | undefined,
     set_default_headers => openai_request:headers() | undefined,
@@ -90,6 +92,7 @@
     api_key => api_key() | null,
     admin_api_key => binary() | null,
     webhook_secret => binary() | null,
+    websocket_base_url => binary() | null,
     base_url => binary(),
     default_headers => openai_request:headers(),
     set_default_headers => openai_request:headers(),
@@ -111,6 +114,7 @@
     api_key := api_key() | null,
     admin_api_key := binary() | null,
     webhook_secret := binary() | null,
+    websocket_base_url => binary() | null,
     base_url := binary(),
     default_headers => openai_request:headers(),
     default_query => openai_request:query_defaults()
@@ -130,6 +134,7 @@
     api_key => api_key() | null,
     admin_api_key => binary() | null,
     webhook_secret => binary() | null,
+    websocket_base_url => binary() | null,
     base_url => binary(),
     default_headers => openai_request:headers(),
     default_query => openai_request:query_defaults()
@@ -184,6 +189,8 @@
     | missing_credentials
     | credential_provider_failed
     | invalid_webhook_signature
+    | not_owner
+    | busy
     | application_not_started
     | client_start_failed
     | closed
@@ -226,6 +233,7 @@
     headers => [{binary(), binary()}],
     body => openai_request:json_value(),
     raw_body => binary(),
+    ws_close => #{code => integer(), reason => binary()},
     type => openai_request:json_value(),
     code => openai_request:json_value(),
     param => openai_request:json_value(),
@@ -269,8 +277,15 @@ new(Options) ->
 -spec with_options(client(), options()) -> {ok, client()} | failure().
 with_options(Client, Options) ->
     case options(Options) of
-        {ok, Normalized} -> derive(Client, Normalized);
-        Error -> Error
+        {ok, Normalized} ->
+            derive(
+                Client,
+                Normalized,
+                maps:get(data_residency, Options, null) =/= null andalso
+                    maps:get(data_residency, Options, undefined) =/= undefined
+            );
+        Error ->
+            Error
     end.
 
 -doc "Internal effective configuration accessor; its result contains plaintext credentials.".
@@ -963,22 +978,30 @@ start_context(Supervisor, Config) ->
         exit:Reason -> call_error(new, Reason)
     end.
 
--spec derive(client(), normalized_options()) -> {ok, client()} | failure().
-derive(#{context := Context, overrides := Parent} = Client, Options) when is_map(Parent) ->
+-spec derive(client(), normalized_options(), boolean()) -> {ok, client()} | failure().
+derive(#{context := Context, overrides := Parent} = Client, Options, ResetWS) when is_map(Parent) ->
     case call(Client, {config, Context, Parent}, with_options) of
         #{api_key := _} = Config ->
             case derived_options(Config, Options) of
-                {ok, Overrides} -> {ok, Client#{overrides := maps:merge(Parent, Overrides)}};
-                Error -> Error
+                {ok, Overrides} ->
+                    Effective =
+                        case ResetWS of
+                            true -> Overrides#{websocket_base_url => null};
+                            false -> Overrides
+                        end,
+                    {ok, Client#{overrides := maps:merge(Parent, Effective)}};
+                Error ->
+                    Error
             end;
         Error ->
             Error
     end;
-derive(_, _) ->
+derive(_, _, _) ->
     invalid_handle().
 
 -spec derived_options(config(), normalized_options()) -> {ok, normalized_options()} | failure().
-derived_options(Config, Options) ->
+derived_options(Config, Options0) ->
+    Options = websocket_option(Config, Options0),
     case webhook_option(Config, Options) of
         {ok, WithSecret} ->
             case admin_option(Config, WithSecret) of
@@ -988,6 +1011,14 @@ derived_options(Config, Options) ->
         Error ->
             Error
     end.
+
+-spec websocket_option(config(), normalized_options()) -> normalized_options().
+websocket_option(Config, #{websocket_base_url := Given} = Options) when
+    Given =:= null; Given =:= <<>>
+->
+    Options#{websocket_base_url => maps:get(websocket_base_url, Config, null)};
+websocket_option(_, Options) ->
+    Options.
 
 %% Like Python copy: empty/None inherits, then an effective None re-reads env.
 -spec webhook_option(normalized_options(), normalized_options()) ->
@@ -1190,6 +1221,10 @@ options(#{data_residency := Region, base_url := Base}) when
     Region =/= null, Region =/= undefined, Base =/= undefined
 ->
     failure(invalid_argument, <<"data_residency and base_url are mutually exclusive">>);
+options(#{data_residency := Region, websocket_base_url := WS}) when
+    Region =/= null, Region =/= undefined, WS =/= null, WS =/= undefined
+->
+    failure(invalid_argument, <<"data_residency and websocket_base_url are mutually exclusive">>);
 options(Options) when is_map(Options) ->
     case maps:fold(fun option/3, {ok, #{}}, Options) of
         {ok, Normalized} ->
@@ -1234,6 +1269,7 @@ option(Key, Value, {ok, Acc}) when
     Key =:= api_key;
     Key =:= admin_api_key;
     Key =:= webhook_secret;
+    Key =:= websocket_base_url;
     Key =:= base_url;
     Key =:= data_residency;
     Key =:= organization;
@@ -1278,6 +1314,8 @@ valid_option(webhook_secret, null) ->
     true;
 valid_option(webhook_secret, Value) ->
     utf8(Value);
+valid_option(websocket_base_url, Value) ->
+    openai_ws_request:valid_url(Value);
 valid_option(api_key, Value) when is_function(Value, 0) ->
     true;
 valid_option(api_key, Value) ->
@@ -1328,9 +1366,15 @@ valid_url(Value) ->
 residency_options(Options) ->
     Clean = maps:remove(data_residency, Options),
     case maps:get(data_residency, Options, null) of
-        null -> Clean;
-        <<"global">> -> Clean#{base_url => <<"https://api.openai.com/v1">>};
-        Region -> Clean#{base_url => <<"https://", Region/binary, ".api.openai.com/v1">>}
+        null ->
+            Clean;
+        <<"global">> ->
+            Clean#{base_url => <<"https://api.openai.com/v1">>, websocket_base_url => null};
+        Region ->
+            Clean#{
+                base_url => <<"https://", Region/binary, ".api.openai.com/v1">>,
+                websocket_base_url => null
+            }
     end.
 
 -spec credentials(normalized_options()) -> {ok, config()} | failure().

@@ -47,7 +47,14 @@ or payload. The remaining delegates are required gun_event callbacks.
 ]).
 
 -doc "Gun cannot start networking unless the live attempt has registered its PID and monitor.".
--spec init(gun_event:init_event(), {pid(), reference(), reference(), pid()}) -> pid().
+-spec init(
+    gun_event:init_event(),
+    {pid(), reference(), reference(), pid()}
+    | {ws, pid(), reference(), reference(), pid()}
+) -> pid() | {ws, pid(), reference(), pid()}.
+init(_, {ws, Parent, Ref, Lease, Worker}) ->
+    ok = gen_server:call(Parent, {connection_started, Ref, Lease, Worker, self()}, 2000),
+    {ws, Parent, Ref, Worker};
 init(_, {Coordinator, Attempt, Lease, Worker}) ->
     case
         gen_server:call(Coordinator, {connection_started, Attempt, Lease, Worker, self()}, infinity)
@@ -127,10 +134,22 @@ ws_recv_frame_header(E, S) ->
 ws_recv_frame_end(E, S) ->
     gun_default_event_h:ws_recv_frame_end(E, S).
 
+ws_send_frame_start(
+    #{frame := {close, 1009, _}, stream_ref := Stream} = E, {ws, Parent, Ref, _} = S
+) ->
+    Parent ! {ws_oversize, Ref, self(), Stream},
+    gun_default_event_h:ws_send_frame_start(E, S);
 ws_send_frame_start(E, S) ->
     gun_default_event_h:ws_send_frame_start(E, S).
 
 ws_send_frame_end(E, S) ->
+    _ =
+        case {S, maps:get(frame, E)} of
+            {{ws, Parent, Ref, _}, {Type, _}} when Type =:= text; Type =:= binary ->
+                Parent ! {ws_sent, Ref, self(), maps:get(stream_ref, E)};
+            _ ->
+                ok
+        end,
     gun_default_event_h:ws_send_frame_end(E, S).
 
 protocol_changed(E, S) ->
@@ -148,6 +167,8 @@ disconnect(E, S) ->
 terminate(E, S) ->
     gun_default_event_h:terminate(E, S).
 
+connect_event(E, {ws, _, _, Worker}, Action) ->
+    connect_event(E, Worker, Action);
 connect_event(E, Worker, Action) ->
     _ =
         case maps:get(error, E, undefined) of

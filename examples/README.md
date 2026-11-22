@@ -20,6 +20,38 @@ erlc -Werror -o _checkout/tmp/client-examples examples/webhook_signature.erl
 erl -noshell -pa _build/default/lib/*/ebin -pa _checkout/tmp/client-examples -s webhook_signature run -s init stop
 ```
 
+## Local raw Realtime WSS
+
+This uses the existing Cowboy HTTPS/WSS fixture, a fake model/key and its local
+CA. It performs raw text/binary echo, including after HTTP Client close, then
+closes the Connection. It does not contact OpenAI, parse typed events or generate
+content. [Public API](../docs/API.md#realtime-raw-wss),
+[example](realtime_raw.erl).
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/client-examples
+erlc -Werror -o _checkout/tmp/client-examples examples/realtime_raw.erl
+erl -noshell -pa _build/test/lib/*/ebin -pa _build/test/lib/openai/test \
+  -pa _checkout/tmp/client-examples -eval '
+{ok, _} = application:ensure_all_started(cowboy),
+Fixture = openai_https_fixture:start(),
+CAFile = <<"_checkout/tmp/realtime-example-ca.pem">>,
+try
+    PEM = public_key:pem_encode([
+        {list_to_existing_atom("Certificate"), DER, not_encrypted}
+        || DER <- maps:get(cacerts, Fixture)
+    ]),
+    ok = file:write_file(CAFile, PEM),
+    ok = realtime_raw:run(<<(maps:get(url, Fixture))/binary, "v1">>, CAFile)
+after
+    ok = openai_https_fixture:stop(Fixture),
+    _ = application:stop(openai),
+    ok = file:delete(CAFile)
+end,
+halt().'
+```
+
 ## Client lifecycle
 
 ```sh

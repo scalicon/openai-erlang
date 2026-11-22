@@ -439,30 +439,8 @@ selected_key(Config, State) ->
 
 -spec credential_provider(fun(() -> binary()), openai_client:config(), state()) -> state().
 credential_provider(Provider, Config, State) ->
-    Driver = self(),
-    Ref = make_ref(),
-    {Pid, M} = spawn_opt(
-        fun() ->
-            Result =
-                try Provider() of
-                    Key when is_binary(Key) ->
-                        case
-                            unicode:characters_to_binary(Key, utf8, utf8) =:= Key andalso
-                                binary:match(Key, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch
-                        of
-                            true -> Key;
-                            false -> failed
-                        end;
-                    _ ->
-                        failed
-                catch
-                    _:_ -> failed
-                end,
-            Driver ! {credential_result, self(), Ref, Result}
-        end,
-        [link, monitor]
-    ),
-    State#{config => Config, stage := credentials, credential_worker => {Pid, M, Ref}}.
+    Worker = openai_credentials:start(Provider),
+    State#{config => Config, stage := credentials, credential_worker => Worker}.
 
 before_acquire(Config, State) ->
     case lifecycle_message(State) of

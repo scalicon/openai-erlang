@@ -6,9 +6,10 @@
 
 -module(openai_connection_worker).
 
--moduledoc "Gun owner for leased direct/HTTPS CONNECT connections; never handles API payload.".
+-moduledoc "Gun owner for leased HTTPS/CONNECT and independent direct WSS; never handles API payload.".
 
 -export([start_link/6, init/6]).
+-export([start_ws/5]).
 
 -type state() :: #{
     coordinator := pid(),
@@ -39,6 +40,24 @@
 start_link(Coordinator, Attempt, Lease, URL, Timeout, Trust) ->
     proc_lib:start_link(
         ?MODULE, init, [Coordinator, Attempt, Lease, URL, Timeout, Trust], infinity
+    ).
+
+-doc "Start the same Gun owner for a dedicated WSS resource parent, outside HTTP leases.".
+-spec start_ws(pid(), reference(), binary(), openai_client:transport(), pos_integer()) ->
+    {ok, pid()} | {error, term()}.
+start_ws(Parent, Ref, URL, Transport, Budget) ->
+    proc_lib:start_link(
+        ?MODULE,
+        init,
+        [
+            Parent,
+            Ref,
+            Ref,
+            URL,
+            openai_timeout:phases(Budget),
+            Transport#{ws => true}
+        ],
+        2000
     ).
 
 -doc false.
@@ -93,7 +112,7 @@ init(Coordinator, Attempt, Lease, URL, Timeout, Trust) ->
             exit(normal)
     end.
 
-open(Coordinator, Attempt, Lease, URL, Timeout, #{tls := TLS0, proxy := Proxy}) ->
+open(Coordinator, Attempt, Lease, URL, Timeout, #{tls := TLS0, proxy := Proxy} = Transport) ->
     {Endpoint, TLS1} =
         case Proxy of
             null -> {URL, TLS0};
@@ -111,7 +130,12 @@ open(Coordinator, Attempt, Lease, URL, Timeout, #{tls := TLS0, proxy := Proxy}) 
         connect_timeout => Connect,
         tls_handshake_timeout => Connect,
         tls_opts => TLS,
-        event_handler => {openai_connection_events, {Coordinator, Attempt, Lease, self()}}
+        event_handler =>
+            {openai_connection_events,
+                case maps:get(ws, Transport, false) of
+                    true -> {ws, Coordinator, Attempt, Lease, self()};
+                    false -> {Coordinator, Attempt, Lease, self()}
+                end}
     }).
 
 -spec loop(state()) -> no_return().

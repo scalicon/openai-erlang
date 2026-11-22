@@ -24,6 +24,7 @@ are supported; binary keys and all unknown keys are rejected:
 | `api_key` | Nonempty UTF-8 binary without NUL/CR/LF, or a zero-arity function returning a UTF-8 binary without NUL/CR/LF. If unset/`undefined` at `new`, read `OPENAI_API_KEY` once; absent regular credentials are allowed with an admin credential. An invalid explicit value never falls back to environment. |
 | `admin_api_key` | UTF-8 binary without NUL/CR/LF, including empty; absent/null/undefined reads OPENAI_ADMIN_KEY at construction. Copy rules and per-request security are below. No callable admin provider. |
 | `webhook_secret` | UTF-8 binary, including empty; absent/null/undefined reads OPENAI_WEBHOOK_SECRET at construction. Only used for local webhook verification; not an API credential. |
+| `websocket_base_url` | HTTPS/WSS binary (query allowed), empty, null/undefined; no dedicated environment source. Copy and Realtime route semantics are below. |
 | `base_url` | Absolute HTTPS URL with a nonempty host and a valid port. If unset/`undefined` at `new`, read `OPENAI_BASE_URL`, otherwise use `<<"https://api.openai.com/v1">>` when the variable is unset. Invalid explicit/environment values fail. Userinfo, query and fragment are rejected. |
 | `data_residency` | Seven named HTTP regions as binaries, or absent/`undefined`/`null` for no selection; details below. Explicit region conflicts with explicit `base_url`, including `null`. |
 | `organization` | UTF-8 binary without NUL/CR/LF (empty allowed), `null` or `omit`; absent/`undefined` means no argument. Construction and copy have distinct rules below. |
@@ -232,18 +233,21 @@ These fixed internal limits are not Python SDK limits or public options.
 Gun flow credits count messages, not bytes: a received chunk and in-flight data
 may exceed the remaining body budget. This does not bound total VM memory,
 pre-admission callers/drivers or SDK streaming buffers.
-Semantic streaming, lazy HTTP body wrappers, Page APIs, realtime connections,
+Semantic streaming, lazy HTTP body wrappers, Page APIs, typed Realtime events,
 HTTP/2 and Content-Encoding decoding remain unimplemented. Other HTTP resource
 methods and the full nested schema graph are not provided by the buffered subset.
 Public Client and buffered Responses examples are available in
 [examples](../examples/README.md). Local webhook signature verification is
 [implemented separately](#webhook-secret-and-local-signature-verification);
 it does not send an HTTP request or implement `unwrap` or webhook event models.
+Stable Realtime direct/raw WSS is implemented as described
+[below](#direct-raw-realtime-wss); other WS namespaces/reconnect are not.
 
 ### Request serialization
 
 Public Client methods expose this existing serializer; request shapes and modes
-are listed in [API](API.md#client-request-methods). Resource methods remain future work.
+are listed in [API](API.md#client-request-methods). Implemented buffered resource
+methods reuse it; unsupported resource/streaming modes remain future work.
 
 The internal builder distinguishes raw identifiers from assembled paths: raw
 segments escape `/` and `%`; assembled paths retain valid percent escapes and
@@ -789,6 +793,10 @@ raw HTTP data is explicit untrusted data and is not appended to diagnostics.
 
 ## Public handles and operations
 
+Only the implemented functions listed in [API](API.md) are available. The Stream,
+Page and typed Connection operations below remain target contracts; the current
+Realtime subset exposes connect/send_raw/recv_bytes/close, not typed recv/send.
+
 | Contract | Erlang signatures and return variants | Python counterpart | Ownership and lifecycle |
 |---|---|---|---|
 | Client creation | `openai:new(Options) -> {ok, Client} \| {error, Error}` | `OpenAI(...)` | Local validation and a new coordinator/context; no DNS/TCP/TLS until needed. Independent clients have independent lifetimes. Creator death does not close Client. |
@@ -951,7 +959,7 @@ RequestId = openai_response:request_id(Response).
 
 ## Cleanup and terminal outcomes
 
-**Realtime WS target contract — not implemented.** Closing an original or derived
+**Direct raw Realtime WS lifecycle.** Closing an original or derived
 Client closes their shared HTTP lifecycle but does not close an already-open
 Realtime Connection. That Connection remains usable until separately closed or
 terminated. `Connection.close` closes only that Connection, leaving the Client
@@ -986,8 +994,8 @@ HTTP connection.
 Realtime Connection owner death initiates cleanup of that Connection. SDK
 application shutdown initiates cleanup of all SDK-managed Realtime Connections,
 including those whose originating HTTP Client is already closed. These are
-separate target requirements from Client close and still require implementation
-and tests. SDK WSS ownership and application cleanup are not implemented.
+separate guarantees from Client close, implemented and tested for the direct raw
+Realtime subset described below. Other WS namespaces remain outside this scope.
 
 Owner-only reads are an **Erlang adaptation**, not a Python ownership guarantee.
 A non-owner read returns `kind => not_owner`; competing reads return
@@ -1218,3 +1226,127 @@ Counterparts: [shared algorithm](https://github.com/openai/openai-python/blob/31
 [sync/async helper](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/webhooks/webhooks.py#L484),
 [constructor/copy](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_client_auth.py),
 [signature tests](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/tests/lib/test_webhook_signature.py).
+
+## Direct raw Realtime WSS
+
+The implemented resource is stable `OpenAI/AsyncOpenAI.realtime.connect`, mapped
+to `openai_realtime:connect/2` and the raw `openai_realtime_connection` functions
+in [API](API.md#realtime-raw-wss). Connect performs manager entry immediately,
+returns after upgrade, and requires a live Client config snapshot. No public
+manager/pre-entry send queue, typed event parsing or nested helpers are provided.
+Opening from an already-closed HTTP Client is an Erlang restriction; Python's
+independent WS path does not use HTTP `is_closed` for admission.
+
+`websocket_base_url` has no dedicated environment variable. Null/absent/undefined
+derives WS routing from effective HTTP base_url, including its ordinary environment
+and residency rules. Construction preserves empty binary; its resulting relative
+Realtime target is resolved against HTTP base. Copy uses given-or-inherited:
+null/undefined/empty inherits; nonempty replaces WS routing independently of HTTP.
+A non-null region conflicts with explicit non-null WS URL, including empty,
+before normalization. Regional copy clears inherited WS override; all seven
+regions derive from the regional HTTP base, without mutating original handles.
+
+Explicit HTTPS/WSS selects its own origin/path/query; HTTPS becomes WSS. Strip
+trailing path slashes, append `/realtime` before query, retain valid escapes and
+reject literal/encoded dot segments. Nonempty relative URLs, HTTP/WS, userinfo
+and fragments are explicit Erlang URL restrictions. No HTTP foreign-URL policy
+is applied to this separately configured endpoint: it is a user-selected credential
+destination, not a server-provided redirect. Handshake redirects are not followed;
+the original non-upgrade status/body goes through the HTTP Error layer, without replay.
+
+WS query defaults are shallow logical values encoded with the HTTP encoder;
+the selected URL query then overrides encoded keys, preserving repeated values.
+Connection extra_query retires whole same-named logical defaults before encoding
+and overrides URL values. Per-call null becomes blank and arrays use repeated keys;
+default arrays still use brackets. Nested dictionaries use the existing encoder;
+there is no recursive dictionary merge. Explicit ordered pairs preserve order and
+repetitions; ambiguous mixed repetitions with omit/undefined reject. Maps have
+deterministic Erlang key order, not Python insertion order. Undefined inherits in
+supported positions; omission does not recursively delete arbitrary data.
+
+Credentials are Bearer-only, independent of URL spelling. Binary API keys create
+no credential worker. Callback executes once at actual opening before Gun startup,
+including Authorization override/omit; no callback at new/copy. Its safe monitored
+evaluation is shared with HTTP. Exception/exit/invalid return stops opening with
+credential_provider_failed, without reason/stack/value or environment/admin fallback.
+As pinned Realtime does, empty callback/admin-only Client may reach the endpoint
+without Authorization: admin key is never automatically selected. Explicit Client
+or extra Authorization can override/remove generated Bearer. Merge auth, generated
+platform/account/custom defaults, then connection headers with final case-insensitive
+precedence and omission; preserve intermediate dictionary positions. One final
+Authorization or none, never two. Erlang platform metadata identifies Erlang/OTP,
+not Python. Handshake credentials/config are discarded from the driver after upgrade.
+
+An independent temporary root driver owns the session, bounded queues and waiters.
+The existing dedicated connection worker owns Gun and monitors the driver; HTTP
+coordinator supplies config only and neither stores WS leases nor handles payload.
+After admission, HTTP Client close/coordinator death does not close the Connection.
+Connection.close does not close HTTP or neighboring sessions. Opening caller owns
+reads/lifecycle; other holders may send/close. Owner death cancels opening/active
+resources; application shutdown covers WS root children even after HTTP close.
+Before a handle is returned, cancel means terminating the opening owner process.
+Gun registration occurs before networking; provider/worker/Gun completion is
+confirmed by matching monitors, never EXIT alone.
+
+The network opening budget is 10000ms from immediately before worker/Gun startup,
+after callback; it covers DNS/TCP/TLS/upgrade together, without resetting on progress.
+Optional total_timeout_ms starts at connect invocation and includes elapsed config,
+startup, callback and network time; null disables total. Supervisor startup queue
+waiting cannot be preempted by that budget. Effective Client configuration lookup
+retains its existing 1000ms control-call budget. Worker init acknowledgement/registration
+have 2000ms budgets. Callback without total may wait indefinitely, but owner death
+and app shutdown still kill and monitor its temporary worker. HTTP phase timeouts
+and max_retries are not WS timing/reconnect policy.
+
+Send admission/transport acknowledgement has a fixed 10000ms budget, including
+queued time. One application send is in flight; only matching Gun/stream/Connection
+and current pending send can complete it. Gun send-end means transport send returned
+ok, not peer receipt. Timeout/error interrupts pending sends and closes this session
+without retry; bytes might already have been sent. A 12000ms caller guard bounds an
+unresponsive send driver and aborts it, without claiming confirmed cleanup. Receive
+has no timeout by default; optional milliseconds/null/zero are Erlang extensions.
+The driver owns the absolute timeout decision, removes the waiter, and leaves
+undelivered data queued; no independent caller receive timeout drops late replies.
+
+Close defaults code1000/empty UTF8 reason, accepts valid client codes and at most
+123 reason bytes. Its peer handshake budget is10000ms, followed by separate2000ms
+cleanup with escalation; shutdown skips the peer wait. Waiting send/recv/connect
+operations get safe failures. Active close success requires actual worker/Gun DOWN
+and caller-observed marked driver DOWN. Unexpected unmarked failure is not success;
+already-dead close is a safe no-op without historical cleanup proof. Timeout does
+not prove cleanup; the resource stays closing and unavailable. A bounded caller
+close acceptance timeout reports unconfirmed state. Peer code/reason remain separate
+untrusted fields in Error.ws_close, never automatically included in diagnostic message.
+
+Temporary fixed limits (not Python/VM limits): one application message1MiB;
+incoming queue16 messages/1MiB; admitted outgoing queue8 messages/1MiB, including
+in-flight work. Oversized outgoing data returns body_too_large, full outgoing
+admission returns capacity_exceeded, without closing the Connection. Completed/
+failed/dead queued callers release capacity; no new admission while closing.
+Incoming message overflow returns body_too_large, incoming queue overflow
+capacity_exceeded: close transport, fail pending operations, retain previously
+accepted bounded bytes for owner reads, then return terminal error until explicit
+close. No truncation or silent successful drop. Gun's own size rejection is mapped
+without inventing a received peer close code. Flow credits are replenished on
+consumption and during closing; one socket read/in-flight data may overshoot the
+remaining queue budget. Neither parser/mailbox/transient calls nor whole VM memory
+are bounded by these numbers.
+
+Python SDK defaults incoming max_size=None and compression=None; native
+websockets15.0.1 has a16-frame receive high-water mark and async write_limit32KiB.
+Realtime max_queue_size=1MiB controls unsent outgoing bytes, not receive buffering.
+Our finite budgets are explicit restrictions, not identical native buffering.
+Current native websocket_connection_options must be empty; compression/extensions/
+subprotocol overrides, proxy and transport mTLS reject explicitly before callback/
+network. Verified CA/hostname settings remain mandatory. Gun handles ping/pong and
+message assembly; heartbeat/pong-timeout parity and fragmentation matrix are not
+verified. No custom framing, event parsing, iterator, reconnect, conversation replay,
+cookies/provider/workload/X.509 integration or other WS namespace is implied.
+CONNECT write and real blocked-TLS cleanup limitations remain the existing research
+gates; a suspended Gun-dispatch test does not prove real TCP backpressure cleanup.
+
+Counterparts: [Realtime resource/Connection](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/realtime/realtime.py),
+[raw send/close](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_websocket_connection.py),
+[WS query](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_base_client.py#L577),
+[native options](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/websocket_connection_options.py),
+[raw-byte contract tests](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/tests/lib/test_realtime_websocket_contract.py).

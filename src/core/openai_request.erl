@@ -19,7 +19,8 @@
     merge_headers/1,
     validate_headers/1,
     validate_query/1,
-    merge_query/2
+    merge_query/2,
+    encode_query/1
 ]).
 
 -export_type([
@@ -558,6 +559,15 @@ no_dot_segments(Path) ->
 -spec query(query()) -> binary().
 query(Query) ->
     iolist_to_binary(uri_string:compose_query(query_pairs(Query))).
+
+-doc "Internal checked HTTP query encoding, reused for WebSocket default/nested values.".
+-spec encode_query(query()) -> binary() | failure().
+encode_query(Value) ->
+    try
+        query(Value)
+    catch
+        _:_ -> invalid()
+    end.
 
 -doc "Validate logical query values without encoding or discarding caller omission markers.".
 -spec validate_query(query()) -> ok | failure().

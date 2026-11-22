@@ -3,8 +3,9 @@
 Gun **2.8.0** is the sole SDK transport dependency and starts with the `openai`
 application. Application startup does not open network connections. The internal
 SDK transport implements buffered HTTPS over HTTP/1.1 with sequential connection
-reuse. Controlled SSE-over-HTTPS and WSS fixtures exercise Gun; SDK streaming
-and WebSocket APIs are not implemented. Buffered Responses create/retrieve/delete,
+reuse. Stable Realtime additionally exposes direct verified WSS and raw messages.
+Controlled SSE-over-HTTPS and WSS fixtures exercise Gun; SDK streaming,
+typed WS events and reconnect remain unimplemented. Buffered Responses create/retrieve/delete,
 cancel, compact and input-token count use this same
 pipeline. HTTP/2 is not enabled.
 
@@ -20,6 +21,7 @@ Responsibilities:
 |---|---|
 | Client coordinator | Stores configuration and tracks leases, request admission and HTTP context lifecycle. Callbacks do not wait for network operations or process response payloads. |
 | Connection worker | Remains the Gun owner and manages connection startup and cleanup. |
+| WSS driver | A temporary root child owns one independent Realtime session, raw queues and receive/send waits. It reuses the connection worker/Gun outside the HTTP lease pool; opened sessions survive HTTP Client close. |
 | Request driver | Sends a request and its redirect hops under one deadline, buffers responses, and coordinates cancellation and cleanup outside the coordinator. |
 
 See [Public contracts](CONTRACTS.md) for lifecycle guarantees, limits, errors and

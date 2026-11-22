@@ -5,7 +5,10 @@ An unofficial OpenAI SDK for Erlang/OTP by SCALICON INC.
 Under development. Public Client lifecycle and buffered request/verb functions,
 retries/timeouts, sequential HTTP/1.1 reuse and buffered Responses create/retrieve/delete,
 cancel, compact and input-token count are implemented.
-Other HTTP resource methods, streaming and realtime connections are not yet implemented;
+Stable Realtime supports direct WSS opening and raw text/binary exchange;
+see [Realtime API](docs/API.md#realtime-raw-wss) and the
+[local example](examples/README.md#local-raw-realtime-wss).
+Other HTTP resource methods, streaming, typed Realtime events and reconnect are not yet implemented;
 client creation does not open network connections.
 
 Local [webhook signature verification](docs/API.md#webhooks) uses `webhook_secret`
