@@ -11,11 +11,13 @@ Buffered Responses create/retrieve/delete/cancel/compact over the public Client 
 All named parameters from the pinned create signature are accepted as JSON-native
 values. Known text-input/config TypedDict positions support omission; other
 input/tool/output unions pass through as JSON without model-specific coercion.
-No streaming, tool execution, file conversion or structured-output parsing.
+Responses SSE uses the same Client driver; the high-level stream supports an
+explicit schema/application-validator mapping. No tool execution or file conversion.
 """.
 
 -export([
     create/2, create/3,
+    stream/2, stream/3,
     retrieve/2, retrieve/3, retrieve/4,
     delete/2, delete/3,
     cancel/2, cancel/3,
@@ -70,7 +72,7 @@ No streaming, tool execution, file conversion or structured-output parsing.
     safety_identifier => optional(binary()),
     service_tier => optional(binary() | null),
     store => optional(boolean() | null),
-    stream => optional(false | null),
+    stream => optional(boolean() | null),
     stream_options => optional(typed_object() | null),
     temperature => optional(number() | null),
     text => optional(text_config()),
@@ -84,6 +86,7 @@ No streaming, tool execution, file conversion or structured-output parsing.
 -type create_options() :: model_options(responses).
 -type compact_options() :: model_options(compaction).
 -type model_options(Mode) :: #{
+    stream_limits => openai_sse:limits(),
     response_mode => Mode | {raw, Mode},
     extra_headers => openai_request:headers() | null | undefined,
     extra_query => openai_request:query() | null | undefined,
@@ -94,12 +97,13 @@ No streaming, tool execution, file conversion or structured-output parsing.
     follow_redirects => boolean()
 }.
 -type result() ::
-    {ok, openai_response:response() | openai_request:json_value()} | {error, openai:error()}.
+    {ok, openai_response:response() | openai_stream:stream() | openai_request:json_value()}
+    | {error, openai:error()}.
 -type retrieve_params() :: #{
     include => optional([binary()] | null),
     include_obfuscation => optional(boolean() | null),
     starting_after => optional(integer() | null),
-    stream => optional(false | null)
+    stream => optional(boolean() | null)
 }.
 -type compact_params() :: #{
     model := binary() | null,
@@ -142,7 +146,7 @@ request. Non-2xx results are errors in either mode. Values survive Client close.
 extra_body shallowly overrides named fields, retaining null and removing top-level
 omit; extra_headers/query use the existing Client precedence rules. undefined is
 the Erlang absent-argument adaptation. Sentinels are not pruned from arbitrary
-JSON dictionaries/arrays. stream=true is unsupported, including in extra_body.
+JSON dictionaries/arrays. stream=true returns the same pull cursor in raw parse.
 Unsupported options and invalid representations fail safely before networking.
 """.
 -spec create(openai:client(), create_params(), create_options()) -> result().
@@ -153,6 +157,17 @@ create(Client, Params, Options) ->
         {error, _} = Error ->
             Error
     end.
+
+-doc "High-level Responses stream; typed text_format schema and validator are application supplied.".
+-spec stream(openai:client(), map()) -> {ok, openai_stream:stream()} | {error, openai:error()}.
+stream(Client, Params) ->
+    stream(Client, Params, #{}).
+
+-doc "Create a new stream or retrieve response_id. starting_after on this helper filters locally after accumulation.".
+-spec stream(openai:client(), map(), map()) ->
+    {ok, openai_stream:stream()} | {error, openai:error()}.
+stream(Client, Params, Options) ->
+    openai_responses_stream:open(Client, Params, Options).
 
 -doc "Retrieve a buffered stored Response; shorthand for retrieve(Client, ID, #{}, #{}).".
 -spec retrieve(openai:client(), binary()) -> result().
@@ -171,7 +186,7 @@ Named query is overridden by extra_query before the existing Client merge/encodi
 Query null removes an inherited value; undefined inherits. Extra JSON body is
 validated but not sent on GET, as in the pinned Python transport. responses and
 {raw,responses} share the same metadata/error/parse contract as create.
-stream=true and lazy-body modes are unsupported before credentials/networking.
+stream=true returns a pull cursor; lazy-body wrappers remain unsupported.
 """.
 -spec retrieve(openai:client(), binary(), retrieve_params(), create_options()) -> result().
 retrieve(Client, ID, Params, Options) ->
@@ -290,7 +305,7 @@ prepare_existing(ID, Params, Options, Method) when
                 lists:foreach(
                     fun
                         ({<<"stream">>, true}) ->
-                            throw(unsupported_option);
+                            ok;
                         ({<<"stream">>, V}) when
                             V =:= false; V =:= null; V =:= omit; V =:= undefined
                         ->
@@ -319,8 +334,12 @@ prepare_existing(ID, Params, Options, Method) when
                 Body when is_map(Body) -> Prepared#{json => Body};
                 _ -> throw(invalid_argument)
             end,
+        %% Python selects the return mode from the named argument, independently
+        %% of a later extra_query override of the wire parameter.
+        Streaming = Method =:= retrieve andalso maps:get(stream, Params, false) =:= true,
         {ok,
             {<<"/responses/", Segment/binary>>, BodyOptions#{
+                stream => Streaming,
                 response_mode => Mode,
                 security => #{bearer_auth => true},
                 query => Query,
@@ -338,7 +357,7 @@ query_parameter(Key, Value, Acc) when is_atom(Key) ->
     case {Key, Value} of
         {_, omit} -> Acc;
         {_, undefined} -> Acc;
-        {stream, true} -> throw(unsupported_option);
+        {stream, true} -> Acc#{<<"stream">> => true};
         _ -> Acc#{atom_to_binary(Key) => Value}
     end;
 query_parameter(_, _, _) ->
@@ -366,7 +385,8 @@ prepare_body(Params, Options, Model) when is_map(Params), is_map(Options) ->
             timeout,
             total_timeout_ms,
             max_retries,
-            follow_redirects
+            follow_redirects,
+            stream_limits
         ]),
         Mode = maps:get(response_mode, Options, Model),
         case Mode =:= Model orelse Mode =:= {raw, Model} of
@@ -406,12 +426,15 @@ prepare_body(Params, Options, Model) when is_map(Params), is_map(Options) ->
         case {Model, maps:get(<<"stream">>, Combined, false)} of
             {responses, false} -> ok;
             {responses, null} -> ok;
-            {responses, true} -> throw(unsupported_option);
+            {responses, true} -> ok;
             {responses, _} -> throw(invalid_argument);
             _ -> ok
         end,
-        Base = maps:with([timeout, total_timeout_ms, max_retries, follow_redirects], Options),
+        Base = maps:with(
+            [timeout, total_timeout_ms, max_retries, follow_redirects, stream_limits], Options
+        ),
         {ok, Base#{
+            stream => Model =:= responses andalso maps:get(stream, Params, false) =:= true,
             response_mode => Mode,
             security => #{bearer_auth => true},
             json => Combined,
@@ -451,7 +474,7 @@ extra(_, _, _) ->
     throw(invalid_argument).
 
 parameter_value(stream, true) ->
-    throw(unsupported_option);
+    true;
 parameter_value(input, Items) when is_list(Items) ->
     [input_item(Item) || Item <- Items];
 parameter_value(text, Value) ->

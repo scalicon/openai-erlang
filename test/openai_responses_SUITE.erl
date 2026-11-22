@@ -266,9 +266,8 @@ invalid(_) ->
         {#{<<"model">> => <<"binary-only">>}, #{}, invalid_argument},
         {#{future => 1}, #{}, unsupported_option},
         {#{}, #{extra_body => #{model => <<"a">>, <<"model">> => <<"b">>}}, invalid_argument},
-        {#{stream => true}, #{}, unsupported_option},
-        {#{stream => true}, #{extra_body => #{<<"stream">> => false}}, unsupported_option},
-        {#{}, #{extra_body => #{<<"stream">> => true}}, unsupported_option},
+        {#{stream => <<"invalid">>}, #{}, invalid_argument},
+        {#{}, #{extra_body => #{<<"stream">> => <<"invalid">>}}, invalid_argument},
         {#{}, #{response_mode => json}, unsupported_option},
         {#{}, #{<<"timeout">> => 1, timeout => 2}, unsupported_option},
         {#{metadata => #{<<"bad">> => omit}}, #{}, invalid_argument},
@@ -641,7 +640,9 @@ delete_headers(_) ->
 
 stored_errors(_) ->
     Parent = self(),
-    External = json:decode(<<"{\"stream\":true,\"retrieve\":\"none\",\"delete\":\"responses\"}">>),
+    External = json:decode(
+        <<"{\"stream\":\"invalid\",\"retrieve\":\"none\",\"delete\":\"responses\"}">>
+    ),
     Modes = #{<<"none">> => none, <<"responses">> => responses},
     with_routes(
         #{},
@@ -672,18 +673,18 @@ stored_errors(_) ->
                 )
             ),
             ?assertMatch(
-                {error, #{kind := unsupported_option}},
+                {error, #{kind := invalid_argument}},
                 openai_responses:retrieve(C, <<"fake">>, #{
                     stream => maps:get(<<"stream">>, External)
                 })
             ),
             ?assertMatch(
-                {error, #{kind := unsupported_option}},
+                {error, #{kind := invalid_argument}},
                 openai_responses:retrieve(
                     C,
                     <<"fake">>,
                     #{},
-                    #{extra_query => [{<<"stream">>, false}, {<<"stream">>, true}]}
+                    #{extra_query => [{<<"stream">>, false}, {<<"stream">>, <<"invalid">>}]}
                 )
             ),
             ?assertMatch(

@@ -27,7 +27,8 @@ One driver owns one operation while a connection worker remains the Gun owner.
     body := binary(),
     trailers := headers(),
     request_id => binary(),
-    raw_response => binary()
+    raw_response => binary(),
+    stream_cursor => openai_stream:stream()
 }.
 -type options() :: #{
     timeout => openai_timeout:request_timeout() | undefined,
@@ -35,7 +36,9 @@ One driver owns one operation while a connection worker remains the Gun owner.
     total_timeout_ms => openai_timeout:duration() | undefined,
     timeout_ms => openai_timeout:duration() | undefined,
     cacerts => system | [binary()],
-    follow_redirects => boolean()
+    follow_redirects => boolean(),
+    stream => boolean(),
+    stream_limits => openai_sse:limits()
 }.
 -type result() :: {ok, response()} | {error, openai:error()}.
 -type state() :: #{
@@ -71,7 +74,11 @@ One driver owns one operation while a connection worker remains the Gun owner.
         | writing
         | reading
         | backoff
-        | finishing,
+        | finishing
+        | stream_buffered
+        | stream_done,
+    sse => map(),
+    trailers => headers(),
     credential_worker => {pid(), reference(), reference()},
     credential_result =>
         binary()
@@ -312,12 +319,41 @@ consume(Message, #{stage := credential_cleanup} = State) ->
     dispatch(Message, State);
 consume({'DOWN', M, process, Pid, _} = Message, #{credential_worker := {Pid, M, _}} = State) ->
     dispatch(Message, State);
+consume({http_stop, _} = Message, State) ->
+    dispatch(Message, State);
+consume({'DOWN', M, process, _, _} = Message, #{owner_monitor := M} = State) ->
+    dispatch(Message, State);
+consume({'DOWN', M, process, _, _} = Message, #{coordinator_monitor := M} = State) ->
+    dispatch(Message, State);
+consume({'EXIT', C, _} = Message, #{coordinator := C} = State) ->
+    dispatch(Message, State);
+consume(
+    {'$gen_call', {Caller, _} = From, {sse, Ref, Action}} = Message,
+    #{request := #{ref := Ref}, sse := SSE, deadline := Deadline} = State
+) ->
+    case Deadline > now_ms() of
+        true ->
+            dispatch(Message, State);
+        false when Action =:= close -> sse_call(close, From, State);
+        false when
+            Action =:= next, Caller =:= map_get(owner, State), map_get(waiter, SSE) =:= undefined
+        ->
+            interrupt_result(timeout_result(total), State#{sse := SSE#{waiter := From}});
+        false ->
+            gen_server:reply(From, timeout_result(total)),
+            interrupt_result(timeout_result(total), State)
+    end;
 consume(Message, #{deadline := Deadline} = State) ->
     case Deadline > now_ms() of
         true -> dispatch(Message, State);
         false -> interrupt_result(timeout_result(total), maps:remove(next_wire, State))
     end.
 
+dispatch(
+    {'$gen_call', From, {sse, Ref, Action}},
+    #{request := #{ref := Ref}, sse := _} = State
+) ->
+    sse_call(Action, From, State);
 dispatch(
     {'$gen_call', {Owner, _} = From, execute},
     #{
@@ -335,8 +371,18 @@ dispatch(
         {http_register, Context, Overrides, Ref, Deadline}
     ),
     State#{from := From, pending => Pending, stage := registering};
+dispatch({http_stop, _}, #{stage := stream_done}) ->
+    exit(normal);
+dispatch({'DOWN', M, process, _, _}, #{stage := stream_done, owner_monitor := M}) ->
+    exit(normal);
+dispatch({'DOWN', M, process, _, _}, #{stage := stream_done, coordinator_monitor := M}) ->
+    exit(normal);
+dispatch({'EXIT', Pid, _}, #{stage := stream_done, coordinator := Pid}) ->
+    exit(normal);
 dispatch({http_stop, Kind}, State) ->
     interrupt(Kind, State);
+dispatch({'DOWN', M, process, _, _}, #{owner_monitor := M, sse := #{close := true}} = State) ->
+    State;
 dispatch({'DOWN', M, process, _, _}, #{owner_monitor := M} = State) ->
     interrupt(cancelled, State);
 dispatch({'DOWN', M, process, _, _}, #{coordinator_monitor := M} = State) ->
@@ -355,6 +401,11 @@ dispatch(
         start -> phase(write, At, State);
         stop -> phase(read, At, State#{stage := reading})
     end;
+dispatch(
+    {http_phase, _, _, read, progress, _},
+    #{sse := #{waiter := undefined}} = State
+) ->
+    State;
 dispatch(
     {http_phase, Gun, Ref, read, progress, At},
     #{stage := reading, stream := Ref, lease := #{connection := Gun}} = State
@@ -916,9 +967,26 @@ response_message(
     Status >= 200, Status =< 599
 ->
     New = phase(read, now_ms(), State#{status => Status, headers => Headers}),
+    case
+        Status >= 200 andalso Status < 300 andalso maps:get(stream, maps:get(options, State), false)
+    of
+        true ->
+            sse_open(Fin, New);
+        false ->
+            case Fin of
+                fin -> response_complete([], New);
+                nofin -> New
+            end
+    end;
+response_message(
+    {gun_data, Gun, Stream, Fin, Data},
+    #{lease := #{connection := Gun}, stream := Stream, sse := SSE} = State
+) ->
+    Decoder = openai_content:push(Data, maps:get(decoder, SSE)),
+    New = State#{sse := SSE#{decoder := Decoder, ended := Fin =:= fin, credit := false}},
     case Fin of
-        fin -> response_complete([], New);
-        nofin -> New
+        fin -> finish({ok, #{}}, true, New#{sse := (maps:get(sse, New))#{transport_end => true}});
+        nofin -> sse_progress(New)
     end;
 response_message(
     {gun_data, Gun, Stream, Fin, Data},
@@ -949,6 +1017,13 @@ response_message(
                     New
             end
     end;
+response_message(
+    {gun_trailers, Gun, Stream, Headers},
+    #{lease := #{connection := Gun}, stream := Stream, sse := SSE} = State
+) ->
+    finish({ok, #{}}, true, State#{
+        sse := SSE#{ended := true, transport_end => true}, trailers => Headers
+    });
 response_message(
     {gun_trailers, Gun, Stream, Headers},
     #{lease := #{connection := Gun}, stream := Stream, status := _} = State
@@ -1054,6 +1129,19 @@ origin(URL) ->
     #{scheme := Scheme, host := Host} = URI = uri_string:parse(URL),
     {string:lowercase(Scheme), string:lowercase(Host), maps:get(port, URI, 443)}.
 
+finished(#{sse := #{transport_end := true} = SSE, final := {ok, _}, gun_monitor := _} = State) ->
+    demonitor(maps:get(gun_monitor, State), [flush]),
+    maps:get(coordinator, State) !
+        {http_result_sent, maps:get(ref, maps:get(request, State)), self()},
+    Ready = maps:without([lease, gun_monitor, pending, cleanup_deadline, final, mode], State),
+    sse_progress(Ready#{
+        stage := stream_buffered,
+        deadline := infinity,
+        phase_deadline := infinity,
+        sse := SSE#{cleaned => true}
+    });
+finished(#{sse := SSE} = State) ->
+    report(State#{sse := SSE#{cleaned => true}}, maps:get(final, State));
 finished(#{next_wire := Wire, config := Config} = State) ->
     demonitor(maps:get(gun_monitor, State), [flush]),
     New = maps:without(
@@ -1087,9 +1175,9 @@ finished(State) ->
     Result = maps:get(final, State),
     case {lifecycle_message(State), openai_timeout:remaining(maps:get(deadline, State))} of
         {{stop, Kind}, _} ->
-            report(State, error_result(Kind));
+            report_buffered(State, error_result(Kind));
         {_, 0} ->
-            report(State, timeout_result(total));
+            report_buffered(State, timeout_result(total));
         {continue, _} ->
             case auth_replayable(State) of
                 true ->
@@ -1101,7 +1189,7 @@ finished(State) ->
                             openai_retry:eligible(Result, erlang:system_time(millisecond))
                     of
                         true -> backoff(State);
-                        false -> report(State, Result)
+                        false -> report_buffered(State, Result)
                     end
             end
     end.
@@ -1146,7 +1234,7 @@ maybe_auth_replay(#{final := {ok, #{status := 401}}, workload_token := Token} = 
             })
     end;
 maybe_auth_replay(State, Result) ->
-    report(State, Result).
+    report_buffered(State, Result).
 
 clear_attempt(State) ->
     case maps:find(gun_monitor, State) of
@@ -1249,11 +1337,13 @@ retry_header(
     Wire#{headers := Merged}.
 
 -spec cleanup_failed(state()) -> no_return().
-cleanup_failed(#{next_wire := _} = State) ->
+cleanup_failed(#{sse := _} = State) ->
     report(State, error_result(cleanup_timeout));
+cleanup_failed(#{next_wire := _} = State) ->
+    report_buffered(State, error_result(cleanup_timeout));
 cleanup_failed(State) ->
     %% Never enter retry scheduling without a cleanup acknowledgement.
-    report(State, maps:get(final, State)).
+    report_buffered(State, maps:get(final, State)).
 
 interrupt(Kind, State) ->
     interrupt_result(error_result(Kind), maps:remove(next_wire, State#{interrupted := true})).
@@ -1270,6 +1360,8 @@ interrupt_result(Error, #{stage := finishing} = State) ->
 interrupt_result(Error, State) ->
     finish(Error, false, State).
 
+finish(Result, _, #{sse := #{cleaned := true}} = State) ->
+    report(State, Result);
 finish(Result, false, #{credential_worker := {Pid, _, _}} = State) ->
     exit(Pid, kill),
     State#{
@@ -1305,9 +1397,72 @@ release_request(#{coordinator := Coordinator, context := Context, attempt := Att
     State#{pending => Pending, mode => release}.
 
 -spec report(state(), result()) -> no_return().
-report(#{from := undefined}, _) ->
+report(#{sse := SSE, coordinator := Coordinator, request := #{ref := Ref}} = State, Result) ->
+    ok =
+        case maps:get(decoder, SSE) of
+            undefined -> ok;
+            Decoder -> openai_content:close(Decoder)
+        end,
+    case maps:get(close, SSE, false) of
+        true ->
+            ClosedResult =
+                case Result of
+                    {ok, _} -> ok;
+                    _ -> Result
+                end,
+            case maps:get(waiter, SSE) of
+                undefined -> ok;
+                F -> gen_server:reply(F, ClosedResult)
+            end,
+            exit(normal);
+        false ->
+            Reply =
+                case Result of
+                    {ok, _} -> eos;
+                    _ -> Result
+                end,
+            Consumed =
+                case maps:get(waiter, SSE) of
+                    undefined ->
+                        false;
+                    F ->
+                        gen_server:reply(F, Reply),
+                        true
+                end,
+            case maps:get(interrupted, State) of
+                true -> exit(normal);
+                false -> ok
+            end,
+            Coordinator ! {http_result_sent, Ref, self()},
+            case is_process_alive(maps:get(owner, State)) andalso is_process_alive(Coordinator) of
+                false -> exit(normal);
+                true -> ok
+            end,
+            %% Keep only immutable final/protocol state after confirmed I/O cleanup.
+            Done = maps:without(
+                [lease, gun_monitor, pending, final, mode, cleanup_deadline], State
+            ),
+            loop(Done#{
+                stage := stream_done,
+                deadline := infinity,
+                phase_deadline := infinity,
+                sse := SSE#{
+                    waiter := undefined,
+                    done => Reply,
+                    consumed => Consumed,
+                    tail := <<>>,
+                    parser := openai_sse:new(#{}),
+                    decoder := undefined
+                }
+            })
+    end;
+report(State, Result) ->
+    report_buffered(State, Result).
+
+-spec report_buffered(state(), result()) -> no_return().
+report_buffered(#{from := undefined}, _) ->
     exit(normal);
-report(#{coordinator := Coordinator, request := #{ref := Ref}, from := From}, Result) ->
+report_buffered(#{coordinator := Coordinator, request := #{ref := Ref}, from := From}, Result) ->
     gen_server:reply(From, Result),
     Coordinator ! {http_result_sent, Ref, self()},
     exit(normal).
@@ -1319,7 +1474,18 @@ header(Name, Headers) ->
     end.
 
 valid_options(Options) when is_map(Options) ->
-    keys(Options, [timeout, total_timeout_ms, timeout_ms, cacerts, follow_redirects, max_retries]) andalso
+    keys(Options, [
+        timeout,
+        total_timeout_ms,
+        timeout_ms,
+        cacerts,
+        follow_redirects,
+        max_retries,
+        stream,
+        stream_limits
+    ]) andalso
+        is_boolean(maps:get(stream, Options, false)) andalso
+        valid_stream_limits(maps:get(stream_limits, Options, #{})) andalso
         (maps:get(max_retries, Options, undefined) =:= undefined orelse
             openai_retry:valid(maps:get(max_retries, Options))) andalso
         valid_timeout(Options) andalso
@@ -1327,6 +1493,200 @@ valid_options(Options) when is_map(Options) ->
         valid_trust(maps:get(cacerts, Options, system));
 valid_options(_) ->
     false.
+
+valid_stream_limits(undefined) ->
+    true;
+valid_stream_limits(Limits) when is_map(Limits) ->
+    keys(Limits, [line_bytes, event_bytes, snapshot_bytes]) andalso
+        lists:all(fun openai_timeout:valid_duration/1, maps:values(Limits));
+valid_stream_limits(_) ->
+    false.
+
+sse_open(
+    Fin, #{from := From, request := #{ref := Ref}, status := Status, headers := Headers} = State
+) ->
+    case openai_content:new(Headers) of
+        {error, _} = Error ->
+            interrupt_result(Error, State);
+        {ok, Decoder} ->
+            ID = header(<<"x-request-id">>, Headers),
+            Meta = #{status => Status, headers => Headers, request_id => ID},
+            Cursor = openai_stream:cursor(self(), Ref, Meta),
+            maps:get(coordinator, State) ! {http_stream_opened, Ref, self()},
+            Marker = header(
+                <<"x-stainless-raw-response">>, maps:get(headers, maps:get(wire, State))
+            ),
+            Http = #{
+                status => Status,
+                headers => Headers,
+                body => <<>>,
+                trailers => [],
+                stream_cursor => Cursor
+            },
+            gen_server:reply(
+                From,
+                {ok,
+                    case Marker of
+                        undefined -> Http;
+                        _ -> Http#{raw_response => Marker}
+                    end}
+            ),
+            Limits =
+                case maps:get(stream_limits, maps:get(options, State), undefined) of
+                    undefined -> #{};
+                    Value -> Value
+                end,
+            Ready = State#{
+                from := undefined,
+                phase_deadline := infinity,
+                sse => #{
+                    parser => openai_sse:new(Limits),
+                    decoder => Decoder,
+                    tail => <<>>,
+                    ended => Fin =:= fin,
+                    credit => Fin =/= fin,
+                    waiter => undefined,
+                    protocol => #{}
+                }
+            },
+            case Fin of
+                fin ->
+                    finish({ok, #{}}, true, Ready#{
+                        sse := (maps:get(sse, Ready))#{transport_end => true}
+                    });
+                nofin ->
+                    Ready
+            end
+    end.
+
+sse_call(Action, {Caller, _} = From, #{sse := SSE, stage := Stage} = State) ->
+    Owner = maps:get(owner, State),
+    case {Action, Caller =:= Owner, maps:get(waiter, SSE)} of
+        {metadata, _, _} ->
+            H = maps:get(headers, State),
+            gen_server:reply(From, #{
+                status => maps:get(status, State),
+                headers => H,
+                request_id => header(<<"x-request-id">>, H)
+            }),
+            State;
+        {close, _, _} when Stage =:= stream_done ->
+            case maps:get(cleaned, SSE, false) of
+                true ->
+                    gen_server:reply(From, ok),
+                    exit(normal);
+                false ->
+                    finish({ok, #{}}, false, State#{sse := SSE#{waiter := From, close => true}})
+            end;
+        {close, _, Waiter} ->
+            case Waiter of
+                undefined -> ok;
+                _ -> gen_server:reply(Waiter, error_result(closed))
+            end,
+            finish({ok, #{}}, false, State#{sse := SSE#{waiter := From, close => true}});
+        {_, false, _} ->
+            gen_server:reply(From, sse_error(not_owner)),
+            State;
+        {next, true, _} when Stage =:= stream_done ->
+            Reply =
+                case maps:get(consumed, SSE) of
+                    true -> eos;
+                    false -> maps:get(done, SSE)
+                end,
+            gen_server:reply(From, Reply),
+            State#{sse := SSE#{consumed := true}};
+        {next, true, undefined} when Stage =:= finishing ->
+            State#{sse := SSE#{waiter := From}};
+        {next, true, undefined} ->
+            sse_progress(State#{sse := SSE#{waiter := From}});
+        {next, true, _} ->
+            gen_server:reply(From, sse_error(concurrent_read)),
+            State;
+        {{fail, _}, true, undefined} when Stage =:= stream_done ->
+            gen_server:reply(From, ok),
+            State#{sse := SSE#{consumed := true}};
+        {{fail, _}, true, undefined} when Stage =:= finishing ->
+            State#{sse := SSE#{waiter := From}};
+        {{fail, Error}, true, undefined} ->
+            finish(Error, false, State#{sse := SSE#{waiter := From}});
+        {state, true, _} ->
+            gen_server:reply(From, {ok, maps:get(protocol, SSE)}),
+            State;
+        {{state, Protocol}, true, _} when is_map(Protocol) ->
+            gen_server:reply(From, ok),
+            State#{sse := SSE#{protocol := Protocol}};
+        _ ->
+            gen_server:reply(From, sse_error(invalid_argument)),
+            State
+    end.
+
+sse_progress(#{sse := #{waiter := undefined}} = State) ->
+    State#{phase_deadline := infinity};
+sse_progress(#{sse := #{tail := Tail, parser := Parser} = SSE} = State) ->
+    case openai_sse:next(Tail, Parser) of
+        {error, _} = Error ->
+            interrupt_result(Error, State);
+        {event, #{data := <<"[DONE]", _/binary>>}, _, _} ->
+            finish({ok, #{}}, false, State);
+        {event, #{data := Data, event := Name}, Rest, NewParser} ->
+            try json:decode(Data) of
+                Event ->
+                    LegacyError = is_map(Event) andalso truthy(maps:get(<<"error">>, Event, null)),
+                    case LegacyError of
+                        true ->
+                            {error, Error} = sse_error(api_error),
+                            interrupt_result(
+                                {error, Error#{body => maps:get(<<"error">>, Event)}}, State
+                            );
+                        false ->
+                            gen_server:reply(maps:get(waiter, SSE), {ok, Event}),
+                            State#{
+                                phase_deadline := infinity,
+                                sse := SSE#{
+                                    tail := Rest,
+                                    parser := NewParser,
+                                    waiter := undefined,
+                                    protocol := (maps:get(protocol, SSE))#{sse_event => Name}
+                                }
+                            }
+                    end
+            catch
+                _:_ -> interrupt_result(sse_error(invalid_response), State)
+            end;
+        {more, NewParser} ->
+            sse_decode(State#{sse := SSE#{tail := <<>>, parser := NewParser}})
+    end.
+
+sse_decode(#{sse := #{decoder := Decoder} = SSE} = State) ->
+    case openai_content:next(Decoder) of
+        {error, _} = Error ->
+            interrupt_result(Error, State);
+        {data, Bytes, NewDecoder} ->
+            sse_progress(State#{sse := SSE#{decoder := NewDecoder, tail := Bytes}});
+        {more, NewDecoder} ->
+            New = State#{sse := SSE#{decoder := NewDecoder}},
+            case {maps:get(ended, SSE), maps:get(credit, SSE)} of
+                {true, _} ->
+                    case openai_sse:finish(maps:get(parser, SSE)) of
+                        ok -> finish({ok, #{}}, true, New);
+                        Error -> interrupt_result(Error, New)
+                    end;
+                {false, false} ->
+                    #{connection := Gun} = maps:get(lease, State),
+                    ok = gun:update_flow(Gun, maps:get(stream, State), 1),
+                    phase(read, now_ms(), New#{sse := (maps:get(sse, New))#{credit := true}});
+                _ ->
+                    phase(read, now_ms(), New)
+            end
+    end.
+
+sse_error(Kind) ->
+    {error, #{kind => Kind, message => <<"Stream operation failed">>}}.
+
+truthy(V) when V =:= null; V =:= false; V =:= <<>>; V =:= []; V == 0; V =:= #{} ->
+    false;
+truthy(_) ->
+    true.
 
 keys(Map, Allowed) ->
     lists:all(

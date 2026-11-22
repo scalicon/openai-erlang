@@ -1,5 +1,49 @@
 # Client examples
 
+## Responses SSE
+
+`responses_stream:run/2` makes four local public API requests: ordinary helper,
+raw stream with repeated parse of the same cursor, typed text_format with an
+application validator, and high-level retrieve with starting_after=5. The
+fixture supplies a pre-existing stored response and a keepalive preamble; no
+stored cloud resource is created. See [API examples](../docs/API.md#raw-streaming).
+This command uses a fake key, with no external requests or paid generations:
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/client-examples
+erlc -Werror -o _checkout/tmp/client-examples examples/responses_stream.erl
+erl -noshell -pa _build/test/lib/*/ebin -pa _build/test/lib/openai/test \
+  -pa _checkout/tmp/client-examples -eval '
+{ok, _} = application:ensure_all_started(cowboy),
+{ok, Bytes} = file:read_file("test/openai_sse_SUITE_data/text.sse"),
+{ok, Typed} = file:read_file("test/openai_sse_SUITE_data/structured.sse"),
+{ok, Keepalive} = file:read_file("test/openai_sse_SUITE_data/keepalive.sse"),
+Step = fun(Body) ->
+    #{expect => #{method => <<"POST">>},
+      response => #{status => 200, body => Body,
+        headers => #{<<"content-type">> => <<"text/event-stream">>}}}
+end,
+F = openai_https_fixture:start(#{routes => #{
+    <<"/v1/responses">> => [Step(Bytes), Step(Bytes), Step(Typed)],
+    <<"/v1/responses/fixture-response">> => [
+        #{expect => #{method => <<"GET">>, query => <<"stream=true">>},
+          response => #{status => 200, body => <<Keepalive/binary, Bytes/binary>>,
+            headers => #{<<"content-type">> => <<"text/event-stream">>}}}]}}),
+CA = <<"_checkout/tmp/sse-example-ca.pem">>,
+try
+    ok = file:write_file(CA, public_key:pem_encode([
+        {list_to_existing_atom("Certificate"), DER, not_encrypted} || DER <- maps:get(cacerts, F)])),
+    ok = responses_stream:run(<<(maps:get(url, F))/binary, "v1">>, CA),
+    ok = openai_https_fixture:assert_complete(F)
+after
+    ok = openai_https_fixture:stop(F),
+    _ = application:stop(openai),
+    ok = file:delete(CA)
+end,
+halt().'
+```
+
 Run from the repository root with Erlang/OTP 27+ and rebar3. These examples use
 fake keys and only public Client functions. Lifecycle examples make no network
 requests; the public request and Responses examples below contact only a local Cowboy fixture.

@@ -2,7 +2,7 @@
 
 Client lifecycle, buffered Client/Responses requests, Response/error values,
 local webhook verification and direct/raw Realtime WSS are implemented in the
-subsets below. Stream, Page, lazy wrappers and typed Realtime events remain future
+subsets below. Page, lazy wrappers and typed Realtime events remain future
 interfaces.
 Reference:
 OpenAI Python SDK **v3.52.0**, commit `311924f055110122991cc23b988a1836793551a1`.
@@ -246,8 +246,9 @@ These fixed internal limits are not Python SDK limits or public options.
 Gun flow credits count messages, not bytes: a received chunk and in-flight data
 may exceed the remaining body budget. This does not bound total VM memory,
 pre-admission callers/drivers or SDK streaming buffers.
-Semantic streaming, lazy HTTP body wrappers, Page APIs, typed Realtime events,
-HTTP/2 and Content-Encoding decoding remain unimplemented. Other HTTP resource
+Responses SSE and gzip/deflate content decoding are implemented below.
+Lazy HTTP body wrappers, Page APIs, typed Realtime events and HTTP/2 remain
+unimplemented. Other HTTP resource
 methods and the full nested schema graph are not provided by the buffered subset.
 Public Client and buffered Responses examples are available in
 [examples](../examples/README.md). Local webhook signature verification is
@@ -255,6 +256,76 @@ Public Client and buffered Responses examples are available in
 it does not send an HTTP request or implement `unwrap` or webhook event models.
 Stable Realtime direct/raw WSS is implemented as described
 [below](#direct-raw-realtime-wss); other WS namespaces/reconnect are not.
+
+### Responses SSE
+
+Raw create/retrieve `stream=true` and the high-level helper share the existing
+Client driver, admission, credentials, redirects and opening retries. Once a
+cursor is returned, failures never replay it. Raw parse returns the SAME cursor,
+without request/rewind; the SDK does not record a full SSE body and `body/1`
+rejects that wrapper. This is distinct from a lazy HTTP body wrapper.
+
+Owner-only single-reader pulls, close by any holder; owner death, Client close
+and application shutdown cancel active I/O with bounded cleanup. Natural
+exhaustion confirms release of I/O/admission; the retained cursor/driver state
+ends on close/owner/Client/application cleanup, without holding a connection
+lease. Returned immutable Response values survive close.
+
+There is no parsed-event queue; one Gun credit permits a data message. Consume
+the unparsed/decoded tail before granting more credit. This bounds delivery
+count, not bytes/VM memory. No default line/event/snapshot cap; optional
+`stream_limits` count UTF-8 line bytes excluding terminators and retained event
+field/data bytes. `snapshot_bytes` checks each retained JSON view independently:
+the current snapshot, parsed final Response, and the ordered collection of
+completed items. The bound includes user-parsed values and API extras, excludes
+SDK metadata, and is checked before retaining the new state. It is not a sum of
+duplicate representations or a limit on the Erlang heap/VM. These optional
+limits are an Erlang contract, not Python options or Python parity.
+Zero rejects nonempty values. Overflow reports `stream_limit_exceeded` and
+cleans I/O, never fabricating completion. Read timing applies while waiting for
+network data, not consumer idle time with flow paused. Optional total deadline
+includes active-operation idle time; cleanup budget is separate. Natural I/O
+completion disarms operation timers. Existing direct/CONNECT write limits remain.
+
+CR/LF/CRLF, multiline data, comments, persistent IDs and retry fields follow the
+pinned decoder. Incremental HTTP content decoding precedes strict UTF-8 framing.
+Unknown coding labels are ignored; gzip/deflate use shared OTP zlib, reversed
+supported chains (maximum five) and raw-deflate fallback. Only gzip/deflate are
+advertised. Optional br/zstd are not decoded; forcing them may fail subsequent
+JSON/UTF-8 parsing. Decode output is pumped incrementally, not capped by its
+chunk quantum. Buffered raw/decoded bytes retain the existing 1 MiB policy.
+Original entity bytes remain separate from decoded model/error data.
+
+failed/incomplete are events then `eos` on normal exhaustion. `until_done`
+drains; `get_final_response` requires a genuine completed event, otherwise
+`response_not_completed`. EOF validates UTF-8 in the last buffered line, including
+a split multibyte sequence, but drops an unfinished event without dispatching it.
+Invalid/incomplete UTF-8 returns safe `invalid_response` instead of Python's
+UnicodeDecodeError. Transport/decode/
+protocol errors remain distinct and are observed once; later next is exhausted.
+The final getter drains first: new errors propagate, while already-observed
+errors do not erase an existing completed cache. Completed alone does not stop
+reading before EOF/`[DONE]`. Python sync close is the mapping; async HTTP/1.1
+background draining for reuse is not emulated.
+
+Application schema/validator replace Python type generation/Pydantic validation;
+the SDK does not validate arbitrary schemas. Parse final-answer/null/missing
+phase, never commentary/future phase. Strict function arguments use matched
+name/namespace JSON parsing; typed tools may supply a local validator independently
+of the wire strict flag, matching Python's typed-tool branch. It is never
+sent or executed as a function call. Validator code runs in the consumer and may
+block that caller, but another holder can close the independent transport loop.
+Failures hide reason/stack/text. Raw roots pass through; the four high-level
+wrappers rebuild pinned fields and drop extras. Nested schema audit, optional
+codecs and lazy integrations remain separate from root event support.
+
+With helper `starting_after`, every delivered domain event must have an integer
+`sequence_number`; missing/null/other types return safe `invalid_response` through
+the same cleanup path, never an escaping badkey. Numbers are not renumbered.
+Pinned Python raises TypeError for several malformed cases but its non-strict
+comparison also accepts floats/bools; this typed protocol validation rejects
+those rather than claiming identical coercion. Without filtering, unknown events
+retain the existing forward-compatible delivery behavior.
 
 ### Request serialization
 
@@ -415,7 +486,7 @@ labels and non-text codec names, returns safe `unsupported_option` even for an
 empty body. This is narrower than Python/HTTPX, which can fall back to UTF-8 for
 unknown labels and has a broader codec set. Only the supported HTTP text decoders
 and their aliases are retained; no Python codec registry or non-text codecs are
-emulated. Charset coverage and Content-Encoding decompression remain incomplete.
+emulated. Charset coverage and optional br/zstd decompression remain incomplete; shared incremental gzip/deflate decoding is implemented.
 
 Binary/raw wrappers keep the original received bytes and metadata. Raw parse
 uses the same decoding rules and is repeatable after Client close; text parse
@@ -466,13 +537,13 @@ later returns that mode's existing result (including wrappers for text/binary).
 Raw still classifies non-2xx responses immediately after retry exhaustion.
 Malformed successful JSON is not retried. An empty success body needs text,
 binary/raw or none mode; finite NoneType is supported, while arbitrary casts/coercion and automatic
-Content-Encoding decoding are not supported. Full schema audit remains separate.
+optional codecs are not supported. Full schema audit remains separate.
 
 Public request input uses atom method and binary path, with query/headers/json/raw
 binary body. Verb helpers fix method and pass the same fields in their options.
 Python body maps to Erlang json, Python content to binary body. Existing positional
 omission/null/GET/raw-body semantics are unchanged; unsupported request fields,
-files/multipart/iterators and streaming fail explicitly. URL/TLS/auth/redirect
+files/multipart/iterators fail explicitly. Responses SSE uses the same pipeline. URL/TLS/auth/redirect
 restrictions remain those already documented, including explicit Authorization
 omission for a direct foreign origin. No public cancellation/async framework is
 introduced; owner/Client shutdown still use the existing monitored driver lifecycle.
@@ -766,7 +837,7 @@ remaining union is either JSON pass-through or explicitly rejected:
 | `context_management`, `conversation` string/object union, `image`, `moderation`, `include`, `tool_choice` string/object union, all `tools` variants, input_text.prompt_cache_breakpoint | JSON-native pass-through without nested model-specific transforms. Nested sentinels are rejected rather than silently pruned. |
 | `metadata`, schema/variables dictionaries, unknown extra-body fields | Arbitrary JSON preserved, including nested nulls and array order. No recursive omission or atom-key aliases. |
 | Python datetime/BaseModel/file/generator values, non-JSON atoms or nested SDK sentinels outside the boundaries above | Explicit safe invalid_argument; no Python-object coercion/validation framework. |
-| `stream=true`, directly or through extra_body, lazy HTTP body wrappers and arbitrary resource casts | Explicit unsupported_option before callback/network. Only buffered false/null/absent stream is supported. |
+| Named `stream=true` | Pull SSE cursor; raw parse shares it without HTTP/rewind. Later extra_body/query change wire values, not return mode, following Python. Lazy wrappers/arbitrary casts remain unsupported. |
 
 These are representation checks, not a claim of Python strict validation or a
 complete union audit. Each uncovered branch above is allowed only as JSON; its
@@ -792,7 +863,7 @@ ResponseError.misalignment and other tool/annotation/logprob/output unions remai
 opaque; default serialization preserves their JSON. Advanced serialization that
 needs their unavailable descriptors returns unsupported_option. Unknown response
 fields remain data; metadata never becomes API JSON. Structured-output parsing,
-schema validation, streaming unions and the rest of the namespace are future work.
+schema validation and the rest of the nested namespace remain separate from implemented SSE event roots.
 
 Remaining response branches `access_programs`, non-string `instructions`,
 `conversation`, `image`, `input_transformations`, `moderation`, `prompt`,
@@ -826,9 +897,9 @@ GET-body suppression. Unlike create's named-body merge, delete's extra_body has
 no named body to merge: its JSON dictionary is not recursively or top-level pruned.
 Unsupported nested SDK sentinel values are errors.
 
-Only buffered false/null/absent stream is supported; true is rejected before
-credentials/network, including any repeated extra-query stream=true value.
-Semantic streaming and lazy HTTP body wrappers remain separate future features.
+Buffered false/null/absent and pull SSE true are supported. Lazy HTTP body
+wrappers remain separate future features. Structured query retains its existing
+precedence; streaming retrieve sends the effective query to the server.
 Buffered retrieve reuses the existing selected descriptors/opaque union boundaries;
 it does not complete the Responses schema namespace or validate arbitrary tools.
 
@@ -858,8 +929,8 @@ raw HTTP data is explicit untrusted data and is not appended to diagnostics.
 
 ## Public handles and operations
 
-Only the implemented functions listed in [API](API.md) are available. The Stream,
-Page and typed Connection operations below remain target contracts; the current
+Only the implemented functions listed in [API](API.md) are available. Page and
+typed Connection operations below remain target contracts; the current
 Realtime subset exposes connect/send_raw/recv_bytes/close, not typed recv/send.
 
 | Contract | Erlang signatures and return variants | Python counterpart | Ownership and lifecycle |
@@ -867,7 +938,7 @@ Realtime subset exposes connect/send_raw/recv_bytes/close, not typed recv/send.
 | Client creation | `openai:new(Options) -> {ok, Client} \| {error, Error}` | `OpenAI(...)` | Local validation and a new coordinator/context; no DNS/TCP/TLS until needed. Independent clients have independent lifetimes. Creator death does not close Client. |
 | Client overrides | `openai:with_options(Client, Options) -> {ok, Derived} \| {error, Error}` | `client.copy(...)` / `client.with_options(...)` | Immutable overrides, same coordinator/context, no connection or new coordinator. Precedence: request overrides → derived overrides → client defaults. Chaining inherits the parent's effective overrides. |
 | Client close | `openai:close(Client) -> ok \| {error, Error}` | `client.close()` / context exit | Any process holding an original/derived handle may close their shared HTTP context, including cleanup of its owned HTTP resources. An already-open Realtime Connection remains usable. Repeated close is safe. Independent clients and the Gun application remain running. |
-| Stream | `openai_stream:next(Stream) -> {ok, Event} \| eos \| {error, Error}`; `close(Stream) -> ok \| {error, Error}` | `next(stream)` / iteration; `stream.close()` | Stable process-backed handle, owned by the opening consumer. Owner-only reads, one active reader. Natural completion releases the request/lease; queued events and final snapshot remain until drained/closed as applicable. Repeated exhausted reads return `eos`, without another request. |
+| Stream | `openai_stream:next(Stream) -> {ok, Event} \| eos \| {error, Error}`; `close(Stream) -> ok \| {error, Error}` | `next(stream)` / iteration; `stream.close()` | Stable process-backed handle, owned by the opening consumer. Owner-only reads, one active reader. Natural completion releases the request/lease; unparsed tail and final snapshot remain until drained/closed as applicable. Repeated exhausted reads return `eos`, without another request. Close has a 2000 ms operation/cleanup budget and confirms driver DOWN; an already dead cursor is a no-op, not retrospective proof of successful cleanup. |
 | Connection opening | Resource `connect(Client, Options) -> {ok, Connection} \| {error, Error}` | Resource `connect(...)` manager, followed by context entry | Returns after successful WSS connection. A separate driver owns session state; the opening consumer owns reads. Only methods present in the corresponding Python resource are promised. |
 | Connection operations | Protocol module: `send(Connection, Event) -> ok \| {error, Error}`; `recv(Connection) -> {ok, Event} \| {error, Error}`; `recv_bytes(Connection) -> {ok, binary()} \| {error, Error}`; `parse_event(Data) -> {ok, Event} \| {error, Error}` | `connection.send/recv/recv_bytes/parse_event` | Any holder may send; only owner may read. `recv` and `recv_bytes` share one queue/reader and consume complete application messages, not frames. `parse_event/1` is pure and does not consume the queue. |
 | Connection close | Protocol module: `close(Connection) -> ok \| {error, Error}`; `close(Connection, #{code => Code, reason => Reason}) -> ok \| {error, Error}` | `connection.close(code=1000, reason="")` | Any holder may close this session. Defaults: code `1000`, reason `<<>>`. Preserve peer close code/reason separately from requested close options; do not manufacture a received normal close when no close message arrived. |
@@ -879,7 +950,7 @@ Realtime subset exposes connect/send_raw/recv_bytes/close, not typed recv/send.
 Buffered Response value helpers and HTTP error classification are implemented
 above the raw transport; buffered Responses create/retrieve/delete, cancel,
 compact and input-token count are implemented,
-while other resource methods, Page and Stream APIs remain future
+while other resource methods and Page APIs remain future
 work. Model adaptation uses the internal parser and returns immutable values
 through these public resources. It does not create a process or change HTTP cleanup/reuse behavior.
 
@@ -935,7 +1006,10 @@ Both serialization helpers default to `use_api_names => true`,
 `exclude_unset => true`, `exclude_defaults => false`, `exclude_none => false`,
 matching the Python helpers. `use_api_names => false` uses known model field
 names, still as binaries. `exclude_unset => false` permits known missing-field
-defaults to be included, without changing stored presence. `exclude_defaults`
+defaults to be included, without changing stored presence. In the non-strict
+constructed-model subset, missing required fields materialize as null with
+that option too; they remain absent with the default `exclude_unset=true`.
+`exclude_defaults`
 compares with declared model defaults, even for explicitly supplied values.
 `exclude_none` excludes null model fields according to model serialization rules;
 it is not a global filter on arbitrary dictionary entries or array elements.
@@ -1076,11 +1150,22 @@ A non-owner read returns `kind => not_owner`; competing reads return
 failures and access after close are normalized, never raw `noproc`/Gun exits.
 After close, reads return `kind => closed`; the snapshot is no longer accessible.
 
-Stream completion, premature EOF and failure are distinct. Deliver queued events
-in endpoint-defined order before the terminal outcome; a failed outcome does
-not become `eos`. Retain final results until explicit/owner/client cleanup;
-partial snapshots are not completed responses. Endpoint helpers define their
-own completion semantics without issuing a second request.
+Stream cursor exhaustion and resource completion are distinct. Deliver events
+in endpoint-defined order; failed/incomplete remain events and normal exhaustion
+then returns `eos`. Transport/decode errors are reported separately before the
+cursor is exhausted. Retain genuine completed final results until cleanup;
+partial snapshots never satisfy `get_final_response`. No helper issues a second
+request. The high-level accumulator requires `response.created` before domain
+events. One explicit compatibility adaptation permits the confirmed service
+heartbeat before or after it: an exact two-field JSON object with string
+`type=keepalive` and a nonnegative integer `sequence_number`, with SSE event name
+absent or `keepalive`. Raw preserves the event. The high-level helper consumes it
+without changing Response state, sequence numbers or cursor filtering. This
+differs from pinned Python, which raises before created and exposes the heartbeat
+after created. Domain-bearing/extra-field variants, mismatched event names,
+unknown types and malformed JSON retain their ordinary delivery/error behavior.
+Heartbeat-only EOF cannot provide a completed Response. Heartbeat traffic does
+not disable total deadlines or lifecycle cancellation, and adds no new timer.
 
 For WebSocket reads, keep these outcomes distinct:
 

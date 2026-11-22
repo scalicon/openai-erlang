@@ -32,7 +32,9 @@ raw_body retains the original bytes as an Erlang extension.
     body := binary(),
     trailers => [{binary(), binary()}],
     request_id => binary(),
-    raw_response => binary()
+    raw_response => binary(),
+    stream_cursor => openai_stream:stream(),
+    raw_body => binary()
 }.
 
 -doc """
@@ -41,7 +43,7 @@ A raw 401 becomes an authentication_error value. The caller supplies a non-2xx
 result; this internal function does not perform success decoding.
 """.
 -spec from_http(http()) -> openai:error().
-from_http(#{status := Status, headers := Headers, body := Raw}) ->
+from_http(#{status := Status, headers := Headers, body := Raw} = Http) ->
     Parsed = decode(Raw),
     Body =
         case Parsed of
@@ -54,7 +56,7 @@ from_http(#{status := Status, headers := Headers, body := Raw}) ->
         status => Status,
         headers => Headers,
         body => Body,
-        raw_body => Raw
+        raw_body => maps:get(raw_body, Http, Raw)
     },
     WithId =
         case request_id(Headers) of

@@ -9,6 +9,10 @@
 - [Client request methods](#client-request-methods)
   - [Request security](#request-security)
 - [Responses](#responses)
+  - [Responses SSE streams](#responses-sse-streams)
+    - [Raw streaming](#raw-streaming)
+    - [Typed text format](#typed-text-format)
+    - [Streaming retrieve](#streaming-retrieve)
   - [openai_responses:create/2,3](#openai_responsescreate23)
   - [openai_responses:retrieve/2,3,4](#openai_responsesretrieve234)
   - [openai_responses:delete/2,3](#openai_responsesdelete23)
@@ -172,7 +176,9 @@ An internal request reference is generated; callers do not supply one.
 timing/retry options inherit Client values. `verb_options()` additionally accepts
 `query`, `headers`, `json` and `body`; the verb fixes method and takes `path` as
 its second argument. TLS/proxy settings belong to Client options. Arbitrary
-casts, streaming, multipart/files and unknown options are explicitly rejected.
+casts, multipart/files and unknown options are explicitly rejected. `stream => true`
+is supported with `responses` / `{raw,responses}` and the same optional
+`stream_limits`; it selects the SSE cursor described below.
 
 | `response_mode` | Successful return value |
 |---|---|
@@ -315,11 +321,136 @@ Client close. Both modes return normalized errors for non-2xx status after retri
 Response status is `failed` or `incomplete` remains `{ok, Response}`. Handle errors
 with `case` as in the [runnable local example](../examples/responses_create.erl).
 
-`stream => true` is explicitly unsupported, including through `extra_body`;
-SSE and lazy HTTP body wrappers are not implemented. Structured-output parsing,
-tool execution and non-JSON Python objects are outside this buffered binding.
+The named `stream => true` returns a pull cursor instead
+of a buffered Response. `{raw,responses}` preserves opening metadata and
+`parse/1` returns that same cursor, without a request or rewind. See
+[Responses SSE streams](#responses-sse-streams). Lazy HTTP body wrappers,
+tool execution and non-JSON Python objects remain unsupported. As in Python,
+`extra_body` changes wire JSON, not the independently selected return mode;
+`extra_query` on retrieve likewise does not change the named stream selection.
 Python counterparts: [Responses.create / with_raw_response](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/responses/responses.py#L1345),
 [request types](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/response_create_params.py).
+
+### Responses SSE streams
+
+`openai_responses:stream(Client, Params)` and `stream(Client, Params, Options)`
+return `{ok, openai_stream:stream()} | {error, openai:error()}`. This call opens
+the request immediately; Python's manager defers opening until context entry.
+No separate Erlang manager process is needed. The helper requires
+`model` and `input` for a new response. Alternatively supply `response_id` to
+retrieve a stored stream, with optional `include`, `include_obfuscation`,
+`starting_after`, `tools` and `text_format`. Do not mix new-response parameters
+with `response_id`. The helper filters its cursor locally after accumulation;
+ordinary streaming `retrieve` sends `starting_after` to the server. Neither reconnects.
+
+```erlang
+{ok, Stream} = openai_responses:stream(Client,
+    #{model => <<"gpt-6-luna">>, input => <<"Reply briefly.">>, store => false}),
+try
+    case openai_responses_stream:get_final_response(Stream) of
+        {ok, Response} -> openai_response:output_text(Response);
+        {error, Error} -> maps:get(kind, Error)
+    end
+after
+    ok = openai_stream:close(Stream)
+end.
+```
+
+| Operation | Result |
+|---|---|
+| `openai_stream:next(Stream)` | `{ok, EventMap} \| eos \| {error, Error}`; owner-only single pull |
+| `openai_stream:metadata(Stream)` | Opening HTTP metadata or error; does not consume |
+| `openai_stream:close(Stream)` | `ok \| {error, Error}` after bounded cleanup; any holder |
+| `openai_stream:fold(Stream, Fun, Acc)` | `{ok, Acc} \| {error, Error}`; `Fun(Event, Acc)` in caller, `{halt, Acc}` stops early; always closes |
+| `openai_stream:consume(Stream, Fun)` | `ok \| {error, Error}`; optional event callback, `stop` ends early; always closes |
+| `openai_responses_stream:until_done(Stream)` | `ok \| {error, Error}`; drains the same cursor |
+| `openai_responses_stream:get_final_response(Stream)` | `{ok, Response} \| {error, Error}`; requires completed |
+
+Events use binary JSON keys. Text/function delta wrappers add `snapshot`, text
+done adds `parsed`, and completed carries the parsed response map. Locally use
+`openai_response:construct(EventMap, stream_event)` with existing `to_map/1,2`
+and `to_json/1,2`; this maps event model helpers without an HTTP request.
+Its metadata status is `undefined`, not an invented server status. Streaming
+final values carry real opening metadata but `body/1` rejects them: an event
+value is not a buffered copy of the original SSE HTTP body.
+
+Optional `text_format` is `#{name => Name, schema => StrictSchema, parse => Validator}`.
+The application supplies the supported strict schema and
+`fun((UTF8Bytes) -> {ok, JSONValue} | {error, Reason})` implementing validation,
+coercion and defaults. SDK does not validate arbitrary JSON Schema. Only schema
+is sent; `text.format` conflicts are rejected. Callback failures become safe
+`validator_failed`, without reason/text. Final-answer/null/missing phase is
+parsed; commentary is not. Strict function arguments use JSON decoding; a local
+`parse` callback on a typed tool supplies application validation, independently
+of its wire `strict` flag. Tools are never executed.
+
+The high-level helper skips only the confirmed service keepalive; raw preserves
+it. This is an explicit [difference from pinned Python](CONTRACTS.md#cleanup-and-terminal-outcomes),
+not a generic unknown-event filter.
+
+Options reuse phase timeout, optional total deadline, retries and extras;
+`stream_limits` optionally sets nonnegative `line_bytes`, `event_bytes`,
+`snapshot_bytes` or `null`, with no default byte cap. See
+[stream contracts](CONTRACTS.md#responses-sse) for limits, errors and lifecycle.
+Python counterparts: [raw Stream](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_streaming.py),
+[Responses stream/state](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/streaming/responses/_responses.py).
+
+#### Raw streaming
+
+Repeated parse returns the same cursor, including after reads; it does not rewind.
+
+```erlang
+{ok, Raw} = openai_responses:create(Client,
+    #{model => <<"gpt-6-luna">>, input => <<"Hi.">>, stream => true, store => false},
+    #{response_mode => {raw, responses}}),
+{ok, S} = openai_response:parse(Raw),
+try
+    {ok, S} = openai_response:parse(Raw),
+    Event = openai_stream:next(S),
+    {ok, S} = openai_response:parse(Raw),
+    {openai_response:metadata(Raw), Event}
+after ok = openai_stream:close(S) end.
+```
+
+#### Typed text format
+
+The application validates the decoded value; supplying a schema alone does not
+install a validator.
+
+```erlang
+Format = #{name => <<"Answer">>,
+    schema => #{<<"type">> => <<"object">>,
+        <<"properties">> => #{<<"value">> => #{<<"type">> => <<"string">>}},
+        <<"required">> => [<<"value">>], <<"additionalProperties">> => false},
+    parse => fun(Bytes) ->
+        case json:decode(Bytes) of
+            #{<<"value">> := Value} = Data when map_size(Data) =:= 1, is_binary(Value) -> {ok, Data};
+            _ -> {error, invalid_answer}
+        end
+    end},
+{ok, S} = openai_responses:stream(Client,
+    #{model => <<"gpt-6-luna">>, input => <<"Return value OK.">>,
+      text_format => Format, store => false}),
+try openai_responses_stream:get_final_response(S)
+after ok = openai_stream:close(S) end.
+```
+
+#### Streaming retrieve
+
+Use an accessible stored Response ID. This helper accumulates first, then
+filters events locally; it still needs the original lifecycle events.
+
+```erlang
+{ok, S} = openai_responses:stream(Client,
+    #{response_id => StoredID, starting_after => 5}),
+try
+    NextEvent = openai_stream:next(S),
+    {NextEvent, openai_responses_stream:get_final_response(S)}
+after ok = openai_stream:close(S) end.
+```
+
+The [runnable local example](../examples/README.md#responses-sse) demonstrates
+all three with fake credentials and saved captures.
 
 ### openai_responses:retrieve/2,3,4
 
@@ -331,14 +462,14 @@ path segment; do not pre-encode it. No `resp_` prefix validation is imposed.
 
 `Params` is `openai_responses:retrieve_params()` with optional `include` (binary
 list), `include_obfuscation` (boolean), `starting_after` (integer) and `stream`
-(false/null/absent). There are no inserted query defaults. `undefined`/`omit`
+(boolean/null/absent). There are no inserted query defaults. `undefined`/`omit`
 omit a named parameter; query `null` removes an inherited value at encoding.
 Options use `openai_responses:create_options()`: `responses` default or
 `{raw,responses}`, extra headers/query/body and existing timing/retry overrides.
 Extra query overrides named query before Client merge; arrays use brackets,
 ordered pairs retain explicit repetitions. GET sends no JSON body/Content-Type,
-including when valid JSON `extra_body` is supplied. Streaming/lazy modes remain
-unsupported. Retrieval requires a stored, accessible response; `store=false`
+including when valid JSON `extra_body` is supplied. `stream=true` supports SSE;
+lazy modes remain unsupported. Retrieval requires a stored, accessible response; `store=false`
 create IDs must not be assumed retrievable.
 
 ```erlang

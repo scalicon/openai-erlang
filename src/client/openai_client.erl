@@ -211,6 +211,7 @@
     monitor := reference(),
     down := boolean(),
     reported := boolean(),
+    streaming => boolean(),
     waiters := [gen_server:from()]
 }.
 %% State has no derived handles/credentials. Closed means the process is gone.
@@ -599,6 +600,13 @@ handle_info({auth_result, View, Pid, JobRef, Result}, #{auth := Cache} = State) 
     });
 handle_info({auth_timeout, View, M}, #{auth := Cache} = State) ->
     transition(State#{auth := openai_auth_cache:timeout(View, M, Cache)});
+handle_info({http_stream_opened, Ref, Pid}, #{requests := Requests} = State) ->
+    case maps:find(Ref, Requests) of
+        {ok, #{pid := Pid} = Driver} ->
+            {noreply, State#{requests := Requests#{Ref := Driver#{streaming => true}}}};
+        _ ->
+            {noreply, State}
+    end;
 handle_info({http_result_sent, Ref, Pid}, #{requests := Requests} = State) ->
     case maps:find(Ref, Requests) of
         {ok, #{pid := Pid} = Driver} ->
@@ -999,7 +1007,13 @@ register_request(Config, Ref, Deadline, From, #{requests := Requests} = State) -
                     IO, maps:get(auth_job, Config, undefined), maps:get(auth, State)
                 )
         end,
-    PublicCount = length([R || R <- maps:values(Requests), not maps:is_key(auth_io, R)]),
+    PublicCount = length([
+        R
+     || {RequestRef, R} <- maps:to_list(Requests),
+        not maps:is_key(auth_io, R),
+        not (maps:get(streaming, R, false) andalso maps:get(reported, R) andalso
+            not request_owns_resources(RequestRef, R, State))
+    ]),
     case IO =/= undefined andalso not Private of
         true ->
             {reply, closed(), State};
@@ -1055,21 +1069,10 @@ cancel_request(Ref, From, #{requests := Requests} = State) ->
             {reply, failure(unknown_request, <<"Request is not active">>), State}
     end.
 
-finish_requests(#{requests := Requests, connections := Entries} = State) ->
+finish_requests(#{requests := Requests} = State) ->
     Remaining = maps:filter(
         fun(Ref, Driver) ->
-            ConnectionOwned = lists:any(
-                fun(#{holder := Holder}) ->
-                    Holder =:= maps:get(pid, Driver)
-                end,
-                maps:values(Entries)
-            ),
-            AuthOwned =
-                case maps:find(auth_view, Driver) of
-                    {ok, View} -> openai_auth_cache:owns(View, Ref, maps:get(auth, State));
-                    error -> false
-                end,
-            case maps:get(down, Driver) andalso not ConnectionOwned andalso not AuthOwned of
+            case maps:get(down, Driver) andalso not request_owns_resources(Ref, Driver, State) of
                 true ->
                     lists:foreach(
                         fun(F) ->
@@ -1085,6 +1088,20 @@ finish_requests(#{requests := Requests, connections := Entries} = State) ->
         Requests
     ),
     State#{requests := Remaining}.
+
+request_owns_resources(Ref, Driver, State) ->
+    ConnectionOwned = lists:any(
+        fun(#{holder := Holder}) ->
+            Holder =:= maps:get(pid, Driver)
+        end,
+        maps:values(maps:get(connections, State))
+    ),
+    AuthOwned =
+        case maps:find(auth_view, Driver) of
+            {ok, View} -> openai_auth_cache:owns(View, Ref, maps:get(auth, State));
+            error -> false
+        end,
+    ConnectionOwned orelse AuthOwned.
 
 mark_auth_request(Ref, View, #{requests := Requests} = State) ->
     case maps:find(Ref, Requests) of

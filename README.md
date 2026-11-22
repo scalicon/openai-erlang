@@ -8,7 +8,9 @@ cancel, compact and input-token count are implemented.
 Stable Realtime supports direct WSS opening and raw text/binary exchange;
 see [Realtime API](docs/API.md#realtime-raw-wss) and the
 [local example](examples/README.md#local-raw-realtime-wss).
-Other HTTP resource methods, streaming, typed Realtime events and reconnect are not yet implemented;
+Responses create/retrieve also support pull-based SSE and high-level
+[stream helpers](docs/API.md#responses-sse-streams).
+Other HTTP resource methods, typed Realtime events and reconnect are not yet implemented;
 client creation does not open network connections.
 
 Local [webhook signature verification](docs/API.md#webhooks) uses `webhook_secret`

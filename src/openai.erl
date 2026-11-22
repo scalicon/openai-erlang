@@ -53,6 +53,8 @@ See docs/CONTRACTS.md.
     body => binary()
 }.
 -type request_options() :: #{
+    stream => boolean(),
+    stream_limits => openai_sse:limits(),
     response_mode := openai_response:mode(),
     security => security(),
     timeout => request_timeout() | undefined,
@@ -61,6 +63,8 @@ See docs/CONTRACTS.md.
     follow_redirects => boolean()
 }.
 -type verb_options() :: #{
+    stream => boolean(),
+    stream_limits => openai_sse:limits(),
     response_mode := openai_response:mode(),
     security => security(),
     timeout => request_timeout() | undefined,
@@ -72,7 +76,8 @@ See docs/CONTRACTS.md.
     json => openai_request:json_value() | omit | undefined,
     body => binary()
 }.
--type response_value() :: openai_response:response() | openai_request:json_value().
+-type response_value() ::
+    openai_response:response() | openai_stream:stream() | openai_request:json_value().
 -type result() :: {ok, response_value()} | {error, error()}.
 
 -doc "Creates a local client context without network I/O. Requires a running openai application.".
@@ -117,15 +122,29 @@ both true, bearer first and admin fallback. An explicit map replaces that defaul
 missing flags are false. Resource wrappers select their own authentication.
 Non-2xx results are classified after retries, including raw mode. Unsupported
 options/modes fail before credential evaluation or networking. No resource method,
-streaming, multipart or arbitrary Python cast/coercion is implied.
+multipart or arbitrary Python cast/coercion is implied. stream=true with the
+Responses modes selects a pull SSE cursor; stream_limits are optional byte budgets.
 """.
 -spec request(client(), request(), request_options()) -> result().
 request(Client, Request, #{response_mode := Mode} = Options) when is_map(Request) ->
     RequestKeys = [method, path, query, headers, json, body],
     OptionKeys = [
-        response_mode, security, timeout, total_timeout_ms, max_retries, follow_redirects
+        response_mode,
+        security,
+        timeout,
+        total_timeout_ms,
+        max_retries,
+        follow_redirects,
+        stream,
+        stream_limits
     ],
-    case valid_mode(Mode) andalso keys(Request, RequestKeys) andalso keys(Options, OptionKeys) of
+    StreamMode =
+        maps:get(stream, Options, false) =/= true orelse
+            Mode =:= responses orelse Mode =:= {raw, responses},
+    case
+        StreamMode andalso valid_mode(Mode) andalso keys(Request, RequestKeys) andalso
+            keys(Options, OptionKeys)
+    of
         true -> request_mode(Client, Request, Options, Mode);
         false -> invalid_request()
     end;

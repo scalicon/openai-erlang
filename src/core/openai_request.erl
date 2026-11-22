@@ -141,6 +141,7 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
         Custom = maps:get(headers, Request, []),
         check(validate_headers(Custom) =:= ok),
         Defaults = [
+            {<<"Accept-Encoding">>, <<"gzip, deflate">>},
             {<<"Accept">>, <<"application/json">>},
             {<<"Content-Type">>, <<"application/json">>}
         ],

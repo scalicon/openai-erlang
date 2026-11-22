@@ -1,0 +1,1075 @@
+{
+  "reference_version": "3.52.0",
+  "reference_sha": "311924f055110122991cc23b988a1836793551a1",
+  "cases": [
+    {
+      "test": "tests/lib/responses/test_null_content.py::test_stream_explicit_null_message_content[sync]",
+      "events": [
+        {
+          "response": {
+            "id": "resp_test",
+            "status": "in_progress"
+          },
+          "sequence_number": 0,
+          "type": "response.created"
+        },
+        {
+          "response": {
+            "id": "resp_test",
+            "model": "test-model",
+            "output": [
+              {
+                "id": "msg_test",
+                "content": null,
+                "role": "assistant",
+                "status": "completed",
+                "type": "message"
+              }
+            ],
+            "status": "completed"
+          },
+          "sequence_number": 1,
+          "type": "response.completed"
+        }
+      ],
+      "outcomes": [
+        {
+          "events": [
+            {
+              "response": {
+                "id": "resp_test",
+                "output": [],
+                "status": "in_progress"
+              },
+              "sequence_number": 0,
+              "type": "response.created"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "response": {
+                "id": "resp_test",
+                "model": "test-model",
+                "output": [
+                  {
+                    "id": "msg_test",
+                    "content": [],
+                    "role": "assistant",
+                    "status": "completed",
+                    "type": "message"
+                  }
+                ],
+                "status": "completed"
+              },
+              "sequence_number": 1,
+              "type": "response.completed"
+            }
+          ],
+          "final": {
+            "id": "resp_test",
+            "model": "test-model",
+            "output": [
+              {
+                "id": "msg_test",
+                "content": [],
+                "role": "assistant",
+                "status": "completed",
+                "type": "message"
+              }
+            ],
+            "status": "completed"
+          }
+        }
+      ],
+      "tools": []
+    },
+    {
+      "test": "tests/lib/responses/test_null_output.py::test_retained_completed_call_identity[enriched-sync]",
+      "events": [
+        {
+          "response": {
+            "id": "resp_test",
+            "output": []
+          },
+          "sequence_number": 0,
+          "type": "response.created"
+        },
+        {
+          "item": {
+            "arguments": "{}",
+            "call_id": "call_original",
+            "name": "lookup",
+            "type": "function_call",
+            "status": "completed"
+          },
+          "output_index": 7,
+          "sequence_number": 1,
+          "type": "response.output_item.added"
+        },
+        {
+          "item": {
+            "arguments": "{}",
+            "call_id": "call_original",
+            "name": "lookup",
+            "type": "function_call",
+            "status": "completed"
+          },
+          "output_index": 7,
+          "sequence_number": 2,
+          "type": "response.output_item.done"
+        },
+        {
+          "response": {
+            "id": "resp_test",
+            "output": [
+              {
+                "arguments": "{}",
+                "call_id": "call_original",
+                "name": "lookup",
+                "type": "function_call",
+                "id": "fc_final",
+                "status": "completed"
+              }
+            ],
+            "status": "completed"
+          },
+          "sequence_number": 3,
+          "type": "response.completed"
+        }
+      ],
+      "outcomes": [
+        {
+          "events": [
+            {
+              "response": {
+                "id": "resp_test",
+                "output": []
+              },
+              "sequence_number": 0,
+              "type": "response.created"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "item": {
+                "arguments": "{}",
+                "call_id": "call_original",
+                "name": "lookup",
+                "type": "function_call",
+                "status": "completed"
+              },
+              "output_index": 7,
+              "sequence_number": 1,
+              "type": "response.output_item.added"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "item": {
+                "arguments": "{}",
+                "call_id": "call_original",
+                "name": "lookup",
+                "type": "function_call",
+                "status": "completed"
+              },
+              "output_index": 7,
+              "sequence_number": 2,
+              "type": "response.output_item.done"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "response": {
+                "id": "resp_test",
+                "output": [
+                  {
+                    "arguments": "{}",
+                    "call_id": "call_original",
+                    "name": "lookup",
+                    "type": "function_call",
+                    "id": "fc_final",
+                    "status": "completed",
+                    "parsed_arguments": null
+                  }
+                ],
+                "status": "completed"
+              },
+              "sequence_number": 3,
+              "type": "response.completed"
+            }
+          ],
+          "final": {
+            "id": "resp_test",
+            "output": [
+              {
+                "arguments": "{}",
+                "call_id": "call_original",
+                "name": "lookup",
+                "type": "function_call",
+                "id": "fc_final",
+                "status": "completed",
+                "parsed_arguments": null
+              }
+            ],
+            "status": "completed"
+          }
+        }
+      ],
+      "tools": []
+    },
+    {
+      "test": "tests/lib/responses/test_null_output_items.py::test_lifecycle_response_cannot_change_identity[response.queued-null-changed-sync]",
+      "events": [
+        {
+          "response": {
+            "id": "resp_test",
+            "output": []
+          },
+          "sequence_number": 0,
+          "type": "response.created"
+        },
+        {
+          "item": {
+            "arguments": "{}",
+            "call_id": "call_identity",
+            "name": "lookup",
+            "type": "function_call",
+            "id": "fc_identity",
+            "status": "completed"
+          },
+          "output_index": 3,
+          "sequence_number": 1,
+          "type": "response.output_item.added"
+        },
+        {
+          "item": {
+            "arguments": "{}",
+            "call_id": "call_identity",
+            "name": "lookup",
+            "type": "function_call",
+            "id": "fc_identity",
+            "status": "completed"
+          },
+          "output_index": 3,
+          "sequence_number": 2,
+          "type": "response.output_item.done"
+        },
+        {
+          "response": {
+            "id": "resp_other",
+            "output": null,
+            "status": "completed"
+          },
+          "sequence_number": 3,
+          "type": "response.queued"
+        }
+      ],
+      "outcomes": [
+        {
+          "events": [
+            {
+              "response": {
+                "id": "resp_test",
+                "output": []
+              },
+              "sequence_number": 0,
+              "type": "response.created"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "item": {
+                "arguments": "{}",
+                "call_id": "call_identity",
+                "name": "lookup",
+                "type": "function_call",
+                "id": "fc_identity",
+                "status": "completed"
+              },
+              "output_index": 3,
+              "sequence_number": 1,
+              "type": "response.output_item.added"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "item": {
+                "arguments": "{}",
+                "call_id": "call_identity",
+                "name": "lookup",
+                "type": "function_call",
+                "id": "fc_identity",
+                "status": "completed"
+              },
+              "output_index": 3,
+              "sequence_number": 2,
+              "type": "response.output_item.done"
+            }
+          ],
+          "final": null
+        },
+        {
+          "error": true
+        }
+      ],
+      "tools": []
+    },
+    {
+      "test": "tests/lib/responses/test_null_output_items.py::test_final_output_rejects_unfinished_real_item[0-null-sync]",
+      "events": [
+        {
+          "response": {
+            "id": "resp_test",
+            "output": []
+          },
+          "sequence_number": 0,
+          "type": "response.created"
+        },
+        {
+          "item": {
+            "id": "msg_test",
+            "content": [],
+            "role": "assistant",
+            "status": "in_progress",
+            "type": "message"
+          },
+          "output_index": 0,
+          "sequence_number": 1,
+          "type": "response.output_item.added"
+        },
+        {
+          "item": {
+            "arguments": "{}",
+            "call_id": "call_test",
+            "name": "lookup",
+            "type": "function_call",
+            "id": "fc_test",
+            "status": "completed"
+          },
+          "output_index": 1,
+          "sequence_number": 2,
+          "type": "response.output_item.added"
+        },
+        {
+          "item": {
+            "arguments": "{}",
+            "call_id": "call_test",
+            "name": "lookup",
+            "type": "function_call",
+            "id": "fc_test",
+            "status": "completed"
+          },
+          "output_index": 1,
+          "sequence_number": 3,
+          "type": "response.output_item.done"
+        },
+        {
+          "response": {
+            "id": "resp_test",
+            "output": null,
+            "status": "completed"
+          },
+          "sequence_number": 4,
+          "type": "response.completed"
+        }
+      ],
+      "outcomes": [
+        {
+          "events": [
+            {
+              "response": {
+                "id": "resp_test",
+                "output": []
+              },
+              "sequence_number": 0,
+              "type": "response.created"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "item": {
+                "id": "msg_test",
+                "content": [],
+                "role": "assistant",
+                "status": "in_progress",
+                "type": "message"
+              },
+              "output_index": 0,
+              "sequence_number": 1,
+              "type": "response.output_item.added"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "item": {
+                "arguments": "{}",
+                "call_id": "call_test",
+                "name": "lookup",
+                "type": "function_call",
+                "id": "fc_test",
+                "status": "completed"
+              },
+              "output_index": 1,
+              "sequence_number": 2,
+              "type": "response.output_item.added"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "item": {
+                "arguments": "{}",
+                "call_id": "call_test",
+                "name": "lookup",
+                "type": "function_call",
+                "id": "fc_test",
+                "status": "completed"
+              },
+              "output_index": 1,
+              "sequence_number": 3,
+              "type": "response.output_item.done"
+            }
+          ],
+          "final": null
+        },
+        {
+          "error": true
+        }
+      ],
+      "tools": []
+    },
+    {
+      "test": "tests/lib/responses/test_null_output_items.py::test_unfinished_sparse_index_cannot_be_reused_after_omission[sync]",
+      "events": [
+        {
+          "response": {
+            "id": "resp_test",
+            "output": []
+          },
+          "sequence_number": 0,
+          "type": "response.created"
+        },
+        {
+          "item": {
+            "arguments": "",
+            "call_id": "call_test",
+            "name": "lookup",
+            "type": "function_call",
+            "id": "fc_test",
+            "status": "in_progress"
+          },
+          "output_index": 99,
+          "sequence_number": 1,
+          "type": "response.output_item.added"
+        },
+        {
+          "response": {
+            "id": "resp_test",
+            "output": []
+          },
+          "sequence_number": 2,
+          "type": "response.in_progress"
+        },
+        {
+          "item": {
+            "arguments": "",
+            "call_id": "call_test",
+            "name": "lookup",
+            "type": "function_call",
+            "id": "other",
+            "status": "in_progress"
+          },
+          "output_index": 99,
+          "sequence_number": 3,
+          "type": "response.output_item.added"
+        }
+      ],
+      "outcomes": [
+        {
+          "events": [
+            {
+              "response": {
+                "id": "resp_test",
+                "output": []
+              },
+              "sequence_number": 0,
+              "type": "response.created"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "item": {
+                "arguments": "",
+                "call_id": "call_test",
+                "name": "lookup",
+                "type": "function_call",
+                "id": "fc_test",
+                "status": "in_progress"
+              },
+              "output_index": 99,
+              "sequence_number": 1,
+              "type": "response.output_item.added"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "response": {
+                "id": "resp_test",
+                "output": []
+              },
+              "sequence_number": 2,
+              "type": "response.in_progress"
+            }
+          ],
+          "final": null
+        },
+        {
+          "error": true
+        }
+      ],
+      "tools": []
+    },
+    {
+      "test": "tests/lib/responses/test_lifecycle_replacements.py::test_final_output_keeps_completed_lifecycle_replacements[null-replacement-null-sync]",
+      "events": [
+        {
+          "response": {
+            "id": "resp_fixture",
+            "output": []
+          },
+          "sequence_number": 0,
+          "type": "response.created"
+        },
+        {
+          "item": {
+            "id": "msg_fixture",
+            "content": [
+              {
+                "annotations": [],
+                "text": "Original result",
+                "type": "output_text"
+              }
+            ],
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          },
+          "output_index": 3,
+          "sequence_number": 1,
+          "type": "response.output_item.added"
+        },
+        {
+          "item": {
+            "id": "msg_fixture",
+            "content": [
+              {
+                "annotations": [],
+                "text": "Original result",
+                "type": "output_text"
+              }
+            ],
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          },
+          "output_index": 3,
+          "sequence_number": 2,
+          "type": "response.output_item.done"
+        },
+        {
+          "item": {
+            "arguments": "{\"answer\":4}",
+            "call_id": "call_fixture",
+            "name": "lookup",
+            "type": "function_call",
+            "id": null,
+            "status": "completed"
+          },
+          "output_index": 7,
+          "sequence_number": 3,
+          "type": "response.output_item.added"
+        },
+        {
+          "item": {
+            "arguments": "{\"answer\":4}",
+            "call_id": "call_fixture",
+            "name": "lookup",
+            "type": "function_call",
+            "id": null,
+            "status": "completed"
+          },
+          "output_index": 7,
+          "sequence_number": 4,
+          "type": "response.output_item.done"
+        },
+        {
+          "response": {
+            "id": "resp_fixture",
+            "output": [
+              {
+                "arguments": "{\"answer\":5}",
+                "call_id": "call_fixture",
+                "name": "lookup",
+                "type": "function_call",
+                "id": "fc_fixture",
+                "status": "completed"
+              },
+              {
+                "id": "msg_fixture",
+                "content": [
+                  {
+                    "annotations": [],
+                    "text": "Updated result",
+                    "type": "output_text"
+                  }
+                ],
+                "role": "assistant",
+                "status": "completed",
+                "type": "message"
+              }
+            ]
+          },
+          "sequence_number": 5,
+          "type": "response.in_progress"
+        },
+        {
+          "response": {
+            "id": "resp_fixture",
+            "output": [
+              {
+                "arguments": "{\"answer\":6}",
+                "call_id": "call_fixture",
+                "name": "lookup",
+                "type": "function_call",
+                "id": "fc_fixture",
+                "status": "completed"
+              }
+            ]
+          },
+          "sequence_number": 6,
+          "type": "response.queued"
+        },
+        {
+          "response": {
+            "id": "resp_fixture",
+            "output": [
+              {
+                "arguments": "{\"answer\":5}",
+                "call_id": "call_fixture",
+                "name": "lookup",
+                "type": "function_call",
+                "id": "fc_fixture",
+                "status": "completed"
+              }
+            ]
+          },
+          "sequence_number": 7,
+          "type": "response.in_progress"
+        },
+        {
+          "response": {
+            "id": "resp_fixture",
+            "output": null,
+            "status": "completed"
+          },
+          "sequence_number": 8,
+          "type": "response.completed"
+        }
+      ],
+      "outcomes": [
+        {
+          "events": [
+            {
+              "response": {
+                "id": "resp_fixture",
+                "output": []
+              },
+              "sequence_number": 0,
+              "type": "response.created"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "item": {
+                "id": "msg_fixture",
+                "content": [
+                  {
+                    "annotations": [],
+                    "text": "Original result",
+                    "type": "output_text"
+                  }
+                ],
+                "role": "assistant",
+                "status": "completed",
+                "type": "message"
+              },
+              "output_index": 3,
+              "sequence_number": 1,
+              "type": "response.output_item.added"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "item": {
+                "id": "msg_fixture",
+                "content": [
+                  {
+                    "annotations": [],
+                    "text": "Original result",
+                    "type": "output_text"
+                  }
+                ],
+                "role": "assistant",
+                "status": "completed",
+                "type": "message"
+              },
+              "output_index": 3,
+              "sequence_number": 2,
+              "type": "response.output_item.done"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "item": {
+                "arguments": "{\"answer\":4}",
+                "call_id": "call_fixture",
+                "name": "lookup",
+                "type": "function_call",
+                "id": null,
+                "status": "completed"
+              },
+              "output_index": 7,
+              "sequence_number": 3,
+              "type": "response.output_item.added"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "item": {
+                "arguments": "{\"answer\":4}",
+                "call_id": "call_fixture",
+                "name": "lookup",
+                "type": "function_call",
+                "id": null,
+                "status": "completed"
+              },
+              "output_index": 7,
+              "sequence_number": 4,
+              "type": "response.output_item.done"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "response": {
+                "id": "resp_fixture",
+                "output": [
+                  {
+                    "arguments": "{\"answer\":5}",
+                    "call_id": "call_fixture",
+                    "name": "lookup",
+                    "type": "function_call",
+                    "id": "fc_fixture",
+                    "status": "completed"
+                  },
+                  {
+                    "id": "msg_fixture",
+                    "content": [
+                      {
+                        "annotations": [],
+                        "text": "Updated result",
+                        "type": "output_text"
+                      }
+                    ],
+                    "role": "assistant",
+                    "status": "completed",
+                    "type": "message"
+                  }
+                ]
+              },
+              "sequence_number": 5,
+              "type": "response.in_progress"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "response": {
+                "id": "resp_fixture",
+                "output": [
+                  {
+                    "arguments": "{\"answer\":6}",
+                    "call_id": "call_fixture",
+                    "name": "lookup",
+                    "type": "function_call",
+                    "id": "fc_fixture",
+                    "status": "completed"
+                  }
+                ]
+              },
+              "sequence_number": 6,
+              "type": "response.queued"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "response": {
+                "id": "resp_fixture",
+                "output": [
+                  {
+                    "arguments": "{\"answer\":5}",
+                    "call_id": "call_fixture",
+                    "name": "lookup",
+                    "type": "function_call",
+                    "id": "fc_fixture",
+                    "status": "completed"
+                  }
+                ]
+              },
+              "sequence_number": 7,
+              "type": "response.in_progress"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "response": {
+                "id": "resp_fixture",
+                "output": [
+                  {
+                    "id": "msg_fixture",
+                    "content": [
+                      {
+                        "annotations": [],
+                        "text": "Updated result",
+                        "type": "output_text",
+                        "parsed": null
+                      }
+                    ],
+                    "role": "assistant",
+                    "status": "completed",
+                    "type": "message"
+                  },
+                  {
+                    "arguments": "{\"answer\":5}",
+                    "call_id": "call_fixture",
+                    "name": "lookup",
+                    "type": "function_call",
+                    "id": "fc_fixture",
+                    "status": "completed",
+                    "parsed_arguments": null
+                  }
+                ],
+                "status": "completed"
+              },
+              "sequence_number": 8,
+              "type": "response.completed"
+            }
+          ],
+          "final": {
+            "id": "resp_fixture",
+            "output": [
+              {
+                "id": "msg_fixture",
+                "content": [
+                  {
+                    "annotations": [],
+                    "text": "Updated result",
+                    "type": "output_text",
+                    "parsed": null
+                  }
+                ],
+                "role": "assistant",
+                "status": "completed",
+                "type": "message"
+              },
+              {
+                "arguments": "{\"answer\":5}",
+                "call_id": "call_fixture",
+                "name": "lookup",
+                "type": "function_call",
+                "id": "fc_fixture",
+                "status": "completed",
+                "parsed_arguments": null
+              }
+            ],
+            "status": "completed"
+          }
+        }
+      ],
+      "tools": []
+    },
+    {
+      "test": "tests/lib/responses/test_refusal_normal_lifecycle.py::test_known_refusal_normal_created_item_part_deltas[sync]",
+      "events": [
+        {
+          "response": {
+            "id": "resp_default",
+            "created_at": 1.0,
+            "model": "gpt-4o-mini",
+            "object": "response",
+            "output": null,
+            "parallel_tool_calls": false,
+            "tool_choice": "auto",
+            "tools": [],
+            "status": "in_progress"
+          },
+          "sequence_number": 1,
+          "type": "response.created"
+        }
+      ],
+      "outcomes": [
+        {
+          "events": [
+            {
+              "response": {
+                "id": "resp_default",
+                "created_at": 1.0,
+                "model": "gpt-4o-mini",
+                "object": "response",
+                "output": [],
+                "parallel_tool_calls": false,
+                "tool_choice": "auto",
+                "tools": [],
+                "status": "in_progress"
+              },
+              "sequence_number": 1,
+              "type": "response.created"
+            }
+          ],
+          "final": null
+        }
+      ],
+      "tools": []
+    },
+    {
+      "test": "tests/lib/responses/test_null_output.py::test_retained_completed_call_identity[done-call-sync]",
+      "events": [
+        {
+          "response": {
+            "id": "resp_test",
+            "output": []
+          },
+          "sequence_number": 0,
+          "type": "response.created"
+        },
+        {
+          "item": {
+            "arguments": "{}",
+            "call_id": "call_original",
+            "name": "lookup",
+            "type": "function_call",
+            "id": "fc_original",
+            "status": "completed"
+          },
+          "output_index": 7,
+          "sequence_number": 1,
+          "type": "response.output_item.added"
+        },
+        {
+          "item": {
+            "arguments": "{}",
+            "call_id": "different",
+            "name": "lookup",
+            "type": "function_call",
+            "id": "fc_original",
+            "status": "completed"
+          },
+          "output_index": 7,
+          "sequence_number": 2,
+          "type": "response.output_item.done"
+        }
+      ],
+      "outcomes": [
+        {
+          "events": [
+            {
+              "response": {
+                "id": "resp_test",
+                "output": []
+              },
+              "sequence_number": 0,
+              "type": "response.created"
+            }
+          ],
+          "final": null
+        },
+        {
+          "events": [
+            {
+              "item": {
+                "arguments": "{}",
+                "call_id": "call_original",
+                "name": "lookup",
+                "type": "function_call",
+                "id": "fc_original",
+                "status": "completed"
+              },
+              "output_index": 7,
+              "sequence_number": 1,
+              "type": "response.output_item.added"
+            }
+          ],
+          "final": null
+        },
+        {
+          "error": true
+        }
+      ],
+      "tools": []
+    }
+  ]
+}

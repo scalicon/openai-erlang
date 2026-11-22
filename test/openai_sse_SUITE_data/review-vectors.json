@@ -1,0 +1,3697 @@
+{
+  "reference": "3.52.0/311924f055110122991cc23b988a1836793551a1",
+  "kind": "source probes, not upstream tests",
+  "tools": [
+    {
+      "name": "False-False-None-False",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": null,
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"OK\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "False-False-None-True",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": null,
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"BAD\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "False-False-None-json",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": null,
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{invalid"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "False-False-emit-False",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "emit",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"OK\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "False-False-emit-True",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "emit",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"BAD\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "False-False-emit-json",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "emit",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{invalid"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "False-False-ns-False",
+      "tools": [
+        {
+          "type": "namespace",
+          "name": "ns",
+          "tools": [
+            {
+              "type": "function",
+              "name": "emit",
+              "strict": false,
+              "parameters": {
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "ns",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"OK\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "False-False-ns-True",
+      "tools": [
+        {
+          "type": "namespace",
+          "name": "ns",
+          "tools": [
+            {
+              "type": "function",
+              "name": "emit",
+              "strict": false,
+              "parameters": {
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "ns",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"BAD\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "False-False-ns-json",
+      "tools": [
+        {
+          "type": "namespace",
+          "name": "ns",
+          "tools": [
+            {
+              "type": "function",
+              "name": "emit",
+              "strict": false,
+              "parameters": {
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "ns",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{invalid"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "False-False-other-False",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "other",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"OK\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "False-False-other-True",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "other",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"BAD\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "False-False-other-json",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "other",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{invalid"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "False-True-None-False",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": null,
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"OK\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": {
+          "value": "OK"
+        }
+      }
+    },
+    {
+      "name": "False-True-None-True",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": null,
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"BAD\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": {
+          "value": "BAD"
+        }
+      }
+    },
+    {
+      "name": "False-True-None-json",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": null,
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{invalid"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "error": "invalid_response"
+      }
+    },
+    {
+      "name": "False-True-emit-False",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "emit",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"OK\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": {
+          "value": "OK"
+        }
+      }
+    },
+    {
+      "name": "False-True-emit-True",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "emit",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"BAD\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": {
+          "value": "BAD"
+        }
+      }
+    },
+    {
+      "name": "False-True-emit-json",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "emit",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{invalid"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "error": "invalid_response"
+      }
+    },
+    {
+      "name": "False-True-ns-False",
+      "tools": [
+        {
+          "type": "namespace",
+          "name": "ns",
+          "tools": [
+            {
+              "type": "function",
+              "name": "emit",
+              "strict": true,
+              "parameters": {
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "ns",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"OK\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": {
+          "value": "OK"
+        }
+      }
+    },
+    {
+      "name": "False-True-ns-True",
+      "tools": [
+        {
+          "type": "namespace",
+          "name": "ns",
+          "tools": [
+            {
+              "type": "function",
+              "name": "emit",
+              "strict": true,
+              "parameters": {
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "ns",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"BAD\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": {
+          "value": "BAD"
+        }
+      }
+    },
+    {
+      "name": "False-True-ns-json",
+      "tools": [
+        {
+          "type": "namespace",
+          "name": "ns",
+          "tools": [
+            {
+              "type": "function",
+              "name": "emit",
+              "strict": true,
+              "parameters": {
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "ns",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{invalid"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "error": "invalid_response"
+      }
+    },
+    {
+      "name": "False-True-other-False",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "other",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"OK\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "False-True-other-True",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "other",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"BAD\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "False-True-other-json",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "other",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{invalid"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "True-False-None-False",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": null,
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"OK\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": {
+          "value": "OK",
+          "count": 7,
+          "schema": null
+        }
+      }
+    },
+    {
+      "name": "True-False-None-True",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": null,
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"BAD\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "error": "validator_failed"
+      }
+    },
+    {
+      "name": "True-False-None-json",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": null,
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{invalid"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "error": "validator_failed"
+      }
+    },
+    {
+      "name": "True-False-emit-False",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "emit",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"OK\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": {
+          "value": "OK",
+          "count": 7,
+          "schema": null
+        }
+      }
+    },
+    {
+      "name": "True-False-emit-True",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "emit",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"BAD\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "error": "validator_failed"
+      }
+    },
+    {
+      "name": "True-False-emit-json",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "emit",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{invalid"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "error": "validator_failed"
+      }
+    },
+    {
+      "name": "True-False-ns-False",
+      "tools": [
+        {
+          "type": "namespace",
+          "name": "ns",
+          "tools": [
+            {
+              "type": "function",
+              "name": "emit",
+              "strict": false,
+              "parameters": {
+                "type": "object"
+              },
+              "validator": "args"
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "ns",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"OK\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": {
+          "value": "OK",
+          "count": 7,
+          "schema": null
+        }
+      }
+    },
+    {
+      "name": "True-False-ns-True",
+      "tools": [
+        {
+          "type": "namespace",
+          "name": "ns",
+          "tools": [
+            {
+              "type": "function",
+              "name": "emit",
+              "strict": false,
+              "parameters": {
+                "type": "object"
+              },
+              "validator": "args"
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "ns",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"BAD\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "error": "validator_failed"
+      }
+    },
+    {
+      "name": "True-False-ns-json",
+      "tools": [
+        {
+          "type": "namespace",
+          "name": "ns",
+          "tools": [
+            {
+              "type": "function",
+              "name": "emit",
+              "strict": false,
+              "parameters": {
+                "type": "object"
+              },
+              "validator": "args"
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "ns",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{invalid"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "error": "validator_failed"
+      }
+    },
+    {
+      "name": "True-False-other-False",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "other",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"OK\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "True-False-other-True",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "other",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"BAD\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "True-False-other-json",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": false,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "other",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{invalid"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "True-True-None-False",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": null,
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"OK\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": {
+          "value": "OK",
+          "count": 7,
+          "schema": null
+        }
+      }
+    },
+    {
+      "name": "True-True-None-True",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": null,
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"BAD\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "error": "validator_failed"
+      }
+    },
+    {
+      "name": "True-True-None-json",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": null,
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{invalid"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "error": "validator_failed"
+      }
+    },
+    {
+      "name": "True-True-emit-False",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "emit",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"OK\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": {
+          "value": "OK",
+          "count": 7,
+          "schema": null
+        }
+      }
+    },
+    {
+      "name": "True-True-emit-True",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "emit",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"BAD\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "error": "validator_failed"
+      }
+    },
+    {
+      "name": "True-True-emit-json",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "emit",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{invalid"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "error": "validator_failed"
+      }
+    },
+    {
+      "name": "True-True-ns-False",
+      "tools": [
+        {
+          "type": "namespace",
+          "name": "ns",
+          "tools": [
+            {
+              "type": "function",
+              "name": "emit",
+              "strict": true,
+              "parameters": {
+                "type": "object"
+              },
+              "validator": "args"
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "ns",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"OK\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": {
+          "value": "OK",
+          "count": 7,
+          "schema": null
+        }
+      }
+    },
+    {
+      "name": "True-True-ns-True",
+      "tools": [
+        {
+          "type": "namespace",
+          "name": "ns",
+          "tools": [
+            {
+              "type": "function",
+              "name": "emit",
+              "strict": true,
+              "parameters": {
+                "type": "object"
+              },
+              "validator": "args"
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "ns",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"BAD\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "error": "validator_failed"
+      }
+    },
+    {
+      "name": "True-True-ns-json",
+      "tools": [
+        {
+          "type": "namespace",
+          "name": "ns",
+          "tools": [
+            {
+              "type": "function",
+              "name": "emit",
+              "strict": true,
+              "parameters": {
+                "type": "object"
+              },
+              "validator": "args"
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "ns",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{invalid"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "error": "validator_failed"
+      }
+    },
+    {
+      "name": "True-True-other-False",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "other",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"OK\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "True-True-other-True",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "other",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{\"value\":\"BAD\"}"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    },
+    {
+      "name": "True-True-other-json",
+      "tools": [
+        {
+          "type": "function",
+          "name": "emit",
+          "strict": true,
+          "parameters": {
+            "type": "object"
+          },
+          "validator": "args"
+        }
+      ],
+      "events": [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "fixture-response",
+            "output": []
+          }
+        },
+        {
+          "type": "response.completed",
+          "response": {
+            "id": "fixture-response",
+            "output": [
+              {
+                "type": "function_call",
+                "name": "emit",
+                "namespace": "other",
+                "call_id": "fixture-call",
+                "id": "fixture-tool",
+                "arguments": "{invalid"
+              }
+            ]
+          }
+        }
+      ],
+      "expected": {
+        "parsed": null
+      }
+    }
+  ],
+  "models": [
+    {
+      "data": {
+        "type": "response.completed",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "response": {
+          "id": "fixture",
+          "output": [],
+          "future": null,
+          "text": {
+            "format": {
+              "type": "json_schema",
+              "name": "Answer",
+              "schema": {
+                "type": "object"
+              },
+              "schema_": {
+                "type": "future"
+              },
+              "future": null
+            }
+          }
+        }
+      },
+      "options": {},
+      "map": {
+        "response": {
+          "id": "fixture",
+          "output": [],
+          "text": {
+            "format": {
+              "name": "Answer",
+              "schema": {
+                "type": "object"
+              },
+              "type": "json_schema",
+              "schema_": {
+                "type": "future"
+              },
+              "future": null
+            }
+          },
+          "future": null
+        },
+        "sequence_number": 9,
+        "type": "response.completed",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "response": {
+          "id": "fixture",
+          "output": [],
+          "text": {
+            "format": {
+              "name": "Answer",
+              "schema": {
+                "type": "object"
+              },
+              "type": "json_schema",
+              "schema_": {
+                "type": "future"
+              },
+              "future": null
+            }
+          },
+          "future": null
+        },
+        "sequence_number": 9,
+        "type": "response.completed",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.completed",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "response": {
+          "id": "fixture",
+          "output": [],
+          "future": null,
+          "text": {
+            "format": {
+              "type": "json_schema",
+              "name": "Answer",
+              "schema": {
+                "type": "object"
+              },
+              "schema_": {
+                "type": "future"
+              },
+              "future": null
+            }
+          }
+        }
+      },
+      "options": {
+        "exclude_unset": false
+      },
+      "map": {
+        "response": {
+          "id": "fixture",
+          "access_programs": null,
+          "created_at": null,
+          "error": null,
+          "incomplete_details": null,
+          "instructions": null,
+          "metadata": null,
+          "model": null,
+          "object": null,
+          "output": [],
+          "parallel_tool_calls": null,
+          "temperature": null,
+          "tool_choice": null,
+          "tools": null,
+          "top_p": null,
+          "background": null,
+          "completed_at": null,
+          "conversation": null,
+          "image": null,
+          "input_transformations": null,
+          "max_output_tokens": null,
+          "max_tool_calls": null,
+          "moderation": null,
+          "previous_response_id": null,
+          "prompt": null,
+          "prompt_cache_diagnostics": null,
+          "prompt_cache_key": null,
+          "prompt_cache_options": null,
+          "prompt_cache_retention": null,
+          "reasoning": null,
+          "safety_identifier": null,
+          "service_tier": null,
+          "status": null,
+          "text": {
+            "format": {
+              "name": "Answer",
+              "schema": {
+                "type": "object"
+              },
+              "type": "json_schema",
+              "description": null,
+              "strict": null,
+              "schema_": {
+                "type": "future"
+              },
+              "future": null
+            },
+            "verbosity": null
+          },
+          "tool_usage": null,
+          "top_logprobs": null,
+          "truncation": null,
+          "usage": null,
+          "user": null,
+          "future": null
+        },
+        "sequence_number": 9,
+        "type": "response.completed",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "response": {
+          "id": "fixture",
+          "access_programs": null,
+          "created_at": null,
+          "error": null,
+          "incomplete_details": null,
+          "instructions": null,
+          "metadata": null,
+          "model": null,
+          "object": null,
+          "output": [],
+          "parallel_tool_calls": null,
+          "temperature": null,
+          "tool_choice": null,
+          "tools": null,
+          "top_p": null,
+          "background": null,
+          "completed_at": null,
+          "conversation": null,
+          "image": null,
+          "input_transformations": null,
+          "max_output_tokens": null,
+          "max_tool_calls": null,
+          "moderation": null,
+          "previous_response_id": null,
+          "prompt": null,
+          "prompt_cache_diagnostics": null,
+          "prompt_cache_key": null,
+          "prompt_cache_options": null,
+          "prompt_cache_retention": null,
+          "reasoning": null,
+          "safety_identifier": null,
+          "service_tier": null,
+          "status": null,
+          "text": {
+            "format": {
+              "name": "Answer",
+              "schema": {
+                "type": "object"
+              },
+              "type": "json_schema",
+              "description": null,
+              "strict": null,
+              "schema_": {
+                "type": "future"
+              },
+              "future": null
+            },
+            "verbosity": null
+          },
+          "tool_usage": null,
+          "top_logprobs": null,
+          "truncation": null,
+          "usage": null,
+          "user": null,
+          "future": null
+        },
+        "sequence_number": 9,
+        "type": "response.completed",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.completed",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "response": {
+          "id": "fixture",
+          "output": [],
+          "future": null,
+          "text": {
+            "format": {
+              "type": "json_schema",
+              "name": "Answer",
+              "schema": {
+                "type": "object"
+              },
+              "schema_": {
+                "type": "future"
+              },
+              "future": null
+            }
+          }
+        }
+      },
+      "options": {
+        "exclude_none": true
+      },
+      "map": {
+        "response": {
+          "id": "fixture",
+          "output": [],
+          "text": {
+            "format": {
+              "name": "Answer",
+              "schema": {
+                "type": "object"
+              },
+              "type": "json_schema",
+              "schema_": {
+                "type": "future"
+              }
+            }
+          }
+        },
+        "sequence_number": 9,
+        "type": "response.completed",
+        "future": {
+          "null": null
+        }
+      },
+      "json": {
+        "response": {
+          "id": "fixture",
+          "output": [],
+          "text": {
+            "format": {
+              "name": "Answer",
+              "schema": {
+                "type": "object"
+              },
+              "type": "json_schema",
+              "schema_": {
+                "type": "future"
+              }
+            }
+          }
+        },
+        "sequence_number": 9,
+        "type": "response.completed",
+        "future": {
+          "null": null
+        }
+      }
+    },
+    {
+      "data": {
+        "type": "response.completed",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "response": {
+          "id": "fixture",
+          "output": [],
+          "future": null,
+          "text": {
+            "format": {
+              "type": "json_schema",
+              "name": "Answer",
+              "schema": {
+                "type": "object"
+              },
+              "schema_": {
+                "type": "future"
+              },
+              "future": null
+            }
+          }
+        }
+      },
+      "options": {
+        "exclude_defaults": true
+      },
+      "map": {
+        "response": {
+          "id": "fixture",
+          "output": [],
+          "text": {
+            "format": {
+              "name": "Answer",
+              "schema": {
+                "type": "object"
+              },
+              "type": "json_schema",
+              "schema_": {
+                "type": "future"
+              },
+              "future": null
+            }
+          },
+          "future": null
+        },
+        "sequence_number": 9,
+        "type": "response.completed",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "response": {
+          "id": "fixture",
+          "output": [],
+          "text": {
+            "format": {
+              "name": "Answer",
+              "schema": {
+                "type": "object"
+              },
+              "type": "json_schema",
+              "schema_": {
+                "type": "future"
+              },
+              "future": null
+            }
+          },
+          "future": null
+        },
+        "sequence_number": 9,
+        "type": "response.completed",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.completed",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "response": {
+          "id": "fixture",
+          "output": [],
+          "future": null,
+          "text": {
+            "format": {
+              "type": "json_schema",
+              "name": "Answer",
+              "schema": {
+                "type": "object"
+              },
+              "schema_": {
+                "type": "future"
+              },
+              "future": null
+            }
+          }
+        }
+      },
+      "options": {
+        "use_api_names": false
+      },
+      "map": {
+        "response": {
+          "id": "fixture",
+          "output": [],
+          "text": {
+            "format": {
+              "name": "Answer",
+              "schema_": {
+                "type": "future"
+              },
+              "type": "json_schema",
+              "future": null
+            }
+          },
+          "future": null
+        },
+        "sequence_number": 9,
+        "type": "response.completed",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "response": {
+          "id": "fixture",
+          "output": [],
+          "text": {
+            "format": {
+              "name": "Answer",
+              "schema_": {
+                "type": "future"
+              },
+              "type": "json_schema",
+              "future": null
+            }
+          },
+          "future": null
+        },
+        "sequence_number": 9,
+        "type": "response.completed",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.completed",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "response": {
+          "id": "fixture",
+          "output": [],
+          "future": null,
+          "text": {
+            "format": {
+              "type": "json_schema",
+              "name": "Answer",
+              "schema": {
+                "type": "object"
+              },
+              "schema_": {
+                "type": "future"
+              },
+              "future": null
+            }
+          }
+        }
+      },
+      "options": {
+        "use_api_names": false,
+        "exclude_unset": false
+      },
+      "map": {
+        "response": {
+          "id": "fixture",
+          "access_programs": null,
+          "created_at": null,
+          "error": null,
+          "incomplete_details": null,
+          "instructions": null,
+          "metadata": null,
+          "model": null,
+          "object": null,
+          "output": [],
+          "parallel_tool_calls": null,
+          "temperature": null,
+          "tool_choice": null,
+          "tools": null,
+          "top_p": null,
+          "background": null,
+          "completed_at": null,
+          "conversation": null,
+          "image": null,
+          "input_transformations": null,
+          "max_output_tokens": null,
+          "max_tool_calls": null,
+          "moderation": null,
+          "previous_response_id": null,
+          "prompt": null,
+          "prompt_cache_diagnostics": null,
+          "prompt_cache_key": null,
+          "prompt_cache_options": null,
+          "prompt_cache_retention": null,
+          "reasoning": null,
+          "safety_identifier": null,
+          "service_tier": null,
+          "status": null,
+          "text": {
+            "format": {
+              "name": "Answer",
+              "schema_": {
+                "type": "future"
+              },
+              "type": "json_schema",
+              "description": null,
+              "strict": null,
+              "future": null
+            },
+            "verbosity": null
+          },
+          "tool_usage": null,
+          "top_logprobs": null,
+          "truncation": null,
+          "usage": null,
+          "user": null,
+          "future": null
+        },
+        "sequence_number": 9,
+        "type": "response.completed",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "response": {
+          "id": "fixture",
+          "access_programs": null,
+          "created_at": null,
+          "error": null,
+          "incomplete_details": null,
+          "instructions": null,
+          "metadata": null,
+          "model": null,
+          "object": null,
+          "output": [],
+          "parallel_tool_calls": null,
+          "temperature": null,
+          "tool_choice": null,
+          "tools": null,
+          "top_p": null,
+          "background": null,
+          "completed_at": null,
+          "conversation": null,
+          "image": null,
+          "input_transformations": null,
+          "max_output_tokens": null,
+          "max_tool_calls": null,
+          "moderation": null,
+          "previous_response_id": null,
+          "prompt": null,
+          "prompt_cache_diagnostics": null,
+          "prompt_cache_key": null,
+          "prompt_cache_options": null,
+          "prompt_cache_retention": null,
+          "reasoning": null,
+          "safety_identifier": null,
+          "service_tier": null,
+          "status": null,
+          "text": {
+            "format": {
+              "name": "Answer",
+              "schema_": {
+                "type": "future"
+              },
+              "type": "json_schema",
+              "description": null,
+              "strict": null,
+              "future": null
+            },
+            "verbosity": null
+          },
+          "tool_usage": null,
+          "top_logprobs": null,
+          "truncation": null,
+          "usage": null,
+          "user": null,
+          "future": null
+        },
+        "sequence_number": 9,
+        "type": "response.completed",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.completed",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "response": {
+          "id": "fixture",
+          "output": [],
+          "future": null,
+          "text": {
+            "format": {
+              "type": "json_schema",
+              "name": "Answer",
+              "schema": {
+                "type": "object"
+              },
+              "schema_": {
+                "type": "future"
+              },
+              "future": null
+            }
+          }
+        }
+      },
+      "options": {
+        "use_api_names": false,
+        "exclude_none": true
+      },
+      "map": {
+        "response": {
+          "id": "fixture",
+          "output": [],
+          "text": {
+            "format": {
+              "name": "Answer",
+              "schema_": {
+                "type": "future"
+              },
+              "type": "json_schema"
+            }
+          }
+        },
+        "sequence_number": 9,
+        "type": "response.completed",
+        "future": {
+          "null": null
+        }
+      },
+      "json": {
+        "response": {
+          "id": "fixture",
+          "output": [],
+          "text": {
+            "format": {
+              "name": "Answer",
+              "schema_": {
+                "type": "future"
+              },
+              "type": "json_schema"
+            }
+          }
+        },
+        "sequence_number": 9,
+        "type": "response.completed",
+        "future": {
+          "null": null
+        }
+      }
+    },
+    {
+      "data": {
+        "type": "response.output_text.delta",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "content_index": 0,
+        "delta": "東京",
+        "snapshot": "東京"
+      },
+      "options": {},
+      "map": {
+        "content_index": 0,
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.output_text.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "content_index": 0,
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.output_text.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.output_text.delta",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "content_index": 0,
+        "delta": "東京",
+        "snapshot": "東京"
+      },
+      "options": {
+        "exclude_unset": false
+      },
+      "map": {
+        "content_index": 0,
+        "delta": "東京",
+        "item_id": "fixture",
+        "logprobs": null,
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.output_text.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "content_index": 0,
+        "delta": "東京",
+        "item_id": "fixture",
+        "logprobs": null,
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.output_text.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.output_text.delta",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "content_index": 0,
+        "delta": "東京",
+        "snapshot": "東京"
+      },
+      "options": {
+        "exclude_none": true
+      },
+      "map": {
+        "content_index": 0,
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.output_text.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        }
+      },
+      "json": {
+        "content_index": 0,
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.output_text.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        }
+      }
+    },
+    {
+      "data": {
+        "type": "response.output_text.delta",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "content_index": 0,
+        "delta": "東京",
+        "snapshot": "東京"
+      },
+      "options": {
+        "exclude_defaults": true
+      },
+      "map": {
+        "content_index": 0,
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.output_text.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "content_index": 0,
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.output_text.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.output_text.delta",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "content_index": 0,
+        "delta": "東京",
+        "snapshot": "東京"
+      },
+      "options": {
+        "use_api_names": false
+      },
+      "map": {
+        "content_index": 0,
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.output_text.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "content_index": 0,
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.output_text.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.output_text.delta",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "content_index": 0,
+        "delta": "東京",
+        "snapshot": "東京"
+      },
+      "options": {
+        "use_api_names": false,
+        "exclude_unset": false
+      },
+      "map": {
+        "content_index": 0,
+        "delta": "東京",
+        "item_id": "fixture",
+        "logprobs": null,
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.output_text.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "content_index": 0,
+        "delta": "東京",
+        "item_id": "fixture",
+        "logprobs": null,
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.output_text.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.output_text.delta",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "content_index": 0,
+        "delta": "東京",
+        "snapshot": "東京"
+      },
+      "options": {
+        "use_api_names": false,
+        "exclude_none": true
+      },
+      "map": {
+        "content_index": 0,
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.output_text.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        }
+      },
+      "json": {
+        "content_index": 0,
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.output_text.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        }
+      }
+    },
+    {
+      "data": {
+        "type": "response.output_text.done",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "content_index": 0,
+        "text": "東京"
+      },
+      "options": {},
+      "map": {
+        "content_index": 0,
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "text": "東京",
+        "type": "response.output_text.done",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "content_index": 0,
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "text": "東京",
+        "type": "response.output_text.done",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.output_text.done",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "content_index": 0,
+        "text": "東京"
+      },
+      "options": {
+        "exclude_unset": false
+      },
+      "map": {
+        "content_index": 0,
+        "item_id": "fixture",
+        "logprobs": null,
+        "output_index": 0,
+        "sequence_number": 9,
+        "text": "東京",
+        "type": "response.output_text.done",
+        "parsed": null,
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "content_index": 0,
+        "item_id": "fixture",
+        "logprobs": null,
+        "output_index": 0,
+        "sequence_number": 9,
+        "text": "東京",
+        "type": "response.output_text.done",
+        "parsed": null,
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.output_text.done",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "content_index": 0,
+        "text": "東京"
+      },
+      "options": {
+        "exclude_none": true
+      },
+      "map": {
+        "content_index": 0,
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "text": "東京",
+        "type": "response.output_text.done",
+        "future": {
+          "null": null
+        }
+      },
+      "json": {
+        "content_index": 0,
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "text": "東京",
+        "type": "response.output_text.done",
+        "future": {
+          "null": null
+        }
+      }
+    },
+    {
+      "data": {
+        "type": "response.output_text.done",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "content_index": 0,
+        "text": "東京"
+      },
+      "options": {
+        "exclude_defaults": true
+      },
+      "map": {
+        "content_index": 0,
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "text": "東京",
+        "type": "response.output_text.done",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "content_index": 0,
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "text": "東京",
+        "type": "response.output_text.done",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.output_text.done",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "content_index": 0,
+        "text": "東京"
+      },
+      "options": {
+        "use_api_names": false
+      },
+      "map": {
+        "content_index": 0,
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "text": "東京",
+        "type": "response.output_text.done",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "content_index": 0,
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "text": "東京",
+        "type": "response.output_text.done",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.output_text.done",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "content_index": 0,
+        "text": "東京"
+      },
+      "options": {
+        "use_api_names": false,
+        "exclude_unset": false
+      },
+      "map": {
+        "content_index": 0,
+        "item_id": "fixture",
+        "logprobs": null,
+        "output_index": 0,
+        "sequence_number": 9,
+        "text": "東京",
+        "type": "response.output_text.done",
+        "parsed": null,
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "content_index": 0,
+        "item_id": "fixture",
+        "logprobs": null,
+        "output_index": 0,
+        "sequence_number": 9,
+        "text": "東京",
+        "type": "response.output_text.done",
+        "parsed": null,
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.output_text.done",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "content_index": 0,
+        "text": "東京"
+      },
+      "options": {
+        "use_api_names": false,
+        "exclude_none": true
+      },
+      "map": {
+        "content_index": 0,
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "text": "東京",
+        "type": "response.output_text.done",
+        "future": {
+          "null": null
+        }
+      },
+      "json": {
+        "content_index": 0,
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "text": "東京",
+        "type": "response.output_text.done",
+        "future": {
+          "null": null
+        }
+      }
+    },
+    {
+      "data": {
+        "type": "response.function_call_arguments.delta",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "delta": "東京",
+        "snapshot": "東京"
+      },
+      "options": {},
+      "map": {
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.function_call_arguments.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.function_call_arguments.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.function_call_arguments.delta",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "delta": "東京",
+        "snapshot": "東京"
+      },
+      "options": {
+        "exclude_unset": false
+      },
+      "map": {
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.function_call_arguments.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.function_call_arguments.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.function_call_arguments.delta",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "delta": "東京",
+        "snapshot": "東京"
+      },
+      "options": {
+        "exclude_none": true
+      },
+      "map": {
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.function_call_arguments.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        }
+      },
+      "json": {
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.function_call_arguments.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        }
+      }
+    },
+    {
+      "data": {
+        "type": "response.function_call_arguments.delta",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "delta": "東京",
+        "snapshot": "東京"
+      },
+      "options": {
+        "exclude_defaults": true
+      },
+      "map": {
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.function_call_arguments.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.function_call_arguments.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.function_call_arguments.delta",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "delta": "東京",
+        "snapshot": "東京"
+      },
+      "options": {
+        "use_api_names": false
+      },
+      "map": {
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.function_call_arguments.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.function_call_arguments.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.function_call_arguments.delta",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "delta": "東京",
+        "snapshot": "東京"
+      },
+      "options": {
+        "use_api_names": false,
+        "exclude_unset": false
+      },
+      "map": {
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.function_call_arguments.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      },
+      "json": {
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.function_call_arguments.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        },
+        "extra_null": null
+      }
+    },
+    {
+      "data": {
+        "type": "response.function_call_arguments.delta",
+        "sequence_number": 9,
+        "future": {
+          "null": null
+        },
+        "extra_null": null,
+        "item_id": "fixture",
+        "output_index": 0,
+        "delta": "東京",
+        "snapshot": "東京"
+      },
+      "options": {
+        "use_api_names": false,
+        "exclude_none": true
+      },
+      "map": {
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.function_call_arguments.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        }
+      },
+      "json": {
+        "delta": "東京",
+        "item_id": "fixture",
+        "output_index": 0,
+        "sequence_number": 9,
+        "type": "response.function_call_arguments.delta",
+        "snapshot": "東京",
+        "future": {
+          "null": null
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,168 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+-module(openai_sse).
+
+-moduledoc "Incremental SSE framing. Returns one event and an unparsed byte tail; no event queue.".
+
+-export([new/1, next/2, finish/1]).
+
+-export_type([state/0, event/0, limits/0]).
+
+-type limits() :: #{
+    line_bytes => non_neg_integer() | null,
+    event_bytes => non_neg_integer() | null,
+    snapshot_bytes => non_neg_integer() | null
+}.
+-type event() :: #{
+    event := binary() | undefined,
+    data := binary(),
+    id := binary() | undefined,
+    retry := integer() | undefined
+}.
+-opaque state() :: #{
+    line := [binary()],
+    size := non_neg_integer(),
+    cr := boolean(),
+    data := [binary()],
+    event := binary() | undefined,
+    id := binary() | undefined,
+    retry := integer() | undefined,
+    limits := limits(),
+    retained := non_neg_integer()
+}.
+
+-spec new(limits()) -> state().
+new(Limits) ->
+    #{
+        line => [],
+        size => 0,
+        cr => false,
+        data => [],
+        event => undefined,
+        id => undefined,
+        retry => undefined,
+        limits => Limits,
+        retained => 0
+    }.
+
+-spec next(binary(), state()) ->
+    {more, state()} | {event, event(), binary(), state()} | {error, openai:error()}.
+next(Bytes, State) ->
+    try
+        scan(Bytes, State)
+    catch
+        throw:stream_limit_exceeded -> failure(stream_limit_exceeded);
+        _:_ -> failure(invalid_response)
+    end.
+
+-doc false.
+-spec finish(state()) -> ok | {error, openai:error()}.
+finish(#{line := Parts}) ->
+    %% Validate the last line just as the pinned decoder's EOF flush does.
+    %% Without an empty-line delimiter it must not dispatch an SSE event.
+    Line = iolist_to_binary(lists:reverse(Parts)),
+    case unicode:characters_to_binary(Line, utf8, utf8) of
+        Bytes when is_binary(Bytes) -> ok;
+        _ -> failure(invalid_response)
+    end.
+
+scan(<<>>, State) ->
+    {more, State};
+scan(<<10, Tail/binary>>, #{cr := true} = State) ->
+    scan(Tail, State#{cr := false});
+scan(Bytes, State) ->
+    New = State#{cr := false},
+    case binary:match(Bytes, [<<10>>, <<13>>]) of
+        nomatch ->
+            {more, append(Bytes, New)};
+        {Pos, 1} ->
+            <<Part:Pos/binary, End, Tail/binary>> = Bytes,
+            LineState = append(Part, New),
+            Line = iolist_to_binary(lists:reverse(maps:get(line, LineState))),
+            true = is_binary(unicode:characters_to_binary(Line, utf8, utf8)),
+            Empty = LineState#{line := [], size := 0, cr := End =:= 13},
+            case line(Line, Empty) of
+                {event, Event, Reset} -> {event, Event, Tail, Reset};
+                Updated -> scan(Tail, Updated)
+            end
+    end.
+
+append(Bytes, #{size := N, line := Parts, limits := Limits} = State) ->
+    Size = N + byte_size(Bytes),
+    check(Size, line_bytes, Limits),
+    State#{size := Size, line := [Bytes | Parts]}.
+
+line(<<>>, #{data := [], event := Name, id := ID, retry := undefined} = State) when
+    (Name =:= undefined orelse Name =:= <<>>) andalso (ID =:= undefined orelse ID =:= <<>>)
+->
+    State#{event := undefined, retry := undefined, retained := 0};
+line(<<>>, #{data := Data, event := Name, id := ID, retry := Retry} = State) ->
+    E = #{
+        event =>
+            case Name of
+                <<>> -> undefined;
+                _ -> Name
+            end,
+        data => iolist_to_binary(lists:join(<<10>>, lists:reverse(Data))),
+        id => ID,
+        retry => Retry
+    },
+    {event, E, State#{data := [], event := undefined, retry := undefined, retained := 0}};
+line(<<$:, _/binary>>, State) ->
+    State;
+line(Line, State) ->
+    {Key, Value0} =
+        case binary:split(Line, <<":">>) of
+            [K, V] -> {K, V};
+            [K] -> {K, <<>>}
+        end,
+    Value =
+        case Value0 of
+            <<32, V1/binary>> -> V1;
+            _ -> Value0
+        end,
+    New =
+        case Key of
+            <<"data">> ->
+                State#{
+                    data := [Value | maps:get(data, State)],
+                    retained := maps:get(retained, State) + byte_size(Value) +
+                        case maps:get(data, State) of
+                            [] -> 0;
+                            _ -> 1
+                        end
+                };
+            <<"event">> ->
+                State#{event := Value};
+            <<"id">> ->
+                case binary:match(Value, <<0>>) of
+                    nomatch -> State#{id := Value};
+                    _ -> State
+                end;
+            <<"retry">> ->
+                try
+                    State#{retry := binary_to_integer(string:trim(Value))}
+                catch
+                    error:badarg -> State
+                end;
+            _ ->
+                State
+        end,
+    Size = maps:get(retained, New) + size_of(maps:get(event, New)) + size_of(maps:get(id, New)),
+    check(Size, event_bytes, maps:get(limits, New)),
+    New.
+
+size_of(undefined) ->
+    0;
+size_of(Binary) ->
+    byte_size(Binary).
+
+check(Size, Key, Limits) ->
+    case maps:get(Key, Limits, null) of
+        null -> ok;
+        Max when Size =< Max -> ok;
+        _ -> throw(stream_limit_exceeded)
+    end.
+
+failure(Kind) ->
+    {error, #{kind => Kind, message => <<"SSE framing failed">>}}.

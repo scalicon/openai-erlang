@@ -1,0 +1,297 @@
+[
+  {
+    "type": "response.audio.delta",
+    "sequence_number": 0,
+    "future": null
+  },
+  {
+    "type": "response.audio.done",
+    "sequence_number": 1,
+    "future": null
+  },
+  {
+    "type": "response.audio.transcript.delta",
+    "sequence_number": 2,
+    "future": null
+  },
+  {
+    "type": "response.audio.transcript.done",
+    "sequence_number": 3,
+    "future": null
+  },
+  {
+    "type": "response.code_interpreter_call_code.delta",
+    "sequence_number": 4,
+    "future": null
+  },
+  {
+    "type": "response.code_interpreter_call_code.done",
+    "sequence_number": 5,
+    "future": null
+  },
+  {
+    "type": "response.code_interpreter_call.completed",
+    "sequence_number": 6,
+    "future": null
+  },
+  {
+    "type": "response.code_interpreter_call.in_progress",
+    "sequence_number": 7,
+    "future": null
+  },
+  {
+    "type": "response.code_interpreter_call.interpreting",
+    "sequence_number": 8,
+    "future": null
+  },
+  {
+    "type": "response.compaction.compacting",
+    "sequence_number": 9,
+    "future": null
+  },
+  {
+    "type": "response.completed",
+    "sequence_number": 10,
+    "future": null
+  },
+  {
+    "type": "response.content_part.added",
+    "sequence_number": 11,
+    "future": null
+  },
+  {
+    "type": "response.content_part.done",
+    "sequence_number": 12,
+    "future": null
+  },
+  {
+    "type": "response.created",
+    "sequence_number": 13,
+    "future": null
+  },
+  {
+    "type": "error",
+    "sequence_number": 14,
+    "future": null
+  },
+  {
+    "type": "response.file_search_call.completed",
+    "sequence_number": 15,
+    "future": null
+  },
+  {
+    "type": "response.file_search_call.in_progress",
+    "sequence_number": 16,
+    "future": null
+  },
+  {
+    "type": "response.file_search_call.searching",
+    "sequence_number": 17,
+    "future": null
+  },
+  {
+    "type": "response.function_call_arguments.delta",
+    "sequence_number": 18,
+    "future": null
+  },
+  {
+    "type": "response.function_call_arguments.done",
+    "sequence_number": 19,
+    "future": null
+  },
+  {
+    "type": "response.shell_call_command.added",
+    "sequence_number": 20,
+    "future": null
+  },
+  {
+    "type": "response.shell_call_command.delta",
+    "sequence_number": 21,
+    "future": null
+  },
+  {
+    "type": "response.shell_call_command.done",
+    "sequence_number": 22,
+    "future": null
+  },
+  {
+    "type": "response.shell_call_output_content.delta",
+    "sequence_number": 23,
+    "future": null
+  },
+  {
+    "type": "response.shell_call_output_content.done",
+    "sequence_number": 24,
+    "future": null
+  },
+  {
+    "type": "response.in_progress",
+    "sequence_number": 25,
+    "future": null
+  },
+  {
+    "type": "response.failed",
+    "sequence_number": 26,
+    "future": null
+  },
+  {
+    "type": "response.incomplete",
+    "sequence_number": 27,
+    "future": null
+  },
+  {
+    "type": "response.output_item.added",
+    "sequence_number": 28,
+    "future": null
+  },
+  {
+    "type": "response.output_item.done",
+    "sequence_number": 29,
+    "future": null
+  },
+  {
+    "type": "response.reasoning_summary_part.added",
+    "sequence_number": 30,
+    "future": null
+  },
+  {
+    "type": "response.reasoning_summary_part.done",
+    "sequence_number": 31,
+    "future": null
+  },
+  {
+    "type": "response.reasoning_summary_text.delta",
+    "sequence_number": 32,
+    "future": null
+  },
+  {
+    "type": "response.reasoning_summary_text.done",
+    "sequence_number": 33,
+    "future": null
+  },
+  {
+    "type": "response.reasoning_text.delta",
+    "sequence_number": 34,
+    "future": null
+  },
+  {
+    "type": "response.reasoning_text.done",
+    "sequence_number": 35,
+    "future": null
+  },
+  {
+    "type": "response.refusal.delta",
+    "sequence_number": 36,
+    "future": null
+  },
+  {
+    "type": "response.refusal.done",
+    "sequence_number": 37,
+    "future": null
+  },
+  {
+    "type": "response.output_text.delta",
+    "sequence_number": 38,
+    "future": null
+  },
+  {
+    "type": "response.output_text.done",
+    "sequence_number": 39,
+    "future": null
+  },
+  {
+    "type": "response.web_search_call.completed",
+    "sequence_number": 40,
+    "future": null
+  },
+  {
+    "type": "response.web_search_call.in_progress",
+    "sequence_number": 41,
+    "future": null
+  },
+  {
+    "type": "response.web_search_call.searching",
+    "sequence_number": 42,
+    "future": null
+  },
+  {
+    "type": "response.image_generation_call.completed",
+    "sequence_number": 43,
+    "future": null
+  },
+  {
+    "type": "response.image_generation_call.generating",
+    "sequence_number": 44,
+    "future": null
+  },
+  {
+    "type": "response.image_generation_call.in_progress",
+    "sequence_number": 45,
+    "future": null
+  },
+  {
+    "type": "response.image_generation_call.partial_image",
+    "sequence_number": 46,
+    "future": null
+  },
+  {
+    "type": "response.mcp_call_arguments.delta",
+    "sequence_number": 47,
+    "future": null
+  },
+  {
+    "type": "response.mcp_call_arguments.done",
+    "sequence_number": 48,
+    "future": null
+  },
+  {
+    "type": "response.mcp_call.completed",
+    "sequence_number": 49,
+    "future": null
+  },
+  {
+    "type": "response.mcp_call.failed",
+    "sequence_number": 50,
+    "future": null
+  },
+  {
+    "type": "response.mcp_call.in_progress",
+    "sequence_number": 51,
+    "future": null
+  },
+  {
+    "type": "response.mcp_list_tools.completed",
+    "sequence_number": 52,
+    "future": null
+  },
+  {
+    "type": "response.mcp_list_tools.failed",
+    "sequence_number": 53,
+    "future": null
+  },
+  {
+    "type": "response.mcp_list_tools.in_progress",
+    "sequence_number": 54,
+    "future": null
+  },
+  {
+    "type": "response.output_text.annotation.added",
+    "sequence_number": 55,
+    "future": null
+  },
+  {
+    "type": "response.queued",
+    "sequence_number": 56,
+    "future": null
+  },
+  {
+    "type": "response.custom_tool_call_input.delta",
+    "sequence_number": 57,
+    "future": null
+  },
+  {
+    "type": "response.custom_tool_call_input.done",
+    "sequence_number": 58,
+    "future": null
+  }
+]
