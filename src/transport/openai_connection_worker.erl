@@ -194,10 +194,8 @@ loop(State0) ->
                     Coordinator ! {connection_ready, Attempt, Lease, self(), Gun},
                     loop(State#{ready := true, phase_deadline := infinity});
                 #{headers := Headers} ->
-                    %% TODO https://github.com/ninenines/gun/issues/413
-                    %% Gun 2.8.0 uses implicit 5-second gen_statem calls in TLS-proxy sends.
-                    %% Blocked-write impact is not reproduced; revisit timeout enforcement
-                    %% after upstream behavior is clarified.
+                    %% TODO Validate CONNECT blocked-send finite/null write timeout,
+                    %% cancellation and confirmed cleanup through the SDK.
                     #{host := Host} = URI = uri_string:parse(maps:get(url, State)),
                     Tunnel = gun:connect(
                         Gun,

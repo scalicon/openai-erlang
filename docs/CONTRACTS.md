@@ -754,14 +754,9 @@ not implemented by this HTTPS proxy subset. Cookie handling will need its own
 request/redirect lifecycle tests; dropping explicit Cookie on a redirect does not
 constitute a cookie jar.
 
-Write-timeout parity through HTTPS CONNECT is not established. Gun 2.8.0's
-TLS-proxy send path contains implicit five-second `gen_statem` calls; their
-effect on blocked writes has not been reproduced. This is a source-level
-observation, not a confirmed bug or an independently enforced write timeout.
-Reproduction, upstream discussion and validation are tracked against
-[Gun issue 413](https://github.com/ninenines/gun/issues/413). No dependency patch
-or workaround is applied. Successful CONNECT requests do not establish this
-timeout behavior; it remains outside the verified guarantees.
+SDK write timeout, cancellation and confirmed cleanup during a blocked send
+through HTTPS CONNECT require integration validation, including finite and
+disabled write timeouts. Direct blocked-write TLS cleanup is tracked separately.
 
 ### HTTP query defaults and encoding
 
