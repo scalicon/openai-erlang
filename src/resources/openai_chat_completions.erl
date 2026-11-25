@@ -12,6 +12,7 @@
     stream/2, stream/3
 ]).
 -export([prepare/3]).
+-export([list/2, list/3]).
 
 -export_type([create_params/0, options/0, result/0]).
 
@@ -50,6 +51,23 @@ create(Client, Params, Options) ->
         {ok, Prepared} -> openai:post(Client, <<"/chat/completions">>, Prepared);
         Error -> Error
     end.
+
+-doc "List stored Chat Completions, fetching only the first cursor page. after/limit/metadata/model/order are optional.".
+-spec list(openai:client(), map()) -> openai_page:result().
+list(Client, Params) ->
+    list(Client, Params, #{}).
+
+-doc "List with request extras/timing/retry overrides; {raw,page} defers first-page parse and preserves metadata.".
+-spec list(openai:client(), map(), openai_page:resource_options()) -> openai_page:result().
+list(Client, Params, Options) ->
+    openai_page:resource_request(
+        Client,
+        <<"/chat/completions">>,
+        Params,
+        Options,
+        chat_completion,
+        ['after', limit, metadata, model, order]
+    ).
 
 -doc "Retrieve a stored ChatCompletion by its unescaped nonempty ID.".
 -spec retrieve(openai:client(), binary()) -> result().

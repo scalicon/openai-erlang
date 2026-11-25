@@ -1,0 +1,72 @@
+{
+  "reference": "offline pinned OpenAI PageInfo / HTTPX QueryParams probe",
+  "cases": [
+    {
+      "query": {
+        "nil": null,
+        "yes": true,
+        "no": false,
+        "array": [
+          "a",
+          "b"
+        ],
+        "empty": []
+      },
+      "url": "https://fixture.invalid/new?bare&tag=a&tag=b",
+      "expected": {
+        "nil": "",
+        "yes": "true",
+        "no": "false",
+        "array": "a",
+        "bare": "",
+        "tag": "a"
+      }
+    },
+    {
+      "query": {
+        "obj": {
+          "a": true,
+          "b": null
+        },
+        "nested": [
+          [
+            "a",
+            null
+          ]
+        ]
+      },
+      "url": "https://fixture.invalid/new?bare&tag=a&tag=b",
+      "expected": {
+        "obj": "{'a': True, 'b': None}",
+        "nested": "['a', None]",
+        "bare": "",
+        "tag": "a"
+      }
+    },
+    {
+      "query": {
+        "tag": "old",
+        "keep": "yes"
+      },
+      "url": "https://fixture.invalid/new?bare&tag=a&tag=b",
+      "expected": {
+        "tag": "a",
+        "keep": "yes",
+        "bare": ""
+      }
+    },
+    {
+      "query": {
+        "n": 1,
+        "float": 1.5
+      },
+      "url": "https://fixture.invalid/new?bare&tag=a&tag=b",
+      "expected": {
+        "n": "1",
+        "float": "1.5",
+        "bare": "",
+        "tag": "a"
+      }
+    }
+  ]
+}

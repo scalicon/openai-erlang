@@ -1,5 +1,44 @@
 # Client examples
 
+## Pagination
+
+[pagination.erl](pagination.erl) uses public Chat list/next Page calls, an early
+item fold and repeated raw parse without HTTP replay. This local example uses
+two synthetic pages and a fake key; it does not create or modify stored objects.
+Its metadata and items remain ordinary immutable values. No tool/framework is required.
+
+Run from the repository root on OTP 27+:
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/client-examples
+erlc -Werror -o _checkout/tmp/client-examples examples/pagination.erl test/openai_https_fixture.erl
+OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
+  -pa _checkout/tmp/client-examples -eval '
+{ok, _} = application:ensure_all_started(cowboy),
+Step = fun(ID, More) -> #{response => #{status => 200,
+    headers => #{<<"content-type">> => <<"application/json">>},
+    body => iolist_to_binary(json:encode(#{<<"object">> => <<"list">>,
+        <<"data">> => [#{<<"id">> => ID}], <<"has_more">> => More}))}} end,
+F = openai_https_fixture:start(#{routes => #{
+    <<"/v1/chat/completions">> => [Step(<<"first">>, true), Step(<<"last">>, false)]}}),
+CA = <<"_checkout/tmp/page-example-ca.pem">>,
+try
+    ok = file:write_file(CA, public_key:pem_encode([
+        {list_to_existing_atom("Certificate"), DER, not_encrypted} || DER <- maps:get(cacerts, F)])),
+    ok = pagination:run(<<(maps:get(url, F))/binary, "v1">>, CA),
+    ok = openai_https_fixture:assert_complete(F)
+after
+    ok = openai_https_fixture:stop(F),
+    _ = application:stop(openai),
+    ok = file:delete(CA)
+end,
+halt().'
+```
+
+See [Page API](../docs/API.md#pagination-and-list-resources) and
+[pagination rules](../docs/CONTRACTS.md#pagination).
+
 ## Chat Completions
 
 `chat_completions:run/2` demonstrates public create/retrieve/update/delete against

@@ -1,0 +1,487 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+-module(openai_page).
+
+-moduledoc "Immutable pages and explicit lazy traversal over the existing Client pipeline. No Page process or prefetch.".
+
+-export([
+    request/3,
+    resource_request/6,
+    from_response/2,
+    merge_info/2,
+    items/1,
+    metadata/1,
+    has_next_page/1,
+    next_page_info/1,
+    get_next_page/1,
+    fold/3,
+    fold_pages/3,
+    to_map/1, to_map/2,
+    to_json/1, to_json/2
+]).
+
+-export_type([page/0, kind/0, item_mode/0, info/0, options/0, resource_options/0, result/0]).
+
+-type kind() :: single | cursor | conversation_cursor | next_cursor | token.
+-type item_mode() :: json | chat_completion | chat_completion_store_message | response_item.
+-type info() :: null | {params, openai_request:query()} | {url, binary()} | {json, map()}.
+-type options() :: #{
+    page_kind := kind(),
+    item_mode := item_mode(),
+    method => get | head | post | put | patch | delete | options,
+    response_mode => page | {raw, page},
+    query => openai_request:query(),
+    headers => openai_request:headers(),
+    json => openai_request:json_value() | omit | undefined,
+    body => binary(),
+    security => openai:security(),
+    timeout => openai_timeout:request_timeout() | undefined,
+    total_timeout_ms => openai:duration_ms() | undefined,
+    max_retries => non_neg_integer() | undefined,
+    follow_redirects => boolean()
+}.
+-opaque page() :: #{
+    '$openai_page' := true,
+    data := map(),
+    model := openai_response:response(),
+    context := #{client := openai:client(), path := binary(), options := options()}
+}.
+-type result() :: {ok, page() | openai_response:response()} | {error, openai:error()}.
+-type resource_options() :: #{
+    response_mode => page | {raw, page},
+    extra_headers => openai_request:headers() | null | undefined,
+    extra_query => openai_request:query() | null | undefined,
+    extra_body => map() | null | undefined,
+    timeout => openai_timeout:request_timeout() | undefined,
+    total_timeout_ms => openai:duration_ms() | undefined,
+    max_retries => non_neg_integer() | undefined,
+    follow_redirects => boolean()
+}.
+
+-doc false.
+-spec request(openai:client(), binary(), options()) -> result().
+request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
+    protect(fun() ->
+        true = lists:member(maps:get(page_kind, Options), [
+            single, cursor, conversation_cursor, next_cursor, token
+        ]),
+        true = lists:member(maps:get(item_mode, Options), [
+            json, chat_completion, chat_completion_store_message, response_item
+        ]),
+        Allowed = [
+            page_kind,
+            item_mode,
+            method,
+            response_mode,
+            query,
+            headers,
+            json,
+            body,
+            security,
+            timeout,
+            total_timeout_ms,
+            max_retries,
+            follow_redirects
+        ],
+        true = lists:all(
+            fun(K) ->
+                lists:member(K, Allowed)
+            end,
+            maps:keys(Options)
+        ),
+        Mode =
+            case maps:get(response_mode, Options, page) of
+                page -> binary;
+                {raw, page} -> {raw, binary};
+                _ -> throw(unsupported_option)
+            end,
+        Fields = [query, headers, json, body],
+        Req = (maps:with(Fields, Options))#{path => Path, method => maps:get(method, Options, get)},
+        HTTPOptions = (maps:without([page_kind, item_mode, method | Fields], Options))#{
+            response_mode => Mode
+        },
+        case openai:request(Client, Req, HTTPOptions) of
+            {ok, Value} ->
+                openai_response:with_page(Value, #{
+                    client => Client, path => Path, options => Options
+                });
+            Error ->
+                Error
+        end
+    end);
+request(_, _, _) ->
+    failure(invalid_argument).
+
+-doc false.
+-spec resource_request(openai:client(), binary(), map(), map(), item_mode(), [atom()]) -> result().
+resource_request(Client, Path, Params, Options, ItemMode, Names) when
+    is_map(Params), is_map(Options)
+->
+    protect(fun() ->
+        true = lists:all(
+            fun(K) ->
+                lists:member(K, [
+                    response_mode,
+                    extra_headers,
+                    extra_query,
+                    extra_body,
+                    timeout,
+                    total_timeout_ms,
+                    max_retries,
+                    follow_redirects
+                ])
+            end,
+            maps:keys(Options)
+        ),
+        Named = maps:fold(
+            fun(K, V, A) ->
+                B =
+                    case K of
+                        Atom when is_atom(Atom) -> atom_to_binary(Atom);
+                        Bin when is_binary(Bin) -> Bin
+                    end,
+                true = lists:member(B, [atom_to_binary(N) || N <- Names]),
+                true = not maps:is_key(B, A),
+                A#{B => V}
+            end,
+            #{},
+            Params
+        ),
+        ExtraQuery = absent(maps:get(extra_query, Options, undefined), #{}),
+        {ok, Query} = openai_request:merge_query(Named, ExtraQuery),
+        Base = (maps:with(
+            [timeout, total_timeout_ms, max_retries, follow_redirects, response_mode], Options
+        ))#{
+            page_kind => cursor,
+            item_mode => ItemMode,
+            query => Query,
+            headers => absent(maps:get(extra_headers, Options, undefined), []),
+            security => #{bearer_auth => true}
+        },
+        Body = maps:get(extra_body, Options, undefined),
+        Effective =
+            case Body of
+                Absent when Absent =:= undefined; Absent =:= null -> Base;
+                _ when is_map(Body) -> Base#{json => Body};
+                _ -> throw(invalid_argument)
+            end,
+        request(Client, Path, Effective)
+    end);
+resource_request(_, _, _, _, _, _) ->
+    failure(invalid_argument).
+
+absent(V, Default) when V =:= undefined; V =:= null ->
+    Default;
+absent(V, _) ->
+    V.
+
+-doc false.
+-spec from_response(openai_response:response(), map()) -> result().
+from_response(Response, #{options := #{page_kind := Kind, item_mode := Item}} = Context) ->
+    case openai_response:page_model(Response, Kind, Item) of
+        {ok, Model, Data} ->
+            {ok, #{'$openai_page' => true, data => Data, model => Model, context => Context}};
+        Error ->
+            Error
+    end;
+from_response(_, _) ->
+    failure(invalid_argument).
+
+-doc "Loaded items only. Falsy data is empty; non-strict strings/objects follow JSON-native iteration. No HTTP.".
+-spec items(page()) ->
+    [openai_response:response() | openai_request:json_value()] | {error, openai:error()}.
+items(#{'$openai_page' := true, data := Data, context := #{options := #{item_mode := Mode}}}) ->
+    protect(fun() ->
+        V = maps:get(<<"data">>, Data, null),
+        case truthy(V) of
+            false ->
+                [];
+            true when is_list(V) -> [item(X, Mode) || X <- V];
+            true when is_binary(V) ->
+                [unicode:characters_to_binary([C]) || C <- unicode:characters_to_list(V)];
+            true when is_map(V) -> lists:sort(maps:keys(V));
+            true ->
+                throw(invalid_response)
+        end
+    end);
+items(_) ->
+    failure(invalid_argument).
+
+item(V, json) ->
+    V;
+item(V, Mode) when is_map(V) ->
+    {ok, Item} = openai_response:construct(V, Mode),
+    Item;
+item(V, _) ->
+    V.
+
+-doc "This page's HTTP metadata, independent of the Client lifetime.".
+-spec metadata(page()) -> openai_response:metadata() | {error, openai:error()}.
+metadata(#{'$openai_page' := true, model := Model}) ->
+    openai_response:metadata(Model);
+metadata(_) ->
+    failure(invalid_argument).
+
+-doc "Pure continuation predicate. has_more=false stops traversal, but direct get_next_page consults info separately.".
+-spec has_next_page(page()) -> boolean() | {error, openai:error()}.
+has_next_page(
+    #{'$openai_page' := true, data := D, context := #{options := #{page_kind := Kind}}} = Page
+) ->
+    case
+        (Kind =/= single andalso maps:get(<<"has_more">>, D, null) =:= false) orelse
+            not truthy(maps:get(<<"data">>, D, null))
+    of
+        true ->
+            false;
+        false ->
+            case next_page_info(Page) of
+                {error, _} = Error -> Error;
+                null -> false;
+                _ -> true
+            end
+    end;
+has_next_page(_) ->
+    failure(invalid_argument).
+
+-doc "Pure tagged PageInfo; null means no continuation. Does not check has_more or perform HTTP.".
+-spec next_page_info(page()) -> null | {params, openai_request:query()} | {error, openai:error()}.
+next_page_info(#{
+    '$openai_page' := true,
+    data := D,
+    context := #{options := #{page_kind := Kind, item_mode := Item}}
+}) ->
+    protect(fun() ->
+        case Kind of
+            single -> null;
+            cursor -> cursor(maps:get(<<"data">>, D, null), Item);
+            conversation_cursor -> continuation(<<"after">>, maps:get(<<"last_id">>, D, null));
+            next_cursor -> continuation(<<"after">>, maps:get(<<"next">>, D, null));
+            token -> continuation(<<"page">>, maps:get(<<"next">>, D, null))
+        end
+    end);
+next_page_info(_) ->
+    failure(invalid_argument).
+
+cursor(Data, Mode) ->
+    case truthy(Data) of
+        false ->
+            null;
+        true when is_list(Data) ->
+            case {lists:last(Data), Mode} of
+                {_, json} -> null;
+                {#{<<"id">> := ID}, _} when ID =/= null -> {params, #{<<"after">> => ID}};
+                _ -> null
+            end;
+        true when is_binary(Data) -> null;
+        true ->
+            throw(invalid_response)
+    end.
+
+continuation(Key, Value) ->
+    case truthy(Value) of
+        true -> {params, #{Key => Value}};
+        false -> null
+    end.
+
+truthy(V) when V =:= null; V =:= undefined; V =:= omit; V =:= false; V == 0; V =:= <<>>; V =:= [] ->
+    false;
+truthy(V) when is_map(V), map_size(V) =:= 0 ->
+    false;
+truthy(_) ->
+    true.
+
+-doc "Explicitly fetch a following page from PageInfo, using original effective Client/options. No info returns no_next_page.".
+-spec get_next_page(page()) -> result().
+get_next_page(#{'$openai_page' := true, context := Context} = Page) ->
+    case next_page_info(Page) of
+        null ->
+            failure(no_next_page);
+        {error, _} = Error ->
+            Error;
+        Info ->
+            case merge_info(Context, Info) of
+                {ok, #{client := Client, path := Path, options := Options}} ->
+                    request(Client, Path, Options);
+                Error ->
+                    Error
+            end
+    end;
+get_next_page(_) ->
+    failure(invalid_argument).
+
+-doc false.
+-spec merge_info(map(), info()) -> {ok, map()} | {error, openai:error()}.
+merge_info(#{options := Options} = Context, Info) ->
+    protect(fun() ->
+        Headers = maps:get(headers, Options, []),
+        CleanHeaders = [
+            H
+         || {K, V} = H <- Headers, not (K =:= <<"X-Stainless-Raw-Response">> andalso truthy(V))
+        ],
+        Base = Options#{response_mode => page, headers => CleanHeaders},
+        case Info of
+            {params, Params} ->
+                {ok, Q} = openai_request:merge_query(maps:get(query, Base, #{}), Params),
+                {ok, Context#{options := Base#{query => Q}}};
+            {json, Body} when is_map(Body) ->
+                Old = maps:get(json, Base, null),
+                true = not truthy(Old) orelse is_map(Old),
+                New =
+                    case truthy(Old) of
+                        false -> Body;
+                        true -> maps:merge(Old, Body)
+                    end,
+                {ok, Context#{options := Base#{json => New}}};
+            {url, URL} when is_binary(URL) ->
+                Parsed = uri_string:parse(URL),
+                URLQuery = uri_string:dissect_query(maps:get(query, Parsed, <<>>)),
+                true = is_list(URLQuery),
+                FirstValues = lists:foldl(
+                    fun({K, V}, A) ->
+                        case maps:is_key(K, A) of
+                            true ->
+                                A;
+                            false ->
+                                A#{
+                                    K =>
+                                        case V of
+                                            true -> <<>>;
+                                            _ -> V
+                                        end
+                                }
+                        end
+                    end,
+                    #{},
+                    URLQuery
+                ),
+                {ok, Q} = openai_request:merge_query(
+                    url_params(maps:get(query, Base, #{})), FirstValues
+                ),
+                {ok, Context#{path := URL, options := Base#{query => Q}}};
+            _ ->
+                throw(invalid_argument)
+        end
+    end);
+merge_info(_, _) ->
+    failure(invalid_argument).
+
+url_params(Query) when is_map(Query) ->
+    url_params(lists:sort(maps:to_list(Query)));
+url_params(Query) ->
+    lists:foldl(
+        fun({K, V}, A) ->
+            case maps:is_key(K, A) orelse V =:= [] orelse V =:= omit orelse V =:= undefined of
+                true ->
+                    A;
+                false ->
+                    First =
+                        case V of
+                            [H | _] -> H;
+                            _ -> V
+                        end,
+                    A#{K => url_value(First)}
+            end
+        end,
+        #{},
+        Query
+    ).
+
+url_value(null) ->
+    <<>>;
+url_value(true) ->
+    <<"true">>;
+url_value(false) ->
+    <<"false">>;
+url_value(B) when is_binary(B) ->
+    B;
+url_value(V) ->
+    openai_error:json_repr(V).
+
+-doc "Lazy item fold. {halt,Acc} stops before another HTTP request; ordinary Acc or {cont,Acc} continues.".
+-spec fold(page(), fun((term(), term()) -> term()), term()) ->
+    {ok, term()} | {error, openai:error()}.
+fold(Page, Fun, Acc) when is_function(Fun, 2) ->
+    fold_pages(
+        Page,
+        fun(P, A) ->
+            case items(P) of
+                {error, _} = Error -> throw({page_error, Error});
+                Values -> fold_items(Values, Fun, A)
+            end
+        end,
+        Acc
+    );
+fold(_, _, _) ->
+    failure(invalid_argument).
+
+fold_items([], _, Acc) ->
+    {cont, Acc};
+fold_items([Item | Rest], Fun, Acc) ->
+    case Fun(Item, Acc) of
+        {halt, A} -> {halt, A};
+        {cont, A} -> fold_items(Rest, Fun, A);
+        A -> fold_items(Rest, Fun, A)
+    end.
+
+-doc "Lazy Page fold, current page first. No prefetch and no Page owner/process.".
+-spec fold_pages(page(), fun((page(), term()) -> term()), term()) ->
+    {ok, term()} | {error, openai:error()}.
+fold_pages(#{'$openai_page' := true} = Page, Fun, Acc) when is_function(Fun, 2) ->
+    try
+        case Fun(Page, Acc) of
+            {halt, A} -> {ok, A};
+            {cont, A} -> fold_next(Page, Fun, A);
+            A -> fold_next(Page, Fun, A)
+        end
+    catch
+        throw:{page_error, Error} -> Error
+    end;
+fold_pages(_, _, _) ->
+    failure(invalid_argument).
+
+fold_next(Page, Fun, Acc) ->
+    case has_next_page(Page) of
+        false ->
+            {ok, Acc};
+        true ->
+            case get_next_page(Page) of
+                {ok, #{'$openai_page' := true} = Next} -> fold_pages(Next, Fun, Acc);
+                {ok, _} -> failure(invalid_response);
+                Error -> Error
+            end;
+        Error ->
+            Error
+    end.
+
+-doc "Serialize API data only; excludes Client/options and HTTP metadata.".
+-spec to_map(page()) -> map() | {error, openai:error()}.
+to_map(Page) ->
+    to_map(Page, #{}).
+
+-spec to_map(page(), openai_response:options()) -> map() | {error, openai:error()}.
+to_map(#{'$openai_page' := true, model := Model}, Options) ->
+    openai_response:to_map(Model, Options);
+to_map(_, _) ->
+    failure(invalid_argument).
+
+-doc "Serialize Page API data as JSON, with the common model options.".
+-spec to_json(page()) -> binary() | {error, openai:error()}.
+to_json(Page) ->
+    to_json(Page, #{}).
+
+-spec to_json(page(), openai_response:json_options()) -> binary() | {error, openai:error()}.
+to_json(#{'$openai_page' := true, model := Model}, Options) ->
+    openai_response:to_json(Model, Options);
+to_json(_, _) ->
+    failure(invalid_argument).
+
+protect(Fun) ->
+    try
+        Fun()
+    catch
+        throw:Kind when Kind =:= unsupported_option; Kind =:= invalid_response -> failure(Kind);
+        _:_ -> failure(invalid_argument)
+    end.
+
+failure(Kind) ->
+    {error, #{kind => Kind, message => <<"Page operation failed">>}}.

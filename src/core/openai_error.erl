@@ -12,7 +12,7 @@ response bodies or headers. body retains the selected API error payload;
 raw_body retains the original bytes as an Erlang extension.
 """.
 
--export([from_http/1]).
+-export([from_http/1, json_repr/1]).
 
 -export_type([api_kind/0, http/0]).
 
@@ -171,6 +171,18 @@ ordered(Reverse, Parent) ->
         lists:reverse(Reverse)
     ),
     {{object, Pairs}, Parent}.
+
+-doc false.
+-spec json_repr(openai_request:json_value()) -> binary().
+json_repr(Value) ->
+    iolist_to_binary(repr(ordered_json(Value))).
+
+ordered_json(Value) when is_map(Value) ->
+    {object, [{K, ordered_json(V)} || {K, V} <- lists:sort(maps:to_list(Value))]};
+ordered_json(Value) when is_list(Value) ->
+    [ordered_json(V) || V <- Value];
+ordered_json(Value) ->
+    Value.
 
 repr({object, Pairs}) ->
     [<<"{">>, lists:join(<<", ">>, [[repr(K), <<": ">>, repr(V)] || {K, V} <- Pairs]), <<"}">>];

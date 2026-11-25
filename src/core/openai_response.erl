@@ -20,6 +20,8 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     from_stream/2,
     from_chat_stream/2,
     close_stream_cursor/1,
+    with_page/2,
+    page_model/3,
     to_map/1, to_map/2,
     to_json/1, to_json/2,
     metadata/1,
@@ -35,6 +37,9 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     chat_completion | chat_completion_deleted | chat_chunk | chat_event | parsed_chat_completion.
 -type mode() ::
     chat_mode()
+    | chat_completion_store_message
+    | response_item
+    | {page_model, openai_page:kind(), openai_page:item_mode()}
     | responses
     | compaction
     | input_token_count
@@ -79,10 +84,15 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     bytes := binary(),
     metadata := metadata(),
     stream_cursor => openai_stream:stream(),
-    stream_model => true
+    stream_model => true,
+    page_config => map()
 }.
 -type descriptor() ::
-    chat_parsed
+    chat_completion_store_message
+    | response_item
+    | {json_union, [descriptor()]}
+    | {model_or_raw, descriptor()}
+    | chat_parsed
     | chat_float
     | {chat, binary()}
     | {chat_union, [{binary(), descriptor()}]}
@@ -115,7 +125,9 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     | {error, openai:error()}.
 
 -doc "Construct an immutable ordinary Response value locally, without HTTP or metadata.".
--spec construct(map(), responses | stream_event | chat_mode()) ->
+-spec construct(
+    map(), responses | stream_event | chat_mode() | chat_completion_store_message | response_item
+) ->
     {ok, response()} | {error, openai:error()}.
 construct(Data, Mode) when is_map(Data) ->
     protect(fun() ->
@@ -126,7 +138,9 @@ construct(Data, Mode) when is_map(Data) ->
             chat_completion_deleted,
             chat_chunk,
             chat_event,
-            parsed_chat_completion
+            parsed_chat_completion,
+            chat_completion_store_message,
+            response_item
         ]),
         Encodable =
             case lists:member(Mode, [responses, stream_event]) of
@@ -343,7 +357,10 @@ to_map(#{'$openai_response' := true, mode := Mode, data := Data}, Options) when
     Mode =:= chat_completion_deleted;
     Mode =:= chat_chunk;
     Mode =:= chat_event;
-    Mode =:= parsed_chat_completion
+    Mode =:= parsed_chat_completion;
+    Mode =:= chat_completion_store_message;
+    Mode =:= response_item;
+    is_tuple(Mode), element(1, Mode) =:= page_model
 ->
     protect(fun() ->
         model(Data, Mode, chat_options(Options, false))
@@ -376,7 +393,10 @@ to_json(#{'$openai_response' := true, mode := Mode, data := Data}, Options) when
     Mode =:= chat_completion_deleted;
     Mode =:= chat_chunk;
     Mode =:= chat_event;
-    Mode =:= parsed_chat_completion
+    Mode =:= parsed_chat_completion;
+    Mode =:= chat_completion_store_message;
+    Mode =:= response_item;
+    is_tuple(Mode), element(1, Mode) =:= page_model
 ->
     protect(fun() ->
         Map = model(Data, Mode, chat_options(Options, true)),
@@ -416,15 +436,69 @@ body(_) ->
     error_value(invalid_argument).
 
 -doc "Parses a buffered raw value with its original mode/metadata; returns {ok, Parsed} or error.".
--spec parse(response()) -> result().
+-spec parse(response()) -> result() | {ok, openai_page:page()}.
 parse(#{'$openai_response' := true, stream_cursor := Stream}) ->
     {ok, Stream};
+parse(#{'$openai_response' := true, page_config := Context} = Raw) ->
+    case parse(maps:remove(page_config, Raw)) of
+        {ok, Response} -> openai_page:from_response(Response, Context);
+        Error -> Error
+    end;
 parse(#{'$openai_response' := true, bytes := Bytes, mode := {raw, Mode}, metadata := Meta}) ->
     protect(fun() ->
         parse_buffer(Bytes, Mode, Meta)
     end);
 parse(_) ->
     error_value(invalid_argument).
+
+-doc false.
+-spec with_page(response(), map()) -> openai_page:result().
+with_page(#{'$openai_response' := true, mode := {raw, binary}} = Raw, Context) ->
+    {ok, Raw#{page_config => Context}};
+with_page(Response, Context) ->
+    openai_page:from_response(Response, Context).
+
+-doc false.
+-spec page_model(response(), openai_page:kind(), openai_page:item_mode()) ->
+    {ok, response(), map()} | {error, openai:error()}.
+page_model(
+    #{'$openai_response' := true, bytes := Bytes, metadata := #{headers := Headers} = Meta},
+    Kind,
+    Item
+) ->
+    Result = protect(fun() ->
+        case openai_content:decode(Bytes, Headers) of
+            {ok, Decoded} ->
+                case json:decode(Decoded) of
+                    Original when is_map(Original) ->
+                        Data = page_data(Original, Kind),
+                        {ok, value(Bytes, {page_model, Kind, Item}, Data, Meta), Data};
+                    _ ->
+                        throw(invalid_response)
+                end;
+            Error ->
+                Error
+        end
+    end),
+    case Result of
+        {error, E} -> {error, maps:merge(E, Meta#{body => Bytes, raw_body => Bytes})};
+        Success -> Success
+    end;
+page_model(_, _, _) ->
+    error_value(invalid_argument).
+
+page_data(Data, single) ->
+    Data;
+page_data(Data, _) ->
+    case maps:find(<<"has_more">>, Data) of
+        {ok, Value} ->
+            case checked_value(Value, {one_of, [boolean, null]}) of
+                {ok, Effective} -> Data#{<<"has_more">> := Effective};
+                error -> Data
+            end;
+        error ->
+            Data
+    end.
 
 -doc "Concatenates message/content output_text.text without separators; no matches => <<>>.".
 -spec output_text(response()) -> binary() | {error, openai:error()}.
@@ -522,7 +596,36 @@ options(Map, Json) when is_map(Map) ->
 options(_, _) ->
     throw(invalid_argument).
 
-model(Data, Type, Opts) when is_map(Data) ->
+model(Data, chat_completion_store_message, Opts) when is_map(Data) ->
+    model(
+        Data,
+        {chat, <<"types.chat.chat_completion_store_message:ChatCompletionStoreMessage">>},
+        Opts#{unchecked => true}
+    );
+model(#{<<"type">> := <<"message">>} = Data, response_item, Opts) ->
+    Type =
+        case input_message_variant(Data) of
+            true ->
+                {chat, <<"types.responses.response_input_message_item:ResponseInputMessageItem">>};
+            false ->
+                {chat, <<"types.responses.response_output_message:ResponseOutputMessage">>}
+        end,
+    model(Data, Type, Opts#{unchecked => model_unchecked(Data, Type)});
+model(Data, response_item, Opts) when is_map(Data) ->
+    child(Data, response_item_type(), Opts);
+model(Original, Type, Opts) when is_map(Original) ->
+    Data =
+        case maps:find(unchecked, Opts) of
+            {ok, false} ->
+                case checked_model(Original, Type) of
+                    {ok, V} -> V;
+                    error -> Original
+                end;
+            {ok, true} ->
+                loose_unions(Original, Type);
+            error ->
+                Original
+        end,
     Fields =
         case Type of
             stream_event -> event_fields(maps:get(<<"type">>, Data, <<>>));
@@ -531,9 +634,11 @@ model(Data, Type, Opts) when is_map(Data) ->
         end,
     Names = lists:flatmap(
         fun({Wire, Name, _, _}) ->
-            case maps:is_key(Wire, Data) of
-                true -> [Wire];
-                false -> [Wire, Name]
+            case {Wire =/= Name, maps:find(unchecked, Opts), maps:is_key(Wire, Data)} of
+                {true, {ok, true}, _} -> [Name];
+                {true, {ok, false}, _} -> [Wire];
+                {_, _, true} -> [Wire];
+                _ -> [Wire, Name]
             end
         end,
         Fields
@@ -542,11 +647,11 @@ model(Data, Type, Opts) when is_map(Data) ->
         fun(K, V) ->
             not lists:member(K, Names) andalso not exclude_null(V, Opts)
         end,
-        Data
+        Original
     ),
     Known = lists:foldl(
         fun(Field, Acc) ->
-            field(Field, Data, Opts, Acc)
+            field(Field, Data, Opts#{field_model => Type}, Acc)
         end,
         #{},
         Fields
@@ -557,7 +662,16 @@ model(Data, _, _) ->
     Data.
 
 field({Wire, Name, Default, Child}, Data, Opts, Acc) ->
-    Found = maps:find(Wire, Data),
+    Found =
+        case maps:find(Wire, Data) of
+            error when Wire =/= Name ->
+                case maps:find(unchecked, Opts) =:= {ok, false} andalso maps:is_key(Name, Data) of
+                    true -> {ok, null};
+                    false -> error
+                end;
+            PresentValue ->
+                PresentValue
+        end,
     Present =
         case {Found, maps:get(exclude_unset, Opts), Default} of
             {error, false, _} -> {ok, null};
@@ -579,12 +693,400 @@ field({Wire, Name, Default, Child}, Data, Opts, Acc) ->
                             true -> Wire;
                             false -> Name
                         end,
-                    Acc#{Key => child(V, Child, Opts)}
+                    Projected = child(V, Child, maps:remove(field_model, Opts)),
+                    Value =
+                        case maps:get(json_mode, Opts, false) of
+                            true ->
+                                json_scalar_projection(
+                                    Projected,
+                                    proplists:get_value(
+                                        Wire, checks(maps:get(field_model, Opts, undefined)), any
+                                    )
+                                );
+                            false ->
+                                Projected
+                        end,
+                    Acc#{Key => Value}
             end
     end.
 
 exclude_null(V, Opts) ->
     V =:= null andalso maps:get(exclude_none, Opts).
+
+%% Finite list-model checks choose the reference's checked/loose alias path.
+%% Invalid API data is retained, not rejected as an application schema error.
+model_unchecked(Data, Type) when is_map(Data) ->
+    case checks(Type) of
+        [] ->
+            lists:any(
+                fun({Wire, _, Default, Child}) ->
+                    case maps:find(Wire, Data) of
+                        error -> Default =:= required;
+                        {ok, null} -> Default =:= required;
+                        {ok, V} -> child_unchecked(V, Child)
+                    end
+                end,
+                fields(Type)
+            );
+        _ ->
+            checked_model(Data, Type) =:= error
+    end;
+model_unchecked(_, _) ->
+    true.
+
+checked_model(Data, Type) when is_map(Data) ->
+    lists:foldl(
+        fun
+            (_, error) ->
+                error;
+            ({Wire, _, Default, _}, {ok, Acc}) ->
+                case maps:find(Wire, Data) of
+                    error when Default =:= required -> error;
+                    error ->
+                        {ok, Acc};
+                    {ok, V} ->
+                        Rule = proplists:get_value(Wire, checks(Type), any),
+                        case checked_value(V, Rule) of
+                            {ok, Checked} -> {ok, Acc#{Wire => Checked}};
+                            error -> error
+                        end
+                end
+        end,
+        {ok, Data},
+        fields(Type)
+    );
+checked_model(_, _) ->
+    error.
+
+loose_unions(Data, Type) ->
+    lists:foldl(
+        fun
+            ({Wire, {one_of, _} = Rule}, Acc) ->
+                case maps:find(Wire, Acc) of
+                    {ok, V} ->
+                        Acc#{Wire := loose_value(V, Rule)};
+                    error ->
+                        Acc
+                end;
+            (_, Acc) ->
+                Acc
+        end,
+        Data,
+        checks(Type)
+    ).
+
+checked_value(V, any) ->
+    {ok, V};
+checked_value(null, null) ->
+    {ok, null};
+checked_value(V, string) when is_binary(V) ->
+    {ok, V};
+checked_value(V, {enum, Values}) ->
+    case lists:member(V, Values) of
+        true -> {ok, V};
+        false -> error
+    end;
+checked_value(V, boolean) when is_boolean(V) ->
+    {ok, V};
+checked_value(V, boolean) when V == 0 ->
+    {ok, false};
+checked_value(V, boolean) when V == 1 ->
+    {ok, true};
+checked_value(V, boolean) when is_binary(V) ->
+    case string:lowercase(V) of
+        B when
+            B =:= <<"0">>;
+            B =:= <<"false">>;
+            B =:= <<"f">>;
+            B =:= <<"off">>;
+            B =:= <<"n">>;
+            B =:= <<"no">>
+        ->
+            {ok, false};
+        B when
+            B =:= <<"1">>;
+            B =:= <<"true">>;
+            B =:= <<"t">>;
+            B =:= <<"on">>;
+            B =:= <<"y">>;
+            B =:= <<"yes">>
+        ->
+            {ok, true};
+        _ ->
+            error
+    end;
+checked_value(V, integer) when is_integer(V) ->
+    {ok, V};
+checked_value(V, integer) when is_float(V), trunc(V) == V ->
+    {ok, trunc(V)};
+checked_value(true, integer) ->
+    {ok, 1};
+checked_value(false, integer) ->
+    {ok, 0};
+checked_value(V, integer) when is_binary(V) ->
+    try
+        {ok, binary_to_integer(string:trim(V))}
+    catch
+        error:badarg -> error
+    end;
+checked_value(V, number) when is_float(V) ->
+    {ok, V};
+checked_value(V, number) when is_integer(V) ->
+    try
+        {ok, float(V)}
+    catch
+        error:badarg -> error
+    end;
+checked_value(true, number) ->
+    {ok, 1.0};
+checked_value(false, number) ->
+    {ok, 0.0};
+checked_value(V, number) when is_binary(V) ->
+    try
+        {ok, binary_to_float(string:trim(V))}
+    catch
+        error:badarg ->
+            case checked_value(V, integer) of
+                {ok, I} ->
+                    try
+                        {ok, float(I)}
+                    catch
+                        error:badarg -> error
+                    end;
+                error ->
+                    error
+            end
+    end;
+checked_value(V, {model, Name}) ->
+    checked_model(V, {chat, Name});
+checked_value(V, {array, Rule}) when is_list(V) ->
+    checked_array(V, Rule, []);
+checked_value(V, {object, Rule}) when is_map(V) ->
+    maps:fold(
+        fun
+            (_, _, error) ->
+                error;
+            (K, X, {ok, A}) ->
+                case checked_value(X, Rule) of
+                    {ok, N} -> {ok, A#{K => N}};
+                    error -> error
+                end
+        end,
+        {ok, #{}},
+        V
+    );
+checked_value(V, object) when is_map(V) ->
+    {ok, V};
+checked_value(V, {one_of, Rules}) ->
+    %% Prefer a branch matching the JSON value's original kind before coercion.
+    %% This is scoped to the finite list-model descriptors, including containers.
+    Eligible =
+        case lists:member(any, Rules) of
+            true -> [R || R <- Rules, strict_alternative(V, R)];
+            false -> Rules
+        end,
+    case checked_alternative(V, [R || R <- Eligible, original_kind(V, R)]) of
+        error -> checked_alternative(V, Eligible);
+        Result -> Result
+    end;
+checked_value(_, _) ->
+    error.
+
+checked_alternative(_, []) ->
+    error;
+checked_alternative(V, [Rule | Rest]) ->
+    case checked_value(V, Rule) of
+        error -> checked_alternative(V, Rest);
+        Result -> Result
+    end.
+
+original_kind(null, null) ->
+    true;
+original_kind(V, string) ->
+    is_binary(V);
+original_kind(V, boolean) ->
+    is_boolean(V);
+original_kind(V, integer) ->
+    is_integer(V);
+original_kind(V, number) ->
+    is_float(V);
+original_kind(V, {enum, Values}) ->
+    lists:member(V, Values);
+original_kind(V, {one_of, Rules}) ->
+    lists:any(
+        fun(R) ->
+            original_kind(V, R)
+        end,
+        Rules
+    );
+original_kind(V, {array, Rule}) when is_list(V) ->
+    lists:all(
+        fun(X) ->
+            original_kind(X, Rule)
+        end,
+        V
+    );
+original_kind(V, {object, Rule}) when is_map(V) ->
+    lists:all(
+        fun(X) ->
+            original_kind(X, Rule)
+        end,
+        maps:values(V)
+    );
+original_kind(_, _) ->
+    false.
+
+loose_value(V, {one_of, Rules} = Rule) ->
+    case checked_value(V, Rule) of
+        {ok, N} ->
+            N;
+        error ->
+            case Rules of
+                [First | _] -> loose_value(V, First);
+                [] -> V
+            end
+    end;
+loose_value(V, {object, Rule}) when is_map(V) ->
+    maps:map(
+        fun(_, X) ->
+            loose_value(X, Rule)
+        end,
+        V
+    );
+loose_value(V, {array, Rule}) when is_list(V) ->
+    [loose_value(X, Rule) || X <- V];
+loose_value(V, number) ->
+    child(V, chat_float, #{});
+loose_value(V, _) ->
+    V.
+
+%% JSON serialization of a non-strict scalar container can still use its float
+%% descriptor after union validation failed. Other data is not revalidated.
+json_scalar_projection(V, number) when is_integer(V) ->
+    child(V, chat_float, #{});
+json_scalar_projection(V, number) when is_boolean(V) ->
+    child(V, chat_float, #{});
+json_scalar_projection(V, {array, Rule}) when is_list(V) ->
+    [json_scalar_projection(X, Rule) || X <- V];
+json_scalar_projection(V, {object, Rule}) when is_map(V) ->
+    maps:map(
+        fun(_, X) ->
+            json_scalar_projection(X, Rule)
+        end,
+        V
+    );
+json_scalar_projection(V, {one_of, Rules}) ->
+    Exact = [R || R <- Rules, original_kind(V, R)],
+    Matches =
+        case Exact of
+            [] -> [R || R <- Rules, projection_kind(V, R)];
+            _ -> Exact
+        end,
+    case Matches of
+        [Rule | _] -> json_scalar_projection(V, Rule);
+        [] -> V
+    end;
+json_scalar_projection(V, _) ->
+    V.
+
+projection_kind(V, number) ->
+    is_number(V) orelse is_boolean(V);
+projection_kind(V, {array, _}) ->
+    is_list(V);
+projection_kind(V, {object, _}) ->
+    is_map(V);
+projection_kind(V, {one_of, Rules}) ->
+    lists:any(
+        fun(R) ->
+            projection_kind(V, R)
+        end,
+        Rules
+    );
+projection_kind(V, Rule) ->
+    original_kind(V, Rule).
+
+strict_scalar(V, number) ->
+    is_number(V);
+strict_scalar(V, {array, Rule}) when is_list(V) ->
+    lists:all(
+        fun(X) ->
+            strict_scalar(X, Rule)
+        end,
+        V
+    );
+strict_scalar(V, {object, Rule}) when is_map(V) ->
+    lists:all(
+        fun(X) ->
+            strict_scalar(X, Rule)
+        end,
+        maps:values(V)
+    );
+strict_scalar(V, {one_of, Rules}) ->
+    lists:any(
+        fun(R) ->
+            strict_scalar(V, R)
+        end,
+        Rules
+    );
+strict_scalar(V, Rule) ->
+    original_kind(V, Rule).
+
+strict_alternative(V, {model, Name}) when is_map(V) ->
+    strict_model_fields(V, {chat, Name});
+strict_alternative(_, {model, _}) ->
+    false;
+strict_alternative(_, _) ->
+    true.
+
+strict_model_fields(V, Type) ->
+    lists:all(
+        fun({Wire, Rule}) ->
+            case maps:find(Wire, V) of
+                {ok, X} -> strict_scalar(X, Rule);
+                error -> true
+            end
+        end,
+        checks(Type)
+    ).
+
+checked_array([], _, Acc) ->
+    {ok, lists:reverse(Acc)};
+checked_array([V | Rest], Rule, Acc) ->
+    case checked_value(V, Rule) of
+        {ok, N} -> checked_array(Rest, Rule, [N | Acc]);
+        error -> error
+    end.
+
+child_unchecked(null, _) ->
+    false;
+child_unchecked(V, {chat, _} = Type) ->
+    model_unchecked(V, Type);
+child_unchecked(V, {chat_union, Types}) when is_map(V) ->
+    case lists:keyfind(maps:get(<<"type">>, V, undefined), 1, Types) of
+        {_, Type} -> model_unchecked(V, Type);
+        false -> true
+    end;
+child_unchecked(V, {list, Type}) when is_list(V) ->
+    lists:any(
+        fun(X) ->
+            child_unchecked(X, Type)
+        end,
+        V
+    );
+child_unchecked(V, {json_union, Types}) when is_list(V) ->
+    case [T || {list, _} = T <- Types] of
+        [Type | _] -> child_unchecked(V, Type);
+        [] -> false
+    end;
+child_unchecked(_, _) ->
+    false.
+
+%% The two ResponseItem message alternatives share a discriminator. The
+%% reference selects valid input messages first, then falls back to output.
+input_message_variant(Data) ->
+    checked_model(
+        Data, {chat, <<"types.responses.response_input_message_item:ResponseInputMessageItem">>}
+    ) =/= error.
 
 -spec child(openai_request:json_value(), descriptor(), options()) -> openai_request:json_value().
 child(null, _, _) ->
@@ -607,13 +1109,33 @@ child(V, chat_parsed, Opts) ->
         true -> chat_json_value(V);
         false -> V
     end;
+child(V, {model_or_raw, Type}, Opts) when is_map(V) ->
+    %% Any wins over a model requiring lax scalar conversions. An int accepted
+    %% by a float field is still strict-compatible; bool-to-float is not.
+    Strict = strict_model_fields(V, Type),
+    case {Strict, checked_model(V, Type)} of
+        {true, {ok, Checked}} -> model(Checked, Type, Opts#{unchecked => false});
+        _ -> V
+    end;
+child(V, {model_or_raw, _}, _) ->
+    V;
+child(V, {json_union, Types}, Opts) when is_list(V) ->
+    case [T || {list, _} = T <- Types] of
+        [Type | _] -> child(V, Type, Opts);
+        [] -> V
+    end;
+child(V, {json_union, _}, _) ->
+    V;
 child(#{<<"type">> := Tag} = V, {chat_union, Types}, Opts) ->
     case lists:keyfind(Tag, 1, Types) of
-        {_, Type} -> model(V, Type, Opts);
-        false -> V
+        {_, Type} ->
+            model(V, Type, Opts#{unchecked => model_unchecked(V, Type)});
+        false ->
+            [{_, First} | _] = Types,
+            model(V, First, Opts#{unchecked => true})
     end;
 child(V, {chat_union, [{_, Type} | _]}, Opts) when is_map(V) ->
-    model(V, Type, Opts);
+    model(V, Type, Opts#{unchecked => true});
 child(V, {chat_union, _}, _) ->
     V;
 child(V, raw, _) ->
@@ -657,6 +1179,1774 @@ child(V, {list, _}, _) ->
     V;
 child(V, Type, Opts) ->
     model(V, Type, Opts).
+
+checks({chat, <<"types.chat.chat_completion_audio:ChatCompletionAudio">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"data">>, string},
+        {<<"expires_at">>, integer},
+        {<<"transcript">>, string}
+    ];
+checks({chat, <<"types.chat.chat_completion_content_part_image:ChatCompletionContentPartImage">>}) ->
+    [
+        {<<"image_url">>, {model, <<"types.chat.chat_completion_content_part_image:ImageURL">>}},
+        {<<"type">>, {enum, [<<"image_url">>]}},
+        {<<"prompt_cache_breakpoint">>,
+            {one_of, [
+                {model, <<"types.chat.chat_completion_content_part_image:PromptCacheBreakpoint">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"types.chat.chat_completion_content_part_image:ImageURL">>}) ->
+    [
+        {<<"url">>, string},
+        {<<"detail">>,
+            {one_of, [{enum, [<<"auto">>, <<"low">>, <<"high">>, <<"original">>]}, null]}}
+    ];
+checks({chat, <<"types.chat.chat_completion_content_part_image:PromptCacheBreakpoint">>}) ->
+    [
+        {<<"mode">>, {enum, [<<"explicit">>]}},
+        {<<"ttl">>, {one_of, [{enum, [<<"30m">>, <<"12h">>]}, null]}}
+    ];
+checks({chat, <<"types.chat.chat_completion_content_part_text:ChatCompletionContentPartText">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"text">>]}},
+        {<<"prompt_cache_breakpoint">>,
+            {one_of, [
+                {model, <<"types.chat.chat_completion_content_part_text:PromptCacheBreakpoint">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"types.chat.chat_completion_content_part_text:PromptCacheBreakpoint">>}) ->
+    [
+        {<<"mode">>, {enum, [<<"explicit">>]}},
+        {<<"ttl">>, {one_of, [{enum, [<<"30m">>, <<"12h">>]}, null]}}
+    ];
+checks({chat, <<"types.chat.chat_completion_message:Annotation">>}) ->
+    [
+        {<<"type">>, {enum, [<<"url_citation">>]}},
+        {<<"url_citation">>,
+            {model, <<"types.chat.chat_completion_message:AnnotationURLCitation">>}}
+    ];
+checks({chat, <<"types.chat.chat_completion_message:AnnotationURLCitation">>}) ->
+    [
+        {<<"end_index">>, integer},
+        {<<"start_index">>, integer},
+        {<<"title">>, string},
+        {<<"url">>, string}
+    ];
+checks({chat, <<"types.chat.chat_completion_message:FunctionCall">>}) ->
+    [
+        {<<"arguments">>, string},
+        {<<"name">>, string}
+    ];
+checks(
+    {chat,
+        <<"types.chat.chat_completion_message_custom_tool_call:ChatCompletionMessageCustomToolCall">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"custom">>, {model, <<"types.chat.chat_completion_message_custom_tool_call:Custom">>}},
+        {<<"type">>, {enum, [<<"custom">>]}}
+    ];
+checks({chat, <<"types.chat.chat_completion_message_custom_tool_call:Custom">>}) ->
+    [
+        {<<"input">>, string},
+        {<<"name">>, string}
+    ];
+checks(
+    {chat,
+        <<"types.chat.chat_completion_message_function_tool_call:ChatCompletionMessageFunctionToolCall">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"function">>,
+            {model, <<"types.chat.chat_completion_message_function_tool_call:Function">>}},
+        {<<"type">>, {enum, [<<"function">>]}}
+    ];
+checks({chat, <<"types.chat.chat_completion_message_function_tool_call:Function">>}) ->
+    [
+        {<<"arguments">>, string},
+        {<<"name">>, string}
+    ];
+checks({chat, <<"types.chat.chat_completion_store_message:ChatCompletionStoreMessage">>}) ->
+    [
+        {<<"content">>, {one_of, [string, null]}},
+        {<<"refusal">>, {one_of, [string, null]}},
+        {<<"role">>, {enum, [<<"assistant">>]}},
+        {<<"annotations">>,
+            {one_of, [{array, {model, <<"types.chat.chat_completion_message:Annotation">>}}, null]}},
+        {<<"audio">>,
+            {one_of, [{model, <<"types.chat.chat_completion_audio:ChatCompletionAudio">>}, null]}},
+        {<<"function_call">>,
+            {one_of, [{model, <<"types.chat.chat_completion_message:FunctionCall">>}, null]}},
+        {<<"tool_calls">>,
+            {one_of, [
+                {array,
+                    {one_of, [
+                        {model,
+                            <<"types.chat.chat_completion_message_function_tool_call:ChatCompletionMessageFunctionToolCall">>},
+                        {model,
+                            <<"types.chat.chat_completion_message_custom_tool_call:ChatCompletionMessageCustomToolCall">>}
+                    ]}},
+                null
+            ]}},
+        {<<"id">>, string},
+        {<<"content_parts">>,
+            {one_of, [
+                {array,
+                    {one_of, [
+                        {model,
+                            <<"types.chat.chat_completion_content_part_text:ChatCompletionContentPartText">>},
+                        {model,
+                            <<"types.chat.chat_completion_content_part_image:ChatCompletionContentPartImage">>}
+                    ]}},
+                null
+            ]}}
+    ];
+checks({chat, <<"types.responses.apply_patch_tool:ApplyPatchTool">>}) ->
+    [
+        {<<"type">>, {enum, [<<"apply_patch">>]}},
+        {<<"allowed_callers">>,
+            {one_of, [{array, {enum, [<<"direct">>, <<"programmatic">>]}}, null]}}
+    ];
+checks({chat, <<"types.responses.computer_action:Click">>}) ->
+    [
+        {<<"button">>, {enum, [<<"left">>, <<"right">>, <<"wheel">>, <<"back">>, <<"forward">>]}},
+        {<<"type">>, {enum, [<<"click">>]}},
+        {<<"x">>, integer},
+        {<<"y">>, integer},
+        {<<"keys">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"types.responses.computer_action:DoubleClick">>}) ->
+    [
+        {<<"keys">>, {one_of, [{array, string}, null]}},
+        {<<"type">>, {enum, [<<"double_click">>]}},
+        {<<"x">>, integer},
+        {<<"y">>, integer}
+    ];
+checks({chat, <<"types.responses.computer_action:Drag">>}) ->
+    [
+        {<<"path">>, {array, {model, <<"types.responses.computer_action:DragPath">>}}},
+        {<<"type">>, {enum, [<<"drag">>]}},
+        {<<"keys">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"types.responses.computer_action:DragPath">>}) ->
+    [
+        {<<"x">>, integer},
+        {<<"y">>, integer}
+    ];
+checks({chat, <<"types.responses.computer_action:Keypress">>}) ->
+    [
+        {<<"keys">>, {array, string}},
+        {<<"type">>, {enum, [<<"keypress">>]}}
+    ];
+checks({chat, <<"types.responses.computer_action:Move">>}) ->
+    [
+        {<<"type">>, {enum, [<<"move">>]}},
+        {<<"x">>, integer},
+        {<<"y">>, integer},
+        {<<"keys">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"types.responses.computer_action:Screenshot">>}) ->
+    [
+        {<<"type">>, {enum, [<<"screenshot">>]}}
+    ];
+checks({chat, <<"types.responses.computer_action:Scroll">>}) ->
+    [
+        {<<"scroll_x">>, integer},
+        {<<"scroll_y">>, integer},
+        {<<"type">>, {enum, [<<"scroll">>]}},
+        {<<"x">>, integer},
+        {<<"y">>, integer},
+        {<<"keys">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"types.responses.computer_action:Type">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"type">>]}}
+    ];
+checks({chat, <<"types.responses.computer_action:Wait">>}) ->
+    [
+        {<<"type">>, {enum, [<<"wait">>]}}
+    ];
+checks({chat, <<"types.responses.computer_tool:ComputerTool">>}) ->
+    [
+        {<<"type">>, {enum, [<<"computer">>]}}
+    ];
+checks({chat, <<"types.responses.computer_use_preview_tool:ComputerUsePreviewTool">>}) ->
+    [
+        {<<"display_height">>, integer},
+        {<<"display_width">>, integer},
+        {<<"environment">>,
+            {enum, [<<"windows">>, <<"mac">>, <<"linux">>, <<"ubuntu">>, <<"browser">>]}},
+        {<<"type">>, {enum, [<<"computer_use_preview">>]}}
+    ];
+checks({chat, <<"types.responses.container_auto:ContainerAuto">>}) ->
+    [
+        {<<"type">>, {enum, [<<"container_auto">>]}},
+        {<<"file_ids">>, {one_of, [{array, string}, null]}},
+        {<<"memory_limit">>, {one_of, [{enum, [<<"1g">>, <<"4g">>, <<"16g">>, <<"64g">>]}, null]}},
+        {<<"network_policy">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"types.responses.container_network_policy_disabled:ContainerNetworkPolicyDisabled">>},
+                    {model,
+                        <<"types.responses.container_network_policy_allowlist:ContainerNetworkPolicyAllowlist">>}
+                ]},
+                null
+            ]}},
+        {<<"skills">>,
+            {one_of, [
+                {array,
+                    {one_of, [
+                        {model, <<"types.responses.skill_reference:SkillReference">>},
+                        {model, <<"types.responses.inline_skill:InlineSkill">>}
+                    ]}},
+                null
+            ]}}
+    ];
+checks(
+    {chat, <<"types.responses.container_network_policy_allowlist:ContainerNetworkPolicyAllowlist">>}
+) ->
+    [
+        {<<"allowed_domains">>, {array, string}},
+        {<<"type">>, {enum, [<<"allowlist">>]}},
+        {<<"domain_secrets">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"types.responses.container_network_policy_domain_secret:ContainerNetworkPolicyDomainSecret">>}},
+                null
+            ]}}
+    ];
+checks(
+    {chat, <<"types.responses.container_network_policy_disabled:ContainerNetworkPolicyDisabled">>}
+) ->
+    [
+        {<<"type">>, {enum, [<<"disabled">>]}}
+    ];
+checks(
+    {chat,
+        <<"types.responses.container_network_policy_domain_secret:ContainerNetworkPolicyDomainSecret">>}
+) ->
+    [
+        {<<"domain">>, string},
+        {<<"name">>, string},
+        {<<"value">>, string}
+    ];
+checks({chat, <<"types.responses.container_reference:ContainerReference">>}) ->
+    [
+        {<<"container_id">>, string},
+        {<<"type">>, {enum, [<<"container_reference">>]}}
+    ];
+checks({chat, <<"types.responses.custom_tool:CustomTool">>}) ->
+    [
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"custom">>]}},
+        {<<"allowed_callers">>,
+            {one_of, [{array, {enum, [<<"direct">>, <<"programmatic">>]}}, null]}},
+        {<<"async">>, {one_of, [boolean, null]}},
+        {<<"defer_loading">>, {one_of, [boolean, null]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"format">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"types.shared.custom_tool_input_format:Text">>},
+                    {model, <<"types.shared.custom_tool_input_format:Grammar">>}
+                ]},
+                null
+            ]}}
+    ];
+checks({chat, <<"types.responses.file_search_tool:FileSearchTool">>}) ->
+    [
+        {<<"type">>, {enum, [<<"file_search">>]}},
+        {<<"vector_store_ids">>, {array, string}},
+        {<<"filters">>,
+            {one_of, [
+                {model, <<"types.shared.comparison_filter:ComparisonFilter">>},
+                {model, <<"types.shared.compound_filter:CompoundFilter">>},
+                null
+            ]}},
+        {<<"max_num_results">>, {one_of, [integer, null]}},
+        {<<"ranking_options">>,
+            {one_of, [{model, <<"types.responses.file_search_tool:RankingOptions">>}, null]}}
+    ];
+checks({chat, <<"types.responses.file_search_tool:RankingOptions">>}) ->
+    [
+        {<<"hybrid_search">>,
+            {one_of, [
+                {model, <<"types.responses.file_search_tool:RankingOptionsHybridSearch">>}, null
+            ]}},
+        {<<"ranker">>, {one_of, [{enum, [<<"auto">>, <<"default-2024-11-15">>]}, null]}},
+        {<<"score_threshold">>, {one_of, [number, null]}}
+    ];
+checks({chat, <<"types.responses.file_search_tool:RankingOptionsHybridSearch">>}) ->
+    [
+        {<<"embedding_weight">>, number},
+        {<<"text_weight">>, number}
+    ];
+checks({chat, <<"types.responses.function_shell_tool:FunctionShellTool">>}) ->
+    [
+        {<<"type">>, {enum, [<<"shell">>]}},
+        {<<"allowed_callers">>,
+            {one_of, [{array, {enum, [<<"direct">>, <<"programmatic">>]}}, null]}},
+        {<<"environment">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"types.responses.container_auto:ContainerAuto">>},
+                    {model, <<"types.responses.local_environment:LocalEnvironment">>},
+                    {model, <<"types.responses.container_reference:ContainerReference">>},
+                    null
+                ]},
+                null
+            ]}}
+    ];
+checks({chat, <<"types.responses.function_tool:FunctionTool">>}) ->
+    [
+        {<<"name">>, string},
+        {<<"parameters">>, {one_of, [{object, any}, null]}},
+        {<<"strict">>, {one_of, [boolean, null]}},
+        {<<"type">>, {enum, [<<"function">>]}},
+        {<<"allowed_callers">>,
+            {one_of, [{array, {enum, [<<"direct">>, <<"programmatic">>]}}, null]}},
+        {<<"async">>, {one_of, [boolean, null]}},
+        {<<"defer_loading">>, {one_of, [boolean, null]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"output_schema">>, {one_of, [{object, any}, null]}}
+    ];
+checks({chat, <<"types.responses.inline_skill:InlineSkill">>}) ->
+    [
+        {<<"description">>, string},
+        {<<"name">>, string},
+        {<<"source">>, {model, <<"types.responses.inline_skill_source:InlineSkillSource">>}},
+        {<<"type">>, {enum, [<<"inline">>]}}
+    ];
+checks({chat, <<"types.responses.inline_skill_source:InlineSkillSource">>}) ->
+    [
+        {<<"data">>, string},
+        {<<"media_type">>, {enum, [<<"application/zip">>]}},
+        {<<"type">>, {enum, [<<"base64">>]}}
+    ];
+checks({chat, <<"types.responses.local_environment:LocalEnvironment">>}) ->
+    [
+        {<<"type">>, {enum, [<<"local">>]}},
+        {<<"skills">>,
+            {one_of, [{array, {model, <<"types.responses.local_skill:LocalSkill">>}}, null]}}
+    ];
+checks({chat, <<"types.responses.local_skill:LocalSkill">>}) ->
+    [
+        {<<"description">>, string},
+        {<<"name">>, string},
+        {<<"path">>, string}
+    ];
+checks({chat, <<"types.responses.mcp_tool_call_error:HTTPError">>}) ->
+    [
+        {<<"code">>, integer},
+        {<<"message">>, string},
+        {<<"type">>, {enum, [<<"http_error">>]}}
+    ];
+checks({chat, <<"types.responses.mcp_tool_call_error:McpProtocolError">>}) ->
+    [
+        {<<"code">>, integer},
+        {<<"message">>, string},
+        {<<"type">>, {enum, [<<"mcp_protocol_error">>]}}
+    ];
+checks({chat, <<"types.responses.mcp_tool_call_error:McpToolExecutionError">>}) ->
+    [
+        {<<"content">>, any},
+        {<<"type">>, {enum, [<<"mcp_tool_execution_error">>]}}
+    ];
+checks({chat, <<"types.responses.namespace_tool:NamespaceTool">>}) ->
+    [
+        {<<"description">>, string},
+        {<<"name">>, string},
+        {<<"tools">>,
+            {array,
+                {one_of, [
+                    {model, <<"types.responses.namespace_tool:ToolFunction">>},
+                    {model, <<"types.responses.custom_tool:CustomTool">>}
+                ]}}},
+        {<<"type">>, {enum, [<<"namespace">>]}}
+    ];
+checks({chat, <<"types.responses.namespace_tool:ToolFunction">>}) ->
+    [
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"function">>]}},
+        {<<"allowed_callers">>,
+            {one_of, [{array, {enum, [<<"direct">>, <<"programmatic">>]}}, null]}},
+        {<<"async">>, {one_of, [boolean, null]}},
+        {<<"defer_loading">>, {one_of, [boolean, null]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"output_schema">>, {one_of, [{object, any}, null]}},
+        {<<"parameters">>, {one_of, [any, null]}},
+        {<<"strict">>, {one_of, [boolean, null]}}
+    ];
+checks({chat, <<"types.responses.response_apply_patch_tool_call:CallerDirect">>}) ->
+    [
+        {<<"type">>, {enum, [<<"direct">>]}}
+    ];
+checks({chat, <<"types.responses.response_apply_patch_tool_call:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, string},
+        {<<"type">>, {enum, [<<"program">>]}}
+    ];
+checks({chat, <<"types.responses.response_apply_patch_tool_call:OperationCreateFile">>}) ->
+    [
+        {<<"diff">>, string},
+        {<<"path">>, string},
+        {<<"type">>, {enum, [<<"create_file">>]}}
+    ];
+checks({chat, <<"types.responses.response_apply_patch_tool_call:OperationDeleteFile">>}) ->
+    [
+        {<<"path">>, string},
+        {<<"type">>, {enum, [<<"delete_file">>]}}
+    ];
+checks({chat, <<"types.responses.response_apply_patch_tool_call:OperationUpdateFile">>}) ->
+    [
+        {<<"diff">>, string},
+        {<<"path">>, string},
+        {<<"type">>, {enum, [<<"update_file">>]}}
+    ];
+checks({chat, <<"types.responses.response_apply_patch_tool_call:ResponseApplyPatchToolCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"operation">>,
+            {one_of, [
+                {model, <<"types.responses.response_apply_patch_tool_call:OperationCreateFile">>},
+                {model, <<"types.responses.response_apply_patch_tool_call:OperationDeleteFile">>},
+                {model, <<"types.responses.response_apply_patch_tool_call:OperationUpdateFile">>}
+            ]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>]}},
+        {<<"type">>, {enum, [<<"apply_patch_call">>]}},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"types.responses.response_apply_patch_tool_call:CallerDirect">>},
+                    {model, <<"types.responses.response_apply_patch_tool_call:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_apply_patch_tool_call_output:CallerDirect">>}) ->
+    [
+        {<<"type">>, {enum, [<<"direct">>]}}
+    ];
+checks({chat, <<"types.responses.response_apply_patch_tool_call_output:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, string},
+        {<<"type">>, {enum, [<<"program">>]}}
+    ];
+checks(
+    {chat,
+        <<"types.responses.response_apply_patch_tool_call_output:ResponseApplyPatchToolCallOutput">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"status">>, {enum, [<<"completed">>, <<"failed">>]}},
+        {<<"type">>, {enum, [<<"apply_patch_call_output">>]}},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"types.responses.response_apply_patch_tool_call_output:CallerDirect">>},
+                    {model,
+                        <<"types.responses.response_apply_patch_tool_call_output:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"created_by">>, {one_of, [string, null]}},
+        {<<"output">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_code_interpreter_tool_call:OutputImage">>}) ->
+    [
+        {<<"type">>, {enum, [<<"image">>]}},
+        {<<"url">>, string}
+    ];
+checks({chat, <<"types.responses.response_code_interpreter_tool_call:OutputLogs">>}) ->
+    [
+        {<<"logs">>, string},
+        {<<"type">>, {enum, [<<"logs">>]}}
+    ];
+checks(
+    {chat,
+        <<"types.responses.response_code_interpreter_tool_call:ResponseCodeInterpreterToolCall">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"code">>, {one_of, [string, null]}},
+        {<<"container_id">>, string},
+        {<<"outputs">>,
+            {one_of, [
+                {array,
+                    {one_of, [
+                        {model,
+                            <<"types.responses.response_code_interpreter_tool_call:OutputLogs">>},
+                        {model,
+                            <<"types.responses.response_code_interpreter_tool_call:OutputImage">>}
+                    ]}},
+                null
+            ]}},
+        {<<"status">>,
+            {enum, [
+                <<"in_progress">>,
+                <<"completed">>,
+                <<"incomplete">>,
+                <<"interpreting">>,
+                <<"failed">>
+            ]}},
+        {<<"type">>, {enum, [<<"code_interpreter_call">>]}}
+    ];
+checks({chat, <<"types.responses.response_compaction_item:ResponseCompactionItem">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"encrypted_content">>, string},
+        {<<"type">>, {enum, [<<"compaction">>]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_computer_tool_call:ActionClick">>}) ->
+    [
+        {<<"button">>, {enum, [<<"left">>, <<"right">>, <<"wheel">>, <<"back">>, <<"forward">>]}},
+        {<<"type">>, {enum, [<<"click">>]}},
+        {<<"x">>, integer},
+        {<<"y">>, integer},
+        {<<"keys">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"types.responses.response_computer_tool_call:ActionDoubleClick">>}) ->
+    [
+        {<<"keys">>, {one_of, [{array, string}, null]}},
+        {<<"type">>, {enum, [<<"double_click">>]}},
+        {<<"x">>, integer},
+        {<<"y">>, integer}
+    ];
+checks({chat, <<"types.responses.response_computer_tool_call:ActionDrag">>}) ->
+    [
+        {<<"path">>,
+            {array, {model, <<"types.responses.response_computer_tool_call:ActionDragPath">>}}},
+        {<<"type">>, {enum, [<<"drag">>]}},
+        {<<"keys">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"types.responses.response_computer_tool_call:ActionDragPath">>}) ->
+    [
+        {<<"x">>, integer},
+        {<<"y">>, integer}
+    ];
+checks({chat, <<"types.responses.response_computer_tool_call:ActionKeypress">>}) ->
+    [
+        {<<"keys">>, {array, string}},
+        {<<"type">>, {enum, [<<"keypress">>]}}
+    ];
+checks({chat, <<"types.responses.response_computer_tool_call:ActionMove">>}) ->
+    [
+        {<<"type">>, {enum, [<<"move">>]}},
+        {<<"x">>, integer},
+        {<<"y">>, integer},
+        {<<"keys">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"types.responses.response_computer_tool_call:ActionScreenshot">>}) ->
+    [
+        {<<"type">>, {enum, [<<"screenshot">>]}}
+    ];
+checks({chat, <<"types.responses.response_computer_tool_call:ActionScroll">>}) ->
+    [
+        {<<"scroll_x">>, integer},
+        {<<"scroll_y">>, integer},
+        {<<"type">>, {enum, [<<"scroll">>]}},
+        {<<"x">>, integer},
+        {<<"y">>, integer},
+        {<<"keys">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"types.responses.response_computer_tool_call:ActionType">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"type">>]}}
+    ];
+checks({chat, <<"types.responses.response_computer_tool_call:ActionWait">>}) ->
+    [
+        {<<"type">>, {enum, [<<"wait">>]}}
+    ];
+checks({chat, <<"types.responses.response_computer_tool_call:PendingSafetyCheck">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"code">>, {one_of, [string, null]}},
+        {<<"message">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_computer_tool_call:ResponseComputerToolCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"pending_safety_checks">>,
+            {array, {model, <<"types.responses.response_computer_tool_call:PendingSafetyCheck">>}}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"computer_call">>]}},
+        {<<"action">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"types.responses.response_computer_tool_call:ActionClick">>},
+                    {model, <<"types.responses.response_computer_tool_call:ActionDoubleClick">>},
+                    {model, <<"types.responses.response_computer_tool_call:ActionDrag">>},
+                    {model, <<"types.responses.response_computer_tool_call:ActionKeypress">>},
+                    {model, <<"types.responses.response_computer_tool_call:ActionMove">>},
+                    {model, <<"types.responses.response_computer_tool_call:ActionScreenshot">>},
+                    {model, <<"types.responses.response_computer_tool_call:ActionScroll">>},
+                    {model, <<"types.responses.response_computer_tool_call:ActionType">>},
+                    {model, <<"types.responses.response_computer_tool_call:ActionWait">>}
+                ]},
+                null
+            ]}},
+        {<<"actions">>,
+            {one_of, [
+                {array,
+                    {one_of, [
+                        {model, <<"types.responses.computer_action:Click">>},
+                        {model, <<"types.responses.computer_action:DoubleClick">>},
+                        {model, <<"types.responses.computer_action:Drag">>},
+                        {model, <<"types.responses.computer_action:Keypress">>},
+                        {model, <<"types.responses.computer_action:Move">>},
+                        {model, <<"types.responses.computer_action:Screenshot">>},
+                        {model, <<"types.responses.computer_action:Scroll">>},
+                        {model, <<"types.responses.computer_action:Type">>},
+                        {model, <<"types.responses.computer_action:Wait">>}
+                    ]}},
+                null
+            ]}}
+    ];
+checks(
+    {chat, <<"types.responses.response_computer_tool_call_output_item:AcknowledgedSafetyCheck">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"code">>, {one_of, [string, null]}},
+        {<<"message">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"types.responses.response_computer_tool_call_output_item:ResponseComputerToolCallOutputItem">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"output">>,
+            {model,
+                <<"types.responses.response_computer_tool_call_output_screenshot:ResponseComputerToolCallOutputScreenshot">>}},
+        {<<"status">>,
+            {enum, [<<"completed">>, <<"incomplete">>, <<"failed">>, <<"in_progress">>]}},
+        {<<"type">>, {enum, [<<"computer_call_output">>]}},
+        {<<"acknowledged_safety_checks">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"types.responses.response_computer_tool_call_output_item:AcknowledgedSafetyCheck">>}},
+                null
+            ]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"types.responses.response_computer_tool_call_output_screenshot:ResponseComputerToolCallOutputScreenshot">>}
+) ->
+    [
+        {<<"type">>, {enum, [<<"computer_screenshot">>]}},
+        {<<"file_id">>, {one_of, [string, null]}},
+        {<<"image_url">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_configuration_update_item:Reasoning">>}) ->
+    [
+        {<<"effort">>,
+            {one_of, [
+                {enum, [
+                    <<"none">>,
+                    <<"minimal">>,
+                    <<"low">>,
+                    <<"medium">>,
+                    <<"high">>,
+                    <<"xhigh">>,
+                    <<"max">>
+                ]},
+                null
+            ]}}
+    ];
+checks(
+    {chat, <<"types.responses.response_configuration_update_item:ResponseConfigurationUpdateItem">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"type">>, {enum, [<<"configuration_update">>]}},
+        {<<"reasoning">>,
+            {one_of, [
+                {model, <<"types.responses.response_configuration_update_item:Reasoning">>}, null
+            ]}},
+        {<<"text">>,
+            {one_of, [{model, <<"types.responses.response_configuration_update_item:Text">>}, null]}}
+    ];
+checks({chat, <<"types.responses.response_configuration_update_item:Text">>}) ->
+    [
+        {<<"format">>,
+            {one_of, [
+                {model, <<"types.shared.response_format_text:ResponseFormatText">>},
+                {model,
+                    <<"types.responses.response_format_text_json_schema_config:ResponseFormatTextJSONSchemaConfig">>}
+            ]}}
+    ];
+checks({chat, <<"types.responses.response_container_reference:ResponseContainerReference">>}) ->
+    [
+        {<<"container_id">>, string},
+        {<<"type">>, {enum, [<<"container_reference">>]}}
+    ];
+checks({chat, <<"types.responses.response_custom_tool_call:CallerDirect">>}) ->
+    [
+        {<<"type">>, {enum, [<<"direct">>]}}
+    ];
+checks({chat, <<"types.responses.response_custom_tool_call:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, string},
+        {<<"type">>, {enum, [<<"program">>]}}
+    ];
+checks({chat, <<"types.responses.response_custom_tool_call_item:ResponseCustomToolCallItem">>}) ->
+    [
+        {<<"call_id">>, string},
+        {<<"input">>, string},
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"custom_tool_call">>]}},
+        {<<"id">>, string},
+        {<<"async">>, {one_of, [boolean, null]}},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"types.responses.response_custom_tool_call:CallerDirect">>},
+                    {model, <<"types.responses.response_custom_tool_call:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"namespace">>, {one_of, [string, null]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_custom_tool_call_output:CallerDirect">>}) ->
+    [
+        {<<"type">>, {enum, [<<"direct">>]}}
+    ];
+checks({chat, <<"types.responses.response_custom_tool_call_output:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, string},
+        {<<"type">>, {enum, [<<"program">>]}}
+    ];
+checks(
+    {chat,
+        <<"types.responses.response_custom_tool_call_output_item:ResponseCustomToolCallOutputItem">>}
+) ->
+    [
+        {<<"call_id">>, string},
+        {<<"output">>,
+            {one_of, [
+                string,
+                {array,
+                    {one_of, [
+                        {model, <<"types.responses.response_input_text:ResponseInputText">>},
+                        {model, <<"types.responses.response_input_image:ResponseInputImage">>},
+                        {model, <<"types.responses.response_input_file:ResponseInputFile">>}
+                    ]}}
+            ]}},
+        {<<"type">>, {enum, [<<"custom_tool_call_output">>]}},
+        {<<"id">>, string},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"types.responses.response_custom_tool_call_output:CallerDirect">>},
+                    {model, <<"types.responses.response_custom_tool_call_output:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_file_search_tool_call:ResponseFileSearchToolCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"queries">>, {array, string}},
+        {<<"status">>,
+            {enum, [
+                <<"in_progress">>, <<"searching">>, <<"completed">>, <<"incomplete">>, <<"failed">>
+            ]}},
+        {<<"type">>, {enum, [<<"file_search_call">>]}},
+        {<<"results">>,
+            {one_of, [
+                {array, {model, <<"types.responses.response_file_search_tool_call:Result">>}}, null
+            ]}}
+    ];
+checks({chat, <<"types.responses.response_file_search_tool_call:Result">>}) ->
+    [
+        {<<"attributes">>, {one_of, [{object, {one_of, [string, number, boolean]}}, null]}},
+        {<<"file_id">>, {one_of, [string, null]}},
+        {<<"filename">>, {one_of, [string, null]}},
+        {<<"score">>, {one_of, [number, null]}},
+        {<<"text">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"types.responses.response_format_text_json_schema_config:ResponseFormatTextJSONSchemaConfig">>}
+) ->
+    [
+        {<<"name">>, string},
+        {<<"schema">>, {object, any}},
+        {<<"type">>, {enum, [<<"json_schema">>]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"strict">>, {one_of, [boolean, null]}}
+    ];
+checks({chat, <<"types.responses.response_function_shell_tool_call:Action">>}) ->
+    [
+        {<<"commands">>, {array, string}},
+        {<<"max_output_length">>, {one_of, [integer, null]}},
+        {<<"timeout_ms">>, {one_of, [integer, null]}}
+    ];
+checks({chat, <<"types.responses.response_function_shell_tool_call:CallerDirect">>}) ->
+    [
+        {<<"type">>, {enum, [<<"direct">>]}}
+    ];
+checks({chat, <<"types.responses.response_function_shell_tool_call:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, string},
+        {<<"type">>, {enum, [<<"program">>]}}
+    ];
+checks(
+    {chat, <<"types.responses.response_function_shell_tool_call:ResponseFunctionShellToolCall">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"action">>, {model, <<"types.responses.response_function_shell_tool_call:Action">>}},
+        {<<"call_id">>, string},
+        {<<"environment">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"types.responses.response_local_environment:ResponseLocalEnvironment">>},
+                    {model,
+                        <<"types.responses.response_container_reference:ResponseContainerReference">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"shell_call">>]}},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"types.responses.response_function_shell_tool_call:CallerDirect">>},
+                    {model, <<"types.responses.response_function_shell_tool_call:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_function_shell_tool_call_output:CallerDirect">>}) ->
+    [
+        {<<"type">>, {enum, [<<"direct">>]}}
+    ];
+checks({chat, <<"types.responses.response_function_shell_tool_call_output:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, string},
+        {<<"type">>, {enum, [<<"program">>]}}
+    ];
+checks({chat, <<"types.responses.response_function_shell_tool_call_output:Output">>}) ->
+    [
+        {<<"outcome">>,
+            {one_of, [
+                {model,
+                    <<"types.responses.response_function_shell_tool_call_output:OutputOutcomeTimeout">>},
+                {model,
+                    <<"types.responses.response_function_shell_tool_call_output:OutputOutcomeExit">>}
+            ]}},
+        {<<"stderr">>, string},
+        {<<"stdout">>, string},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_function_shell_tool_call_output:OutputOutcomeExit">>}) ->
+    [
+        {<<"exit_code">>, integer},
+        {<<"type">>, {enum, [<<"exit">>]}}
+    ];
+checks({chat, <<"types.responses.response_function_shell_tool_call_output:OutputOutcomeTimeout">>}) ->
+    [
+        {<<"type">>, {enum, [<<"timeout">>]}}
+    ];
+checks(
+    {chat,
+        <<"types.responses.response_function_shell_tool_call_output:ResponseFunctionShellToolCallOutput">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"max_output_length">>, {one_of, [integer, null]}},
+        {<<"output">>,
+            {array, {model, <<"types.responses.response_function_shell_tool_call_output:Output">>}}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"shell_call_output">>]}},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"types.responses.response_function_shell_tool_call_output:CallerDirect">>},
+                    {model,
+                        <<"types.responses.response_function_shell_tool_call_output:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_function_tool_call:CallerDirect">>}) ->
+    [
+        {<<"type">>, {enum, [<<"direct">>]}}
+    ];
+checks({chat, <<"types.responses.response_function_tool_call:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, string},
+        {<<"type">>, {enum, [<<"program">>]}}
+    ];
+checks({chat, <<"types.responses.response_function_tool_call_item:ResponseFunctionToolCallItem">>}) ->
+    [
+        {<<"arguments">>, string},
+        {<<"call_id">>, string},
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"function_call">>]}},
+        {<<"id">>, string},
+        {<<"async">>, {one_of, [boolean, null]}},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"types.responses.response_function_tool_call:CallerDirect">>},
+                    {model, <<"types.responses.response_function_tool_call:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"namespace">>, {one_of, [string, null]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_function_tool_call_output_item:CallerDirect">>}) ->
+    [
+        {<<"type">>, {enum, [<<"direct">>]}}
+    ];
+checks({chat, <<"types.responses.response_function_tool_call_output_item:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, string},
+        {<<"type">>, {enum, [<<"program">>]}}
+    ];
+checks(
+    {chat,
+        <<"types.responses.response_function_tool_call_output_item:ResponseFunctionToolCallOutputItem">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"output">>,
+            {one_of, [
+                string,
+                {array,
+                    {one_of, [
+                        {model, <<"types.responses.response_input_text:ResponseInputText">>},
+                        {model, <<"types.responses.response_input_image:ResponseInputImage">>},
+                        {model, <<"types.responses.response_input_file:ResponseInputFile">>}
+                    ]}}
+            ]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"function_call_output">>]}},
+        {<<"call_id">>, {one_of, [string, null]}},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"types.responses.response_function_tool_call_output_item:CallerDirect">>},
+                    {model,
+                        <<"types.responses.response_function_tool_call_output_item:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"created_by">>, {one_of, [string, null]}},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"namespace">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_function_web_search:ActionFind">>}) ->
+    [
+        {<<"pattern">>, string},
+        {<<"type">>, {enum, [<<"find_in_page">>]}},
+        {<<"url">>, string}
+    ];
+checks({chat, <<"types.responses.response_function_web_search:ActionOpenPage">>}) ->
+    [
+        {<<"type">>, {enum, [<<"open_page">>]}},
+        {<<"url">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_function_web_search:ActionSearch">>}) ->
+    [
+        {<<"type">>, {enum, [<<"search">>]}},
+        {<<"queries">>, {one_of, [{array, string}, null]}},
+        {<<"query">>, {one_of, [string, null]}},
+        {<<"sources">>,
+            {one_of, [
+                {array,
+                    {model, <<"types.responses.response_function_web_search:ActionSearchSource">>}},
+                null
+            ]}}
+    ];
+checks({chat, <<"types.responses.response_function_web_search:ActionSearchSource">>}) ->
+    [
+        {<<"type">>, {enum, [<<"url">>]}},
+        {<<"url">>, string}
+    ];
+checks({chat, <<"types.responses.response_function_web_search:ResponseFunctionWebSearch">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"action">>,
+            {one_of, [
+                {model, <<"types.responses.response_function_web_search:ActionSearch">>},
+                {model, <<"types.responses.response_function_web_search:ActionOpenPage">>},
+                {model, <<"types.responses.response_function_web_search:ActionFind">>}
+            ]}},
+        {<<"status">>,
+            {enum, [
+                <<"in_progress">>, <<"searching">>, <<"completed">>, <<"failed">>, <<"incomplete">>
+            ]}},
+        {<<"type">>, {enum, [<<"web_search_call">>]}}
+    ];
+checks({chat, <<"types.responses.response_input_file:PromptCacheBreakpoint">>}) ->
+    [
+        {<<"mode">>, {enum, [<<"explicit">>]}},
+        {<<"ttl">>, {one_of, [{enum, [<<"30m">>, <<"12h">>]}, null]}}
+    ];
+checks({chat, <<"types.responses.response_input_file:ResponseInputFile">>}) ->
+    [
+        {<<"type">>, {enum, [<<"input_file">>]}},
+        {<<"detail">>, {one_of, [{enum, [<<"auto">>, <<"low">>, <<"high">>]}, null]}},
+        {<<"file_data">>, {one_of, [string, null]}},
+        {<<"file_id">>, {one_of, [string, null]}},
+        {<<"file_url">>, {one_of, [string, null]}},
+        {<<"filename">>, {one_of, [string, null]}},
+        {<<"prompt_cache_breakpoint">>,
+            {one_of, [
+                {model, <<"types.responses.response_input_file:PromptCacheBreakpoint">>}, null
+            ]}}
+    ];
+checks({chat, <<"types.responses.response_input_image:PromptCacheBreakpoint">>}) ->
+    [
+        {<<"mode">>, {enum, [<<"explicit">>]}},
+        {<<"ttl">>, {one_of, [{enum, [<<"30m">>, <<"12h">>]}, null]}}
+    ];
+checks({chat, <<"types.responses.response_input_image:ResponseInputImage">>}) ->
+    [
+        {<<"detail">>, {enum, [<<"low">>, <<"high">>, <<"auto">>, <<"original">>]}},
+        {<<"type">>, {enum, [<<"input_image">>]}},
+        {<<"file_id">>, {one_of, [string, null]}},
+        {<<"image_url">>, {one_of, [string, null]}},
+        {<<"prompt_cache_breakpoint">>,
+            {one_of, [
+                {model, <<"types.responses.response_input_image:PromptCacheBreakpoint">>}, null
+            ]}}
+    ];
+checks({chat, <<"types.responses.response_input_message_item:ResponseInputMessageItem">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"content">>,
+            {array,
+                {one_of, [
+                    {model, <<"types.responses.response_input_text:ResponseInputText">>},
+                    {model, <<"types.responses.response_input_image:ResponseInputImage">>},
+                    {model, <<"types.responses.response_input_file:ResponseInputFile">>}
+                ]}}},
+        {<<"role">>, {enum, [<<"user">>, <<"system">>, <<"developer">>]}},
+        {<<"type">>, {enum, [<<"message">>]}},
+        {<<"status">>,
+            {one_of, [{enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}, null]}}
+    ];
+checks({chat, <<"types.responses.response_input_text:PromptCacheBreakpoint">>}) ->
+    [
+        {<<"mode">>, {enum, [<<"explicit">>]}},
+        {<<"ttl">>, {one_of, [{enum, [<<"30m">>, <<"12h">>]}, null]}}
+    ];
+checks({chat, <<"types.responses.response_input_text:ResponseInputText">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"input_text">>]}},
+        {<<"prompt_cache_breakpoint">>,
+            {one_of, [
+                {model, <<"types.responses.response_input_text:PromptCacheBreakpoint">>}, null
+            ]}}
+    ];
+checks({chat, <<"types.responses.response_item:AdditionalTools">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"role">>,
+            {enum, [
+                <<"unknown">>,
+                <<"user">>,
+                <<"assistant">>,
+                <<"system">>,
+                <<"critic">>,
+                <<"discriminator">>,
+                <<"developer">>,
+                <<"tool">>
+            ]}},
+        {<<"tools">>,
+            {array,
+                {one_of, [
+                    {model, <<"types.responses.function_tool:FunctionTool">>},
+                    {model, <<"types.responses.file_search_tool:FileSearchTool">>},
+                    {model, <<"types.responses.computer_tool:ComputerTool">>},
+                    {model, <<"types.responses.computer_use_preview_tool:ComputerUsePreviewTool">>},
+                    {model, <<"types.responses.web_search_tool:WebSearchTool">>},
+                    {model, <<"types.responses.tool:Mcp">>},
+                    {model, <<"types.responses.tool:CodeInterpreter">>},
+                    {model, <<"types.responses.tool:ProgrammaticToolCalling">>},
+                    {model, <<"types.responses.tool:ImageGeneration">>},
+                    {model, <<"types.responses.tool:LocalShell">>},
+                    {model, <<"types.responses.function_shell_tool:FunctionShellTool">>},
+                    {model, <<"types.responses.custom_tool:CustomTool">>},
+                    {model, <<"types.responses.namespace_tool:NamespaceTool">>},
+                    {model, <<"types.responses.tool_search_tool:ToolSearchTool">>},
+                    {model, <<"types.responses.web_search_preview_tool:WebSearchPreviewTool">>},
+                    {model, <<"types.responses.apply_patch_tool:ApplyPatchTool">>}
+                ]}}},
+        {<<"type">>, {enum, [<<"additional_tools">>]}}
+    ];
+checks({chat, <<"types.responses.response_item:ImageGenerationCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"result">>, {one_of, [string, null]}},
+        {<<"status">>,
+            {enum, [<<"in_progress">>, <<"completed">>, <<"generating">>, <<"failed">>]}},
+        {<<"type">>, {enum, [<<"image_generation_call">>]}},
+        {<<"action">>, {one_of, [{enum, [<<"generate">>, <<"edit">>, <<"auto">>]}, null]}},
+        {<<"background">>, {one_of, [{enum, [<<"transparent">>, <<"opaque">>, <<"auto">>]}, null]}},
+        {<<"error">>,
+            {one_of, [{model, <<"types.responses.response_item:ImageGenerationCallError">>}, null]}},
+        {<<"output_format">>,
+            {one_of, [{enum, [<<"png">>, <<"webp">>, <<"jpeg">>, <<"gif">>, <<"svg">>]}, null]}},
+        {<<"quality">>,
+            {one_of, [
+                {enum, [<<"low">>, <<"medium">>, <<"high">>, <<"xhigh">>, <<"max">>, <<"auto">>]},
+                null
+            ]}},
+        {<<"revised_prompt">>, {one_of, [string, null]}},
+        {<<"size">>,
+            {one_of, [string, {enum, [<<"1024x1024">>, <<"1024x1536">>, <<"1536x1024">>]}, null]}},
+        {<<"svg_usage">>,
+            {one_of, [
+                {model, <<"types.responses.response_item:ImageGenerationCallSvgUsage">>}, null
+            ]}}
+    ];
+checks({chat, <<"types.responses.response_item:ImageGenerationCallError">>}) ->
+    [
+        {<<"code">>, {one_of, [string, null]}},
+        {<<"message">>, string},
+        {<<"param">>, {one_of, [string, null]}},
+        {<<"type">>, string},
+        {<<"moderation_details">>,
+            {one_of, [
+                {model,
+                    <<"types.responses.response_item:ImageGenerationCallErrorModerationDetails">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"types.responses.response_item:ImageGenerationCallErrorModerationDetails">>}) ->
+    [
+        {<<"categories">>, {array, string}},
+        {<<"moderation_stage">>, {enum, [<<"input">>, <<"output">>, <<"unknown">>]}}
+    ];
+checks({chat, <<"types.responses.response_item:ImageGenerationCallSvgUsage">>}) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"model">>, string},
+        {<<"output_tokens">>, integer},
+        {<<"reasoning_tokens">>, integer},
+        {<<"total_tokens">>, integer}
+    ];
+checks({chat, <<"types.responses.response_item:LocalShellCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"action">>, {model, <<"types.responses.response_item:LocalShellCallAction">>}},
+        {<<"call_id">>, string},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"local_shell_call">>]}}
+    ];
+checks({chat, <<"types.responses.response_item:LocalShellCallAction">>}) ->
+    [
+        {<<"command">>, {array, string}},
+        {<<"env">>, {object, string}},
+        {<<"type">>, {enum, [<<"exec">>]}},
+        {<<"timeout_ms">>, {one_of, [integer, null]}},
+        {<<"user">>, {one_of, [string, null]}},
+        {<<"working_directory">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_item:LocalShellCallOutput">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"output">>, string},
+        {<<"type">>, {enum, [<<"local_shell_call_output">>]}},
+        {<<"status">>,
+            {one_of, [{enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}, null]}}
+    ];
+checks({chat, <<"types.responses.response_item:McpApprovalRequest">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"arguments">>, string},
+        {<<"name">>, string},
+        {<<"server_label">>, string},
+        {<<"type">>, {enum, [<<"mcp_approval_request">>]}}
+    ];
+checks({chat, <<"types.responses.response_item:McpApprovalResponse">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"approval_request_id">>, string},
+        {<<"approve">>, boolean},
+        {<<"type">>, {enum, [<<"mcp_approval_response">>]}},
+        {<<"reason">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_item:McpCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"arguments">>, string},
+        {<<"name">>, string},
+        {<<"server_label">>, string},
+        {<<"type">>, {enum, [<<"mcp_call">>]}},
+        {<<"approval_request_id">>, {one_of, [string, null]}},
+        {<<"error">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"types.responses.mcp_tool_call_error:McpProtocolError">>},
+                    {model, <<"types.responses.mcp_tool_call_error:McpToolExecutionError">>},
+                    {model, <<"types.responses.mcp_tool_call_error:HTTPError">>}
+                ]},
+                null
+            ]}},
+        {<<"output">>, {one_of, [string, null]}},
+        {<<"status">>,
+            {one_of, [
+                {enum, [
+                    <<"in_progress">>,
+                    <<"completed">>,
+                    <<"incomplete">>,
+                    <<"calling">>,
+                    <<"failed">>
+                ]},
+                null
+            ]}}
+    ];
+checks({chat, <<"types.responses.response_item:McpListTools">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"server_label">>, string},
+        {<<"tools">>, {array, {model, <<"types.responses.response_item:McpListToolsTool">>}}},
+        {<<"type">>, {enum, [<<"mcp_list_tools">>]}},
+        {<<"error">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_item:McpListToolsTool">>}) ->
+    [
+        {<<"input_schema">>, any},
+        {<<"name">>, string},
+        {<<"annotations">>, {one_of, [any, null]}},
+        {<<"description">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_item:Program">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"code">>, string},
+        {<<"fingerprint">>, string},
+        {<<"type">>, {enum, [<<"program">>]}}
+    ];
+checks({chat, <<"types.responses.response_item:ProgramOutput">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"result">>, string},
+        {<<"status">>, {enum, [<<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"program_output">>]}}
+    ];
+checks({chat, <<"types.responses.response_local_environment:ResponseLocalEnvironment">>}) ->
+    [
+        {<<"type">>, {enum, [<<"local">>]}}
+    ];
+checks({chat, <<"types.responses.response_output_message:ResponseOutputMessage">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"content">>,
+            {array,
+                {one_of, [
+                    {model, <<"types.responses.response_output_text:ResponseOutputText">>},
+                    {model, <<"types.responses.response_output_refusal:ResponseOutputRefusal">>}
+                ]}}},
+        {<<"role">>, {enum, [<<"assistant">>]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"message">>]}},
+        {<<"phase">>, {one_of, [{enum, [<<"commentary">>, <<"final_answer">>]}, null]}}
+    ];
+checks({chat, <<"types.responses.response_output_refusal:ResponseOutputRefusal">>}) ->
+    [
+        {<<"refusal">>, string},
+        {<<"type">>, {enum, [<<"refusal">>]}}
+    ];
+checks({chat, <<"types.responses.response_output_text:AnnotationContainerFileCitation">>}) ->
+    [
+        {<<"container_id">>, string},
+        {<<"end_index">>, integer},
+        {<<"file_id">>, string},
+        {<<"filename">>, string},
+        {<<"start_index">>, integer},
+        {<<"type">>, {enum, [<<"container_file_citation">>]}}
+    ];
+checks({chat, <<"types.responses.response_output_text:AnnotationFileCitation">>}) ->
+    [
+        {<<"file_id">>, string},
+        {<<"filename">>, string},
+        {<<"index">>, integer},
+        {<<"type">>, {enum, [<<"file_citation">>]}}
+    ];
+checks({chat, <<"types.responses.response_output_text:AnnotationFilePath">>}) ->
+    [
+        {<<"file_id">>, string},
+        {<<"index">>, integer},
+        {<<"type">>, {enum, [<<"file_path">>]}}
+    ];
+checks({chat, <<"types.responses.response_output_text:AnnotationURLCitation">>}) ->
+    [
+        {<<"end_index">>, integer},
+        {<<"start_index">>, integer},
+        {<<"title">>, string},
+        {<<"type">>, {enum, [<<"url_citation">>]}},
+        {<<"url">>, string}
+    ];
+checks({chat, <<"types.responses.response_output_text:Logprob">>}) ->
+    [
+        {<<"token">>, string},
+        {<<"bytes">>, {array, integer}},
+        {<<"logprob">>, number},
+        {<<"top_logprobs">>,
+            {array, {model, <<"types.responses.response_output_text:LogprobTopLogprob">>}}}
+    ];
+checks({chat, <<"types.responses.response_output_text:LogprobTopLogprob">>}) ->
+    [
+        {<<"token">>, string},
+        {<<"bytes">>, {array, integer}},
+        {<<"logprob">>, number}
+    ];
+checks({chat, <<"types.responses.response_output_text:ResponseOutputText">>}) ->
+    [
+        {<<"annotations">>,
+            {array,
+                {one_of, [
+                    {model, <<"types.responses.response_output_text:AnnotationFileCitation">>},
+                    {model, <<"types.responses.response_output_text:AnnotationURLCitation">>},
+                    {model,
+                        <<"types.responses.response_output_text:AnnotationContainerFileCitation">>},
+                    {model, <<"types.responses.response_output_text:AnnotationFilePath">>}
+                ]}}},
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"output_text">>]}},
+        {<<"logprobs">>,
+            {one_of, [{array, {model, <<"types.responses.response_output_text:Logprob">>}}, null]}}
+    ];
+checks({chat, <<"types.responses.response_reasoning_item:Content">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"reasoning_text">>]}}
+    ];
+checks({chat, <<"types.responses.response_reasoning_item:ResponseReasoningItem">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"summary">>, {array, {model, <<"types.responses.response_reasoning_item:Summary">>}}},
+        {<<"type">>, {enum, [<<"reasoning">>]}},
+        {<<"content">>,
+            {one_of, [
+                {array, {model, <<"types.responses.response_reasoning_item:Content">>}}, null
+            ]}},
+        {<<"encrypted_content">>, {one_of, [string, null]}},
+        {<<"status">>,
+            {one_of, [{enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}, null]}}
+    ];
+checks({chat, <<"types.responses.response_reasoning_item:Summary">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"summary_text">>]}}
+    ];
+checks({chat, <<"types.responses.response_tool_search_call:ResponseToolSearchCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"arguments">>, any},
+        {<<"call_id">>, {one_of, [string, null]}},
+        {<<"execution">>, {enum, [<<"server">>, <<"client">>]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"tool_search_call">>]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.response_tool_search_output_item:ResponseToolSearchOutputItem">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, {one_of, [string, null]}},
+        {<<"execution">>, {enum, [<<"server">>, <<"client">>]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"tools">>,
+            {array,
+                {one_of, [
+                    {model, <<"types.responses.function_tool:FunctionTool">>},
+                    {model, <<"types.responses.file_search_tool:FileSearchTool">>},
+                    {model, <<"types.responses.computer_tool:ComputerTool">>},
+                    {model, <<"types.responses.computer_use_preview_tool:ComputerUsePreviewTool">>},
+                    {model, <<"types.responses.web_search_tool:WebSearchTool">>},
+                    {model, <<"types.responses.tool:Mcp">>},
+                    {model, <<"types.responses.tool:CodeInterpreter">>},
+                    {model, <<"types.responses.tool:ProgrammaticToolCalling">>},
+                    {model, <<"types.responses.tool:ImageGeneration">>},
+                    {model, <<"types.responses.tool:LocalShell">>},
+                    {model, <<"types.responses.function_shell_tool:FunctionShellTool">>},
+                    {model, <<"types.responses.custom_tool:CustomTool">>},
+                    {model, <<"types.responses.namespace_tool:NamespaceTool">>},
+                    {model, <<"types.responses.tool_search_tool:ToolSearchTool">>},
+                    {model, <<"types.responses.web_search_preview_tool:WebSearchPreviewTool">>},
+                    {model, <<"types.responses.apply_patch_tool:ApplyPatchTool">>}
+                ]}}},
+        {<<"type">>, {enum, [<<"tool_search_output">>]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.skill_reference:SkillReference">>}) ->
+    [
+        {<<"skill_id">>, string},
+        {<<"type">>, {enum, [<<"skill_reference">>]}},
+        {<<"version">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.tool:CodeInterpreter">>}) ->
+    [
+        {<<"container">>,
+            {one_of, [
+                string,
+                {model, <<"types.responses.tool:CodeInterpreterContainerCodeInterpreterToolAuto">>}
+            ]}},
+        {<<"type">>, {enum, [<<"code_interpreter">>]}},
+        {<<"allowed_callers">>,
+            {one_of, [{array, {enum, [<<"direct">>, <<"programmatic">>]}}, null]}}
+    ];
+checks({chat, <<"types.responses.tool:CodeInterpreterContainerCodeInterpreterToolAuto">>}) ->
+    [
+        {<<"type">>, {enum, [<<"auto">>]}},
+        {<<"file_ids">>, {one_of, [{array, string}, null]}},
+        {<<"memory_limit">>, {one_of, [{enum, [<<"1g">>, <<"4g">>, <<"16g">>, <<"64g">>]}, null]}},
+        {<<"network_policy">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"types.responses.container_network_policy_disabled:ContainerNetworkPolicyDisabled">>},
+                    {model,
+                        <<"types.responses.container_network_policy_allowlist:ContainerNetworkPolicyAllowlist">>}
+                ]},
+                null
+            ]}}
+    ];
+checks({chat, <<"types.responses.tool:ImageGeneration">>}) ->
+    [
+        {<<"type">>, {enum, [<<"image_generation">>]}},
+        {<<"action">>, {one_of, [{enum, [<<"generate">>, <<"edit">>, <<"auto">>]}, null]}},
+        {<<"background">>, {one_of, [{enum, [<<"transparent">>, <<"opaque">>, <<"auto">>]}, null]}},
+        {<<"complexity">>, {one_of, [{enum, [<<"low">>, <<"medium">>, <<"high">>]}, null]}},
+        {<<"frame_count">>, {one_of, [integer, null]}},
+        {<<"frame_duration_ms">>, {one_of, [integer, null]}},
+        {<<"input_fidelity">>, {one_of, [{enum, [<<"high">>, <<"low">>]}, null]}},
+        {<<"input_image_mask">>,
+            {one_of, [{model, <<"types.responses.tool:ImageGenerationInputImageMask">>}, null]}},
+        {<<"model">>,
+            {one_of, [
+                string,
+                {enum, [
+                    <<"gpt-image-1">>,
+                    <<"gpt-image-1-mini">>,
+                    <<"gpt-image-2">>,
+                    <<"gpt-image-2-2026-04-21">>,
+                    <<"gpt-image-2.5-sunburst">>,
+                    <<"gpt-image-2.5-sunburst-2026-09-08">>,
+                    <<"gpt-image-2.5-flare">>,
+                    <<"gpt-image-2.5-flare-2026-09-08">>,
+                    <<"gpt-image-2.6-sunburst">>,
+                    <<"gpt-image-2.6-flare">>,
+                    <<"gpt-image-1.5">>,
+                    <<"chatgpt-image-latest">>
+                ]},
+                null
+            ]}},
+        {<<"moderation">>, {one_of, [{enum, [<<"auto">>, <<"low">>]}, null]}},
+        {<<"output_compression">>, {one_of, [integer, null]}},
+        {<<"output_format">>,
+            {one_of, [{enum, [<<"png">>, <<"webp">>, <<"jpeg">>, <<"gif">>, <<"svg">>]}, null]}},
+        {<<"partial_images">>, {one_of, [integer, null]}},
+        {<<"quality">>,
+            {one_of, [
+                {enum, [<<"low">>, <<"medium">>, <<"high">>, <<"xhigh">>, <<"max">>, <<"auto">>]},
+                null
+            ]}},
+        {<<"size">>,
+            {one_of, [
+                string,
+                {enum, [<<"1024x1024">>, <<"1024x1536">>, <<"1536x1024">>, <<"auto">>]},
+                null
+            ]}},
+        {<<"svg">>, {one_of, [{model, <<"types.responses.tool:ImageGenerationSvg">>}, null]}}
+    ];
+checks({chat, <<"types.responses.tool:ImageGenerationInputImageMask">>}) ->
+    [
+        {<<"file_id">>, {one_of, [string, null]}},
+        {<<"image_url">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.tool:ImageGenerationSvg">>}) ->
+    [
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"reasoning">>,
+            {one_of, [{model, <<"types.responses.tool:ImageGenerationSvgReasoning">>}, null]}}
+    ];
+checks({chat, <<"types.responses.tool:ImageGenerationSvgReasoning">>}) ->
+    [
+        {<<"effort">>,
+            {one_of, [
+                {enum, [
+                    <<"none">>,
+                    <<"minimal">>,
+                    <<"low">>,
+                    <<"medium">>,
+                    <<"high">>,
+                    <<"xhigh">>,
+                    <<"max">>
+                ]},
+                null
+            ]}}
+    ];
+checks({chat, <<"types.responses.tool:LocalShell">>}) ->
+    [
+        {<<"type">>, {enum, [<<"local_shell">>]}}
+    ];
+checks({chat, <<"types.responses.tool:Mcp">>}) ->
+    [
+        {<<"server_label">>, string},
+        {<<"type">>, {enum, [<<"mcp">>]}},
+        {<<"allowed_callers">>,
+            {one_of, [{array, {enum, [<<"direct">>, <<"programmatic">>]}}, null]}},
+        {<<"allowed_tools">>,
+            {one_of, [
+                {array, string},
+                {model, <<"types.responses.tool:McpAllowedToolsMcpToolFilter">>},
+                null
+            ]}},
+        {<<"authorization">>, {one_of, [string, null]}},
+        {<<"connector_id">>,
+            {one_of, [
+                {enum, [
+                    <<"connector_dropbox">>,
+                    <<"connector_gmail">>,
+                    <<"connector_googlecalendar">>,
+                    <<"connector_googledrive">>,
+                    <<"connector_microsoftteams">>,
+                    <<"connector_outlookcalendar">>,
+                    <<"connector_outlookemail">>,
+                    <<"connector_sharepoint">>
+                ]},
+                null
+            ]}},
+        {<<"defer_loading">>, {one_of, [boolean, null]}},
+        {<<"headers">>, {one_of, [{object, string}, null]}},
+        {<<"require_approval">>,
+            {one_of, [
+                {model, <<"types.responses.tool:McpRequireApprovalMcpToolApprovalFilter">>},
+                {enum, [<<"always">>, <<"never">>]},
+                null
+            ]}},
+        {<<"server_description">>, {one_of, [string, null]}},
+        {<<"server_url">>, {one_of, [string, null]}},
+        {<<"tunnel_id">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.tool:McpAllowedToolsMcpToolFilter">>}) ->
+    [
+        {<<"read_only">>, {one_of, [boolean, null]}},
+        {<<"tool_names">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"types.responses.tool:McpRequireApprovalMcpToolApprovalFilter">>}) ->
+    [
+        {<<"always">>,
+            {one_of, [
+                {model, <<"types.responses.tool:McpRequireApprovalMcpToolApprovalFilterAlways">>},
+                null
+            ]}},
+        {<<"never">>,
+            {one_of, [
+                {model, <<"types.responses.tool:McpRequireApprovalMcpToolApprovalFilterNever">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"types.responses.tool:McpRequireApprovalMcpToolApprovalFilterAlways">>}) ->
+    [
+        {<<"read_only">>, {one_of, [boolean, null]}},
+        {<<"tool_names">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"types.responses.tool:McpRequireApprovalMcpToolApprovalFilterNever">>}) ->
+    [
+        {<<"read_only">>, {one_of, [boolean, null]}},
+        {<<"tool_names">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"types.responses.tool:ProgrammaticToolCalling">>}) ->
+    [
+        {<<"type">>, {enum, [<<"programmatic_tool_calling">>]}}
+    ];
+checks({chat, <<"types.responses.tool_search_tool:ToolSearchTool">>}) ->
+    [
+        {<<"type">>, {enum, [<<"tool_search">>]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"execution">>, {one_of, [{enum, [<<"server">>, <<"client">>]}, null]}},
+        {<<"parameters">>, {one_of, [any, null]}}
+    ];
+checks({chat, <<"types.responses.web_search_preview_tool:UserLocation">>}) ->
+    [
+        {<<"type">>, {enum, [<<"approximate">>]}},
+        {<<"city">>, {one_of, [string, null]}},
+        {<<"country">>, {one_of, [string, null]}},
+        {<<"region">>, {one_of, [string, null]}},
+        {<<"timezone">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.web_search_preview_tool:WebSearchPreviewTool">>}) ->
+    [
+        {<<"type">>, {enum, [<<"web_search_preview">>, <<"web_search_preview_2025_03_11">>]}},
+        {<<"search_content_types">>, {one_of, [{array, {enum, [<<"text">>, <<"image">>]}}, null]}},
+        {<<"search_context_size">>,
+            {one_of, [{enum, [<<"low">>, <<"medium">>, <<"high">>]}, null]}},
+        {<<"user_location">>,
+            {one_of, [{model, <<"types.responses.web_search_preview_tool:UserLocation">>}, null]}}
+    ];
+checks({chat, <<"types.responses.web_search_tool:Filters">>}) ->
+    [
+        {<<"allowed_domains">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"types.responses.web_search_tool:UserLocation">>}) ->
+    [
+        {<<"city">>, {one_of, [string, null]}},
+        {<<"country">>, {one_of, [string, null]}},
+        {<<"region">>, {one_of, [string, null]}},
+        {<<"timezone">>, {one_of, [string, null]}},
+        {<<"type">>, {one_of, [{enum, [<<"approximate">>]}, null]}}
+    ];
+checks({chat, <<"types.responses.web_search_tool:WebSearchTool">>}) ->
+    [
+        {<<"type">>, {enum, [<<"web_search">>, <<"web_search_2025_08_26">>]}},
+        {<<"external_web_access">>, {one_of, [boolean, null]}},
+        {<<"filters">>, {one_of, [{model, <<"types.responses.web_search_tool:Filters">>}, null]}},
+        {<<"search_context_size">>,
+            {one_of, [{enum, [<<"low">>, <<"medium">>, <<"high">>]}, null]}},
+        {<<"user_location">>,
+            {one_of, [{model, <<"types.responses.web_search_tool:UserLocation">>}, null]}}
+    ];
+checks({chat, <<"types.shared.comparison_filter:ComparisonFilter">>}) ->
+    [
+        {<<"key">>, string},
+        {<<"type">>,
+            {enum, [
+                <<"eq">>, <<"ne">>, <<"gt">>, <<"gte">>, <<"lt">>, <<"lte">>, <<"in">>, <<"nin">>
+            ]}},
+        {<<"value">>, {one_of, [string, number, boolean, {array, {one_of, [string, number]}}]}}
+    ];
+checks({chat, <<"types.shared.compound_filter:CompoundFilter">>}) ->
+    [
+        {<<"filters">>,
+            {array,
+                {one_of, [{model, <<"types.shared.comparison_filter:ComparisonFilter">>}, any]}}},
+        {<<"type">>, {enum, [<<"and">>, <<"or">>]}}
+    ];
+checks({chat, <<"types.shared.custom_tool_input_format:Grammar">>}) ->
+    [
+        {<<"definition">>, string},
+        {<<"syntax">>, {enum, [<<"lark">>, <<"regex">>]}},
+        {<<"type">>, {enum, [<<"grammar">>]}}
+    ];
+checks({chat, <<"types.shared.custom_tool_input_format:Text">>}) ->
+    [
+        {<<"type">>, {enum, [<<"text">>]}}
+    ];
+checks({chat, <<"types.shared.response_format_text:ResponseFormatText">>}) ->
+    [
+        {<<"type">>, {enum, [<<"text">>]}}
+    ];
+checks(_) ->
+    [].
+
+response_item_type() ->
+    {chat_union, [
+        {<<"message">>,
+            {chat, <<"types.responses.response_input_message_item:ResponseInputMessageItem">>}},
+        {<<"message">>,
+            {chat, <<"types.responses.response_output_message:ResponseOutputMessage">>}},
+        {<<"file_search_call">>,
+            {chat, <<"types.responses.response_file_search_tool_call:ResponseFileSearchToolCall">>}},
+        {<<"computer_call">>,
+            {chat, <<"types.responses.response_computer_tool_call:ResponseComputerToolCall">>}},
+        {<<"computer_call_output">>,
+            {chat,
+                <<"types.responses.response_computer_tool_call_output_item:ResponseComputerToolCallOutputItem">>}},
+        {<<"web_search_call">>,
+            {chat, <<"types.responses.response_function_web_search:ResponseFunctionWebSearch">>}},
+        {<<"function_call">>,
+            {chat,
+                <<"types.responses.response_function_tool_call_item:ResponseFunctionToolCallItem">>}},
+        {<<"function_call_output">>,
+            {chat,
+                <<"types.responses.response_function_tool_call_output_item:ResponseFunctionToolCallOutputItem">>}},
+        {<<"tool_search_call">>,
+            {chat, <<"types.responses.response_tool_search_call:ResponseToolSearchCall">>}},
+        {<<"tool_search_output">>,
+            {chat,
+                <<"types.responses.response_tool_search_output_item:ResponseToolSearchOutputItem">>}},
+        {<<"additional_tools">>, {chat, <<"types.responses.response_item:AdditionalTools">>}},
+        {<<"configuration_update">>,
+            {chat,
+                <<"types.responses.response_configuration_update_item:ResponseConfigurationUpdateItem">>}},
+        {<<"reasoning">>,
+            {chat, <<"types.responses.response_reasoning_item:ResponseReasoningItem">>}},
+        {<<"program">>, {chat, <<"types.responses.response_item:Program">>}},
+        {<<"program_output">>, {chat, <<"types.responses.response_item:ProgramOutput">>}},
+        {<<"compaction">>,
+            {chat, <<"types.responses.response_compaction_item:ResponseCompactionItem">>}},
+        {<<"image_generation_call">>,
+            {chat, <<"types.responses.response_item:ImageGenerationCall">>}},
+        {<<"code_interpreter_call">>,
+            {chat,
+                <<"types.responses.response_code_interpreter_tool_call:ResponseCodeInterpreterToolCall">>}},
+        {<<"local_shell_call">>, {chat, <<"types.responses.response_item:LocalShellCall">>}},
+        {<<"local_shell_call_output">>,
+            {chat, <<"types.responses.response_item:LocalShellCallOutput">>}},
+        {<<"shell_call">>,
+            {chat,
+                <<"types.responses.response_function_shell_tool_call:ResponseFunctionShellToolCall">>}},
+        {<<"shell_call_output">>,
+            {chat,
+                <<"types.responses.response_function_shell_tool_call_output:ResponseFunctionShellToolCallOutput">>}},
+        {<<"apply_patch_call">>,
+            {chat, <<"types.responses.response_apply_patch_tool_call:ResponseApplyPatchToolCall">>}},
+        {<<"apply_patch_call_output">>,
+            {chat,
+                <<"types.responses.response_apply_patch_tool_call_output:ResponseApplyPatchToolCallOutput">>}},
+        {<<"mcp_list_tools">>, {chat, <<"types.responses.response_item:McpListTools">>}},
+        {<<"mcp_approval_request">>,
+            {chat, <<"types.responses.response_item:McpApprovalRequest">>}},
+        {<<"mcp_approval_response">>,
+            {chat, <<"types.responses.response_item:McpApprovalResponse">>}},
+        {<<"mcp_call">>, {chat, <<"types.responses.response_item:McpCall">>}},
+        {<<"custom_tool_call">>,
+            {chat, <<"types.responses.response_custom_tool_call_item:ResponseCustomToolCallItem">>}},
+        {<<"custom_tool_call_output">>,
+            {chat,
+                <<"types.responses.response_custom_tool_call_output_item:ResponseCustomToolCallOutputItem">>}}
+    ]}.
 
 %% Explicit descriptors for the audited ordinary Responses subset only.
 %% Audited pinned event-root descriptors; nested unsupported models remain JSON-native.
@@ -1219,6 +3509,28 @@ event_fields(<<"response.web_search_call.searching">>) ->
 event_fields(_) ->
     [].
 
+fields({page_model, Kind, Item}) ->
+    Child =
+        case Item of
+            json -> raw;
+            _ -> Item
+        end,
+    Base = [{<<"data">>, <<"data">>, required, {list, Child}}],
+    case Kind of
+        single ->
+            Base ++ [{<<"object">>, <<"object">>, required, raw}];
+        cursor ->
+            Base ++ [{<<"has_more">>, <<"has_more">>, null, raw}];
+        conversation_cursor ->
+            Base ++
+                [
+                    {<<"has_more">>, <<"has_more">>, null, raw},
+                    {<<"last_id">>, <<"last_id">>, null, raw}
+                ];
+        _ ->
+            Base ++
+                [{<<"has_more">>, <<"has_more">>, null, raw}, {<<"next">>, <<"next">>, null, raw}]
+    end;
 fields(chat_completion) ->
     fields({chat, <<"types.chat.chat_completion:ChatCompletion">>});
 fields(chat_completion_deleted) ->
@@ -1711,6 +4023,1500 @@ fields({chat, <<"types.completion_usage:PromptTokensDetails">>}) ->
         {<<"cached_tokens">>, <<"cached_tokens">>, null, raw},
         {<<"image_tokens">>, <<"image_tokens">>, null, raw},
         {<<"text_tokens">>, <<"text_tokens">>, null, raw}
+    ];
+fields(chat_completion_store_message) ->
+    fields({chat, <<"types.chat.chat_completion_store_message:ChatCompletionStoreMessage">>});
+fields(response_item) ->
+    [];
+fields({chat, <<"types.chat.chat_completion_content_part_image:ChatCompletionContentPartImage">>}) ->
+    [
+        {<<"image_url">>, <<"image_url">>, required,
+            {chat, <<"types.chat.chat_completion_content_part_image:ImageURL">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"prompt_cache_breakpoint">>, <<"prompt_cache_breakpoint">>, null,
+            {chat, <<"types.chat.chat_completion_content_part_image:PromptCacheBreakpoint">>}}
+    ];
+fields({chat, <<"types.chat.chat_completion_content_part_image:ImageURL">>}) ->
+    [
+        {<<"url">>, <<"url">>, required, raw},
+        {<<"detail">>, <<"detail">>, null, raw}
+    ];
+fields({chat, <<"types.chat.chat_completion_content_part_image:PromptCacheBreakpoint">>}) ->
+    [
+        {<<"mode">>, <<"mode">>, required, raw},
+        {<<"ttl">>, <<"ttl">>, null, raw}
+    ];
+fields({chat, <<"types.chat.chat_completion_content_part_text:ChatCompletionContentPartText">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"prompt_cache_breakpoint">>, <<"prompt_cache_breakpoint">>, null,
+            {chat, <<"types.chat.chat_completion_content_part_text:PromptCacheBreakpoint">>}}
+    ];
+fields({chat, <<"types.chat.chat_completion_content_part_text:PromptCacheBreakpoint">>}) ->
+    [
+        {<<"mode">>, <<"mode">>, required, raw},
+        {<<"ttl">>, <<"ttl">>, null, raw}
+    ];
+fields({chat, <<"types.chat.chat_completion_store_message:ChatCompletionStoreMessage">>}) ->
+    [
+        {<<"content">>, <<"content">>, null, raw},
+        {<<"refusal">>, <<"refusal">>, null, raw},
+        {<<"role">>, <<"role">>, required, raw},
+        {<<"annotations">>, <<"annotations">>, null,
+            {list, {chat, <<"types.chat.chat_completion_message:Annotation">>}}},
+        {<<"audio">>, <<"audio">>, null,
+            {chat, <<"types.chat.chat_completion_audio:ChatCompletionAudio">>}},
+        {<<"function_call">>, <<"function_call">>, null,
+            {chat, <<"types.chat.chat_completion_message:FunctionCall">>}},
+        {<<"tool_calls">>, <<"tool_calls">>, null,
+            {list,
+                {chat_union, [
+                    {<<"function">>,
+                        {chat,
+                            <<"types.chat.chat_completion_message_function_tool_call:ChatCompletionMessageFunctionToolCall">>}},
+                    {<<"custom">>,
+                        {chat,
+                            <<"types.chat.chat_completion_message_custom_tool_call:ChatCompletionMessageCustomToolCall">>}}
+                ]}}},
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"content_parts">>, <<"content_parts">>, null,
+            {list,
+                {chat_union, [
+                    {<<"text">>,
+                        {chat,
+                            <<"types.chat.chat_completion_content_part_text:ChatCompletionContentPartText">>}},
+                    {<<"image_url">>,
+                        {chat,
+                            <<"types.chat.chat_completion_content_part_image:ChatCompletionContentPartImage">>}}
+                ]}}}
+    ];
+fields({chat, <<"types.responses.apply_patch_tool:ApplyPatchTool">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"allowed_callers">>, <<"allowed_callers">>, null, {list, raw}}
+    ];
+fields({chat, <<"types.responses.computer_action:Click">>}) ->
+    [
+        {<<"button">>, <<"button">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"x">>, <<"x">>, required, raw},
+        {<<"y">>, <<"y">>, required, raw},
+        {<<"keys">>, <<"keys">>, null, {list, raw}}
+    ];
+fields({chat, <<"types.responses.computer_action:DoubleClick">>}) ->
+    [
+        {<<"keys">>, <<"keys">>, null, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"x">>, <<"x">>, required, raw},
+        {<<"y">>, <<"y">>, required, raw}
+    ];
+fields({chat, <<"types.responses.computer_action:Drag">>}) ->
+    [
+        {<<"path">>, <<"path">>, required,
+            {list, {chat, <<"types.responses.computer_action:DragPath">>}}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"keys">>, <<"keys">>, null, {list, raw}}
+    ];
+fields({chat, <<"types.responses.computer_action:DragPath">>}) ->
+    [
+        {<<"x">>, <<"x">>, required, raw},
+        {<<"y">>, <<"y">>, required, raw}
+    ];
+fields({chat, <<"types.responses.computer_action:Keypress">>}) ->
+    [
+        {<<"keys">>, <<"keys">>, required, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.computer_action:Move">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"x">>, <<"x">>, required, raw},
+        {<<"y">>, <<"y">>, required, raw},
+        {<<"keys">>, <<"keys">>, null, {list, raw}}
+    ];
+fields({chat, <<"types.responses.computer_action:Screenshot">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.computer_action:Scroll">>}) ->
+    [
+        {<<"scroll_x">>, <<"scroll_x">>, required, raw},
+        {<<"scroll_y">>, <<"scroll_y">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"x">>, <<"x">>, required, raw},
+        {<<"y">>, <<"y">>, required, raw},
+        {<<"keys">>, <<"keys">>, null, {list, raw}}
+    ];
+fields({chat, <<"types.responses.computer_action:Type">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.computer_action:Wait">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.computer_tool:ComputerTool">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.computer_use_preview_tool:ComputerUsePreviewTool">>}) ->
+    [
+        {<<"display_height">>, <<"display_height">>, required, raw},
+        {<<"display_width">>, <<"display_width">>, required, raw},
+        {<<"environment">>, <<"environment">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.container_auto:ContainerAuto">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"file_ids">>, <<"file_ids">>, null, {list, raw}},
+        {<<"memory_limit">>, <<"memory_limit">>, null, raw},
+        {<<"network_policy">>, <<"network_policy">>, null,
+            {chat_union, [
+                {<<"disabled">>,
+                    {chat,
+                        <<"types.responses.container_network_policy_disabled:ContainerNetworkPolicyDisabled">>}},
+                {<<"allowlist">>,
+                    {chat,
+                        <<"types.responses.container_network_policy_allowlist:ContainerNetworkPolicyAllowlist">>}}
+            ]}},
+        {<<"skills">>, <<"skills">>, null,
+            {list,
+                {chat_union, [
+                    {<<"skill_reference">>,
+                        {chat, <<"types.responses.skill_reference:SkillReference">>}},
+                    {<<"inline">>, {chat, <<"types.responses.inline_skill:InlineSkill">>}}
+                ]}}}
+    ];
+fields(
+    {chat, <<"types.responses.container_network_policy_allowlist:ContainerNetworkPolicyAllowlist">>}
+) ->
+    [
+        {<<"allowed_domains">>, <<"allowed_domains">>, required, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"domain_secrets">>, <<"domain_secrets">>, null,
+            {list,
+                {chat,
+                    <<"types.responses.container_network_policy_domain_secret:ContainerNetworkPolicyDomainSecret">>}}}
+    ];
+fields(
+    {chat, <<"types.responses.container_network_policy_disabled:ContainerNetworkPolicyDisabled">>}
+) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"types.responses.container_network_policy_domain_secret:ContainerNetworkPolicyDomainSecret">>}
+) ->
+    [
+        {<<"domain">>, <<"domain">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"value">>, <<"value">>, required, raw}
+    ];
+fields({chat, <<"types.responses.container_reference:ContainerReference">>}) ->
+    [
+        {<<"container_id">>, <<"container_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.custom_tool:CustomTool">>}) ->
+    [
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"allowed_callers">>, <<"allowed_callers">>, null, {list, raw}},
+        {<<"async">>, <<"async_">>, null, raw},
+        {<<"defer_loading">>, <<"defer_loading">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"format">>, <<"format">>, null,
+            {chat_union, [
+                {<<"text">>, {chat, <<"types.shared.custom_tool_input_format:Text">>}},
+                {<<"grammar">>, {chat, <<"types.shared.custom_tool_input_format:Grammar">>}}
+            ]}}
+    ];
+fields({chat, <<"types.responses.file_search_tool:FileSearchTool">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"vector_store_ids">>, <<"vector_store_ids">>, required, {list, raw}},
+        {<<"filters">>, <<"filters">>, null,
+            {chat_union, [
+                {<<"eq">>, {chat, <<"types.shared.comparison_filter:ComparisonFilter">>}},
+                {<<"and">>, {chat, <<"types.shared.compound_filter:CompoundFilter">>}}
+            ]}},
+        {<<"max_num_results">>, <<"max_num_results">>, null, raw},
+        {<<"ranking_options">>, <<"ranking_options">>, null,
+            {chat, <<"types.responses.file_search_tool:RankingOptions">>}}
+    ];
+fields({chat, <<"types.responses.file_search_tool:RankingOptions">>}) ->
+    [
+        {<<"hybrid_search">>, <<"hybrid_search">>, null,
+            {chat, <<"types.responses.file_search_tool:RankingOptionsHybridSearch">>}},
+        {<<"ranker">>, <<"ranker">>, null, raw},
+        {<<"score_threshold">>, <<"score_threshold">>, null, chat_float}
+    ];
+fields({chat, <<"types.responses.file_search_tool:RankingOptionsHybridSearch">>}) ->
+    [
+        {<<"embedding_weight">>, <<"embedding_weight">>, required, chat_float},
+        {<<"text_weight">>, <<"text_weight">>, required, chat_float}
+    ];
+fields({chat, <<"types.responses.function_shell_tool:FunctionShellTool">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"allowed_callers">>, <<"allowed_callers">>, null, {list, raw}},
+        {<<"environment">>, <<"environment">>, null,
+            {chat_union, [
+                {<<"container_auto">>, {chat, <<"types.responses.container_auto:ContainerAuto">>}},
+                {<<"local">>, {chat, <<"types.responses.local_environment:LocalEnvironment">>}},
+                {<<"container_reference">>,
+                    {chat, <<"types.responses.container_reference:ContainerReference">>}}
+            ]}}
+    ];
+fields({chat, <<"types.responses.function_tool:FunctionTool">>}) ->
+    [
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"parameters">>, <<"parameters">>, null, raw},
+        {<<"strict">>, <<"strict">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"allowed_callers">>, <<"allowed_callers">>, null, {list, raw}},
+        {<<"async">>, <<"async_">>, null, raw},
+        {<<"defer_loading">>, <<"defer_loading">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"output_schema">>, <<"output_schema">>, null, raw}
+    ];
+fields({chat, <<"types.responses.inline_skill:InlineSkill">>}) ->
+    [
+        {<<"description">>, <<"description">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"source">>, <<"source">>, required,
+            {chat, <<"types.responses.inline_skill_source:InlineSkillSource">>}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.inline_skill_source:InlineSkillSource">>}) ->
+    [
+        {<<"data">>, <<"data">>, required, raw},
+        {<<"media_type">>, <<"media_type">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.local_environment:LocalEnvironment">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"skills">>, <<"skills">>, null,
+            {list, {chat, <<"types.responses.local_skill:LocalSkill">>}}}
+    ];
+fields({chat, <<"types.responses.local_skill:LocalSkill">>}) ->
+    [
+        {<<"description">>, <<"description">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"path">>, <<"path">>, required, raw}
+    ];
+fields({chat, <<"types.responses.mcp_tool_call_error:HTTPError">>}) ->
+    [
+        {<<"code">>, <<"code">>, required, raw},
+        {<<"message">>, <<"message">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.mcp_tool_call_error:McpProtocolError">>}) ->
+    [
+        {<<"code">>, <<"code">>, required, raw},
+        {<<"message">>, <<"message">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.mcp_tool_call_error:McpToolExecutionError">>}) ->
+    [
+        {<<"content">>, <<"content">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.namespace_tool:NamespaceTool">>}) ->
+    [
+        {<<"description">>, <<"description">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"tools">>, <<"tools">>, required,
+            {list,
+                {chat_union, [
+                    {<<"function">>, {chat, <<"types.responses.namespace_tool:ToolFunction">>}},
+                    {<<"custom">>, {chat, <<"types.responses.custom_tool:CustomTool">>}}
+                ]}}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.namespace_tool:ToolFunction">>}) ->
+    [
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"allowed_callers">>, <<"allowed_callers">>, null, {list, raw}},
+        {<<"async">>, <<"async_">>, null, raw},
+        {<<"defer_loading">>, <<"defer_loading">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"output_schema">>, <<"output_schema">>, null, raw},
+        {<<"parameters">>, <<"parameters">>, null, raw},
+        {<<"strict">>, <<"strict">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_apply_patch_tool_call:CallerDirect">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_apply_patch_tool_call:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, <<"caller_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_apply_patch_tool_call:OperationCreateFile">>}) ->
+    [
+        {<<"diff">>, <<"diff">>, required, raw},
+        {<<"path">>, <<"path">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_apply_patch_tool_call:OperationDeleteFile">>}) ->
+    [
+        {<<"path">>, <<"path">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_apply_patch_tool_call:OperationUpdateFile">>}) ->
+    [
+        {<<"diff">>, <<"diff">>, required, raw},
+        {<<"path">>, <<"path">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_apply_patch_tool_call:ResponseApplyPatchToolCall">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"operation">>, <<"operation">>, required,
+            {chat_union, [
+                {<<"create_file">>,
+                    {chat,
+                        <<"types.responses.response_apply_patch_tool_call:OperationCreateFile">>}},
+                {<<"delete_file">>,
+                    {chat,
+                        <<"types.responses.response_apply_patch_tool_call:OperationDeleteFile">>}},
+                {<<"update_file">>,
+                    {chat,
+                        <<"types.responses.response_apply_patch_tool_call:OperationUpdateFile">>}}
+            ]}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"caller">>, <<"caller">>, null,
+            {chat_union, [
+                {<<"direct">>,
+                    {chat, <<"types.responses.response_apply_patch_tool_call:CallerDirect">>}},
+                {<<"program">>,
+                    {chat, <<"types.responses.response_apply_patch_tool_call:CallerProgram">>}}
+            ]}},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_apply_patch_tool_call_output:CallerDirect">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_apply_patch_tool_call_output:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, <<"caller_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"types.responses.response_apply_patch_tool_call_output:ResponseApplyPatchToolCallOutput">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"caller">>, <<"caller">>, null,
+            {chat_union, [
+                {<<"direct">>,
+                    {chat,
+                        <<"types.responses.response_apply_patch_tool_call_output:CallerDirect">>}},
+                {<<"program">>,
+                    {chat,
+                        <<"types.responses.response_apply_patch_tool_call_output:CallerProgram">>}}
+            ]}},
+        {<<"created_by">>, <<"created_by">>, null, raw},
+        {<<"output">>, <<"output">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_code_interpreter_tool_call:OutputImage">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"url">>, <<"url">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_code_interpreter_tool_call:OutputLogs">>}) ->
+    [
+        {<<"logs">>, <<"logs">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"types.responses.response_code_interpreter_tool_call:ResponseCodeInterpreterToolCall">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"code">>, <<"code">>, null, raw},
+        {<<"container_id">>, <<"container_id">>, required, raw},
+        {<<"outputs">>, <<"outputs">>, null,
+            {list,
+                {chat_union, [
+                    {<<"logs">>,
+                        {chat,
+                            <<"types.responses.response_code_interpreter_tool_call:OutputLogs">>}},
+                    {<<"image">>,
+                        {chat,
+                            <<"types.responses.response_code_interpreter_tool_call:OutputImage">>}}
+                ]}}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_compaction_item:ResponseCompactionItem">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"encrypted_content">>, <<"encrypted_content">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_computer_tool_call:ActionClick">>}) ->
+    [
+        {<<"button">>, <<"button">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"x">>, <<"x">>, required, raw},
+        {<<"y">>, <<"y">>, required, raw},
+        {<<"keys">>, <<"keys">>, null, {list, raw}}
+    ];
+fields({chat, <<"types.responses.response_computer_tool_call:ActionDoubleClick">>}) ->
+    [
+        {<<"keys">>, <<"keys">>, null, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"x">>, <<"x">>, required, raw},
+        {<<"y">>, <<"y">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_computer_tool_call:ActionDrag">>}) ->
+    [
+        {<<"path">>, <<"path">>, required,
+            {list, {chat, <<"types.responses.response_computer_tool_call:ActionDragPath">>}}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"keys">>, <<"keys">>, null, {list, raw}}
+    ];
+fields({chat, <<"types.responses.response_computer_tool_call:ActionDragPath">>}) ->
+    [
+        {<<"x">>, <<"x">>, required, raw},
+        {<<"y">>, <<"y">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_computer_tool_call:ActionKeypress">>}) ->
+    [
+        {<<"keys">>, <<"keys">>, required, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_computer_tool_call:ActionMove">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"x">>, <<"x">>, required, raw},
+        {<<"y">>, <<"y">>, required, raw},
+        {<<"keys">>, <<"keys">>, null, {list, raw}}
+    ];
+fields({chat, <<"types.responses.response_computer_tool_call:ActionScreenshot">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_computer_tool_call:ActionScroll">>}) ->
+    [
+        {<<"scroll_x">>, <<"scroll_x">>, required, raw},
+        {<<"scroll_y">>, <<"scroll_y">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"x">>, <<"x">>, required, raw},
+        {<<"y">>, <<"y">>, required, raw},
+        {<<"keys">>, <<"keys">>, null, {list, raw}}
+    ];
+fields({chat, <<"types.responses.response_computer_tool_call:ActionType">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_computer_tool_call:ActionWait">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_computer_tool_call:PendingSafetyCheck">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"code">>, <<"code">>, null, raw},
+        {<<"message">>, <<"message">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_computer_tool_call:ResponseComputerToolCall">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"pending_safety_checks">>, <<"pending_safety_checks">>, required,
+            {list, {chat, <<"types.responses.response_computer_tool_call:PendingSafetyCheck">>}}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"action">>, <<"action">>, null,
+            {chat_union, [
+                {<<"click">>,
+                    {chat, <<"types.responses.response_computer_tool_call:ActionClick">>}},
+                {<<"double_click">>,
+                    {chat, <<"types.responses.response_computer_tool_call:ActionDoubleClick">>}},
+                {<<"drag">>, {chat, <<"types.responses.response_computer_tool_call:ActionDrag">>}},
+                {<<"keypress">>,
+                    {chat, <<"types.responses.response_computer_tool_call:ActionKeypress">>}},
+                {<<"move">>, {chat, <<"types.responses.response_computer_tool_call:ActionMove">>}},
+                {<<"screenshot">>,
+                    {chat, <<"types.responses.response_computer_tool_call:ActionScreenshot">>}},
+                {<<"scroll">>,
+                    {chat, <<"types.responses.response_computer_tool_call:ActionScroll">>}},
+                {<<"type">>, {chat, <<"types.responses.response_computer_tool_call:ActionType">>}},
+                {<<"wait">>, {chat, <<"types.responses.response_computer_tool_call:ActionWait">>}}
+            ]}},
+        {<<"actions">>, <<"actions">>, null,
+            {list,
+                {chat_union, [
+                    {<<"click">>, {chat, <<"types.responses.computer_action:Click">>}},
+                    {<<"double_click">>, {chat, <<"types.responses.computer_action:DoubleClick">>}},
+                    {<<"drag">>, {chat, <<"types.responses.computer_action:Drag">>}},
+                    {<<"keypress">>, {chat, <<"types.responses.computer_action:Keypress">>}},
+                    {<<"move">>, {chat, <<"types.responses.computer_action:Move">>}},
+                    {<<"screenshot">>, {chat, <<"types.responses.computer_action:Screenshot">>}},
+                    {<<"scroll">>, {chat, <<"types.responses.computer_action:Scroll">>}},
+                    {<<"type">>, {chat, <<"types.responses.computer_action:Type">>}},
+                    {<<"wait">>, {chat, <<"types.responses.computer_action:Wait">>}}
+                ]}}}
+    ];
+fields(
+    {chat, <<"types.responses.response_computer_tool_call_output_item:AcknowledgedSafetyCheck">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"code">>, <<"code">>, null, raw},
+        {<<"message">>, <<"message">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"types.responses.response_computer_tool_call_output_item:ResponseComputerToolCallOutputItem">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"output">>, <<"output">>, required,
+            {chat,
+                <<"types.responses.response_computer_tool_call_output_screenshot:ResponseComputerToolCallOutputScreenshot">>}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"acknowledged_safety_checks">>, <<"acknowledged_safety_checks">>, null,
+            {list,
+                {chat,
+                    <<"types.responses.response_computer_tool_call_output_item:AcknowledgedSafetyCheck">>}}},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"types.responses.response_computer_tool_call_output_screenshot:ResponseComputerToolCallOutputScreenshot">>}
+) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"file_id">>, <<"file_id">>, null, raw},
+        {<<"image_url">>, <<"image_url">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_configuration_update_item:Reasoning">>}) ->
+    [
+        {<<"effort">>, <<"effort">>, null, raw}
+    ];
+fields(
+    {chat, <<"types.responses.response_configuration_update_item:ResponseConfigurationUpdateItem">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"reasoning">>, <<"reasoning">>, null,
+            {chat, <<"types.responses.response_configuration_update_item:Reasoning">>}},
+        {<<"text">>, <<"text">>, null,
+            {chat, <<"types.responses.response_configuration_update_item:Text">>}}
+    ];
+fields({chat, <<"types.responses.response_configuration_update_item:Text">>}) ->
+    [
+        {<<"format">>, <<"format">>, required,
+            {chat_union, [
+                {<<"text">>, {chat, <<"types.shared.response_format_text:ResponseFormatText">>}},
+                {<<"json_schema">>,
+                    {chat,
+                        <<"types.responses.response_format_text_json_schema_config:ResponseFormatTextJSONSchemaConfig">>}}
+            ]}}
+    ];
+fields({chat, <<"types.responses.response_container_reference:ResponseContainerReference">>}) ->
+    [
+        {<<"container_id">>, <<"container_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_custom_tool_call:CallerDirect">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_custom_tool_call:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, <<"caller_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_custom_tool_call_item:ResponseCustomToolCallItem">>}) ->
+    [
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"input">>, <<"input">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"async">>, <<"async_">>, null, raw},
+        {<<"caller">>, <<"caller">>, null,
+            {chat_union, [
+                {<<"direct">>,
+                    {chat, <<"types.responses.response_custom_tool_call:CallerDirect">>}},
+                {<<"program">>,
+                    {chat, <<"types.responses.response_custom_tool_call:CallerProgram">>}}
+            ]}},
+        {<<"namespace">>, <<"namespace">>, null, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_custom_tool_call_output:CallerDirect">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_custom_tool_call_output:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, <<"caller_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"types.responses.response_custom_tool_call_output_item:ResponseCustomToolCallOutputItem">>}
+) ->
+    [
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"output">>, <<"output">>, required,
+            {json_union, [
+                raw,
+                {list,
+                    {chat_union, [
+                        {<<"input_text">>,
+                            {chat, <<"types.responses.response_input_text:ResponseInputText">>}},
+                        {<<"input_image">>,
+                            {chat, <<"types.responses.response_input_image:ResponseInputImage">>}},
+                        {<<"input_file">>,
+                            {chat, <<"types.responses.response_input_file:ResponseInputFile">>}}
+                    ]}}
+            ]}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"caller">>, <<"caller">>, null,
+            {chat_union, [
+                {<<"direct">>,
+                    {chat, <<"types.responses.response_custom_tool_call_output:CallerDirect">>}},
+                {<<"program">>,
+                    {chat, <<"types.responses.response_custom_tool_call_output:CallerProgram">>}}
+            ]}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_file_search_tool_call:ResponseFileSearchToolCall">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"queries">>, <<"queries">>, required, {list, raw}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"results">>, <<"results">>, null,
+            {list, {chat, <<"types.responses.response_file_search_tool_call:Result">>}}}
+    ];
+fields({chat, <<"types.responses.response_file_search_tool_call:Result">>}) ->
+    [
+        {<<"attributes">>, <<"attributes">>, null, raw},
+        {<<"file_id">>, <<"file_id">>, null, raw},
+        {<<"filename">>, <<"filename">>, null, raw},
+        {<<"score">>, <<"score">>, null, chat_float},
+        {<<"text">>, <<"text">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"types.responses.response_format_text_json_schema_config:ResponseFormatTextJSONSchemaConfig">>}
+) ->
+    [
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"schema">>, <<"schema_">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"strict">>, <<"strict">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_function_shell_tool_call:Action">>}) ->
+    [
+        {<<"commands">>, <<"commands">>, required, {list, raw}},
+        {<<"max_output_length">>, <<"max_output_length">>, null, raw},
+        {<<"timeout_ms">>, <<"timeout_ms">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_function_shell_tool_call:CallerDirect">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_function_shell_tool_call:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, <<"caller_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat, <<"types.responses.response_function_shell_tool_call:ResponseFunctionShellToolCall">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"action">>, <<"action">>, required,
+            {chat, <<"types.responses.response_function_shell_tool_call:Action">>}},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"environment">>, <<"environment">>, null,
+            {chat_union, [
+                {<<"local">>,
+                    {chat,
+                        <<"types.responses.response_local_environment:ResponseLocalEnvironment">>}},
+                {<<"container_reference">>,
+                    {chat,
+                        <<"types.responses.response_container_reference:ResponseContainerReference">>}}
+            ]}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"caller">>, <<"caller">>, null,
+            {chat_union, [
+                {<<"direct">>,
+                    {chat, <<"types.responses.response_function_shell_tool_call:CallerDirect">>}},
+                {<<"program">>,
+                    {chat, <<"types.responses.response_function_shell_tool_call:CallerProgram">>}}
+            ]}},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_function_shell_tool_call_output:CallerDirect">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_function_shell_tool_call_output:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, <<"caller_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_function_shell_tool_call_output:Output">>}) ->
+    [
+        {<<"outcome">>, <<"outcome">>, required,
+            {chat_union, [
+                {<<"timeout">>,
+                    {chat,
+                        <<"types.responses.response_function_shell_tool_call_output:OutputOutcomeTimeout">>}},
+                {<<"exit">>,
+                    {chat,
+                        <<"types.responses.response_function_shell_tool_call_output:OutputOutcomeExit">>}}
+            ]}},
+        {<<"stderr">>, <<"stderr">>, required, raw},
+        {<<"stdout">>, <<"stdout">>, required, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_function_shell_tool_call_output:OutputOutcomeExit">>}) ->
+    [
+        {<<"exit_code">>, <<"exit_code">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_function_shell_tool_call_output:OutputOutcomeTimeout">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"types.responses.response_function_shell_tool_call_output:ResponseFunctionShellToolCallOutput">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"max_output_length">>, <<"max_output_length">>, null, raw},
+        {<<"output">>, <<"output">>, required,
+            {list, {chat, <<"types.responses.response_function_shell_tool_call_output:Output">>}}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"caller">>, <<"caller">>, null,
+            {chat_union, [
+                {<<"direct">>,
+                    {chat,
+                        <<"types.responses.response_function_shell_tool_call_output:CallerDirect">>}},
+                {<<"program">>,
+                    {chat,
+                        <<"types.responses.response_function_shell_tool_call_output:CallerProgram">>}}
+            ]}},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_function_tool_call:CallerDirect">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_function_tool_call:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, <<"caller_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_function_tool_call_item:ResponseFunctionToolCallItem">>}) ->
+    [
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"async">>, <<"async_">>, null, raw},
+        {<<"caller">>, <<"caller">>, null,
+            {chat_union, [
+                {<<"direct">>,
+                    {chat, <<"types.responses.response_function_tool_call:CallerDirect">>}},
+                {<<"program">>,
+                    {chat, <<"types.responses.response_function_tool_call:CallerProgram">>}}
+            ]}},
+        {<<"namespace">>, <<"namespace">>, null, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_function_tool_call_output_item:CallerDirect">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_function_tool_call_output_item:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, <<"caller_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"types.responses.response_function_tool_call_output_item:ResponseFunctionToolCallOutputItem">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"output">>, <<"output">>, required,
+            {json_union, [
+                raw,
+                {list,
+                    {chat_union, [
+                        {<<"input_text">>,
+                            {chat, <<"types.responses.response_input_text:ResponseInputText">>}},
+                        {<<"input_image">>,
+                            {chat, <<"types.responses.response_input_image:ResponseInputImage">>}},
+                        {<<"input_file">>,
+                            {chat, <<"types.responses.response_input_file:ResponseInputFile">>}}
+                    ]}}
+            ]}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, null, raw},
+        {<<"caller">>, <<"caller">>, null,
+            {chat_union, [
+                {<<"direct">>,
+                    {chat,
+                        <<"types.responses.response_function_tool_call_output_item:CallerDirect">>}},
+                {<<"program">>,
+                    {chat,
+                        <<"types.responses.response_function_tool_call_output_item:CallerProgram">>}}
+            ]}},
+        {<<"created_by">>, <<"created_by">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"namespace">>, <<"namespace">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_function_web_search:ActionFind">>}) ->
+    [
+        {<<"pattern">>, <<"pattern">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"url">>, <<"url">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_function_web_search:ActionOpenPage">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"url">>, <<"url">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_function_web_search:ActionSearch">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"queries">>, <<"queries">>, null, {list, raw}},
+        {<<"query">>, <<"query">>, null, raw},
+        {<<"sources">>, <<"sources">>, null,
+            {list, {chat, <<"types.responses.response_function_web_search:ActionSearchSource">>}}}
+    ];
+fields({chat, <<"types.responses.response_function_web_search:ActionSearchSource">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"url">>, <<"url">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_function_web_search:ResponseFunctionWebSearch">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"action">>, <<"action">>, required,
+            {chat_union, [
+                {<<"search">>,
+                    {chat, <<"types.responses.response_function_web_search:ActionSearch">>}},
+                {<<"open_page">>,
+                    {chat, <<"types.responses.response_function_web_search:ActionOpenPage">>}},
+                {<<"find_in_page">>,
+                    {chat, <<"types.responses.response_function_web_search:ActionFind">>}}
+            ]}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_input_file:PromptCacheBreakpoint">>}) ->
+    [
+        {<<"mode">>, <<"mode">>, required, raw},
+        {<<"ttl">>, <<"ttl">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_input_file:ResponseInputFile">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"detail">>, <<"detail">>, null, raw},
+        {<<"file_data">>, <<"file_data">>, null, raw},
+        {<<"file_id">>, <<"file_id">>, null, raw},
+        {<<"file_url">>, <<"file_url">>, null, raw},
+        {<<"filename">>, <<"filename">>, null, raw},
+        {<<"prompt_cache_breakpoint">>, <<"prompt_cache_breakpoint">>, null,
+            {chat, <<"types.responses.response_input_file:PromptCacheBreakpoint">>}}
+    ];
+fields({chat, <<"types.responses.response_input_image:PromptCacheBreakpoint">>}) ->
+    [
+        {<<"mode">>, <<"mode">>, required, raw},
+        {<<"ttl">>, <<"ttl">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_input_image:ResponseInputImage">>}) ->
+    [
+        {<<"detail">>, <<"detail">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"file_id">>, <<"file_id">>, null, raw},
+        {<<"image_url">>, <<"image_url">>, null, raw},
+        {<<"prompt_cache_breakpoint">>, <<"prompt_cache_breakpoint">>, null,
+            {chat, <<"types.responses.response_input_image:PromptCacheBreakpoint">>}}
+    ];
+fields({chat, <<"types.responses.response_input_message_item:ResponseInputMessageItem">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"content">>, <<"content">>, required,
+            {list,
+                {chat_union, [
+                    {<<"input_text">>,
+                        {chat, <<"types.responses.response_input_text:ResponseInputText">>}},
+                    {<<"input_image">>,
+                        {chat, <<"types.responses.response_input_image:ResponseInputImage">>}},
+                    {<<"input_file">>,
+                        {chat, <<"types.responses.response_input_file:ResponseInputFile">>}}
+                ]}}},
+        {<<"role">>, <<"role">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"status">>, <<"status">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_input_text:PromptCacheBreakpoint">>}) ->
+    [
+        {<<"mode">>, <<"mode">>, required, raw},
+        {<<"ttl">>, <<"ttl">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_input_text:ResponseInputText">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"prompt_cache_breakpoint">>, <<"prompt_cache_breakpoint">>, null,
+            {chat, <<"types.responses.response_input_text:PromptCacheBreakpoint">>}}
+    ];
+fields({chat, <<"types.responses.response_item:AdditionalTools">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"role">>, <<"role">>, required, raw},
+        {<<"tools">>, <<"tools">>, required,
+            {list,
+                {chat_union, [
+                    {<<"function">>, {chat, <<"types.responses.function_tool:FunctionTool">>}},
+                    {<<"file_search">>,
+                        {chat, <<"types.responses.file_search_tool:FileSearchTool">>}},
+                    {<<"computer">>, {chat, <<"types.responses.computer_tool:ComputerTool">>}},
+                    {<<"computer_use_preview">>,
+                        {chat,
+                            <<"types.responses.computer_use_preview_tool:ComputerUsePreviewTool">>}},
+                    {<<"web_search">>, {chat, <<"types.responses.web_search_tool:WebSearchTool">>}},
+                    {<<"mcp">>, {chat, <<"types.responses.tool:Mcp">>}},
+                    {<<"code_interpreter">>, {chat, <<"types.responses.tool:CodeInterpreter">>}},
+                    {<<"programmatic_tool_calling">>,
+                        {chat, <<"types.responses.tool:ProgrammaticToolCalling">>}},
+                    {<<"image_generation">>, {chat, <<"types.responses.tool:ImageGeneration">>}},
+                    {<<"local_shell">>, {chat, <<"types.responses.tool:LocalShell">>}},
+                    {<<"shell">>,
+                        {chat, <<"types.responses.function_shell_tool:FunctionShellTool">>}},
+                    {<<"custom">>, {chat, <<"types.responses.custom_tool:CustomTool">>}},
+                    {<<"namespace">>, {chat, <<"types.responses.namespace_tool:NamespaceTool">>}},
+                    {<<"tool_search">>,
+                        {chat, <<"types.responses.tool_search_tool:ToolSearchTool">>}},
+                    {<<"web_search_preview">>,
+                        {chat, <<"types.responses.web_search_preview_tool:WebSearchPreviewTool">>}},
+                    {<<"apply_patch">>,
+                        {chat, <<"types.responses.apply_patch_tool:ApplyPatchTool">>}}
+                ]}}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_item:ImageGenerationCall">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"result">>, <<"result">>, null, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"action">>, <<"action">>, null, raw},
+        {<<"background">>, <<"background">>, null, raw},
+        {<<"error">>, <<"error">>, null,
+            {chat, <<"types.responses.response_item:ImageGenerationCallError">>}},
+        {<<"output_format">>, <<"output_format">>, null, raw},
+        {<<"quality">>, <<"quality">>, null, raw},
+        {<<"revised_prompt">>, <<"revised_prompt">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw},
+        {<<"svg_usage">>, <<"svg_usage">>, null,
+            {chat, <<"types.responses.response_item:ImageGenerationCallSvgUsage">>}}
+    ];
+fields({chat, <<"types.responses.response_item:ImageGenerationCallError">>}) ->
+    [
+        {<<"code">>, <<"code">>, null, raw},
+        {<<"message">>, <<"message">>, required, raw},
+        {<<"param">>, <<"param">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"moderation_details">>, <<"moderation_details">>, null,
+            {chat, <<"types.responses.response_item:ImageGenerationCallErrorModerationDetails">>}}
+    ];
+fields({chat, <<"types.responses.response_item:ImageGenerationCallErrorModerationDetails">>}) ->
+    [
+        {<<"categories">>, <<"categories">>, required, {list, raw}},
+        {<<"moderation_stage">>, <<"moderation_stage">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_item:ImageGenerationCallSvgUsage">>}) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"reasoning_tokens">>, <<"reasoning_tokens">>, required, raw},
+        {<<"total_tokens">>, <<"total_tokens">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_item:LocalShellCall">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"action">>, <<"action">>, required,
+            {chat, <<"types.responses.response_item:LocalShellCallAction">>}},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_item:LocalShellCallAction">>}) ->
+    [
+        {<<"command">>, <<"command">>, required, {list, raw}},
+        {<<"env">>, <<"env">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"timeout_ms">>, <<"timeout_ms">>, null, raw},
+        {<<"user">>, <<"user">>, null, raw},
+        {<<"working_directory">>, <<"working_directory">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_item:LocalShellCallOutput">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"output">>, <<"output">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"status">>, <<"status">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_item:McpApprovalRequest">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"server_label">>, <<"server_label">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_item:McpApprovalResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"approval_request_id">>, <<"approval_request_id">>, required, raw},
+        {<<"approve">>, <<"approve">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"reason">>, <<"reason">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_item:McpCall">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"server_label">>, <<"server_label">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"approval_request_id">>, <<"approval_request_id">>, null, raw},
+        {<<"error">>, <<"error">>, null,
+            {chat_union, [
+                {<<"mcp_protocol_error">>,
+                    {chat, <<"types.responses.mcp_tool_call_error:McpProtocolError">>}},
+                {<<"mcp_tool_execution_error">>,
+                    {chat, <<"types.responses.mcp_tool_call_error:McpToolExecutionError">>}},
+                {<<"http_error">>, {chat, <<"types.responses.mcp_tool_call_error:HTTPError">>}}
+            ]}},
+        {<<"output">>, <<"output">>, null, raw},
+        {<<"status">>, <<"status">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_item:McpListTools">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"server_label">>, <<"server_label">>, required, raw},
+        {<<"tools">>, <<"tools">>, required,
+            {list, {chat, <<"types.responses.response_item:McpListToolsTool">>}}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"error">>, <<"error">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_item:McpListToolsTool">>}) ->
+    [
+        {<<"input_schema">>, <<"input_schema">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"annotations">>, <<"annotations">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_item:Program">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"code">>, <<"code">>, required, raw},
+        {<<"fingerprint">>, <<"fingerprint">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_item:ProgramOutput">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"result">>, <<"result">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_local_environment:ResponseLocalEnvironment">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_output_message:ResponseOutputMessage">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"content">>, <<"content">>, required,
+            {list,
+                {chat_union, [
+                    {<<"output_text">>,
+                        {chat, <<"types.responses.response_output_text:ResponseOutputText">>}},
+                    {<<"refusal">>,
+                        {chat, <<"types.responses.response_output_refusal:ResponseOutputRefusal">>}}
+                ]}}},
+        {<<"role">>, <<"role">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"phase">>, <<"phase">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_output_refusal:ResponseOutputRefusal">>}) ->
+    [
+        {<<"refusal">>, <<"refusal">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_output_text:AnnotationContainerFileCitation">>}) ->
+    [
+        {<<"container_id">>, <<"container_id">>, required, raw},
+        {<<"end_index">>, <<"end_index">>, required, raw},
+        {<<"file_id">>, <<"file_id">>, required, raw},
+        {<<"filename">>, <<"filename">>, required, raw},
+        {<<"start_index">>, <<"start_index">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_output_text:AnnotationFileCitation">>}) ->
+    [
+        {<<"file_id">>, <<"file_id">>, required, raw},
+        {<<"filename">>, <<"filename">>, required, raw},
+        {<<"index">>, <<"index">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_output_text:AnnotationFilePath">>}) ->
+    [
+        {<<"file_id">>, <<"file_id">>, required, raw},
+        {<<"index">>, <<"index">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_output_text:AnnotationURLCitation">>}) ->
+    [
+        {<<"end_index">>, <<"end_index">>, required, raw},
+        {<<"start_index">>, <<"start_index">>, required, raw},
+        {<<"title">>, <<"title">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"url">>, <<"url">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_output_text:Logprob">>}) ->
+    [
+        {<<"token">>, <<"token">>, required, raw},
+        {<<"bytes">>, <<"bytes">>, required, {list, raw}},
+        {<<"logprob">>, <<"logprob">>, required, chat_float},
+        {<<"top_logprobs">>, <<"top_logprobs">>, required,
+            {list, {chat, <<"types.responses.response_output_text:LogprobTopLogprob">>}}}
+    ];
+fields({chat, <<"types.responses.response_output_text:LogprobTopLogprob">>}) ->
+    [
+        {<<"token">>, <<"token">>, required, raw},
+        {<<"bytes">>, <<"bytes">>, required, {list, raw}},
+        {<<"logprob">>, <<"logprob">>, required, chat_float}
+    ];
+fields({chat, <<"types.responses.response_output_text:ResponseOutputText">>}) ->
+    [
+        {<<"annotations">>, <<"annotations">>, required,
+            {list,
+                {chat_union, [
+                    {<<"file_citation">>,
+                        {chat, <<"types.responses.response_output_text:AnnotationFileCitation">>}},
+                    {<<"url_citation">>,
+                        {chat, <<"types.responses.response_output_text:AnnotationURLCitation">>}},
+                    {<<"container_file_citation">>,
+                        {chat,
+                            <<"types.responses.response_output_text:AnnotationContainerFileCitation">>}},
+                    {<<"file_path">>,
+                        {chat, <<"types.responses.response_output_text:AnnotationFilePath">>}}
+                ]}}},
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"logprobs">>, <<"logprobs">>, null,
+            {list, {chat, <<"types.responses.response_output_text:Logprob">>}}}
+    ];
+fields({chat, <<"types.responses.response_reasoning_item:Content">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_reasoning_item:ResponseReasoningItem">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"summary">>, <<"summary">>, required,
+            {list, {chat, <<"types.responses.response_reasoning_item:Summary">>}}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"content">>, <<"content">>, null,
+            {list, {chat, <<"types.responses.response_reasoning_item:Content">>}}},
+        {<<"encrypted_content">>, <<"encrypted_content">>, null, raw},
+        {<<"status">>, <<"status">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_reasoning_item:Summary">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.response_tool_search_call:ResponseToolSearchCall">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, null, raw},
+        {<<"execution">>, <<"execution">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_tool_search_output_item:ResponseToolSearchOutputItem">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, null, raw},
+        {<<"execution">>, <<"execution">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"tools">>, <<"tools">>, required,
+            {list,
+                {chat_union, [
+                    {<<"function">>, {chat, <<"types.responses.function_tool:FunctionTool">>}},
+                    {<<"file_search">>,
+                        {chat, <<"types.responses.file_search_tool:FileSearchTool">>}},
+                    {<<"computer">>, {chat, <<"types.responses.computer_tool:ComputerTool">>}},
+                    {<<"computer_use_preview">>,
+                        {chat,
+                            <<"types.responses.computer_use_preview_tool:ComputerUsePreviewTool">>}},
+                    {<<"web_search">>, {chat, <<"types.responses.web_search_tool:WebSearchTool">>}},
+                    {<<"mcp">>, {chat, <<"types.responses.tool:Mcp">>}},
+                    {<<"code_interpreter">>, {chat, <<"types.responses.tool:CodeInterpreter">>}},
+                    {<<"programmatic_tool_calling">>,
+                        {chat, <<"types.responses.tool:ProgrammaticToolCalling">>}},
+                    {<<"image_generation">>, {chat, <<"types.responses.tool:ImageGeneration">>}},
+                    {<<"local_shell">>, {chat, <<"types.responses.tool:LocalShell">>}},
+                    {<<"shell">>,
+                        {chat, <<"types.responses.function_shell_tool:FunctionShellTool">>}},
+                    {<<"custom">>, {chat, <<"types.responses.custom_tool:CustomTool">>}},
+                    {<<"namespace">>, {chat, <<"types.responses.namespace_tool:NamespaceTool">>}},
+                    {<<"tool_search">>,
+                        {chat, <<"types.responses.tool_search_tool:ToolSearchTool">>}},
+                    {<<"web_search_preview">>,
+                        {chat, <<"types.responses.web_search_preview_tool:WebSearchPreviewTool">>}},
+                    {<<"apply_patch">>,
+                        {chat, <<"types.responses.apply_patch_tool:ApplyPatchTool">>}}
+                ]}}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"types.responses.skill_reference:SkillReference">>}) ->
+    [
+        {<<"skill_id">>, <<"skill_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"version">>, <<"version">>, null, raw}
+    ];
+fields({chat, <<"types.responses.tool:CodeInterpreter">>}) ->
+    [
+        {<<"container">>, <<"container">>, required,
+            {chat_union, [
+                {<<"auto">>,
+                    {chat,
+                        <<"types.responses.tool:CodeInterpreterContainerCodeInterpreterToolAuto">>}}
+            ]}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"allowed_callers">>, <<"allowed_callers">>, null, {list, raw}}
+    ];
+fields({chat, <<"types.responses.tool:CodeInterpreterContainerCodeInterpreterToolAuto">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"file_ids">>, <<"file_ids">>, null, {list, raw}},
+        {<<"memory_limit">>, <<"memory_limit">>, null, raw},
+        {<<"network_policy">>, <<"network_policy">>, null,
+            {chat_union, [
+                {<<"disabled">>,
+                    {chat,
+                        <<"types.responses.container_network_policy_disabled:ContainerNetworkPolicyDisabled">>}},
+                {<<"allowlist">>,
+                    {chat,
+                        <<"types.responses.container_network_policy_allowlist:ContainerNetworkPolicyAllowlist">>}}
+            ]}}
+    ];
+fields({chat, <<"types.responses.tool:ImageGeneration">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"action">>, <<"action">>, null, raw},
+        {<<"background">>, <<"background">>, null, raw},
+        {<<"complexity">>, <<"complexity">>, null, raw},
+        {<<"frame_count">>, <<"frame_count">>, null, raw},
+        {<<"frame_duration_ms">>, <<"frame_duration_ms">>, null, raw},
+        {<<"input_fidelity">>, <<"input_fidelity">>, null, raw},
+        {<<"input_image_mask">>, <<"input_image_mask">>, null,
+            {chat, <<"types.responses.tool:ImageGenerationInputImageMask">>}},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"moderation">>, <<"moderation">>, null, raw},
+        {<<"output_compression">>, <<"output_compression">>, null, raw},
+        {<<"output_format">>, <<"output_format">>, null, raw},
+        {<<"partial_images">>, <<"partial_images">>, null, raw},
+        {<<"quality">>, <<"quality">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw},
+        {<<"svg">>, <<"svg">>, null, {chat, <<"types.responses.tool:ImageGenerationSvg">>}}
+    ];
+fields({chat, <<"types.responses.tool:ImageGenerationInputImageMask">>}) ->
+    [
+        {<<"file_id">>, <<"file_id">>, null, raw},
+        {<<"image_url">>, <<"image_url">>, null, raw}
+    ];
+fields({chat, <<"types.responses.tool:ImageGenerationSvg">>}) ->
+    [
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"reasoning">>, <<"reasoning">>, null,
+            {chat, <<"types.responses.tool:ImageGenerationSvgReasoning">>}}
+    ];
+fields({chat, <<"types.responses.tool:ImageGenerationSvgReasoning">>}) ->
+    [
+        {<<"effort">>, <<"effort">>, null, raw}
+    ];
+fields({chat, <<"types.responses.tool:LocalShell">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.tool:Mcp">>}) ->
+    [
+        {<<"server_label">>, <<"server_label">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"allowed_callers">>, <<"allowed_callers">>, null, {list, raw}},
+        {<<"allowed_tools">>, <<"allowed_tools">>, null,
+            {chat_union, [
+                {<<"">>, {chat, <<"types.responses.tool:McpAllowedToolsMcpToolFilter">>}}
+            ]}},
+        {<<"authorization">>, <<"authorization">>, null, raw},
+        {<<"connector_id">>, <<"connector_id">>, null, raw},
+        {<<"defer_loading">>, <<"defer_loading">>, null, raw},
+        {<<"headers">>, <<"headers">>, null, raw},
+        {<<"require_approval">>, <<"require_approval">>, null,
+            {chat_union, [
+                {<<"">>, {chat, <<"types.responses.tool:McpRequireApprovalMcpToolApprovalFilter">>}}
+            ]}},
+        {<<"server_description">>, <<"server_description">>, null, raw},
+        {<<"server_url">>, <<"server_url">>, null, raw},
+        {<<"tunnel_id">>, <<"tunnel_id">>, null, raw}
+    ];
+fields({chat, <<"types.responses.tool:McpAllowedToolsMcpToolFilter">>}) ->
+    [
+        {<<"read_only">>, <<"read_only">>, null, raw},
+        {<<"tool_names">>, <<"tool_names">>, null, {list, raw}}
+    ];
+fields({chat, <<"types.responses.tool:McpRequireApprovalMcpToolApprovalFilter">>}) ->
+    [
+        {<<"always">>, <<"always">>, null,
+            {chat, <<"types.responses.tool:McpRequireApprovalMcpToolApprovalFilterAlways">>}},
+        {<<"never">>, <<"never">>, null,
+            {chat, <<"types.responses.tool:McpRequireApprovalMcpToolApprovalFilterNever">>}}
+    ];
+fields({chat, <<"types.responses.tool:McpRequireApprovalMcpToolApprovalFilterAlways">>}) ->
+    [
+        {<<"read_only">>, <<"read_only">>, null, raw},
+        {<<"tool_names">>, <<"tool_names">>, null, {list, raw}}
+    ];
+fields({chat, <<"types.responses.tool:McpRequireApprovalMcpToolApprovalFilterNever">>}) ->
+    [
+        {<<"read_only">>, <<"read_only">>, null, raw},
+        {<<"tool_names">>, <<"tool_names">>, null, {list, raw}}
+    ];
+fields({chat, <<"types.responses.tool:ProgrammaticToolCalling">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.responses.tool_search_tool:ToolSearchTool">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"execution">>, <<"execution">>, null, raw},
+        {<<"parameters">>, <<"parameters">>, null, raw}
+    ];
+fields({chat, <<"types.responses.web_search_preview_tool:UserLocation">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"city">>, <<"city">>, null, raw},
+        {<<"country">>, <<"country">>, null, raw},
+        {<<"region">>, <<"region">>, null, raw},
+        {<<"timezone">>, <<"timezone">>, null, raw}
+    ];
+fields({chat, <<"types.responses.web_search_preview_tool:WebSearchPreviewTool">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"search_content_types">>, <<"search_content_types">>, null, {list, raw}},
+        {<<"search_context_size">>, <<"search_context_size">>, null, raw},
+        {<<"user_location">>, <<"user_location">>, null,
+            {chat, <<"types.responses.web_search_preview_tool:UserLocation">>}}
+    ];
+fields({chat, <<"types.responses.web_search_tool:Filters">>}) ->
+    [
+        {<<"allowed_domains">>, <<"allowed_domains">>, null, {list, raw}}
+    ];
+fields({chat, <<"types.responses.web_search_tool:UserLocation">>}) ->
+    [
+        {<<"city">>, <<"city">>, null, raw},
+        {<<"country">>, <<"country">>, null, raw},
+        {<<"region">>, <<"region">>, null, raw},
+        {<<"timezone">>, <<"timezone">>, null, raw},
+        {<<"type">>, <<"type">>, null, raw}
+    ];
+fields({chat, <<"types.responses.web_search_tool:WebSearchTool">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"external_web_access">>, <<"external_web_access">>, null, raw},
+        {<<"filters">>, <<"filters">>, null, {chat, <<"types.responses.web_search_tool:Filters">>}},
+        {<<"search_context_size">>, <<"search_context_size">>, null, raw},
+        {<<"user_location">>, <<"user_location">>, null,
+            {chat, <<"types.responses.web_search_tool:UserLocation">>}}
+    ];
+fields({chat, <<"types.shared.comparison_filter:ComparisonFilter">>}) ->
+    [
+        {<<"key">>, <<"key">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"value">>, <<"value">>, required, {json_union, [raw, chat_float, raw, {list, raw}]}}
+    ];
+fields({chat, <<"types.shared.compound_filter:CompoundFilter">>}) ->
+    [
+        {<<"filters">>, <<"filters">>, required,
+            {list, {model_or_raw, {chat, <<"types.shared.comparison_filter:ComparisonFilter">>}}}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.shared.custom_tool_input_format:Grammar">>}) ->
+    [
+        {<<"definition">>, <<"definition">>, required, raw},
+        {<<"syntax">>, <<"syntax">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.shared.custom_tool_input_format:Text">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.shared.response_format_text:ResponseFormatText">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw}
     ];
 fields(compaction) ->
     required([<<"id">>, <<"created_at">>, <<"object">>]) ++

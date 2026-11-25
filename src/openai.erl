@@ -23,6 +23,7 @@ See docs/CONTRACTS.md.
 
 -export([new/1, with_options/2, copy/2, is_closed/1, close/1, platform_headers/0]).
 -export([request/3, get/3, post/3, put/3, patch/3, delete/3]).
+-export([get_api_list/3]).
 
 -export_type([
     client/0,
@@ -109,6 +110,11 @@ close(Client) ->
 -spec platform_headers() -> nonempty_list({<<_:64, _:_*8>>, binary()}).
 platform_headers() ->
     openai_headers:platform().
+
+-doc "Fetch the first immutable Page with finite page_kind/item_mode selectors. No following page is prefetched.".
+-spec get_api_list(client(), binary(), openai_page:options()) -> openai_page:result().
+get_api_list(Client, Path, Options) ->
+    openai_page:request(Client, Path, Options).
 
 -doc """
 Buffered HTTPS operation using the shared Client pipeline. The caller supplies

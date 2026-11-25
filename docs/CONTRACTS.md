@@ -1,8 +1,9 @@
 # Public contracts
 
-Client lifecycle, buffered Client/Responses requests, Response/error values,
+Client lifecycle, Client/Responses/Chat requests and streaming helpers, Response/error values,
 local webhook verification and direct/raw Realtime WSS are implemented in the
-subsets below. Page, lazy wrappers and typed Realtime events remain future
+subsets below. Immutable Pages and explicit lazy pagination are implemented;
+lazy HTTP body wrappers and typed Realtime events remain future
 interfaces.
 Reference:
 OpenAI Python SDK **v3.52.0**, commit `311924f055110122991cc23b988a1836793551a1`.
@@ -10,11 +11,11 @@ Python counterparts follow pinned source; the Realtime WS close target below
 also follows confirmed reference behavior. Full behavioral parity is not verified.
 Future interfaces in the table are not instructions to create empty modules.
 
-Client, Response, Stream, Connection and Page are opaque handles/values; their PID/map
+Implemented Client, Response, Page, Stream and Connection are opaque handles/values; their PID/map
 representation is private. Error is a public, extensible map. Exported Erlang
 types and specs accompany implementation, rather than empty declarations.
 Error `kind` is an atom and `message` is a UTF-8 binary. Page-specific
-`next_page_info` data remains for pagination tasks; value/presence rules follow below.
+`next_page_info` uses the tagged values described under [Pagination](#pagination).
 
 ## Supported Client lifecycle
 
@@ -250,7 +251,8 @@ Gun flow credits count messages, not bytes: a received chunk and in-flight data
 may exceed the remaining body budget. This does not bound total VM memory,
 pre-admission callers/drivers or SDK streaming buffers.
 Responses SSE and gzip/deflate content decoding are implemented below.
-Lazy HTTP body wrappers, Page APIs, typed Realtime events and HTTP/2 remain
+Chat list/messages and Responses input-items pagination reuse that same pipeline.
+Lazy HTTP body wrappers, typed Realtime events and HTTP/2 remain
 unimplemented. Other HTTP resource
 methods and the full nested schema graph are not provided by the buffered subset.
 Public Client and buffered Responses examples are available in
@@ -927,29 +929,110 @@ raw HTTP data is explicit untrusted data and is not appended to diagnostics.
 
 ## Public handles and operations
 
-Only the implemented functions listed in [API](API.md) are available. Page and
-typed Connection operations below remain target contracts; the current
+Only the implemented functions listed in [API](API.md) are available.
+Typed Connection operations below remain target contracts; the current
 Realtime subset exposes connect/send_raw/recv_bytes/close, not typed recv/send.
 
-| Contract | Erlang signatures and return variants | Python counterpart | Ownership and lifecycle |
-|---|---|---|---|
-| Client creation | `openai:new(Options) -> {ok, Client} \| {error, Error}` | `OpenAI(...)` | Local validation and a new coordinator/context; no DNS/TCP/TLS until needed. Independent clients have independent lifetimes. Creator death does not close Client. |
-| Client overrides | `openai:with_options(Client, Options) -> {ok, Derived} \| {error, Error}` | `client.copy(...)` / `client.with_options(...)` | Immutable overrides, same coordinator/context, no connection or new coordinator. Precedence: request overrides → derived overrides → client defaults. Chaining inherits the parent's effective overrides. |
-| Client close | `openai:close(Client) -> ok \| {error, Error}` | `client.close()` / context exit | Any process holding an original/derived handle may close their shared HTTP context, including cleanup of its owned HTTP resources. An already-open Realtime Connection remains usable. Repeated close is safe. Independent clients and the Gun application remain running. |
-| Stream | `openai_stream:next(Stream) -> {ok, Event} \| eos \| {error, Error}`; `close(Stream) -> ok \| {error, Error}` | `next(stream)` / iteration; `stream.close()` | Stable process-backed handle, owned by the opening consumer. Owner-only reads, one active reader. Natural completion releases the request/lease; unparsed tail and final snapshot remain until drained/closed as applicable. Repeated exhausted reads return `eos`, without another request. Close has a 2000 ms operation/cleanup budget and confirms driver DOWN; an already dead cursor is a no-op, not retrospective proof of successful cleanup. |
-| Connection opening | Resource `connect(Client, Options) -> {ok, Connection} \| {error, Error}` | Resource `connect(...)` manager, followed by context entry | Returns after successful WSS connection. A separate driver owns session state; the opening consumer owns reads. Only methods present in the corresponding Python resource are promised. |
-| Connection operations | Protocol module: `send(Connection, Event) -> ok \| {error, Error}`; `recv(Connection) -> {ok, Event} \| {error, Error}`; `recv_bytes(Connection) -> {ok, binary()} \| {error, Error}`; `parse_event(Data) -> {ok, Event} \| {error, Error}` | `connection.send/recv/recv_bytes/parse_event` | Any holder may send; only owner may read. `recv` and `recv_bytes` share one queue/reader and consume complete application messages, not frames. `parse_event/1` is pure and does not consume the queue. |
-| Connection close | Protocol module: `close(Connection) -> ok \| {error, Error}`; `close(Connection, #{code => Code, reason => Reason}) -> ok \| {error, Error}` | `connection.close(code=1000, reason="")` | Any holder may close this session. Defaults: code `1000`, reason `<<>>`. Preserve peer close code/reason separately from requested close options; do not manufacture a received normal close when no close message arrived. |
-| Page | `openai_page:items(Page) -> [Item] \| {error, Error}`; `has_next_page(Page) -> boolean() \| {error, Error}`; `get_next_page(Page) -> {ok, NextPage} \| {error, Error}` | Page items, `has_next_page()`, `get_next_page()` | Immutable value, no process, owner restriction or close. Loaded items survive client close. Fetching another page uses the originating context/effective request options, requires a live Client, and does no automatic prefetch. No continuation returns `kind => no_next_page` without a request. |
-| Error | Operation failure: `{error, Error}`; required map fields: `kind`, `message` | `APIError`, status/connection/timeout/validation exceptions | Value without owner or lifecycle. Preserve available `status`, `request_id`, `headers`, `body`, `type`, `code`, `param`, `cause`. Keep non-JSON error bodies. Absent optional fields are omitted; explicit API null remains `null`. |
+| Contract | Erlang signatures and return variants | Python counterpart | Ownership and lifecycle | Status |
+|---|---|---|---|---|
+| Client creation | `openai:new(Options) -> {ok, Client} \| {error, Error}` | `OpenAI(...)` | Local validation and a new coordinator/context; no DNS/TCP/TLS until needed. Independent clients have independent lifetimes. Creator death does not close Client. | Implemented subset |
+| Client overrides | `openai:with_options(Client, Options) -> {ok, Derived} \| {error, Error}` | `client.copy(...)` / `client.with_options(...)` | Immutable overrides, same coordinator/context, no connection or new coordinator. Precedence: request overrides → derived overrides → client defaults. Chaining inherits the parent's effective overrides. | Implemented subset |
+| Client close | `openai:close(Client) -> ok \| {error, Error}` | `client.close()` / context exit | Any process holding an original/derived handle may close their shared HTTP context, including cleanup of its owned HTTP resources. An already-open Realtime Connection remains usable. Repeated close is safe. Independent clients and the Gun application remain running. | Implemented subset |
+| Stream | `openai_stream:next(Stream) -> {ok, Event} \| eos \| {error, Error}`; `close(Stream) -> ok \| {error, Error}` | `next(stream)` / iteration; `stream.close()` | Stable process-backed handle, owned by the opening consumer. Owner-only reads, one active reader. Natural completion releases the request/lease; unparsed tail and final snapshot remain until drained/closed as applicable. Repeated exhausted reads return `eos`, without another request. Close has a 2000 ms operation/cleanup budget and confirms driver DOWN; an already dead cursor is a no-op, not retrospective proof of successful cleanup. | Implemented subset |
+| Connection opening | `openai_realtime:connect(Client, Options) -> {ok, Connection} \| {error, Error}` | Resource `connect(...)` manager, followed by context entry | Returns after successful WSS connection. A separate driver owns session state; the opening consumer owns reads. Only methods present in the corresponding Python resource are promised. | Implemented subset |
+| Raw Connection operations | `openai_realtime_connection:send_raw(Connection, Message) -> ok \| {error, Error}`; `recv_bytes(Connection[, TimeoutMs]) -> {ok, binary()} \| {error, Error}` | `connection.send(str/bytes)` / `recv_bytes()` | Explicit text/binary messages; owner-only receives. No typed event parsing. See direct Realtime contract for budgets/limits. | Implemented subset |
+| Typed Connection operations | Protocol module: `send(Connection, Event) -> ok \| {error, Error}`; `recv(Connection) -> {ok, Event} \| {error, Error}`; `parse_event(Data) -> {ok, Event} \| {error, Error}` | `connection.send/recv/parse_event` | Any holder may send; only owner may read. `recv` and `recv_bytes` share one queue/reader and consume complete application messages, not frames. `parse_event/1` is pure and does not consume the queue. | Planned / not implemented |
+| Connection close | `openai_realtime_connection:close(Connection) -> ok \| {error, Error}`; `openai_realtime_connection:close(Connection, #{code => Code, reason => Reason}) -> ok \| {error, Error}` | `connection.close(code=1000, reason="")` | Any holder may close this session. Defaults: code `1000`, reason `<<>>`. Preserve peer close code/reason separately from requested close options; do not manufacture a received normal close when no close message arrived. | Implemented subset |
+| Page | `openai_page:items/1`, `has_next_page/1`, `next_page_info/1`, `get_next_page/1`, `fold/3`, `fold_pages/3` | Page items, continuation, iteration | Immutable value without process, owner restriction or close. Loaded data survives Client close; next HTTP retains the originating effective context/options. No prefetch. No continuation gives `no_next_page`. See [Pagination](#pagination). | Implemented finite page kinds |
+| Error | Operation failure: `{error, Error}`; required map fields: `kind`, `message` | `APIError`, status/connection/timeout/validation exceptions | Value without owner or lifecycle. Preserve available `status`, `request_id`, `headers`, `body`, `type`, `code`, `param`, `cause`. Keep non-JSON error bodies. Absent optional fields are omitted; explicit API null remains `null`. | Implemented subset |
+
+## Pagination
+
+`openai_page` is an immutable value, with no process, ownership restriction,
+prefetch or new limits. Python sync/async Page classes map to the same Erlang
+mechanism. Explicit `fold/3` and `fold_pages/3` replace Python iteration/async
+iteration. They visit the current page first, fetch only after continuing, and
+stop before another request on `{halt, Acc}`. Consumer exceptions propagate;
+there is no active request retained while a consumer callback runs. Values are
+reusable: traversing the same Page twice can fetch subsequent pages twice.
+
+| `page_kind` | Pinned continuation rule |
+|---|---|
+| `single` | No continuation |
+| `cursor` | Last model item's non-null `id` becomes `after`; empty binary remains a candidate. JSON maps in `item_mode=json` do not implement Python's attribute protocol |
+| `conversation_cursor` | Truthy `last_id` becomes `after` |
+| `next_cursor` | Truthy `next` becomes `after` |
+| `token` | Truthy `next` becomes `page` |
+
+All kinds stop iteration on falsy `data`. For the four cursor kinds,
+construction converts supported non-strict `has_more` booleans as pinned:
+booleans, numeric 0/1 and case-insensitive `0/1`, `false/true`, `f/t`, `off/on`,
+`n/y`, `no/yes` strings. Invalid values remain unchanged; whitespace is not
+trimmed. Predicates and serialization use this same effective value; raw HTTP
+bytes remain original. The four cursor kinds stop on effective `has_more=false`.
+Direct `next_page_info`/`get_next_page` consult the
+continuation rule, independently of `has_more`: an explicit direct call may
+fetch even when iteration has stopped. No info maps Python RuntimeError to
+`{error, #{kind => no_next_page, ...}}`, without network traffic.
+
+`PageInfo` maps to `null | {params, Query} | {url, Binary} | {json, Map}`.
+Params shallow-merge over the retained query; URL query overwrites same-named
+request params (the first repeated URL value wins, as `dict(QueryParams)` in
+the reference). This URL-specific conversion also collapses retained repeated
+values/arrays to their first value, drops empty arrays, converts null/bare keys
+to empty strings and uses HTTPX-style scalar strings. Nested JSON-native values
+use the shared finite Python-style string projection, with deterministic Erlang
+object-key order. JSON info shallow-merges mapping bodies only. Existing URL,
+query, security and body validation still applies. Params continuation retains
+unrelated ordered-pair repetitions. Each fetch uses the originating effective Client and
+request configuration, with a fresh per-operation timeout/retry budget and
+credential evaluation; it does not call `copy` or re-read environment.
+
+Following a raw page selects ordinary Page mode and removes a truthy canonical
+request `X-Stainless-Raw-Response` header as pinned. Case-sensitive intermediate
+header behavior is preserved: Client-default raw markers remain effective and
+can return another legacy Raw wrapper. Parse that wrapper explicitly. Folds
+expect ordinary subsequent Pages and return a safe error for this raw-marker
+edge rather than pretending to have iterated. Lazy HTTP body wrappers are separate.
+Raw parsing is repeatable without HTTP; metadata/bytes remain separate from API
+data. Loaded items, serialization and metadata survive Client close; next HTTP
+requires the originating live context. Page is not a Stream cursor.
+
+Non-strict JSON-native page data follows tested reference iteration: missing,
+null and other falsy values produce no items; strings yield Unicode character
+binaries; objects yield their binary keys. Object traversal uses deterministic
+Erlang map order rather than Python insertion order. Truthy non-iterable values
+map TypeError to `invalid_response`. Serialization and continuation use the
+original data, not the iteration view. No arbitrary Python object/class emulation
+or built-in Pydantic validator is provided.
+
+List item descriptors include ChatCompletionStoreMessage/content_parts and the
+current ResponseItem union (30 top-level variants plus reachable nested models).
+They use the common presence/default/alias/extras serialization, including
+non-strict checked-union versus unchecked-construction selection. The finite
+list-model descriptors check required fields, enums, scalar/container types and
+nested alternatives to select that path, rather than guessing from presence
+alone. A rejected check selects loose construction; it does not reject the
+response. Checked coercions and loose alias/extras follow their separate
+reference paths; original extras and raw bytes are retained. These internal
+checks control output projection, not server-side or application schema validation.
+Within these finite scalar unions, a matching original JSON kind takes priority
+over an earlier coercible alternative: file-search attribute booleans stay boolean,
+while an integer in a float alternative becomes a float. Container positions use
+the same choice; unsupported values follow loose construction. Python and JSON
+serialization can differ for non-strict containers (for example, a filter value
+`[2, null]` retains its integer in Python mode but projects it to a float in JSON
+mode). `ComparisonFilter | Any` can retain a raw JSON object when the model needs
+lax conversions; model-only exclusion rules do not prune that raw object.
+These rules do not reorder the declared union alternatives or change raw bytes.
+The broader Responses/Chat schema namespaces and lazy body modes remain separate.
 
 ## Values, presence and serialization
 
 Buffered Response value helpers and HTTP error classification are implemented
 above the raw transport; buffered Responses create/retrieve/delete, cancel,
-compact and input-token count are implemented,
-while other resource methods and Page APIs remain future
-work. Model adaptation uses the internal parser and returns immutable values
+compact and input-token count, plus the documented Chat methods/helpers, are implemented.
+Other resource methods remain future work. Model adaptation uses the internal parser and returns immutable values
 through these public resources. It does not create a process or change HTTP cleanup/reuse behavior.
 
 An ordinary model-based Response is an opaque immutable **value**, without a
@@ -980,22 +1063,22 @@ and [query rules](#http-query-defaults-and-encoding). Supported `omit` removal m
 survive the full effective-options merge; dropping a tombstone early must not
 revive a default. Not every nullable Python option permits clearing an inherited value.
 
-| Helper/accessor | Success/error signature | Contract |
-|---|---|---|
-| Python `to_dict` | `openai_response:to_map(Response) -> map() \| {error, Error}`; `to_map(Response, Options) -> map() \| {error, Error}` | Model-based JSON-object data only; binary keys, including model-name aliases. Does not wrap arrays/scalars/binary/text into artificial maps. |
-| Python `to_json` | `openai_response:to_json(Response) -> binary() \| {error, Error}`; `to_json(Response, Options) -> binary() \| {error, Error}` | UTF-8 JSON binary, with the same data/exclusion rules as `to_map`. |
-| Top-level request ID | `openai_response:request_id(Response) -> binary() \| undefined \| {error, Error}` | Also accepts buffered binary/text/raw response wrappers; missing header returns `undefined`. |
-| Response metadata | `openai_response:metadata(Response) -> map() \| {error, Error}` | Available HTTP `status`, `headers`, and `request_id` (binary or `undefined`); separate from API data. |
-| Buffered body | `openai_response:body(Response) -> binary() \| {error, Error}` | Buffered binary/text payload or raw bytes; no implicit JSON encoding or streaming-body consumption. |
-| Raw parsing | `openai_response:parse(Raw) -> {ok, Parsed} \| {error, Error}` | Parsed type follows the endpoint; preserve originating metadata when the result is a response wrapper. No new request. |
-| Page metadata | `openai_page:metadata(Page) -> map() \| {error, Error}` | Metadata for this page's HTTP response; no network access. |
-| Stream metadata | `openai_stream:metadata(Stream) -> map() \| {error, Error}` | Non-consuming HTTP metadata query by any holder; remains available after natural completion while the stream handle lives, even after the network request/lease is released. Return a closed error after explicit close or owner/client cleanup. |
+| Helper/accessor | Success/error signature | Contract | Status |
+|---|---|---|---|
+| Python `to_dict` | `openai_response:to_map(Response) -> map() \| {error, Error}`; `to_map(Response, Options) -> map() \| {error, Error}` | Model-based JSON-object data only; binary keys, including model-name aliases. Does not wrap arrays/scalars/binary/text into artificial maps. | Implemented subset |
+| Python `to_json` | `openai_response:to_json(Response) -> binary() \| {error, Error}`; `to_json(Response, Options) -> binary() \| {error, Error}` | UTF-8 JSON binary, with the same data/exclusion rules as `to_map`. | Implemented subset |
+| Top-level request ID | `openai_response:request_id(Response) -> binary() \| undefined \| {error, Error}` | Also accepts buffered binary/text/raw response wrappers; missing header returns `undefined`. | Implemented subset |
+| Response metadata | `openai_response:metadata(Response) -> map() \| {error, Error}` | Available HTTP `status`, `headers`, and `request_id` (binary or `undefined`); separate from API data. | Implemented subset |
+| Buffered body | `openai_response:body(Response) -> binary() \| {error, Error}` | Buffered binary/text payload or raw bytes; no implicit JSON encoding or streaming-body consumption. | Implemented subset |
+| Raw parsing | `openai_response:parse(Raw) -> {ok, Parsed} \| {error, Error}` | Parsed type follows the endpoint; preserve originating metadata when the result is a response wrapper. No new request. | Implemented subset |
+| Page metadata | `openai_page:metadata(Page) -> map() \| {error, Error}` | Metadata of this page's HTTP response, separate from API data; no network access. | Implemented |
+| Stream metadata | `openai_stream:metadata(Stream) -> map() \| {error, Error}` | Non-consuming HTTP metadata query by any holder; remains available after natural completion while the stream handle lives, even after the network request/lease is released. Return a closed error after explicit close or owner/client cleanup. | Implemented subset |
 
 Successful data/metadata accessors return their value directly; `parse/1` uses
 the explicit `{ok, Parsed}` result shown above. Invalid handles/options,
 wrong value kinds or unavailable serialization capabilities
 return `{error, Error}`; unsupported options are never silently ignored. Loaded
-Response/Page values remain usable after Client close; Stream metadata requires
+Response and loaded Page values remain usable after Client close; Stream metadata requires
 its existing process and survives natural completion/network request release.
 Only explicit close or owner/client cleanup ends that availability. No new
 response process or model framework is implied.
@@ -1052,7 +1135,7 @@ attribute/join failures to an error value rather than silently collecting text.
 
 Metadata uses case-insensitive `x-request-id` lookup and preserves repeated
 headers as a list of binary name/value pairs. It never enters `to_map`/`to_json`.
-Only the top-level HTTP Response/Page receives request metadata; nested objects
+Top-level HTTP Response and Page values receive request metadata; nested objects
 do not inherit request IDs. A similarly named field in the API body remains
 ordinary API data. Each fetched Page has its own metadata. Stream metadata stays
 outside event payloads; do not inject request IDs into every event. Endpoint

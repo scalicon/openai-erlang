@@ -601,18 +601,18 @@ validate_query(Query) ->
     end.
 
 -doc "Merge logical query layers, retaining omission markers until Client merge and encoding.".
--spec merge_query(query_defaults(), query()) -> {ok, query()} | failure().
+-spec merge_query(query(), query()) -> {ok, query()} | failure().
 merge_query(Defaults, Request) ->
     safely(fun() ->
         Pairs = merged_query(Defaults, Request),
         _ = query_pairs(Pairs),
-        case is_map(Request) of
-            true -> maps:from_list(Pairs);
-            false -> Pairs
+        case {is_map(Request), is_map(Defaults)} of
+            {true, true} -> maps:from_list(Pairs);
+            _ -> Pairs
         end
     end).
 
--spec merged_query(query_defaults(), query()) -> [{binary(), query_value() | omit | undefined}].
+-spec merged_query(query(), query()) -> [{binary(), query_value() | omit | undefined}].
 merged_query(Defaults, Request) ->
     Pairs = checked_pairs(Request),
     lists:foreach(
@@ -625,10 +625,10 @@ merged_query(Defaults, Request) ->
         Pairs
     ),
     Overrides = [{K, V} || {K, V} <- Pairs, V =/= undefined],
-    case is_map(Request) of
-        true ->
+    case {is_map(Request), is_map(Defaults)} of
+        {true, true} ->
             checked_pairs(maps:merge(Defaults, maps:from_list(Overrides)));
-        false ->
+        _ ->
             Keys = [K || {K, _} <- Overrides],
             [{K, V} || {K, V} <- checked_pairs(Defaults), not lists:member(K, Keys)] ++ Overrides
     end.

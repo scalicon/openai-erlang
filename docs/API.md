@@ -23,6 +23,7 @@
   - [Buffered Chat methods](#buffered-chat-methods)
   - [Raw Chat streaming](#raw-chat-streaming)
   - [Chat streaming helpers](#chat-streaming-helpers)
+- [Pagination and list resources](#pagination-and-list-resources)
 - [Realtime raw WSS](#realtime-raw-wss)
   - [openai_realtime:connect/2](#openai_realtimeconnect2)
   - [openai_realtime_connection](#openai_realtime_connection)
@@ -692,6 +693,71 @@ For offline accumulation, `new(Format, Tools) -> {ok, State}`, then
 `handle_chunk(State, Chunk) -> {ok, NewState, Events}` on
 `openai_chat_completions_stream`; snapshot/final helpers also accept this state.
 This pure API does not create HTTP metadata or establish transport completion.
+
+## Pagination and list resources
+
+The Python `chat.completions.list`, `chat.completions.messages.list` and
+`responses.input_items.list` counterparts return immutable Pages here:
+
+| Erlang signature | Named Params, all optional |
+|---|---|
+| `openai_chat_completions:list(Client, Params[, Options]) -> openai_page:result()` | `'after'`, `limit`, `metadata`, `model`, `order` |
+| `openai_chat_completions_messages:list(Client, ID, Params[, Options]) -> openai_page:result()` | `'after'`, `limit`, `order` |
+| `openai_responses_input_items:list(Client, ID, Params[, Options]) -> openai_page:result()` | `'after'`, `include`, `limit`, `order` |
+
+IDs are nonempty, unescaped binaries. Params are maps with atom or binary keys;
+two spellings of the same name are invalid. Values use the common JSON/query
+mapping, including omission/null; no server defaults are inserted. Options have
+type `openai_page:resource_options()`: `extra_headers`, `extra_query`,
+`extra_body`, `timeout`, `total_timeout_ms`, `max_retries`, `follow_redirects`,
+and `response_mode => page | {raw,page}` (default `page`). Extras override named
+query parameters. Resource requests use Bearer security through the Client.
+The result is `{ok, Page | Raw}` or `{error, Error}`; status errors are classified
+before Page parsing. Legacy raw-response headers can also select Raw.
+
+```erlang
+{ok, Raw} = openai_chat_completions:list(Client, #{limit => 1},
+    #{response_mode => {raw,page}}),
+{ok, Page} = openai_response:parse(Raw),
+{ok, Page} = openai_response:parse(Raw),  % same value, no HTTP
+Items = openai_page:items(Page),
+{ok, FirstOnly} = openai_page:fold(Page,
+    fun(Item, _Acc) -> {halt, Item} end, none).
+```
+
+Use `has_next_page/1` before ordinary traversal and `get_next_page/1` to fetch
+explicitly. `fold/3` visits items, `fold_pages/3` visits pages; callbacks return
+an accumulator, `{cont, Acc}` or `{halt, Acc}`. Early halt performs no next
+request. Callback exceptions propagate to the caller. A Page can be traversed
+again; repeated next calls can repeat HTTP requests.
+
+| Page function | Result |
+|---|---|
+| `items(Page)` | List of model Response values or JSON-native items; safe error for non-iterable data |
+| `metadata(Page)` | This page's HTTP metadata |
+| `has_next_page(Page)` | `boolean() | {error, Error}` |
+| `next_page_info(Page)` | `null | {params, Query} | {url, Binary} | {json, Map} | {error, Error}` |
+| `get_next_page(Page)` | `{ok, Page | Raw} | {error, Error}` |
+| `fold(Page, Fun, Acc)`, `fold_pages(Page, Fun, Acc)` | `{ok, Acc} | {error, Error}` |
+| `to_map(Page[, Options])`, `to_json(Page[, Options])` | API data map/JSON binary or safe error; common model serialization options |
+
+Loaded items, serialization, metadata and raw parse survive Client close.
+Following a page requires its originating HTTP context to remain open.
+No continuation returns `no_next_page` without HTTP. Client-default raw markers
+also apply to later requests; see the [pagination contract](CONTRACTS.md#pagination).
+
+`openai:get_api_list(Client, Path, Options) -> openai_page:result()` maps Python
+`get_api_list` with required `page_kind => single | cursor | conversation_cursor |
+next_cursor | token` and `item_mode => json | chat_completion |
+chat_completion_store_message | response_item`. The `openai_page:options()` type
+also accepts `method` (default `get`), `query`, `headers`, `json`, `body`,
+`security` and request timeout/retry/redirect options. It reuses Client URL and
+credential policies; it does not instantiate arbitrary Python classes.
+
+Pinned sources: [pagination.py](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/pagination.py),
+[messages](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/chat/completions/messages.py),
+[input_items](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/responses/input_items.py).
+See the [runnable local example](../examples/README.md#pagination).
 
 ## Realtime raw WSS
 
