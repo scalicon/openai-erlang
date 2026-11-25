@@ -140,7 +140,8 @@ request(Client, Request, #{response_mode := Mode} = Options) when is_map(Request
     ],
     StreamMode =
         maps:get(stream, Options, false) =/= true orelse
-            Mode =:= responses orelse Mode =:= {raw, responses},
+            Mode =:= responses orelse Mode =:= {raw, responses} orelse
+            Mode =:= chat_completion orelse Mode =:= {raw, chat_completion},
     case
         StreamMode andalso valid_mode(Mode) andalso keys(Request, RequestKeys) andalso
             keys(Options, OptionKeys)
@@ -216,9 +217,29 @@ verb(_, _, _, _) ->
     invalid_request().
 
 valid_mode({raw, Mode}) ->
-    lists:member(Mode, [responses, compaction, input_token_count, json, text, binary, none]);
+    lists:member(Mode, [
+        responses,
+        compaction,
+        input_token_count,
+        chat_completion,
+        chat_completion_deleted,
+        json,
+        text,
+        binary,
+        none
+    ]);
 valid_mode(Mode) ->
-    lists:member(Mode, [responses, compaction, input_token_count, json, text, binary, none]).
+    lists:member(Mode, [
+        responses,
+        compaction,
+        input_token_count,
+        chat_completion,
+        chat_completion_deleted,
+        json,
+        text,
+        binary,
+        none
+    ]).
 
 keys(Map, Allowed) ->
     lists:all(

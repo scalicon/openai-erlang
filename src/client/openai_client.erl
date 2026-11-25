@@ -247,6 +247,10 @@
     | duplicate_request_ref
     | body_too_large
     | invalid_response
+    | length_finish_reason
+    | content_filter_finish_reason
+    | validator_failed
+    | stream_limit_exceeded
     | cleanup_timeout
     | too_many_redirects
     | invalid_redirect
@@ -277,6 +281,7 @@
     headers => [{binary(), binary()}],
     body => openai_request:json_value(),
     raw_body => binary(),
+    completion => openai_response:response(),
     oauth_error => openai_request:json_value(),
     ws_close => #{code => integer(), reason => binary()},
     type => openai_request:json_value(),

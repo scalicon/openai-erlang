@@ -1,5 +1,63 @@
 # Client examples
 
+## Chat Completions
+
+`chat_completions:run/2` demonstrates public create/retrieve/update/delete against
+a controlled local stored object. This fixture is not evidence that a real
+account stores Chat Completions. `chat_completions_stream:run/2` demonstrates
+raw cursor identity, typed response_format and strict function arguments;
+callbacks validate values but no function is executed. The SSE fixtures are
+sanitized captures. Both examples use fake keys and close clients/cursors.
+The streaming example prints content deltas, partial/final parsed content,
+tool arguments with their parsed values, and the final completion map. It maps
+the pinned `examples/parsing_stream.py` and `examples/parsing_tools_stream.py`
+flow to explicit Erlang schemas and application validators.
+
+Run from the repository root on OTP 27+; no external requests or paid generation:
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/client-examples
+erlc -Werror -o _checkout/tmp/client-examples examples/chat_completions.erl examples/chat_completions_stream.erl
+erlc -Werror -o _checkout/tmp/client-examples test/openai_https_fixture.erl
+erl -noshell -pa _build/test/lib/*/ebin -pa _build/test/lib/openai/test \
+  -pa _checkout/tmp/client-examples -eval '
+{ok, _} = application:ensure_all_started(cowboy),
+Read = fun(Name) ->
+    {ok, Bytes} = file:read_file(filename:join("test/openai_chat_SUITE_data", Name)),
+    Bytes
+end,
+Buffered = Read("buffered.json"),
+ID = maps:get(<<"id">>, json:decode(Buffered)),
+JSON = fun(Body) -> #{response => #{status => 200, body => iolist_to_binary(Body),
+    headers => #{<<"content-type">> => <<"application/json">>}}} end,
+SSE = fun(Body) -> #{response => #{status => 200, body => Body,
+    headers => #{<<"content-type">> => <<"text/event-stream">>}}} end,
+Deleted = json:encode(#{<<"id">> => ID, <<"object">> => <<"chat.completion.deleted">>, <<"deleted">> => true}),
+F = openai_https_fixture:start(#{routes => #{
+    <<"/v1/chat/completions">> => [JSON(Buffered), SSE(Read("text.sse")),
+        SSE(Read("structured.sse")), SSE(Read("function.sse"))],
+    <<"/v1/chat/completions/", ID/binary>> => [JSON(Buffered), JSON(Buffered), JSON(Deleted)]}}),
+CA = <<"_checkout/tmp/chat-example-ca.pem">>,
+try
+    ok = file:write_file(CA, public_key:pem_encode([
+        {list_to_existing_atom("Certificate"), DER, not_encrypted} || DER <- maps:get(cacerts, F)])),
+    URL = <<(maps:get(url, F))/binary, "v1">>,
+    ok = chat_completions:run(URL, CA),
+    ok = chat_completions_stream:run(URL, CA),
+    ok = openai_https_fixture:assert_complete(F)
+after
+    ok = openai_https_fixture:stop(F),
+    _ = application:stop(openai),
+    ok = file:delete(CA)
+end,
+halt().'
+```
+
+See [Chat API](../docs/API.md#chat-completions) for signatures and result handling,
+and [CONTRACTS](../docs/CONTRACTS.md#chat-completions-and-streaming-helpers) for
+partial JSON, validation and EOF distinctions.
+
 ## Responses SSE
 
 `responses_stream:run/2` makes four local public API requests: ordinary helper,

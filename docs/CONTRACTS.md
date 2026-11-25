@@ -231,6 +231,9 @@ The implemented Error layer classifies status errors for public Client requests
 and Responses methods, including `authentication_error` for 401, before response
 casting or raw parsing. See [Error values](API.md#error-values).
 
+Chat Completions create/retrieve/update/delete and raw/derived-event SSE are
+implemented through the same pipeline; see [Chat contracts](#chat-completions-and-streaming-helpers).
+
 Buffered Responses `create`, `retrieve`, `delete`, `cancel`, `compact` and
 `input_tokens.count` are available through the public resource modules, including
 their buffered raw-response modes. They reuse the Client request pipeline,
@@ -1271,6 +1274,73 @@ Counterparts: pinned Python
 [CompactedResponse](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/compacted_response.py),
 [compaction item](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/response_compaction_item.py),
 [count model](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/input_token_count_response.py).
+
+## Chat Completions and streaming helpers
+
+The public Chat resource implements create, stored retrieve, metadata update
+and delete, plus a high-level stream helper. It does not implement list/messages,
+public `parse`, or lazy body wrappers. ChatCompletionDeleted remains a model,
+not a Responses NoneType cast. All methods classify HTTP errors before casting;
+non-strict non-JSON success can return decoded binary as for other models.
+
+Named create parameters and extras follow the pinned Chat resource. Both atom
+and binary spellings are accepted at the named-parameter boundary, with a
+duplicate rejected. Request TypedDict positions omit `omit`/`undefined` and
+retain explicit null; arbitrary user JSON, including schemas and metadata, is
+passed through and must be JSON-encodable. Body extras override named fields
+shallowly; extra headers/query use existing request precedence. The named stream
+flag selects response handling before extra-body overlay, as in the reference;
+inconsistent extra-body stream overrides are not a new implicit mode selector.
+Generated tools/response formats are never inferred from application functions.
+
+Finite descriptors cover ChatCompletion, ChatCompletionDeleted, chunks, parsed
+snapshots and the eleven Chat derived event shapes, including their nested
+choice/message/tool/logprob/usage/audio/annotation models. Unknown fields remain
+extras; presence, aliases, defaults and non-strict nested construction follow
+the covered descriptors. Python `model_fields_set` maps to immutable presence
+metadata; `to_map`/`to_json` do not leak transport metadata into API data. This is
+not full namespace schema closure: list/messages and public parse/lazy modes
+remain separate capabilities.
+
+Chat streaming reuses the owner-only pull cursor, incremental SSE/content
+decoders, admission, phase/total timeouts, cancellation and bounded cleanup.
+Raw parse always returns the same cursor. No ready-event queue or mandatory
+stream byte cap is added. Derived intents belong only to the current chunk;
+partial snapshots and final values honor optional snapshot limits. These limits
+are Erlang extensions, not a bound on all VM memory. Existing no-retry-after-open
+and shared Client close guarantees apply unchanged.
+
+The pure Chat accumulator merges indexed choices/tool calls, content/refusal
+and logprobs incrementally, retaining usage-only chunks. Derived chunk events
+precede content/tool/logprob deltas and done events in reference order. It does
+not reuse the Responses accumulator, sequence filtering or completed-only final
+rule. Valid EOF may yield the available Chat snapshot; empty input and malformed
+JSON/UTF-8 produce safe errors. EOF and a returned snapshot do not assert a
+server finish reason. Length/content-filter error behavior follows the pinned
+typed/plain distinctions; Error.completion, when present, is an immutable value.
+
+Partial JSON parsing is pure Erlang and tested against identical prefixes with
+the pinned jiter version. Automatically parsed NaN/Infinity/-Infinity map to
+`json_nan`/`json_positive_infinity`/`json_negative_infinity`. Python serialization
+mode retains these markers; JSON mode and to_json emit null. Raw content and
+tool argument bytes remain unchanged. These markers are rejected in requests.
+This narrow mapping does not emulate arbitrary Python objects.
+
+Typed response_format provides a name, explicit strict schema and application
+parse callback. Progressive parsed snapshots are partial JSON, not schema
+validation; final content invokes the application validator unless refused.
+Strict function arguments use the same partial/final JSON distinction. Optional
+tool parse callbacks run in the consumer and are stripped from the wire. Partial
+argument updates apply only to tools addressed by the current delta;
+other tools retain their previously validated parsed values. Safe
+validator errors do not include callback reasons, raw payloads or credentials.
+No automatic function execution or built-in Pydantic validation is provided.
+
+High-level helpers cannot wrap an independently requested legacy raw-header
+response: that inconsistent opening is closed and rejected explicitly. Explicit
+resource raw mode remains supported. Opened streams/snapshots survive as values
+according to the existing Stream/Response contracts; close is still required to
+release retained cursor resources, including on consumer exceptions.
 
 ## Admin credentials and request security
 

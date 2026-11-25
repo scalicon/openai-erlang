@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "Completion chatcmpl_fixture not found",
+    "type": "invalid_request_error",
+    "param": "completion_id",
+    "code": "not_found"
+  }
+}

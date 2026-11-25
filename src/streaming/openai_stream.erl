@@ -7,6 +7,7 @@
 -export([
     cursor/3,
     as_responses/1,
+    as_chat/1,
     next/1,
     raw_next/1,
     close/1,
@@ -25,7 +26,7 @@
     '$openai_stream' := true,
     pid := pid(),
     ref := reference(),
-    kind := raw | responses,
+    kind := raw | responses | chat,
     metadata := openai_response:metadata()
 }.
 -type result() :: {ok, openai_request:json_value()} | eos | {error, openai:error()}.
@@ -40,10 +41,17 @@ cursor(Pid, Ref, Metadata) ->
 as_responses(Stream) ->
     Stream#{kind := responses}.
 
+-doc false.
+-spec as_chat(stream()) -> stream().
+as_chat(Stream) ->
+    Stream#{kind := chat}.
+
 -doc "Read one JSON-native event. Only the creating process may consume the cursor.".
 -spec next(stream()) -> result().
 next(#{'$openai_stream' := true, kind := responses} = Stream) ->
     openai_responses_stream:next(Stream);
+next(#{'$openai_stream' := true, kind := chat} = Stream) ->
+    openai_chat_completions_stream:next(Stream);
 next(Stream) ->
     raw_next(Stream).
 

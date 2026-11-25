@@ -30,7 +30,8 @@
     dns_names => [string()],
     uri_names => [string()],
     plain_http => boolean(),
-    client_auth => boolean()
+    client_auth => boolean(),
+    controlled_chat => boolean()
 }.
 -type fixture() :: #{
     listener := reference(),
@@ -259,6 +260,8 @@ respond(<<"/v1/sse">>, Req, _, Settings) ->
     Stream = cowboy_req:stream_reply(200, #{<<"content-type">> => <<"text/event-stream">>}, Req),
     notify(Settings, {fixture_stream, self()}),
     chunks(Stream, Settings);
+respond(<<"/v1/chat/completions">>, Req, Body, #{controlled_chat := true} = Settings) ->
+    respond(<<"/v1/sse">>, Req, Body, Settings);
 respond(<<"/v1/trailers">>, Req, _, _) ->
     Stream = cowboy_req:stream_reply(200, #{<<"trailer">> => <<"x-check">>}, Req),
     ok = cowboy_req:stream_body(<<"abc">>, nofin, Stream),
@@ -364,7 +367,8 @@ validate_options(Options) ->
                         client_auth,
                         dns_names,
                         uri_names,
-                        plain_http
+                        plain_http,
+                        controlled_chat
                     ])
                 end,
                 maps:keys(Options)

@@ -10,6 +10,8 @@ see [Realtime API](docs/API.md#realtime-raw-wss) and the
 [local example](examples/README.md#local-raw-realtime-wss).
 Responses create/retrieve also support pull-based SSE and high-level
 [stream helpers](docs/API.md#responses-sse-streams).
+Chat Completions supports buffered create/retrieve/update/delete, raw chunk
+streams and typed high-level [Chat helpers](docs/API.md#chat-completions).
 Other HTTP resource methods, typed Realtime events and reconnect are not yet implemented;
 client creation does not open network connections.
 

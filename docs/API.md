@@ -19,6 +19,10 @@
   - [openai_responses:cancel/2,3](#openai_responsescancel23)
   - [openai_responses:compact/2,3](#openai_responsescompact23)
   - [openai_responses_input_tokens:count/2,3](#openai_responses_input_tokenscount23)
+- [Chat Completions](#chat-completions)
+  - [Buffered Chat methods](#buffered-chat-methods)
+  - [Raw Chat streaming](#raw-chat-streaming)
+  - [Chat streaming helpers](#chat-streaming-helpers)
 - [Realtime raw WSS](#realtime-raw-wss)
   - [openai_realtime:connect/2](#openai_realtimeconnect2)
   - [openai_realtime_connection](#openai_realtime_connection)
@@ -34,7 +38,7 @@
 - [Error values](#error-values)
 
 The implemented public API includes the Client lifecycle, buffered request/verb
-functions, buffered Responses resources, direct raw Realtime WSS, local webhook signature verification
+functions, Responses and Chat Completions resources, direct raw Realtime WSS, local webhook signature verification
 and model helpers below. Start the `openai`
 application before Client operations. Client creation and
 option derivation do not open network connections.
@@ -577,6 +581,117 @@ Python counterpart: [`responses.input_tokens.count`](https://github.com/openai/o
 Both new models share buffered body/metadata/request_id, repeated raw parse and
 post-Client-close value lifetime. See [contracts](CONTRACTS.md#buffered-cancel-compaction-and-input-token-count)
 and the [local example](../examples/README.md#count-compaction-and-background-cancellation).
+
+## Chat Completions
+
+Counterparts: pinned Python [`chat.completions`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/chat/completions/completions.py)
+and its [`stream` helpers](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/streaming/chat/_completions.py).
+These methods reuse Client headers/query/security, retries, timeouts and HTTP errors.
+See the [detailed Chat contract](CONTRACTS.md#chat-completions-and-streaming-helpers)
+and [local runnable examples](../examples/README.md#chat-completions).
+
+### Buffered Chat methods
+
+| Signature | Parameters | Successful result |
+| --- | --- | --- |
+| `openai_chat_completions:create(Client, Params[, Options])` | Map with `model` and `messages`; optional named Chat parameters | `{ok, Response}`; non-strict fallback can return `{ok, Binary}` |
+| `openai_chat_completions:retrieve(Client, ID[, Options])` | Nonempty binary, unescaped stored ID | Same buffered result |
+| `openai_chat_completions:update(Client, ID, #{metadata => MapOrNull}[, Options])` | Required metadata replacement, including `null` | Same buffered result |
+| `openai_chat_completions:delete(Client, ID[, Options])` | Nonempty binary, unescaped stored ID | `{ok, Response}` with ChatCompletionDeleted fields; binary fallback remains possible |
+
+`Client` is `openai:client()`. `Params` accepts atom or binary spellings of named
+keys, with duplicates rejected. All 37 named create body parameters are accepted;
+see the pinned counterpart for server-side meanings. `undefined`/`omit` omit
+typed request fields; `null` is explicit JSON null. Nested application JSON is
+not validated against a model. No model, token cap, storage or reasoning defaults
+are invented by these methods.
+
+`Options` defaults to `#{}`: `extra_headers`, `extra_query`, `extra_body`,
+`timeout`, `total_timeout_ms`, `max_retries`, `follow_redirects` and `response_mode`.
+Body extras override named wire fields; see CONTRACTS for position-specific
+omission. Default mode is `chat_completion`, or `chat_completion_deleted` for
+delete. `{raw, Mode}` returns an immutable raw Response with original bytes,
+metadata and repeatable `openai_response:parse/1`; HTTP errors are classified
+before parsing. Lazy body modes and arbitrary casts are unsupported.
+
+```erlang
+Params = #{model => <<"gpt-6-luna">>,
+    messages => [#{<<"role">> => <<"user">>, <<"content">> => <<"Reply OK.">>}],
+    store => false, reasoning_effort => <<"none">>, max_completion_tokens => 64},
+case openai_chat_completions:create(Client, Params) of
+    {ok, Bytes} when is_binary(Bytes) -> {text_fallback, Bytes};
+    {ok, Completion} -> openai_response:to_map(Completion);
+    {error, Error} -> {error, maps:get(kind, Error)}
+end.
+```
+
+### Raw Chat streaming
+
+`create/2,3` with `stream => true` returns `{ok, openai_stream:stream()}`;
+`response_mode => {raw, chat_completion}` instead returns a raw wrapper. It
+parses to the same forward-only cursor each time, including after consumption.
+Chunks are JSON maps, with an optional usage-only chunk and `[DONE]` terminator.
+Optional `stream_limits` is the same explicit setting used by Responses streams.
+
+```erlang
+{ok, Raw} = openai_chat_completions:create(Client, Params#{stream => true},
+    #{response_mode => {raw, chat_completion}}),
+{ok, Cursor} = openai_response:parse(Raw),
+try
+    {ok, Cursor} = openai_response:parse(Raw),
+    openai_stream:consume(Cursor, fun(Chunk) ->
+        io:format("Choices: ~p~n", [maps:get(<<"choices">>, Chunk)])
+    end)
+after
+    ok = openai_stream:close(Cursor)
+end.
+```
+
+### Chat streaming helpers
+
+`openai_chat_completions:stream(Client, Params[, Options])` opens a high-level
+Chat event cursor. Omit the `stream` parameter: this helper sets it itself.
+`openai_stream:next/1` returns `{ok, EventMap}`, `eos`, or a safe error tuple.
+`openai_chat_completions_stream:until_done/1` drains and returns `{ok, Cursor}`;
+`get_final_completion/1` drains and returns `{ok, Response}` or an error.
+`current_completion_snapshot/1` reads the current immutable snapshot without
+draining. `close/1` aliases `openai_stream:close/1`. Close cursors in `try/after`.
+
+Typed `response_format` is `{typed, #{name := binary(), schema := map(),
+parse := fun((binary()) -> {ok, JSONValue} | {error, term()})}}`. The schema is
+sent with `strict=true`; the application callback validates final content and
+returns its parsed value. Partial JSON snapshots do not invoke this callback
+and do not claim schema validity. No Pydantic or JSON Schema validator is built in.
+
+```erlang
+Format = {typed, #{name => <<"Flag">>, schema => #{
+    <<"type">> => <<"object">>, <<"properties">> => #{<<"ok">> => #{<<"type">> => <<"boolean">>}},
+    <<"required">> => [<<"ok">>], <<"additionalProperties">> => false},
+    parse => fun(Bytes) ->
+        case json:decode(Bytes) of
+            #{<<"ok">> := V} = Value when is_boolean(V), map_size(Value) =:= 1 -> {ok, Value};
+            _ -> {error, invalid_answer}
+        end
+    end}},
+{ok, Stream} = openai_chat_completions:stream(Client, Params#{response_format => Format}),
+try
+    openai_chat_completions_stream:get_final_completion(Stream)
+after
+    ok = openai_stream:close(Stream)
+end.
+```
+
+Strict function tools are parsed as JSON; an optional atom `parse` callback on
+a binary-keyed strict function tool supplies application validation and is never
+sent over HTTP. Tools are not executed. Invalid validators produce
+`validator_failed`; typed `length`/`content_filter` finishes produce
+`length_finish_reason`/`content_filter_finish_reason`, with an optional immutable
+`completion` on the Error. EOF alone does not assert model completion.
+
+For offline accumulation, `new(Format, Tools) -> {ok, State}`, then
+`handle_chunk(State, Chunk) -> {ok, NewState, Events}` on
+`openai_chat_completions_stream`; snapshot/final helpers also accept this state.
+This pure API does not create HTTP metadata or establish transport completion.
 
 ## Realtime raw WSS
 

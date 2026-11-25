@@ -1,0 +1,2801 @@
+{
+  "reference": {
+    "openai": "3.52.0",
+    "jiter": "0.19.0",
+    "pydantic": "2.14.3",
+    "revision": "311924f055110122991cc23b988a1836793551a1",
+    "kind": "offline source probes, not upstream tests"
+  },
+  "cases": [
+    {
+      "name": "proposed_partial_string",
+      "bytes_hex": "7b226f6b223a747275652c226e6f7465223a22756e66696e",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 24"
+      }
+    },
+    {
+      "name": "proposed_missing_value",
+      "bytes_hex": "7b226f6b223a",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 6"
+      }
+    },
+    {
+      "name": "empty",
+      "bytes_hex": "",
+      "partial": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 0"
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 0"
+      }
+    },
+    {
+      "name": "whitespace",
+      "bytes_hex": "200d0a09",
+      "partial": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 2 column 1"
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 2 column 1"
+      }
+    },
+    {
+      "name": "object_open",
+      "bytes_hex": "7b",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 1"
+      }
+    },
+    {
+      "name": "array_open",
+      "bytes_hex": "5b",
+      "partial": {
+        "result": "ok",
+        "value": []
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a list at line 1 column 1"
+      }
+    },
+    {
+      "name": "partial_nested",
+      "bytes_hex": "7b2261223a5b312c322c",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 10"
+      }
+    },
+    {
+      "name": "partial_object_key",
+      "bytes_hex": "7b2261223a312c226f7468",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": 1
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 11"
+      }
+    },
+    {
+      "name": "partial_root_string",
+      "bytes_hex": "22616263",
+      "partial": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 4"
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 4"
+      }
+    },
+    {
+      "name": "complete_root_string",
+      "bytes_hex": "2261626322",
+      "partial": {
+        "result": "ok",
+        "value": "abc"
+      },
+      "complete": {
+        "result": "ok",
+        "value": "abc"
+      }
+    },
+    {
+      "name": "unfinished_escape",
+      "bytes_hex": "7b2261223a22785c",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 8"
+      }
+    },
+    {
+      "name": "partial_bool",
+      "bytes_hex": "7b2261223a747275",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 8"
+      }
+    },
+    {
+      "name": "complete_bool",
+      "bytes_hex": "7b2261223a74727565",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": true
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 9"
+      }
+    },
+    {
+      "name": "partial_null",
+      "bytes_hex": "7b2261223a6e756c",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 8"
+      }
+    },
+    {
+      "name": "complete_null",
+      "bytes_hex": "7b2261223a6e756c6c",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": null
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 9"
+      }
+    },
+    {
+      "name": "integer",
+      "bytes_hex": "3132",
+      "partial": {
+        "result": "ok",
+        "value": 12
+      },
+      "complete": {
+        "result": "ok",
+        "value": 12
+      }
+    },
+    {
+      "name": "decimal_start",
+      "bytes_hex": "312e",
+      "partial": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 2"
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 2"
+      }
+    },
+    {
+      "name": "exponent_start",
+      "bytes_hex": "3165",
+      "partial": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 2"
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 2"
+      }
+    },
+    {
+      "name": "exponent_sign",
+      "bytes_hex": "31652d",
+      "partial": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 3"
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 3"
+      }
+    },
+    {
+      "name": "nested_exponent",
+      "bytes_hex": "7b226e223a3165",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 7"
+      }
+    },
+    {
+      "name": "invalid_number",
+      "bytes_hex": "3031",
+      "partial": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "invalid number at line 1 column 2"
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "invalid number at line 1 column 2"
+      }
+    },
+    {
+      "name": "negative_zero",
+      "bytes_hex": "2d302e30",
+      "partial": {
+        "result": "ok",
+        "value": -0.0
+      },
+      "complete": {
+        "result": "ok",
+        "value": -0.0
+      }
+    },
+    {
+      "name": "duplicate_key",
+      "bytes_hex": "7b2261223a312c2261223a327d",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": 2
+        }
+      },
+      "complete": {
+        "result": "ok",
+        "value": {
+          "a": 2
+        }
+      }
+    },
+    {
+      "name": "trailing_junk",
+      "bytes_hex": "7b2261223a317d6a756e6b",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": 1
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "trailing characters at line 1 column 8"
+      }
+    },
+    {
+      "name": "trailing_second_value",
+      "bytes_hex": "7b2261223a317d207b2262223a327d",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": 1
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "trailing characters at line 1 column 9"
+      }
+    },
+    {
+      "name": "malformed_value",
+      "bytes_hex": "7b2261223a3f7d",
+      "partial": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "expected value at line 1 column 6"
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "expected value at line 1 column 6"
+      }
+    },
+    {
+      "name": "malformed_separator",
+      "bytes_hex": "7b2261223a31202262223a327d",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": 1
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "expected `,` or `}` at line 1 column 8"
+      }
+    },
+    {
+      "name": "trailing_comma",
+      "bytes_hex": "7b2261223a312c7d",
+      "partial": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "trailing comma at line 1 column 8"
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "trailing comma at line 1 column 8"
+      }
+    },
+    {
+      "name": "invalid_utf8",
+      "bytes_hex": "7b2261223a22ff227d",
+      "partial": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "invalid unicode code point at line 1 column 7"
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "invalid unicode code point at line 1 column 7"
+      }
+    },
+    {
+      "name": "split_utf8_unfinished_string",
+      "bytes_hex": "7b2261223a22e282",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 8"
+      }
+    },
+    {
+      "name": "unfinished_unicode_escape",
+      "bytes_hex": "7b2261223a225c753230",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 10"
+      }
+    },
+    {
+      "name": "lone_surrogate",
+      "bytes_hex": "7b2261223a225c7564383030227d",
+      "partial": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "unexpected end of hex escape at line 1 column 13"
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "unexpected end of hex escape at line 1 column 13"
+      }
+    },
+    {
+      "name": "valid_surrogate",
+      "bytes_hex": "7b2261223a225c75643833645c7564653030227d",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": "😀"
+        }
+      },
+      "complete": {
+        "result": "ok",
+        "value": {
+          "a": "😀"
+        }
+      }
+    },
+    {
+      "name": "nan",
+      "bytes_hex": "7b2261223a4e614e7d",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": {
+            "$reference_nonfinite_float": "nan"
+          }
+        }
+      },
+      "complete": {
+        "result": "ok",
+        "value": {
+          "a": {
+            "$reference_nonfinite_float": "nan"
+          }
+        }
+      }
+    },
+    {
+      "name": "infinity",
+      "bytes_hex": "7b2261223a496e66696e6974797d",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": {
+            "$reference_nonfinite_float": "inf"
+          }
+        }
+      },
+      "complete": {
+        "result": "ok",
+        "value": {
+          "a": {
+            "$reference_nonfinite_float": "inf"
+          }
+        }
+      }
+    },
+    {
+      "name": "negative_infinity",
+      "bytes_hex": "7b2261223a2d496e66696e6974797d",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": {
+            "$reference_nonfinite_float": "-inf"
+          }
+        }
+      },
+      "complete": {
+        "result": "ok",
+        "value": {
+          "a": {
+            "$reference_nonfinite_float": "-inf"
+          }
+        }
+      }
+    },
+    {
+      "name": "huge_exponent",
+      "bytes_hex": "3165343030",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "$reference_nonfinite_float": "inf"
+        }
+      },
+      "complete": {
+        "result": "ok",
+        "value": {
+          "$reference_nonfinite_float": "inf"
+        }
+      }
+    },
+    {
+      "name": "huge_integer",
+      "bytes_hex": "31323334353637383930313233343536373839303132333435363738393031323334353637383930",
+      "partial": {
+        "result": "ok",
+        "value": 1234567890123456789012345678901234567890
+      },
+      "complete": {
+        "result": "ok",
+        "value": 1234567890123456789012345678901234567890
+      }
+    },
+    {
+      "capture": "flag",
+      "prefix_bytes": 0,
+      "bytes_hex": "",
+      "partial": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 0"
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 0"
+      }
+    },
+    {
+      "capture": "flag",
+      "prefix_bytes": 1,
+      "bytes_hex": "7b",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 1"
+      }
+    },
+    {
+      "capture": "flag",
+      "prefix_bytes": 2,
+      "bytes_hex": "7b22",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 2"
+      }
+    },
+    {
+      "capture": "flag",
+      "prefix_bytes": 3,
+      "bytes_hex": "7b226f",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 3"
+      }
+    },
+    {
+      "capture": "flag",
+      "prefix_bytes": 4,
+      "bytes_hex": "7b226f6b",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 4"
+      }
+    },
+    {
+      "capture": "flag",
+      "prefix_bytes": 5,
+      "bytes_hex": "7b226f6b22",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 5"
+      }
+    },
+    {
+      "capture": "flag",
+      "prefix_bytes": 6,
+      "bytes_hex": "7b226f6b223a",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 6"
+      }
+    },
+    {
+      "capture": "flag",
+      "prefix_bytes": 7,
+      "bytes_hex": "7b226f6b223a74",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 7"
+      }
+    },
+    {
+      "capture": "flag",
+      "prefix_bytes": 8,
+      "bytes_hex": "7b226f6b223a7472",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 8"
+      }
+    },
+    {
+      "capture": "flag",
+      "prefix_bytes": 9,
+      "bytes_hex": "7b226f6b223a747275",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 9"
+      }
+    },
+    {
+      "capture": "flag",
+      "prefix_bytes": 10,
+      "bytes_hex": "7b226f6b223a74727565",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 10"
+      }
+    },
+    {
+      "capture": "flag",
+      "prefix_bytes": 11,
+      "bytes_hex": "7b226f6b223a747275657d",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      },
+      "complete": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 0,
+      "bytes_hex": "",
+      "partial": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 0"
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 0"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 1,
+      "bytes_hex": "7b",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 1"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 2,
+      "bytes_hex": "7b22",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 2"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 3,
+      "bytes_hex": "7b2261",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 3"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 4,
+      "bytes_hex": "7b226122",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 4"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 5,
+      "bytes_hex": "7b2261223a",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 5"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 6,
+      "bytes_hex": "7b2261223a5b",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": []
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a list at line 1 column 6"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 7,
+      "bytes_hex": "7b2261223a5b31",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a list at line 1 column 7"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 8,
+      "bytes_hex": "7b2261223a5b312c",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 8"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 9,
+      "bytes_hex": "7b2261223a5b312c32",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a list at line 1 column 9"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 10,
+      "bytes_hex": "7b2261223a5b312c322c",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 10"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 11,
+      "bytes_hex": "7b2261223a5b312c322c7b",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {}
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 11"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 12,
+      "bytes_hex": "7b2261223a5b312c322c7b22",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {}
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 12"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 13,
+      "bytes_hex": "7b2261223a5b312c322c7b2262",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {}
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 13"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 14,
+      "bytes_hex": "7b2261223a5b312c322c7b226222",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {}
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 14"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 15,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {}
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 15"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 16,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a66",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {}
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 16"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 17,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a6661",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {}
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 17"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 18,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a66616c",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {}
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 18"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 19,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a66616c73",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {}
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 19"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 20,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a66616c7365",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {
+              "b": false
+            }
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 20"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 21,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a66616c73657d",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {
+              "b": false
+            }
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a list at line 1 column 21"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 22,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a66616c73657d5d",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {
+              "b": false
+            }
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 22"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 23,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a66616c73657d5d2c",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {
+              "b": false
+            }
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 23"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 24,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a66616c73657d5d2c22",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {
+              "b": false
+            }
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 24"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 25,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a66616c73657d5d2c2276",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {
+              "b": false
+            }
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 25"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 26,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a66616c73657d5d2c227622",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {
+              "b": false
+            }
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 26"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 27,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a66616c73657d5d2c2276223a",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {
+              "b": false
+            }
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 27"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 28,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a66616c73657d5d2c2276223a6e",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {
+              "b": false
+            }
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 28"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 29,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a66616c73657d5d2c2276223a6e75",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {
+              "b": false
+            }
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 29"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 30,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a66616c73657d5d2c2276223a6e756c",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {
+              "b": false
+            }
+          ]
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 30"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 31,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a66616c73657d5d2c2276223a6e756c6c",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {
+              "b": false
+            }
+          ],
+          "v": null
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 31"
+      }
+    },
+    {
+      "capture": "nested",
+      "prefix_bytes": 32,
+      "bytes_hex": "7b2261223a5b312c322c7b2262223a66616c73657d5d2c2276223a6e756c6c7d",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {
+              "b": false
+            }
+          ],
+          "v": null
+        }
+      },
+      "complete": {
+        "result": "ok",
+        "value": {
+          "a": [
+            1,
+            2,
+            {
+              "b": false
+            }
+          ],
+          "v": null
+        }
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 0,
+      "bytes_hex": "",
+      "partial": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 0"
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 0"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 1,
+      "bytes_hex": "7b",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 1"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 2,
+      "bytes_hex": "7b22",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 2"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 3,
+      "bytes_hex": "7b2263",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 3"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 4,
+      "bytes_hex": "7b226369",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 4"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 5,
+      "bytes_hex": "7b22636974",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 5"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 6,
+      "bytes_hex": "7b2263697479",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 6"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 7,
+      "bytes_hex": "7b226369747922",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 7"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 8,
+      "bytes_hex": "7b2263697479223a",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 8"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 9,
+      "bytes_hex": "7b2263697479223a22",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 9"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 10,
+      "bytes_hex": "7b2263697479223a22d0",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 10"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 11,
+      "bytes_hex": "7b2263697479223a22d09a",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 11"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 12,
+      "bytes_hex": "7b2263697479223a22d09ad0",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 12"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 13,
+      "bytes_hex": "7b2263697479223a22d09ad0b8",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 13"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 14,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d1",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 14"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 15,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 15"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 16,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 16"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 17,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b2",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 17"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 18,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 18"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 19,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e2",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 19"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 20,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 20"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 21,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 21"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 22,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 22"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 23,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20f0",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 23"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 24,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20f09f",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 24"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 25,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20f09f98",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 25"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 26,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20f09f9880",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 26"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 27,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20f09f988022",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "city": "Київ € 😀"
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 27"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 28,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20f09f9880222c",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "city": "Київ € 😀"
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 28"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 29,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20f09f9880222c22",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "city": "Київ € 😀"
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 29"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 30,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20f09f9880222c2278",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "city": "Київ € 😀"
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 30"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 31,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20f09f9880222c227822",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "city": "Київ € 😀"
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 31"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 32,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20f09f9880222c2278223a",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "city": "Київ € 😀"
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 32"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 33,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20f09f9880222c2278223a22",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "city": "Київ € 😀"
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 33"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 34,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20f09f9880222c2278223a2261",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "city": "Київ € 😀"
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 34"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 35,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20f09f9880222c2278223a22615c",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "city": "Київ € 😀"
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 35"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 36,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20f09f9880222c2278223a22615c6e",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "city": "Київ € 😀"
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 36"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 37,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20f09f9880222c2278223a22615c6e62",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "city": "Київ € 😀"
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 37"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 38,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20f09f9880222c2278223a22615c6e6222",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "city": "Київ € 😀",
+          "x": "a\nb"
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 38"
+      }
+    },
+    {
+      "capture": "unicode",
+      "prefix_bytes": 39,
+      "bytes_hex": "7b2263697479223a22d09ad0b8d197d0b220e282ac20f09f9880222c2278223a22615c6e62227d",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "city": "Київ € 😀",
+          "x": "a\nb"
+        }
+      },
+      "complete": {
+        "result": "ok",
+        "value": {
+          "city": "Київ € 😀",
+          "x": "a\nb"
+        }
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 0,
+      "bytes_hex": "",
+      "partial": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 0"
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 0"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 1,
+      "bytes_hex": "7b",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 1"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 2,
+      "bytes_hex": "7b22",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 2"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 3,
+      "bytes_hex": "7b226e",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 3"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 4,
+      "bytes_hex": "7b226e22",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 4"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 5,
+      "bytes_hex": "7b226e223a",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 5"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 6,
+      "bytes_hex": "7b226e223a2d",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 6"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 7,
+      "bytes_hex": "7b226e223a2d31",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "n": -1
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 7"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 8,
+      "bytes_hex": "7b226e223a2d3132",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "n": -12
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 8"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 9,
+      "bytes_hex": "7b226e223a2d31322e",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 9"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 10,
+      "bytes_hex": "7b226e223a2d31322e35",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "n": -12.5
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 10"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 11,
+      "bytes_hex": "7b226e223a2d31322e3565",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 11"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 12,
+      "bytes_hex": "7b226e223a2d31322e35652d",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 12"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 13,
+      "bytes_hex": "7b226e223a2d31322e35652d32",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "n": -0.125
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 13"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 14,
+      "bytes_hex": "7b226e223a2d31322e35652d322c",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "n": -0.125
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 14"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 15,
+      "bytes_hex": "7b226e223a2d31322e35652d322c22",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "n": -0.125
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 15"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 16,
+      "bytes_hex": "7b226e223a2d31322e35652d322c226b",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "n": -0.125
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 16"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 17,
+      "bytes_hex": "7b226e223a2d31322e35652d322c226b22",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "n": -0.125
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 17"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 18,
+      "bytes_hex": "7b226e223a2d31322e35652d322c226b223a",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "n": -0.125
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 18"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 19,
+      "bytes_hex": "7b226e223a2d31322e35652d322c226b223a31",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "n": -0.125,
+          "k": 1
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 19"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 20,
+      "bytes_hex": "7b226e223a2d31322e35652d322c226b223a312c",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "n": -0.125,
+          "k": 1
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 20"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 21,
+      "bytes_hex": "7b226e223a2d31322e35652d322c226b223a312c22",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "n": -0.125,
+          "k": 1
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 21"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 22,
+      "bytes_hex": "7b226e223a2d31322e35652d322c226b223a312c226b",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "n": -0.125,
+          "k": 1
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 22"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 23,
+      "bytes_hex": "7b226e223a2d31322e35652d322c226b223a312c226b22",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "n": -0.125,
+          "k": 1
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 23"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 24,
+      "bytes_hex": "7b226e223a2d31322e35652d322c226b223a312c226b223a",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "n": -0.125,
+          "k": 1
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 24"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 25,
+      "bytes_hex": "7b226e223a2d31322e35652d322c226b223a312c226b223a32",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "n": -0.125,
+          "k": 2
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 25"
+      }
+    },
+    {
+      "capture": "number_duplicate",
+      "prefix_bytes": 26,
+      "bytes_hex": "7b226e223a2d31322e35652d322c226b223a312c226b223a327d",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "n": -0.125,
+          "k": 2
+        }
+      },
+      "complete": {
+        "result": "ok",
+        "value": {
+          "n": -0.125,
+          "k": 2
+        }
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 0,
+      "bytes_hex": "",
+      "partial": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 0"
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 0"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 1,
+      "bytes_hex": "7b",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 1"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 2,
+      "bytes_hex": "7b22",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 2"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 3,
+      "bytes_hex": "7b226f",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 3"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 4,
+      "bytes_hex": "7b226f6b",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 4"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 5,
+      "bytes_hex": "7b226f6b22",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 5"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 6,
+      "bytes_hex": "7b226f6b223a",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 6"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 7,
+      "bytes_hex": "7b226f6b223a74",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 7"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 8,
+      "bytes_hex": "7b226f6b223a7472",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 8"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 9,
+      "bytes_hex": "7b226f6b223a747275",
+      "partial": {
+        "result": "ok",
+        "value": {}
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 9"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 10,
+      "bytes_hex": "7b226f6b223a74727565",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 10"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 11,
+      "bytes_hex": "7b226f6b223a747275652c",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 11"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 12,
+      "bytes_hex": "7b226f6b223a747275652c22",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 12"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 13,
+      "bytes_hex": "7b226f6b223a747275652c226e",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 13"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 14,
+      "bytes_hex": "7b226f6b223a747275652c226e6f",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 14"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 15,
+      "bytes_hex": "7b226f6b223a747275652c226e6f74",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 15"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 16,
+      "bytes_hex": "7b226f6b223a747275652c226e6f7465",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 16"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 17,
+      "bytes_hex": "7b226f6b223a747275652c226e6f746522",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 17"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 18,
+      "bytes_hex": "7b226f6b223a747275652c226e6f7465223a",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a value at line 1 column 18"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 19,
+      "bytes_hex": "7b226f6b223a747275652c226e6f7465223a22",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 19"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 20,
+      "bytes_hex": "7b226f6b223a747275652c226e6f7465223a2264",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 20"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 21,
+      "bytes_hex": "7b226f6b223a747275652c226e6f7465223a22646f",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 21"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 22,
+      "bytes_hex": "7b226f6b223a747275652c226e6f7465223a22646f6e",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 22"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 23,
+      "bytes_hex": "7b226f6b223a747275652c226e6f7465223a22646f6e65",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing a string at line 1 column 23"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 24,
+      "bytes_hex": "7b226f6b223a747275652c226e6f7465223a22646f6e6522",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true,
+          "note": "done"
+        }
+      },
+      "complete": {
+        "result": "error",
+        "class": "ValueError",
+        "message": "EOF while parsing an object at line 1 column 24"
+      }
+    },
+    {
+      "capture": "tool",
+      "prefix_bytes": 25,
+      "bytes_hex": "7b226f6b223a747275652c226e6f7465223a22646f6e65227d",
+      "partial": {
+        "result": "ok",
+        "value": {
+          "ok": true,
+          "note": "done"
+        }
+      },
+      "complete": {
+        "result": "ok",
+        "value": {
+          "ok": true,
+          "note": "done"
+        }
+      }
+    }
+  ]
+}
