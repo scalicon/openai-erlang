@@ -256,6 +256,15 @@ respond(<<"/v1/chunks">>, Req, _, Settings) ->
     Stream = cowboy_req:stream_reply(200, #{}, Req),
     notify(Settings, {fixture_stream, self()}),
     chunks(Stream, Settings);
+respond(<<"/v1/body-retry">>, Req, _, Settings) ->
+    case cowboy_req:header(<<"x-stainless-retry-count">>, Req) of
+        <<"0">> ->
+            Stream = cowboy_req:stream_reply(503, #{<<"retry-after-ms">> => <<"1">>}, Req),
+            notify(Settings, {fixture_stream, self()}),
+            chunks(Stream, Settings);
+        <<"1">> ->
+            cowboy_req:reply(200, #{<<"content-type">> => <<"application/json">>}, <<"{}">>, Req)
+    end;
 respond(<<"/v1/sse">>, Req, _, Settings) ->
     Stream = cowboy_req:stream_reply(200, #{<<"content-type">> => <<"text/event-stream">>}, Req),
     notify(Settings, {fixture_stream, self()}),

@@ -44,12 +44,14 @@ count(Client, Params) ->
 
 -doc """
 POST /responses/input_tokens. No named parameter is locally required; use #{} for
-the pinned no-argument call. Mode input_token_count (default) or {raw,input_token_count}
+the pinned no-argument call. Modes input_token_count (default), {raw,input_token_count}
+and {body,input_token_count}
 returns the distinct count model, not ordinary Response; output_text is invalid.
 extra_body overrides named JSON shallowly; extra_headers/query, timeout and retries
 reuse the Client pipeline. Raw bytes/metadata survive repeat parse and Client close.
 This does not generate an answer, create a stored Response or implement a tokenizer.
-No streaming/lazy-body wrapper or full nested-union coercion is provided.
+Lazy Body mode uses explicit openai_body release; semantic SSE and full nested-union
+coercion are not provided.
 """.
 -spec count(openai:client(), count_params(), count_options()) -> openai_responses:result().
 count(Client, Params, Options) ->

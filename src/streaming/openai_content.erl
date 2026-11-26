@@ -4,7 +4,7 @@
 
 -moduledoc "Incremental HTTP content decoding. Unknown labels follow pinned HTTPX ignore semantics.".
 
--export([new/1, push/2, next/1, close/1, decode/2]).
+-export([new/1, new/2, push/2, next/1, close/1, decode/2, decode_unbounded/2, decode_unbounded/3]).
 
 -export_type([state/0]).
 
@@ -12,6 +12,11 @@
 
 -spec new([{binary(), binary()}]) -> {ok, state()} | {error, openai:error()}.
 new(Headers) ->
+    new(Headers, bounded).
+
+-doc false.
+-spec new([{binary(), binary()}], bounded | unbounded) -> {ok, state()} | {error, openai:error()}.
+new(Headers, Mode) ->
     Names = [
         string:trim(string:lowercase(V))
      || {K, Value} <- Headers,
@@ -19,7 +24,7 @@ new(Headers) ->
         V <- binary:split(Value, <<",">>, [global])
     ],
     Supported = [N || N <- Names, lists:member(N, [<<"gzip">>, <<"deflate">>])],
-    case length(Supported) > 5 of
+    case Mode =:= bounded andalso length(Supported) > 5 of
         true ->
             failure();
         false ->
@@ -128,6 +133,43 @@ close(#{stages := Stages}) ->
 
 failure() ->
     {error, #{kind => invalid_response, message => <<"HTTP content decoding failed">>}}.
+
+-doc false.
+-spec decode_unbounded(binary(), [{binary(), binary()}]) ->
+    {ok, binary()} | {error, openai:error()}.
+decode_unbounded(Bytes, Headers) ->
+    decode_unbounded(Bytes, Headers, null).
+
+-doc false.
+-spec decode_unbounded(binary(), [{binary(), binary()}], non_neg_integer() | null | undefined) ->
+    {ok, binary()} | {error, openai:error()}.
+decode_unbounded(Bytes, Headers, Limit) ->
+    case new(Headers, unbounded) of
+        {ok, State} ->
+            try
+                collect_unbounded(push(Bytes, State), [], 0, Limit)
+            after
+                close(State)
+            end;
+        Error ->
+            Error
+    end.
+
+collect_unbounded(State, Acc, Count, Limit) ->
+    case next(State) of
+        {data, Bytes, New} ->
+            Size = Count + byte_size(Bytes),
+            case is_integer(Limit) andalso Size > Limit of
+                true ->
+                    {error, #{kind => body_too_large, message => <<"HTTP body limit exceeded">>}};
+                false ->
+                    collect_unbounded(New, [Bytes | Acc], Size, Limit)
+            end;
+        {more, _} ->
+            {ok, iolist_to_binary(lists:reverse(Acc))};
+        Error ->
+            Error
+    end.
 
 -doc false.
 -spec decode(binary(), [{binary(), binary()}]) -> {ok, binary()} | {error, openai:error()}.

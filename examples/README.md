@@ -39,6 +39,42 @@ halt().'
 See [Page API](../docs/API.md#pagination-and-list-resources) and
 [pagination rules](../docs/CONTRACTS.md#pagination).
 
+## Lazy HTTP body
+
+`http_body:run/3` shows cached read/parse, line iteration, decoded file writing,
+Page values after release and an early byte fold. Only public API, fake key,
+local synthetic JSON; no OpenAI calls. Run from the repository root:
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/client-examples
+erlc -Werror -o _checkout/tmp/client-examples examples/http_body.erl test/openai_https_fixture.erl
+OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
+  -pa _checkout/tmp/client-examples -eval '
+{ok, _} = application:ensure_all_started(cowboy),
+Step = fun(Bytes) -> #{response => #{status => 200,
+    headers => #{<<"content-type">> => <<"application/json">>}, body => Bytes}} end,
+F = openai_https_fixture:start(#{routes => #{
+    <<"/v1/models">> => [Step(<<"{\"data\":[]}">>), Step(<<"{\"data\":[]}">>)],
+    <<"/v1/chat/completions">> => [Step(<<"{\"data\":[],\"has_more\":false}">>)]}}),
+CA = "_checkout/tmp/client-examples/body-ca.pem",
+ok = file:write_file(CA, public_key:pem_encode(
+    [{list_to_existing_atom("Certificate"), D, not_encrypted} || D <- maps:get(cacerts,F)])),
+try
+    ok = http_body:run(<<(maps:get(url,F))/binary,"v1">>, list_to_binary(CA),
+        "_checkout/tmp/client-examples/body-output.json"),
+    ok = openai_https_fixture:assert_complete(F)
+after
+    ok = openai_https_fixture:stop(F),
+    _ = application:stop(openai),
+    ok = file:delete(CA)
+end,
+halt().'
+```
+
+See [Body API](../docs/API.md#lazy-http-bodies) and
+[ownership/cache rules](../docs/CONTRACTS.md#lazy-http-body-lifecycle).
+
 ## Chat Completions
 
 `chat_completions:run/2` demonstrates public create/retrieve/update/delete against

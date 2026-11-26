@@ -2,6 +2,10 @@
 
 An unofficial OpenAI SDK for Erlang/OTP by SCALICON INC.
 
+[Lazy HTTP bodies](docs/API.md#lazy-http-bodies) support pull byte/text/line
+iteration, cached resource parsing and explicit release; see the
+[local example](examples/http_body.erl).
+
 Under development. Public Client lifecycle and buffered request/verb functions,
 retries/timeouts, sequential HTTP/1.1 reuse and buffered Responses create/retrieve/delete,
 cancel, compact and input-token count are implemented.

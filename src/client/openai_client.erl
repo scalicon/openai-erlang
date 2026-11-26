@@ -245,6 +245,10 @@
     | cancelled
     | unknown_request
     | duplicate_request_ref
+    | response_not_read
+    | stream_consumed
+    | concurrent_read
+    | file_error
     | body_too_large
     | invalid_response
     | length_finish_reason

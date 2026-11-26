@@ -3,8 +3,7 @@
 Client lifecycle, Client/Responses/Chat requests and streaming helpers, Response/error values,
 local webhook verification and direct/raw Realtime WSS are implemented in the
 subsets below. Immutable Pages and explicit lazy pagination are implemented;
-lazy HTTP body wrappers and typed Realtime events remain future
-interfaces.
+lazy HTTP body wrappers are implemented. Typed Realtime events remain future interfaces.
 Reference:
 OpenAI Python SDK **v3.52.0**, commit `311924f055110122991cc23b988a1836793551a1`.
 Python counterparts follow pinned source; the Realtime WS close target below
@@ -16,6 +15,94 @@ representation is private. Error is a public, extensible map. Exported Erlang
 types and specs accompany implementation, rather than empty declarations.
 Error `kind` is an atom and `message` is a UTF-8 binary. Page-specific
 `next_page_info` uses the tagged values described under [Pagination](#pagination).
+
+## Lazy HTTP body lifecycle
+
+Python `resource.with_streaming_response.method(...)` context entry maps to the
+existing resource method with Options `response_mode=>{body,OriginalMode}`.
+There is no separate async SDK or deferred manager factory. Header entry uses
+the existing Client/auth/retry/redirect/timeout/request driver; ordinary HTTP
+body reads do not use SSE framing. Resource errors are classified before a
+successful Body is returned. Retryable intermediate status responses close
+without reading; the final non-2xx response is fully read/decoded/classified.
+Once successful headers have been delivered, body read/decode failures never
+replay the request. None consumes bytes and returns null without destroying
+metadata/raw data. Page parse retains the accepted continuation setup/options.
+
+| Python | Erlang |
+|---|---|
+| `APIResponse.read/text/json/parse` | `openai_body:read/text/json/parse` safe result tuples; finite SDK casts only |
+| `iter_bytes/iter_text/iter_lines`, underlying `iter_raw` | explicit Reader and `next/1`, no iterator process or prefetch queue |
+| Response context exit / `close` | `Body.close` confirms network-driver cleanup, preserves complete cache and parser buffers |
+| Generator/Stream close | `openai_stream:close` conclusively closes cursor; next is closed even with buffered events |
+| Python object lifetime/GC | explicit `Body.release`, owner/application death; temporary cache owner, no registry/eviction |
+| `stream_to_file` | decoded bytes, write/truncate, no missing-parent creation; partial file remains on error |
+
+Full read caches decoded bytes separately from original entity bytes (after
+HTTP transfer framing, before Content-Encoding). Repeated read/text/json/parse
+and cache iteration work after Body.close and Client.close, until release.
+Partial byte/text/raw iteration does not cache all data or enable replay.
+Streaming Readers carry a continuation generation: use the returned NextReader;
+an older Reader cannot replay buffered bytes. After Body.close an active Reader
+may drain its already received buffers, but cannot perform another network read.
+Raw iteration is consumed after a full read even though decoded bytes/text/lines
+can replay the cache, matching HTTPX. Original bytes remain stored separately;
+this does not invent replay for the underlying raw iterator. Page parsing retains
+its original post-parser; alternate casts are explicitly unsupported instead of
+pretending to parse a Page as bytes/dict (the pinned post-parser raises there).
+Body read/parse/iterator pulls use the agreed creating-owner mapping; metadata,
+cached-only content and close/release do not require that owner. Immutable
+materialized models/pages are independently shareable.
+Calling full read/ordinary parse after streamed consumption returns
+`stream_consumed`; closing unread I/O returns `closed`. None/model/Page parse
+uses existing descriptors, non-strict fallbacks and metadata separation.
+
+Semantic SSE parse is lazy and caches one cursor. Body.close permits only
+already received parser buffers to drain: packed next events can still yield;
+a split next transport read cannot perform new I/O and fails. An unread closed
+body fails closed. Stream.close explicitly discards cursor availability and
+confirms its process DOWN; repeated Body.parse retains that same closed cursor.
+A cursor actor is needed only for semantic SSE so its DOWN is independent of
+cache lifetime; byte/text/line iterators have no actor. Body.release closes any
+remaining I/O/cursor, frees cache and confirms cache-owner DOWN. Materialized
+immutable Response/Page values survive release. Owner/application shutdown
+cleans associated actors; Client.close closes its network context, not completed
+cache. Existing finite cleanup budgets remain separate from request timeouts;
+a cleanup timeout is never proof of cleanup. In particular Client.close can
+report pending termination at its existing budget boundary; monitor-confirmed
+completion is separate evidence.
+
+`openai_body:with/2`, `fold/3`, and file helpers finally release, including
+early halt or consumer exceptions. A Python break alone does not exit an outer
+response context; the Erlang finally-release helpers make final ownership
+explicit. Use try/after release when handling a Body manually. No implicit
+TTL, cache eviction or global registry replaces explicit ownership.
+
+Optional request body_limits has raw_bytes/decoded_bytes/line_bytes. Missing,
+undefined or null is unbounded; zero permits zero bytes. Raw/decoded counts are
+cumulative per body, before/after Content-Encoding respectively; line budget
+counts returned UTF-8 line bytes excluding delimiters. No hidden buffered1MiB,
+five-layer decoder cap, SSE event cap or new timeout defaults apply to lazy
+body reads. Full materialization is deliberate; incremental buffers and Gun
+flow credits do not bound total VM memory. Overflow is body_too_large, is not
+retried and must not present an incomplete HTTP error body as complete.
+
+Content decoding reuses identity/gzip/deflate, reverse chains, raw-deflate
+fallback and pinned ignore-unknown coding. Advertise gzip/deflate only; br/zstd
+remain unsupported/unadvertised under CAP-0041. Incremental text supports the
+existing OTP UTF-8/ASCII/Latin-1/UTF-16/UTF-32 aliases/replacement and split
+multibyte/BOM handling. Explicit unsupported charset remains unsupported_option
+instead of Python's unknown-charset UTF-8 fallback; no Python codec registry or
+non-text codecs. JSON bytes use their encoding/BOM, not Content-Type charset.
+Known text codecs emit complete characters immediately; only incomplete BOMs
+or multibyte sequences wait for more bytes. Non-JSON text fallback decodes the
+original content bytes with the HTTP charset, without prior JSON transcoding.
+Text chunks count characters; lines use splitlines separators/CRLF/EOF rules.
+Successful JSON/Page parsing detects JSON byte encoding/BOM independently of
+the text charset. Final HTTP error bodies instead follow response.text charset
+decoding before JSON classification; original raw_body bytes remain separate.
+Existing buffered caps, CONNECT blocked-write and direct TLS cleanup research
+remain separate; lazy-body coverage does not prove those guarantees.
 
 ## Supported Client lifecycle
 
@@ -244,7 +331,7 @@ Current internal limits per HTTP context are 8 registered requests and 8 connect
 (including pending, busy, idle and closing connections). Exhaustion returns
 `capacity_exceeded` without a waiting queue. Request and connection capacity remain
 occupied until their cleanup is confirmed; unrelated requests remain usable.
-The accumulated response body limit is 1 MiB, checked against actual bytes.
+The buffered accumulated response body limit is 1 MiB, checked against actual bytes.
 Exceeding it returns `body_too_large` and excludes that connection from reuse.
 These fixed internal limits are not Python SDK limits or public options.
 Gun flow credits count messages, not bytes: a received chunk and in-flight data
@@ -252,7 +339,7 @@ may exceed the remaining body budget. This does not bound total VM memory,
 pre-admission callers/drivers or SDK streaming buffers.
 Responses SSE and gzip/deflate content decoding are implemented below.
 Chat list/messages and Responses input-items pagination reuse that same pipeline.
-Lazy HTTP body wrappers, typed Realtime events and HTTP/2 remain
+Typed Realtime events and HTTP/2 remain
 unimplemented. Other HTTP resource
 methods and the full nested schema graph are not provided by the buffered subset.
 Public Client and buffered Responses examples are available in
@@ -1361,8 +1448,8 @@ Counterparts: pinned Python
 ## Chat Completions and streaming helpers
 
 The public Chat resource implements create, stored retrieve, metadata update
-and delete, plus a high-level stream helper. It does not implement list/messages,
-public `parse`, or lazy body wrappers. ChatCompletionDeleted remains a model,
+and delete, list/messages, a high-level stream helper and explicit lazy HTTP bodies.
+A separate public resource `parse` convenience remains future work. ChatCompletionDeleted remains a model,
 not a Responses NoneType cast. All methods classify HTTP errors before casting;
 non-strict non-JSON success can return decoded binary as for other models.
 
@@ -1382,8 +1469,8 @@ choice/message/tool/logprob/usage/audio/annotation models. Unknown fields remain
 extras; presence, aliases, defaults and non-strict nested construction follow
 the covered descriptors. Python `model_fields_set` maps to immutable presence
 metadata; `to_map`/`to_json` do not leak transport metadata into API data. This is
-not full namespace schema closure: list/messages and public parse/lazy modes
-remain separate capabilities.
+not full namespace schema closure. List/messages and lazy HTTP body integration
+are implemented separately; public parse convenience and broader schema coverage retain their owners.
 
 Chat streaming reuses the owner-only pull cursor, incremental SSE/content
 decoders, admission, phase/total timeouts, cancellation and bounded cleanup.

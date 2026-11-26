@@ -24,6 +24,7 @@
   - [Raw Chat streaming](#raw-chat-streaming)
   - [Chat streaming helpers](#chat-streaming-helpers)
 - [Pagination and list resources](#pagination-and-list-resources)
+- [Lazy HTTP bodies](#lazy-http-bodies)
 - [Realtime raw WSS](#realtime-raw-wss)
   - [openai_realtime:connect/2](#openai_realtimeconnect2)
   - [openai_realtime_connection](#openai_realtime_connection)
@@ -205,7 +206,8 @@ These are the pinned non-strict branches, not a promise of full model coercion.
 An empty body is usable as text/binary/raw; JSON decoding still depends on these
 rules. All values remain usable after close. See [decoding](CONTRACTS.md#buffered-decoding-and-raw-selection)
 for supported charsets and raw-marker precedence. Any explicitly unsupported charset and
-modern/lazy raw-wrapper requests return `unsupported_option` explicitly.
+header-only modern wrapper requests without an explicit Body mode return `unsupported_option`.
+Use [Body mode](#lazy-http-bodies) for lazy wrappers.
 This mode selection is a limited analogue of Python's required
 `cast_to`, not arbitrary Pydantic coercion or complete model parity.
 
@@ -329,8 +331,8 @@ with `case` as in the [runnable local example](../examples/responses_create.erl)
 The named `stream => true` returns a pull cursor instead
 of a buffered Response. `{raw,responses}` preserves opening metadata and
 `parse/1` returns that same cursor, without a request or rewind. See
-[Responses SSE streams](#responses-sse-streams). Lazy HTTP body wrappers,
-tool execution and non-JSON Python objects remain unsupported. As in Python,
+[Responses SSE streams](#responses-sse-streams). [Lazy HTTP bodies](#lazy-http-bodies)
+use an explicit Body mode. Tool execution and non-JSON Python objects remain unsupported. As in Python,
 `extra_body` changes wire JSON, not the independently selected return mode;
 `extra_query` on retrieve likewise does not change the named stream selection.
 Python counterparts: [Responses.create / with_raw_response](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/responses/responses.py#L1345),
@@ -474,7 +476,7 @@ Options use `openai_responses:create_options()`: `responses` default or
 Extra query overrides named query before Client merge; arrays use brackets,
 ordered pairs retain explicit repetitions. GET sends no JSON body/Content-Type,
 including when valid JSON `extra_body` is supplied. `stream=true` supports SSE;
-lazy modes remain unsupported. Retrieval requires a stored, accessible response; `store=false`
+lazy HTTP bodies use `{body,responses}`. Retrieval requires a stored, accessible response; `store=false`
 create IDs must not be assumed retrievable.
 
 ```erlang
@@ -758,6 +760,74 @@ Pinned sources: [pagination.py](https://github.com/openai/openai-python/blob/311
 [messages](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/chat/completions/messages.py),
 [input_items](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/responses/input_items.py).
 See the [runnable local example](../examples/README.md#pagination).
+
+## Lazy HTTP bodies
+
+All implemented Chat Completions and Responses resource methods accept
+`response_mode => {body, Mode}` in their existing Options argument. For list
+methods Mode is `page`; other modes are the method's ordinary model or `none`.
+Client request/verb methods also accept `{body,json|text|binary|none}` and the
+existing model casts. In the canonical helper-marker lane, a successful call returns `{ok, openai_body:body()}` after
+headers, before reading the body. HTTP errors are read and classified first.
+This maps Python `.with_streaming_response`, **not** semantic SSE by itself.
+See the [pinned wrapper](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_response.py)
+and [detailed contract](CONTRACTS.md#lazy-http-body-lifecycle).
+
+```erlang
+{ok, Body} = openai_chat_completions:retrieve(Client, ID,
+    #{response_mode => {body, chat_completion}}),
+try
+    {ok, Bytes} = openai_body:read(Body),
+    {ok, Completion} = openai_body:parse(Body),
+    ok = openai_body:close(Body),
+    {ok, Completion} = openai_body:parse(Body)
+after
+    ok = openai_body:release(Body)
+end.
+```
+
+| Function | Result / purpose |
+|---|---|
+| `read(Body)`, `content(Body)` | `{ok,binary()}` decoded bytes; read materializes/cache, content is cache-only |
+| `text(Body)` | `{ok,binary()}` decoded UTF-8 text |
+| `json(Body)` | `{ok,JSONValue}`; JSON byte encoding is independent of Content-Type charset |
+| `parse(Body)`, `parse(Body,Mode)` | `{ok,Response|Page|JSONValue|binary()|null|Stream}` according to the finite resource cast; non-strict model fallback retained |
+| `metadata(Body)`, `is_closed(Body)` | metadata map / boolean |
+| `iter_bytes(Body[,Options])`, `iter_raw(Body[,Options])` | `{ok,Reader}` decoded/original entity bytes |
+| `iter_text(Body[,Options])`, `iter_lines(Body)` | `{ok,Reader}` UTF-8 text/lines without delimiters |
+| `next(Reader)` | `{ok,Chunk,NextReader}` / `eos`; use NextReader for continuation |
+| `fold(Reader,Fun,Acc)` | `{ok,Acc}` with optional `{halt,Acc}`; finally releases |
+| `close(Body)` | `ok`; confirms network cleanup, retains full cache/parser buffers |
+| `release(Body)` | `ok`; finally closes I/O/cursors, frees cache, confirms owner DOWN |
+| `with(Body,Fun)` | Fun's result; finally release even on exception |
+| `write_to_file(Body,Path)`, `stream_to_file(Body,Path,Options)` | `ok`; decoded bytes, truncate/write, finally release; no parent creation |
+
+All operations can return `{error,openai:error()}`. Iterator Options support
+`chunk_size => positive_integer() | null | undefined`; bytes count bytes, text
+counts Unicode characters. Partial iteration does not create full cache: later
+read/parse returns `stream_consumed`. Always continue with NextReader: reusing
+an older streaming Reader returns `stream_consumed`. Full read permits repeated cached access
+after Body/Client close, until release. `stream=>true` resource parse returns
+the same raw SSE Stream cursor on every parse, including after Stream.close;
+it never rewinds or issues another HTTP request.
+
+As in HTTPX, `iter_raw` does not replay a completed read cache: its next pull
+returns `stream_consumed`. Use bytes/text/lines for cached iteration. Page Body
+parse supports its original Page cast; alternate finite casts return
+`unsupported_option`, rather than bypassing the Page post-parser. Use `json(Body)`
+for JSON-native Page data.
+
+Read/parse/iterator pulls belong to the creating process; close/release can be
+called by another process. Metadata and materialized immutable values are shareable.
+Mixed-case ordered headers preserve the pinned raw-marker escape lanes: an
+effective exact `true` returns the existing raw wrapper, an empty marker the
+ordinary result; other nonempty markers give a fully read Body for non-SSE.
+The ordinary helper sets canonical `X-Stainless-Raw-Response: stream`.
+
+Request-only `body_limits => #{raw_bytes=>N, decoded_bytes=>N,line_bytes=>N}` is
+optional; each field defaults to unbounded (`null`/`undefined`), zero permits
+zero bytes. No new timeout defaults. Full read/text/json/parse intentionally
+materialize data; iterators pull gradually. See [runnable local example](../examples/http_body.erl).
 
 ## Realtime raw WSS
 

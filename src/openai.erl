@@ -56,6 +56,7 @@ See docs/CONTRACTS.md.
 -type request_options() :: #{
     stream => boolean(),
     stream_limits => openai_sse:limits(),
+    body_limits => openai_body:limits(),
     response_mode := openai_response:mode(),
     security => security(),
     timeout => request_timeout() | undefined,
@@ -66,6 +67,7 @@ See docs/CONTRACTS.md.
 -type verb_options() :: #{
     stream => boolean(),
     stream_limits => openai_sse:limits(),
+    body_limits => openai_body:limits(),
     response_mode := openai_response:mode(),
     security => security(),
     timeout => request_timeout() | undefined,
@@ -78,7 +80,10 @@ See docs/CONTRACTS.md.
     body => binary()
 }.
 -type response_value() ::
-    openai_response:response() | openai_stream:stream() | openai_request:json_value().
+    openai_body:body()
+    | openai_response:response()
+    | openai_stream:stream()
+    | openai_request:json_value().
 -type result() :: {ok, response_value()} | {error, error()}.
 
 -doc "Creates a local client context without network I/O. Requires a running openai application.".
@@ -142,12 +147,14 @@ request(Client, Request, #{response_mode := Mode} = Options) when is_map(Request
         max_retries,
         follow_redirects,
         stream,
+        body_limits,
         stream_limits
     ],
     StreamMode =
         maps:get(stream, Options, false) =/= true orelse
             Mode =:= responses orelse Mode =:= {raw, responses} orelse
-            Mode =:= chat_completion orelse Mode =:= {raw, chat_completion},
+            Mode =:= chat_completion orelse Mode =:= {raw, chat_completion} orelse
+            Mode =:= {body, responses} orelse Mode =:= {body, chat_completion},
     case
         StreamMode andalso valid_mode(Mode) andalso keys(Request, RequestKeys) andalso
             keys(Options, OptionKeys)
@@ -164,8 +171,13 @@ request_mode(Client, Request, Options, Mode) ->
         ok ->
             RawHeaders =
                 case Mode of
-                    {raw, _} ->
-                        Marker = {<<"X-Stainless-Raw-Response">>, <<"true">>},
+                    {Kind, _} when Kind =:= raw; Kind =:= body ->
+                        Marker =
+                            {<<"X-Stainless-Raw-Response">>,
+                                case Kind of
+                                    raw -> <<"true">>;
+                                    body -> <<"stream">>
+                                end},
                         case lists:keymember(element(1, Marker), 1, Headers) of
                             true -> lists:keyreplace(element(1, Marker), 1, Headers, Marker);
                             false -> Headers ++ [Marker]
@@ -173,18 +185,26 @@ request_mode(Client, Request, Options, Mode) ->
                     _ ->
                         Headers
                 end,
-            case
-                openai_http:request(
-                    Client,
-                    maps:merge(
-                        Request#{ref => make_ref(), headers => RawHeaders},
-                        maps:with([security], Options)
-                    ),
-                    maps:without([response_mode, security], Options)
-                )
-            of
-                {ok, Http} -> openai_response:from_http(Http, Mode);
-                {error, _} = Error -> Error
+            Prepared = maps:merge(
+                Request#{ref => make_ref(), headers => RawHeaders}, maps:with([security], Options)
+            ),
+            case Mode of
+                {body, Cast} ->
+                    openai_body:open(Client, Prepared, Options, Cast);
+                _ ->
+                    case
+                        openai_http:request(
+                            Client,
+                            maps:merge(
+                                Request#{ref => make_ref(), headers => RawHeaders},
+                                maps:with([security], Options)
+                            ),
+                            maps:without([response_mode, security], Options)
+                        )
+                    of
+                        {ok, Http} -> openai_response:from_http(Http, Mode);
+                        {error, _} = Error -> Error
+                    end
             end;
         Error ->
             Error
@@ -222,6 +242,18 @@ verb(Client, Method, Path, Options) when is_map(Options) ->
 verb(_, _, _, _) ->
     invalid_request().
 
+valid_mode({body, Mode}) ->
+    lists:member(Mode, [
+        responses,
+        compaction,
+        input_token_count,
+        chat_completion,
+        chat_completion_deleted,
+        json,
+        text,
+        binary,
+        none
+    ]);
 valid_mode({raw, Mode}) ->
     lists:member(Mode, [
         responses,

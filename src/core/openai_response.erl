@@ -16,6 +16,7 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
 
 -export([
     from_http/2,
+    from_decoded/4,
     construct/2,
     from_stream/2,
     from_chat_stream/2,
@@ -36,7 +37,17 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
 -type chat_mode() ::
     chat_completion | chat_completion_deleted | chat_chunk | chat_event | parsed_chat_completion.
 -type mode() ::
-    chat_mode()
+    {body,
+        responses
+        | compaction
+        | input_token_count
+        | chat_completion
+        | chat_completion_deleted
+        | json
+        | text
+        | binary
+        | none}
+    | chat_mode()
     | chat_completion_store_message
     | response_item
     | {page_model, openai_page:kind(), openai_page:item_mode()}
@@ -157,6 +168,19 @@ construct(_, _) ->
     error_value(invalid_argument).
 
 -doc false.
+-spec from_decoded(binary(), binary(), mode(), metadata()) -> result().
+from_decoded(Decoded, Raw, Mode, Meta) ->
+    protect(fun() ->
+        true = valid_mode(Mode),
+        case adapt(Decoded, Mode, Meta) of
+            {ok, #{'$openai_response' := true} = Value} ->
+                {ok, Value#{bytes := Raw, decoded_bytes => Decoded}};
+            Other ->
+                Other
+        end
+    end).
+
+-doc false.
 -spec close_stream_cursor(term()) -> ok | {error, openai:error()}.
 close_stream_cursor(#{'$openai_response' := true, stream_cursor := Cursor}) ->
     openai_stream:close(Cursor);
@@ -261,7 +285,7 @@ adapt(_, none, _) ->
     {ok, null};
 adapt(Bytes, json, Meta) ->
     case json_content(Meta) of
-        true -> {ok, json:decode(Bytes)};
+        true -> {ok, json:decode(openai_text:json_bytes(Bytes))};
         false -> {ok, text(Bytes, Meta)}
     end;
 adapt(Bytes, Mode, Meta) when
@@ -293,7 +317,7 @@ content_type(Headers) ->
     end.
 
 model_data(Bytes, Meta) ->
-    try json:decode(Bytes) of
+    try json:decode(openai_text:json_bytes(Bytes)) of
         Data -> {json, Data}
     catch
         error:_ ->
@@ -444,6 +468,14 @@ parse(#{'$openai_response' := true, page_config := Context} = Raw) ->
         {ok, Response} -> openai_page:from_response(Response, Context);
         Error -> Error
     end;
+parse(#{
+    '$openai_response' := true,
+    bytes := Bytes,
+    decoded_bytes := Decoded,
+    mode := {raw, Mode},
+    metadata := Meta
+}) ->
+    from_decoded(Decoded, Bytes, Mode, Meta);
 parse(#{'$openai_response' := true, bytes := Bytes, mode := {raw, Mode}, metadata := Meta}) ->
     protect(fun() ->
         parse_buffer(Bytes, Mode, Meta)
@@ -462,12 +494,13 @@ with_page(Response, Context) ->
 -spec page_model(response(), openai_page:kind(), openai_page:item_mode()) ->
     {ok, response(), map()} | {error, openai:error()}.
 page_model(
-    #{'$openai_response' := true, bytes := Bytes, metadata := #{headers := Headers} = Meta},
+    #{'$openai_response' := true, bytes := Bytes, metadata := #{headers := Headers} = Meta} =
+        Response,
     Kind,
     Item
 ) ->
     Result = protect(fun() ->
-        case openai_content:decode(Bytes, Headers) of
+        case response_decoded(Response, Bytes, Headers) of
             {ok, Decoded} ->
                 case json:decode(Decoded) of
                     Original when is_map(Original) ->
@@ -486,6 +519,11 @@ page_model(
     end;
 page_model(_, _, _) ->
     error_value(invalid_argument).
+
+response_decoded(#{decoded_bytes := Decoded}, _, _) ->
+    {ok, openai_text:json_bytes(Decoded)};
+response_decoded(_, Bytes, Headers) ->
+    openai_content:decode(Bytes, Headers).
 
 page_data(Data, single) ->
     Data;

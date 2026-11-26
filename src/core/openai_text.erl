@@ -5,12 +5,50 @@
 
 -moduledoc "Internal buffered text decoding with OTP codecs; no I/O or charset autodetection.".
 
--export([decode/2]).
+-export([decode/2, incremental/1, feed/3, json_bytes/1]).
+
+-doc false.
+-spec json_bytes(binary()) -> binary().
+json_bytes(<<239, 187, 191, Rest/binary>>) ->
+    Rest;
+json_bytes(<<255, 254, 0, 0, Rest/binary>>) ->
+    json_utf(Rest, {utf32, little});
+json_bytes(<<0, 0, 254, 255, Rest/binary>>) ->
+    json_utf(Rest, {utf32, big});
+json_bytes(<<255, 254, Rest/binary>>) ->
+    json_utf(Rest, {utf16, little});
+json_bytes(<<254, 255, Rest/binary>>) ->
+    json_utf(Rest, {utf16, big});
+json_bytes(<<0, 0, 0, _, _/binary>> = Bytes) ->
+    json_utf(Bytes, {utf32, big});
+json_bytes(<<_, 0, 0, 0, _/binary>> = Bytes) ->
+    json_utf(Bytes, {utf32, little});
+json_bytes(<<0, _, 0, _, _/binary>> = Bytes) ->
+    json_utf(Bytes, {utf16, big});
+json_bytes(<<_, 0, _, 0, _/binary>> = Bytes) ->
+    json_utf(Bytes, {utf16, little});
+json_bytes(Bytes) ->
+    Bytes.
+
+json_utf(Bytes, Codec) ->
+    case unicode:characters_to_binary(Bytes, Codec, utf8) of
+        Result when is_binary(Result) -> Result;
+        _ -> error(invalid_json_encoding)
+    end.
 
 -type codec() :: utf8 | latin1 | ascii | {utf16 | utf32, little | big}.
 
 -spec decode(binary(), [{binary(), binary()}]) -> {ok, binary()} | {error, openai:error()}.
 decode(Bytes, Headers) ->
+    try
+        {Codec, Data} = select_codec(charset(Headers), Bytes),
+        {ok, replace(Data, Codec, [])}
+    catch
+        throw:Kind ->
+            {error, #{kind => Kind, message => <<"Unsupported or invalid text encoding">>}}
+    end.
+
+charset(Headers) ->
     Type =
         case [V || {K, V} <- Headers, string:lowercase(K) =:= <<"content-type">>] of
             [TypeValue | _] -> TypeValue;
@@ -51,12 +89,60 @@ decode(Bytes, Headers) ->
                     [$_]
                 )
         end,
+    Name.
+
+-doc false.
+-spec incremental([{binary(), binary()}]) -> map().
+incremental(Headers) ->
+    #{name => charset(Headers), codec => undefined, tail => <<>>}.
+
+-doc false.
+-spec feed(binary(), boolean(), map()) -> {ok, binary(), map()} | {error, openai:error()}.
+feed(Bytes, Final, #{tail := Tail} = State) ->
+    Input = <<Tail/binary, Bytes/binary>>,
     try
-        {Codec, Data} = select_codec(Name, Bytes),
-        {ok, replace(Data, Codec, [])}
+        case maps:get(codec, State) of
+            undefined ->
+                case codec_pending(maps:get(name, State), Input, Final) of
+                    true ->
+                        {ok, <<>>, State#{tail := Input}};
+                    false ->
+                        {Codec, Data} = select_codec(maps:get(name, State), Input),
+                        incremental_decode(
+                            Data, Final, Codec, State#{codec := Codec, tail := <<>>}, []
+                        )
+                end;
+            Codec ->
+                incremental_decode(Input, Final, Codec, State#{tail := <<>>}, [])
+        end
     catch
         throw:Kind ->
-            {error, #{kind => Kind, message => <<"Unsupported or invalid buffered text encoding">>}}
+            {error, #{kind => Kind, message => <<"Unsupported or invalid text encoding">>}}
+    end.
+
+codec_pending(_, _, true) ->
+    false;
+codec_pending(Name, Bytes, false) ->
+    case maps:get(Name, aliases(), unsupported) of
+        <<"utf16">> -> byte_size(Bytes) < 2;
+        <<"utf32">> -> byte_size(Bytes) < 4;
+        <<"utf8sig">> -> lists:member(Bytes, [<<>>, <<239>>, <<239, 187>>]);
+        _ -> false
+    end.
+
+incremental_decode(Bytes, _, ascii, State, _) ->
+    {ok, replace(Bytes, ascii, []), State};
+incremental_decode(Bytes, Final, Codec, State, Acc) ->
+    case unicode:characters_to_binary(Bytes, Codec, utf8) of
+        Good when is_binary(Good) -> {ok, iolist_to_binary(lists:reverse([Good | Acc])), State};
+        {incomplete, Good, Rest} when not Final ->
+            {ok, iolist_to_binary(lists:reverse([Good | Acc])), State#{tail := Rest}};
+        {incomplete, Good, _} ->
+            {ok, iolist_to_binary(lists:reverse([<<16#fffd/utf8>>, Good | Acc])), State};
+        {error, Good, Rest} ->
+            Width = bad_width(Rest, Codec),
+            <<_:Width/binary, Next/binary>> = Rest,
+            incremental_decode(Next, Final, Codec, State, [<<16#fffd/utf8>>, Good | Acc])
     end.
 
 select_codec(Name, Bytes) ->

@@ -21,7 +21,9 @@
     response_mode =>
         chat_completion
         | chat_completion_deleted
-        | {raw, chat_completion | chat_completion_deleted},
+        | {raw, chat_completion | chat_completion_deleted}
+        | {body, chat_completion | chat_completion_deleted},
+    body_limits => openai_body:limits(),
     extra_headers => openai_request:headers() | null,
     extra_query => openai_request:query() | null,
     extra_body => map() | null,
@@ -34,6 +36,7 @@
 -type result() ::
     {ok,
         openai_response:response()
+        | openai_body:body()
         | binary()
         | openai_stream:stream()
         | openai_request:json_value()}
@@ -145,7 +148,8 @@ prepare(Params, Options, Method) when is_map(Params), is_map(Options) ->
             total_timeout_ms,
             max_retries,
             follow_redirects,
-            stream_limits
+            stream_limits,
+            body_limits
         ],
         true = lists:all(
             fun(K) ->
@@ -194,7 +198,7 @@ prepare(Params, Options, Method) when is_map(Params), is_map(Options) ->
                 _ -> chat_completion
             end,
         Mode = maps:get(response_mode, Options, Model),
-        case Mode =:= Model orelse Mode =:= {raw, Model} of
+        case Mode =:= Model orelse Mode =:= {raw, Model} orelse Mode =:= {body, Model} of
             true -> ok;
             false -> throw(unsupported_option)
         end,
@@ -205,7 +209,8 @@ prepare(Params, Options, Method) when is_map(Params), is_map(Options) ->
                 _ -> throw(invalid_argument)
             end,
         Base = (maps:with(
-            [timeout, total_timeout_ms, max_retries, follow_redirects, stream_limits], Options
+            [timeout, total_timeout_ms, max_retries, follow_redirects, stream_limits, body_limits],
+            Options
         ))#{
             response_mode => Mode,
             security => #{bearer_auth => true},

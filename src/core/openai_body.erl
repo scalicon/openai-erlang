@@ -1,0 +1,1033 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+-module(openai_body).
+
+-moduledoc "Lazy HTTP entity, decoded cache and explicit release. Iterators have no process.".
+-behaviour(gen_server).
+
+-export([
+    open/4,
+    read/1,
+    text/1,
+    json/1,
+    parse/1, parse/2,
+    content/1,
+    metadata/1,
+    is_closed/1,
+    close/1,
+    release/1,
+    with/2,
+    with_page/2,
+    iter_bytes/1, iter_bytes/2,
+    iter_raw/1, iter_raw/2,
+    iter_text/1, iter_text/2,
+    iter_lines/1,
+    next/1,
+    fold/3,
+    write_to_file/2,
+    stream_to_file/3
+]).
+-export([init/1, handle_call/3, handle_cast/2, handle_info/2, terminate/2, format_status/1]).
+-export_type([body/0, reader/0, limits/0]).
+-opaque body() :: #{'$openai_body' := true, pid := pid(), ref := reference()}.
+-opaque reader() :: #{
+    '$openai_body_reader' := true,
+    body := body(),
+    id := reference(),
+    generation := reference(),
+    kind := bytes | raw | text | lines,
+    size := pos_integer() | null,
+    offset := non_neg_integer(),
+    buffer := binary(),
+    eof := boolean(),
+    text_state := map()
+}.
+-type limits() :: #{
+    raw_bytes => non_neg_integer() | null,
+    decoded_bytes => non_neg_integer() | null,
+    line_bytes => non_neg_integer() | null
+}.
+-define(CLEANUP, 2000).
+
+-doc false.
+-spec open(openai:client(), map(), map(), atom()) -> {ok, body()} | {error, openai:error()}.
+open(Client, Request, Options, Mode) ->
+    Limits = maps:get(body_limits, Options, #{}),
+    case valid_limits(Limits) of
+        false ->
+            error_value(invalid_argument);
+        true ->
+            Ref = make_ref(),
+            case gen_server:start(?MODULE, {self(), Ref, Client, Request, Options, Mode}, []) of
+                {ok, Pid} -> call(#{'$openai_body' => true, pid => Pid, ref => Ref}, open);
+                _ -> error_value(internal_error)
+            end
+    end.
+
+-doc "Read and cache all decoded bytes. Repeated full reads do not perform HTTP.".
+-spec read(body()) -> {ok, binary()} | {error, openai:error()}.
+read(Body) ->
+    call(Body, read).
+
+-doc "Read decoded UTF-8 text using the supported HTTP charset subset.".
+-spec text(body()) -> {ok, binary()} | {error, openai:error()}.
+text(Body) ->
+    case read(Body) of
+        {ok, Bytes} -> openai_text:decode(Bytes, maps:get(headers, metadata(Body)));
+        Error -> Error
+    end.
+
+-doc "Read JSON from bytes, independently of Content-Type charset.".
+-spec json(body()) -> {ok, openai_request:json_value()} | {error, openai:error()}.
+json(Body) ->
+    case read(Body) of
+        {ok, Bytes} -> safe_json(Bytes);
+        Error -> Error
+    end.
+
+-doc "Parse the original resource cast; semantic SSE reuses one cursor.".
+-spec parse(body()) -> {ok, term()} | {error, openai:error()}.
+parse(Body) ->
+    call(Body, {parse, original}).
+
+-doc "Parse a finite SDK cast, not an arbitrary Python class.".
+-spec parse(body(), openai_response:mode()) -> {ok, term()} | {error, openai:error()}.
+parse(Body, Mode) ->
+    call(Body, {parse, Mode}).
+
+-doc "Return complete cached decoded bytes, without triggering a read.".
+-spec content(body()) -> {ok, binary()} | {error, openai:error()}.
+content(Body) ->
+    call(Body, content).
+
+-doc "HTTP status, headers and request_id; never API data.".
+-spec metadata(body()) -> openai_response:metadata() | {error, openai:error()}.
+metadata(Body) ->
+    call(Body, metadata).
+
+-doc "Whether network reading has closed; a completed cache may still be available.".
+-spec is_closed(body()) -> boolean() | {error, openai:error()}.
+is_closed(Body) ->
+    call(Body, is_closed).
+
+-doc "Confirm network driver cleanup; preserve cache and received parser buffers.".
+-spec close(body()) -> ok | {error, openai:error()}.
+close(Body) ->
+    call(Body, close).
+
+-doc "Finally close I/O/cursors, free cache and confirm cache-owner DOWN.".
+-spec release(body()) -> ok | {error, openai:error()}.
+release(#{'$openai_body' := true, pid := Pid} = Body) when is_pid(Pid), node(Pid) =:= node() ->
+    M = monitor(process, Pid),
+    try call(Body, release) of
+        ok ->
+            receive
+                {'DOWN', M, process, Pid, normal} -> ok
+            after ?CLEANUP -> error_value(cleanup_timeout)
+            end;
+        {error, #{kind := closed}} ->
+            receive
+                {'DOWN', M, process, Pid, _} -> ok
+            after ?CLEANUP -> error_value(cleanup_timeout)
+            end;
+        Error ->
+            Error
+    after
+        demonitor(M, [flush])
+    end;
+release(_) ->
+    error_value(invalid_argument).
+
+-doc "Call Fun and always finally release, including early halt and exceptions.".
+-spec with(body(), fun((body()) -> term())) -> term().
+with(Body, Fun) when is_function(Fun, 1) ->
+    try
+        Fun(Body)
+    after
+        ok = release(Body)
+    end;
+with(_, _) ->
+    error_value(invalid_argument).
+
+-doc false.
+-spec with_page(body(), map()) -> {ok, body()} | {error, openai:error()}.
+with_page(Body, Setup) ->
+    call(Body, {page, Setup}).
+
+-doc "Iterate decoded entity bytes without materializing a full cache.".
+-spec iter_bytes(body()) -> {ok, reader()} | {error, openai:error()}.
+iter_bytes(B) ->
+    iter_bytes(B, #{}).
+
+-spec iter_bytes(body(), map()) -> {ok, reader()} | {error, openai:error()}.
+iter_bytes(B, Options) ->
+    reader(B, bytes, Options).
+
+-doc "Iterate original entity bytes before Content-Encoding decoding.".
+-spec iter_raw(body()) -> {ok, reader()} | {error, openai:error()}.
+iter_raw(B) ->
+    iter_raw(B, #{}).
+
+-spec iter_raw(body(), map()) -> {ok, reader()} | {error, openai:error()}.
+iter_raw(B, Options) ->
+    reader(B, raw, Options).
+
+-doc "Iterate UTF-8 text; chunk_size counts Unicode characters.".
+-spec iter_text(body()) -> {ok, reader()} | {error, openai:error()}.
+iter_text(B) ->
+    iter_text(B, #{}).
+
+-spec iter_text(body(), map()) -> {ok, reader()} | {error, openai:error()}.
+iter_text(B, Options) ->
+    reader(B, text, Options).
+
+-doc "Iterate lines using HTTPX splitlines rules, without line delimiters.".
+-spec iter_lines(body()) -> {ok, reader()} | {error, openai:error()}.
+iter_lines(B) ->
+    reader(B, lines, #{}).
+
+reader(B, Kind, Options) when is_map(Options) ->
+    Size = maps:get(chunk_size, Options, null),
+    case
+        maps:keys(Options) -- [chunk_size] =:= [] andalso
+            (Size =:= null orelse Size =:= undefined orelse (is_integer(Size) andalso Size > 0))
+    of
+        true ->
+            case metadata(B) of
+                #{headers := H} ->
+                    {ok, #{
+                        '$openai_body_reader' => true,
+                        body => B,
+                        id => make_ref(),
+                        generation => make_ref(),
+                        kind => Kind,
+                        size =>
+                            case Size of
+                                undefined -> null;
+                                _ -> Size
+                            end,
+                        offset => 0,
+                        buffer => <<>>,
+                        eof => false,
+                        text_state => openai_text:incremental(H)
+                    }};
+                Error ->
+                    Error
+            end;
+        false ->
+            error_value(invalid_argument)
+    end;
+reader(_, _, _) ->
+    error_value(invalid_argument).
+
+-doc "Pull one chunk. Pass the returned Reader to the next call; no prefetch or rewind.".
+-spec next(reader()) -> {ok, binary(), reader()} | eos | {error, openai:error()}.
+next(#{'$openai_body_reader' := true, body := Body} = Reader) ->
+    call(Body, {next, Reader});
+next(_) ->
+    error_value(invalid_argument).
+
+-doc "Fold chunks with optional {halt,Acc}; always finally release the Body.".
+-spec fold(reader(), fun((binary(), term()) -> term()), term()) ->
+    {ok, term()} | {error, openai:error()}.
+fold(#{body := Body} = Reader, Fun, Acc) when is_function(Fun, 2) ->
+    with(Body, fun(_) ->
+        fold_loop(Reader, Fun, Acc)
+    end);
+fold(_, _, _) ->
+    error_value(invalid_argument).
+
+fold_loop(Reader, Fun, Acc) ->
+    case next(Reader) of
+        {ok, Bytes, New} ->
+            case Fun(Bytes, Acc) of
+                {halt, Value} -> {ok, Value};
+                Value -> fold_loop(New, Fun, Value)
+            end;
+        eos ->
+            {ok, Acc};
+        Error ->
+            Error
+    end.
+
+-doc "Write decoded bytes, truncating destination; does not create parents.".
+-spec write_to_file(body(), file:name_all()) -> ok | {error, openai:error()}.
+write_to_file(B, Path) ->
+    stream_to_file(B, Path, #{}).
+
+-doc "Stream decoded chunks to a file; retain partial file on failure, always release.".
+-spec stream_to_file(body(), file:name_all(), map()) -> ok | {error, openai:error()}.
+stream_to_file(B, Path, Options) ->
+    with(B, fun(_) ->
+        case file:open(Path, [write, binary, raw]) of
+            {ok, F} ->
+                try
+                    case iter_bytes(B, Options) of
+                        {ok, Reader} -> file_loop(Reader, F);
+                        Error -> Error
+                    end
+                after
+                    ok = file:close(F)
+                end;
+            _ ->
+                error_value(file_error)
+        end
+    end).
+
+file_loop(Reader, F) ->
+    case next(Reader) of
+        {ok, Bytes, New} ->
+            case file:write(F, Bytes) of
+                ok -> file_loop(New, F);
+                _ -> error_value(file_error)
+            end;
+        eos ->
+            ok;
+        Error ->
+            Error
+    end.
+
+call(#{'$openai_body' := true, pid := Pid, ref := Ref}, Action) when
+    is_pid(Pid), node(Pid) =:= node()
+->
+    try
+        gen_server:call(Pid, {body, Ref, Action}, infinity)
+    catch
+        exit:_ -> error_value(closed)
+    end;
+call(_, _) ->
+    error_value(invalid_argument).
+
+-doc false.
+init({Owner, Ref, Client, Request, Options, Mode}) ->
+    OM = monitor(process, Owner),
+    AM = monitor(process, whereis(openai_sup)),
+    {ok, #{
+        owner => Owner,
+        owner_monitor => OM,
+        app_monitor => AM,
+        ref => Ref,
+        client => Client,
+        request => Request,
+        options => Options,
+        mode => Mode,
+        pending => undefined,
+        driver => undefined,
+        driver_monitor => undefined,
+        network => undefined,
+        opened => false,
+        closed => false,
+        eof => false,
+        cache => undefined,
+        raw_cache => undefined,
+        consumed => undefined,
+        reader_generation => undefined,
+        operation => undefined,
+        decoder => undefined,
+        raw_count => 0,
+        decoded_count => 0,
+        limits =>
+            case maps:get(body_limits, Options, #{}) of
+                undefined -> #{};
+                null -> #{};
+                L -> L
+            end,
+        parsed => #{},
+        page => undefined,
+        cursor => undefined,
+        error => undefined
+    }}.
+
+-doc false.
+handle_call({body, Ref, open}, From, #{ref := Ref, opened := false} = S) ->
+    Opt = maps:without([response_mode, security], maps:get(options, S)),
+    Req = maps:merge(maps:get(request, S), maps:with([security], maps:get(options, S))),
+    case
+        openai_http:request_async(maps:get(client, S), Req#{ref => make_ref()}, Opt#{
+            body_stream => true
+        })
+    of
+        {ok, Pid, Pending} ->
+            {noreply, S#{
+                driver := Pid,
+                driver_monitor := monitor(process, Pid),
+                pending := Pending,
+                operation := {open, From}
+            }};
+        Error ->
+            {stop, normal, Error, S}
+    end;
+handle_call({body, Ref, Action}, From, #{ref := Ref} = S) ->
+    body_call(Action, From, S);
+handle_call({cursor_next, Caller}, {Caller, _} = From, S) ->
+    case cursor_pid(Caller, S) of
+        true -> owner_call(cursor_next, From, S);
+        false -> {reply, error_value(not_owner), S}
+    end;
+handle_call({cursor_close, Caller}, {Caller, _}, S) ->
+    case cursor_pid(Caller, S) of
+        true ->
+            {Result, New} = close_network(S),
+            {reply, Result, New};
+        false ->
+            {reply, error_value(not_owner), S}
+    end;
+handle_call(_, _, S) ->
+    {reply, error_value(invalid_argument), S}.
+
+body_call(metadata, _, S) ->
+    {reply, maps:get(metadata, S), S};
+body_call(is_closed, _, S) ->
+    {reply, maps:get(closed, S), S};
+body_call({page, Setup}, _, S) ->
+    {reply, {ok, handle(S)}, S#{page := Setup}};
+body_call(content, _, #{cache := Cache} = S) when is_binary(Cache) ->
+    {reply, {ok, Cache}, S};
+body_call(content, _, S) ->
+    {reply, error_value(response_not_read), S};
+body_call(close, _, S) ->
+    {Result, New} = close_network(S),
+    {reply, Result, New};
+body_call(release, _, S) ->
+    {Result, New} = close_network(S),
+    CursorResult =
+        case maps:get(cursor, New) of
+            undefined -> ok;
+            C -> openai_body_cursor:release(C)
+        end,
+    Reply =
+        case Result of
+            ok -> CursorResult;
+            _ -> Result
+        end,
+    {stop, normal, Reply, New};
+body_call(Action, {Caller, _} = From, S) ->
+    case Caller =:= maps:get(owner, S) orelse cursor_pid(Caller, S) of
+        false -> {reply, error_value(not_owner), S};
+        true -> owner_call(Action, From, S)
+    end.
+
+owner_call({parse, Which}, _, #{page := Page} = S) when is_map(Page), Which =/= original ->
+    {reply, error_value(unsupported_option), S};
+owner_call({parse, Which}, From, S) ->
+    Mode =
+        case Which of
+            original -> maps:get(mode, S);
+            _ -> Which
+        end,
+    case
+        lists:member(Mode, [
+            responses,
+            compaction,
+            input_token_count,
+            chat_completion,
+            chat_completion_deleted,
+            json,
+            text,
+            binary,
+            none
+        ])
+    of
+        false ->
+            {reply, error_value(unsupported_option), S};
+        true ->
+            case maps:find(Mode, maps:get(parsed, S)) of
+                {ok, Value} -> {reply, {ok, Value}, S};
+                error -> parse_start(Mode, From, S)
+            end
+    end;
+owner_call(read, _, #{cache := Cache} = S) when is_binary(Cache) ->
+    {reply, {ok, Cache}, S};
+owner_call(read, From, S) ->
+    start_complete(read, From, S);
+owner_call({next, Reader}, From, S) ->
+    start_reader(Reader, From, S);
+owner_call(cursor_next, From, S) ->
+    start_reader(
+        #{
+            '$openai_body_reader' => true,
+            body => handle(S),
+            kind => bytes,
+            size => null,
+            id => cursor,
+            offset => maps:get(cursor_offset, S, 0),
+            buffer => <<>>,
+            eof => false,
+            text_state => #{}
+        },
+        From,
+        S
+    );
+owner_call(_, _, S) ->
+    {reply, error_value(invalid_argument), S}.
+
+parse_start(Mode, _From, #{options := #{stream := true}} = S) ->
+    case Mode =:= maps:get(mode, S) of
+        false ->
+            {reply, error_value(unsupported_option), S};
+        true ->
+            case start_cursor(S) of
+                {ok, Cursor} ->
+                    P = maps:get(parsed, S),
+                    {reply, {ok, Cursor}, S#{cursor := Cursor, parsed := P#{Mode => Cursor}}};
+                Error ->
+                    {reply, Error, S}
+            end
+    end;
+parse_start(Mode, _, #{cache := Cache} = S) when is_binary(Cache) ->
+    {Result, New} = parse_cache(Mode, S),
+    {reply, Result, New};
+parse_start(Mode, From, S) ->
+    start_complete({parse, Mode}, From, S).
+
+start_complete(Kind, From, #{operation := undefined, consumed := undefined, closed := false} = S) ->
+    {noreply, advance(S#{consumed := complete, operation := {complete, From, Kind, [], []}})};
+start_complete(_, _, #{operation := Op} = S) when Op =/= undefined ->
+    {reply, error_value(concurrent_read), S};
+start_complete(_, _, #{consumed := Consumed} = S) when Consumed =/= undefined ->
+    {reply, error_value(stream_consumed), S};
+start_complete(_, _, S) ->
+    {reply, error_value(closed), S}.
+
+start_reader(Reader, From, #{operation := undefined} = S) ->
+    ID = maps:get(id, Reader),
+    case {maps:get(cache, S), maps:get(consumed, S), maps:get(closed, S)} of
+        {Cache, _, _} when is_binary(Cache), map_get(kind, Reader) =:= raw ->
+            {reply, error_value(stream_consumed), S};
+        {Cache, _, _} when is_binary(Cache) ->
+            Bytes =
+                case maps:get(kind, Reader) of
+                    raw -> maps:get(raw_cache, S);
+                    _ -> Cache
+                end,
+            Offset = maps:get(offset, Reader),
+            Part = binary:part(Bytes, Offset, byte_size(Bytes) - Offset),
+            NewReader = Reader#{offset := byte_size(Bytes), eof := true},
+            finish_reader(
+                Part,
+                true,
+                NewReader,
+                From,
+                S#{operation := {reader, From, NewReader}}
+            );
+        {_, Consumed, _} when Consumed =/= undefined, Consumed =/= ID ->
+            {reply, error_value(stream_consumed), S};
+        {_, ID, _} when
+            ID =/= cursor,
+            map_get(generation, Reader) =/= map_get(reader_generation, S)
+        ->
+            {reply, error_value(stream_consumed), S};
+        {_, cursor, true} when ID =:= cursor, map_get(error, S) =:= undefined ->
+            %% Only drain already-owned decoded input after network close.
+            {noreply, advance(S#{operation := {reader, From, Reader}})};
+        {_, _, true} ->
+            case {maps:get(error, S), take(Reader, maps:get(limits, S))} of
+                {undefined, {item, Bytes, NewReader}} ->
+                    {NextReader, New} = renew_reader(NewReader, S),
+                    {reply, {ok, Bytes, NextReader}, New};
+                {undefined, eos} ->
+                    {reply, eos, S};
+                {undefined, more} when ID =:= map_get(consumed, S) ->
+                    {noreply, advance(S#{operation := {reader, From, Reader}})};
+                _ ->
+                    {reply, terminal_error(S), S}
+            end;
+        _ ->
+            case take(Reader, maps:get(limits, S)) of
+                {item, Bytes, NewReader} ->
+                    {NextReader, New} = renew_reader(NewReader, S),
+                    {reply, {ok, Bytes, NextReader}, New};
+                eos ->
+                    {Result, New} = close_network(S),
+                    {reply,
+                        case Result of
+                            ok -> eos;
+                            _ -> Result
+                        end, New};
+                more ->
+                    {noreply,
+                        advance(S#{
+                            consumed := ID,
+                            reader_generation := maps:get(generation, Reader, undefined),
+                            operation := {reader, From, Reader}
+                        })};
+                Error ->
+                    fail_reply(Error, S)
+            end
+    end;
+start_reader(_, _, S) ->
+    {reply, error_value(concurrent_read), S}.
+
+advance(#{pending := P} = S) when P =/= undefined ->
+    S;
+advance(#{operation := {reader, _, #{kind := raw}}, eof := true} = S) ->
+    complete_eof(S);
+advance(#{operation := {reader, _, #{kind := raw}}, closed := true} = S) ->
+    fail_operation(terminal_error(S), S);
+advance(#{operation := {reader, _, #{kind := raw}}, network := Net} = S) ->
+    S#{pending := network_next(Net)};
+advance(#{decoder := Decoder} = S) ->
+    case openai_content:next(Decoder) of
+        {data, Bytes, NewDecoder} ->
+            decoded(Bytes, S#{decoder := NewDecoder});
+        {more, NewDecoder} ->
+            case {maps:get(eof, S), maps:get(closed, S)} of
+                {true, _} ->
+                    complete_eof(S#{decoder := NewDecoder});
+                {false, true} ->
+                    fail_operation(terminal_error(S), S#{decoder := NewDecoder});
+                {false, false} ->
+                    S#{decoder := NewDecoder, pending := network_next(maps:get(network, S))}
+            end;
+        Error ->
+            fail_operation(Error, S)
+    end.
+
+network_next(#{pid := Pid, ref := Ref}) ->
+    gen_server:send_request(Pid, {sse, Ref, next}).
+
+decoded(Bytes, S) ->
+    Count = maps:get(decoded_count, S) + byte_size(Bytes),
+    case within(Count, decoded_bytes, maps:get(limits, S)) of
+        false ->
+            fail_operation(error_value(body_too_large), S);
+        true ->
+            New = S#{decoded_count := Count},
+            case maps:get(operation, New) of
+                {complete, From, Kind, Parts, Raw} ->
+                    advance(New#{operation := {complete, From, Kind, [Bytes | Parts], Raw}});
+                {reader, From, Reader} ->
+                    reader_progress(Bytes, false, Reader, From, New)
+            end
+    end.
+
+complete_eof(#{operation := {complete, From, Kind, Parts, Raw}} = S) ->
+    New0 = S#{
+        cache := iolist_to_binary(lists:reverse(Parts)),
+        raw_cache := iolist_to_binary(lists:reverse(Raw)),
+        operation := undefined
+    },
+    {Closed, New} = close_network(New0),
+    case Closed of
+        ok ->
+            {Result, Parsed} =
+                case Kind of
+                    read ->
+                        {{ok, maps:get(cache, New)}, New};
+                    return_body ->
+                        {{ok, handle(New)}, New};
+                    {escape, Mode} ->
+                        self() ! release_materialized,
+                        {
+                            openai_response:from_decoded(
+                                maps:get(cache, New),
+                                maps:get(raw_cache, New),
+                                Mode,
+                                maps:get(metadata, New)
+                            ),
+                            New
+                        };
+                    {parse, Mode} ->
+                        parse_cache(Mode, New)
+                end,
+            gen_server:reply(From, Result),
+            Parsed;
+        Error ->
+            gen_server:reply(From, Error),
+            New
+    end;
+complete_eof(#{operation := {reader, From, Reader}} = S) ->
+    reader_progress(<<>>, true, Reader, From, S).
+
+reader_progress(Bytes, EOF, Reader, From, S) ->
+    case convert(Bytes, EOF, Reader) of
+        {ok, Text, Updated} ->
+            Buffer = maps:get(buffer, Reader),
+            NewReader = Updated#{buffer := <<Buffer/binary, Text/binary>>, eof := EOF},
+            case take(NewReader, maps:get(limits, S)) of
+                {item, Part, NextReader} ->
+                    {ReplyReader, Ready} = renew_reader(NextReader, S),
+                    gen_server:reply(From, {ok, Part, ReplyReader}),
+                    case maps:get(id, Reader) of
+                        cursor ->
+                            Ready#{
+                                operation := undefined,
+                                cursor_offset => maps:get(cursor_offset, S, 0) + byte_size(Bytes)
+                            };
+                        _ ->
+                            Ready#{operation := undefined}
+                    end;
+                eos ->
+                    {Result, New} = close_network(S#{operation := undefined}),
+                    gen_server:reply(
+                        From,
+                        case Result of
+                            ok -> eos;
+                            _ -> Result
+                        end
+                    ),
+                    New;
+                more ->
+                    advance(S#{operation := {reader, From, NewReader}});
+                Error ->
+                    fail_operation(Error, S)
+            end;
+        Error ->
+            fail_operation(Error, S)
+    end.
+
+finish_reader(Bytes, EOF, Reader, From, S) ->
+    New = reader_progress(Bytes, EOF, Reader, From, S),
+    {noreply, New}.
+
+renew_reader(#{id := cursor} = Reader, S) ->
+    {Reader, S};
+renew_reader(Reader, S) ->
+    Generation = make_ref(),
+    {Reader#{generation => Generation}, S#{reader_generation := Generation}}.
+
+convert(Bytes, EOF, #{kind := Kind, text_state := TextState} = Reader) when
+    Kind =:= text; Kind =:= lines
+->
+    case openai_text:feed(Bytes, EOF, TextState) of
+        {ok, Text, New} -> {ok, Text, Reader#{text_state := New}};
+        Error -> Error
+    end;
+convert(Bytes, _, Reader) ->
+    {ok, Bytes, Reader}.
+
+take(#{buffer := <<>>, eof := true}, _) ->
+    eos;
+take(#{kind := lines, buffer := Buffer, eof := EOF} = Reader, Limits) ->
+    case
+        re:run(
+            Buffer,
+            <<"\\r\\n|[\\n\\r\\v\\f\\x{1c}-\\x{1e}\\x{85}\\x{2028}\\x{2029}]">>,
+            [unicode, {capture, first, index}]
+        )
+    of
+        {match, [{Pos, Length}]} ->
+            <<Line:Pos/binary, _:Length/binary, Rest/binary>> = Buffer,
+            case
+                Pos + Length =:= byte_size(Buffer) andalso not EOF andalso
+                    binary:at(Buffer, Pos) =:= 13 andalso Length =:= 1
+            of
+                true -> more;
+                false -> line_item(Line, Reader#{buffer := Rest}, Limits)
+            end;
+        nomatch when EOF -> line_item(Buffer, Reader#{buffer := <<>>}, Limits);
+        nomatch ->
+            case within(byte_size(Buffer), line_bytes, Limits) of
+                true -> more;
+                false -> error_value(body_too_large)
+            end
+    end;
+take(#{buffer := <<>>, eof := false}, _) ->
+    more;
+take(#{buffer := Buffer, size := null} = Reader, _) ->
+    {item, Buffer, Reader#{buffer := <<>>}};
+take(#{buffer := Buffer, size := N, kind := text, eof := EOF} = Reader, _) ->
+    Chars = unicode:characters_to_list(Buffer),
+    case length(Chars) >= N orelse EOF of
+        false ->
+            more;
+        true ->
+            {First, Rest} = lists:split(min(N, length(Chars)), Chars),
+            {item, unicode:characters_to_binary(First), Reader#{
+                buffer := unicode:characters_to_binary(Rest)
+            }}
+    end;
+take(#{buffer := Buffer, size := N, eof := EOF} = Reader, _) ->
+    case byte_size(Buffer) >= N orelse EOF of
+        false ->
+            more;
+        true ->
+            Count = min(N, byte_size(Buffer)),
+            <<Part:Count/binary, Rest/binary>> = Buffer,
+            {item, Part, Reader#{buffer := Rest}}
+    end.
+
+line_item(Line, Reader, Limits) ->
+    case within(byte_size(Line), line_bytes, Limits) of
+        true -> {item, Line, Reader};
+        false -> error_value(body_too_large)
+    end.
+
+parse_cache(Mode, S) ->
+    Meta = maps:get(metadata, S),
+    Result0 = openai_response:from_decoded(maps:get(cache, S), maps:get(raw_cache, S), Mode, Meta),
+    Result =
+        case {Result0, maps:get(page, S)} of
+            {{ok, Value}, Setup} when is_map(Setup) -> openai_response:with_page(Value, Setup);
+            _ -> Result0
+        end,
+    case Result of
+        {ok, Value1} -> {Result, S#{parsed := (maps:get(parsed, S))#{Mode => Value1}}};
+        _ -> {Result, S}
+    end.
+
+-doc false.
+handle_info({'DOWN', M, process, _, _}, #{owner_monitor := M} = S) ->
+    {stop, normal, S};
+handle_info({'DOWN', M, process, _, _}, #{app_monitor := M} = S) ->
+    {stop, normal, S};
+handle_info({'DOWN', M, process, _, _}, #{escape_cursor_monitor := M} = S) ->
+    {stop, normal, S#{cursor := undefined}};
+handle_info(release_materialized, S) ->
+    {stop, normal, S};
+handle_info(Message, #{pending := P} = S) when P =/= undefined ->
+    case gen_server:check_response(Message, P) of
+        {reply, Reply} ->
+            network_reply(Reply, S#{pending := undefined});
+        {error, _} ->
+            {noreply, fail_operation(error_value(connection_error), S#{pending := undefined})};
+        no_reply ->
+            other_info(Message, S)
+    end;
+handle_info(Message, S) ->
+    other_info(Message, S).
+
+network_reply(
+    {ok, #{stream_cursor := Net, status := Status, headers := H} = Http},
+    #{operation := {open, From}} = S
+) ->
+    {ok, Decoder} = openai_content:new(H, unbounded),
+    Meta = #{status => Status, headers => H, request_id => header(<<"x-request-id">>, H)},
+    New = maps:without([client, request], S#{
+        network := Net,
+        decoder := Decoder,
+        metadata => Meta,
+        operation := undefined,
+        opened := true
+    }),
+    opened(From, maps:get(raw_response, Http, undefined), New);
+network_reply({ok, Http}, #{operation := {open, From}} = S) when is_map(Http) ->
+    Bytes = maps:get(body, Http),
+    H = maps:get(headers, Http),
+    Result =
+        case
+            openai_content:decode_unbounded(
+                Bytes, H, maps:get(decoded_bytes, maps:get(limits, S), null)
+            )
+        of
+            {ok, Decoded} ->
+                case
+                    within(byte_size(Bytes), raw_bytes, maps:get(limits, S)) andalso
+                        within(byte_size(Decoded), decoded_bytes, maps:get(limits, S))
+                of
+                    true ->
+                        case openai_text:decode(Decoded, H) of
+                            {ok, Text} ->
+                                {error,
+                                    openai_error:from_http(Http#{body := Text, raw_body => Bytes})};
+                            DecodeError ->
+                                DecodeError
+                        end;
+                    false ->
+                        error_value(body_too_large)
+                end;
+            Error ->
+                Error
+        end,
+    gen_server:reply(From, Result),
+    {stop, normal, S#{operation := undefined}};
+network_reply({error, _} = Error, #{operation := {open, From}} = S) ->
+    gen_server:reply(From, Error),
+    {stop, normal, S#{operation := undefined}};
+network_reply({ok, Bytes}, S) when is_binary(Bytes) ->
+    RawCount = maps:get(raw_count, S) + byte_size(Bytes),
+    New = S#{raw_count := RawCount},
+    case within(RawCount, raw_bytes, maps:get(limits, S)) of
+        false ->
+            {noreply, fail_operation(error_value(body_too_large), New)};
+        true ->
+            case maps:get(operation, New) of
+                {reader, From, #{kind := raw} = Reader} ->
+                    {noreply, reader_progress(Bytes, false, Reader, From, New)};
+                {complete, From, Kind, Parts, Raw} ->
+                    {noreply,
+                        advance(New#{
+                            decoder := openai_content:push(Bytes, maps:get(decoder, New)),
+                            operation := {complete, From, Kind, Parts, [Bytes | Raw]}
+                        })};
+                _ ->
+                    {noreply,
+                        advance(New#{decoder := openai_content:push(Bytes, maps:get(decoder, New))})}
+            end
+    end;
+network_reply(eos, S) ->
+    {noreply, advance(S#{eof := true})};
+network_reply({error, _} = Error, S) ->
+    {noreply, fail_operation(Error, S)};
+network_reply(_, S) ->
+    {noreply, fail_operation(error_value(invalid_response), S)}.
+
+other_info({'DOWN', M, process, _, _}, #{driver_monitor := M, closed := false} = S) ->
+    {noreply, fail_operation(error_value(closed), S)};
+other_info(_, S) ->
+    {noreply, S}.
+
+close_network(#{closed := true, error := {error, #{kind := cleanup_timeout}} = Error} = S) ->
+    {Error, S};
+close_network(#{closed := true} = S) ->
+    {ok, S};
+close_network(#{network := undefined, driver := Pid, driver_monitor := M} = S) when is_pid(Pid) ->
+    Pid ! {http_stop, closed},
+    Result =
+        receive
+            {'DOWN', M, process, Pid, _} -> ok
+        after ?CLEANUP -> error_value(cleanup_timeout)
+        end,
+    {Result, reply_operation(error_value(closed), S#{closed := true})};
+close_network(#{network := undefined} = S) ->
+    {ok, S#{closed := true}};
+close_network(#{network := Net} = S) ->
+    Result = openai_stream:close(Net),
+    New = reply_operation(error_value(closed), S),
+    {Result, New#{
+        closed := true,
+        pending := undefined,
+        error :=
+            case Result of
+                ok -> maps:get(error, S);
+                _ -> Result
+            end
+    }}.
+
+reply_operation(_Reply, #{operation := undefined} = S) ->
+    S;
+reply_operation(Reply, #{operation := Op} = S) ->
+    gen_server:reply(element(2, Op), Reply),
+    S#{operation := undefined}.
+
+fail_operation(Error, S) ->
+    New = reply_operation(Error, S),
+    {_, Closed} = close_network(New),
+    Closed#{error := Error}.
+
+fail_reply(Error, S) ->
+    {_, New} = close_network(S),
+    {reply, Error, New#{error := Error}}.
+
+terminal_error(#{error := {error, _} = Error}) ->
+    Error;
+terminal_error(_) ->
+    error_value(closed).
+
+opened(From, <<"stream">>, S) ->
+    gen_server:reply(From, {ok, handle(S)}),
+    {noreply, S};
+opened(From, Marker, #{options := #{stream := true}} = S) ->
+    case Marker of
+        <<"true">> ->
+            escaped_cursor(From, raw, S);
+        undefined ->
+            escaped_cursor(From, plain, S);
+        <<>> ->
+            escaped_cursor(From, plain, S);
+        _ ->
+            gen_server:reply(From, {ok, handle(S)}),
+            {noreply, S}
+    end;
+opened(From, Marker, S) ->
+    Kind =
+        case Marker of
+            <<"true">> -> {escape, {raw, maps:get(mode, S)}};
+            undefined -> {escape, maps:get(mode, S)};
+            <<>> -> {escape, maps:get(mode, S)};
+            _ -> return_body
+        end,
+    {noreply, advance(S#{consumed := complete, operation := {complete, From, Kind, [], []}})}.
+
+escaped_cursor(From, Kind, S) ->
+    {ok, Cursor} = start_cursor(S),
+    Reply =
+        case Kind of
+            plain ->
+                {ok, Cursor};
+            raw ->
+                openai_response:from_http(
+                    (maps:get(metadata, S))#{
+                        stream_cursor => Cursor, body => <<>>, raw_response => <<"true">>
+                    },
+                    {raw, maps:get(mode, S)}
+                )
+        end,
+    gen_server:reply(From, Reply),
+    {noreply, S#{
+        cursor := Cursor, escape_cursor_monitor => monitor(process, maps:get(pid, Cursor))
+    }}.
+
+cursor_pid(Pid, #{cursor := #{pid := Pid}}) ->
+    true;
+cursor_pid(_, _) ->
+    false.
+
+start_cursor(S) ->
+    Limits =
+        case maps:get(stream_limits, maps:get(options, S), #{}) of
+            undefined -> #{};
+            L -> L
+        end,
+    openai_body_cursor:start(self(), maps:get(owner, S), maps:get(metadata, S), Limits).
+
+handle(S) ->
+    #{'$openai_body' => true, pid => self(), ref => maps:get(ref, S)}.
+
+valid_limits(L) when L =:= undefined; L =:= null ->
+    true;
+valid_limits(L) when is_map(L) ->
+    maps:keys(L) -- [raw_bytes, decoded_bytes, line_bytes] =:= [] andalso
+        lists:all(
+            fun(V) ->
+                V =:= null orelse V =:= undefined orelse (is_integer(V) andalso V >= 0)
+            end,
+            maps:values(L)
+        );
+valid_limits(_) ->
+    false.
+
+within(N, Key, Limits) ->
+    case maps:get(Key, Limits, null) of
+        null -> true;
+        undefined -> true;
+        Limit -> N =< Limit
+    end.
+
+header(Name, H) ->
+    case [V || {K, V} <- H, string:lowercase(K) =:= Name] of
+        [V | _] -> V;
+        [] -> undefined
+    end.
+
+safe_json(Bytes) ->
+    try
+        {ok, json:decode(openai_text:json_bytes(Bytes))}
+    catch
+        _:_ -> error_value(invalid_response)
+    end.
+
+error_value(Kind) ->
+    {error, #{kind => Kind, message => <<"HTTP body operation failed">>}}.
+
+-doc false.
+handle_cast(_, S) ->
+    {noreply, S}.
+
+-doc false.
+terminate(_, S) ->
+    _ = close_network(S),
+    _ =
+        case maps:get(cursor, S) of
+            undefined -> ok;
+            C -> _ = openai_body_cursor:release(C)
+        end,
+    case maps:get(decoder, S) of
+        undefined -> ok;
+        Decoder -> openai_content:close(Decoder)
+    end,
+    ok.
+
+-doc false.
+format_status(_) ->
+    #{state => redacted}.

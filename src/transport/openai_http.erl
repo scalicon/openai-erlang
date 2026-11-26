@@ -12,7 +12,7 @@ resource-level status classification and response models belong to resource APIs
 One driver owns one operation while a connection worker remains the Gun owner.
 """.
 
--export([request/3, cancel/2, init/7]).
+-export([request/3, request_async/3, cancel/2, init/7]).
 
 -export_type([request/0, response/0, options/0, result/0, headers/0]).
 
@@ -38,6 +38,8 @@ One driver owns one operation while a connection worker remains the Gun owner.
     cacerts => system | [binary()],
     follow_redirects => boolean(),
     stream => boolean(),
+    body_stream => boolean(),
+    body_limits => openai_body:limits(),
     stream_limits => openai_sse:limits()
 }.
 -type result() :: {ok, response()} | {error, openai:error()}.
@@ -126,6 +128,34 @@ request(Client, Request, Options) ->
                     Error
             end;
         false ->
+            error_result(invalid_argument)
+    end.
+
+-doc false.
+-spec request_async(openai:client(), request(), options()) ->
+    {ok, pid(), gen_server:request_id()} | {error, openai:error()}.
+request_async(Client, Request, Options) ->
+    Started = now_ms(),
+    case
+        {valid_options(Options), openai_request:prepare(Request), openai_client:http_target(Client)}
+    of
+        {true, {ok, Prepared}, {ok, Coordinator, Context, Overrides}} ->
+            case
+                proc_lib:start(
+                    ?MODULE,
+                    init,
+                    [Coordinator, Context, Overrides, Prepared, Options, Started, self()],
+                    infinity
+                )
+            of
+                {ok, Pid} -> {ok, Pid, gen_server:send_request(Pid, execute)};
+                _ -> error_result(internal_error)
+            end;
+        {_, {error, _} = Error, _} ->
+            Error;
+        {_, _, {error, _} = Error} ->
+            Error;
+        _ ->
             error_result(invalid_argument)
     end.
 
@@ -968,14 +998,41 @@ response_message(
 ->
     New = phase(read, now_ms(), State#{status => Status, headers => Headers}),
     case
-        Status >= 200 andalso Status < 300 andalso maps:get(stream, maps:get(options, State), false)
+        Status >= 200 andalso Status < 300 andalso
+            (maps:get(stream, maps:get(options, State), false) orelse
+                maps:get(body_stream, maps:get(options, State), false))
     of
         true ->
             sse_open(Fin, New);
         false ->
-            case Fin of
-                fin -> response_complete([], New);
-                nofin -> New
+            Follow = maps:get(
+                follow_redirects,
+                maps:get(options, State),
+                maps:get(follow_redirects, maps:get(config, State), true)
+            ),
+            WillRedirect =
+                Follow andalso header(<<"location">>, Headers) =/= undefined andalso
+                    lists:member(Status, [301, 302, 303, 307, 308]),
+            RetryUnread =
+                not WillRedirect andalso
+                    not (Status =:= 401 andalso maps:is_key(workload_token, State)) andalso
+                    maps:get(body_stream, maps:get(options, State), false) andalso
+                    maps:get(retries_taken, State) < maps:get(max_retries, State, 0) andalso
+                    openai_retry:eligible(
+                        {ok, #{status => Status, headers => Headers, body => <<>>, trailers => []}},
+                        erlang:system_time(millisecond)
+                    ),
+            case {RetryUnread, Fin} of
+                {true, _} ->
+                    finish(
+                        {ok, #{status => Status, headers => Headers, body => <<>>, trailers => []}},
+                        false,
+                        New
+                    );
+                {false, fin} ->
+                    response_complete([], New);
+                {false, nofin} ->
+                    New
             end
     end;
 response_message(
@@ -999,7 +1056,18 @@ response_message(
     } = State
 ) ->
     Size = Bytes + byte_size(Data),
-    case Size > ?MAX_BODY_BYTES of
+    Options = maps:get(options, State),
+    Limit =
+        case maps:get(body_stream, Options, false) of
+            true ->
+                case maps:get(body_limits, Options, #{}) of
+                    L when is_map(L) -> maps:get(raw_bytes, L, null);
+                    _ -> null
+                end;
+            false ->
+                ?MAX_BODY_BYTES
+        end,
+    case is_integer(Limit) andalso Size > Limit of
         true ->
             interrupt(body_too_large, State);
         false ->
@@ -1486,6 +1554,8 @@ valid_options(Options) when is_map(Options) ->
         follow_redirects,
         max_retries,
         stream,
+        body_stream,
+        body_limits,
         stream_limits
     ]) andalso
         is_boolean(maps:get(stream, Options, false)) andalso
@@ -1509,7 +1579,15 @@ valid_stream_limits(_) ->
 sse_open(
     Fin, #{from := From, request := #{ref := Ref}, status := Status, headers := Headers} = State
 ) ->
-    case openai_content:new(Headers) of
+    BodyTransport = maps:get(body_stream, maps:get(options, State), false),
+    case
+        openai_content:new(
+            case BodyTransport of
+                true -> [];
+                false -> Headers
+            end
+        )
+    of
         {error, _} = Error ->
             interrupt_result(Error, State);
         {ok, Decoder} ->
@@ -1544,6 +1622,7 @@ sse_open(
                 from := undefined,
                 phase_deadline := infinity,
                 sse => #{
+                    body_transport => BodyTransport,
                     parser => openai_sse:new(Limits),
                     decoder => Decoder,
                     tail => <<>>,
@@ -1641,6 +1720,31 @@ sse_call(Action, {Caller, _} = From, #{sse := SSE, stage := Stage} = State) ->
 
 sse_progress(#{sse := #{waiter := undefined}} = State) ->
     State#{phase_deadline := infinity};
+sse_progress(
+    #{sse := #{body_transport := true, decoder := Decoder, waiter := Waiter} = SSE} = State
+) ->
+    case openai_content:next(Decoder) of
+        {data, Bytes, NewDecoder} ->
+            gen_server:reply(Waiter, {ok, Bytes}),
+            State#{
+                phase_deadline := infinity, sse := SSE#{decoder := NewDecoder, waiter := undefined}
+            };
+        {more, NewDecoder} ->
+            New = State#{sse := SSE#{decoder := NewDecoder}},
+            case {maps:get(ended, SSE), maps:get(credit, SSE)} of
+                {true, _} ->
+                    finish({ok, #{}}, true, New);
+                {false, true} ->
+                    phase(read, now_ms(), New);
+                {false, false} ->
+                    ok = gun:update_flow(
+                        maps:get(connection, maps:get(lease, State)), maps:get(stream, State), 1
+                    ),
+                    phase(read, now_ms(), New#{sse := (maps:get(sse, New))#{credit := true}})
+            end;
+        Error ->
+            interrupt_result(Error, State)
+    end;
 sse_progress(#{sse := #{tail := Tail, parser := Parser} = SSE} = State) ->
     case openai_sse:next(Tail, Parser) of
         {error, _} = Error ->

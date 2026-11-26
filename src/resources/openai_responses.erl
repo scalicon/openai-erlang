@@ -87,7 +87,8 @@ explicit schema/application-validator mapping. No tool execution or file convers
 -type compact_options() :: model_options(compaction).
 -type model_options(Mode) :: #{
     stream_limits => openai_sse:limits(),
-    response_mode => Mode | {raw, Mode},
+    response_mode => Mode | {raw, Mode} | {body, Mode},
+    body_limits => openai_body:limits(),
     extra_headers => openai_request:headers() | null | undefined,
     extra_query => openai_request:query() | null | undefined,
     extra_body => typed_object() | null | undefined,
@@ -97,7 +98,11 @@ explicit schema/application-validator mapping. No tool execution or file convers
     follow_redirects => boolean()
 }.
 -type result() ::
-    {ok, openai_response:response() | openai_stream:stream() | openai_request:json_value()}
+    {ok,
+        openai_body:body()
+        | openai_response:response()
+        | openai_stream:stream()
+        | openai_request:json_value()}
     | {error, openai:error()}.
 -type retrieve_params() :: #{
     include => optional([binary()] | null),
@@ -117,7 +122,8 @@ explicit schema/application-validator mapping. No tool execution or file convers
     service_tier => optional(binary() | null)
 }.
 -type delete_options() :: #{
-    response_mode => none | {raw, none},
+    response_mode => none | {raw, none} | {body, none},
+    body_limits => openai_body:limits(),
     extra_headers => openai_request:headers() | null | undefined,
     extra_query => openai_request:query() | null | undefined,
     extra_body => typed_object() | null | undefined,
@@ -126,7 +132,8 @@ explicit schema/application-validator mapping. No tool execution or file convers
     max_retries => non_neg_integer() | undefined,
     follow_redirects => boolean()
 }.
--type delete_result() :: {ok, null | openai_response:response()} | {error, openai:error()}.
+-type delete_result() ::
+    {ok, null | openai_response:response() | openai_body:body()} | {error, openai:error()}.
 
 -doc """
 Creates a buffered Response, equivalent to create(Client, Params, #{}).
@@ -279,9 +286,9 @@ prepare_existing(ID, Params, Options, Method) when
         %% endpoint cast here, not a second HTTP or response adapter.
         {Allowed, Default} =
             case Method of
-                retrieve -> {[responses, {raw, responses}], responses};
-                cancel -> {[responses, {raw, responses}], responses};
-                delete -> {[none, {raw, none}], none}
+                retrieve -> {[responses, {raw, responses}, {body, responses}], responses};
+                cancel -> {[responses, {raw, responses}, {body, responses}], responses};
+                delete -> {[none, {raw, none}, {body, none}], none}
             end,
         Mode = maps:get(response_mode, Options, Default),
         case lists:member(Mode, Allowed) of
@@ -386,10 +393,11 @@ prepare_body(Params, Options, Model) when is_map(Params), is_map(Options) ->
             total_timeout_ms,
             max_retries,
             follow_redirects,
-            stream_limits
+            stream_limits,
+            body_limits
         ]),
         Mode = maps:get(response_mode, Options, Model),
-        case Mode =:= Model orelse Mode =:= {raw, Model} of
+        case Mode =:= Model orelse Mode =:= {raw, Model} orelse Mode =:= {body, Model} of
             true -> ok;
             false -> throw(unsupported_option)
         end,
@@ -431,7 +439,8 @@ prepare_body(Params, Options, Model) when is_map(Params), is_map(Options) ->
             _ -> ok
         end,
         Base = maps:with(
-            [timeout, total_timeout_ms, max_retries, follow_redirects, stream_limits], Options
+            [timeout, total_timeout_ms, max_retries, follow_redirects, stream_limits, body_limits],
+            Options
         ),
         {ok, Base#{
             stream => Model =:= responses andalso maps:get(stream, Params, false) =:= true,

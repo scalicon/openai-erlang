@@ -29,7 +29,8 @@
     page_kind := kind(),
     item_mode := item_mode(),
     method => get | head | post | put | patch | delete | options,
-    response_mode => page | {raw, page},
+    response_mode => page | {raw, page} | {body, page},
+    body_limits => openai_body:limits(),
     query => openai_request:query(),
     headers => openai_request:headers(),
     json => openai_request:json_value() | omit | undefined,
@@ -46,9 +47,11 @@
     model := openai_response:response(),
     context := #{client := openai:client(), path := binary(), options := options()}
 }.
--type result() :: {ok, page() | openai_response:response()} | {error, openai:error()}.
+-type result() ::
+    {ok, page() | openai_response:response() | openai_body:body()} | {error, openai:error()}.
 -type resource_options() :: #{
-    response_mode => page | {raw, page},
+    response_mode => page | {raw, page} | {body, page},
+    body_limits => openai_body:limits(),
     extra_headers => openai_request:headers() | null | undefined,
     extra_query => openai_request:query() | null | undefined,
     extra_body => map() | null | undefined,
@@ -81,7 +84,8 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
             timeout,
             total_timeout_ms,
             max_retries,
-            follow_redirects
+            follow_redirects,
+            body_limits
         ],
         true = lists:all(
             fun(K) ->
@@ -93,6 +97,7 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
             case maps:get(response_mode, Options, page) of
                 page -> binary;
                 {raw, page} -> {raw, binary};
+                {body, page} -> {body, binary};
                 _ -> throw(unsupported_option)
             end,
         Fields = [query, headers, json, body],
@@ -102,9 +107,16 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
         },
         case openai:request(Client, Req, HTTPOptions) of
             {ok, Value} ->
-                openai_response:with_page(Value, #{
-                    client => Client, path => Path, options => Options
-                });
+                case Value of
+                    #{'$openai_body' := true} ->
+                        openai_body:with_page(Value, #{
+                            client => Client, path => Path, options => Options
+                        });
+                    _ ->
+                        openai_response:with_page(Value, #{
+                            client => Client, path => Path, options => Options
+                        })
+                end;
             Error ->
                 Error
         end
@@ -128,7 +140,8 @@ resource_request(Client, Path, Params, Options, ItemMode, Names) when
                     timeout,
                     total_timeout_ms,
                     max_retries,
-                    follow_redirects
+                    follow_redirects,
+                    body_limits
                 ])
             end,
             maps:keys(Options)
@@ -150,7 +163,8 @@ resource_request(Client, Path, Params, Options, ItemMode, Names) when
         ExtraQuery = absent(maps:get(extra_query, Options, undefined), #{}),
         {ok, Query} = openai_request:merge_query(Named, ExtraQuery),
         Base = (maps:with(
-            [timeout, total_timeout_ms, max_retries, follow_redirects, response_mode], Options
+            [timeout, total_timeout_ms, max_retries, follow_redirects, response_mode, body_limits],
+            Options
         ))#{
             page_kind => cursor,
             item_mode => ItemMode,
