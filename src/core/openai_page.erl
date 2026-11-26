@@ -107,16 +107,9 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
         },
         case openai:request(Client, Req, HTTPOptions) of
             {ok, Value} ->
-                case Value of
-                    #{'$openai_body' := true} ->
-                        openai_body:with_page(Value, #{
-                            client => Client, path => Path, options => Options
-                        });
-                    _ ->
-                        openai_response:with_page(Value, #{
-                            client => Client, path => Path, options => Options
-                        })
-                end;
+                openai_response:with_page(Value, #{
+                    client => Client, path => Path, options => Options
+                });
             Error ->
                 Error
         end

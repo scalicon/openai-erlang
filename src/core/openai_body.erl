@@ -335,6 +335,7 @@ init({Owner, Ref, Client, Request, Options, Mode}) ->
         parsed => #{},
         page => undefined,
         cursor => undefined,
+        cursor_process => undefined,
         error => undefined
     }}.
 
@@ -391,7 +392,7 @@ body_call(close, _, S) ->
 body_call(release, _, S) ->
     {Result, New} = close_network(S),
     CursorResult =
-        case maps:get(cursor, New) of
+        case maps:get(cursor_process, New) of
             undefined -> ok;
             C -> openai_body_cursor:release(C)
         end,
@@ -467,9 +468,11 @@ parse_start(Mode, _From, #{options := #{stream := true}} = S) ->
             {reply, error_value(unsupported_option), S};
         true ->
             case start_cursor(S) of
-                {ok, Cursor} ->
+                {ok, Cursor, Pid} ->
                     P = maps:get(parsed, S),
-                    {reply, {ok, Cursor}, S#{cursor := Cursor, parsed := P#{Mode => Cursor}}};
+                    {reply, {ok, Cursor}, S#{
+                        cursor := Cursor, cursor_process := Pid, parsed := P#{Mode => Cursor}
+                    }};
                 Error ->
                     {reply, Error, S}
             end
@@ -583,8 +586,8 @@ advance(#{decoder := Decoder} = S) ->
             fail_operation(Error, S)
     end.
 
-network_next(#{pid := Pid, ref := Ref}) ->
-    gen_server:send_request(Pid, {sse, Ref, next}).
+network_next(Stream) ->
+    openai_stream:send_next(Stream).
 
 decoded(Bytes, S) ->
     Count = maps:get(decoded_count, S) + byte_size(Bytes),
@@ -772,7 +775,7 @@ handle_info({'DOWN', M, process, _, _}, #{owner_monitor := M} = S) ->
 handle_info({'DOWN', M, process, _, _}, #{app_monitor := M} = S) ->
     {stop, normal, S};
 handle_info({'DOWN', M, process, _, _}, #{escape_cursor_monitor := M} = S) ->
-    {stop, normal, S#{cursor := undefined}};
+    {stop, normal, S#{cursor := undefined, cursor_process := undefined}};
 handle_info(release_materialized, S) ->
     {stop, normal, S};
 handle_info(Message, #{pending := P} = S) when P =/= undefined ->
@@ -940,7 +943,7 @@ opened(From, Marker, S) ->
     {noreply, advance(S#{consumed := complete, operation := {complete, From, Kind, [], []}})}.
 
 escaped_cursor(From, Kind, S) ->
-    {ok, Cursor} = start_cursor(S),
+    {ok, Cursor, Pid} = start_cursor(S),
     Reply =
         case Kind of
             plain ->
@@ -955,10 +958,10 @@ escaped_cursor(From, Kind, S) ->
         end,
     gen_server:reply(From, Reply),
     {noreply, S#{
-        cursor := Cursor, escape_cursor_monitor => monitor(process, maps:get(pid, Cursor))
+        cursor := Cursor, cursor_process := Pid, escape_cursor_monitor => monitor(process, Pid)
     }}.
 
-cursor_pid(Pid, #{cursor := #{pid := Pid}}) ->
+cursor_pid(Pid, #{cursor_process := Pid}) ->
     true;
 cursor_pid(_, _) ->
     false.
@@ -1018,7 +1021,7 @@ handle_cast(_, S) ->
 terminate(_, S) ->
     _ = close_network(S),
     _ =
-        case maps:get(cursor, S) of
+        case maps:get(cursor_process, S) of
             undefined -> ok;
             C -> _ = openai_body_cursor:release(C)
         end,

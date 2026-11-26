@@ -484,11 +484,13 @@ parse(_) ->
     error_value(invalid_argument).
 
 -doc false.
--spec with_page(response(), map()) -> openai_page:result().
+-spec with_page(response() | openai_body:body(), map()) -> openai_page:result().
 with_page(#{'$openai_response' := true, mode := {raw, binary}} = Raw, Context) ->
     {ok, Raw#{page_config => Context}};
-with_page(Response, Context) ->
-    openai_page:from_response(Response, Context).
+with_page(#{'$openai_response' := true} = Response, Context) ->
+    openai_page:from_response(Response, Context);
+with_page(Body, Context) ->
+    openai_body:with_page(Body, Context).
 
 -doc false.
 -spec page_model(response(), openai_page:kind(), openai_page:item_mode()) ->

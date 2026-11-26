@@ -10,6 +10,7 @@
     as_chat/1,
     next/1,
     raw_next/1,
+    send_next/1,
     close/1,
     fold/3,
     consume/2,
@@ -59,6 +60,11 @@ next(Stream) ->
 -spec raw_next(stream()) -> result().
 raw_next(Stream) ->
     call(Stream, next).
+
+-doc false.
+-spec send_next(stream()) -> gen_server:request_id().
+send_next(#{'$openai_stream' := true, pid := Pid, ref := Ref}) ->
+    gen_server:send_request(Pid, {sse, Ref, next}).
 
 -doc "Close owned I/O and confirm bounded cleanup; may be called from another process.".
 -spec close(stream()) -> ok | {error, openai:error()}.

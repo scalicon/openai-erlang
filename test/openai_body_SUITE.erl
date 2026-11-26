@@ -37,7 +37,8 @@
     redirect_retry_precedence/1,
     reader_generations/1,
     short_text_chunks/1,
-    non_json_fallback/1
+    non_json_fallback/1,
+    cursor_truthiness/1
 ]).
 
 suite() ->
@@ -73,7 +74,8 @@ all() ->
         redirect_retry_precedence,
         reader_generations,
         short_text_chunks,
-        non_json_fallback
+        non_json_fallback,
+        cursor_truthiness
     ].
 
 init_per_testcase(_, Config) ->
@@ -791,14 +793,118 @@ header_markers(_) ->
 
 timeouts(_) ->
     controlled(fun(C) ->
+        Budget = 60000,
         {ok, B} = openai:get(C, <<"/chunks">>, #{
             response_mode => {body, binary},
-            timeout => #{connect => null, read => 10, write => null, pool => null}
+            timeout => #{connect => null, read => Budget, write => null, pool => null}
         }),
-        _ = stream_handler(),
-        ?assertMatch({error, #{kind := timeout, phase := read}}, openai_body:read(B)),
-        ok = openai_body:release(B)
+        ?assertMatch(#{status := 200}, openai_body:metadata(B)),
+        Handler = stream_handler(),
+        Barrier = make_ref(),
+        Handler ! {barrier, Barrier, self()},
+        receive
+            {fixture_waiting, Handler, Barrier} -> ok
+        after 2000 -> error(no_header_barrier)
+        end,
+        {Driver, _} = DriverMonitor = body_monitors(B),
+        Owner = maps:get(pid, inspect_body(B)),
+        OwnerMonitor = monitor(process, Owner),
+        Parent = self(),
+        Pattern = {openai_http, phase, 3},
+        {match_spec, Previous} = erlang:trace_info(Pattern, match_spec),
+        %% Trace only arity and the routing identifiers, never request/auth state.
+        1 = erlang:trace_pattern(
+            Pattern,
+            [
+                {[read, '_', '$1'], [], [
+                    {message,
+                        {{
+                            {map_get, connection, {map_get, lease, '$1'}},
+                            {map_get, worker, {map_get, lease, '$1'}},
+                            {map_get, stream, '$1'}
+                        }}}
+                ]}
+            ],
+            [local]
+        ),
+        {Controller, ControllerMonitor} = spawn_monitor(fun() ->
+            expire_body_read(Parent, Driver, Budget)
+        end),
+        try
+            1 = erlang:trace(Driver, true, [call, arity, {tracer, Controller}]),
+            ?assertMatch({error, #{kind := timeout, phase := read}}, openai_body:read(B)),
+            receive
+                {body_read_expired, Controller} -> ok
+            after 3000 -> error(no_controlled_read_timeout)
+            end,
+            down(DriverMonitor),
+            down({Controller, ControllerMonitor})
+        after
+            _ =
+                try
+                    erlang:trace(Driver, false, [call])
+                catch
+                    error:badarg -> ok
+                end,
+            1 = erlang:trace_pattern(Pattern, Previous, [local]),
+            _ = exit(Controller, kill),
+            ok = openai_body:release(B)
+        end,
+        down({Owner, OwnerMonitor}),
+        ?assertMatch({ok, _}, openai:get(C, <<"/ok">>, #{response_mode => text}))
     end).
+
+expire_body_read(Parent, Driver, Budget) ->
+    receive
+        {trace, Driver, call, {openai_http, phase, 3}, {Gun, Worker, Stream}} ->
+            Monitors = [{P, monitor(process, P)} || P <- [Gun, Worker]],
+            %% Existing progress events carry their timestamp. Expire only the
+            %% read phase entered after header delivery, without a wall-clock race.
+            Driver !
+                {http_phase, Gun, Stream, read, progress,
+                    erlang:monotonic_time(millisecond) - Budget},
+            lists:foreach(
+                fun({Pid, Monitor}) ->
+                    receive
+                        {'DOWN', Monitor, process, Pid, _} -> ok
+                    after 3000 -> error(body_transport_not_down)
+                    end
+                end,
+                Monitors
+            ),
+            Parent ! {body_read_expired, self()}
+    after 3000 -> error(no_body_read_phase)
+    end.
+
+cursor_truthiness(_) ->
+    lists:foreach(
+        fun(Value) ->
+            Event = #{<<"error">> => Value},
+            Bytes =
+                <<"data: ", (iolist_to_binary(json:encode(Event)))/binary, "\n\ndata: [DONE]\n\n">>,
+            with_routes(#{<<"/v1/responses">> => [step(Bytes)]}, fun(C) ->
+                {ok, B} = openai_responses:create(C, #{stream => true}, #{
+                    response_mode => {body, responses}
+                }),
+                try
+                    {ok, S} = openai_body:parse(B),
+                    if
+                        Value == 0 ->
+                            ?assertEqual({ok, Event}, openai_stream:next(S));
+                        true ->
+                            ?assertMatch(
+                                {error, #{kind := api_error, body := Value}}, openai_stream:next(S)
+                            )
+                    end,
+                    ?assertEqual(eos, openai_stream:next(S)),
+                    ok = openai_stream:close(S)
+                after
+                    ok = openai_body:release(B)
+                end
+            end)
+        end,
+        [0, +0.0, -0.0, 0.5]
+    ).
 
 retry(_) ->
     controlled(fun(C) ->
@@ -1045,7 +1151,12 @@ release_cursor_race(_) ->
             Owner ! done,
             down({Owner, OM})
         after
-            _ = catch sys:resume(Cursor),
+            _ =
+                try
+                    sys:resume(Cursor)
+                catch
+                    _:_ -> ok
+                end,
             Owner ! next,
             Owner ! done,
             _ = openai_body:release(B)

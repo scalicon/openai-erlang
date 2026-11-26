@@ -16,8 +16,8 @@
     format_status/1
 ]).
 
--spec release(openai_stream:stream()) -> ok | {error, openai:error()}.
-release(#{pid := Pid}) ->
+-spec release(pid()) -> ok | {error, openai:error()}.
+release(Pid) ->
     M = monitor(process, Pid),
     try gen_server:call(Pid, release, 2000) of
         ok ->
@@ -33,16 +33,16 @@ release(#{pid := Pid}) ->
     end.
 
 -spec start(pid(), pid(), openai_response:metadata()) ->
-    {ok, openai_stream:stream()} | {error, openai:error()}.
+    {ok, openai_stream:stream(), pid()} | {error, openai:error()}.
 start(Body, Owner, Metadata) ->
     start(Body, Owner, Metadata, #{}).
 
 -spec start(pid(), pid(), openai_response:metadata(), openai_sse:limits()) ->
-    {ok, openai_stream:stream()} | {error, openai:error()}.
+    {ok, openai_stream:stream(), pid()} | {error, openai:error()}.
 start(Body, Owner, Metadata, Limits) ->
     Ref = make_ref(),
     case gen_server:start(?MODULE, {Body, Owner, Ref, Limits}, []) of
-        {ok, Pid} -> {ok, openai_stream:cursor(Pid, Ref, Metadata)};
+        {ok, Pid} -> {ok, openai_stream:cursor(Pid, Ref, Metadata), Pid};
         _ -> failure(internal_error)
     end.
 
@@ -244,7 +244,7 @@ terminal(Error, S) ->
     begin_close({deliver, Error}, S).
 
 truthy(Value) when
-    Value =:= null; Value =:= false; Value =:= 0; Value =:= 0.0; Value =:= <<>>; Value =:= []
+    Value =:= null; Value =:= false; Value == 0; Value =:= <<>>; Value =:= []
 ->
     false;
 truthy(Value) when is_map(Value), map_size(Value) =:= 0 ->
