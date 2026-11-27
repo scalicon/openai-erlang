@@ -61,7 +61,8 @@
     path := binary(),
     query => query(),
     headers => headers(),
-    body => binary(),
+    body => openai_upload:source(),
+    files => [{binary(), openai_upload:part()}],
     json => json_value() | omit | undefined
 }.
 -type prepared() :: #{
@@ -74,14 +75,16 @@
     query := query(),
     security := security(),
     header_layers := [headers()],
-    body := binary()
+    raw_body => boolean(),
+    multipart_data => json_value() | omit | undefined,
+    body := openai_upload:body()
 }.
 -type wire() :: #{
     url := binary(),
     method := binary(),
     target := binary(),
     headers := wire_headers(),
-    body := binary()
+    body := openai_upload:body()
 }.
 -type failure() :: {error, openai:error()}.
 
@@ -108,7 +111,7 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
         check(
             lists:all(
                 fun(K) ->
-                    lists:member(K, [ref, method, path, query, headers, body, json, security])
+                    lists:member(K, [ref, method, path, query, headers, body, json, security, files])
                 end,
                 maps:keys(Request)
             )
@@ -158,6 +161,8 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
             path => Encoded,
             query => Query,
             header_layers => [Defaults, Custom, Final],
+            raw_body => Method =/= get andalso maps:is_key(body, Request),
+            multipart_data => maps:get(json, Request, undefined),
             body => Body
         },
         case Origin of
@@ -193,8 +198,14 @@ build(Base, Key, ClientHeaders, ClientQuery, Prepared) ->
 build(Base, Key, ClientHeaders, ClientQuery, SDKHeaders, Prepared) ->
     %% The driver checks before credentials; this also protects direct builder use.
     case validate_origin(Base, Prepared) of
-        ok -> build_wire(Base, Key, ClientHeaders, ClientQuery, SDKHeaders, Prepared);
-        Error -> Error
+        ok ->
+            try
+                build_wire(Base, Key, ClientHeaders, ClientQuery, SDKHeaders, Prepared)
+            catch
+                throw:invalid_argument -> invalid()
+            end;
+        Error ->
+            Error
     end.
 
 %% Internal auth preparation only: provider/exchange code owns final auth.
@@ -243,6 +254,16 @@ build_wire(
         Custom,
         Final
     ]),
+    case
+        {
+            maps:get(internal_unsigned, Prepared, false),
+            maps:get(raw_body, Prepared, false),
+            lists:keyfind(<<"content-type">>, 1, MergedHeaders)
+        }
+    of
+        {false, true, {_, <<"multipart/form-data", _/binary>>}} -> throw(invalid_argument);
+        _ -> ok
+    end,
     %% HTTPX supplies its own Accept default after an SDK POST/DELETE omission.
     Headers =
         case
@@ -730,9 +751,15 @@ fixed_float(M, Exp) ->
             >>
     end.
 
--spec body(request(), method()) -> {binary(), boolean()}.
+-spec body(request(), method()) -> {binary() | openai_upload:plan(), boolean()}.
 body(_, get) ->
     {<<>>, false};
+body(#{files := _} = Request, _) ->
+    {openai_upload:plan(Request), false};
+body(#{body := Source} = Request, _) when not is_binary(Source) ->
+    Json = maps:get(json, Request, undefined),
+    check(Json =:= undefined orelse Json =:= omit orelse Json =:= null),
+    {openai_upload:plan(Request), false};
 body(Request, Method) ->
     Json = maps:get(json, Request, undefined),
     Present = Json =/= undefined andalso Json =/= omit andalso Json =/= null,

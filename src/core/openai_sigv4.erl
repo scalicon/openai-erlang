@@ -3,7 +3,7 @@
 
 -module(openai_sigv4).
 
--moduledoc "Internal buffered Bedrock signing over final request bytes.".
+-moduledoc "Internal Bedrock signing over final request bytes or a resettable upload prehash.".
 
 -export([sign/5, sign_google/4, host_header/1]).
 
@@ -54,7 +54,7 @@ sign(Wire, Credentials, Region, Service, Timestamp, Style) ->
                     true = valid(Token),
                     Headers1 ++ [{<<"x-amz-security-token">>, Token}]
             end,
-        Hash = hex(crypto:hash(sha256, maps:get(body, Wire))),
+        Hash = hex(openai_upload:hash(maps:get(body, Wire))),
         Headers =
             case {Style, Service} of
                 {google, _} -> Headers2;

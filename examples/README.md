@@ -1,5 +1,44 @@
 # Client examples
 
+## Multipart upload
+
+[multipart_upload.erl](multipart_upload.erl) sends an SDK-owned file through
+`openai:post/3`, parses the raw JSON twice, then confirms DELETE and GET404.
+It also provides `producer/1`, an explicit callback/reset/close alternative.
+The example uses a fake key and the local fixture; it does not enable a Files
+resource module or assume that an upload purpose permits content downloads.
+
+Run from the repository root on OTP27+:
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/client-examples
+erlc -Werror -o _checkout/tmp/client-examples examples/multipart_upload.erl
+OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
+  -pa _build/test/lib/openai/test _checkout/tmp/client-examples -eval '
+{ok,_} = application:ensure_all_started(cowboy),
+Step = fun(Status,Body) -> #{response => #{status => Status,
+    headers => #{<<"content-type">> => <<"application/json">>,
+        <<"x-request-id">> => <<"req_example">>},body => Body}} end,
+F = openai_https_fixture:start(#{routes => #{
+    <<"/v1/files">> => [Step(200,<<"{\"id\":\"file_fixture\",\"bytes\":20}">>)],
+    <<"/v1/files/file_fixture">> => [Step(200,<<"{\"id\":\"file_fixture\",\"deleted\":true}">>),
+        Step(404,<<"{\"error\":{\"message\":\"missing\"}}">>)]}}),
+CA = <<"_checkout/tmp/multipart-example-ca.pem">>,
+Input = <<"_checkout/tmp/multipart-example.txt">>,
+try
+    ok = file:write_file(CA,public_key:pem_encode([
+        {list_to_atom("Certificate"),D,not_encrypted} || D <- maps:get(cacerts,F)])),
+    ok = file:write_file(Input,<<"SDK multipart smoke\n">>),
+    ok = multipart_upload:run(<<(maps:get(url,F))/binary,"v1">>,CA,Input),
+    ok = openai_https_fixture:assert_complete(F)
+after
+    ok = openai_https_fixture:stop(F),
+    file:delete(CA), file:delete(Input)
+end,
+halt().'
+```
+
 ## Pagination
 
 [pagination.erl](pagination.erl) uses public Chat list/next Page calls, an early

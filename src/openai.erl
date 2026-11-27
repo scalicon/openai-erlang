@@ -51,7 +51,8 @@ See docs/CONTRACTS.md.
     query => openai_request:query(),
     headers => openai_request:headers(),
     json => openai_request:json_value() | omit | undefined,
-    body => binary()
+    body => openai_upload:source(),
+    files => [{binary(), openai_upload:part()}]
 }.
 -type request_options() :: #{
     stream => boolean(),
@@ -77,7 +78,8 @@ See docs/CONTRACTS.md.
     query => openai_request:query(),
     headers => openai_request:headers(),
     json => openai_request:json_value() | omit | undefined,
-    body => binary()
+    body => openai_upload:source(),
+    files => [{binary(), openai_upload:part()}]
 }.
 -type response_value() ::
     openai_body:body()
@@ -132,13 +134,13 @@ security accepts only boolean bearer_auth/admin_api_key_auth flags; absent means
 both true, bearer first and admin fallback. An explicit map replaces that default;
 missing flags are false. Resource wrappers select their own authentication.
 Non-2xx results are classified after retries, including raw mode. Unsupported
-options/modes fail before credential evaluation or networking. No resource method,
-multipart or arbitrary Python cast/coercion is implied. stream=true with the
+options/modes fail before credential evaluation or networking. Multipart sources
+use explicit files/body descriptors; arbitrary Python casts/iterables are not implied. stream=true with the
 Responses modes selects a pull SSE cursor; stream_limits are optional byte budgets.
 """.
 -spec request(client(), request(), request_options()) -> result().
 request(Client, Request, #{response_mode := Mode} = Options) when is_map(Request) ->
-    RequestKeys = [method, path, query, headers, json, body],
+    RequestKeys = [method, path, query, headers, json, body, files],
     OptionKeys = [
         response_mode,
         security,
@@ -236,7 +238,7 @@ delete(Client, Path, Options) ->
     verb(Client, delete, Path, Options).
 
 verb(Client, Method, Path, Options) when is_map(Options) ->
-    Fields = [query, headers, json, body],
+    Fields = [query, headers, json, body, files],
     Request = (maps:with(Fields, Options))#{method => Method, path => Path},
     request(Client, Request, maps:without(Fields, Options));
 verb(_, _, _, _) ->

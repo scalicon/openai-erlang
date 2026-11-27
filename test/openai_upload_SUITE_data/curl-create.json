@@ -1,0 +1,11 @@
+{
+  "object": "file",
+  "id": "file_fixture",
+  "purpose": "user_data",
+  "filename": "smoke.txt",
+  "bytes": 20,
+  "created_at": 1795798139,
+  "expires_at": null,
+  "status": "processed",
+  "status_details": null
+}

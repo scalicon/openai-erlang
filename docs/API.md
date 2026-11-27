@@ -8,6 +8,7 @@
 - [openai:platform_headers/0](#openaiplatform_headers0)
 - [Client request methods](#client-request-methods)
   - [Request security](#request-security)
+  - [Multipart and upload sources](#multipart-and-upload-sources)
 - [Responses](#responses)
   - [Responses SSE streams](#responses-sse-streams)
     - [Raw streaming](#raw-streaming)
@@ -170,7 +171,7 @@ These are low-level Client methods; buffered Responses create is documented belo
 
 `openai:request()` requires atom `method` (`get`, `head`, `post`, `put`, `patch`,
 `delete`, `options`) and binary `path`. Optional fields are `query`, `headers`,
-`json` and binary `body`. `json` is JSON-native input; `body` is raw bytes, the
+`json`, `body` and `files`. `json` is JSON-native input; binary `body` is raw bytes, the
 counterpart of Python `content`. GET ignores both and removes Content-Type.
 Other methods reject simultaneous JSON and raw bodies, and default to
 Content-Type application/json unless overridden or omitted. Body omission/null rules are in the
@@ -182,7 +183,7 @@ An internal request reference is generated; callers do not supply one.
 timing/retry options inherit Client values. `verb_options()` additionally accepts
 `query`, `headers`, `json` and `body`; the verb fixes method and takes `path` as
 its second argument. TLS/proxy settings belong to Client options. Arbitrary
-casts, multipart/files and unknown options are explicitly rejected. `stream => true`
+casts and unknown options are explicitly rejected. `stream => true`
 is supported with `responses` / `{raw,responses}` and the same optional
 `stream_limits`; it selects the SSE cursor described below.
 
@@ -235,6 +236,55 @@ Handle results with `case`, including `authentication_error`, `rate_limit`,
 status/transport/timeout errors; inspect safe `kind`/`status` rather than logging
 the entire Error. See [errors](#error-values), [contracts](CONTRACTS.md#public-client-requests)
 and the runnable sequential/concurrent [example](../examples/public_requests.erl).
+
+### Multipart and upload sources
+
+`openai:request/3` and the verb helpers accept `files => [{Field, Part}]`.
+Use ordered binary pairs for repeated file fields. For an ordinary multipart form,
+set Content-Type to `multipart/form-data` and supply form values through `json`:
+
+```erlang
+openai:post(Client, <<"/files">>, #{
+    response_mode => json,
+    headers => [{<<"Content-Type">>, <<"multipart/form-data">>}],
+    json => #{<<"purpose">> => <<"user_data">>},
+    files => [{<<"file">>, {<<"smoke.txt">>, {file, Path}, <<"text/plain">>}}]
+}).
+```
+
+This uses the generic Client API; it does not introduce a Files resource module.
+Remote objects require endpoint-specific cleanup. In particular, an upload200
+does not imply that the service permits downloading that purpose.
+
+`openai_upload:source()` is a binary, `{path, Path}`, `{file, Path}` or
+`{producer, Spec}`. Path is `file:filename_all()`: `path` takes an eager byte
+snapshot during request preparation; `file` opens an SDK-owned binary file in
+the request's source worker. Raw `body` accepts the same sources.
+`Part` is a source or `{Filename, Source}`, `{Filename, Source, MIME}`,
+`{Filename, Source, MIME, Headers}`. Filename and MIME are binary or `null`;
+`null`/empty filename omits filename. MIME `null` selects inference using cowlib;
+explicit part Content-Type wins over MIME. Part headers are ordered binary pairs.
+
+A producer Spec requires `open/0`, `next/2` and `close/1` callbacks; optional
+`reset/1` enables replay, and optional nonnegative `length` declares exact bytes.
+`open()` returns `{ok, State}` or `{error, Reason}`. `next(State, MaxBytes)`
+returns `{ok, NonemptyBinary, NewState}`, `{eof, NewState}` or
+`{error, Reason, NewState}`; the binary must fit MaxBytes. `reset(State)` returns
+`{ok, NewState}` or `{error, Reason, NewState}`; `close(State)` returns `ok` or
+`{error, Reason}`. Callbacks run in a cancellable request-owned worker, not the
+calling process. Callback errors never append their Reason or state to diagnostics.
+If open fails before returning State, the callback owns its partial-resource cleanup.
+
+Without reset, retryable HTTP status is returned without another attempt;
+body-preserving redirect/auth replay fails with `body_not_replayable`.
+Local source failures use `upload_source_failed`; unconfirmed close/cleanup uses
+`cleanup_timeout`. A reset failure before retry preserves the previous HTTP error.
+The multipart selector can encode a form without files; it cannot be combined
+with raw `body`. Use a suitable raw Content-Type for a raw source.
+See [ownership, framing, replay and differences](CONTRACTS.md#multipart-uploads)
+and the [local runnable example](../examples/multipart_upload.erl).
+Python counterparts: pinned [file conversion](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_files.py)
+and [Client replay/building](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_base_client.py).
 
 ### Request security
 

@@ -1,0 +1,12 @@
+{
+  "detail": {
+    "code": null,
+    "message": "Not allowed to download files of purpose: user_data"
+  },
+  "error": {
+    "code": null,
+    "message": "Not allowed to download files of purpose: user_data",
+    "param": null,
+    "type": "invalid_request_error"
+  }
+}

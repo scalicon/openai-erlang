@@ -632,10 +632,10 @@ binary/raw or none mode; finite NoneType is supported, while arbitrary casts/coe
 optional codecs are not supported. Full schema audit remains separate.
 
 Public request input uses atom method and binary path, with query/headers/json/raw
-binary body. Verb helpers fix method and pass the same fields in their options.
-Python body maps to Erlang json, Python content to binary body. Existing positional
-omission/null/GET/raw-body semantics are unchanged; unsupported request fields,
-files/multipart/iterators fail explicitly. Responses SSE uses the same pipeline. URL/TLS/auth/redirect
+body or explicit upload source. Verb helpers fix method and pass the same fields in their options.
+Python body maps to Erlang json, Python content to body; multipart uses ordered files pairs.
+Existing positional omission/null/GET semantics are unchanged; unsupported request fields
+and arbitrary iterators fail explicitly. Responses SSE uses the same pipeline. URL/TLS/auth/redirect
 restrictions remain those already documented, including explicit Authorization
 omission for a direct foreign origin. No public cancellation/async framework is
 introduced; owner/Client shutdown still use the existing monitored driver lifecycle.
@@ -783,7 +783,7 @@ response unchanged, or the last transport error, without an exhaustion wrapper.
 
 Each attempt starts with the original prepared request and effective Client
 configuration, not the previous redirect's request. Binary/raw and prepared JSON
-bodies are replayable unchanged; streaming/file producers are outside this subset.
+bodies are replayable unchanged; upload sources follow the explicit replay rules below.
 All methods may retry, including POST. Replayability does not imply exactly-once
 execution. Pinned Python configures no automatic idempotency header; neither does
 this SDK. An explicitly supplied `Idempotency-Key` is preserved across attempts,
@@ -807,6 +807,86 @@ Read timing remains at Gun event/data boundaries; pool timeout is inapplicable
 without a queue. HTTPS CONNECT write parity and full direct blocked-write TLS
 cleanup remain unverified under the existing research gates. Retry support does
 not establish either property or streaming replay/backpressure guarantees.
+
+### Multipart uploads
+
+The generic Client pipeline accepts finite source/part descriptors, documented in
+[API](API.md#multipart-and-upload-sources). HTTP body uploads are independent of
+SSE/download Body cursors. No new transport, registry or runtime dependency is used.
+
+| Pinned Python | Erlang mapping |
+|---|---|
+| bytes | Binary source, unchanged bytes; bare part filename defaults to upload |
+| PathLike, eagerly read by `_files.py` | `{path, Path}` snapshots bytes in the cancellable source worker before credentials/network |
+| Binary file-like, borrowed by HTTPX | `{file, Path}` is SDK-owned and streamed from the opened file; `{producer, Spec}` provides explicit callback ownership. No borrowed opaque IO handle is accepted |
+| Optional filename/MIME/part headers | Binary/null tuple fields and ordered binary headers; filename escaping, repeated file pairs, CRLF and boundaries follow the finite reference vectors |
+| Platform-extensible mimetypes inference | Existing cowlib table, with explicit MIME/header override. This is deterministic Erlang mapping, not parity with every host's Python registry |
+| Iterable content | Explicit producer open/next/close and optional reset/length; arbitrary iterable objects are not emulated |
+
+Binary source data is never transcoded. Names/filenames are UTF-8; form-parameter
+escaping follows HTTPX, including quotes, backslash and its control-character
+rules. MIME inference omits Content-Type when filename is null/empty; otherwise
+unknown extensions use application/octet-stream. Explicit per-part Content-Type
+takes precedence over tuple MIME. Header values retain bytes and reject forbidden
+controls. Existing request framing-header protection remains in effect.
+For example, the checked cowlib2.22.0 table infers application/octet-stream for
+`.md`, while the pinned Python environment infers text/markdown. Supply an explicit
+MIME to avoid dependence on either table; no Python codec/MIME registry is emulated.
+
+Content-Type marker selection occurs after Client/environment/request header
+merge. A multipart marker without boundary delegates a generated boundary;
+explicit boundary is retained. The ordinary `json` map becomes form fields only
+when the effective SDK Content-Type selects multipart, matching the reference
+builder. The marker also forces multipart without files, including an empty form;
+raw `body` plus that selector is rejected, as pinned Python rejects content+multipart.
+An ordinary API-key callback can be evaluated before that rejection; no source is opened.
+Arrays become bracketed repeated fields; the pinned serializer's replacement of
+an initial empty repeated value is retained. Without that marker, files
+still encode as multipart but do not silently turn an unrelated JSON body into
+form data; an explicit non-multipart Content-Type is not rewritten. Omitted
+Content-Type is supplied by the multipart transport encoder. Maps have Erlang map
+order, not Python insertion order; ordered file pairs preserve order/repetition.
+Internal per-endpoint encoded text/JSON parts shallow-merge extras, retain nested
+JSON and explicit null, remove omit/undefined, and use a raw alternative only for
+the sole eligible field with no existing files. Consuming resources remain separate.
+
+The worker opens sources for one logical request, not Client construction/copy.
+Owned files are closed on terminal paths. It retains the same descriptor across
+attempts; it does not silently reopen a replaced path. Seekable multipart files
+start at zero. A producer reset promises identical bytes; the SDK does not snapshot
+caller mutations or recreate one-shot external effects. Reset runs after confirmed
+network cleanup and before new credentials, checkout or headers. All sources must
+be replayable before any reset; failure stops retry and preserves the prior HTTP
+status. Binary/path snapshots replay their prepared bytes. Body-changing redirects
+drop the source body; body-preserving redirects reuse it after reset.
+
+**Agreed difference:** a non-replayable producer is not resent on a body-preserving
+redirect or workload auth replay; `body_not_replayable` and cleanup replace a second
+send. HTTPX can rerender an exhausted non-seekable multipart part on redirect; its
+retry rewind guard is a different path. On retry exhaustion/non-replayable retry,
+the last HTTP status remains available. Credential refresh, original-attempt input,
+redirect isolation and user Idempotency-Key retain existing pipeline rules.
+
+An unknown-length source uses chunked HTTP/1 framing; known aggregate length uses
+Content-Length. The source worker pulls operational chunks up to64KiB, validates
+declared length and does not enqueue the next chunk until `gun:stream_info/2` from
+the same sender has passed the preceding `gun:data/4` cast. For the existing
+HTTP/1 direct TLS and HTTPS CONNECT paths this orders Gun's transport send boundary;
+it is **not peer receipt**, an HTTP/2 guarantee or a VM memory cap. OS/TLS buffers
+remain. Source reads/callbacks are governed by total deadline and lifecycle; write
+phase applies while sending, read phase after request completion. No new timeout
+default/hidden upload cap is introduced. SigV4 sources require replayability for an
+incremental prehash/reset; no unsigned fallback is used.
+
+Cancellation/owner or Client/application shutdown stops further work and uses the
+existing finite cleanup budget. Successful cleanup requires source close/worker
+DOWN and network cleanup acknowledgements. A blocked/failed close returns
+cleanup_timeout; killing a callback worker is not proof that arbitrary external
+resources created by that callback were released. SDK-owned OTP file descriptors
+belong to the worker; caller-owned captured resources remain caller responsibility.
+Source/read/reset failures use safe errors and are not transport retries. Optional
+HTTP response limits, CAP-0039 CONNECT integration and CAP-0040 direct TLS cleanup
+verification retain their separate boundaries; this API does not close those tasks.
 
 ### HTTPS transport settings
 

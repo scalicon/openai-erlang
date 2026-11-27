@@ -497,7 +497,6 @@ validation(_) ->
                 #{response_mode => {raw, unsupported}},
                 #{response_mode => json, cast_to => map},
                 #{response_mode => json, stream => true},
-                #{response_mode => json, files => []},
                 #{response_mode => json, timeout => -1},
                 #{response_mode => json, max_retries => true},
                 #{response_mode => json, ref => make_ref()}

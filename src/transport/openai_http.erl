@@ -69,6 +69,8 @@ One driver owns one operation while a connection worker remains the Gun owner.
     options := options(),
     stage :=
         waiting
+        | uploading
+        | upload_reset
         | registering
         | credentials
         | credential_cleanup
@@ -104,7 +106,12 @@ One driver owns one operation while a connection worker remains the Gun owner.
     cleanup_deadline => integer(),
     mode => checkin | release,
     redirects := non_neg_integer(),
-    next_wire => openai_request:wire()
+    next_wire => openai_request:wire(),
+    upload_worker => {pid(), reference(), reference()},
+    upload_next => credentials | acquire,
+    upload_retry_result => result(),
+    upload_start_seen => boolean(),
+    upload_complete => boolean()
 }.
 
 -doc """
@@ -284,7 +291,108 @@ configure(Config, State) ->
     },
     case openai_timeout:remaining(Deadline) of
         0 -> interrupt_result(timeout_result(total), New);
-        _ -> credentials(Config, New)
+        _ -> prepare_upload(Config, New)
+    end.
+
+prepare_upload(Config, #{request := #{body := Body, header_layers := Layers}} = State) ->
+    Hint = lists:any(
+        fun({K, V}) ->
+            string:lowercase(K) =:= <<"content-type">> andalso is_binary(V) andalso
+                case V of
+                    <<"multipart/form-data", _/binary>> -> true;
+                    _ -> false
+                end
+        end,
+        client_headers(Config) ++ lists:append(Layers)
+    ),
+    case is_map(Body) orelse Hint of
+        true -> select_upload(Config, State);
+        false -> credentials(Config, State)
+    end.
+
+select_upload(Config, #{request := Request} = State) ->
+    NeedHash =
+        case maps:get(provider, Config, null) of
+            null ->
+                false;
+            Provider ->
+                {ok, Definition} = openai_providers:definition(Provider),
+                lists:member(
+                    maps:get(type, maps:get(source, Definition)),
+                    [aws_static, aws_default, aws_profile, aws_provider]
+                )
+        end,
+    case
+        openai_request:build_unsigned(
+            maps:get(base_url, Config),
+            client_headers(Config),
+            maps:get(default_query, Config, #{}),
+            openai_headers:defaults(),
+            maps:get(request, State)
+        )
+    of
+        {error, _} = Error ->
+            finish(Error, false, State);
+        Wire ->
+            H = maps:get(headers, Wire),
+            Multipart =
+                case header(<<"content-type">>, H) of
+                    <<"multipart/form-data", _/binary>> -> true;
+                    _ -> false
+                end,
+            case {Multipart, maps:get(raw_body, Request, false), maps:get(body, Request)} of
+                {true, true, _} ->
+                    %% Pinned default-header construction evaluates an ordinary
+                    %% key callback before rejecting content+multipart. No source
+                    %% is opened, and provider/workload exchanges are not started.
+                    case
+                        {
+                            maps:get(provider, Config, null),
+                            maps:get(workload_identity, Config, null)
+                        }
+                    of
+                        {null, null} -> key_credentials(Config, State);
+                        _ -> finish(error_result(invalid_argument), false, State)
+                    end;
+                {false, _, B} when is_binary(B) -> credentials(Config, State);
+                _ ->
+                    try
+                        Plan =
+                            case maps:get(body, Request) of
+                                B when is_map(B) -> B;
+                                _ ->
+                                    openai_upload:plan(#{
+                                        files => [],
+                                        json => maps:get(multipart_data, Request, undefined)
+                                    })
+                            end,
+                        PreparedPlan = openai_upload:configure(Plan, H),
+                        State#{
+                            config => Config,
+                            stage := uploading,
+                            upload_worker => openai_upload:start(PreparedPlan, NeedHash)
+                        }
+                    catch
+                        _:_ -> finish(error_result(invalid_argument), false, State)
+                    end
+            end
+    end.
+
+reset_upload(Config, State, Action) ->
+    Body =
+        case Action of
+            credentials -> maps:get(body, maps:get(request, State));
+            acquire -> maps:get(body, maps:get(wire, State))
+        end,
+    case Body of
+        B when is_binary(B) ->
+            case Action of
+                credentials -> credentials(Config, State);
+                acquire -> acquire(Config, State)
+            end;
+        _ ->
+            ok = openai_upload:reset(maps:get(upload_worker, State)),
+            State#{config => Config, stage := upload_reset, upload_next => Action}
     end.
 
 expired(#{deadline := Deadline} = State) ->
@@ -318,8 +426,10 @@ loop(#{stage := Stage, deadline := Deadline} = State) ->
                     loop(interrupt_result(timeout_result(total), State));
                 _ ->
                     loop(
-                        credentials(
-                            maps:get(original_config, State), maps:remove(retry_deadline, State)
+                        reset_upload(
+                            maps:get(original_config, State),
+                            maps:remove(retry_deadline, State),
+                            credentials
                         )
                     )
             end;
@@ -380,6 +490,63 @@ consume(Message, #{deadline := Deadline} = State) ->
     end.
 
 dispatch(
+    {upload_ready, P, Tag, Body},
+    #{
+        upload_worker := {P, _, Tag},
+        stage := uploading,
+        config := Config,
+        request := Request
+    } = State
+) ->
+    credentials(Config, State#{request := Request#{body := Body}});
+dispatch(
+    {upload_reset_ready, P, Tag},
+    #{
+        upload_worker := {P, _, Tag},
+        stage := upload_reset,
+        upload_next := Action,
+        config := Config
+    } = State
+) ->
+    ReadyState = maps:remove(upload_retry_result, State),
+    case Action of
+        credentials -> credentials(Config, ReadyState);
+        acquire -> acquire(Config, ReadyState)
+    end;
+dispatch(
+    {upload_reset_failed, P, Tag},
+    #{
+        upload_worker := {P, _, Tag},
+        stage := upload_reset,
+        upload_retry_result := Result
+    } = State
+) ->
+    report_buffered(State, Result);
+dispatch({upload_reset_failed, P, Tag}, #{upload_worker := {P, _, Tag}} = State) ->
+    interrupt_result(error_result(upload_source_failed), State);
+dispatch({upload_failed, P, Tag}, #{upload_worker := {P, _, Tag}} = State) ->
+    interrupt_result(error_result(upload_source_failed), State);
+dispatch(
+    {upload_transport_failed, P, Tag}, #{upload_worker := {P, _, Tag}, stage := finishing} = State
+) ->
+    State;
+dispatch({upload_transport_failed, P, Tag}, #{upload_worker := {P, _, Tag}} = State) ->
+    finish(error_result(connection_error), false, State);
+dispatch({upload_sending, P, Tag}, #{upload_worker := {P, _, Tag}, stage := writing} = State) when
+    not is_map_key(status, State)
+->
+    phase(write, now_ms(), State);
+dispatch({upload_progress, P, Tag}, #{upload_worker := {P, _, Tag}, stage := writing} = State) when
+    not is_map_key(status, State)
+->
+    State#{phase_deadline := infinity};
+dispatch({upload_sent, P, Tag}, #{upload_worker := {P, _, Tag}, stage := writing} = State) ->
+    phase(read, now_ms(), State#{stage := reading, upload_complete => true});
+dispatch({upload_sent, P, Tag}, #{upload_worker := {P, _, Tag}} = State) ->
+    State;
+dispatch({'DOWN', M, process, P, _}, #{upload_worker := {P, M, _}} = State) ->
+    interrupt_result(error_result(upload_source_failed), maps:remove(upload_worker, State));
+dispatch(
     {'$gen_call', From, {sse, Ref, Action}},
     #{request := #{ref := Ref}, sse := _} = State
 ) ->
@@ -428,8 +595,12 @@ dispatch(
     #{stage := writing, stream := Ref, lease := #{connection := Gun}} = State
 ) ->
     case Action of
-        start -> phase(write, At, State);
-        stop -> phase(read, At, State#{stage := reading})
+        start when is_map_key(upload_worker, State), not map_get(upload_start_seen, State) ->
+            State#{upload_start_seen := true};
+        start ->
+            phase(write, At, State);
+        stop ->
+            phase(read, At, State#{stage := reading, upload_complete => true})
     end;
 dispatch(
     {http_phase, _, _, read, progress, _},
@@ -974,6 +1145,31 @@ send_request(
             end
     end.
 
+start_send(Gun, Method, Target, Headers, #{upload_length := 0} = Body, Lease, State) ->
+    Stream = gun:request(
+        Gun,
+        Method,
+        Target,
+        openai_upload:headers(Body, Headers),
+        <<>>,
+        maps:merge(#{reply_to => self(), flow => 1}, maps:get(route, Lease, #{}))
+    ),
+    ok = openai_upload:send(Body, Gun, Stream, self()),
+    phase(write, now_ms(), State#{
+        stage := writing, stream => Stream, upload_start_seen => false, upload_complete => false
+    });
+start_send(Gun, Method, Target, Headers, Body, Lease, State) when is_map(Body) ->
+    Stream = gun:headers(
+        Gun,
+        Method,
+        Target,
+        Headers ++ openai_upload:framing(Body),
+        maps:merge(#{reply_to => self(), flow => 1}, maps:get(route, Lease, #{}))
+    ),
+    ok = openai_upload:send(Body, Gun, Stream, self()),
+    phase(write, now_ms(), State#{
+        stage := writing, stream => Stream, upload_start_seen => false, upload_complete => false
+    });
 start_send(Gun, Method, Target, Headers, Body, Lease, State) ->
     Stream = gun:request(
         Gun,
@@ -983,7 +1179,7 @@ start_send(Gun, Method, Target, Headers, Body, Lease, State) ->
         Body,
         maps:merge(#{reply_to => self(), flow => 1}, maps:get(route, Lease, #{}))
     ),
-    State#{stage := writing, stream => Stream, phase_deadline := infinity}.
+    State#{stage := writing, stream => Stream, phase_deadline := infinity, upload_complete => true}.
 
 response_message(
     {gun_inform, Gun, Stream, _, _},
@@ -997,6 +1193,13 @@ response_message(
     Status >= 200, Status =< 599
 ->
     New = phase(read, now_ms(), State#{status => Status, headers => Headers}),
+    case State of
+        #{upload_worker := {P, _, Tag}, upload_complete := false} ->
+            P ! {upload_pause, self(), Tag},
+            ok;
+        _ ->
+            ok
+    end,
     case
         Status >= 200 andalso Status < 300 andalso
             (maps:get(stream, maps:get(options, State), false) orelse
@@ -1163,6 +1366,11 @@ response_complete(Trailers, #{status := Status, headers := Headers, chunks := Ch
                     case openai_request:redirect(maps:get(wire, State), Status, Location) of
                         {error, _} = Error ->
                             finish(Error, Reusable, State);
+                        Wire when
+                            not is_binary(map_get(body, Wire)),
+                            not map_get(upload_replayable, map_get(body, Wire))
+                        ->
+                            finish(error_result(body_not_replayable), false, State);
                         Wire ->
                             Clean = redirect_headers(Wire, Config),
                             %% Retired origins must not fill all idle connection slots.
@@ -1197,6 +1405,11 @@ origin(URL) ->
     #{scheme := Scheme, host := Host} = URI = uri_string:parse(URL),
     {string:lowercase(Scheme), string:lowercase(Host), maps:get(port, URI, 443)}.
 
+finished(#{sse := _, upload_worker := Worker} = State) ->
+    case openai_upload:stop(Worker, cleanup_remaining(State)) of
+        ok -> finished(maps:remove(upload_worker, State));
+        Error -> report(maps:remove(upload_worker, State), Error)
+    end;
 finished(#{sse := #{transport_end := true} = SSE, final := {ok, _}, gun_monitor := _} = State) when
     not is_map_key(close, SSE)
 ->
@@ -1239,7 +1452,7 @@ finished(#{next_wire := Wire, config := Config} = State) ->
     case {maps:get(deadline, Ready) > now_ms(), lifecycle_message(Ready)} of
         {false, _} -> interrupt_result(timeout_result(total), Ready);
         {_, {stop, Kind}} -> interrupt(Kind, Ready);
-        {true, continue} -> acquire(Config, Ready)
+        {true, continue} -> reset_upload(Config, Ready, acquire)
     end;
 finished(State) ->
     Result = maps:get(final, State),
@@ -1258,8 +1471,15 @@ finished(State) ->
                             maps:get(retries_taken, State) < maps:get(max_retries, State, 0) andalso
                             openai_retry:eligible(Result, erlang:system_time(millisecond))
                     of
-                        true -> backoff(State);
-                        false -> report_buffered(State, Result)
+                        true ->
+                            case
+                                openai_upload:replayable(maps:get(body, maps:get(request, State)))
+                            of
+                                true -> backoff(State);
+                                false -> report_buffered(State, Result)
+                            end;
+                        false ->
+                            report_buffered(State, Result)
                     end
             end
     end.
@@ -1270,7 +1490,8 @@ auth_replayable(_) ->
     false.
 
 maybe_auth_replay(#{final := {ok, #{status := 401}}, workload_token := Token} = State, Result) ->
-    case maps:get(auth_replayed, State, false) of
+    Replay = openai_upload:replayable(maps:get(body, maps:get(request, State))),
+    case maps:get(auth_replayed, State, false) orelse not Replay of
         true ->
             Config = maps:get(original_config, State),
             Source = maps:get(auth_source, Config),
@@ -1287,21 +1508,29 @@ maybe_auth_replay(#{final := {ok, #{status := 401}}, workload_token := Token} = 
             end,
             State#{
                 stage := credentials,
-                final := Result,
+                final :=
+                    case Replay of
+                        true -> Result;
+                        false -> error_result(body_not_replayable)
+                    end,
                 auth_invalidate_only => true,
                 credential_worker => openai_credentials:start(Fun, auth)
             };
         false ->
             New = clear_attempt(State),
-            credentials(maps:get(original_config, State), New#{
-                auth_replayed => true,
-                auth_invalidate => Token,
-                attempt := make_ref(),
-                redirects := 0,
-                chunks := [],
-                bytes := 0,
-                phase_deadline := infinity
-            })
+            reset_upload(
+                maps:get(original_config, State),
+                New#{
+                    auth_replayed => true,
+                    auth_invalidate => Token,
+                    attempt := make_ref(),
+                    redirects := 0,
+                    chunks := [],
+                    bytes := 0,
+                    phase_deadline := infinity
+                },
+                credentials
+            )
     end;
 maybe_auth_replay(State, Result) ->
     report_buffered(State, Result).
@@ -1369,6 +1598,7 @@ backoff(State) ->
         State
     ),
     New#{
+        upload_retry_result => maps:get(final, State),
         stage := backoff,
         auth_replayed => false,
         retry_deadline => now_ms() + Delay,
@@ -1404,7 +1634,12 @@ retry_header(
         )
     ],
     {ok, Merged} = openai_request:merge_headers([Headers, Generated]),
-    Wire#{headers := Merged}.
+    ReadyHeaders =
+        case maps:get(body, Wire) of
+            B when is_binary(B) -> Merged;
+            Body -> openai_upload:headers(Body, Merged)
+        end,
+    Wire#{headers := ReadyHeaders}.
 
 -spec cleanup_failed(state()) -> no_return().
 cleanup_failed(#{sse := _} = State) ->
@@ -1443,7 +1678,7 @@ finish(Result, _Reusable, #{config := #{auth_io := _}} = State) ->
     });
 finish(Result, Reusable, State) ->
     New = State#{stage := finishing, final => Result, cleanup_deadline => now_ms() + ?CLEANUP_MS},
-    case Reusable of
+    case Reusable andalso maps:get(upload_complete, State, true) of
         true ->
             #{
                 coordinator := Coordinator,
@@ -1467,6 +1702,10 @@ release_request(#{coordinator := Coordinator, context := Context, attempt := Att
     State#{pending => Pending, mode => release}.
 
 -spec report(state(), result()) -> no_return().
+report(#{upload_worker := Worker, sse := _} = State, Result) ->
+    Final =
+        upload_cleanup(Worker, State, Result),
+    report(maps:remove(upload_worker, State), Final);
 report(#{sse := SSE, coordinator := Coordinator, request := #{ref := Ref}} = State, Result) ->
     ok =
         case maps:get(decoder, SSE) of
@@ -1534,10 +1773,29 @@ report(State, Result) ->
 -spec report_buffered(state(), result()) -> no_return().
 report_buffered(#{from := undefined}, _) ->
     exit(normal);
-report_buffered(#{coordinator := Coordinator, request := #{ref := Ref}, from := From}, Result) ->
-    gen_server:reply(From, Result),
+report_buffered(
+    #{coordinator := Coordinator, request := #{ref := Ref}, from := From} = State, Result
+) ->
+    Final =
+        case maps:find(upload_worker, State) of
+            error ->
+                Result;
+            {ok, Worker} ->
+                upload_cleanup(Worker, State, Result)
+        end,
+    gen_server:reply(From, Final),
     Coordinator ! {http_result_sent, Ref, self()},
     exit(normal).
+
+upload_cleanup(Worker, State, Result) ->
+    case {openai_upload:stop(Worker, cleanup_remaining(State)), Result} of
+        {ok, _} -> Result;
+        {{error, #{kind := upload_source_failed}}, {error, _}} -> Result;
+        {Error, _} -> Error
+    end.
+
+cleanup_remaining(State) ->
+    max(0, maps:get(cleanup_deadline, State, now_ms() + ?CLEANUP_MS) - now_ms()).
 
 header(Name, Headers) ->
     case [V || {K, V} <- Headers, string:lowercase(K) =:= Name] of
@@ -1859,7 +2117,9 @@ error_result(Kind) ->
             invalid_redirect -> <<"Invalid HTTPS redirect">>;
             cleanup_timeout -> <<"HTTP cleanup was not confirmed within its budget">>;
             internal_error -> <<"Unexpected HTTP driver failure">>;
-            connection_error -> <<"HTTP connection failed">>
+            connection_error -> <<"HTTP connection failed">>;
+            upload_source_failed -> <<"Upload source operation failed">>;
+            body_not_replayable -> <<"Request body cannot be replayed">>
         end,
     {error, #{kind => Kind, message => Message}}.
 

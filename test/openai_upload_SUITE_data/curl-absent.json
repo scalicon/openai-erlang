@@ -1,0 +1,12 @@
+{
+  "detail": {
+    "code": null,
+    "message": "No such File object: file_fixture"
+  },
+  "error": {
+    "code": null,
+    "message": "No such File object: file_fixture",
+    "param": "id",
+    "type": "invalid_request_error"
+  }
+}
