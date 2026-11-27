@@ -110,7 +110,7 @@ aliases(_) ->
     }),
     lists:foreach(
         fun({UseAPI, Key}) ->
-            Options = #{use_api_names => UseAPI, exclude_none => true},
+            Options = #{use_api_names => UseAPI, exclude_null => true},
             Map = openai_response:to_map(NullExtra, Options),
             ?assertEqual(
                 Base#{Key => Wire}, maps:get(<<"format">>, maps:get(<<"text">>, Map))
@@ -128,7 +128,7 @@ exclusions(_) ->
         <<"future">> => [null, #{<<"x">> => null}]
     },
     R = model(Data),
-    NoNull = openai_response:to_map(R, #{exclude_none => true}),
+    NoNull = openai_response:to_map(R, #{exclude_null => true}),
     ?assertNot(maps:is_key(<<"user">>, NoNull)),
     ?assertNot(maps:is_key(<<"extra_null">>, NoNull)),
     ?assertEqual(#{<<"retained">> => null}, maps:get(<<"metadata">>, NoNull)),
@@ -136,7 +136,7 @@ exclusions(_) ->
     NoDefaults = openai_response:to_map(R, #{exclude_defaults => true}),
     ?assertNot(maps:is_key(<<"user">>, NoDefaults)),
     ?assert(maps:is_key(<<"extra_null">>, NoDefaults)),
-    All = openai_response:to_map(R, #{exclude_unset => false, exclude_none => true}),
+    All = openai_response:to_map(R, #{exclude_unset => false, exclude_null => true}),
     ?assertNot(maps:is_key(<<"temperature">>, All)).
 
 nested_models(_) ->
@@ -172,7 +172,7 @@ nested_models(_) ->
     ?assertEqual(Unknown, openai_response:to_map(model(Unknown))),
     ?assertMatch(
         {error, #{kind := unsupported_option}},
-        openai_response:to_map(model(Unknown), #{exclude_none => true})
+        openai_response:to_map(model(Unknown), #{exclude_null => true})
     ).
 
 unsupported(_) ->
@@ -181,7 +181,7 @@ unsupported(_) ->
         fun(Options) ->
             ?assertMatch({error, _}, openai_response:to_map(R, Options))
         end,
-        [#{mode => python}, #{warnings => false}, #{indent => 2}, #{exclude_none => null}]
+        [#{mode => python}, #{warnings => false}, #{indent => 2}, #{exclude_null => null}]
     ),
     lists:foreach(
         fun(Options) ->

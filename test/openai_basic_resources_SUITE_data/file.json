@@ -1,0 +1,11 @@
+{
+  "object": "file",
+  "id": "file_fixture",
+  "purpose": "batch",
+  "filename": "smoke.jsonl",
+  "bytes": 127,
+  "created_at": 1795806837,
+  "expires_at": 1795810437,
+  "status": "processed",
+  "status_details": null
+}

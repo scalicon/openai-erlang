@@ -23,7 +23,8 @@
 -export_type([page/0, kind/0, item_mode/0, info/0, options/0, resource_options/0, result/0]).
 
 -type kind() :: single | cursor | conversation_cursor | next_cursor | token.
--type item_mode() :: json | chat_completion | chat_completion_store_message | response_item.
+-type item_mode() ::
+    json | chat_completion | chat_completion_store_message | response_item | file_object | model.
 -type info() :: null | {params, openai_request:query()} | {url, binary()} | {json, map()}.
 -type options() :: #{
     page_kind := kind(),
@@ -69,7 +70,7 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
             single, cursor, conversation_cursor, next_cursor, token
         ]),
         true = lists:member(maps:get(item_mode, Options), [
-            json, chat_completion, chat_completion_store_message, response_item
+            json, chat_completion, chat_completion_store_message, response_item, file_object, model
         ]),
         Allowed = [
             page_kind,

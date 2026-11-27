@@ -18,7 +18,9 @@ Chat Completions supports buffered create/retrieve/update/delete, raw chunk
 streams and typed high-level [Chat helpers](docs/API.md#chat-completions).
 Chat lists/messages and Responses input items support immutable
 [Pages and lazy traversal](docs/API.md#pagination-and-list-resources).
-Other HTTP resource methods, typed Realtime events and reconnect are not yet implemented;
+[Models, Embeddings, Moderations and Files](docs/API.md#basic-resources) include
+buffered/raw/lazy HTTP Body modes, file content and processing wait.
+Other HTTP resources, typed Realtime events and reconnect are not yet implemented;
 client creation does not open network connections.
 
 Local [webhook signature verification](docs/API.md#webhooks) uses `webhook_secret`

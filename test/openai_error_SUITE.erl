@@ -82,7 +82,7 @@ fields(_) ->
     Raw =
         <<" {\"error\":{\"message\":\"private body\",\"type\":null,\"param\":null,\"code\":23}} ">>,
     Error = classify(Raw),
-    ?assertEqual(<<"23">>, maps:get(code, Error)),
+    ?assertEqual(23, maps:get(code, Error)),
     ?assertEqual(null, maps:get(type, Error)),
     ?assertEqual(null, maps:get(param, Error)),
     ?assertEqual(Raw, maps:get(raw_body, Error)),
@@ -100,48 +100,90 @@ fields(_) ->
     Missing = classify(<<"{}">>),
     ?assertNot(maps:is_key(code, Missing)),
     ?assertEqual(null, maps:get(code, classify(<<"{\"code\":null}">>))),
-    ?assertEqual(<<"True">>, maps:get(code, classify(<<"{\"code\":true}">>))),
+    ?assertEqual(true, maps:get(code, classify(<<"{\"code\":true}">>))),
     ?assertEqual(authentication_error, maps:get(kind, classify(<<"{\"code\":{}}">>))).
 
 code_shapes(_) ->
     Values = [
+        missing,
         null,
         <<"private-code">>,
         23,
+        -7,
         1.5,
+        2.0,
         true,
         false,
         #{},
         [],
-        #{<<"x">> => [true, null, <<"private-code">>]}
+        [null, true, 2.0],
+        #{<<"x">> => [true, null]}
     ],
-    Cases = lists:zip(lists:seq(1, length(Values)), Values),
+    Cases = [{N, V, code_body(V)} || {N, V} <- lists:zip(lists:seq(1, length(Values)), Values)],
     Routes = maps:from_list([
         {path(N), [
             #{
                 response => #{
                     status => 401,
-                    headers => #{},
-                    body => iolist_to_binary(json:encode(#{<<"error">> => #{<<"code">> => V}}))
+                    headers => #{
+                        <<"x-request-id">> => <<"req_code_native">>,
+                        <<"x-code-metadata">> => <<"retained">>
+                    },
+                    body => Raw
                 }
             }
+         || _ <- lists:seq(1, 3)
         ]}
-     || {N, V} <- Cases
+     || {N, _, Raw} <- Cases
     ]),
     with_server(#{routes => Routes}, fun(C) ->
         lists:foreach(
-            fun({N, V}) ->
-                {ok, Http} = request(C, <<"/status/", (integer_to_binary(N))/binary>>),
-                {error, Error} = openai_response:from_http(Http, responses),
-                ?assertEqual(authentication_error, maps:get(kind, Error)),
-                ?assertEqual(401, maps:get(status, Error)),
-                ?assertEqual(#{<<"code">> => V}, maps:get(body, Error)),
-                ?assertEqual(maps:get(body, Http), maps:get(raw_body, Error)),
-                ?assertEqual(<<"HTTP status 401">>, maps:get(message, Error))
+            fun({N, V, Raw}) ->
+                lists:foreach(
+                    fun(Mode) ->
+                        {error, Error} = openai:get(
+                            C,
+                            <<"/status/", (integer_to_binary(N))/binary>>,
+                            #{response_mode => Mode}
+                        ),
+                        ?assertEqual(authentication_error, maps:get(kind, Error)),
+                        ?assertEqual(401, maps:get(status, Error)),
+                        case V of
+                            missing -> ?assertEqual(error, maps:find(code, Error));
+                            _ -> ?assertEqual({ok, V}, maps:find(code, Error))
+                        end,
+                        ?assertEqual(
+                            maps:get(<<"error">>, json:decode(Raw)), maps:get(body, Error)
+                        ),
+                        ?assertEqual(Raw, maps:get(raw_body, Error)),
+                        ?assertEqual(<<"req_code_native">>, maps:get(request_id, Error)),
+                        ?assert(
+                            lists:member(
+                                {<<"x-code-metadata">>, <<"retained">>}, maps:get(headers, Error)
+                            )
+                        ),
+                        ?assertEqual(<<"HTTP status 401">>, maps:get(message, Error))
+                    end,
+                    [responses, {raw, responses}, {body, responses}]
+                )
             end,
             Cases
-        )
+        ),
+        ok = openai:close(C)
     end).
+
+code_body(Value) ->
+    Body = #{
+        <<"message">> => <<"private-message">>,
+        <<"type">> => <<"fixture_error">>,
+        <<"param">> => null
+    },
+    WithCode =
+        case Value of
+            missing -> Body;
+            _ -> Body#{<<"code">> => Value}
+        end,
+    iolist_to_binary([<<" \n">>, json:encode(#{<<"error">> => WithCode}), <<"\n ">>]).
 
 code_projection(_) ->
     {ok, Saved} = file:read_file(
@@ -170,7 +212,14 @@ code_projection(_) ->
                 {ok, Http} = request(C, <<"/status/", (integer_to_binary(N))/binary>>),
                 {error, E} = openai_response:from_http(Http, responses),
                 ?assertEqual(authentication_error, maps:get(kind, E)),
-                ?assertEqual(maps:get(<<"code">>, V), maps:get(code, E)),
+                %% Keep external reference fixtures intact: native code deliberately
+                %% differs from their Python str(code) expectation.
+                Native = maps:get(<<"code">>, maps:get(<<"error">>, json:decode(Raw))),
+                ?assertEqual(Native, maps:get(code, E)),
+                case is_binary(Native) orelse Native =:= null of
+                    true -> ?assertEqual(maps:get(<<"code">>, V), Native);
+                    false -> ?assertNotEqual(maps:get(<<"code">>, V), Native)
+                end,
                 ?assertEqual(maps:get(<<"error">>, json:decode(Raw)), maps:get(body, E)),
                 ?assertEqual(Raw, maps:get(raw_body, E)),
                 ?assertEqual(<<"HTTP status 401">>, maps:get(message, E))
@@ -181,7 +230,7 @@ code_projection(_) ->
 
 code_projection_fast_path(_) ->
     {module, openai_error} = code:ensure_loaded(openai_error),
-    Pattern = {openai_error, ordered, 2},
+    Pattern = {openai_error, repr, 1},
     1 = erlang:trace_pattern(Pattern, true, [call_count]),
     try
         lists:foreach(
@@ -200,14 +249,16 @@ code_projection_fast_path(_) ->
                 <<"{\"code\":true}">>,
                 <<"{\"code\":false}">>,
                 <<"{\"code\":1.5}">>,
-                <<"{\"code\":[[null,1.5],true]}">>
+                <<"{\"code\":[[null,1.5],true]}">>,
+                <<"{\"code\":{\"z\":1,\"a\":2}}">>
             ]
         ),
         ?assertEqual({call_count, 0}, erlang:trace_info(Pattern, call_count)),
-        Complex = classify(<<"{\"code\":{\"z\":1,\"a\":2}}">>),
-        ?assertEqual(<<"{'z': 1, 'a': 2}">>, maps:get(code, Complex)),
-        {call_count, N} = erlang:trace_info(Pattern, call_count),
-        ?assert(N > 0)
+        %% The shared finite formatter remains available to Page, unchanged.
+        ?assertEqual(
+            <<"{'x': [True, None]}">>,
+            openai_error:json_repr(#{<<"x">> => [true, null]})
+        )
     after
         1 = erlang:trace_pattern(Pattern, false, [call_count])
     end.

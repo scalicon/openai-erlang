@@ -277,7 +277,7 @@ model_presence(_) ->
             ?assertEqual(
                 Defaults, json:decode(openai_response:to_json(R, #{exclude_unset => false}))
             ),
-            Excluded = openai_response:to_map(R, #{exclude_unset => false, exclude_none => true}),
+            Excluded = openai_response:to_map(R, #{exclude_unset => false, exclude_null => true}),
             ?assertNot(maps:is_key(<<"image">>, Excluded)),
             ?assertMatch(
                 {error, #{kind := unsupported_option}},

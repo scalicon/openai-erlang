@@ -162,7 +162,7 @@ union_cases(Cases) ->
                         fun(#{<<"options">> := O, <<"expected">> := Expected} = Observation) ->
                             JSONExpected = maps:get(<<"expected_json">>, Observation, Expected),
                             Opts = maps:from_list([
-                                {binary_to_existing_atom(K), V}
+                                {reference_option(K), V}
                              || {K, V} <- maps:to_list(O)
                             ]),
                             lists:foreach(
@@ -173,13 +173,13 @@ union_cases(Cases) ->
                                     same(
                                         Item,
                                         case Mode of
-                                            python -> Expected;
+                                            native -> Expected;
                                             json -> JSONExpected
                                         end,
                                         {page, N, Mode}
                                     )
                                 end,
-                                [python, json]
+                                [native, json]
                             ),
                             #{<<"data">> := [JSONItem]} = json:decode(openai_page:to_json(P, Opts)),
                             same(JSONItem, JSONExpected, {page, N, to_json})
@@ -200,7 +200,7 @@ review_serialization(R, Obs, Where) ->
     lists:foreach(
         fun(#{<<"options">> := O, <<"expected">> := Expected} = Observation) ->
             JSONExpected = maps:get(<<"expected_json">>, Observation, Expected),
-            Opts = maps:from_list([{binary_to_existing_atom(K), V} || {K, V} <- maps:to_list(O)]),
+            Opts = maps:from_list([{reference_option(K), V} || {K, V} <- maps:to_list(O)]),
             same(openai_response:to_map(R, Opts), Expected, {Where, Opts, python}),
             same(openai_response:to_map(R, Opts#{mode => json}), JSONExpected, {Where, Opts, json}),
             same(
@@ -302,13 +302,16 @@ model_graph(Config) ->
             lists:foreach(
                 fun(#{<<"options">> := O, <<"expected">> := Expected}) ->
                     Opts = maps:from_list([
-                        {binary_to_existing_atom(K), V}
+                        {reference_option(K), V}
                      || {K, V} <- maps:to_list(O)
                     ]),
                     same(
                         openai_response:to_map(Value, Opts),
                         Expected,
                         {N, python, maps:get(<<"coverage_class">>, Case)}
+                    ),
+                    same(
+                        openai_response:to_map(Value, Opts#{mode => native}), Expected, {N, native}
                     ),
                     same(openai_response:to_map(Value, Opts#{mode => json}), Expected, {N, json}),
                     same(json:decode(openai_response:to_json(Value, Opts)), Expected, {N, to_json})
@@ -744,3 +747,7 @@ validation(Config) ->
         erase(page_consumer_failure)
     end,
     ?assertEqual(false, openai_page:has_next_page(P)).
+
+%% External pinned fixture names stay unchanged; translate only the selector.
+reference_option(<<"exclude_none">>) -> exclude_null;
+reference_option(K) -> binary_to_existing_atom(K).

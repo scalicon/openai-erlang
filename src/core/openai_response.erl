@@ -36,9 +36,24 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
 
 -type chat_mode() ::
     chat_completion | chat_completion_deleted | chat_chunk | chat_event | parsed_chat_completion.
+-type resource_mode() ::
+    embedding_response
+    | embedding_response_explicit
+    | file_object
+    | file_deleted
+    | model
+    | model_deleted
+    | moderation_response
+    | file_bytes.
+-define(RESOURCE_MODE(M),
+    ((M) =:= embedding_response orelse (M) =:= embedding_response_explicit orelse
+        (M) =:= file_object orelse (M) =:= file_deleted orelse (M) =:= model orelse
+        (M) =:= model_deleted orelse (M) =:= moderation_response)
+).
 -type mode() ::
     {body,
-        responses
+        resource_mode()
+        | responses
         | compaction
         | input_token_count
         | chat_completion
@@ -48,6 +63,7 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
         | binary
         | none}
     | chat_mode()
+    | resource_mode()
     | chat_completion_store_message
     | response_item
     | {page_model, openai_page:kind(), openai_page:item_mode()}
@@ -60,7 +76,8 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     | none
     | stream_event
     | {raw,
-        responses
+        resource_mode()
+        | responses
         | compaction
         | input_token_count
         | chat_completion
@@ -70,17 +87,17 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
         | binary
         | none}.
 -type options() :: #{
-    mode => python | json,
+    mode => native | json,
     use_api_names => boolean(),
     exclude_unset => boolean(),
     exclude_defaults => boolean(),
-    exclude_none => boolean()
+    exclude_null => boolean()
 }.
 -type json_options() :: #{
     use_api_names => boolean(),
     exclude_unset => boolean(),
     exclude_defaults => boolean(),
-    exclude_none => boolean(),
+    exclude_null => boolean(),
     indent => non_neg_integer() | compact
 }.
 -type metadata() :: #{
@@ -137,7 +154,13 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
 
 -doc "Construct an immutable ordinary Response value locally, without HTTP or metadata.".
 -spec construct(
-    map(), responses | stream_event | chat_mode() | chat_completion_store_message | response_item
+    map(),
+    responses
+    | stream_event
+    | chat_mode()
+    | resource_mode()
+    | chat_completion_store_message
+    | response_item
 ) ->
     {ok, response()} | {error, openai:error()}.
 construct(Data, Mode) when is_map(Data) ->
@@ -151,7 +174,14 @@ construct(Data, Mode) when is_map(Data) ->
             chat_event,
             parsed_chat_completion,
             chat_completion_store_message,
-            response_item
+            response_item,
+            embedding_response,
+            embedding_response_explicit,
+            file_object,
+            file_deleted,
+            model,
+            model_deleted,
+            moderation_response
         ]),
         Encodable =
             case lists:member(Mode, [responses, stream_event]) of
@@ -237,6 +267,8 @@ from_http(#{status := _, body := Bytes, headers := Headers} = Http, _) ->
         Error -> Error
     end.
 
+valid_mode(Mode) when ?RESOURCE_MODE(Mode); Mode =:= file_bytes ->
+    true;
 valid_mode(compaction) ->
     true;
 valid_mode(chat_completion) ->
@@ -256,17 +288,18 @@ valid_mode(binary) ->
 valid_mode(none) ->
     true;
 valid_mode({raw, Mode}) ->
-    lists:member(Mode, [
-        responses,
-        compaction,
-        input_token_count,
-        chat_completion,
-        chat_completion_deleted,
-        json,
-        text,
-        binary,
-        none
-    ]);
+    ?RESOURCE_MODE(Mode) orelse Mode =:= file_bytes orelse
+        lists:member(Mode, [
+            responses,
+            compaction,
+            input_token_count,
+            chat_completion,
+            chat_completion_deleted,
+            json,
+            text,
+            binary,
+            none
+        ]);
 valid_mode(_) ->
     false.
 
@@ -279,6 +312,26 @@ raw_mode(Mode, <<"true">>) ->
 raw_mode(_, _) ->
     throw(unsupported_option).
 
+adapt(Bytes, file_bytes, _) ->
+    {ok, Bytes};
+adapt(Bytes, Mode, Meta) when ?RESOURCE_MODE(Mode) ->
+    case model_data(Bytes, Meta) of
+        {json, Data} when is_map(Data) ->
+            Effective =
+                case Mode of
+                    embedding_response -> openai_embeddings:decode_response(Data);
+                    _ -> Data
+                end,
+            {ok, value(Bytes, Mode, Effective, Meta)};
+        {json, _} when Mode =:= embedding_response ->
+            throw(invalid_response);
+        {text, _} when Mode =:= embedding_response ->
+            throw(invalid_response);
+        {json, Data} ->
+            {ok, Data};
+        {text, Text} ->
+            {ok, Text}
+    end;
 adapt(Bytes, {raw, _} = Mode, Meta) ->
     {ok, value(Bytes, Mode, null, Meta)};
 adapt(_, none, _) ->
@@ -384,6 +437,7 @@ to_map(#{'$openai_response' := true, mode := Mode, data := Data}, Options) when
     Mode =:= parsed_chat_completion;
     Mode =:= chat_completion_store_message;
     Mode =:= response_item;
+    ?RESOURCE_MODE(Mode);
     is_tuple(Mode), element(1, Mode) =:= page_model
 ->
     protect(fun() ->
@@ -420,10 +474,16 @@ to_json(#{'$openai_response' := true, mode := Mode, data := Data}, Options) when
     Mode =:= parsed_chat_completion;
     Mode =:= chat_completion_store_message;
     Mode =:= response_item;
+    ?RESOURCE_MODE(Mode);
     is_tuple(Mode), element(1, Mode) =:= page_model
 ->
     protect(fun() ->
-        Map = model(Data, Mode, chat_options(Options, true)),
+        Map0 = model(Data, Mode, chat_options(Options, true)),
+        Map =
+            case ?RESOURCE_MODE(Mode) of
+                true -> chat_json_value(Map0);
+                false -> Map0
+            end,
         iolist_to_binary(
             case maps:get(indent, Options, 2) of
                 compact -> json:encode(Map);
@@ -572,8 +632,8 @@ output_parts(_) ->
     throw(invalid_response).
 
 chat_options(Map, Json) when is_map(Map) ->
-    Mode = maps:get(mode, Map, python),
-    case (Json andalso maps:is_key(mode, Map)) orelse not lists:member(Mode, [python, json]) of
+    Mode = maps:get(mode, Map, native),
+    case (Json andalso maps:is_key(mode, Map)) orelse not lists:member(Mode, [native, json]) of
         true -> throw(unsupported_option);
         false -> (options(maps:remove(mode, Map), Json))#{json_mode => Json orelse Mode =:= json}
     end;
@@ -616,7 +676,7 @@ options(Map, Json) when is_map(Map) ->
         use_api_names => true,
         exclude_unset => true,
         exclude_defaults => false,
-        exclude_none => false
+        exclude_null => false
     },
     maps:foreach(
         fun(K, V) ->
@@ -636,6 +696,8 @@ options(Map, Json) when is_map(Map) ->
 options(_, _) ->
     throw(invalid_argument).
 
+model(Data, Type, Opts) when ?RESOURCE_MODE(Type), is_map(Data) ->
+    model_resource(Data, Type, Opts);
 model(Data, chat_completion_store_message, Opts) when is_map(Data) ->
     model(
         Data,
@@ -701,6 +763,28 @@ model(Original, Type, Opts) when is_map(Original) ->
 model(Data, _, _) ->
     Data.
 
+model_resource(Data, Mode, Opts) ->
+    Key =
+        case Mode of
+            embedding_response ->
+                <<"types.create_embedding_response:CreateEmbeddingResponse">>;
+            embedding_response_explicit ->
+                <<"types.create_embedding_response:CreateEmbeddingResponse">>;
+            file_object ->
+                <<"types.file_object:FileObject">>;
+            file_deleted ->
+                <<"types.file_deleted:FileDeleted">>;
+            model ->
+                <<"types.model:Model">>;
+            model_deleted ->
+                <<"types.model_deleted:ModelDeleted">>;
+            moderation_response ->
+                <<"types.moderation_create_response:ModerationCreateResponse">>
+        end,
+    Type = {chat, Key},
+    %% These are direct model casts, not a union validation/selection branch.
+    model(Data, Type, Opts#{unchecked => true, resource_model => true}).
+
 field({Wire, Name, Default, Child}, Data, Opts, Acc) ->
     Found =
         case maps:find(Wire, Data) of
@@ -751,7 +835,7 @@ field({Wire, Name, Default, Child}, Data, Opts, Acc) ->
     end.
 
 exclude_null(V, Opts) ->
-    V =:= null andalso maps:get(exclude_none, Opts).
+    V =:= null andalso maps:get(exclude_null, Opts).
 
 %% Finite list-model checks choose the reference's checked/loose alias path.
 %% Invalid API data is retained, not rejected as an application schema error.
@@ -1178,6 +1262,10 @@ child(V, {chat_union, [{_, Type} | _]}, Opts) when is_map(V) ->
     model(V, Type, Opts#{unchecked => true});
 child(V, {chat_union, _}, _) ->
     V;
+child(Values, {chat, _} = Type, #{resource_model := true} = Opts) when is_list(Values) ->
+    %% The finite direct-model graph also constructs model entries supplied as
+    %% a list in a nominally singular model field, retaining scalar entries.
+    [model(V, Type, Opts) || V <- Values];
 child(V, raw, _) ->
     V;
 child([], opaque, _) ->
@@ -2916,6 +3004,142 @@ checks({chat, <<"types.shared.custom_tool_input_format:Text">>}) ->
 checks({chat, <<"types.shared.response_format_text:ResponseFormatText">>}) ->
     [
         {<<"type">>, {enum, [<<"text">>]}}
+    ];
+checks(embedding_response) ->
+    checks({chat, <<"types.create_embedding_response:CreateEmbeddingResponse">>});
+checks(file_object) ->
+    checks({chat, <<"types.file_object:FileObject">>});
+checks(file_deleted) ->
+    checks({chat, <<"types.file_deleted:FileDeleted">>});
+checks(model) ->
+    checks({chat, <<"types.model:Model">>});
+checks(model_deleted) ->
+    checks({chat, <<"types.model_deleted:ModelDeleted">>});
+checks(moderation_response) ->
+    checks({chat, <<"types.moderation_create_response:ModerationCreateResponse">>});
+checks(embedding_response_explicit) ->
+    checks(embedding_response);
+checks({chat, <<"types.create_embedding_response:CreateEmbeddingResponse">>}) ->
+    [
+        {<<"data">>, {array, {model, <<"types.embedding:Embedding">>}}},
+        {<<"model">>, string},
+        {<<"object">>, {enum, [<<"list">>]}},
+        {<<"usage">>, {model, <<"types.create_embedding_response:Usage">>}}
+    ];
+checks({chat, <<"types.create_embedding_response:Usage">>}) ->
+    [
+        {<<"prompt_tokens">>, integer},
+        {<<"total_tokens">>, integer}
+    ];
+checks({chat, <<"types.embedding:Embedding">>}) ->
+    [
+        {<<"embedding">>, {array, number}},
+        {<<"index">>, integer},
+        {<<"object">>, {enum, [<<"embedding">>]}}
+    ];
+checks({chat, <<"types.file_deleted:FileDeleted">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"file">>]}}
+    ];
+checks({chat, <<"types.file_object:FileObject">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"bytes">>, integer},
+        {<<"created_at">>, integer},
+        {<<"filename">>, string},
+        {<<"object">>, {enum, [<<"file">>]}},
+        {<<"purpose">>,
+            {enum, [
+                <<"assistants">>,
+                <<"assistants_output">>,
+                <<"batch">>,
+                <<"batch_output">>,
+                <<"fine-tune">>,
+                <<"fine-tune-results">>,
+                <<"vision">>,
+                <<"user_data">>
+            ]}},
+        {<<"status">>, {enum, [<<"uploaded">>, <<"processed">>, <<"error">>]}},
+        {<<"expires_at">>, {one_of, [integer, null]}},
+        {<<"status_details">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.model:Model">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created">>, integer},
+        {<<"object">>, {enum, [<<"model">>]}},
+        {<<"owned_by">>, string},
+        {<<"shutdown_date">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.model_deleted:ModelDeleted">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, string}
+    ];
+checks({chat, <<"types.moderation:Categories">>}) ->
+    [
+        {<<"harassment">>, boolean},
+        {<<"harassment/threatening">>, boolean},
+        {<<"hate">>, boolean},
+        {<<"hate/threatening">>, boolean},
+        {<<"illicit">>, {one_of, [boolean, null]}},
+        {<<"illicit/violent">>, {one_of, [boolean, null]}},
+        {<<"self-harm">>, boolean},
+        {<<"self-harm/instructions">>, boolean},
+        {<<"self-harm/intent">>, boolean},
+        {<<"sexual">>, boolean},
+        {<<"sexual/minors">>, boolean},
+        {<<"violence">>, boolean},
+        {<<"violence/graphic">>, boolean}
+    ];
+checks({chat, <<"types.moderation:CategoryAppliedInputTypes">>}) ->
+    [
+        {<<"harassment">>, {array, {enum, [<<"text">>]}}},
+        {<<"harassment/threatening">>, {array, {enum, [<<"text">>]}}},
+        {<<"hate">>, {array, {enum, [<<"text">>]}}},
+        {<<"hate/threatening">>, {array, {enum, [<<"text">>]}}},
+        {<<"illicit">>, {array, {enum, [<<"text">>]}}},
+        {<<"illicit/violent">>, {array, {enum, [<<"text">>]}}},
+        {<<"self-harm">>, {array, {enum, [<<"text">>, <<"image">>]}}},
+        {<<"self-harm/instructions">>, {array, {enum, [<<"text">>, <<"image">>]}}},
+        {<<"self-harm/intent">>, {array, {enum, [<<"text">>, <<"image">>]}}},
+        {<<"sexual">>, {array, {enum, [<<"text">>, <<"image">>]}}},
+        {<<"sexual/minors">>, {array, {enum, [<<"text">>]}}},
+        {<<"violence">>, {array, {enum, [<<"text">>, <<"image">>]}}},
+        {<<"violence/graphic">>, {array, {enum, [<<"text">>, <<"image">>]}}}
+    ];
+checks({chat, <<"types.moderation:CategoryScores">>}) ->
+    [
+        {<<"harassment">>, number},
+        {<<"harassment/threatening">>, number},
+        {<<"hate">>, number},
+        {<<"hate/threatening">>, number},
+        {<<"illicit">>, number},
+        {<<"illicit/violent">>, number},
+        {<<"self-harm">>, number},
+        {<<"self-harm/instructions">>, number},
+        {<<"self-harm/intent">>, number},
+        {<<"sexual">>, number},
+        {<<"sexual/minors">>, number},
+        {<<"violence">>, number},
+        {<<"violence/graphic">>, number}
+    ];
+checks({chat, <<"types.moderation:Moderation">>}) ->
+    [
+        {<<"categories">>, {model, <<"types.moderation:Categories">>}},
+        {<<"category_applied_input_types">>,
+            {model, <<"types.moderation:CategoryAppliedInputTypes">>}},
+        {<<"category_scores">>, {model, <<"types.moderation:CategoryScores">>}},
+        {<<"flagged">>, boolean}
+    ];
+checks({chat, <<"types.moderation_create_response:ModerationCreateResponse">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"model">>, string},
+        {<<"results">>, {array, {model, <<"types.moderation:Moderation">>}}}
     ];
 checks(_) ->
     [].
@@ -5557,6 +5781,133 @@ fields({chat, <<"types.shared.custom_tool_input_format:Text">>}) ->
 fields({chat, <<"types.shared.response_format_text:ResponseFormatText">>}) ->
     [
         {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(embedding_response) ->
+    fields({chat, <<"types.create_embedding_response:CreateEmbeddingResponse">>});
+fields(file_object) ->
+    fields({chat, <<"types.file_object:FileObject">>});
+fields(file_deleted) ->
+    fields({chat, <<"types.file_deleted:FileDeleted">>});
+fields(model) ->
+    fields({chat, <<"types.model:Model">>});
+fields(model_deleted) ->
+    fields({chat, <<"types.model_deleted:ModelDeleted">>});
+fields(moderation_response) ->
+    fields({chat, <<"types.moderation_create_response:ModerationCreateResponse">>});
+fields(embedding_response_explicit) ->
+    fields(embedding_response);
+fields({chat, <<"types.create_embedding_response:CreateEmbeddingResponse">>}) ->
+    [
+        {<<"data">>, <<"data">>, required, {list, {chat, <<"types.embedding:Embedding">>}}},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"usage">>, <<"usage">>, required, {chat, <<"types.create_embedding_response:Usage">>}}
+    ];
+fields({chat, <<"types.create_embedding_response:Usage">>}) ->
+    [
+        {<<"prompt_tokens">>, <<"prompt_tokens">>, required, raw},
+        {<<"total_tokens">>, <<"total_tokens">>, required, raw}
+    ];
+fields({chat, <<"types.embedding:Embedding">>}) ->
+    [
+        {<<"embedding">>, <<"embedding">>, required, {list, chat_float}},
+        {<<"index">>, <<"index">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"types.file_deleted:FileDeleted">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"types.file_object:FileObject">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"bytes">>, <<"bytes">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"filename">>, <<"filename">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"purpose">>, <<"purpose">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"expires_at">>, <<"expires_at">>, null, raw},
+        {<<"status_details">>, <<"status_details">>, null, raw}
+    ];
+fields({chat, <<"types.model:Model">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created">>, <<"created">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"owned_by">>, <<"owned_by">>, required, raw},
+        {<<"shutdown_date">>, <<"shutdown_date">>, null, raw}
+    ];
+fields({chat, <<"types.model_deleted:ModelDeleted">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"types.moderation:Categories">>}) ->
+    [
+        {<<"harassment">>, <<"harassment">>, required, raw},
+        {<<"harassment/threatening">>, <<"harassment_threatening">>, required, raw},
+        {<<"hate">>, <<"hate">>, required, raw},
+        {<<"hate/threatening">>, <<"hate_threatening">>, required, raw},
+        {<<"illicit">>, <<"illicit">>, null, raw},
+        {<<"illicit/violent">>, <<"illicit_violent">>, null, raw},
+        {<<"self-harm">>, <<"self_harm">>, required, raw},
+        {<<"self-harm/instructions">>, <<"self_harm_instructions">>, required, raw},
+        {<<"self-harm/intent">>, <<"self_harm_intent">>, required, raw},
+        {<<"sexual">>, <<"sexual">>, required, raw},
+        {<<"sexual/minors">>, <<"sexual_minors">>, required, raw},
+        {<<"violence">>, <<"violence">>, required, raw},
+        {<<"violence/graphic">>, <<"violence_graphic">>, required, raw}
+    ];
+fields({chat, <<"types.moderation:CategoryAppliedInputTypes">>}) ->
+    [
+        {<<"harassment">>, <<"harassment">>, required, {list, raw}},
+        {<<"harassment/threatening">>, <<"harassment_threatening">>, required, {list, raw}},
+        {<<"hate">>, <<"hate">>, required, {list, raw}},
+        {<<"hate/threatening">>, <<"hate_threatening">>, required, {list, raw}},
+        {<<"illicit">>, <<"illicit">>, required, {list, raw}},
+        {<<"illicit/violent">>, <<"illicit_violent">>, required, {list, raw}},
+        {<<"self-harm">>, <<"self_harm">>, required, {list, raw}},
+        {<<"self-harm/instructions">>, <<"self_harm_instructions">>, required, {list, raw}},
+        {<<"self-harm/intent">>, <<"self_harm_intent">>, required, {list, raw}},
+        {<<"sexual">>, <<"sexual">>, required, {list, raw}},
+        {<<"sexual/minors">>, <<"sexual_minors">>, required, {list, raw}},
+        {<<"violence">>, <<"violence">>, required, {list, raw}},
+        {<<"violence/graphic">>, <<"violence_graphic">>, required, {list, raw}}
+    ];
+fields({chat, <<"types.moderation:CategoryScores">>}) ->
+    [
+        {<<"harassment">>, <<"harassment">>, required, chat_float},
+        {<<"harassment/threatening">>, <<"harassment_threatening">>, required, chat_float},
+        {<<"hate">>, <<"hate">>, required, chat_float},
+        {<<"hate/threatening">>, <<"hate_threatening">>, required, chat_float},
+        {<<"illicit">>, <<"illicit">>, required, chat_float},
+        {<<"illicit/violent">>, <<"illicit_violent">>, required, chat_float},
+        {<<"self-harm">>, <<"self_harm">>, required, chat_float},
+        {<<"self-harm/instructions">>, <<"self_harm_instructions">>, required, chat_float},
+        {<<"self-harm/intent">>, <<"self_harm_intent">>, required, chat_float},
+        {<<"sexual">>, <<"sexual">>, required, chat_float},
+        {<<"sexual/minors">>, <<"sexual_minors">>, required, chat_float},
+        {<<"violence">>, <<"violence">>, required, chat_float},
+        {<<"violence/graphic">>, <<"violence_graphic">>, required, chat_float}
+    ];
+fields({chat, <<"types.moderation:Moderation">>}) ->
+    [
+        {<<"categories">>, <<"categories">>, required, {chat, <<"types.moderation:Categories">>}},
+        {<<"category_applied_input_types">>, <<"category_applied_input_types">>, required,
+            {chat, <<"types.moderation:CategoryAppliedInputTypes">>}},
+        {<<"category_scores">>, <<"category_scores">>, required,
+            {chat, <<"types.moderation:CategoryScores">>}},
+        {<<"flagged">>, <<"flagged">>, required, raw}
+    ];
+fields({chat, <<"types.moderation_create_response:ModerationCreateResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"results">>, <<"results">>, required, {list, {chat, <<"types.moderation:Moderation">>}}}
     ];
 fields(compaction) ->
     required([<<"id">>, <<"created_at">>, <<"object">>]) ++

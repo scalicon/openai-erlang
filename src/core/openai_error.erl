@@ -9,7 +9,8 @@
 -moduledoc """
 Pure HTTP error classification above the raw transport. Diagnostics never append
 response bodies or headers. body retains the selected API error payload;
-raw_body retains the original bytes as an Erlang extension.
+raw_body retains the original bytes as an Erlang extension. code preserves JSON
+values without string projection; a missing code field remains absent.
 """.
 
 -export([from_http/1, json_repr/1]).
@@ -63,7 +64,7 @@ from_http(#{status := Status, headers := Headers, body := Raw} = Http) ->
             undefined -> Error;
             Id -> Error#{request_id => Id}
         end,
-    project_code(Raw, fields(Body, WithId)).
+    fields(Body, WithId).
 
 decode(Raw) ->
     Text = trim(Raw),
@@ -97,7 +98,6 @@ fields(Body, Error) when is_map(Body) ->
         fun({Wire, Name}, Acc) ->
             case maps:find(Wire, Body) of
                 error -> Acc;
-                {ok, Value} when Name =:= code -> code(Value, Acc);
                 {ok, Value} -> Acc#{Name => Value}
             end
         end,
@@ -106,71 +106,6 @@ fields(Body, Error) when is_map(Body) ->
     );
 fields(_, Error) ->
     Error.
-
-code(Value, Error) when is_binary(Value); Value =:= null ->
-    Error#{code => Value};
-code(Value, Error) when is_integer(Value) ->
-    Error#{code => integer_to_binary(Value)};
-code(Value, Error) when is_float(Value) ->
-    Error#{code => openai_request:float_string(Value)};
-code(true, Error) ->
-    Error#{code => <<"True">>};
-code(false, Error) ->
-    Error#{code => <<"False">>};
-code(Value, Error) when is_list(Value) ->
-    case contains_object(Value) of
-        true -> Error;
-        false -> Error#{code => iolist_to_binary(repr(Value))}
-    end;
-code(_, Error) ->
-    %% Ordered projection below reads JSON object order from the original bytes.
-    Error.
-
-contains_object(Value) when is_map(Value) ->
-    true;
-contains_object(Value) when is_list(Value) ->
-    lists:any(fun contains_object/1, Value);
-contains_object(_) ->
-    false.
-
-project_code(_, #{code := _} = Error) ->
-    Error;
-project_code(Raw, #{body := ParsedBody} = Error) when
-    is_map(ParsedBody), is_map_key(<<"code">>, ParsedBody)
-->
-    try
-        {Data, _, _} = json:decode(trim(Raw), ok, #{object_finish => fun ordered/2}),
-        Body =
-            case Data of
-                {object, Pairs} -> proplists:get_value(<<"error">>, Pairs, Data);
-                _ -> Data
-            end,
-        case Body of
-            {object, Fields} ->
-                case lists:keyfind(<<"code">>, 1, Fields) of
-                    false -> Error;
-                    {_, null} -> Error#{code => null};
-                    {_, Value} when is_binary(Value) -> Error#{code => Value};
-                    {_, Value} -> Error#{code => iolist_to_binary(repr(Value))}
-                end;
-            _ ->
-                Error
-        end
-    catch
-        _:_ -> Error
-    end;
-project_code(_, Error) ->
-    Error.
-
-ordered(Reverse, Parent) ->
-    Pairs = lists:foldl(
-        fun({K, V}, Acc) ->
-            lists:keystore(K, 1, Acc, {K, V})
-        end,
-        [],
-        lists:reverse(Reverse)
-    ),
-    {{object, Pairs}, Parent}.
 
 -doc false.
 -spec json_repr(openai_request:json_value()) -> binary().

@@ -278,7 +278,7 @@
     kind := error_kind(),
     message := binary(),
     operation => operation(),
-    phase => startup | acceptance | termination | connect | read | write | total,
+    phase => startup | acceptance | termination | connect | read | write | total | file_processing,
     close_state => unconfirmed | closing,
     status => 200..599,
     request_id => binary(),
@@ -289,6 +289,7 @@
     oauth_error => openai_request:json_value(),
     ws_close => #{code => integer(), reason => binary()},
     type => openai_request:json_value(),
+    %% HTTP code retains its JSON type; it is data, not a diagnostic string.
     code => openai_request:json_value(),
     param => openai_request:json_value(),
     cause => diagnostic()

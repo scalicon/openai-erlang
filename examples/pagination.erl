@@ -51,4 +51,4 @@ run(BaseURL, CAFile) ->
     end.
 
 show(Page) ->
-    io:format("Page data: ~p~n", [openai_page:to_map(Page)]).
+    io:format("Page data: ~p~n", [openai_page:to_map(Page, #{mode => native})]).

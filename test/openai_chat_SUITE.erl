@@ -724,10 +724,11 @@ model_reference(Config) ->
             Mode = binary_to_existing_atom(maps:get(<<"mode">>, V)),
             {ok, Model} = openai_response:construct(maps:get(<<"data">>, V), Mode),
             Options = maps:from_list([
-                {binary_to_existing_atom(K), X}
+                {reference_option(K), X}
              || {K, X} <- maps:to_list(maps:get(<<"options">>, V))
             ]),
             Actual = openai_response:to_map(Model, Options),
+            ?assertEqual(Actual, openai_response:to_map(Model, Options#{mode => native})),
             Expected = maps:get(<<"python">>, V),
             case Actual =:= Expected of
                 true -> ok;
@@ -1095,3 +1096,7 @@ normalize(V) when is_list(V) ->
     [normalize(X) || X <- V];
 normalize(V) ->
     V.
+
+%% External pinned fixture names stay unchanged; translate only the selector.
+reference_option(<<"exclude_none">>) -> exclude_null;
+reference_option(K) -> binary_to_existing_atom(K).

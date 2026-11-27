@@ -1,12 +1,51 @@
 # Client examples
 
+## Basic resources
+
+[basic_resources.erl](basic_resources.erl) runs read-only Models, a tiny embedding,
+harmless moderation and an owned Files lifecycle using public resource methods.
+It shows explicit native map serialization, repeatable raw parse and a Body file
+download. The recipe below uses a fake key and controlled Cowboy only; it is not
+a cloud smoke and never deletes a model or submits a batch.
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/client-examples
+erlc -Werror -o _checkout/tmp/client-examples examples/basic_resources.erl
+OPENAI_CUSTOM_HEADERS='' ERL_CRASH_DUMP_SECONDS=0 erl -noshell -pa _build/test/lib/*/ebin \
+  -pa _build/test/lib/openai/test _checkout/tmp/client-examples -eval '
+{ok,_} = application:ensure_all_started(cowboy),
+Read = fun(Name) -> {ok,B}=file:read_file(filename:join("test/openai_basic_resources_SUITE_data",Name)),B end,
+Step = fun(Status,Body) -> #{response=>#{status=>Status,
+    headers=>#{<<"content-type">>=><<"application/json">>,<<"x-request-id">>=><<"req_example">>},body=>iolist_to_binary(Body)}} end,
+FileID = <<"file_fixture">>,
+Input = <<"{\"custom_id\":\"sdk-smoke\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"SDK smoke\"}}\n">>,
+F = openai_https_fixture:start(#{routes=>#{
+    <<"/v1/models">>=>[Step(200,Read("models.json"))],
+    <<"/v1/models/text-embedding-3-small">>=>[Step(200,Read("model.json"))],
+    <<"/v1/embeddings">>=>[Step(200,Read("embedding.json"))],
+    <<"/v1/moderations">>=>[Step(200,Read("moderation.json"))],
+    <<"/v1/files">>=>[Step(200,Read("file.json"))],
+    <<"/v1/files/",FileID/binary>>=>[Step(200,Read("file.json")),
+        Step(200,json:encode(#{id=>FileID,object=><<"file">>,deleted=>true})),Step(404,<<"{\"error\":{\"message\":\"missing\"}}">>)],
+    <<"/v1/files/",FileID/binary,"/content">>=>[Step(200,Input)]}}),
+CA = <<"_checkout/tmp/basic-example-ca.pem">>,Path = <<"_checkout/tmp/basic-example.jsonl">>,
+try
+    ok=file:write_file(CA,public_key:pem_encode([{list_to_atom("Certificate"),D,not_encrypted}||D<-maps:get(cacerts,F)])),
+    ok=file:write_file(Path,Input),
+    ok=basic_resources:run(<<(maps:get(url,F))/binary,"v1">>,CA,Path),
+    ok=openai_https_fixture:assert_complete(F)
+after ok=openai_https_fixture:stop(F),file:delete(CA),file:delete(Path),file:delete("_checkout/tmp/basic-download.bin") end,
+halt().'
+```
+
 ## Multipart upload
 
 [multipart_upload.erl](multipart_upload.erl) sends an SDK-owned file through
 `openai:post/3`, parses the raw JSON twice, then confirms DELETE and GET404.
 It also provides `producer/1`, an explicit callback/reset/close alternative.
-The example uses a fake key and the local fixture; it does not enable a Files
-resource module or assume that an upload purpose permits content downloads.
+The example uses a fake key and the local fixture through the generic Client;
+it does not assume that an upload purpose permits content downloads.
 
 Run from the repository root on OTP27+:
 

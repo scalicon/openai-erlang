@@ -1,0 +1,200 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+-module(openai_files).
+-moduledoc "Files resources and in-caller processing wait over existing upload/HTTP/Page/Body mechanisms.".
+-export([
+    create/2, create/3,
+    retrieve/2, retrieve/3,
+    delete/2, delete/3,
+    list/2, list/3,
+    content/2, content/3,
+    retrieve_content/2, retrieve_content/3,
+    wait_for_processing/2, wait_for_processing/3
+]).
+-export_type([create_params/0, options/0, poll_options/0]).
+-type create_params() :: #{
+    atom() | binary() =>
+        openai_upload:part() | openai_request:json_value() | map() | omit | undefined
+}.
+-type options() :: openai_request:resource_options().
+-type poll_options() :: #{poll_interval_ms => non_neg_integer(), max_wait_ms => non_neg_integer()}.
+-spec create(openai:client(), create_params()) -> openai:result().
+create(C, P) -> create(C, P, #{}).
+-doc "Required file/purpose; optional expires_after. File is a finite source/part descriptor, not a filename string.".
+-spec create(openai:client(), create_params(), options()) -> openai:result().
+create(C, P, Options) ->
+    try
+        {ok, #{<<"file">> := File, <<"purpose">> := _} = Params} = openai_request:resource_params(
+            P, [file, purpose, expires_after]
+        ),
+        Data = maps:map(
+            fun(K, V) ->
+                case {K, V} of
+                    {<<"expires_after">>, M} when is_map(M) -> canonical(M);
+                    _ -> V
+                end
+            end,
+            maps:remove(<<"file">>, Params)
+        ),
+        Files =
+            case File of
+                Absent when Absent =:= omit; Absent =:= undefined -> [];
+                _ -> [{<<"file">>, File}]
+            end,
+        case openai_request:resource_options(Data, Options, file_object) of
+            {ok, O} ->
+                openai:post(C, <<"/files">>, O#{
+                    files => Files,
+                    headers := [
+                        {<<"Content-Type">>, <<"multipart/form-data">>} | maps:get(headers, O)
+                    ],
+                    security => #{bearer_auth => true}
+                });
+            Error ->
+                Error
+        end
+    catch
+        _:_ -> invalid()
+    end.
+-spec retrieve(openai:client(), binary()) -> openai:result().
+retrieve(C, ID) -> retrieve(C, ID, #{}).
+-spec retrieve(openai:client(), binary(), options()) -> openai:result().
+retrieve(C, ID, O) -> existing(C, ID, O, get, file_object, <<>>, []).
+-spec delete(openai:client(), binary()) -> openai:result().
+delete(C, ID) -> delete(C, ID, #{}).
+-doc "Delete an explicitly selected file; parsed result is FileDeleted.".
+-spec delete(openai:client(), binary(), options()) -> openai:result().
+delete(C, ID, O) -> existing(C, ID, O, delete, file_deleted, <<>>, []).
+-spec list(openai:client(), map()) -> openai_page:result().
+list(C, P) -> list(C, P, #{}).
+-doc "CursorPage<FileObject>; optional after/limit/order/purpose, no eager continuation.".
+-spec list(openai:client(), map(), options()) -> openai_page:result().
+list(C, P, O) ->
+    openai_page:resource_request(C, <<"/files">>, P, O, file_object, [
+        'after', limit, order, purpose
+    ]).
+-spec content(openai:client(), binary()) -> openai:result().
+content(C, ID) -> content(C, ID, #{}).
+-doc "Decoded binary bytes by default. Raw retains original entity bytes; Body exposes incremental decoding and helpers.".
+-spec content(openai:client(), binary(), options()) -> openai:result().
+content(C, ID, O) ->
+    existing(C, ID, O, get, binary, <<"/content">>, [{<<"Accept">>, <<"application/binary">>}]).
+-spec retrieve_content(openai:client(), binary()) -> openai:result().
+retrieve_content(C, ID) -> retrieve_content(C, ID, #{}).
+-doc "Deprecated reference text contract: decoded UTF-8 binary, with ordinary Accept defaults.".
+-spec retrieve_content(openai:client(), binary(), options()) -> openai:result().
+retrieve_content(C, ID, O) -> existing(C, ID, O, get, text, <<"/content">>, []).
+existing(C, ID, Options, Method, Mode, Suffix, Headers) when is_binary(ID), byte_size(ID) > 0 ->
+    case
+        {
+            openai_request:escape_path_segment(ID),
+            openai_request:resource_options(#{}, Options, Mode)
+        }
+    of
+        {{ok, Segment}, {ok, O}} ->
+            Public = maps:get(response_mode, O),
+            Effective =
+                case {Mode, Public} of
+                    {binary, binary} -> file_bytes;
+                    {binary, {K, binary}} -> {K, file_bytes};
+                    _ -> Public
+                end,
+            openai:request(
+                C,
+                #{
+                    method => Method,
+                    path => <<"/files/", Segment/binary, Suffix/binary>>,
+                    json => maps:get(json, O),
+                    headers => Headers ++ maps:get(headers, O),
+                    query => maps:get(query, O)
+                },
+                (maps:without([json, headers, query], O))#{
+                    response_mode := Effective, security => #{bearer_auth => true}
+                }
+            );
+        {{error, _} = Error, _} ->
+            Error;
+        {_, Error} ->
+            Error
+    end;
+existing(_, _, _, _, _, _, _) ->
+    invalid().
+canonical(M) ->
+    maps:fold(
+        fun(K, V, A) ->
+            Name =
+                case K of
+                    Atom when is_atom(Atom) -> atom_to_binary(Atom);
+                    Bin when is_binary(Bin) -> Bin
+                end,
+            false = maps:is_key(Name, A),
+            case V of
+                Absent when Absent =:= omit; Absent =:= undefined -> A;
+                _ -> A#{Name => V}
+            end
+        end,
+        #{},
+        M
+    ).
+-spec wait_for_processing(openai:client(), binary()) -> openai:result().
+wait_for_processing(C, ID) -> wait_for_processing(C, ID, #{}).
+-doc "Polling milliseconds, defaults interval5000/wait1800000; wait is checked after subsequent retrieves, not a hidden HTTP deadline.".
+-spec wait_for_processing(openai:client(), binary(), poll_options()) -> openai:result().
+wait_for_processing(C, ID, Options) when is_binary(ID), byte_size(ID) > 0, is_map(Options) ->
+    try
+        true = lists:all(
+            fun(K) -> lists:member(K, [poll_interval_ms, max_wait_ms]) end, maps:keys(Options)
+        ),
+        Interval = maps:get(poll_interval_ms, Options, 5000),
+        Max = maps:get(max_wait_ms, Options, 1800000),
+        true = is_integer(Interval) andalso Interval >= 0,
+        true = is_integer(Max) andalso Max >= 0,
+        {ok, Coordinator, _, _} = openai_client:http_target(C),
+        M = monitor(process, Coordinator),
+        try
+            Start = erlang:monotonic_time(millisecond),
+            poll(C, ID, retrieve(C, ID), Start, Interval, Max, M)
+        after
+            demonitor(M, [flush])
+        end
+    catch
+        _:_ -> invalid()
+    end;
+wait_for_processing(_, _, _) ->
+    invalid().
+poll(_, _, {error, _} = Error, _, _, _, _) ->
+    Error;
+poll(C, ID, {ok, Value}, Start, Interval, Max, M) ->
+    case openai_response:to_map(Value) of
+        #{<<"status">> := Status} ->
+            case lists:member(Status, [<<"processed">>, <<"error">>, <<"deleted">>]) of
+                true ->
+                    {ok, Value};
+                false ->
+                    receive
+                        {'DOWN', M, process, _, _} ->
+                            {error, #{kind => closed, message => <<"Client is closed">>}}
+                    after Interval ->
+                        Next = retrieve(C, ID),
+                        case Next of
+                            {error, _} ->
+                                Next;
+                            _ ->
+                                case erlang:monotonic_time(millisecond) - Start > Max of
+                                    true ->
+                                        {error, #{
+                                            kind => timeout,
+                                            phase => file_processing,
+                                            message => <<"File processing wait expired">>
+                                        }};
+                                    false ->
+                                        poll(C, ID, Next, Start, Interval, Max, M)
+                                end
+                        end
+                    end
+            end;
+        _ ->
+            {error, #{kind => invalid_response, message => <<"Invalid file processing response">>}}
+    end.
+invalid() ->
+    {error, #{kind => invalid_argument, message => <<"Invalid file parameters or options">>}}.

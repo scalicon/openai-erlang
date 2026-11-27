@@ -319,7 +319,7 @@ model_helpers(_) ->
             ?assertEqual(D, openai_response:to_map(E)),
             ?assertEqual(D, json:decode(openai_response:to_json(E))),
             ?assertNot(
-                maps:is_key(<<"future">>, openai_response:to_map(E, #{exclude_none => true}))
+                maps:is_key(<<"future">>, openai_response:to_map(E, #{exclude_null => true}))
             )
         end,
         [
@@ -1447,7 +1447,7 @@ review_vectors(Config) ->
         ) ->
             {ok, E} = openai_response:construct(Data, stream_event),
             Options = maps:from_list([
-                {binary_to_existing_atom(K), V}
+                {reference_option(K), V}
              || {K, V} <- maps:to_list(Opts)
             ]),
             ?assertEqual(Map, openai_response:to_map(E, Options)),
@@ -1963,3 +1963,7 @@ drain(S) ->
         {ok, _} -> drain(S);
         eos -> ok
     end.
+
+%% External pinned fixture names stay unchanged; translate only the selector.
+reference_option(<<"exclude_none">>) -> exclude_null;
+reference_option(K) -> binary_to_existing_atom(K).

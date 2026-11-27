@@ -245,40 +245,55 @@ verb(_, _, _, _) ->
     invalid_request().
 
 valid_mode({body, Mode}) ->
-    lists:member(Mode, [
-        responses,
-        compaction,
-        input_token_count,
-        chat_completion,
-        chat_completion_deleted,
-        json,
-        text,
-        binary,
-        none
-    ]);
+    resource_mode(Mode) orelse
+        lists:member(Mode, [
+            responses,
+            compaction,
+            input_token_count,
+            chat_completion,
+            chat_completion_deleted,
+            json,
+            text,
+            binary,
+            none
+        ]);
 valid_mode({raw, Mode}) ->
-    lists:member(Mode, [
-        responses,
-        compaction,
-        input_token_count,
-        chat_completion,
-        chat_completion_deleted,
-        json,
-        text,
-        binary,
-        none
-    ]);
+    resource_mode(Mode) orelse
+        lists:member(Mode, [
+            responses,
+            compaction,
+            input_token_count,
+            chat_completion,
+            chat_completion_deleted,
+            json,
+            text,
+            binary,
+            none
+        ]);
 valid_mode(Mode) ->
+    resource_mode(Mode) orelse
+        lists:member(Mode, [
+            responses,
+            compaction,
+            input_token_count,
+            chat_completion,
+            chat_completion_deleted,
+            json,
+            text,
+            binary,
+            none
+        ]).
+
+resource_mode(Mode) ->
     lists:member(Mode, [
-        responses,
-        compaction,
-        input_token_count,
-        chat_completion,
-        chat_completion_deleted,
-        json,
-        text,
-        binary,
-        none
+        embedding_response,
+        embedding_response_explicit,
+        file_object,
+        file_deleted,
+        model,
+        model_deleted,
+        moderation_response,
+        file_bytes
     ]).
 
 keys(Map, Allowed) ->

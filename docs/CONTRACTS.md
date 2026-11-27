@@ -327,6 +327,9 @@ Buffered Responses `create`, `retrieve`, `delete`, `cancel`, `compact` and
 their buffered raw-response modes. They reuse the Client request pipeline,
 Response/error layer, retries and timeouts; see [Responses](API.md#responses).
 
+Models, Embeddings, Moderations and Files methods also use that pipeline, with
+their model/raw/lazy HTTP Body modes; see [basic resources](#basic-resource-contracts).
+
 Current internal limits per HTTP context are 8 registered requests and 8 connections
 (including pending, busy, idle and closing connections). Exhaustion returns
 `capacity_exceeded` without a waiting queue. Request and connection capacity remain
@@ -535,7 +538,8 @@ non-HTTPS URLs are not accepted by the HTTP request pipeline.
 
 These URL restrictions are not full Python URL parity. Pinned Python accepts more
 URL components and normalizes some literal dot-segments; these behaviors are not
-adopted here. Generic signed URL transport does not implement resource downloads.
+adopted here. Files content downloads use the explicit resource methods described
+below; generic signed URL support alone does not establish a resource contract.
 An explicit Client base_url still chooses the trusted HTTPS destination, including
 when a derived handle inherits credentials; it is not an arbitrary-URL policy.
 Redirects follow by default, matching the SDK wrapper (not bare HTTPX's default),
@@ -848,7 +852,8 @@ Content-Type is supplied by the multipart transport encoder. Maps have Erlang ma
 order, not Python insertion order; ordered file pairs preserve order/repetition.
 Internal per-endpoint encoded text/JSON parts shallow-merge extras, retain nested
 JSON and explicit null, remove omit/undefined, and use a raw alternative only for
-the sole eligible field with no existing files. Consuming resources remain separate.
+the sole eligible field with no existing files. Files consumes this encoder;
+other resource-specific bindings remain separate.
 
 The worker opens sources for one logical request, not Client construction/copy.
 Owned files are closed on terminal paths. It retains the same descriptor across
@@ -1188,18 +1193,120 @@ over an earlier coercible alternative: file-search attribute booleans stay boole
 while an integer in a float alternative becomes a float. Container positions use
 the same choice; unsupported values follow loose construction. Python and JSON
 serialization can differ for non-strict containers (for example, a filter value
-`[2, null]` retains its integer in Python mode but projects it to a float in JSON
+`[2, null]` retains its integer in native mode but projects it to a float in JSON
 mode). `ComparisonFilter | Any` can retain a raw JSON object when the model needs
 lax conversions; model-only exclusion rules do not prune that raw object.
 These rules do not reorder the declared union alternatives or change raw bytes.
 The broader Responses/Chat schema namespaces and lazy body modes remain separate.
+
+## Basic resource contracts
+
+These finite resources reuse Client transport/security/timeout/retry, immutable
+Response/Page and request-owned Body/source workers. No cloud SDK, model process,
+parallel lifecycle, arbitrary cast/iterator emulation or runtime dependency is added.
+Public [signatures and examples](API.md#basic-resources) use one Erlang Client for
+the reference's synchronous/asynchronous resource APIs.
+
+| Pinned resource behavior | Erlang mapping |
+|---|---|
+| Embeddings.create → CreateEmbeddingResponse | openai_embeddings:create/2,3; embedding_response and raw/Body modes |
+| Models.retrieve/delete → Model/ModelDeleted | openai_models:retrieve/2,3 and delete/2,3; model/model_deleted modes |
+| Models.list → SyncPage/AsyncPage<Model> | openai_models:list/1,2; single immutable Page, no cursor or prefetch |
+| Moderations.create → ModerationCreateResponse | openai_moderations:create/2,3; moderation_response modes |
+| Files.create/retrieve/delete → FileObject/FileDeleted | openai_files:create/2,3, retrieve/2,3, delete/2,3; file_object/file_deleted modes |
+| Files.list → CursorPage<FileObject> | openai_files:list/2,3, explicit lazy continuation; effective query/options retained |
+| Files.content legacy binary object | openai_files:content/2,3 returns decoded binary; raw/Body supply metadata/byte/text/line/file helpers without a foreign object |
+| Files.retrieve_content deprecated str cast | openai_files:retrieve_content/2,3 returns decoded UTF-8 binary; text and raw/Body modes |
+| Files.wait_for_processing | openai_files:wait_for_processing/2,3, calling-process receive loop and existing Client monitor |
+
+Create parameter names, optional values, extras and method-specific headers follow
+the pinned resource source. All requests select bearer_auth=true only; admin
+credentials are not a fallback. IDs are nonempty raw binaries escaped once.
+Atom/binary duplicate parameter names are rejected. Missing required arguments
+are local errors, but supplied model/input values are not subjected to invented
+server validation/defaults. Optional named omission/undefined removes the argument;
+null stays explicit. Additional wire values belong in extras, with existing
+header/query/JSON precedence. GET bodies remain suppressed as in the pinned builder.
+No model is trained/deleted or batch submitted merely by constructing a request.
+
+The finite schema graph covers Embedding/Usage/CreateEmbeddingResponse;
+FileObject/FileDeleted/FilePurpose/FileContent/ExpiresAfter/list params;
+Model/ModelDeleted; ModerationCreateResponse/Moderation/Categories/CategoryScores/
+CategoryAppliedInputTypes plus text/image_url input objects. Category slash/hyphen
+aliases, missing vs null/defaults/extras and supported exclusion options apply in
+both map modes and JSON serialization. Direct model casts use loose construction;
+they do not select a union's checked validation branch. Unmatched scalar/container
+values retain reference non-strict behavior; finite nested model lists are
+constructed where the reference does so. This is not application/Pydantic schema
+validation. New model descriptors do not support output_text. FileChunkingStrategy
+belongs to later Vector Stores bindings, not an invented Files.create option.
+
+### Embedding post-parsing
+
+Omitted encoding_format (including omission/undefined) sends base64. Its post-parser
+decodes string vectors to native-endian IEEE float32 values, matching the reference's
+array/NumPy branch without requiring either dependency. Numeric vectors are left
+alone. Explicit float/base64/null does not auto-decode, even for empty or malformed
+embedding values. Automatic empty/null data and malformed encoded buffers return
+safe invalid_response, retaining raw bytes/metadata where available. The original
+named argument determines post-parsing even if extra_body changes the wire format.
+Automatic base64 decoding ignores non-alphabet ASCII bytes, requires complete
+final padding and stops at completed padding: `AAAAAA=` is invalid, whereas
+`AAAAAA==garbage` decodes to one zero float. Non-ASCII input is rejected. These
+are reference decoder rules, not additional validation of explicit encoding_format.
+The finite mode/context travels through buffered, raw and lazy Body parsing;
+repeat parse is cached/pure and never repeats HTTP or rewinds a stream.
+
+Decoded NaN/+Infinity/-Infinity use json_nan/json_positive_infinity/
+json_negative_infinity markers. For this descriptor **both native and json maps
+preserve markers**, while to_json emits null, matching the tested numeric-model
+projection. Chat parsed-value JSON projection is unchanged and still converts
+its markers to null. Requests reject these atoms; encoded source bytes never
+change. Decoder failures never append encoded data to diagnostics.
+
+### File content and processing wait
+
+Files.create extracts the named file source before merging extra_body into form
+data. An extra_body.file field can therefore coexist with the extracted file part;
+it does not replace that source. Structured expires_after becomes bracketed form
+fields; no retention default is injected. The multipart Content-Type marker is
+overridden by extra_headers before the existing merge/encoder. Source ownership,
+replay/reset and cleanup follow [multipart](#multipart-uploads).
+
+Files.content defaults Accept to application/binary, then applies user overrides.
+Files.retrieve_content keeps the ordinary Accept default and its text cast.
+Content returns bytes after Content-Encoding decoding. The existing raw container
+keeps original entity bytes separately and parse returns decoded bytes; Body read
+and byte/text/line/file helpers use the existing incremental decoder/cache rules.
+This deliberately maps the reference legacy binary wrapper to Erlang bytes plus
+existing raw/Body APIs, not another foreign-object abstraction. Content permission
+depends on the service; successful upload does not establish successful download.
+Existing buffered context limits and CAP-0041 decoder constraints remain; use an
+explicit Body mode for progressive reads, without introducing a hidden new cap.
+
+Polling options are milliseconds: poll_interval_ms=5000, max_wait_ms=1800000,
+nonnegative integers including zero. Monotonic time starts before initial retrieve;
+processed/error/deleted initial states return immediately, including error/deleted
+as FileObject values. Otherwise receive-wait, retrieve, then check elapsed > max_wait.
+A terminal subsequent response can still time out at this check. Retrieval errors
+propagate first. The helper wait is **not a new HTTP deadline** and may be exceeded
+by an in-flight retrieve using its normal phase/total/retry configuration.
+Exhaustion maps to timeout with phase=file_processing and a constant safe message.
+Client close/crash/application shutdown interrupts waiting; caller death and active
+HTTP resources follow existing lifecycle cleanup. No persistent polling process,
+sleep primitive, iteration limit or hidden polling query is added.
+
+Counterparts: pinned [resources](https://github.com/openai/openai-python/tree/311924f055110122991cc23b988a1836793551a1/src/openai/resources),
+[embedding parser](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_parsing/_embeddings.py),
+[file processing helper](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_files.py).
 
 ## Values, presence and serialization
 
 Buffered Response value helpers and HTTP error classification are implemented
 above the raw transport; buffered Responses create/retrieve/delete, cancel,
 compact and input-token count, plus the documented Chat methods/helpers, are implemented.
-Other resource methods remain future work. Model adaptation uses the internal parser and returns immutable values
+Models/Embeddings/Moderations/Files are also implemented below; other resources
+remain future work. Model adaptation uses the internal parser and returns immutable values
 through these public resources. It does not create a process or change HTTP cleanup/reuse behavior.
 
 An ordinary model-based Response is an opaque immutable **value**, without a
@@ -1210,6 +1317,14 @@ text to UTF-8 binaries, arrays to lists, booleans to `true`/`false`, null to
 Unknown fields are retained. JSON-native values, including date strings kept as
 binaries, are an **Erlang adaptation**: Python `to_dict()` defaults to
 `mode="python"` and can return objects such as `datetime`; types are not identical.
+
+The public Erlang selector for supported Chat/Page/basic-resource map projections
+is `mode => native` (default) or `mode => json`. `mode => python` is rejected with
+unsupported_option and is not an alias. Renaming the selector changes no projection:
+external reference fixtures retain their original names and are compared through
+an explicit test mapping. to_json selects JSON output and accepts no mode option.
+The older ordinary Responses subset keeps its existing supported-option boundary;
+this naming change does not silently add a previously unsupported projection.
 
 | Input/presence | Meaning | JSON and inherited options |
 |---|---|---|
@@ -1251,7 +1366,7 @@ Only explicit close or owner/client cleanup ends that availability. No new
 response process or model framework is implied.
 
 Both serialization helpers default to `use_api_names => true`,
-`exclude_unset => true`, `exclude_defaults => false`, `exclude_none => false`,
+`exclude_unset => true`, `exclude_defaults => false`, `exclude_null => false`,
 matching the Python helpers. `use_api_names => false` uses known model field
 names, still as binaries. `exclude_unset => false` permits known missing-field
 defaults to be included, without changing stored presence. In the non-strict
@@ -1259,8 +1374,11 @@ constructed-model subset, missing required fields materialize as null with
 that option too; they remain absent with the default `exclude_unset=true`.
 `exclude_defaults`
 compares with declared model defaults, even for explicitly supplied values.
-`exclude_none` excludes null model fields according to model serialization rules;
+`exclude_null` excludes null model fields according to model serialization rules;
 it is not a global filter on arbitrary dictionary entries or array elements.
+The former public name `exclude_none` is rejected with unsupported_option by both
+Response and Page serializers; it is not an alias. External reference fixtures
+retain their original option names and tests translate this selector explicitly.
 Unknown fields survive unless an applicable, supported exclusion rule says
 otherwise. Known descriptor aliases and extra-field collisions follow the
 pinned model's serialization precedence described below.
@@ -1281,7 +1399,7 @@ The JSON-schema config maps API `schema` to model `schema_`; the schema dictiona
 itself remains user data. The wire alias establishes field presence. A lone
 `schema_` does not establish that field. When both names occur, `schema_` is an
 extra: it remains alongside `schema` with use_api_names=true and wins the name
-collision with use_api_names=false. Extra nulls follow exclude_none independently
+collision with use_api_names=false. Extra nulls follow exclude_null independently
 of the field. This is format-configuration serialization, not
 structured-output parsing or JSON Schema validation. Unknown fields remain data.
 Other nested model branches (including tools, annotations, logprobs and misalignment)
@@ -1327,14 +1445,16 @@ missing/null distinction that Python optional attributes may collapse to `None`.
 HTTP error classification unwraps a JSON `error` field as Python does; otherwise
 the decoded JSON or trimmed non-JSON binary is `body`. The Erlang extension
 `raw_body` always keeps the exact original bytes, including surrounding whitespace.
-Non-UTF-8 error bytes remain binary. JSON code values project to Python-style
-strings: numbers, booleans, arrays and objects, with null code retained as null.
-Object order is read from original JSON bytes, including duplicate-key last-value/
-first-position behavior, rather than guessed from a decoded Erlang map. Nested
-strings use Python-style quoting/escaping. Body/raw_body remain unchanged and
-HTTP kind never changes because of code shape. Tested JSON values/numeric
-boundaries do not prove all arbitrary Python objects, Unicode-version properties
-or every floating-point representation; full Error parity is not claimed.
+Non-UTF-8 error bytes remain binary. `code` retains its decoded JSON value:
+strings are binaries, numbers integers/floats, booleans atoms, arrays lists,
+objects binary-key maps, and null stays null. Missing code remains absent.
+For example, `{"x":[true,null]}` becomes `#{<<"x">> => [true,null]}`.
+This is an explicit Erlang difference from pinned Python's `str(code)` projection
+for non-null values. There is no ordered second JSON decode or repr formatter
+in HTTP error classification. Body/raw_body, status, headers, request_id and
+HTTP kind do not change because of code shape. The finite internal formatter
+used for Page continuation values is separate and retains its existing contract;
+this change does not alter Page query coercion or claim full Error parity.
 Safe `message` contains only the HTTP status, never appended API body, headers,
 credentials or callback diagnostics. The data fields are available explicitly;
 the SDK does not automatically log them. Timeout/connection/cancellation/provider

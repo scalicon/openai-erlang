@@ -1,0 +1,140 @@
+{
+  "reference": "openai 3.52.0",
+  "kind": "separate offline public probe",
+  "observations": [
+    {
+      "encoded": "AAAAAA=",
+      "result": "error",
+      "exception": "Error",
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "AAAAAA==garbage",
+      "result": "ok",
+      "vector": [
+        0.0
+      ],
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "AAAAAA==",
+      "result": "ok",
+      "vector": [
+        0.0
+      ],
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "AAAAAA===",
+      "result": "ok",
+      "vector": [
+        0.0
+      ],
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "AAAAAA",
+      "result": "error",
+      "exception": "Error",
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "AAAAAA= =",
+      "result": "ok",
+      "vector": [
+        0.0
+      ],
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "AAAAAA=!\n=garbage",
+      "result": "ok",
+      "vector": [
+        0.0
+      ],
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "A=AAAAA==",
+      "result": "ok",
+      "vector": [
+        0.0
+      ],
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "==AAAAAA==",
+      "result": "ok",
+      "vector": [
+        0.0
+      ],
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "AAAAAA=A=",
+      "result": "error",
+      "exception": "ValueError",
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "AAAA====",
+      "result": "error",
+      "exception": "ValueError",
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "====",
+      "result": "ok",
+      "vector": [],
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "",
+      "result": "ok",
+      "vector": [],
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "! \n",
+      "result": "ok",
+      "vector": [],
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "AAAAAA==\u00e9",
+      "result": "error",
+      "exception": "ValueError",
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "AAAAAA-_==",
+      "result": "ok",
+      "vector": [
+        0.0
+      ],
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "AAAAAA==AAAAAA=",
+      "result": "ok",
+      "vector": [
+        0.0
+      ],
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "AAAAAA=garbage",
+      "result": "error",
+      "exception": "Error",
+      "explicit": "unchanged"
+    },
+    {
+      "encoded": "AAAAAA==\u0000",
+      "result": "ok",
+      "vector": [
+        0.0
+      ],
+      "explicit": "unchanged"
+    }
+  ]
+}

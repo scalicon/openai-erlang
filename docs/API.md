@@ -9,6 +9,10 @@
 - [Client request methods](#client-request-methods)
   - [Request security](#request-security)
   - [Multipart and upload sources](#multipart-and-upload-sources)
+- [Basic resources](#basic-resources)
+  - [Embeddings](#embeddings)
+  - [Models and moderations](#models-and-moderations)
+  - [Files](#files)
 - [Responses](#responses)
   - [Responses SSE streams](#responses-sse-streams)
     - [Raw streaming](#raw-streaming)
@@ -252,7 +256,7 @@ openai:post(Client, <<"/files">>, #{
 }).
 ```
 
-This uses the generic Client API; it does not introduce a Files resource module.
+This illustrates the generic Client API; dedicated [Files methods](#files) use the same encoder.
 Remote objects require endpoint-specific cleanup. In particular, an upload200
 does not imply that the service permits downloading that purpose.
 
@@ -317,6 +321,113 @@ Use a local fixture/fake key for the [runnable example](../examples/README.md#lo
 Real administration calls require an appropriate admin credential and permissions.
 This is a generic JSON request, not an implemented administration resource or Page.
 Python counterpart: [`SecurityOptions` and default flags](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_models.py#L945).
+
+## Basic resources
+
+These modules use the existing Client authentication, retries, timeouts and error
+classification. Resource calls select Bearer authentication; an admin key is not
+a fallback. `Options` supports `extra_headers`, `extra_query`, `extra_body`,
+`timeout`, `total_timeout_ms`, `max_retries`, `follow_redirects`, `body_limits`
+and the method's finite `response_mode`. Parameter maps accept atom or binary
+names; duplicate spellings are rejected. No server model/input defaults or token
+limits are injected. Unknown wire fields belong in extras.
+
+Model results are `{ok, openai_response:response()}`; non-strict responses can
+instead return a binary or JSON-native value. All methods can return
+`{error, openai:error()}`. For model mode `M`, `{raw,M}` returns an immutable
+Response retaining entity bytes/metadata and repeatable parse; `{body,M}` returns
+an [HTTP Body](#lazy-http-bodies), not SSE. Materialized values survive close/release.
+See [detailed contracts](CONTRACTS.md#basic-resource-contracts) and the runnable
+[local example](../examples/basic_resources.erl).
+
+### Embeddings
+
+`openai_embeddings:create(Client, Params)` and `create(Client, Params, Options)`
+accept required `input`, `model`, optional `dimensions`, `encoding_format`, `user`.
+Input is a binary, list of binaries, token integers or lists of token integers.
+Modes: `embedding_response` (default), `{raw,embedding_response}`,
+`{body,embedding_response}`.
+
+```erlang
+case openai_embeddings:create(Client, #{model => <<"text-embedding-3-small">>,
+        input => <<"SDK smoke">>, dimensions => 8}) of
+    {ok, Value} -> {ok, Value}; % Model or admitted non-strict fallback
+    {error, Error} -> {error, maps:get(kind, Error)}
+end.
+```
+
+Omitted `encoding_format` requests base64 and automatically decodes encoded vectors
+to float32 numbers. Explicit `<<"float">>`, `<<"base64">>` or `null` bypasses that
+post-parser. Raw bytes are retained. Decoded non-finite float32 values use
+`json_nan`, `json_positive_infinity`, `json_negative_infinity`: native/json maps
+retain them, `to_json` emits null. They are not valid request values.
+Python counterpart: pinned [embeddings resource](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/embeddings.py).
+
+### Models and moderations
+
+| Call | Default result / parameters |
+|---|---|
+| `openai_models:list(Client)` / `list(Client, Options)` | Single Page<Model>, no cursor or prefetch; `page`, `{raw,page}`, `{body,page}` |
+| `openai_models:retrieve(Client, ID)` / `retrieve(Client, ID, Options)` | Model; `model`, `{raw,model}`, `{body,model}` |
+| `openai_models:delete(Client, ID)` / `delete(Client, ID, Options)` | ModelDeleted; `model_deleted` and raw/Body variants. Deletes a fine-tuned model; explicit permission required |
+| `openai_moderations:create(Client, Params)` / `create(Client, Params, Options)` | ModerationCreateResponse; `moderation_response` and raw/Body variants. Required input, optional model |
+
+IDs are nonempty unescaped binaries. Moderation input can be a binary, binary list,
+or text/image objects such as `#{type => <<"text">>, text => <<"hello">>}` and
+`#{type => <<"image_url">>, image_url => #{url => URL}}`. URLs/data URIs are passed
+as supplied; the SDK does not fetch them. Category slash/hyphen aliases are
+preserved by default; `use_api_names => false` selects field names under the
+[serialization contract](#response-values).
+
+```erlang
+{ok, Raw} = openai_models:retrieve(Client, <<"text-embedding-3-small">>,
+    #{response_mode => {raw, model}}),
+{ok, Model} = openai_response:parse(Raw),
+{ok, Model} = openai_response:parse(Raw),
+ModelData = openai_response:to_map(Model, #{mode => native}).
+```
+
+Counterparts: pinned [Models](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/models.py),
+[Moderations](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/moderations.py).
+
+### Files
+
+| Call | Params / default result |
+|---|---|
+| `openai_files:create(Client, Params)` / `create(Client, Params, Options)` | Required file/purpose; optional expires_after with anchor/seconds. FileObject, `file_object` and raw/Body variants |
+| `openai_files:retrieve(Client, ID)` / `retrieve(Client, ID, Options)` | FileObject, `file_object` and raw/Body variants |
+| `openai_files:delete(Client, ID)` / `delete(Client, ID, Options)` | FileDeleted, `file_deleted` and raw/Body variants |
+| `openai_files:list(Client, Params)` / `list(Client, Params, Options)` | after/limit/order/purpose; CursorPage<FileObject>, `page` and raw/Body variants |
+| `openai_files:content(Client, ID)` / `content(Client, ID, Options)` | **Decoded binary bytes**; `binary`, `{raw,binary}`, `{body,binary}` |
+| `openai_files:retrieve_content(Client, ID)` / `retrieve_content(Client, ID, Options)` | Deprecated text counterpart; UTF-8 binary, `text` and raw/Body variants |
+| `openai_files:wait_for_processing(Client, ID)` / `wait_for_processing(Client, ID, PollOptions)` | FileObject at terminal processed/error/deleted status; safe error on retrieval failure or wait exhaustion |
+
+`file` uses the [source/part descriptors](#multipart-and-upload-sources), for example
+`#{file => {<<"smoke.jsonl">>, {file, Path}, <<"application/jsonl">>}, purpose => <<"batch">>}`.
+Create does not submit a batch, start training or use the file in another resource.
+Only delete objects you explicitly own; use `try/after` cleanup in applications.
+
+`content` returns bytes **after Content-Encoding decode**. Raw `body/1` retains
+the original entity bytes; raw `parse/1` returns decoded binary and metadata
+remains separate. This maps the reference's legacy binary wrapper to binary plus
+existing raw/Body helpers, rather than exposing a foreign object. `retrieve_content`
+returns decoded text and retains its different Accept default. Service permission
+to upload a purpose does not guarantee permission to download it.
+
+```erlang
+{ok, Body} = openai_files:content(Client, FileID, #{response_mode => {body, binary}}),
+try openai_body:stream_to_file(Body, DownloadPath, #{})
+after ok = openai_body:release(Body)
+end.
+```
+
+Poll options: `poll_interval_ms => non_neg_integer()` (5000 default),
+`max_wait_ms => non_neg_integer()` (1800000 default). The initial terminal result
+returns immediately. Otherwise the helper waits, retrieves, then checks elapsed
+time; this is not an added HTTP deadline. Exhaustion returns `timeout` with
+`phase => file_processing`. Client close interrupts waiting. See
+[polling and binary details](CONTRACTS.md#basic-resource-contracts).
+Counterpart: pinned [Files](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/files.py).
 
 ## Responses
 
@@ -1003,7 +1114,7 @@ Response obtained through that pipeline. Values remain usable after Client close
 | Function | Return type | Example value |
 |---|---|---|
 | `openai_response:to_map(Response)` | `map() \| {error, openai:error()}` | `#{<<"id">> => <<"resp_example">>}` |
-| `openai_response:to_map(Response, Options)` | `map() \| {error, openai:error()}` | With `#{exclude_none => true}`, omit null model fields |
+| `openai_response:to_map(Response, Options)` | `map() \| {error, openai:error()}` | With `#{exclude_null => true}`, omit null model fields |
 | `openai_response:to_json(Response)` | `binary() \| {error, openai:error()}` | UTF-8 JSON, indent 2 |
 | `openai_response:to_json(Response, Options)` | `binary() \| {error, openai:error()}` | `#{indent => compact}` selects compact JSON |
 | `openai_response:metadata(Response)` | `openai_response:metadata() \| {error, openai:error()}` | `#{status => 200, headers => [], request_id => undefined}` |
@@ -1014,12 +1125,19 @@ Response obtained through that pipeline. Values remain usable after Client close
 
 The model-based helpers accept the audited ordinary Responses subset.
 `openai_response:options()` has boolean `use_api_names`, `exclude_unset`,
-`exclude_defaults` and `exclude_none`; defaults are respectively `true`, `true`,
+`exclude_defaults` and `exclude_null`; defaults are respectively `true`, `true`,
 `false`, `false`. `openai_response:json_options()` additionally accepts
-`indent => non_neg_integer() | compact`. An option is not silently ignored when
+`indent => non_neg_integer() | compact`. `exclude_null` omits applicable null model
+fields; the former `exclude_none` name returns `unsupported_option`, without an alias.
+For example: `openai_response:to_map(Model, #{exclude_null => true})`.
+An option is not silently ignored when
 the selected nested model lacks its required descriptor: return `unsupported_option`.
 `to_map`/`to_json` reject native fallback values and binary/raw wrappers rather
 than inventing model objects.
+Chat, Page and basic-resource descriptors also accept `mode => native` (default)
+or `mode => json` in `to_map`. The old name `python` is unsupported, without an
+alias. `to_json` selects JSON serialization directly and does not accept `mode`.
+The ordinary Responses subset retains its existing serialization-option limits.
 Metadata is never part of API data. `output_text` concatenates only
 `output` message/content `output_text.text` values in order, skipping null text,
 without separators; it does not search arbitrary dictionaries for text.
@@ -1394,8 +1512,8 @@ after
 end.
 ```
 
-This example creates and closes handles without connecting to a proxy. Public
-download resource methods are not available yet. Redirect following defaults to `true`;
+This example creates and closes handles without connecting to a proxy. File
+downloads use the public [Files methods](#files). Redirect following defaults to `true`;
 disabling it returns the original response. The hop limit is independent of
 retries; HTTPS downgrade is rejected.
 
@@ -1461,6 +1579,10 @@ Available HTTP error fields are `status`, `request_id`, `headers`, selected API
 retaining the original HTTP body bytes independently of `Error.body`.
 `Error.body` may be the value extracted from the decoded response's `error` field.
 Missing fields are omitted; explicit API null stays `null`.
+`code` preserves its JSON type: string → binary, number → integer/float,
+boolean → boolean, array → list, object → map. For example,
+`{"x":[true,null]}` becomes `#{<<"x">> => [true,null]}`. This deliberately differs
+from the Python SDK's string projection for non-string codes.
 `message` is a safe status summary, not the API message/body or response headers.
 Inspect data fields explicitly; do not log whole errors automatically. See
 [error/value contracts](CONTRACTS.md#values-presence-and-serialization) and the

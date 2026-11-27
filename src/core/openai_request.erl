@@ -9,6 +9,8 @@
 -moduledoc "Pure internal request serialization; no processes or network operations.".
 
 -export([
+    resource_params/2,
+    resource_options/3,
     prepare/1,
     validate_origin/2,
     foreign/2,
@@ -26,8 +28,28 @@
 ]).
 
 -export_type([
-    request/0, prepared/0, headers/0, query/0, query_defaults/0, json_value/0, wire/0, security/0
+    request/0,
+    prepared/0,
+    headers/0,
+    query/0,
+    query_defaults/0,
+    json_value/0,
+    wire/0,
+    security/0,
+    resource_options/0
 ]).
+
+-type resource_options() :: #{
+    response_mode => openai_response:mode() | page | {raw, page} | {body, page},
+    extra_headers => headers() | null | undefined,
+    extra_query => query() | null | undefined,
+    extra_body => map() | null | undefined,
+    timeout => openai_timeout:request_timeout() | undefined,
+    total_timeout_ms => non_neg_integer() | null | undefined,
+    max_retries => non_neg_integer() | undefined,
+    follow_redirects => boolean(),
+    body_limits => openai_body:limits()
+}.
 
 -type security() :: #{bearer_auth => boolean(), admin_api_key_auth => boolean()}.
 
@@ -702,7 +724,7 @@ query_item(_, _) ->
     throw(invalid_argument).
 
 %% Match Python str(float)'s fixed/scientific threshold and exponent spelling.
--doc "Internal finite JSON float spelling shared by query, JSON and Error.code projection.".
+-doc "Internal finite float spelling shared by query, JSON and Page continuation coercion.".
 -spec float_string(float()) -> binary().
 float_string(Value) ->
     case binary:split(float_to_binary(Value, [short]), <<"e">>) of
@@ -750,6 +772,100 @@ fixed_float(M, Exp) ->
                 (binary:part(Digits, P, byte_size(Digits) - P))/binary
             >>
     end.
+
+-doc false.
+-spec resource_params(map(), [atom()]) -> {ok, map()} | failure().
+resource_params(Params, Names) when is_map(Params) ->
+    try
+        Canonical = maps:fold(
+            fun(K, V, Acc) ->
+                Name =
+                    case K of
+                        A when is_atom(A) -> atom_to_binary(A);
+                        B when is_binary(B) -> B
+                    end,
+                true = lists:member(Name, [atom_to_binary(N) || N <- Names]),
+                false = maps:is_key(Name, Acc),
+                Acc#{Name => V}
+            end,
+            #{},
+            Params
+        ),
+        {ok, Canonical}
+    catch
+        _:_ -> invalid()
+    end;
+resource_params(_, _) ->
+    invalid().
+
+-doc false.
+-spec resource_options(map(), map(), atom()) -> {ok, map()} | failure().
+resource_options(Data, Options, DefaultMode) when is_map(Data), is_map(Options) ->
+    try
+        true = lists:all(
+            fun(K) ->
+                lists:member(K, [
+                    response_mode,
+                    extra_headers,
+                    extra_query,
+                    extra_body,
+                    timeout,
+                    total_timeout_ms,
+                    max_retries,
+                    follow_redirects,
+                    body_limits
+                ])
+            end,
+            maps:keys(Options)
+        ),
+        Mode = maps:get(response_mode, Options, DefaultMode),
+        true = lists:member(Mode, [DefaultMode, {raw, DefaultMode}, {body, DefaultMode}]),
+        Extra =
+            case maps:get(extra_body, Options, null) of
+                Absent when Absent =:= null; Absent =:= undefined -> #{};
+                E when is_map(E) ->
+                    maps:fold(
+                        fun(K, V, A) ->
+                            B =
+                                case K of
+                                    N when is_atom(N) -> atom_to_binary(N);
+                                    N when is_binary(N) -> N
+                                end,
+                            false = maps:is_key(B, A),
+                            A#{B => V}
+                        end,
+                        #{},
+                        E
+                    )
+            end,
+        Body = maps:filter(
+            fun(_, V) -> V =/= omit andalso V =/= undefined end,
+            maps:merge(Data, Extra)
+        ),
+        H =
+            case maps:get(extra_headers, Options, null) of
+                H0 when H0 =:= null; H0 =:= undefined -> [];
+                H0 -> H0
+            end,
+        Q =
+            case maps:get(extra_query, Options, null) of
+                Q0 when Q0 =:= null; Q0 =:= undefined -> [];
+                Q0 -> Q0
+            end,
+        true = validate_headers(H) =:= ok,
+        true = validate_query(Q) =:= ok,
+        Inherited = maps:filter(
+            fun(_, V) -> V =/= undefined end,
+            maps:with(
+                [timeout, total_timeout_ms, max_retries, follow_redirects, body_limits], Options
+            )
+        ),
+        {ok, Inherited#{json => Body, headers => H, query => Q, response_mode => Mode}}
+    catch
+        _:_ -> invalid()
+    end;
+resource_options(_, _, _) ->
+    invalid().
 
 -spec body(request(), method()) -> {binary() | openai_upload:plan(), boolean()}.
 body(_, get) ->

@@ -90,7 +90,7 @@ high(C, P) ->
         show(S),
         case openai_chat_completions_stream:get_final_completion(S) of
             {ok, V} ->
-                io:format("Final completion: ~p~n", [openai_response:to_map(V)]);
+                io:format("Final completion: ~p~n", [openai_response:to_map(V, #{mode => native})]);
             {error, E} ->
                 io:format("Final error: ~p~n", [maps:get(kind, E)])
         end

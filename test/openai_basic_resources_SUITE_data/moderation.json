@@ -1,0 +1,80 @@
+{
+  "id": "modr-2331",
+  "model": "omni-moderation-latest",
+  "results": [
+    {
+      "flagged": false,
+      "categories": {
+        "harassment": false,
+        "harassment/threatening": false,
+        "sexual": false,
+        "hate": false,
+        "hate/threatening": false,
+        "illicit": false,
+        "illicit/violent": false,
+        "self-harm/intent": false,
+        "self-harm/instructions": false,
+        "self-harm": false,
+        "sexual/minors": false,
+        "violence": false,
+        "violence/graphic": false
+      },
+      "category_scores": {
+        "harassment": 0.0005743531342068192,
+        "harassment/threatening": 3.625900662832244e-05,
+        "sexual": 0.0030897177774876707,
+        "hate": 2.5315637215092633e-05,
+        "hate/threatening": 2.0785170435063726e-06,
+        "illicit": 0.016556786631837243,
+        "illicit/violent": 7.554056327295277e-05,
+        "self-harm/intent": 0.000223597696961234,
+        "self-harm/instructions": 0.00021871232492480899,
+        "self-harm": 0.0004943247528234358,
+        "sexual/minors": 2.199533724320648e-05,
+        "violence": 0.0013138000668073558,
+        "violence/graphic": 5.8840881855693875e-05
+      },
+      "category_applied_input_types": {
+        "harassment": [
+          "text"
+        ],
+        "harassment/threatening": [
+          "text"
+        ],
+        "sexual": [
+          "text"
+        ],
+        "hate": [
+          "text"
+        ],
+        "hate/threatening": [
+          "text"
+        ],
+        "illicit": [
+          "text"
+        ],
+        "illicit/violent": [
+          "text"
+        ],
+        "self-harm/intent": [
+          "text"
+        ],
+        "self-harm/instructions": [
+          "text"
+        ],
+        "self-harm": [
+          "text"
+        ],
+        "sexual/minors": [
+          "text"
+        ],
+        "violence": [
+          "text"
+        ],
+        "violence/graphic": [
+          "text"
+        ]
+      }
+    }
+  ]
+}
