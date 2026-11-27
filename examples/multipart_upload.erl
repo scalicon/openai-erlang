@@ -1,7 +1,9 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
 -module(multipart_upload).
+
 -moduledoc "Local HTTPS multipart example; fake key, generic Client API, explicit remote cleanup.".
+
 -export([run/3, producer/1]).
 
 -spec run(binary(), binary(), file:filename_all()) -> ok | {error, openai:error()}.
@@ -60,7 +62,9 @@ cleanup(Client, ID) ->
 -spec producer(file:filename_all()) -> openai_upload:producer().
 producer(Path) ->
     #{
-        open => fun() -> file:open(Path, [read, binary, raw]) end,
+        open => fun() ->
+            file:open(Path, [read, binary, raw])
+        end,
         next => fun(IO, MaxBytes) ->
             case file:read(IO, MaxBytes) of
                 {ok, B} -> {ok, B, IO};

@@ -163,21 +163,26 @@ absolute_urls(_) ->
         end,
         [<<"https://other.test/items">>, <<"https://example.test:444/items">>]
     ),
-    lists:foreach(fun(URL) -> invalid(#{path => URL}) end, [
-        <<"http://example.test/items">>,
-        <<"wss://example.test/items">>,
-        <<"ws://example.test/items">>,
-        <<"https://user@example.test/items">>,
-        <<"https://example.test/items#part">>,
-        <<"https://example.test/items#">>,
-        <<"https://example.test/a/../b">>,
-        <<"https://example.test/%2e%2e/b">>,
-        <<"https://example.test/.%2E/b">>,
-        <<"https://example.test/%zz">>,
-        <<"https://example.test:0/items">>,
-        <<"https://example.test:65536/items">>,
-        <<"https://example.test/\\evil">>
-    ]).
+    lists:foreach(
+        fun(URL) ->
+            invalid(#{path => URL})
+        end,
+        [
+            <<"http://example.test/items">>,
+            <<"wss://example.test/items">>,
+            <<"ws://example.test/items">>,
+            <<"https://user@example.test/items">>,
+            <<"https://example.test/items#part">>,
+            <<"https://example.test/items#">>,
+            <<"https://example.test/a/../b">>,
+            <<"https://example.test/%2e%2e/b">>,
+            <<"https://example.test/.%2E/b">>,
+            <<"https://example.test/%zz">>,
+            <<"https://example.test:0/items">>,
+            <<"https://example.test:65536/items">>,
+            <<"https://example.test/\\evil">>
+        ]
+    ).
 
 query_defaults(_) ->
     W = wire(#{

@@ -3,10 +3,13 @@
 -module(openai_body).
 
 -moduledoc "Lazy HTTP entity, decoded cache and explicit release. Iterators have no process.".
+
 -behaviour(gen_server).
 
 -export([
     open/4,
+    cached/4,
+    valid_limits/1,
     read/1,
     text/1,
     json/1,
@@ -28,7 +31,9 @@
     stream_to_file/3
 ]).
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2, terminate/2, format_status/1]).
+
 -export_type([body/0, reader/0, limits/0]).
+
 -opaque body() :: #{'$openai_body' := true, pid := pid(), ref := reference()}.
 -opaque reader() :: #{
     '$openai_body_reader' := true,
@@ -47,10 +52,16 @@
     decoded_bytes => non_neg_integer() | null,
     line_bytes => non_neg_integer() | null
 }.
+
 -define(CLEANUP, 2000).
 
+-type post_parser() :: fun(
+    (openai_response:response()) -> {ok, openai_response:response()} | {error, openai:error()}
+).
+
 -doc false.
--spec open(openai:client(), map(), map(), atom()) -> {ok, body()} | {error, openai:error()}.
+-spec open(openai:client(), map(), map(), atom() | {structured, atom(), post_parser()}) ->
+    {ok, body()} | {error, openai:error()}.
 open(Client, Request, Options, Mode) ->
     Limits = maps:get(body_limits, Options, #{}),
     case valid_limits(Limits) of
@@ -64,6 +75,50 @@ open(Client, Request, Options, Mode) ->
             end
     end.
 
+-doc false.
+-spec cached(openai_response:response(), atom(), post_parser(), limits() | null | undefined) ->
+    {ok, body()} | {error, openai:error()}.
+cached(R, Mode, Parser, Limits0) ->
+    case valid_limits(Limits0) of
+        false ->
+            error_value(invalid_argument);
+        true ->
+            Limits =
+                case Limits0 of
+                    L when is_map(L) -> L;
+                    _ -> #{}
+                end,
+            Raw = openai_response:body(R),
+            Meta = openai_response:metadata(R),
+            case within(byte_size(Raw), raw_bytes, Limits) of
+                false ->
+                    error_value(body_too_large);
+                true ->
+                    case
+                        openai_content:decode_unbounded(
+                            Raw, maps:get(headers, Meta), maps:get(decoded_bytes, Limits, null)
+                        )
+                    of
+                        {ok, Bytes} ->
+                            Ref = make_ref(),
+                            case
+                                gen_server:start(
+                                    ?MODULE,
+                                    {cached, self(), Ref, Raw, Bytes, Meta, Mode, Parser, Limits},
+                                    []
+                                )
+                            of
+                                {ok, Pid} ->
+                                    {ok, #{'$openai_body' => true, pid => Pid, ref => Ref}};
+                                _ ->
+                                    error_value(invalid_response)
+                            end;
+                        Error ->
+                            Error
+                    end
+            end
+    end.
+
 -doc "Read and cache all decoded bytes. Repeated full reads do not perform HTTP.".
 -spec read(body()) -> {ok, binary()} | {error, openai:error()}.
 read(Body) ->
@@ -73,8 +128,13 @@ read(Body) ->
 -spec text(body()) -> {ok, binary()} | {error, openai:error()}.
 text(Body) ->
     case read(Body) of
-        {ok, Bytes} -> openai_text:decode(Bytes, maps:get(headers, metadata(Body)));
-        Error -> Error
+        {ok, Bytes} ->
+            case metadata(Body) of
+                #{headers := Headers} -> openai_text:decode(Bytes, Headers);
+                {error, _} = Error -> Error
+            end;
+        Error ->
+            Error
     end.
 
 -doc "Read JSON from bytes, independently of Content-Type charset.".
@@ -88,7 +148,23 @@ json(Body) ->
 -doc "Parse the original resource cast; semantic SSE reuses one cursor.".
 -spec parse(body()) -> {ok, term()} | {error, openai:error()}.
 parse(Body) ->
-    call(Body, {parse, original}).
+    case call(Body, structured_begin) of
+        ordinary ->
+            call(Body, {parse, original});
+        {run, Ticket, Parser} ->
+            Result =
+                try
+                    case call(Body, {parse, original}) of
+                        {ok, Value} -> Parser(Value);
+                        Error -> Error
+                    end
+                catch
+                    _:_ -> error_value(validator_failed)
+                end,
+            call(Body, {structured_end, Ticket, Result});
+        Result ->
+            Result
+    end.
 
 -doc "Parse a finite SDK cast, not an arbitrary Python class.".
 -spec parse(body(), openai_response:mode()) -> {ok, term()} | {error, openai:error()}.
@@ -299,9 +375,26 @@ call(_, _) ->
     error_value(invalid_argument).
 
 -doc false.
+init({cached, Owner, Ref, Raw, Bytes, Meta, Mode, Parser, Limits}) ->
+    {ok, S} = init(
+        {Owner, Ref, undefined, #{}, #{body_limits => Limits}, {structured, Mode, Parser}}
+    ),
+    {ok, S#{
+        opened := true,
+        closed := true,
+        eof := true,
+        cache := Bytes,
+        raw_cache := Raw,
+        metadata => Meta
+    }};
 init({Owner, Ref, Client, Request, Options, Mode}) ->
     OM = monitor(process, Owner),
     AM = monitor(process, whereis(openai_sup)),
+    {BaseMode, Parser} =
+        case Mode of
+            {structured, Base, F} -> {Base, F};
+            _ -> {Mode, undefined}
+        end,
     {ok, #{
         owner => Owner,
         owner_monitor => OM,
@@ -310,7 +403,7 @@ init({Owner, Ref, Client, Request, Options, Mode}) ->
         client => Client,
         request => Request,
         options => Options,
-        mode => Mode,
+        mode => BaseMode,
         pending => undefined,
         driver => undefined,
         driver_monitor => undefined,
@@ -333,6 +426,9 @@ init({Owner, Ref, Client, Request, Options, Mode}) ->
                 L -> L
             end,
         parsed => #{},
+        structured => Parser,
+        structured_result => undefined,
+        structured_ticket => undefined,
         page => undefined,
         cursor => undefined,
         cursor_process => undefined,
@@ -388,7 +484,7 @@ body_call(content, _, S) ->
     {reply, error_value(response_not_read), S};
 body_call(close, _, S) ->
     {Result, New} = close_network(S),
-    {reply, Result, New};
+    {reply, Result, New#{structured_ticket := undefined}};
 body_call(release, _, S) ->
     {Result, New} = close_network(S),
     CursorResult =
@@ -408,6 +504,28 @@ body_call(Action, {Caller, _} = From, S) ->
         true -> owner_call(Action, From, S)
     end.
 
+owner_call(structured_begin, _, #{structured := undefined} = S) ->
+    {reply, ordinary, S};
+owner_call(structured_begin, _, #{structured_result := {ok, _} = Result} = S) ->
+    {reply, Result, S};
+owner_call(structured_begin, _, #{structured_ticket := T} = S) when T =/= undefined ->
+    {reply, error_value(concurrent_read), S};
+owner_call(structured_begin, _, S) ->
+    T = make_ref(),
+    {reply, {run, T, maps:get(structured, S)}, S#{structured_ticket := T}};
+owner_call({structured_end, T, Result}, _, #{structured_ticket := T} = S) when is_reference(T) ->
+    Cached =
+        case Result of
+            {ok, _} -> Result;
+            _ -> undefined
+        end,
+    {reply, Result, S#{structured_ticket := undefined, structured_result := Cached}};
+owner_call({structured_end, _, _}, _, S) ->
+    {reply, error_value(closed), S};
+owner_call({parse, Which}, _, #{structured := Parser} = S) when
+    Parser =/= undefined, Which =/= original
+->
+    {reply, error_value(unsupported_option), S};
 owner_call({parse, Which}, _, #{page := Page} = S) when is_map(Page), Which =/= original ->
     {reply, error_value(unsupported_option), S};
 owner_call({parse, Which}, From, S) ->
@@ -925,6 +1043,9 @@ terminal_error(#{error := {error, _} = Error}) ->
 terminal_error(_) ->
     error_value(closed).
 
+opened(From, _, #{structured := Parser} = S) when Parser =/= undefined ->
+    gen_server:reply(From, {ok, handle(S)}),
+    {noreply, S};
 opened(From, <<"stream">>, S) ->
     gen_server:reply(From, {ok, handle(S)}),
     {noreply, S};
@@ -985,6 +1106,8 @@ start_cursor(S) ->
 handle(S) ->
     #{'$openai_body' => true, pid => self(), ref => maps:get(ref, S)}.
 
+-doc false.
+-spec valid_limits(term()) -> boolean().
 valid_limits(L) when L =:= undefined; L =:= null ->
     true;
 valid_limits(L) when is_map(L) ->

@@ -16,6 +16,89 @@ types and specs accompany implementation, rather than empty declarations.
 Error `kind` is an atom and `message` is a UTF-8 binary. Page-specific
 `next_page_info` uses the tagged values described under [Pagination](#pagination).
 
+## Buffered structured parsing
+
+Chat/beta parse and Responses parse reuse the public Client pipeline, immutable
+Response and existing Body owner. No new transport, schema-validation dependency,
+object framework or tool execution. Schemas are application-supplied; the binary
+input callback owns validation. No automatic scalar coercion for Pydantic.
+
+| Pinned counterpart | Erlang mapping / intentional difference |
+|---|---|
+| `chat.completions.parse`, `beta.chat.completions.parse` | `openai_chat_completions:parse/2,3`, beta alias; typed response_format descriptor |
+| `responses.parse(text_format=...,parse_as=...)` | `openai_responses:parse/2,3`, manual text_format and local output_parser function/null/undefined |
+| Class-derived schema/validation | Explicit name/schema/parse descriptor and application validation |
+| Parsed model members | Separate `openai_response:parsed/1` path/value list; never overwrite extras |
+| Legacy raw parsed helper | New parsed-raw only: eager bytes in Body, lazy success cache, explicit release |
+| Chat lazy parsed wrappers | `{body,parsed_chat_completion}`, same Body lifecycle; beta delegates |
+
+Params/extras/header/query retain existing builder semantics. Generated
+Chat's X-Stainless-Helper-Method can be overridden/omitted by request headers;
+Responses.parse generates no such header, following pinned source/probes. Parser
+context uses original Params, independently from shallow extra_body wire overrides.
+Chat sends stream=false and accepts strict function input tools only (strict must
+be exactly true). Optional root tool `parse` callbacks are stripped from the wire;
+otherwise matching strict arguments decode JSON. Responses matches namespaces and
+deferred self-namespace. Other JSON unions pass through without model conversion.
+
+Responses text_format conflicts with text.format even if null. output_parser is
+local only: absent/undefined inherits descriptor parse, null disables text parsing.
+Effective extra_body.input participates in latest relevant configuration_update:
+plain-text reset disables inferred parsing; explicit parser plus reset is invalid;
+changed schema requires explicit parser or null. Only final_answer and absent/null
+phases parse; commentary/unknown phases stay unparsed. Incomplete/failed buffered
+status does not impose Stream's completed-only rule. Responses stream=true keeps
+the pinned buffered post-parser selection: it sends the flag but creates no
+semantic Stream; an SSE/non-model envelope returns safe invalid_response.
+
+Chat checks every choice for length/content_filter (existing finish error kinds).
+Those finish errors retain the available immutable completion for explicit inspection;
+its data is never inserted into the diagnostic message.
+Refusal/empty content does not invoke content validation. HTTP errors classify
+first; local errors do not retry HTTP. Malformed envelopes -> invalid_response;
+callback error/exception/bad return/non-JSON value -> validator_failed, without
+logging private reasons/payload/headers. Only finite JSON-native results and
+existing parsed nonfinite markers are supported, not arbitrary objects.
+String binaries and object keys must be complete valid UTF-8, recursively through
+arrays and objects. Invalid/overlong/surrogate/truncated sequences are rejected
+without including private callback data in diagnostics. This does not constrain
+raw binary transport or change the three agreed nonfinite markers.
+
+Derived results are an opaque immutable Response component outside API data and
+metadata. `parsed/1` returns `{ok,#{values=>[{Path,Value}]}}`, in wire order;
+paths identify original content/text/arguments slots using zero-based positions.
+Applicable unparsed slots contain null. False/0/empty/null callback values survive.
+Ordinary non-parsed Response returns an empty values list. Existing to_map/to_json
+retains source parsed/output_parsed/parsed_arguments extras; no derived keys are
+injected or source fields removed. Custom/unknown output calls remain, unlike the
+pinned Chat parser's dropping of custom calls. This is an intentional difference
+from Python parsed-model serialization. Computed first-truthy output_parsed remains
+unimplemented; it is not a first-non-null getter or an original server extra.
+
+New parsed-raw returns Body, not immutable raw Response. Complete bytes are
+buffered and network cleanup confirmed before return; validation is lazy in the
+requesting consumer. Success caches; failure preserves bytes and retries only on
+explicit parse. read/text/json do not validate; alternate casts are unsupported.
+The owner stays responsive while callbacks run. close invalidates in-flight cache
+commit; release closes remaining I/O and confirms cache-owner DOWN. Reentrant
+parse returns concurrent_read; foreign parse retains Body's existing not_owner.
+No new callback timer or forced termination of arbitrary caller code. Full cache
+and successful results survive Body.close/Client.close until release; materialized
+Response/derived values survive release. Partial consumption never enables replay.
+Owner/application death frees resources. Always release in try/after. Older raw
+and Body contracts stay unchanged; these differences apply only to new helpers.
+An exact `true` raw request marker on a normal parse call selects the same new
+Body-backed parsed-raw mapping, without a second HTTP request. Explicit raw/Body
+helpers force their canonical marker like the reference wrappers; other modern
+raw-marker modes retain the existing explicit unsupported-option boundary.
+Both explicit parsed-raw and header-selected parsed-raw honor request raw_bytes
+and decoded_bytes limits before publishing a cache, including Content-Encoding
+decoding. Header selection uses the already buffered legacy HTTP result; explicit
+parsed-raw can reject during network consumption. Limits are not a VM-memory cap.
+No validator runs on overflow, no truncated body is presented as complete, and
+no additional default cap is introduced. Body.text racing release returns text
+from already obtained bytes/metadata or a safe closed error, never badmap.
+
 ## Lazy HTTP body lifecycle
 
 Python `resource.with_streaming_response.method(...)` context entry maps to the
@@ -80,7 +163,10 @@ TTL, cache eviction or global registry replaces explicit ownership.
 
 Optional request body_limits has raw_bytes/decoded_bytes/line_bytes. Missing,
 undefined or null is unbounded; zero permits zero bytes. Raw/decoded counts are
-cumulative per body, before/after Content-Encoding respectively; line budget
+cumulative per body. Invalid keys/types or negative limits return invalid_argument
+before credentials or HTTP, including parsed-raw selected by header. Parsed entry
+points use the same Body limit validation as explicit Body modes. Counts are
+before/after Content-Encoding respectively; line budget
 counts returned UTF-8 line bytes excluding delimiters. No hidden buffered1MiB,
 five-layer decoder cap, SSE event cap or new timeout defaults apply to lazy
 body reads. Full materialization is deliberate; incremental buffers and Gun
@@ -1659,7 +1745,7 @@ Counterparts: pinned Python
 
 The public Chat resource implements create, stored retrieve, metadata update
 and delete, list/messages, a high-level stream helper and explicit lazy HTTP bodies.
-A separate public resource `parse` convenience remains future work. ChatCompletionDeleted remains a model,
+Buffered public `parse` is implemented as described above. ChatCompletionDeleted remains a model,
 not a Responses NoneType cast. All methods classify HTTP errors before casting;
 non-strict non-JSON success can return decoded binary as for other models.
 
@@ -1680,7 +1766,7 @@ extras; presence, aliases, defaults and non-strict nested construction follow
 the covered descriptors. Python `model_fields_set` maps to immutable presence
 metadata; `to_map`/`to_json` do not leak transport metadata into API data. This is
 not full namespace schema closure. List/messages and lazy HTTP body integration
-are implemented separately; public parse convenience and broader schema coverage retain their owners.
+are implemented separately; buffered parse does not close the broader schema namespace.
 
 Chat streaming reuses the owner-only pull cursor, incremental SSE/content
 decoders, admission, phase/total timeouts, cancellation and bounded cleanup.

@@ -1098,5 +1098,7 @@ normalize(V) ->
     V.
 
 %% External pinned fixture names stay unchanged; translate only the selector.
-reference_option(<<"exclude_none">>) -> exclude_null;
-reference_option(K) -> binary_to_existing_atom(K).
+reference_option(<<"exclude_none">>) ->
+    exclude_null;
+reference_option(K) ->
+    binary_to_existing_atom(K).

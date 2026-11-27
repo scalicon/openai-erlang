@@ -1,5 +1,36 @@
 # Client examples
 
+## Buffered structured parsing
+
+[structured_parse.erl](structured_parse.erl) shows normal Chat, beta lazy Body
+and Responses parsed-raw with explicit schema/application validation, separate
+derived values and repeated cached parse. New parsed-raw returns Body: release
+it in try/after. It never executes tools. Run this local fake-key example:
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/client-examples
+erlc -Werror -o _checkout/tmp/client-examples examples/structured_parse.erl
+erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
+  _checkout/tmp/client-examples -eval '
+{ok,_}=application:ensure_all_started(cowboy),
+Read=fun(N)->{ok,B}=file:read_file(filename:join("test/openai_parsing_SUITE_data",N)),B end,
+Step=fun(B)->#{response=>#{status=>200,headers=>#{<<"content-type">>=><<"application/json">>},body=>B}} end,
+F=openai_https_fixture:start(#{routes=>#{
+  <<"/v1/chat/completions">>=>[Step(Read("chat-text.json")),Step(Read("chat-text.json"))],
+  <<"/v1/responses">>=>[Step(Read("responses-tool.json"))]}}),
+CA= <<"_checkout/tmp/structured-example-ca.pem">>,
+try
+  ok=file:write_file(CA,public_key:pem_encode([{list_to_atom("Certificate"),D,not_encrypted}||D<-maps:get(cacerts,F)])),
+  ok=structured_parse:run(<<(maps:get(url,F))/binary,"v1">>,CA),
+  ok=openai_https_fixture:assert_complete(F)
+after ok=openai_https_fixture:stop(F),file:delete(CA) end,
+halt().'
+```
+
+See [API](../docs/API.md#buffered-structured-parsing) and
+[cache/validation contracts](../docs/CONTRACTS.md#buffered-structured-parsing).
+
 ## Basic resources
 
 [basic_resources.erl](basic_resources.erl) runs read-only Models, a tiny embedding,

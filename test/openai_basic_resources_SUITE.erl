@@ -1,7 +1,9 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
 -module(openai_basic_resources_SUITE).
+
 -include_lib("stdlib/include/assert.hrl").
+
 -export([all/0, suite/0, init_per_testcase/2, end_per_testcase/2]).
 -export([
     methods/1,
@@ -22,6 +24,7 @@
     model_edges/1,
     embedding_padding/1
 ]).
+
 all() ->
     [
         methods,
@@ -42,19 +45,31 @@ all() ->
         model_edges,
         embedding_padding
     ].
-suite() -> [{timetrap, {seconds, 120}}].
+
+suite() ->
+    [{timetrap, {seconds, 120}}].
+
 init_per_testcase(_, C) ->
     {ok, _} = application:ensure_all_started(openai),
     {ok, _} = application:ensure_all_started(cowboy),
     C.
-end_per_testcase(_, _) -> ok = application:stop(openai).
+
+end_per_testcase(_, _) ->
+    ok = application:stop(openai).
+
 read(C, N) ->
     {ok, B} = file:read_file(filename:join(proplists:get_value(data_dir, C), N)),
     B.
-json(C, N) -> json:decode(read(C, N)).
-file_obj(C) -> json(C, "file.json").
+
+json(C, N) ->
+    json:decode(read(C, N)).
+
+file_obj(C) ->
+    json(C, "file.json").
+
 embedding_params() ->
     #{input => <<"SDK smoke">>, model => <<"text-embedding-3-small">>, dimensions => 8}.
+
 cases(C) ->
     File = #{
         file => {<<"smoke.jsonl">>, <<"bytes">>, <<"application/jsonl">>}, purpose => <<"batch">>
@@ -82,7 +97,10 @@ cases(C) ->
         {openai_files, retrieve_content, [<<"file-fixture">>], text,
             <<"/v1/files/file-fixture/content">>, <<"bytes\n">>}
     ].
-step(Bytes) -> step(Bytes, 200).
+
+step(Bytes) ->
+    step(Bytes, 200).
+
 step(Bytes, Status) ->
     #{
         response => #{
@@ -95,7 +113,10 @@ step(Bytes, Status) ->
             body => Bytes
         }
     }.
-with(Routes, Fun) -> with(Routes, #{}, Fun).
+
+with(Routes, Fun) ->
+    with(Routes, #{}, Fun).
+
 with(Routes, Extra, Fun) ->
     F = openai_https_fixture:start(#{observer => self(), routes => Routes}),
     {ok, C} = openai:new(
@@ -117,16 +138,25 @@ with(Routes, Extra, Fun) ->
         ok = openai:close(C),
         ok = openai_https_fixture:stop(F)
     end.
+
 observed() ->
     receive
         {fixture_request, _, Info} -> Info
     after 3000 -> error(no_request)
     end.
-opts(normal, _) -> #{};
-opts(K, Mode) -> #{response_mode => {K, Mode}}.
-map(Value, page) -> openai_page:to_map(Value);
-map(Value, Mode) when Mode =:= binary; Mode =:= text -> Value;
-map(Value, _) -> openai_response:to_map(Value).
+
+opts(normal, _) ->
+    #{};
+opts(K, Mode) ->
+    #{response_mode => {K, Mode}}.
+
+map(Value, page) ->
+    openai_page:to_map(Value);
+map(Value, Mode) when Mode =:= binary; Mode =:= text ->
+    Value;
+map(Value, _) ->
+    openai_response:to_map(Value).
+
 methods(Config) ->
     lists:foreach(
         fun({M, F, Args, Mode, Path, Bytes}) ->
@@ -179,7 +209,12 @@ methods(Config) ->
                             _ ->
                                 ok
                         end,
-                        lists:foreach(fun({P, Ref}) -> down(P, Ref) end, Monitors)
+                        lists:foreach(
+                            fun({P, Ref}) ->
+                                down(P, Ref)
+                            end,
+                            Monitors
+                        )
                     end)
                 end,
                 [normal, raw, body]
@@ -187,12 +222,14 @@ methods(Config) ->
         end,
         cases(Config)
     ).
+
 resources() ->
     [
         P
      || P <- processes(),
         lists:member(initial(P), [openai_client, openai_http, gun, openai_connection_worker])
     ].
+
 initial(P) ->
     try proc_lib:initial_call(P) of
         {M, _, _} -> M;
@@ -200,11 +237,13 @@ initial(P) ->
     catch
         _:_ -> undefined
     end.
+
 down(P, M) ->
     receive
         {'DOWN', M, process, P, _} -> ok
     after 5000 -> error(resource_alive)
     end.
+
 errors(Config) ->
     Bytes = <<"{\"error\":{\"message\":\"controlled\",\"code\":null}}">>,
     lists:foreach(
@@ -224,6 +263,7 @@ errors(Config) ->
         end,
         cases(Config)
     ).
+
 parameters(Config) ->
     with(#{<<"/v1/files">> => [step(read(Config, "file.json"))]}, fun(C) ->
         {ok, _} = openai_files:create(
@@ -272,6 +312,7 @@ parameters(Config) ->
         ?assertEqual(<<"/v1/files/a%2Fb%20%25">>, maps:get(path, Info)),
         ?assertEqual(<<>>, maps:get(body, Info))
     end).
+
 invalid(_) ->
     Parent = self(),
     Key = fun() ->
@@ -280,15 +321,23 @@ invalid(_) ->
     end,
     with(#{}, #{api_key => Key}, fun(C) ->
         Calls = [
-            fun() -> openai_models:retrieve(C, <<>>) end,
-            fun() -> openai_files:delete(C, json:decode(<<"null">>)) end,
-            fun() -> openai_embeddings:create(C, #{model => <<"x">>}) end,
+            fun() ->
+                openai_models:retrieve(C, <<>>)
+            end,
+            fun() ->
+                openai_files:delete(C, json:decode(<<"null">>))
+            end,
+            fun() ->
+                openai_embeddings:create(C, #{model => <<"x">>})
+            end,
             fun() ->
                 openai_embeddings:create(C, #{
                     model => <<"x">>, <<"model">> => <<"y">>, input => <<"x">>
                 })
             end,
-            fun() -> openai_files:create(C, #{purpose => <<"batch">>}) end,
+            fun() ->
+                openai_files:create(C, #{purpose => <<"batch">>})
+            end,
             fun() ->
                 openai_moderations:create(C, #{input => <<"x">>}, #{response_mode => json})
             end,
@@ -297,9 +346,16 @@ invalid(_) ->
                     poll_interval_ms => json:decode(<<"-1">>)
                 })
             end,
-            fun() -> openai_models:list(C, json:decode(<<"{\"unknown\":true}">>)) end
+            fun() ->
+                openai_models:list(C, json:decode(<<"{\"unknown\":true}">>))
+            end
         ],
-        lists:foreach(fun(F) -> ?assertMatch({error, #{kind := invalid_argument}}, F()) end, Calls),
+        lists:foreach(
+            fun(F) ->
+                ?assertMatch({error, #{kind := invalid_argument}}, F())
+            end,
+            Calls
+        ),
         receive
             unexpected_callback -> error(callback_on_invalid)
         after 0 -> ok
@@ -309,6 +365,7 @@ invalid(_) ->
         after 0 -> ok
         end
     end).
+
 model_graph(Config) ->
     #{<<"cases">> := Cases} = json(Config, "model-reference.json"),
     lists:foreach(
@@ -332,6 +389,7 @@ model_graph(Config) ->
         end,
         Cases
     ).
+
 embedding_formats(Config) ->
     lists:foreach(
         fun(Format) ->
@@ -351,6 +409,7 @@ embedding_formats(Config) ->
         end,
         [omit, undefined, null, <<"float">>, <<"base64">>]
     ).
+
 embedding_padding(Config) ->
     #{<<"observations">> := Cases} = json(Config, "padding-reference.json"),
     lists:foreach(
@@ -393,7 +452,12 @@ embedding_padding(Config) ->
                             _ = observed(),
                             Monitors = [{P, monitor(process, P)} || P <- resources()],
                             ok = openai:close(C),
-                            lists:foreach(fun({P, Ref}) -> down(P, Ref) end, Monitors)
+                            lists:foreach(
+                                fun({P, Ref}) ->
+                                    down(P, Ref)
+                                end,
+                                Monitors
+                            )
                         end
                     )
                 end,
@@ -532,6 +596,7 @@ embedding_errors(_) ->
             {<<"hello">>, <<"text/plain">>}
         ]
     ).
+
 nonfinite(_) ->
     Bits = <<16#7fc00000:32/native, 16#7f800000:32/native, 16#ff800000:32/native>>,
     Data = #{
@@ -572,6 +637,7 @@ nonfinite(_) ->
             })
         )
     end).
+
 binary_decode(_) ->
     Bytes = <<0, 255, 1, 10>>,
     Entity = zlib:gzip(Bytes),
@@ -600,6 +666,7 @@ binary_decode(_) ->
         end,
         [normal, raw, body]
     ).
+
 pagination(Config) ->
     F = file_obj(Config),
     A = F#{<<"id">> => <<"file-a">>},
@@ -628,6 +695,7 @@ pagination(Config) ->
             {error, #{kind := unsupported_option}}, openai_page:to_map(N, removed_options())
         )
     end).
+
 polling(Config) ->
     lists:foreach(
         fun(Status) ->
@@ -680,6 +748,7 @@ polling(Config) ->
             _ = observed()
         end
     ).
+
 poll_close(Config) ->
     B = iolist_to_binary(json:encode((file_obj(Config))#{<<"status">> => <<"uploaded">>})),
     Parent = self(),
@@ -695,6 +764,7 @@ poll_close(Config) ->
         end,
         down(P, M)
     end).
+
 retries(Config) ->
     Count = atomics:new(1, []),
     Key = fun() ->
@@ -721,6 +791,7 @@ retries(Config) ->
             )
         end
     ).
+
 native_serialization(_) ->
     Data = #{
         <<"id">> => <<"chat-fixture">>,
@@ -766,6 +837,7 @@ native_serialization(_) ->
     ?assertNot(
         maps:is_key(<<"extra">>, openai_response:to_map(R, #{mode => native, exclude_null => true}))
     ).
+
 body_limits(_) ->
     with(#{<<"/v1/files/file-fixture/content">> => [step(<<"12345">>)]}, fun(C) ->
         {ok, B} = openai_files:content(C, <<"file-fixture">>, #{
@@ -809,5 +881,7 @@ model_edges(Config) ->
     ).
 
 %% External pinned fixture names stay unchanged; translate only the selector.
-reference_option(<<"exclude_none">>) -> exclude_null;
-reference_option(K) -> binary_to_existing_atom(K).
+reference_option(<<"exclude_none">>) ->
+    exclude_null;
+reference_option(K) ->
+    binary_to_existing_atom(K).

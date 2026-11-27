@@ -28,6 +28,7 @@
   - [Buffered Chat methods](#buffered-chat-methods)
   - [Raw Chat streaming](#raw-chat-streaming)
   - [Chat streaming helpers](#chat-streaming-helpers)
+- [Buffered structured parsing](#buffered-structured-parsing)
 - [Pagination and list resources](#pagination-and-list-resources)
 - [Lazy HTTP bodies](#lazy-http-bodies)
 - [Realtime raw WSS](#realtime-raw-wss)
@@ -53,6 +54,82 @@ option derivation do not open network connections.
 See [CONTRACTS](CONTRACTS.md) for shared lifecycle, cleanup guarantees and
 Python compatibility rules, and [examples](../examples/README.md) for exact
 compile/run commands. Client handles are opaque; do not inspect their fields.
+
+## Buffered structured parsing
+
+| Public function | Counterpart / result |
+|---|---|
+| `openai_chat_completions:parse/2,3` | `chat.completions.parse`; normal immutable Response |
+| `openai_beta_chat_completions:parse/2,3` | Beta alias of the same implementation |
+| `openai_responses:parse/2,3` | `responses.parse`; normal immutable Response |
+| `openai_response:parsed/1` | `{ok, #{values := [{Path, Value}]}}` or safe error; separate derived values |
+
+Each resource exports `parse(Client, Params)` and `parse(Client, Params, Options)`.
+Client has type `openai:client()`; Params/Options use the module's exported
+`parse_params()`/`parse_options()` types (beta reuses Chat's types). Both return
+`{ok, openai_response:response() | openai_body:body()} | {error, openai:error()}`.
+Chat Params reuse create fields except `stream`; Responses adds `text_format`
+and local `output_parser`. Options reuse request extras, retry/timeout and Body
+limits. Default modes are `parsed_chat_completion` and `parsed_responses`.
+
+A descriptor is `#{name := binary(), schema := map(), parse := Validator}`.
+Validator receives original text/arguments bytes and returns `{ok, Value}` or
+`{error, Reason}`. The application owns validation; no schema validator, class
+inference or hidden JSON-type conversion is installed.
+
+```erlang
+Schema = #{<<"type">> => <<"object">>,
+    <<"properties">> => #{<<"ok">> => #{<<"type">> => <<"boolean">>}},
+    <<"required">> => [<<"ok">>], <<"additionalProperties">> => false},
+Validate = fun(Bytes) -> case json:decode(Bytes) of
+    #{<<"ok">> := true} = V -> {ok, V}; _ -> {error, invalid}
+end end,
+D = #{name => <<"flag">>, schema => Schema, parse => Validate},
+{ok, R} = openai_responses:parse(Client,
+    #{model => <<"gpt-6-luna">>, input => <<"Return ok=true.">>, text_format => D}),
+{ok, #{values := Values}} = openai_response:parsed(R).
+%% Example Values: [{[<<"output">>,0,<<"content">>,0,<<"text">>],
+%%                   #{<<"ok">> => true}}]. Indices follow actual wire order.
+```
+
+Chat uses `response_format => {typed, D}`. Responses `output_parser => Fun`
+overrides only local parsing; `null` disables it, `undefined` inherits D.parse.
+It is never sent. A plain JSON format map does not imply typed parsing.
+Strict function tools may carry a root `parse => Validator`, stripped from the
+wire; without it, matching strict arguments use JSON decoding. Tools never execute.
+Validator failures return safe `validator_failed`, without their private reason.
+Successful validator strings and object keys must be valid UTF-8, recursively;
+invalid or truncated sequences also return `validator_failed` and are not cached.
+Paths use binary keys/zero-based array positions identifying original text or
+arguments. Derived false/0/empty/null values are retained. `to_map`/`to_json`
+retain original server extras, not injected parsed members.
+
+**New parsed-raw differs from older raw methods:** `{raw, parsed_responses}` or
+`{raw, parsed_chat_completion}` returns Body with fully buffered bytes and lazy
+validation. Chat also has `{body, parsed_chat_completion}` for lazy HTTP reading.
+There is no Responses.parse Body wrapper or typed SSE parse helper.
+
+```erlang
+{ok, Raw} = openai_responses:parse(Client, Params,
+    #{response_mode => {raw, parsed_responses}}),
+try
+    {ok, R1} = openai_body:parse(Raw),
+    {ok, R1} = openai_body:parse(Raw), % cached success; no HTTP/validator repeat
+    {ok, Bytes} = openai_body:content(Raw),
+    Meta = openai_body:metadata(Raw)
+after
+    ok = openai_body:release(Raw)
+end.
+```
+
+Body.close and Client.close preserve complete cache/success until release;
+materialized Response values survive release. Failed validation is not cached;
+explicit parse retries validation only. Partial reading never enables replay.
+Request `body_limits.raw_bytes`/`decoded_bytes` apply both to explicit parsed-raw
+and to parsed-raw selected by the exact `true` raw header, including gzip bodies.
+Invalid limits return `invalid_argument` before credential callbacks or HTTP.
+See [contracts](CONTRACTS.md#buffered-structured-parsing) and the
+[runnable example](../examples/structured_parse.erl).
 
 ## openai:new/1
 

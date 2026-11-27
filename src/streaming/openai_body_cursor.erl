@@ -3,6 +3,7 @@
 -module(openai_body_cursor).
 
 -moduledoc false.
+
 -behaviour(gen_server).
 
 -export([

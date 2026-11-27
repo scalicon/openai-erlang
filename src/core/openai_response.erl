@@ -29,6 +29,10 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     request_id/1,
     body/1,
     parse/1,
+    parsed/1,
+    with_parsed/2,
+    source_data/1,
+    is_raw/1,
     output_text/1
 ]).
 
@@ -45,11 +49,13 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     | model_deleted
     | moderation_response
     | file_bytes.
+
 -define(RESOURCE_MODE(M),
     ((M) =:= embedding_response orelse (M) =:= embedding_response_explicit orelse
         (M) =:= file_object orelse (M) =:= file_deleted orelse (M) =:= model orelse
         (M) =:= model_deleted orelse (M) =:= moderation_response)
 ).
+
 -type mode() ::
     {body,
         resource_mode()
@@ -113,8 +119,37 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     metadata := metadata(),
     stream_cursor => openai_stream:stream(),
     stream_model => true,
-    page_config => map()
+    page_config => map(),
+    parsed_values => [{[binary() | non_neg_integer()], openai_partial_json:value()}]
 }.
+
+-doc "Derived structured values, separate from API data and metadata; never performs HTTP or validation.".
+-spec parsed(response()) ->
+    {ok, #{values := [{[binary() | non_neg_integer()], openai_partial_json:value()}]}}
+    | {error, openai:error()}.
+parsed(#{'$openai_response' := true} = R) ->
+    {ok, #{values => maps:get(parsed_values, R, [])}};
+parsed(_) ->
+    error_value(invalid_argument).
+
+-doc false.
+-spec with_parsed(response(), [{[binary() | non_neg_integer()], openai_partial_json:value()}]) ->
+    {ok, response()}.
+with_parsed(#{'$openai_response' := true} = R, Values) ->
+    {ok, R#{parsed_values => Values}}.
+
+-doc false.
+-spec source_data(response()) -> openai_partial_json:value().
+source_data(#{'$openai_response' := true, data := Data}) ->
+    Data.
+
+-doc false.
+-spec is_raw(response() | openai_request:json_value()) -> boolean().
+is_raw(#{'$openai_response' := true, mode := {raw, _}}) ->
+    true;
+is_raw(_) ->
+    false.
+
 -type descriptor() ::
     chat_completion_store_message
     | response_item

@@ -242,7 +242,12 @@ init({Ref, Owner, Config, Prepared, Started}) ->
 -doc false.
 -spec handle_continue(credentials, state()) -> action().
 handle_continue(credentials, S) ->
-    safe(fun() -> continue_credentials(S) end, S).
+    safe(
+        fun() ->
+            continue_credentials(S)
+        end,
+        S
+    ).
 
 continue_credentials(S0) ->
     S = tick(S0),
@@ -261,7 +266,12 @@ continue_credentials(S0) ->
 -doc false.
 -spec handle_call(term(), gen_server:from(), state()) -> action().
 handle_call(Request, From, S) ->
-    safe(fun() -> call_request(Request, From, tick(S)) end, S).
+    safe(
+        fun() ->
+            call_request(Request, From, tick(S))
+        end,
+        S
+    ).
 
 call_request({connection_started, Ref, Ref, Worker, Gun}, From, S) ->
     case {maps:get(ref, S), maps:get(worker, S, undefined)} of
@@ -289,7 +299,12 @@ handle_cast(_, S) ->
 -doc false.
 -spec handle_info(term(), state()) -> action().
 handle_info(Message, S0) ->
-    safe(fun() -> next(event(Message, tick(S0))) end, S0).
+    safe(
+        fun() ->
+            next(event(Message, tick(S0)))
+        end,
+        S0
+    ).
 
 %% Crash diagnostics retain MFAs only, never exception arguments or input values.
 safe(Fun, S) ->
@@ -611,7 +626,12 @@ finish_send(#{from := From, monitor := M}, Result) ->
     gen_server:reply(From, Result).
 
 fail_operations(Error, S) ->
-    lists:foreach(fun(I) -> finish_send(I, Error) end, all_sends(S)),
+    lists:foreach(
+        fun(I) ->
+            finish_send(I, Error)
+        end,
+        all_sends(S)
+    ),
     case maps:find(receiver, S) of
         {ok, {F, _}} -> gen_server:reply(F, Error);
         error -> ok
@@ -697,7 +717,14 @@ tick(S0) ->
                 _ -> S
             end;
         open ->
-            case lists:any(fun(I) -> expired(maps:get(deadline, I)) end, all_sends(S)) of
+            case
+                lists:any(
+                    fun(I) ->
+                        expired(maps:get(deadline, I))
+                    end,
+                    all_sends(S)
+                )
+            of
                 true -> begin_close(timeout_error(write), S);
                 false -> S
             end;
@@ -734,7 +761,12 @@ expire_receiver(S) ->
 cleanup_tick(#{cleanup := Deadline, escalated := false} = S) when is_integer(Deadline) ->
     case now_ms() >= Deadline - 1000 of
         true ->
-            lists:foreach(fun({P, _}) -> exit(P, kill) end, resources(S)),
+            lists:foreach(
+                fun({P, _}) ->
+                    exit(P, kill)
+                end,
+                resources(S)
+            ),
             cleanup_tick(S#{escalated := true});
         false ->
             S
@@ -743,7 +775,9 @@ cleanup_tick(#{cleanup := Deadline} = S) ->
     case expired(Deadline) andalso resources(S) =/= [] of
         true ->
             lists:foreach(
-                fun(F) -> gen_server:reply(F, error_result(cleanup_timeout)) end,
+                fun(F) ->
+                    gen_server:reply(F, error_result(cleanup_timeout))
+                end,
                 maps:get(close_waiters, S)
             ),
             case maps:find(opening, S) of
@@ -764,7 +798,12 @@ next(S) ->
             (Stage =:= closing orelse Stage =:= terminal)
     of
         true when Stage =:= closing ->
-            lists:foreach(fun(F) -> gen_server:reply(F, ok) end, maps:get(close_waiters, S)),
+            lists:foreach(
+                fun(F) ->
+                    gen_server:reply(F, ok)
+                end,
+                maps:get(close_waiters, S)
+            ),
             case maps:find(opening, S) of
                 {ok, F} -> gen_server:reply(F, maps:get(error, S));
                 error -> ok
@@ -819,7 +858,12 @@ close_frame(Options) when is_map(Options) ->
     Code = maps:get(code, Options, 1000),
     Reason = maps:get(reason, Options, <<>>),
     case
-        lists:all(fun(K) -> K =:= code orelse K =:= reason end, maps:keys(Options)) andalso
+        lists:all(
+            fun(K) ->
+                K =:= code orelse K =:= reason
+            end,
+            maps:keys(Options)
+        ) andalso
             is_integer(Code) andalso
             (lists:member(Code, [
                 1000, 1001, 1002, 1003, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014
@@ -870,8 +914,15 @@ cleanup_wait(Resources, Deadline, Escalated) ->
         false ->
             Kill = not Escalated andalso now_ms() >= Deadline - 1000,
             case Kill of
-                true -> lists:foreach(fun({P, _}) -> exit(P, kill) end, Resources);
-                false -> ok
+                true ->
+                    lists:foreach(
+                        fun({P, _}) ->
+                            exit(P, kill)
+                        end,
+                        Resources
+                    );
+                false ->
+                    ok
             end,
             receive
                 {'DOWN', M, process, P, _} ->
@@ -886,9 +937,12 @@ cleanup_wait(Resources, Deadline, Escalated) ->
 format_status(Status) ->
     maps:map(
         fun
-            (state, #{stage := Stage, ref := Ref}) -> #{stage => Stage, context => Ref};
-            (log, _) -> [];
-            (_, _) -> redacted
+            (state, #{stage := Stage, ref := Ref}) ->
+                #{stage => Stage, context => Ref};
+            (log, _) ->
+                [];
+            (_, _) ->
+                redacted
         end,
         Status
     ).

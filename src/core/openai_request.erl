@@ -839,7 +839,9 @@ resource_options(Data, Options, DefaultMode) when is_map(Data), is_map(Options) 
                     )
             end,
         Body = maps:filter(
-            fun(_, V) -> V =/= omit andalso V =/= undefined end,
+            fun(_, V) ->
+                V =/= omit andalso V =/= undefined
+            end,
             maps:merge(Data, Extra)
         ),
         H =
@@ -855,7 +857,9 @@ resource_options(Data, Options, DefaultMode) when is_map(Data), is_map(Options) 
         true = validate_headers(H) =:= ok,
         true = validate_query(Q) =:= ok,
         Inherited = maps:filter(
-            fun(_, V) -> V =/= undefined end,
+            fun(_, V) ->
+                V =/= undefined
+            end,
             maps:with(
                 [timeout, total_timeout_ms, max_retries, follow_redirects, body_limits], Options
             )

@@ -1,8 +1,11 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
 -module(basic_resources).
+
 -moduledoc "Run against the local Cowboy recipe in examples/README.md; fake credentials only.".
+
 -export([run/3]).
+
 -spec run(binary(), file:filename_all(), file:filename_all()) -> ok.
 run(BaseURL, CAFile, Path) ->
     {ok, _} = application:ensure_all_started(openai),
@@ -41,6 +44,7 @@ run(BaseURL, CAFile, Path) ->
     after
         ok = openai:close(C)
     end.
+
 owned_file(C, Path) ->
     {ok, Created} = openai_files:create(C, #{
         file => {<<"smoke.jsonl">>, {file, Path}, <<"application/jsonl">>}, purpose => <<"batch">>

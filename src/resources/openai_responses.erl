@@ -17,6 +17,7 @@ explicit schema/application-validator mapping. No tool execution or file convers
 
 -export([
     create/2, create/3,
+    parse/2, parse/3,
     stream/2, stream/3,
     retrieve/2, retrieve/3, retrieve/4,
     delete/2, delete/3,
@@ -36,8 +37,41 @@ explicit schema/application-validator mapping. No tool execution or file convers
     retrieve_params/0,
     delete_options/0,
     result/0,
-    delete_result/0
+    delete_result/0,
+    parse_params/0,
+    parse_options/0
 ]).
+
+-type parse_params() :: #{
+    atom() | binary() =>
+        openai_request:json_value()
+        | omit
+        | undefined
+        | openai_parsing:descriptor()
+        | openai_parsing:validator()
+        | [map()]
+}.
+-type parse_options() :: #{
+    response_mode => parsed_responses | {raw, parsed_responses},
+    extra_headers => openai_request:headers() | null | undefined,
+    extra_query => openai_request:query() | null | undefined,
+    extra_body => map() | null | undefined,
+    timeout => openai:request_timeout() | undefined,
+    total_timeout_ms => openai:duration_ms() | undefined,
+    max_retries => non_neg_integer() | undefined,
+    follow_redirects => boolean(),
+    body_limits => openai_body:limits()
+}.
+
+-doc "Buffered structured parsing: text_format supplies schema/validator; output_parser overrides only local parsing.".
+-spec parse(openai:client(), parse_params()) -> openai_parsing:result().
+parse(Client, Params) ->
+    parse(Client, Params, #{}).
+
+-doc "Derived values use openai_response:parsed/1. New parsed raw returns Body; no lazy Responses.parse wrapper.".
+-spec parse(openai:client(), parse_params(), parse_options()) -> openai_parsing:result().
+parse(Client, Params, Options) ->
+    openai_parsing:request(Client, responses, Params, Options).
 
 -type optional(T) :: T | omit | undefined.
 -type json_object() :: #{binary() => openai_request:json_value()}.

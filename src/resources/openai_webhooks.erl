@@ -13,7 +13,9 @@
 -export_type([headers/0, options/0]).
 
 -ifdef(TEST).
+
 -export([verify_at/5]).
+
 -endif.
 
 -type headers() :: [{binary(), binary()}].

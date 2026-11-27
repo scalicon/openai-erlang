@@ -1,7 +1,9 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
 -module(openai_upload).
+
 -moduledoc "Request-owned multipart plans and cancellable source reading; no independent transport.".
+
 -export([
     plan/1,
     configure/2,
@@ -15,7 +17,9 @@
     headers/2,
     hash/1
 ]).
+
 -export_type([source/0, part/0, producer/0, plan/0, body/0, ready/0]).
+
 -type producer() :: #{
     open := fun(() -> {ok, term()} | {error, term()}),
     next := fun(
@@ -46,6 +50,7 @@
     upload_content_type := binary() | undefined
 }.
 -type body() :: binary() | plan() | ready().
+
 -define(CHUNK, 65536).
 
 -doc "Internal per-endpoint text/JSON parts and sole-field raw alternative; not a resource API.".
@@ -68,7 +73,10 @@ encode_fields(Body, Extra, Encodings, RawField, Files) ->
                     Extra
             end,
         Merged = maps:filter(
-            fun(_, V) -> V =/= omit andalso V =/= undefined end, maps:merge(Body, Overrides)
+            fun(_, V) ->
+                V =/= omit andalso V =/= undefined
+            end,
+            maps:merge(Body, Overrides)
         ),
         case {Files, maps:keys(Merged)} of
             {[], [RawField]} when is_binary(RawField) ->
@@ -236,7 +244,9 @@ boundary(Headers) ->
         _ ->
             random_boundary()
     end.
-random_boundary() -> binary:encode_hex(crypto:strong_rand_bytes(16), lowercase).
+
+random_boundary() ->
+    binary:encode_hex(crypto:strong_rand_bytes(16), lowercase).
 
 part(Name, Value, Boundary) ->
     true = is_binary(Name),
@@ -256,7 +266,12 @@ part(Name, Value, Boundary) ->
     ok = valid_source(Source),
     true = Mime0 =:= null orelse is_binary(Mime0),
     true = is_list(Extra),
-    true = lists:all(fun({K, V}) -> is_binary(K) andalso is_binary(V) end, Extra),
+    true = lists:all(
+        fun({K, V}) ->
+            is_binary(K) andalso is_binary(V)
+        end,
+        Extra
+    ),
     {ok, _} = openai_request:merge_headers([Extra]),
     Mime =
         case Mime0 of
@@ -310,13 +325,17 @@ quote(Bin) ->
      || <<C>> <= Bin
     ]).
 
-valid_source(B) when is_binary(B) -> ok;
+valid_source(B) when is_binary(B) ->
+    ok;
 valid_source({Tag, Path}) when Tag =:= path; Tag =:= file ->
     true = is_binary(Path) orelse is_list(Path),
     ok;
 valid_source({producer, Spec}) when is_map(Spec) ->
     true = lists:all(
-        fun(K) -> lists:member(K, [open, next, close, reset, length]) end, maps:keys(Spec)
+        fun(K) ->
+            lists:member(K, [open, next, close, reset, length])
+        end,
+        maps:keys(Spec)
     ),
     true = is_function(maps:get(open, Spec), 0),
     true = is_function(maps:get(next, Spec), 2),
@@ -331,7 +350,12 @@ valid_source({producer, Spec}) when is_map(Spec) ->
 start(Plan, NeedHash) ->
     Parent = self(),
     Tag = make_ref(),
-    {Pid, Monitor} = spawn_opt(fun() -> worker(Parent, Tag, Plan, NeedHash) end, [link, monitor]),
+    {Pid, Monitor} = spawn_opt(
+        fun() ->
+            worker(Parent, Tag, Plan, NeedHash)
+        end,
+        [link, monitor]
+    ),
     {Pid, Monitor, Tag}.
 
 worker(Parent, Tag, #{upload_segments := Segments, upload_content_type := CT}, NeedHash) ->
@@ -391,7 +415,8 @@ worker(Parent, Tag, #{upload_segments := Segments, upload_content_type := CT}, N
             end
     end.
 
-open_source(B) when is_binary(B) -> B;
+open_source(B) when is_binary(B) ->
+    B;
 open_source({path, Path}) ->
     {ok, B} = file:read_file(Path),
     B;
@@ -408,11 +433,18 @@ open_source({producer, Spec}) ->
     put(upload_opened, [{producer, Spec, Ref} | get(upload_opened)]),
     {opened_producer, Spec, Ref}.
 
-source_length(B) when is_binary(B) -> byte_size(B);
-source_length({opened_file, _, Size}) -> Size;
-source_length({opened_producer, Spec, _}) -> maps:get(length, Spec, undefined).
-can_reset({opened_producer, Spec, _}) -> maps:is_key(reset, Spec);
-can_reset(_) -> true.
+source_length(B) when is_binary(B) ->
+    byte_size(B);
+source_length({opened_file, _, Size}) ->
+    Size;
+source_length({opened_producer, Spec, _}) ->
+    maps:get(length, Spec, undefined).
+
+can_reset({opened_producer, Spec, _}) ->
+    maps:is_key(reset, Spec);
+can_reset(_) ->
+    true.
+
 reset_sources(Sources) ->
     lists:foreach(
         fun
@@ -476,7 +508,10 @@ source_loop(Parent, ParentM, Tag, Sources, Sent) ->
                     ok;
                 _ ->
                     lists:foreach(
-                        fun(S) -> stream_source(S, Gun, Stream, Parent, Tag, 0) end, Sources
+                        fun(S) ->
+                            stream_source(S, Gun, Stream, Parent, Tag, 0)
+                        end,
+                        Sources
                     )
             end,
             case get(upload_remaining) of
@@ -529,6 +564,7 @@ stream_source(S, Gun, Stream, Parent, Tag, Count) ->
                     stream_source(S, Gun, Stream, Parent, Tag, Count + byte_size(B))
             end
     end.
+
 validate_zero(Sources) ->
     lists:foreach(
         fun
@@ -559,6 +595,7 @@ read_source({opened_producer, Spec, Ref}) ->
             put(Ref, S),
             error(source_failed)
     end.
+
 chunk(B, Gun, Stream, Parent, Tag) ->
     check_pause(Parent, Tag),
     Fin =
@@ -600,12 +637,14 @@ barrier(Gun, Stream, AllowClosed) ->
 
 hash_sources([], H) ->
     H;
-hash_sources([B | Rest], H) when is_binary(B) -> hash_sources(Rest, crypto:hash_update(H, B));
+hash_sources([B | Rest], H) when is_binary(B) ->
+    hash_sources(Rest, crypto:hash_update(H, B));
 hash_sources([S | Rest], H) ->
     case read_source(S) of
         eof -> hash_sources(Rest, H);
         {ok, B} -> hash_sources([S | Rest], crypto:hash_update(H, B))
     end.
+
 close_sources() ->
     Results = [
         try
@@ -619,7 +658,14 @@ close_sources() ->
      || Source <- get(upload_opened)
     ],
     put(upload_opened, []),
-    case lists:all(fun(R) -> R =:= ok end, Results) of
+    case
+        lists:all(
+            fun(R) ->
+                R =:= ok
+            end,
+            Results
+        )
+    of
         true ->
             case get(upload_failed) of
                 true -> source_failed;
@@ -633,12 +679,16 @@ close_sources() ->
 send(#{upload_pid := P}, Gun, Stream, Parent) ->
     P ! {upload_send, Parent, Gun, Stream},
     ok.
+
 -spec stop({pid(), reference(), reference()}) -> ok | {error, openai:error()}.
-stop(Worker) -> stop(Worker, 2000).
+stop(Worker) ->
+    stop(Worker, 2000).
+
 -spec reset({pid(), reference(), reference()}) -> ok.
 reset({P, _, Tag}) ->
     P ! {upload_reset, self(), Tag},
     ok.
+
 -spec stop({pid(), reference(), reference()}, non_neg_integer()) -> ok | {error, openai:error()}.
 stop({P, M, Tag}, Budget) ->
     Deadline = erlang:monotonic_time(millisecond) + Budget,
@@ -659,18 +709,26 @@ stop({P, M, Tag}, Budget) ->
             failure(cleanup_timeout)
     after Budget -> failed_cleanup(P, M, Deadline)
     end.
+
 failed_cleanup(P, M, Deadline) ->
     exit(P, kill),
     receive
         {'DOWN', M, process, P, _} -> failure(cleanup_timeout)
     after max(0, Deadline - erlang:monotonic_time(millisecond)) -> failure(cleanup_timeout)
     end.
+
 -spec replayable(body()) -> boolean().
-replayable(#{upload_replayable := R}) -> R;
-replayable(B) when is_binary(B) -> true.
+replayable(#{upload_replayable := R}) ->
+    R;
+replayable(B) when is_binary(B) ->
+    true.
+
 -spec framing(ready()) -> [{binary(), binary()}].
-framing(#{upload_length := undefined}) -> [{<<"transfer-encoding">>, <<"chunked">>}];
-framing(#{upload_length := N}) -> [{<<"content-length">>, integer_to_binary(N)}].
+framing(#{upload_length := undefined}) ->
+    [{<<"transfer-encoding">>, <<"chunked">>}];
+framing(#{upload_length := N}) ->
+    [{<<"content-length">>, integer_to_binary(N)}].
+
 -spec headers(ready(), [{binary(), binary()}]) -> [{binary(), binary()}].
 headers(#{upload_content_type := undefined}, H) ->
     H;
@@ -688,6 +746,10 @@ headers(#{upload_content_type := CT}, H) ->
     end.
 
 -spec hash(binary() | ready()) -> binary().
-hash(B) when is_binary(B) -> crypto:hash(sha256, B);
-hash(#{upload_hash := H}) when is_binary(H) -> H.
-failure(Kind) -> {error, #{kind => Kind, message => <<"Upload source operation failed">>}}.
+hash(B) when is_binary(B) ->
+    crypto:hash(sha256, B);
+hash(#{upload_hash := H}) when is_binary(H) ->
+    H.
+
+failure(Kind) ->
+    {error, #{kind => Kind, message => <<"Upload source operation failed">>}}.

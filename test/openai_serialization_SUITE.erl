@@ -1,16 +1,25 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
 -module(openai_serialization_SUITE).
+
 -include_lib("stdlib/include/assert.hrl").
+
 -export([all/0, suite/0, init_per_testcase/2, end_per_testcase/2, modes/1, chat/1, pages/1]).
 -export([api_extras/1, api_extras_values/1]).
-all() -> [modes, chat, pages, api_extras, api_extras_values].
-suite() -> [{timetrap, {seconds, 30}}].
+
+all() ->
+    [modes, chat, pages, api_extras, api_extras_values].
+
+suite() ->
+    [{timetrap, {seconds, 30}}].
+
 init_per_testcase(_, C) ->
     {ok, _} = application:ensure_all_started(openai),
     {ok, _} = application:ensure_all_started(cowboy),
     C.
-end_per_testcase(_, _) -> ok = application:stop(openai).
+
+end_per_testcase(_, _) ->
+    ok = application:stop(openai).
 
 api_extras(Config) ->
     {ok, Bytes} = file:read_file(
@@ -59,9 +68,18 @@ api_extras(Config) ->
                         try
                             Parse =
                                 case Kind of
-                                    normal -> fun() -> {ok, Container} end;
-                                    raw -> fun() -> openai_response:parse(Container) end;
-                                    body -> fun() -> openai_body:parse(Container) end
+                                    normal ->
+                                        fun() ->
+                                            {ok, Container}
+                                        end;
+                                    raw ->
+                                        fun() ->
+                                            openai_response:parse(Container)
+                                        end;
+                                    body ->
+                                        fun() ->
+                                            openai_body:parse(Container)
+                                        end
                                 end,
                             {ok, Value} = Parse(),
                             ?assertEqual({ok, Value}, Parse()),
@@ -198,6 +216,7 @@ extra_resources() ->
             ]
         )
     ].
+
 extra_initial(P) ->
     try proc_lib:initial_call(P) of
         {M, _, _} -> M;
@@ -260,6 +279,7 @@ modes(_) ->
         end,
         Cases
     ).
+
 chat(_) ->
     lists:foreach(
         fun(Kind) ->
@@ -269,8 +289,14 @@ chat(_) ->
                 }),
                 Parse =
                     case Kind of
-                        raw -> fun() -> openai_response:parse(Container) end;
-                        body -> fun() -> openai_body:parse(Container) end
+                        raw ->
+                            fun() ->
+                                openai_response:parse(Container)
+                            end;
+                        body ->
+                            fun() ->
+                                openai_body:parse(Container)
+                            end
                     end,
                 {ok, R} = Parse(),
                 ?assertEqual({ok, R}, Parse()),
@@ -296,6 +322,7 @@ chat(_) ->
         end,
         [raw, body]
     ).
+
 pages(_) ->
     lists:foreach(
         fun(Kind) ->
@@ -308,8 +335,14 @@ pages(_) ->
                     }),
                     Parse =
                         case Kind of
-                            raw -> fun() -> openai_response:parse(Container) end;
-                            body -> fun() -> openai_body:parse(Container) end
+                            raw ->
+                                fun() ->
+                                    openai_response:parse(Container)
+                                end;
+                            body ->
+                                fun() ->
+                                    openai_body:parse(Container)
+                                end
                         end,
                     {ok, P} = Parse(),
                     ?assertEqual(openai_page:to_map(P), openai_page:to_map(P, #{mode => native})),
@@ -350,6 +383,7 @@ pages(_) ->
         end,
         [raw, body]
     ).
+
 assert_modes(R) ->
     ?assertEqual(openai_response:to_map(R), openai_response:to_map(R, #{mode => native})),
     ?assertEqual(
@@ -371,6 +405,7 @@ assert_modes(R) ->
         {error, #{kind := unsupported_option}},
         openai_response:to_json(R, retired_null_options())
     ).
+
 completion() ->
     #{
         <<"id">> => <<"chat-fixture">>,
@@ -388,6 +423,7 @@ completion() ->
         ],
         <<"future_extra">> => null
     }.
+
 with(Path, Data, Fun) ->
     F = openai_https_fixture:start(#{
         routes => #{

@@ -82,7 +82,12 @@ pinned_vectors(Config) ->
     Names = ["OPENAI_API_KEY", "OPENAI_ADMIN_KEY", "OPENAI_CUSTOM_HEADERS"],
     Saved = [{N, os:getenv(N)} || N <- Names],
     try
-        lists:foreach(fun(N) -> true = os:unsetenv(N) end, Names),
+        lists:foreach(
+            fun(N) ->
+                true = os:unsetenv(N)
+            end,
+            Names
+        ),
         lists:foreach(
             fun(Case) ->
                 try
@@ -96,8 +101,10 @@ pinned_vectors(Config) ->
     after
         lists:foreach(
             fun
-                ({N, false}) -> true = os:unsetenv(N);
-                ({N, V}) -> true = os:putenv(N, V)
+                ({N, false}) ->
+                    true = os:unsetenv(N);
+                ({N, V}) ->
+                    true = os:putenv(N, V)
             end,
             Saved
         )
@@ -320,7 +327,11 @@ query_groups(<<>>) ->
     #{};
 query_groups(Q) ->
     lists:foldl(
-        fun({K, V}, A) -> A#{K => maps:get(K, A, []) ++ [V]} end, #{}, uri_string:dissect_query(Q)
+        fun({K, V}, A) ->
+            A#{K => maps:get(K, A, []) ++ [V]}
+        end,
+        #{},
+        uri_string:dissect_query(Q)
     ).
 
 pending_send_termination(_) ->
@@ -357,7 +368,9 @@ pending_send_termination(_) ->
                                         Conn, {text, <<"pending">>}
                                     )}
                         end),
-                        await(fun() -> maps:is_key(active, sys:get_state(D)) end),
+                        await(fun() ->
+                            maps:is_key(active, sys:get_state(D))
+                        end),
                         Expected =
                             case Mode of
                                 owner ->
@@ -420,8 +433,12 @@ pending_send_close(_) ->
                     {pending_send,
                         openai_realtime_connection:send_raw(Conn, {text, <<"pending-close">>})}
             end),
-            await(fun() -> maps:is_key(active, sys:get_state(D)) end),
-            spawn(fun() -> Parent ! {pending_close, openai_realtime_connection:close(Conn)} end),
+            await(fun() ->
+                maps:is_key(active, sys:get_state(D))
+            end),
+            spawn(fun() ->
+                Parent ! {pending_close, openai_realtime_connection:close(Conn)}
+            end),
             receive
                 {pending_send, R} -> ?assertMatch({error, #{kind := closed}}, R)
             after 2000 -> error(send_not_interrupted)
@@ -458,7 +475,9 @@ message_boundaries(_) ->
     end),
     with_connection(fun(_F, _C, Conn, H, D) ->
         H ! {send_many, [{binary, binary:copy(<<0>>, 1048576)}, {binary, <<1>>}]},
-        await(fun() -> maps:get(stage, sys:get_state(D)) =:= terminal end),
+        await(fun() ->
+            maps:get(stage, sys:get_state(D)) =:= terminal
+        end),
         {ok, B} = openai_realtime_connection:recv_bytes(Conn, 0),
         ?assertEqual(1048576, byte_size(B)),
         ?assertMatch(
@@ -543,7 +562,9 @@ slow_consumer(_) ->
         #{gun := {G, _}} = sys:get_state(D),
         #{socket := Socket} = gun:info(G),
         H ! {send, {text, <<"one">>}},
-        await(fun() -> length(maps:get(queue, sys:get_state(D))) =:= 1 end),
+        await(fun() ->
+            length(maps:get(queue, sys:get_state(D))) =:= 1
+        end),
         {ok, Stats} = ssl:getstat(Socket, [recv_oct]),
         Before = proplists:get_value(recv_oct, Stats),
         %% Server may now send; wait for received transport bytes, not merely
@@ -592,7 +613,9 @@ driver_crash(_) ->
         Resources = resource_monitors(D),
         HM = monitor(process, H),
         spawn(fun() ->
-            await(fun() -> maps:is_key(receiver, sys:get_state(D)) end),
+            await(fun() ->
+                maps:is_key(receiver, sys:get_state(D))
+            end),
             exit(D, kill)
         end),
         ?assertMatch(
@@ -918,7 +941,9 @@ provider_cleanup(_) ->
             exit(Owner, kill),
             downs([{P, PM}, {D, DM}]),
             Self = self(),
-            spawn(fun() -> Self ! {timed, openai_realtime:connect(C, #{total_timeout_ms => 30})} end),
+            spawn(fun() ->
+                Self ! {timed, openai_realtime:connect(C, #{total_timeout_ms => 30})}
+            end),
             P2 =
                 receive
                     {provider, Pid2} -> Pid2
@@ -954,7 +979,9 @@ provider_cleanup(_) ->
 validation(_) ->
     with_connection(fun(F, C, Conn, _H, _D) ->
         lists:foreach(
-            fun(O) -> ?assertMatch({error, _}, openai_realtime:connect(C, O)) end,
+            fun(O) ->
+                ?assertMatch({error, _}, openai_realtime:connect(C, O))
+            end,
             [
                 #{websocket_connection_options => #{max_size => null}},
                 #{on_reconnecting => true},
@@ -1017,7 +1044,9 @@ receive_timeout(_) ->
         H ! {send, {text, <<"after-timeout">>}},
         ?assertEqual({ok, <<"after-timeout">>}, openai_realtime_connection:recv_bytes(Conn, 2000)),
         Parent = self(),
-        spawn(fun() -> Parent ! {closed, openai_realtime_connection:close(Conn)} end),
+        spawn(fun() ->
+            Parent ! {closed, openai_realtime_connection:close(Conn)}
+        end),
         ?assertMatch({error, #{kind := closed}}, openai_realtime_connection:recv_bytes(Conn)),
         receive
             {closed, ok} -> ok
@@ -1112,10 +1141,14 @@ receive_overflow(_) ->
     _ = with_connection(fun(_F, _C, Conn, H, D) ->
         Resources = resource_monitors(D),
         H ! {send_many, [{text, <<N>>} || N <- lists:seq(1, 17)]},
-        await(fun() -> maps:get(stage, sys:get_state(D)) =:= terminal end),
+        await(fun() ->
+            maps:get(stage, sys:get_state(D)) =:= terminal
+        end),
         downs([R || R = {P, _} <- Resources, P =/= D]),
         lists:foreach(
-            fun(_) -> ?assertMatch({ok, _}, openai_realtime_connection:recv_bytes(Conn, 0)) end,
+            fun(_) ->
+                ?assertMatch({ok, _}, openai_realtime_connection:recv_bytes(Conn, 0))
+            end,
             lists:seq(1, 16)
         ),
         ?assertMatch(
@@ -1135,7 +1168,9 @@ application_shutdown(_) ->
         HM = monitor(process, H),
         ok = openai:close(C),
         Parent = self(),
-        spawn(fun() -> Parent ! {stopped, application:stop(openai)} end),
+        spawn(fun() ->
+            Parent ! {stopped, application:stop(openai)}
+        end),
         ?assertMatch({error, #{kind := closed}}, openai_realtime_connection:recv_bytes(Conn)),
         receive
             {stopped, ok} -> ok

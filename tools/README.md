@@ -13,6 +13,13 @@ fun clause body on a new line after `->`, including short results and delegates.
 Do not automatically separate clauses of the same function or expand
 case/receive/if branches.
 
+Apply this layout recursively to owned Erlang sources under `src`, `test`,
+`tools`, `include` and `examples`; do not maintain a fixed file list. Fixture/data
+directories, captures, dependencies, `_build`, `_checkout` and bundled `rebar3`
+are excluded. Local layout candidates must be regenerated from current sources;
+verify unchanged token streams, comments/literals and protected hashes before
+applying them.
+
 erlfmt 1.9.0 preserves this layout; maintain it in new changes and run
 `./rebar3 fmt` and `./rebar3 fmt --check` (100-character target width).
 Dependencies, bundled rebar3, local experiments, generated/reference fixture files

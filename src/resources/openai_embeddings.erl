@@ -1,16 +1,22 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
 -module(openai_embeddings).
+
 -moduledoc "Embeddings over the Client pipeline, with finite float32 post-parsing.".
+
 -export([create/2, create/3, decode_response/1]).
+
 -export_type([params/0, options/0, result/0]).
+
 -type params() :: #{atom() | binary() => openai_request:json_value() | omit | undefined}.
 -type options() :: openai_request:resource_options().
 -type result() :: openai:result().
 
 -doc "Create an embedding. Required input/model; optional dimensions/encoding_format/user.".
 -spec create(openai:client(), params()) -> result().
-create(C, P) -> create(C, P, #{}).
+create(C, P) ->
+    create(C, P, #{}).
+
 -doc "Default encoding requests base64 and decodes float32; explicit formats, including null, bypass decoding.".
 -spec create(openai:client(), params(), options()) -> result().
 create(C, Params, Options) ->
@@ -58,8 +64,14 @@ decode_response(#{<<"data">> := [_ | _] = Data} = Root) ->
     end;
 decode_response(_) ->
     throw(invalid_response).
+
 decode_item(#{<<"embedding">> := Encoded} = Item) when is_binary(Encoded) ->
-    true = lists:all(fun(C) -> C < 128 end, binary_to_list(Encoded)),
+    true = lists:all(
+        fun(C) ->
+            C < 128
+        end,
+        binary_to_list(Encoded)
+    ),
     Bytes = base64:decode(base64_prefix(Encoded, 0, 0, [])),
     true = byte_size(Bytes) rem 4 =:= 0,
     Item#{<<"embedding">> := floats(Bytes)};
@@ -86,6 +98,7 @@ base64_prefix(<<Byte, Rest/binary>>, Position, _, Acc) when
     base64_prefix(Rest, (Position + 1) rem 4, 0, [Byte | Acc]);
 base64_prefix(<<_, Rest/binary>>, Position, Pads, Acc) ->
     base64_prefix(Rest, Position, Pads, Acc).
+
 floats(<<>>) ->
     [];
 floats(<<Bits:32/native-unsigned, Rest/binary>>) ->
@@ -102,4 +115,6 @@ floats(<<Bits:32/native-unsigned, Rest/binary>>) ->
                 F
         end,
     [Value | floats(Rest)].
-invalid() -> {error, #{kind => invalid_argument, message => <<"Invalid embedding parameters">>}}.
+
+invalid() ->
+    {error, #{kind => invalid_argument, message => <<"Invalid embedding parameters">>}}.

@@ -531,7 +531,12 @@ direct_write(Config, Outcome) ->
             try
                 finish_direct_write_owner(H)
             after
-                lists:foreach(fun({_, M}) -> demonitor(M, [flush]) end, Resources)
+                lists:foreach(
+                    fun({_, M}) ->
+                        demonitor(M, [flush])
+                    end,
+                    Resources
+                )
             end
         end,
         ?assertEqual({ok, 200}, direct_write_outcome(call(C, <<"/models">>, #{}))),

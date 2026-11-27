@@ -1,7 +1,9 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
 -module(openai_extra_expectation).
+
 -moduledoc false.
+
 -export([api/3]).
 
 %% Keep pinned fixtures unchanged. The only expected Erlang delta is adding a
@@ -17,7 +19,12 @@ api(Input, Pinned, Options) ->
     end.
 
 restore(Input, Pinned, ExcludeNull) when is_map(Input), is_map(Pinned) ->
-    Nested = maps:map(fun(K, V) -> restore(maps:get(K, Input, null), V, ExcludeNull) end, Pinned),
+    Nested = maps:map(
+        fun(K, V) ->
+            restore(maps:get(K, Input, null), V, ExcludeNull)
+        end,
+        Pinned
+    ),
     lists:foldl(
         fun(K, Acc) ->
             case {maps:is_key(K, Acc), maps:find(K, Input)} of

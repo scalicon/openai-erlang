@@ -6,6 +6,7 @@
 
 -export([
     create/2, create/3,
+    parse/2, parse/3,
     retrieve/2, retrieve/3,
     update/3, update/4,
     delete/2, delete/3,
@@ -14,7 +15,38 @@
 -export([prepare/3]).
 -export([list/2, list/3]).
 
--export_type([create_params/0, options/0, result/0]).
+-export_type([create_params/0, options/0, result/0, parse_params/0, parse_options/0]).
+
+-type parse_params() :: #{
+    atom() | binary() =>
+        openai_request:json_value()
+        | omit
+        | undefined
+        | {typed, openai_parsing:descriptor()}
+        | [map()]
+}.
+-type parse_options() :: #{
+    response_mode =>
+        parsed_chat_completion | {raw, parsed_chat_completion} | {body, parsed_chat_completion},
+    extra_headers => openai_request:headers() | null,
+    extra_query => openai_request:query() | null,
+    extra_body => map() | null,
+    timeout => openai_timeout:request_timeout() | undefined,
+    total_timeout_ms => non_neg_integer() | null | undefined,
+    max_retries => non_neg_integer(),
+    follow_redirects => boolean(),
+    body_limits => openai_body:limits()
+}.
+
+-doc "Buffered structured Chat parsing with explicit schema/application validator; no tool execution.".
+-spec parse(openai:client(), parse_params()) -> openai_parsing:result().
+parse(Client, Params) ->
+    parse(Client, Params, #{}).
+
+-doc "New parsed raw returns an eagerly buffered Body handle; parse lazily and always release it.".
+-spec parse(openai:client(), parse_params(), parse_options()) -> openai_parsing:result().
+parse(Client, Params, Options) ->
+    openai_parsing:request(Client, chat, Params, Options).
 
 -type create_params() :: #{atom() | binary() => openai_request:json_value() | omit | undefined}.
 -type options() :: #{

@@ -1,7 +1,9 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
 -module(openai_upload_SUITE).
+
 -include_lib("stdlib/include/assert.hrl").
+
 -export([all/0, suite/0, init_per_testcase/2, end_per_testcase/2]).
 -export([
     multipart/1,
@@ -29,6 +31,7 @@
     forced_multipart/1,
     transport_retry/1
 ]).
+
 all() ->
     [
         multipart,
@@ -56,12 +59,17 @@ all() ->
         forced_multipart,
         transport_retry
     ].
-suite() -> [{timetrap, {seconds, 120}}].
+
+suite() ->
+    [{timetrap, {seconds, 120}}].
+
 init_per_testcase(_, C) ->
     {ok, _} = application:ensure_all_started(openai),
     {ok, _} = application:ensure_all_started(cowboy),
     C.
-end_per_testcase(_, _) -> ok = application:stop(openai).
+
+end_per_testcase(_, _) ->
+    ok = application:stop(openai).
 
 multipart(_) ->
     with([step(200)], fun(C, F) ->
@@ -240,7 +248,11 @@ source_failure(_) ->
                                 end
                             };
                         oversized ->
-                            P#{next := fun(S, N) -> {ok, binary:copy(<<0>>, N + 1), S} end}
+                            P#{
+                                next := fun(S, N) ->
+                                    {ok, binary:copy(<<0>>, N + 1), S}
+                                end
+                            }
                     end,
                 Count = atomics:new(1, []),
                 {ok, D} = openai:with_options(C, #{
@@ -409,7 +421,9 @@ reset_failure(_) ->
     with([step(500)], fun(C, _) ->
         Parent = self(),
         P = (producer(true, self()))#{
-            reset := fun(_) -> {error, private_reason, 42} end,
+            reset := fun(_) ->
+                {error, private_reason, 42}
+            end,
             close := fun
                 (42) ->
                     Parent ! reset_state_closed,
@@ -517,7 +531,9 @@ live_capture(Config) ->
 
 backpressure(_) ->
     lists:foreach(
-        fun({Mode, Action}) -> pressure(Mode, Action) end,
+        fun({Mode, Action}) ->
+            pressure(Mode, Action)
+        end,
         [
             {direct, drain},
             {connect, drain},
@@ -734,8 +750,16 @@ pressure_blocked(Worker, Count) ->
         ?assert(Before > 0 andalso Before < 1024),
         ?assertEqual(Before, atomics:get(Count, 1)),
         {current_stacktrace, Frames} = process_info(Worker, current_stacktrace),
-        ?assert(lists:any(fun({M, F, _, _}) -> M =:= gen andalso F =:= do_call end, Frames))
+        ?assert(
+            lists:any(
+                fun({M, F, _, _}) ->
+                    M =:= gen andalso F =:= do_call
+                end,
+                Frames
+            )
+        )
     end.
+
 pressure_headers(S, B) ->
     case binary:match(B, <<"\r\n\r\n">>) of
         nomatch ->
@@ -744,6 +768,7 @@ pressure_headers(S, B) ->
         _ ->
             ok
     end.
+
 pressure_read(S, 67108864, Hash, Parent) ->
     Parent ! {pressure_received, self(), 67108864, crypto:hash_final(Hash)},
     ssl:send(
@@ -753,6 +778,7 @@ pressure_read(S, 67108864, Hash, Parent) ->
 pressure_read(S, N, Hash, Parent) ->
     {ok, B} = ssl:recv(S, 0, 20000),
     pressure_read(S, N + byte_size(B), crypto:hash_update(Hash, B), Parent).
+
 pressure_hash() ->
     crypto:hash_final(
         lists:foldl(
@@ -932,6 +958,7 @@ auth_replay(_) ->
             _ -> os:putenv(Name, Previous)
         end
     end.
+
 auth_case(Replay) ->
     Token = fun(Value) ->
         #{
@@ -1030,8 +1057,12 @@ file_ownership(_) ->
                                 resume -> {ok, 0}
                             end
                         end,
-                        next => fun(S, _) -> {eof, S} end,
-                        close => fun(_) -> ok end,
+                        next => fun(S, _) ->
+                            {eof, S}
+                        end,
+                        close => fun(_) ->
+                            ok
+                        end,
                         length => 0
                     },
                     {module, file} = code:ensure_loaded(file),
@@ -1176,9 +1207,15 @@ shutdown(_) ->
 zero(_) ->
     with([step(200), step(200), step(200)], fun(C, _) ->
         Empty = #{
-            open => fun() -> {ok, 0} end,
-            next => fun(S, _) -> {eof, S} end,
-            close => fun(_) -> ok end,
+            open => fun() ->
+                {ok, 0}
+            end,
+            next => fun(S, _) ->
+                {eof, S}
+            end,
+            close => fun(_) ->
+                ok
+            end,
             length => 0
         },
         {ok, _} = post(C, #{body => {producer, Empty}}),
@@ -1284,7 +1321,9 @@ transport_retry(_) ->
                 ?assertEqual(N, atomics:get(Count, 1)),
                 Requests = [observed() || _ <- lists:seq(1, N)],
                 lists:foreach(
-                    fun(R) -> ?assertEqual(<<"SDK multipart smoke\n">>, maps:get(body, R)) end,
+                    fun(R) ->
+                        ?assertEqual(<<"SDK multipart smoke\n">>, maps:get(body, R))
+                    end,
                     Requests
                 ),
                 receive
@@ -1303,10 +1342,14 @@ transport_retry(_) ->
 
 producer(Reset, Observer) ->
     P = #{
-        open => fun() -> {ok, 0} end,
+        open => fun() ->
+            {ok, 0}
+        end,
         next => fun
-            (0, _) -> {ok, <<"SDK multipart smoke\n">>, 1};
-            (1, _) -> {eof, 1}
+            (0, _) ->
+                {ok, <<"SDK multipart smoke\n">>, 1};
+            (1, _) ->
+                {eof, 1}
         end,
         close => fun(_) ->
             Observer ! source_closed,
@@ -1315,8 +1358,14 @@ producer(Reset, Observer) ->
         length => 20
     },
     case Reset of
-        true -> P#{reset => fun(_) -> {ok, 0} end};
-        false -> P
+        true ->
+            P#{
+                reset => fun(_) ->
+                    {ok, 0}
+                end
+            };
+        false ->
+            P
     end.
 
 step(Status) ->
@@ -1330,6 +1379,7 @@ step(Status) ->
             body => <<"{\"ok\":true}">>
         }
     }.
+
 with(Steps, Fun) ->
     Routes = #{<<"/v1/upload">> => Steps, <<"/v1/neighbor">> => [step(200)]},
     FinalRoutes =
@@ -1357,6 +1407,7 @@ with(Steps, Fun) ->
         ok = openai:close(C),
         ok = openai_https_fixture:stop(F)
     end.
+
 post(C, Opts) ->
     CT =
         case maps:is_key(files, Opts) of
@@ -1376,10 +1427,12 @@ post(C, Opts) ->
             Opts
         )
     ).
+
 neighbor(C) ->
     {ok, _} = openai:get(C, <<"/neighbor">>, #{response_mode => json}),
     ?assertMatch(#{path := <<"/v1/neighbor">>}, observed()),
     ok.
+
 observed() ->
     receive
         {fixture_request, _, Info} -> Info
