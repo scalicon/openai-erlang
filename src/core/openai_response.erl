@@ -747,7 +747,12 @@ model(Original, Type, Opts) when is_map(Original) ->
     ),
     Extras = maps:filter(
         fun(K, V) ->
-            not lists:member(K, Names) andalso not exclude_null(V, Opts)
+            %% API-name output must retain a literal model-name key as an extra.
+            %% Keep the existing wire-field and named-view precedence unchanged.
+            ModelNameExtra =
+                maps:get(use_api_names, Opts) andalso
+                    lists:keymember(K, 2, Fields) andalso not lists:keymember(K, 1, Fields),
+            (not lists:member(K, Names) orelse ModelNameExtra) andalso not exclude_null(V, Opts)
         end,
         Original
     ),

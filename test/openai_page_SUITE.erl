@@ -135,7 +135,7 @@ union_cases(Cases) ->
     lists:foreach(
         fun({N, #{<<"data">> := D, <<"observations">> := Obs}}) ->
             {ok, R} = openai_response:construct(D, response_item),
-            review_serialization(R, Obs, {pure, N})
+            review_serialization(R, D, Obs, {pure, N})
         end,
         lists:zip(lists:seq(1, length(Cases)), Cases)
     ),
@@ -157,7 +157,7 @@ union_cases(Cases) ->
                     {ok, P} = openai_response:parse(Raw),
                     ?assertEqual({ok, P}, openai_response:parse(Raw)),
                     [R] = openai_page:items(P),
-                    review_serialization(R, Obs, {public, N}),
+                    review_serialization(R, D, Obs, {public, N}),
                     lists:foreach(
                         fun(#{<<"options">> := O, <<"expected">> := Expected} = Observation) ->
                             JSONExpected = maps:get(<<"expected_json">>, Observation, Expected),
@@ -165,6 +165,8 @@ union_cases(Cases) ->
                                 {reference_option(K), V}
                              || {K, V} <- maps:to_list(O)
                             ]),
+                            APIExpected = openai_extra_expectation:api(D, Expected, Opts),
+                            APIJSONExpected = openai_extra_expectation:api(D, JSONExpected, Opts),
                             lists:foreach(
                                 fun(Mode) ->
                                     #{<<"data">> := [Item]} = openai_page:to_map(P, Opts#{
@@ -173,8 +175,8 @@ union_cases(Cases) ->
                                     same(
                                         Item,
                                         case Mode of
-                                            native -> Expected;
-                                            json -> JSONExpected
+                                            native -> APIExpected;
+                                            json -> APIJSONExpected
                                         end,
                                         {page, N, Mode}
                                     )
@@ -182,7 +184,7 @@ union_cases(Cases) ->
                                 [native, json]
                             ),
                             #{<<"data">> := [JSONItem]} = json:decode(openai_page:to_json(P, Opts)),
-                            same(JSONItem, JSONExpected, {page, N, to_json})
+                            same(JSONItem, APIJSONExpected, {page, N, to_json})
                         end,
                         Obs
                     ),
@@ -196,15 +198,21 @@ union_cases(Cases) ->
         end
     ).
 
-review_serialization(R, Obs, Where) ->
+review_serialization(R, Data, Obs, Where) ->
     lists:foreach(
         fun(#{<<"options">> := O, <<"expected">> := Expected} = Observation) ->
             JSONExpected = maps:get(<<"expected_json">>, Observation, Expected),
             Opts = maps:from_list([{reference_option(K), V} || {K, V} <- maps:to_list(O)]),
-            same(openai_response:to_map(R, Opts), Expected, {Where, Opts, python}),
-            same(openai_response:to_map(R, Opts#{mode => json}), JSONExpected, {Where, Opts, json}),
+            APIExpected = openai_extra_expectation:api(Data, Expected, Opts),
+            APIJSONExpected = openai_extra_expectation:api(Data, JSONExpected, Opts),
+            same(openai_response:to_map(R, Opts), APIExpected, {Where, Opts, erlang_api}),
             same(
-                json:decode(openai_response:to_json(R, Opts)), JSONExpected, {Where, Opts, to_json}
+                openai_response:to_map(R, Opts#{mode => json}), APIJSONExpected, {Where, Opts, json}
+            ),
+            same(
+                json:decode(openai_response:to_json(R, Opts)),
+                APIJSONExpected,
+                {Where, Opts, to_json}
             )
         end,
         Obs
@@ -305,16 +313,25 @@ model_graph(Config) ->
                         {reference_option(K), V}
                      || {K, V} <- maps:to_list(O)
                     ]),
+                    APIExpected = openai_extra_expectation:api(
+                        maps:get(<<"data">>, Case), Expected, Opts
+                    ),
                     same(
                         openai_response:to_map(Value, Opts),
-                        Expected,
+                        APIExpected,
                         {N, python, maps:get(<<"coverage_class">>, Case)}
                     ),
                     same(
-                        openai_response:to_map(Value, Opts#{mode => native}), Expected, {N, native}
+                        openai_response:to_map(Value, Opts#{mode => native}),
+                        APIExpected,
+                        {N, native}
                     ),
-                    same(openai_response:to_map(Value, Opts#{mode => json}), Expected, {N, json}),
-                    same(json:decode(openai_response:to_json(Value, Opts)), Expected, {N, to_json})
+                    same(
+                        openai_response:to_map(Value, Opts#{mode => json}), APIExpected, {N, json}
+                    ),
+                    same(
+                        json:decode(openai_response:to_json(Value, Opts)), APIExpected, {N, to_json}
+                    )
                 end,
                 maps:get(<<"observations">>, Case)
             )

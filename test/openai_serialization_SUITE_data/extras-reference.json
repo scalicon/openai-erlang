@@ -1,0 +1,1079 @@
+{
+  "reference": "Original pinned3.52.0 observations from preservation-python.json; separate api_expected fields restore literal incoming extras only; named expected unchanged",
+  "cases": [
+    {
+      "name": "attributes",
+      "mode": "response_item",
+      "data": {
+        "type": "file_search_call",
+        "id": "fs_1",
+        "status": "completed",
+        "queries": [
+          "foo"
+        ],
+        "results": [
+          {
+            "file_id": "file_1",
+            "filename": "test.erl",
+            "score": 0.9,
+            "text": "code",
+            "attributes": {
+              "enabled": true,
+              "disabled": false,
+              "count": 2,
+              "name": "test"
+            }
+          }
+        ]
+      },
+      "pinned": {
+        "default": {
+          "id": "fs_1",
+          "queries": [
+            "foo"
+          ],
+          "status": "completed",
+          "type": "file_search_call",
+          "results": [
+            {
+              "attributes": {
+                "enabled": true,
+                "disabled": false,
+                "count": 2.0,
+                "name": "test"
+              },
+              "file_id": "file_1",
+              "filename": "test.erl",
+              "score": 0.9,
+              "text": "code"
+            }
+          ]
+        },
+        "named": {
+          "id": "fs_1",
+          "queries": [
+            "foo"
+          ],
+          "status": "completed",
+          "type": "file_search_call",
+          "results": [
+            {
+              "attributes": {
+                "enabled": true,
+                "disabled": false,
+                "count": 2.0,
+                "name": "test"
+              },
+              "file_id": "file_1",
+              "filename": "test.erl",
+              "score": 0.9,
+              "text": "code"
+            }
+          ]
+        },
+        "json": {
+          "id": "fs_1",
+          "queries": [
+            "foo"
+          ],
+          "status": "completed",
+          "type": "file_search_call",
+          "results": [
+            {
+              "attributes": {
+                "enabled": true,
+                "disabled": false,
+                "count": 2.0,
+                "name": "test"
+              },
+              "file_id": "file_1",
+              "filename": "test.erl",
+              "score": 0.9,
+              "text": "code"
+            }
+          ]
+        },
+        "encoded": {
+          "id": "fs_1",
+          "queries": [
+            "foo"
+          ],
+          "status": "completed",
+          "type": "file_search_call",
+          "results": [
+            {
+              "attributes": {
+                "enabled": true,
+                "disabled": false,
+                "count": 2.0,
+                "name": "test"
+              },
+              "file_id": "file_1",
+              "filename": "test.erl",
+              "score": 0.9,
+              "text": "code"
+            }
+          ]
+        }
+      },
+      "api_expected": {
+        "id": "fs_1",
+        "queries": [
+          "foo"
+        ],
+        "status": "completed",
+        "type": "file_search_call",
+        "results": [
+          {
+            "attributes": {
+              "enabled": true,
+              "disabled": false,
+              "count": 2.0,
+              "name": "test"
+            },
+            "file_id": "file_1",
+            "filename": "test.erl",
+            "score": 0.9,
+            "text": "code"
+          }
+        ]
+      },
+      "api_expected_json": {
+        "id": "fs_1",
+        "queries": [
+          "foo"
+        ],
+        "status": "completed",
+        "type": "file_search_call",
+        "results": [
+          {
+            "attributes": {
+              "enabled": true,
+              "disabled": false,
+              "count": 2.0,
+              "name": "test"
+            },
+            "file_id": "file_1",
+            "filename": "test.erl",
+            "score": 0.9,
+            "text": "code"
+          }
+        ]
+      }
+    },
+    {
+      "name": "async_completed_wire",
+      "mode": "response_item",
+      "data": {
+        "type": "function_call",
+        "id": "fc_fixture",
+        "call_id": "call_fixture",
+        "name": "f",
+        "arguments": "{}",
+        "status": "completed",
+        "async": true
+      },
+      "pinned": {
+        "default": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async": true,
+          "status": "completed"
+        },
+        "named": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async_": true,
+          "status": "completed"
+        },
+        "json": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async": true,
+          "status": "completed"
+        },
+        "encoded": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async": true,
+          "status": "completed"
+        }
+      },
+      "api_expected": {
+        "arguments": "{}",
+        "call_id": "call_fixture",
+        "name": "f",
+        "type": "function_call",
+        "id": "fc_fixture",
+        "async": true,
+        "status": "completed"
+      },
+      "api_expected_json": {
+        "arguments": "{}",
+        "call_id": "call_fixture",
+        "name": "f",
+        "type": "function_call",
+        "id": "fc_fixture",
+        "async": true,
+        "status": "completed"
+      }
+    },
+    {
+      "name": "async_completed_extra",
+      "mode": "response_item",
+      "data": {
+        "type": "function_call",
+        "id": "fc_fixture",
+        "call_id": "call_fixture",
+        "name": "f",
+        "arguments": "{}",
+        "status": "completed",
+        "async_": false
+      },
+      "pinned": {
+        "default": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async": null,
+          "status": "completed",
+          "async_": false
+        },
+        "named": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async_": false,
+          "status": "completed"
+        },
+        "json": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async": null,
+          "status": "completed",
+          "async_": false
+        },
+        "encoded": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async": null,
+          "status": "completed",
+          "async_": false
+        }
+      },
+      "api_expected": {
+        "arguments": "{}",
+        "call_id": "call_fixture",
+        "name": "f",
+        "type": "function_call",
+        "id": "fc_fixture",
+        "async": null,
+        "status": "completed",
+        "async_": false
+      },
+      "api_expected_json": {
+        "arguments": "{}",
+        "call_id": "call_fixture",
+        "name": "f",
+        "type": "function_call",
+        "id": "fc_fixture",
+        "async": null,
+        "status": "completed",
+        "async_": false
+      }
+    },
+    {
+      "name": "async_completed_both",
+      "mode": "response_item",
+      "data": {
+        "type": "function_call",
+        "id": "fc_fixture",
+        "call_id": "call_fixture",
+        "name": "f",
+        "arguments": "{}",
+        "status": "completed",
+        "async": true,
+        "async_": false
+      },
+      "pinned": {
+        "default": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async": true,
+          "status": "completed",
+          "async_": false
+        },
+        "named": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async_": false,
+          "status": "completed"
+        },
+        "json": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async": true,
+          "status": "completed",
+          "async_": false
+        },
+        "encoded": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async": true,
+          "status": "completed",
+          "async_": false
+        }
+      },
+      "api_expected": {
+        "arguments": "{}",
+        "call_id": "call_fixture",
+        "name": "f",
+        "type": "function_call",
+        "id": "fc_fixture",
+        "async": true,
+        "status": "completed",
+        "async_": false
+      },
+      "api_expected_json": {
+        "arguments": "{}",
+        "call_id": "call_fixture",
+        "name": "f",
+        "type": "function_call",
+        "id": "fc_fixture",
+        "async": true,
+        "status": "completed",
+        "async_": false
+      }
+    },
+    {
+      "name": "async_future_status_wire",
+      "mode": "response_item",
+      "data": {
+        "type": "function_call",
+        "id": "fc_fixture",
+        "call_id": "call_fixture",
+        "name": "f",
+        "arguments": "{}",
+        "status": "future_status",
+        "async": true
+      },
+      "pinned": {
+        "default": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async": true,
+          "status": "future_status"
+        },
+        "named": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async_": true,
+          "status": "future_status",
+          "async": true
+        },
+        "json": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async": true,
+          "status": "future_status"
+        },
+        "encoded": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async": true,
+          "status": "future_status"
+        }
+      },
+      "api_expected": {
+        "arguments": "{}",
+        "call_id": "call_fixture",
+        "name": "f",
+        "type": "function_call",
+        "id": "fc_fixture",
+        "async": true,
+        "status": "future_status"
+      },
+      "api_expected_json": {
+        "arguments": "{}",
+        "call_id": "call_fixture",
+        "name": "f",
+        "type": "function_call",
+        "id": "fc_fixture",
+        "async": true,
+        "status": "future_status"
+      }
+    },
+    {
+      "name": "async_future_status_extra",
+      "mode": "response_item",
+      "data": {
+        "type": "function_call",
+        "id": "fc_fixture",
+        "call_id": "call_fixture",
+        "name": "f",
+        "arguments": "{}",
+        "status": "future_status",
+        "async_": false
+      },
+      "pinned": {
+        "default": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "status": "future_status"
+        },
+        "named": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "status": "future_status"
+        },
+        "json": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "status": "future_status"
+        },
+        "encoded": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "status": "future_status"
+        }
+      },
+      "api_expected": {
+        "arguments": "{}",
+        "call_id": "call_fixture",
+        "name": "f",
+        "type": "function_call",
+        "id": "fc_fixture",
+        "status": "future_status",
+        "async_": false
+      },
+      "api_expected_json": {
+        "arguments": "{}",
+        "call_id": "call_fixture",
+        "name": "f",
+        "type": "function_call",
+        "id": "fc_fixture",
+        "status": "future_status",
+        "async_": false
+      }
+    },
+    {
+      "name": "async_future_status_both",
+      "mode": "response_item",
+      "data": {
+        "type": "function_call",
+        "id": "fc_fixture",
+        "call_id": "call_fixture",
+        "name": "f",
+        "arguments": "{}",
+        "status": "future_status",
+        "async": true,
+        "async_": false
+      },
+      "pinned": {
+        "default": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async": true,
+          "status": "future_status"
+        },
+        "named": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async_": true,
+          "status": "future_status",
+          "async": true
+        },
+        "json": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async": true,
+          "status": "future_status"
+        },
+        "encoded": {
+          "arguments": "{}",
+          "call_id": "call_fixture",
+          "name": "f",
+          "type": "function_call",
+          "id": "fc_fixture",
+          "async": true,
+          "status": "future_status"
+        }
+      },
+      "api_expected": {
+        "arguments": "{}",
+        "call_id": "call_fixture",
+        "name": "f",
+        "type": "function_call",
+        "id": "fc_fixture",
+        "async": true,
+        "status": "future_status",
+        "async_": false
+      },
+      "api_expected_json": {
+        "arguments": "{}",
+        "call_id": "call_fixture",
+        "name": "f",
+        "type": "function_call",
+        "id": "fc_fixture",
+        "async": true,
+        "status": "future_status",
+        "async_": false
+      }
+    },
+    {
+      "name": "schema_wire",
+      "mode": "responses",
+      "data": {
+        "id": "resp_fixture",
+        "created_at": 1.0,
+        "model": "fixture",
+        "object": "response",
+        "output": [],
+        "tools": [],
+        "parallel_tool_calls": true,
+        "tool_choice": "auto",
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "fixture",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "a": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "pinned": {
+        "default": {
+          "id": "resp_fixture",
+          "created_at": 1.0,
+          "model": "fixture",
+          "object": "response",
+          "output": [],
+          "parallel_tool_calls": true,
+          "tool_choice": "auto",
+          "tools": [],
+          "text": {
+            "format": {
+              "name": "fixture",
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "string"
+                  }
+                }
+              },
+              "type": "json_schema"
+            }
+          }
+        },
+        "named": {
+          "id": "resp_fixture",
+          "created_at": 1.0,
+          "model": "fixture",
+          "object": "response",
+          "output": [],
+          "parallel_tool_calls": true,
+          "tool_choice": "auto",
+          "tools": [],
+          "text": {
+            "format": {
+              "name": "fixture",
+              "schema_": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "string"
+                  }
+                }
+              },
+              "type": "json_schema"
+            }
+          }
+        },
+        "json": {
+          "id": "resp_fixture",
+          "created_at": 1.0,
+          "model": "fixture",
+          "object": "response",
+          "output": [],
+          "parallel_tool_calls": true,
+          "tool_choice": "auto",
+          "tools": [],
+          "text": {
+            "format": {
+              "name": "fixture",
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "string"
+                  }
+                }
+              },
+              "type": "json_schema"
+            }
+          }
+        },
+        "encoded": {
+          "id": "resp_fixture",
+          "created_at": 1.0,
+          "model": "fixture",
+          "object": "response",
+          "output": [],
+          "parallel_tool_calls": true,
+          "tool_choice": "auto",
+          "tools": [],
+          "text": {
+            "format": {
+              "name": "fixture",
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "string"
+                  }
+                }
+              },
+              "type": "json_schema"
+            }
+          }
+        }
+      },
+      "api_expected": {
+        "id": "resp_fixture",
+        "created_at": 1.0,
+        "model": "fixture",
+        "object": "response",
+        "output": [],
+        "parallel_tool_calls": true,
+        "tool_choice": "auto",
+        "tools": [],
+        "text": {
+          "format": {
+            "name": "fixture",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "a": {
+                  "type": "string"
+                }
+              }
+            },
+            "type": "json_schema"
+          }
+        }
+      },
+      "api_expected_json": {
+        "id": "resp_fixture",
+        "created_at": 1.0,
+        "model": "fixture",
+        "object": "response",
+        "output": [],
+        "parallel_tool_calls": true,
+        "tool_choice": "auto",
+        "tools": [],
+        "text": {
+          "format": {
+            "name": "fixture",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "a": {
+                  "type": "string"
+                }
+              }
+            },
+            "type": "json_schema"
+          }
+        }
+      }
+    },
+    {
+      "name": "schema_extra",
+      "mode": "responses",
+      "data": {
+        "id": "resp_fixture",
+        "created_at": 1.0,
+        "model": "fixture",
+        "object": "response",
+        "output": [],
+        "tools": [],
+        "parallel_tool_calls": true,
+        "tool_choice": "auto",
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "fixture",
+            "schema_": {
+              "extra": "retained"
+            }
+          }
+        }
+      },
+      "pinned": {
+        "default": {
+          "id": "resp_fixture",
+          "created_at": 1.0,
+          "model": "fixture",
+          "object": "response",
+          "output": [],
+          "parallel_tool_calls": true,
+          "tool_choice": "auto",
+          "tools": [],
+          "text": {
+            "format": {
+              "name": "fixture",
+              "type": "json_schema"
+            }
+          }
+        },
+        "named": {
+          "id": "resp_fixture",
+          "created_at": 1.0,
+          "model": "fixture",
+          "object": "response",
+          "output": [],
+          "parallel_tool_calls": true,
+          "tool_choice": "auto",
+          "tools": [],
+          "text": {
+            "format": {
+              "name": "fixture",
+              "type": "json_schema"
+            }
+          }
+        },
+        "json": {
+          "id": "resp_fixture",
+          "created_at": 1.0,
+          "model": "fixture",
+          "object": "response",
+          "output": [],
+          "parallel_tool_calls": true,
+          "tool_choice": "auto",
+          "tools": [],
+          "text": {
+            "format": {
+              "name": "fixture",
+              "type": "json_schema"
+            }
+          }
+        },
+        "encoded": {
+          "id": "resp_fixture",
+          "created_at": 1.0,
+          "model": "fixture",
+          "object": "response",
+          "output": [],
+          "parallel_tool_calls": true,
+          "tool_choice": "auto",
+          "tools": [],
+          "text": {
+            "format": {
+              "name": "fixture",
+              "type": "json_schema"
+            }
+          }
+        }
+      },
+      "api_expected": {
+        "id": "resp_fixture",
+        "created_at": 1.0,
+        "model": "fixture",
+        "object": "response",
+        "output": [],
+        "parallel_tool_calls": true,
+        "tool_choice": "auto",
+        "tools": [],
+        "text": {
+          "format": {
+            "name": "fixture",
+            "type": "json_schema",
+            "schema_": {
+              "extra": "retained"
+            }
+          }
+        }
+      },
+      "api_expected_json": {
+        "id": "resp_fixture",
+        "created_at": 1.0,
+        "model": "fixture",
+        "object": "response",
+        "output": [],
+        "parallel_tool_calls": true,
+        "tool_choice": "auto",
+        "tools": [],
+        "text": {
+          "format": {
+            "name": "fixture",
+            "type": "json_schema",
+            "schema_": {
+              "extra": "retained"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "schema_both",
+      "mode": "responses",
+      "data": {
+        "id": "resp_fixture",
+        "created_at": 1.0,
+        "model": "fixture",
+        "object": "response",
+        "output": [],
+        "tools": [],
+        "parallel_tool_calls": true,
+        "tool_choice": "auto",
+        "text": {
+          "format": {
+            "type": "json_schema",
+            "name": "fixture",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "a": {
+                  "type": "string"
+                }
+              }
+            },
+            "schema_": {
+              "extra": "retained"
+            }
+          }
+        }
+      },
+      "pinned": {
+        "default": {
+          "id": "resp_fixture",
+          "created_at": 1.0,
+          "model": "fixture",
+          "object": "response",
+          "output": [],
+          "parallel_tool_calls": true,
+          "tool_choice": "auto",
+          "tools": [],
+          "text": {
+            "format": {
+              "name": "fixture",
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "string"
+                  }
+                }
+              },
+              "type": "json_schema",
+              "schema_": {
+                "extra": "retained"
+              }
+            }
+          }
+        },
+        "named": {
+          "id": "resp_fixture",
+          "created_at": 1.0,
+          "model": "fixture",
+          "object": "response",
+          "output": [],
+          "parallel_tool_calls": true,
+          "tool_choice": "auto",
+          "tools": [],
+          "text": {
+            "format": {
+              "name": "fixture",
+              "schema_": {
+                "extra": "retained"
+              },
+              "type": "json_schema"
+            }
+          }
+        },
+        "json": {
+          "id": "resp_fixture",
+          "created_at": 1.0,
+          "model": "fixture",
+          "object": "response",
+          "output": [],
+          "parallel_tool_calls": true,
+          "tool_choice": "auto",
+          "tools": [],
+          "text": {
+            "format": {
+              "name": "fixture",
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "string"
+                  }
+                }
+              },
+              "type": "json_schema",
+              "schema_": {
+                "extra": "retained"
+              }
+            }
+          }
+        },
+        "encoded": {
+          "id": "resp_fixture",
+          "created_at": 1.0,
+          "model": "fixture",
+          "object": "response",
+          "output": [],
+          "parallel_tool_calls": true,
+          "tool_choice": "auto",
+          "tools": [],
+          "text": {
+            "format": {
+              "name": "fixture",
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "string"
+                  }
+                }
+              },
+              "type": "json_schema",
+              "schema_": {
+                "extra": "retained"
+              }
+            }
+          }
+        }
+      },
+      "api_expected": {
+        "id": "resp_fixture",
+        "created_at": 1.0,
+        "model": "fixture",
+        "object": "response",
+        "output": [],
+        "parallel_tool_calls": true,
+        "tool_choice": "auto",
+        "tools": [],
+        "text": {
+          "format": {
+            "name": "fixture",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "a": {
+                  "type": "string"
+                }
+              }
+            },
+            "type": "json_schema",
+            "schema_": {
+              "extra": "retained"
+            }
+          }
+        }
+      },
+      "api_expected_json": {
+        "id": "resp_fixture",
+        "created_at": 1.0,
+        "model": "fixture",
+        "object": "response",
+        "output": [],
+        "parallel_tool_calls": true,
+        "tool_choice": "auto",
+        "tools": [],
+        "text": {
+          "format": {
+            "name": "fixture",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "a": {
+                  "type": "string"
+                }
+              }
+            },
+            "type": "json_schema",
+            "schema_": {
+              "extra": "retained"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

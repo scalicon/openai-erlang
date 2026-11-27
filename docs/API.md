@@ -1138,6 +1138,11 @@ Chat, Page and basic-resource descriptors also accept `mode => native` (default)
 or `mode => json` in `to_map`. The old name `python` is unsupported, without an
 alias. `to_json` selects JSON serialization directly and does not accept `mode`.
 The ordinary Responses subset retains its existing serialization-option limits.
+Default/API-name serialization retains unknown input extras, including literal
+`schema_` or `async_` keys. Existing field/default and exclusion rules still apply.
+The optional `use_api_names => false` projection can be lossy: an extra `schema_`
+or `async_` can collide with a renamed field. Use API names to retain those
+distinct keys; raw bytes remain available separately.
 Metadata is never part of API data. `output_text` concatenates only
 `output` message/content `output_text.text` values in order, skipping null text,
 without separators; it does not search arbitrary dictionaries for text.

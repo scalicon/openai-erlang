@@ -1402,6 +1402,16 @@ extra: it remains alongside `schema` with use_api_names=true and wins the name
 collision with use_api_names=false. Extra nulls follow exclude_null independently
 of the field. This is format-configuration serialization, not
 structured-output parsing or JSON Schema validation. Unknown fields remain data.
+Default/API-name output retains literal unknown model-name keys even when loose
+construction selects a different descriptor path: for example, a function call
+with an unknown status keeps incoming `async_=false`. This is an intentional
+extras-retention difference from the pinned model projection. Existing wire-field
+construction, scalar coercion, defaults and explicit exclusions are unchanged.
+`use_api_names=false` remains a potentially **lossy** projection: collisions can
+overwrite distinct input values, and the checked/loose branches can omit extras.
+For example, `{schema:S,schema_:E}` can become only `{schema_:E}`; an unknown-status
+function call can replace an extra `async_` value with the projected `async` value.
+Those named-view rules are unchanged here; raw bytes and metadata stay separate.
 Other nested model branches (including tools, annotations, logprobs and misalignment)
 are preserved as JSON-native values with default serialization. If a non-default
 serialization capability needs their unavailable descriptors, it explicitly

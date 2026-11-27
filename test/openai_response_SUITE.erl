@@ -89,7 +89,7 @@ aliases(_) ->
         end,
         [
             {#{<<"schema">> => Wire}, #{<<"schema">> => Wire}, #{<<"schema_">> => Wire}},
-            {#{<<"schema_">> => Extra}, #{}, #{}},
+            {#{<<"schema_">> => Extra}, #{<<"schema_">> => Extra}, #{}},
             {
                 #{<<"schema">> => Wire, <<"schema_">> => Extra},
                 #{<<"schema">> => Wire, <<"schema_">> => Extra},

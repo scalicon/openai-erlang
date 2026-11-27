@@ -321,10 +321,11 @@ model_graph(Config) ->
                         {reference_option(K), X}
                      || {K, X} <- maps:to_list(RawOptions)
                     ]),
-                    ?assertEqual(Expected, openai_response:to_map(V, O)),
-                    ?assertEqual(Expected, openai_response:to_map(V, O#{mode => native})),
-                    ?assertEqual(Expected, openai_response:to_map(V, O#{mode => json})),
-                    ?assertEqual(Expected, json:decode(openai_response:to_json(V, O)))
+                    APIExpected = openai_extra_expectation:api(Data, Expected, O),
+                    ?assertEqual(APIExpected, openai_response:to_map(V, O)),
+                    ?assertEqual(APIExpected, openai_response:to_map(V, O#{mode => native})),
+                    ?assertEqual(APIExpected, openai_response:to_map(V, O#{mode => json})),
+                    ?assertEqual(APIExpected, json:decode(openai_response:to_json(V, O)))
                 end,
                 Obs
             )
