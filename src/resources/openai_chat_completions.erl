@@ -17,6 +17,10 @@
 
 -export_type([create_params/0, options/0, result/0, parse_params/0, parse_options/0]).
 
+%% A stored resource operation owns only finite params/method; request overrides
+%% remain a separate later-precedence layer. No extra HTTP or server workaround.
+-type stored_operation() :: #{params := map(), method := retrieve | update | delete}.
+
 -type parse_params() :: #{
     atom() | binary() =>
         openai_request:json_value()
@@ -97,11 +101,13 @@ list(Client, Params) ->
 list(Client, Params, Options) ->
     openai_page:resource_request(
         Client,
-        <<"/chat/completions">>,
+        #{
+            path => <<"/chat/completions">>,
+            item_mode => chat_completion,
+            allowed_query_params => ['after', limit, metadata, model, order]
+        },
         Params,
-        Options,
-        chat_completion,
-        ['after', limit, metadata, model, order]
+        Options
     ).
 
 -doc "Retrieve a stored ChatCompletion by its unescaped nonempty ID.".
@@ -112,7 +118,7 @@ retrieve(Client, ID) ->
 -doc "Buffered retrieve; options support headers/query/body extras, raw mode and timing/retries.".
 -spec retrieve(openai:client(), binary(), options()) -> result().
 retrieve(Client, ID, Options) ->
-    existing(Client, ID, #{}, Options, retrieve).
+    existing(Client, ID, #{params => #{}, method => retrieve}, Options).
 
 -doc "Replace stored completion metadata, including explicit null.".
 -spec update(openai:client(), binary(), #{metadata := map() | null}) -> result().
@@ -122,7 +128,7 @@ update(Client, ID, Params) ->
 -doc "POST metadata update through the shared Client; no local object mutation.".
 -spec update(openai:client(), binary(), #{metadata := map() | null}, options()) -> result().
 update(Client, ID, Params, Options) ->
-    existing(Client, ID, Params, Options, update).
+    existing(Client, ID, #{params => Params, method => update}, Options).
 
 -doc "Delete a stored completion; returns ChatCompletionDeleted, never a fabricated null.".
 -spec delete(openai:client(), binary()) -> result().
@@ -132,7 +138,7 @@ delete(Client, ID) ->
 -doc "Raw delete preserves bytes/status/request_id and repeatable model parse.".
 -spec delete(openai:client(), binary(), options()) -> result().
 delete(Client, ID, Options) ->
-    existing(Client, ID, #{}, Options, delete).
+    existing(Client, ID, #{params => #{}, method => delete}, Options).
 
 -doc "Open a high-level Chat event cursor. Close it in try/after.".
 -spec stream(openai:client(), map()) -> {ok, openai_stream:stream()} | {error, openai:error()}.
@@ -145,7 +151,10 @@ stream(Client, Params) ->
 stream(Client, Params, Options) ->
     openai_chat_completions_stream:open(Client, Params, Options).
 
-existing(Client, ID, Params, Options, Method) when is_binary(ID), byte_size(ID) > 0 ->
+-spec existing(openai:client(), binary(), stored_operation(), options()) -> result().
+existing(Client, ID, #{params := Params, method := Method}, Options) when
+    is_binary(ID), byte_size(ID) > 0
+->
     case openai_request:escape_path_segment(ID) of
         {ok, Segment} ->
             case prepare(Params, Options, Method) of
@@ -163,7 +172,7 @@ existing(Client, ID, Params, Options, Method) when is_binary(ID), byte_size(ID) 
         Error ->
             Error
     end;
-existing(_, _, _, _, _) ->
+existing(_, _, #{params := _, method := _}, _) ->
     failure(invalid_argument).
 
 -doc false.

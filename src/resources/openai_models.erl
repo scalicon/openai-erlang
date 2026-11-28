@@ -8,6 +8,10 @@
 
 -export_type([options/0]).
 
+%% Finite Models endpoint selection; IDs and Client options retain existing
+%% validation/escaping and error classifications.
+-type model_endpoint() :: #{method := get | delete, response_mode := model | model_deleted}.
+
 -type options() :: openai_request:resource_options().
 
 -spec list(openai:client()) -> openai_page:result().
@@ -33,7 +37,7 @@ retrieve(C, ID) ->
 -doc "GET an unescaped nonempty model ID; default model, raw/model or Body/model.".
 -spec retrieve(openai:client(), binary(), options()) -> openai:result().
 retrieve(C, ID, O) ->
-    existing(C, ID, O, get, model).
+    existing(C, ID, O, #{method => get, response_mode => model}).
 
 -spec delete(openai:client(), binary()) -> openai:result().
 delete(C, ID) ->
@@ -42,9 +46,12 @@ delete(C, ID) ->
 -doc "DELETE a fine-tuned model; returns ModelDeleted, not NoneType.".
 -spec delete(openai:client(), binary(), options()) -> openai:result().
 delete(C, ID, O) ->
-    existing(C, ID, O, delete, model_deleted).
+    existing(C, ID, O, #{method => delete, response_mode => model_deleted}).
 
-existing(C, ID, Options, Method, Mode) when is_binary(ID), byte_size(ID) > 0 ->
+-spec existing(openai:client(), binary(), options(), model_endpoint()) -> openai:result().
+existing(C, ID, Options, #{method := Method, response_mode := Mode}) when
+    is_binary(ID), byte_size(ID) > 0
+->
     case
         {
             openai_request:escape_path_segment(ID),
@@ -68,5 +75,5 @@ existing(C, ID, Options, Method, Mode) when is_binary(ID), byte_size(ID) > 0 ->
         {_, Error} ->
             Error
     end;
-existing(_, _, _, _, _) ->
+existing(_, _, _, #{method := _, response_mode := _}) ->
     {error, #{kind => invalid_argument, message => <<"Invalid model ID">>}}.

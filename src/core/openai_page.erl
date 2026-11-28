@@ -6,7 +6,7 @@
 
 -export([
     request/3,
-    resource_request/6,
+    resource_request/4,
     from_response/2,
     merge_info/2,
     items/1,
@@ -22,9 +22,24 @@
 
 -export_type([page/0, kind/0, item_mode/0, info/0, options/0, resource_options/0, result/0]).
 
+%% Collection URL, item descriptor and finite named query keys. Page kind still
+%% follows the established item_mode mapping; continuations retain effective options.
+-type page_endpoint() :: #{
+    path := binary(),
+    item_mode := item_mode(),
+    allowed_query_params := [atom()]
+}.
+
 -type kind() :: single | cursor | conversation_cursor | next_cursor | token.
 -type item_mode() ::
-    json | chat_completion | chat_completion_store_message | response_item | file_object | model.
+    json
+    | chat_completion
+    | chat_completion_store_message
+    | response_item
+    | file_object
+    | model
+    | voice_consent
+    | video.
 -type info() :: null | {params, openai_request:query()} | {url, binary()} | {json, map()}.
 -type options() :: #{
     page_kind := kind(),
@@ -70,7 +85,14 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
             single, cursor, conversation_cursor, next_cursor, token
         ]),
         true = lists:member(maps:get(item_mode, Options), [
-            json, chat_completion, chat_completion_store_message, response_item, file_object, model
+            json,
+            chat_completion,
+            chat_completion_store_message,
+            response_item,
+            file_object,
+            model,
+            voice_consent,
+            video
         ]),
         Allowed = [
             page_kind,
@@ -119,11 +141,14 @@ request(_, _, _) ->
     failure(invalid_argument).
 
 -doc false.
--spec resource_request(openai:client(), binary(), map(), map(), item_mode(), [atom()]) -> result().
-resource_request(Client, Path, Params, Options, ItemMode, Names) when
+-spec resource_request(openai:client(), page_endpoint(), map(), map()) -> result().
+resource_request(
+    Client, #{path := Path, item_mode := ItemMode, allowed_query_params := Names}, Params, Options
+) when
     is_map(Params), is_map(Options)
 ->
     protect(fun() ->
+        true = openai_body:valid_limits(maps:get(body_limits, Options, #{})),
         true = lists:all(
             fun(K) ->
                 lists:member(K, [
@@ -160,7 +185,11 @@ resource_request(Client, Path, Params, Options, ItemMode, Names) when
             [timeout, total_timeout_ms, max_retries, follow_redirects, response_mode, body_limits],
             Options
         ))#{
-            page_kind => cursor,
+            page_kind =>
+                case ItemMode of
+                    video -> conversation_cursor;
+                    _ -> cursor
+                end,
             item_mode => ItemMode,
             query => Query,
             headers => absent(maps:get(extra_headers, Options, undefined), []),
@@ -175,7 +204,7 @@ resource_request(Client, Path, Params, Options, ItemMode, Names) when
             end,
         request(Client, Path, Effective)
     end);
-resource_request(_, _, _, _, _, _) ->
+resource_request(_, #{path := _, item_mode := _, allowed_query_params := _}, _, _) ->
     failure(invalid_argument).
 
 absent(V, Default) when V =:= undefined; V =:= null ->

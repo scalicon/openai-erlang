@@ -101,7 +101,11 @@ get_token({openai_auth, Client, View, Source}, Options) when is_map(Options) ->
     of
         true ->
             Deadline = openai_timeout:deadline(erlang:monotonic_time(millisecond), Total),
-            case openai_client:auth_token(Client, View, Source, Deadline, undefined) of
+            case
+                openai_client:auth_token(Client, Source, #{
+                    view => View, total_deadline => Deadline, request_ref => undefined
+                })
+            of
                 {ok, Token} when is_binary(Token) -> {ok, Token};
                 {error, _} = Error -> Error;
                 _ -> invalid()

@@ -21,6 +21,8 @@ Request/verb functions and buffered Responses resources share the HTTPS pipeline
 See docs/CONTRACTS.md.
 """.
 
+-export([request_resource/4]).
+-export([request_media/3]).
 -export([new/1, with_options/2, copy/2, is_closed/1, close/1, platform_headers/0]).
 -export([request/3, get/3, post/3, put/3, patch/3, delete/3]).
 -export([get_api_list/3]).
@@ -39,6 +41,8 @@ See docs/CONTRACTS.md.
     result/0
 ]).
 
+%% Private dispatch metadata; never accepted as a request option or JSON field.
+-type response_selection() :: #{mode := openai_response:mode(), materialize_media := boolean()}.
 -type client() :: openai_client:client().
 -type security() :: openai_request:security().
 -type options() :: openai_client:options().
@@ -139,7 +143,20 @@ use explicit files/body descriptors; arbitrary Python casts/iterables are not im
 Responses modes selects a pull SSE cursor; stream_limits are optional byte budgets.
 """.
 -spec request(client(), request(), request_options()) -> result().
-request(Client, Request, #{response_mode := Mode} = Options) when is_map(Request) ->
+request(Client, Request, Options) ->
+    request_checked(Client, Request, Options, false).
+
+%% Internal resource identity selects materialization without changing generic
+%% text/JSON behavior or inferring policy from a caller's URL.
+-doc false.
+-spec request_media(client(), request(), request_options()) -> result().
+request_media(Client, Request, Options) ->
+    request_checked(Client, Request, Options, true).
+
+-spec request_checked(client(), request(), request_options(), boolean()) -> result().
+request_checked(Client, Request, #{response_mode := Mode} = Options, MaterializeMedia) when
+    is_map(Request)
+->
     RequestKeys = [method, path, query, headers, json, body, files],
     OptionKeys = [
         response_mode,
@@ -153,7 +170,18 @@ request(Client, Request, #{response_mode := Mode} = Options) when is_map(Request
         stream_limits
     ],
     StreamMode =
-        maps:get(stream, Options, false) =/= true orelse
+        lists:member(Mode, [
+            transcription_event,
+            image_gen_event,
+            image_edit_event,
+            {raw, transcription_event},
+            {raw, image_gen_event},
+            {raw, image_edit_event},
+            {body, transcription_event},
+            {body, image_gen_event},
+            {body, image_edit_event}
+        ]) orelse
+            maps:get(stream, Options, false) =/= true orelse
             Mode =:= responses orelse Mode =:= {raw, responses} orelse
             Mode =:= chat_completion orelse Mode =:= {raw, chat_completion} orelse
             Mode =:= {body, responses} orelse Mode =:= {body, chat_completion},
@@ -161,13 +189,18 @@ request(Client, Request, #{response_mode := Mode} = Options) when is_map(Request
         StreamMode andalso valid_mode(Mode) andalso keys(Request, RequestKeys) andalso
             keys(Options, OptionKeys)
     of
-        true -> request_mode(Client, Request, Options, Mode);
-        false -> invalid_request()
+        true ->
+            request_mode(Client, Request, Options, #{
+                mode => Mode, materialize_media => MaterializeMedia
+            });
+        false ->
+            invalid_request()
     end;
-request(_, _, _) ->
+request_checked(_, _, _, _) ->
     invalid_request().
 
-request_mode(Client, Request, Options, Mode) ->
+-spec request_mode(client(), request(), request_options(), response_selection()) -> result().
+request_mode(Client, Request, Options, #{mode := Mode, materialize_media := MaterializeMedia}) ->
     Headers = maps:get(headers, Request, []),
     case openai_request:validate_headers(Headers) of
         ok ->
@@ -195,21 +228,49 @@ request_mode(Client, Request, Options, Mode) ->
                     openai_body:open(Client, Prepared, Options, Cast);
                 _ ->
                     case
-                        openai_http:request(
-                            Client,
-                            maps:merge(
-                                Request#{ref => make_ref(), headers => RawHeaders},
-                                maps:with([security], Options)
-                            ),
-                            maps:without([response_mode, security], Options)
-                        )
+                        (MaterializeMedia orelse openai_response:is_media_mode(Mode)) andalso
+                            maps:get(stream, Options, false) =/= true
                     of
-                        {ok, Http} -> openai_response:from_http(Http, Mode);
-                        {error, _} = Error -> Error
+                        true ->
+                            Cast =
+                                case Mode of
+                                    {raw, M} -> M;
+                                    M -> M
+                                end,
+                            openai_body:buffered(Client, Prepared, Options, Cast);
+                        false ->
+                            case
+                                openai_http:request(
+                                    Client,
+                                    maps:merge(
+                                        Request#{ref => make_ref(), headers => RawHeaders},
+                                        maps:with([security], Options)
+                                    ),
+                                    maps:without([response_mode, security], Options)
+                                )
+                            of
+                                {ok, Http} -> openai_response:from_http(Http, Mode);
+                                {error, _} = Error -> Error
+                            end
                     end
             end;
         Error ->
             Error
+    end.
+
+%% Internal resource adapter: keeps the pure builder separate from Client I/O.
+%% It uses the existing request validation, credentials, retry and cleanup pipeline.
+-doc false.
+-spec request_resource(
+    client(),
+    openai_request:media_endpoint(),
+    openai_request:media_params(),
+    openai_request:resource_options()
+) -> result().
+request_resource(Client, Endpoint, Params, Options) ->
+    case openai_request:prepare_media_request(Endpoint, Params, Options) of
+        {ok, Request, EffectiveOptions} -> request_media(Client, Request, EffectiveOptions);
+        Error -> Error
     end.
 
 -doc "Buffered GET; request fields query/headers/json/body are supplied in Options alongside required response_mode.".
@@ -293,7 +354,27 @@ resource_mode(Mode) ->
         model,
         model_deleted,
         moderation_response,
-        file_bytes
+        file_bytes,
+        media_bytes,
+        transcription,
+        transcription_verbose,
+        transcription_diarized,
+        translation,
+        translation_verbose,
+        voice_consent,
+        voice_consent_deleted,
+        voice,
+        voice_deleted,
+        images_response,
+        upload,
+        upload_part,
+        video,
+        video_delete_response,
+        video_create_character_response,
+        video_get_character_response,
+        transcription_event,
+        image_gen_event,
+        image_edit_event
     ]).
 
 keys(Map, Allowed) ->

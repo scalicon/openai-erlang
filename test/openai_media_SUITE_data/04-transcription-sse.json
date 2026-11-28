@@ -1,0 +1,23 @@
+[
+  {
+    "type": "transcript.text.delta",
+    "delta": "Bonjour"
+  },
+  {
+    "type": "transcript.text.delta",
+    "delta": "."
+  },
+  {
+    "type": "transcript.text.done",
+    "text": "Bonjour.",
+    "usage": {
+      "type": "duration",
+      "seconds": 2
+    },
+    "languages": [
+      {
+        "code": "fr"
+      }
+    ]
+  }
+]

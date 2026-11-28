@@ -5,7 +5,17 @@
 
 -moduledoc "Internal source-specific plaintext metadata exception; never API credentials, redirects or proxies.".
 
--export([subject/3, endpoint/2, fetch/6]).
+-export([subject/3, endpoint/2, fetch/3]).
+
+-type auth_owner() :: #{target := {pid(), reference()}, view := reference()}.
+%% Only the existing source-specific allowlist may authorize this endpoint.
+%% No public HTTPS policy, proxy or redirect exception is introduced here.
+-type metadata_request() :: #{
+    url := binary(), headers := openai_request:headers(), query := openai_request:query()
+}.
+-type metadata_endpoint() :: #{
+    scheme := binary(), host := binary(), port := inet:port_number(), path := binary()
+}.
 
 -spec subject(#{kind := azure | gcp, atom() => term()}, {pid(), reference()}, reference()) ->
     binary().
@@ -32,7 +42,11 @@ subject(#{kind := Kind} = Source, Target, View) ->
                         {<<"audience">>, maps:get(audience, Source)}
                     ]}
         end,
-    case fetch(Source, URL, Headers, Query, Target, View) of
+    case
+        fetch(Source, #{url => URL, headers => Headers, query => Query}, #{
+            target => Target, view => View
+        })
+    of
         {ok, #{status := Status, body := Body}} when Status >= 200, Status < 300 ->
             Token =
                 case Kind of
@@ -45,15 +59,8 @@ subject(#{kind := Kind} = Source, Target, View) ->
             error(metadata_failed)
     end.
 
--spec fetch(
-    map(),
-    binary(),
-    openai_request:headers(),
-    openai_request:query(),
-    {pid(), reference()},
-    reference()
-) -> openai_http:result().
-fetch(Source, URL, Headers, Query, Target, View) ->
+-spec fetch(map(), metadata_request(), auth_owner()) -> openai_http:result().
+fetch(Source, #{url := URL, headers := Headers, query := Query}, #{target := Target, view := View}) ->
     Kind = maps:get(kind, Source),
     {ok, #{scheme := Scheme, host := Host, port := Port, path := Path, peer := IP}} = endpoint(
         Kind, URL
@@ -122,7 +129,7 @@ endpoint(Kind, URL) ->
             end
         ),
         true = Port > 0 andalso Port =< 65535,
-        Peer = allowed(Kind, Scheme, Host, Port, Path0),
+        Peer = allowed(Kind, #{scheme => Scheme, host => Host, port => Port, path => Path0}),
         Path =
             case maps:find(query, URI) of
                 error -> Path0;
@@ -133,15 +140,25 @@ endpoint(Kind, URL) ->
         _:_ -> {error, invalid_metadata_endpoint}
     end.
 
-allowed(azure, <<"http">>, <<"169.254.169.254">>, 80, <<"/metadata/identity/oauth2/token">>) ->
+-spec allowed(azure | gcp | gcp_adc | aws_imds | aws_ecs, metadata_endpoint()) ->
+    inet:ip_address() | dns.
+allowed(azure, #{
+    scheme := <<"http">>,
+    host := <<"169.254.169.254">>,
+    port := 80,
+    path := <<"/metadata/identity/oauth2/token">>
+}) ->
     {169, 254, 169, 254};
-allowed(
-    gcp, <<"http">>, Host, 80, <<"/computeMetadata/v1/instance/service-accounts/default/identity">>
-) when
+allowed(gcp, #{
+    scheme := <<"http">>,
+    host := Host,
+    port := 80,
+    path := <<"/computeMetadata/v1/instance/service-accounts/default/identity">>
+}) when
     Host =:= <<"metadata.google.internal">>; Host =:= <<"169.254.169.254">>
 ->
     {169, 254, 169, 254};
-allowed(gcp_adc, Scheme, Host, Port, Path) ->
+allowed(gcp_adc, #{scheme := Scheme, host := Host, port := Port, path := Path}) ->
     true =
         (Scheme =:= <<"http">> andalso Port =:= 80 andalso
             lists:member(Host, [<<"metadata.google.internal">>, <<"169.254.169.254">>])) orelse
@@ -160,7 +177,7 @@ allowed(gcp_adc, Scheme, Host, Port, Path) ->
                 [{capture, none}]
             ) =:= match,
     {169, 254, 169, 254};
-allowed(aws_imds, <<"http">>, Host, 80, Path) ->
+allowed(aws_imds, #{scheme := <<"http">>, host := Host, port := 80, path := Path}) ->
     IP = address(Host),
     true = lists:member(IP, [{169, 254, 169, 254}, {16#fd00, 16#ec2, 0, 0, 0, 0, 0, 16#254}]),
     true =
@@ -175,7 +192,7 @@ allowed(aws_imds, <<"http">>, Host, 80, Path) ->
                 ]
             ) =:= match,
     IP;
-allowed(aws_ecs, <<"http">>, Host, _, <<"/", _/binary>>) ->
+allowed(aws_ecs, #{scheme := <<"http">>, host := Host, port := _, path := <<"/", _/binary>>}) ->
     IP = address(Host),
     true =
         case IP of
@@ -190,7 +207,9 @@ allowed(aws_ecs, <<"http">>, Host, _, <<"/", _/binary>>) ->
                 ])
         end,
     IP;
-allowed(aws_ecs, <<"https">>, Host, _, <<"/", _/binary>>) when byte_size(Host) > 0 ->
+allowed(aws_ecs, #{scheme := <<"https">>, host := Host, port := _, path := <<"/", _/binary>>}) when
+    byte_size(Host) > 0
+->
     dns.
 
 address(<<"localhost">>) ->

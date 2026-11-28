@@ -1,5 +1,57 @@
 # Client examples
 
+## Media resources
+
+[audio_media.erl](audio_media.erl), [images_stream.erl](images_stream.erl),
+[uploads_chunked.erl](uploads_chunked.erl) and [videos.erl](videos.erl) use only
+public resources, a fake key and a local trusted Cowboy fixture. The video
+example exercises the retired service's pinned contract locally; it is not live
+availability evidence. Audio records and voice consent are not fabricated for
+real service use. Raw binary parse is repeatable; SSE raw parse shares one cursor;
+Body is always released, streams closed, and Client closed after operations.
+
+Run all four locally (no real API requests):
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/media-examples
+erlc -Werror -o _checkout/tmp/media-examples examples/audio_media.erl examples/images_stream.erl examples/uploads_chunked.erl examples/videos.erl
+erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
+  _checkout/tmp/media-examples -eval '
+{ok,_}=application:ensure_all_started(cowboy),
+Read=fun(N)->{ok,B}=file:read_file(filename:join("test/openai_media_SUITE_data",N)),B end,
+JSON=fun(V)->iolist_to_binary(json:encode(V)) end,
+Step=fun(Method,B,Type)->#{expect=>#{method=>Method},response=>#{status=>200,headers=>#{<<"content-type">>=>Type},body=>B}} end,
+J=fun(Method,V)->Step(Method,JSON(V),<<"application/json">>) end,
+Events=json:decode(Read("07-image-sse.json")),
+SSE=iolist_to_binary([[<<"data: ">>,JSON(E),<<"\n\n">>]||E<-Events]),
+F=openai_https_fixture:start(#{routes=>#{
+  <<"/v1/audio/speech">>=>[Step(<<"POST">>,Read("speech.wav"),<<"audio/wav">>)],
+  <<"/v1/audio/transcriptions">>=>[Step(<<"POST">>,Read("03-transcription.json"),<<"application/json">>)],
+  <<"/v1/images/generations">>=>[Step(<<"POST">>,SSE,<<"text/event-stream">>)],
+  <<"/v1/uploads">>=>[J(<<"POST">>,#{id=><<"upload_local">>})],
+  <<"/v1/uploads/upload_local/parts">>=>[J(<<"POST">>,#{id=><<"part_local">>})],
+  <<"/v1/uploads/upload_local/complete">>=>[J(<<"POST">>,#{id=><<"upload_local">>,file=>#{id=><<"file_local">>}})],
+  <<"/v1/files/file_local">>=>[J(<<"DELETE">>,#{id=><<"file_local">>,deleted=>true})],
+  <<"/v1/videos">>=>[J(<<"POST">>,#{id=><<"video_local">>})],
+  <<"/v1/videos/video_local">>=>[J(<<"GET">>,#{id=><<"video_local">>,status=><<"completed">>}),J(<<"DELETE">>,#{id=><<"video_local">>,deleted=>true})],
+  <<"/v1/videos/video_local/content">>=>[Step(<<"GET">>,<<"thumbnail">>,<<"image/jpeg">>)]}}),
+CA="_checkout/tmp/media-examples/fixture-ca.pem",
+try
+  ok=file:write_file(CA,public_key:pem_encode([{list_to_atom("Certificate"),D,not_encrypted}||D<-maps:get(cacerts,F)])),
+  Base= <<(maps:get(url,F))/binary,"v1">>,
+  ok=audio_media:run(Base,CA),ok=images_stream:run(Base,CA),
+  ok=uploads_chunked:run(Base,CA),ok=videos:run(Base,CA),
+  ok=openai_https_fixture:assert_complete(F)
+after ok=openai_https_fixture:stop(F),file:delete(CA) end,
+halt().'
+```
+
+See [API](../docs/API.md#media-resources) and
+[contract/mapping](../docs/CONTRACTS.md#media-resource-contracts). The convenience
+chunked helper is covered by public CT; it has no automatic remote cancel on
+failure. The low-level example retains IDs for explicit cleanup attempts.
+
 ## Buffered structured parsing
 
 [structured_parse.erl](structured_parse.erl) shows normal Chat, beta lazy Body

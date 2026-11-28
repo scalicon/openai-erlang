@@ -10,14 +10,15 @@
 
 -export([
     resource_params/2,
+    prepare_media_request/3,
     resource_options/3,
     prepare/1,
     validate_origin/2,
     foreign/2,
     destination/2,
     redirect/3,
-    build/3, build/4, build/5, build/6,
-    build_unsigned/5,
+    build/2,
+    build_unsigned/2,
     escape_path_segment/1,
     merge_headers/1,
     validate_headers/1,
@@ -40,6 +41,7 @@
 ]).
 
 -type resource_options() :: #{
+    stream_limits => openai_sse:limits(),
     response_mode => openai_response:mode() | page | {raw, page} | {body, page},
     extra_headers => headers() | null | undefined,
     extra_query => query() | null | undefined,
@@ -49,6 +51,47 @@
     max_retries => non_neg_integer() | undefined,
     follow_redirects => boolean(),
     body_limits => openai_body:limits()
+}.
+
+-export_type([media_endpoint/0, media_params/0]).
+
+%% Required endpoint fields fully describe one media resource request. resource_id
+%% is absent/undefined for collection endpoints; no policy is inferred from a URL.
+-type media_endpoint() :: #{
+    method := method(),
+    path := binary() | {binary(), binary()},
+    resource_id => binary() | undefined,
+    allowed_params := [atom()],
+    required_param_sets := [[atom()]],
+    response_kind := openai_response:resource_mode() | image_edit,
+    file_fields := [atom()],
+    encoding := json | multipart,
+    body_policy := always | extras_only
+}.
+-type media_value() ::
+    json_value()
+    | openai_upload:part()
+    | [media_value()]
+    | #{atom() | binary() => media_value()}
+    | omit
+    | undefined.
+-type media_params() :: #{atom() | binary() => media_value()}.
+
+%% All layers are required, even if empty. They are intentionally merged only
+%% inside build_wire; map grouping must not alter header/query precedence.
+-type builder_config() :: #{
+    base_url := binary(),
+    api_key := binary() | null,
+    client_headers := headers(),
+    default_query := query_defaults(),
+    sdk_headers := headers()
+}.
+%% No api_key field exists in the unsigned auth-only path.
+-type unsigned_builder_config() :: #{
+    base_url := binary(),
+    client_headers := headers(),
+    default_query := query_defaults(),
+    sdk_headers := headers()
 }.
 
 -type security() :: #{bearer_auth => boolean(), admin_api_key_auth => boolean()}.
@@ -195,34 +238,33 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
 prepare(_) ->
     invalid().
 
--doc "Build the wire request from checked config and a prepared request. Authorization is per request.".
--spec build(binary(), binary() | null, prepared()) -> wire() | failure().
-build(Base, Key, Request) ->
-    build(Base, Key, [], Request).
-
--doc "Build with Client custom headers between generated defaults and request overrides.".
--spec build(binary(), binary() | null, headers(), prepared()) -> wire() | failure().
-build(Base, Key, ClientHeaders, Request) ->
-    build(Base, Key, ClientHeaders, #{}, Request).
-
--doc """
-Merge auth/default/Client/request headers once and encode the effective query.
-Return missing_credentials if auth is absent without an explicit request omit.
-""".
--spec build(binary(), binary() | null, headers(), query_defaults(), prepared()) ->
-    wire() | failure().
-build(Base, Key, ClientHeaders, ClientQuery, Prepared) ->
-    build(Base, Key, ClientHeaders, ClientQuery, [], Prepared).
-
 -doc "Pure builder with explicit SDK metadata defaults, separate from account/custom Client headers.".
--spec build(binary(), binary() | null, headers(), query_defaults(), headers(), prepared()) ->
+-spec build(builder_config(), prepared()) ->
     wire() | failure().
-build(Base, Key, ClientHeaders, ClientQuery, SDKHeaders, Prepared) ->
+build(
+    #{
+        base_url := Base,
+        api_key := Key,
+        client_headers := ClientHeaders,
+        default_query := ClientQuery,
+        sdk_headers := SDKHeaders
+    },
+    Prepared
+) ->
     %% The driver checks before credentials; this also protects direct builder use.
     case validate_origin(Base, Prepared) of
         ok ->
             try
-                build_wire(Base, Key, ClientHeaders, ClientQuery, SDKHeaders, Prepared)
+                build_wire(
+                    #{
+                        base_url => Base,
+                        api_key => Key,
+                        client_headers => ClientHeaders,
+                        default_query => ClientQuery,
+                        sdk_headers => SDKHeaders
+                    },
+                    Prepared
+                )
             catch
                 throw:invalid_argument -> invalid()
             end;
@@ -232,26 +274,38 @@ build(Base, Key, ClientHeaders, ClientQuery, SDKHeaders, Prepared) ->
 
 %% Internal auth preparation only: provider/exchange code owns final auth.
 %% This is not an anonymous request option accepted by prepare/1.
--spec build_unsigned(binary(), headers(), query_defaults(), headers(), prepared()) ->
+-spec build_unsigned(unsigned_builder_config(), prepared()) ->
     wire() | failure().
-build_unsigned(Base, ClientHeaders, ClientQuery, SDKHeaders, Prepared) ->
+build_unsigned(
+    #{
+        base_url := Base,
+        client_headers := ClientHeaders,
+        default_query := ClientQuery,
+        sdk_headers := SDKHeaders
+    },
+    Prepared
+) ->
     build(
-        Base,
-        null,
-        ClientHeaders,
-        ClientQuery,
-        SDKHeaders,
+        #{
+            base_url => Base,
+            api_key => null,
+            client_headers => ClientHeaders,
+            default_query => ClientQuery,
+            sdk_headers => SDKHeaders
+        },
         Prepared#{internal_unsigned => true}
     ).
 
--spec build_wire(binary(), binary() | null, headers(), query_defaults(), headers(), prepared()) ->
+-spec build_wire(builder_config(), prepared()) ->
     wire() | failure().
 build_wire(
-    Base,
-    Key,
-    ClientHeaders,
-    ClientQuery,
-    SDKHeaders,
+    #{
+        base_url := Base,
+        api_key := Key,
+        client_headers := ClientHeaders,
+        default_query := ClientQuery,
+        sdk_headers := SDKHeaders
+    },
     #{
         method := Method,
         path := Path,
@@ -516,7 +570,16 @@ redirect(#{url := URL, method := Method, headers := Headers, body := Body}, Stat
             path => Absolute,
             headers => [{<<"authorization">>, omit}]
         }),
-        Wire = build(destination(Absolute, P), <<>>, P),
+        Wire = build(
+            #{
+                base_url => destination(Absolute, P),
+                api_key => <<>>,
+                client_headers => [],
+                default_query => #{},
+                sdk_headers => []
+            },
+            P
+        ),
         {ok, BaseP} = prepare(#{ref => make_ref(), method => get, path => URL}),
         Cross = maps:get(origin, BaseP) =/= maps:get(origin, P),
         Changed = NewMethod =/= Method andalso NewMethod =:= <<"GET">>,
@@ -945,3 +1008,209 @@ safely(Fun) ->
 
 invalid() ->
     {error, #{kind => invalid_argument, message => <<"Invalid request serialization input">>}}.
+
+%% Endpoint descriptor is immutable; preparing it never invokes credentials or HTTP.
+%% Required sets are OR groups, fields within a group are AND. Omitted fields are
+%% absent; null remains a supplied value. Errors use the existing safe tuple.
+-doc false.
+-spec prepare_media_request(media_endpoint(), media_params(), resource_options()) ->
+    {ok, openai:request(), openai:request_options()} | failure().
+prepare_media_request(
+    #{
+        method := Method,
+        path := Path0,
+        allowed_params := Names,
+        required_param_sets := RequiredSets,
+        response_kind := Mode0,
+        file_fields := FileFields,
+        encoding := Encoding,
+        body_policy := BodyPolicy
+    } = Endpoint,
+    P,
+    O
+) ->
+    ID = maps:get(resource_id, Endpoint, undefined),
+    try
+        true = openai_body:valid_limits(maps:get(body_limits, O, #{})),
+        {ok, Named} = openai_request:resource_params(P, Names),
+        true = lists:any(
+            fun(Group) ->
+                lists:all(
+                    fun(K) ->
+                        Value = maps:get(atom_to_binary(K), Named, undefined),
+                        Value =/= undefined andalso Value =/= omit
+                    end,
+                    Group
+                )
+            end,
+            RequiredSets
+        ),
+        Path = path(Path0, ID),
+        {Mode, Streaming} = response_type(Mode0, Named),
+        BaseOptions = maps:remove(stream_limits, O),
+        PublicMode =
+            case Mode of
+                file_bytes -> binary;
+                _ -> Mode
+            end,
+        {ok, Prepared0} = openai_request:resource_options(
+            canonical(maps:without([atom_to_binary(K) || K <- FileFields], Named)),
+            BaseOptions,
+            PublicMode
+        ),
+        Prepared =
+            case {Mode, maps:get(response_mode, Prepared0)} of
+                {file_bytes, binary} -> Prepared0#{response_mode := media_bytes};
+                {file_bytes, {K, binary}} -> Prepared0#{response_mode := {K, media_bytes}};
+                _ -> Prepared0
+            end,
+        Data = canonical(maps:get(json, Prepared)),
+        Sources = lists:flatmap(
+            fun(K) ->
+                extract(K, maps:get(atom_to_binary(K), Named, omit))
+            end,
+            FileFields
+        ),
+        %% A JSON reference is not a file; retain its field in form data.
+        References = maps:from_list([
+            {atom_to_binary(K), canonical(V)}
+         || K <- FileFields,
+            V <- [maps:get(atom_to_binary(K), Named, omit)],
+            is_map(V)
+        ]),
+        Payload = maps:merge(References, Data),
+        H0 = maps:get(headers, Prepared),
+        Headers =
+            case Mode of
+                file_bytes ->
+                    Mime =
+                        case Path of
+                            <<"/audio/speech">> -> <<"application/octet-stream">>;
+                            _ -> <<"application/binary">>
+                        end,
+                    case
+                        lists:any(
+                            fun({K, _}) ->
+                                string:lowercase(K) =:= <<"accept">>
+                            end,
+                            H0
+                        )
+                    of
+                        true -> H0;
+                        false -> [{<<"Accept">>, Mime} | H0]
+                    end;
+                _ ->
+                    H0
+            end,
+        Wire =
+            case Encoding of
+                multipart ->
+                    #{
+                        json => Payload,
+                        files => Sources,
+                        headers => [{<<"Content-Type">>, <<"multipart/form-data">>} | Headers]
+                    };
+                json when BodyPolicy =:= always -> #{json => Payload, headers => Headers};
+                json ->
+                    case maps:get(extra_body, O, undefined) of
+                        V when V =:= undefined; V =:= null -> #{headers => Headers};
+                        _ -> #{json => Payload, headers => Headers}
+                    end
+            end,
+        Query =
+            case Method of
+                get ->
+                    {ok, Q} = openai_request:merge_query(Named, maps:get(query, Prepared)),
+                    Q;
+                _ ->
+                    maps:get(query, Prepared)
+            end,
+        Request = Wire#{method => Method, path => Path, query => Query},
+        Opt = (maps:without([json, headers, query], Prepared))#{
+            stream => Streaming, security => #{bearer_auth => true}
+        },
+        Limits = maps:with([stream_limits], O),
+        {ok, Request, maps:merge(Opt, Limits)}
+    catch
+        throw:unsupported_option -> media_failure(unsupported_option);
+        _:_ -> media_failure(invalid_argument)
+    end.
+
+path(Path, undefined) ->
+    Path;
+path({Prefix, Suffix}, ID) when is_binary(ID), byte_size(ID) > 0 ->
+    {ok, E} = openai_request:escape_path_segment(ID),
+    <<Prefix/binary, E/binary, Suffix/binary>>.
+
+extract(_, V) when V =:= omit; V =:= undefined ->
+    [];
+extract(_, V) when is_map(V) ->
+    [];
+extract(image, V) when is_list(V) ->
+    [{<<"image[]">>, X} || X <- V];
+extract(K, V) ->
+    [{atom_to_binary(K), V}].
+
+canonical(M) when is_map(M) ->
+    All = maps:fold(
+        fun(K, V, A) ->
+            B =
+                case K of
+                    N when is_atom(N) -> atom_to_binary(N);
+                    N when is_binary(N) -> N
+                end,
+            false = maps:is_key(B, A),
+            A#{B => canonical(V)}
+        end,
+        #{},
+        M
+    ),
+    maps:filter(
+        fun(_, V) ->
+            V =/= omit andalso V =/= undefined
+        end,
+        All
+    );
+canonical(L) when is_list(L) ->
+    [canonical(V) || V <- L];
+canonical(V) ->
+    V.
+
+response_type(transcription, P) ->
+    case maps:get(<<"stream">>, P, false) of
+        true ->
+            {transcription_event, true};
+        V when V =:= false; V =:= null; V =:= omit; V =:= undefined ->
+            {audio_format(transcription, P), false};
+        _ ->
+            throw(invalid_argument)
+    end;
+response_type(translation, P) ->
+    {audio_format(translation, P), false};
+response_type(images_response, P) ->
+    case maps:get(<<"stream">>, P, false) of
+        true -> {image_gen_event, true};
+        V when V =:= false; V =:= null; V =:= omit; V =:= undefined -> {images_response, false};
+        _ -> throw(invalid_argument)
+    end;
+response_type(image_edit, P) ->
+    case response_type(images_response, P) of
+        {image_gen_event, true} -> {image_edit_event, true};
+        Other -> Other
+    end;
+response_type(M, _) ->
+    {M, false}.
+
+audio_format(Base, P) ->
+    case maps:get(<<"response_format">>, P, undefined) of
+        <<"text">> -> text;
+        <<"srt">> -> text;
+        <<"vtt">> -> text;
+        <<"verbose_json">> when Base =:= transcription -> transcription_verbose;
+        <<"verbose_json">> -> translation_verbose;
+        <<"diarized_json">> when Base =:= transcription -> transcription_diarized;
+        _ -> Base
+    end.
+
+media_failure(K) ->
+    {error, #{kind => K, message => <<"Invalid media resource request">>}}.

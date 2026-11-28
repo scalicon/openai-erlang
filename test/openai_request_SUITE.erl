@@ -68,7 +68,14 @@ assembled_paths(_) ->
         maps:get(
             target,
             openai_request:build(
-                <<"https://localhost/caf%C3%A9/%E6%9D%B1%E4%BA%AC/%20">>, <<"fake-key">>, Unicode
+                #{
+                    base_url => <<"https://localhost/caf%C3%A9/%E6%9D%B1%E4%BA%AC/%20">>,
+                    api_key => <<"fake-key">>,
+                    client_headers => [],
+                    default_query => #{},
+                    sdk_headers => []
+                },
+                Unicode
             )
         )
     ),
@@ -83,7 +90,16 @@ assembled_paths(_) ->
                 <<"/custom/path/items">>,
                 maps:get(
                     target,
-                    openai_request:build(Base, <<"fake-key">>, P)
+                    openai_request:build(
+                        #{
+                            base_url => Base,
+                            api_key => <<"fake-key">>,
+                            client_headers => [],
+                            default_query => #{},
+                            sdk_headers => []
+                        },
+                        P
+                    )
                 )
             )
         end,
@@ -130,7 +146,16 @@ absolute_urls(_) ->
                 })
             ),
             ?assertEqual(ok, openai_request:validate_origin(Base, P)),
-            Wire = openai_request:build(Base, <<"fake-key">>, P),
+            Wire = openai_request:build(
+                #{
+                    base_url => Base,
+                    api_key => <<"fake-key">>,
+                    client_headers => [],
+                    default_query => #{},
+                    sdk_headers => []
+                },
+                P
+            ),
             ?assertEqual(<<Expected/binary, "?tag%5B%5D=a&tag%5B%5D=b">>, maps:get(target, Wire))
         end,
         [
@@ -158,7 +183,16 @@ absolute_urls(_) ->
             ),
             ?assertMatch(
                 {error, #{kind := invalid_argument}},
-                openai_request:build(<<"https://example.test/base">>, <<"fake-key">>, P)
+                openai_request:build(
+                    #{
+                        base_url => <<"https://example.test/base">>,
+                        api_key => <<"fake-key">>,
+                        client_headers => [],
+                        default_query => #{},
+                        sdk_headers => []
+                    },
+                    P
+                )
             )
         end,
         [<<"https://other.test/items">>, <<"https://example.test:444/items">>]
@@ -410,7 +444,16 @@ req(Overrides) ->
 
 wire(Overrides) ->
     {ok, Prepared} = openai_request:prepare(req(Overrides)),
-    openai_request:build(<<"https://localhost/v1">>, <<"fake-key">>, Prepared).
+    openai_request:build(
+        #{
+            base_url => <<"https://localhost/v1">>,
+            api_key => <<"fake-key">>,
+            client_headers => [],
+            default_query => #{},
+            sdk_headers => []
+        },
+        Prepared
+    ).
 
 invalid(Overrides) ->
     ?assertMatch({error, #{kind := invalid_argument}}, openai_request:prepare(req(Overrides))).

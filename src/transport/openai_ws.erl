@@ -8,7 +8,7 @@
 
 -behaviour(gen_server).
 
--export([connect/2, send_raw/2, recv_bytes/2, close/2, start_link/5]).
+-export([connect/2, send_raw/2, recv_bytes/2, close/2, start_link/1]).
 -export([
     init/1,
     handle_continue/2,
@@ -32,6 +32,16 @@
 -define(MAX_SEND_BYTES, 1048576).
 
 -opaque connection() :: #{driver := pid(), context := reference()}.
+%% Supervisor startup is one immutable opening descriptor. Owner lifetime and
+%% monotonic start time are unchanged; an open connection outlives Client.close.
+-type ws_start() :: #{
+    request_ref := reference(),
+    owner_pid := pid(),
+    config := openai_client:config(),
+    prepared_request := openai_ws_request:prepared(),
+    started_at_ms := integer()
+}.
+
 -type message() :: {text | binary, binary()}.
 -type result() :: ok | {error, openai:error()}.
 -type error_kind() ::
@@ -104,7 +114,15 @@ connect(Client, Options) ->
                         supervisor:start_child(openai_sup, #{
                             id => Ref,
                             start =>
-                                {?MODULE, start_link, [Ref, self(), Config, Prepared, Started]},
+                                {?MODULE, start_link, [
+                                    #{
+                                        request_ref => Ref,
+                                        owner_pid => self(),
+                                        config => Config,
+                                        prepared_request => Prepared,
+                                        started_at_ms => Started
+                                    }
+                                ]},
                             restart => temporary,
                             shutdown => 5000,
                             type => worker,
@@ -205,17 +223,37 @@ call(#{driver := Pid, context := Ref}, Request) when
 call(_, _) ->
     error_result(invalid_argument).
 
--spec start_link(
-    reference(), pid(), openai_client:config(), openai_ws_request:prepared(), integer()
-) ->
+-spec start_link(ws_start()) ->
     {ok, pid()} | {error, term()}.
-start_link(Ref, Owner, Config, Prepared, Started) ->
-    gen_server:start_link(?MODULE, {Ref, Owner, Config, Prepared, Started}, []).
+start_link(#{
+    request_ref := Ref,
+    owner_pid := Owner,
+    config := Config,
+    prepared_request := Prepared,
+    started_at_ms := Started
+}) ->
+    gen_server:start_link(
+        ?MODULE,
+        #{
+            request_ref => Ref,
+            owner_pid => Owner,
+            config => Config,
+            prepared_request => Prepared,
+            started_at_ms => Started
+        },
+        []
+    ).
 
 -doc false.
--spec init({reference(), pid(), openai_client:config(), openai_ws_request:prepared(), integer()}) ->
+-spec init(ws_start()) ->
     {ok, state(), {continue, credentials}}.
-init({Ref, Owner, Config, Prepared, Started}) ->
+init(#{
+    request_ref := Ref,
+    owner_pid := Owner,
+    config := Config,
+    prepared_request := Prepared,
+    started_at_ms := Started
+}) ->
     process_flag(trap_exit, true),
     {ok,
         #{
@@ -429,13 +467,13 @@ open(Key, S0) ->
                             begin_close(timeout_error(total), S);
                         _ ->
                             case
-                                openai_connection_worker:start_ws(
-                                    self(),
-                                    Ref,
-                                    maps:get(url, P),
-                                    maps:get(transport, Config),
-                                    Remaining
-                                )
+                                openai_connection_worker:start_ws(#{
+                                    owner_pid => self(),
+                                    request_ref => Ref,
+                                    url => maps:get(url, P),
+                                    transport => maps:get(transport, Config),
+                                    opening_budget_ms => Remaining
+                                })
                             of
                                 {ok, W} ->
                                     S#{

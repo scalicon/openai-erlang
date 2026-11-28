@@ -1,0 +1,12 @@
+{
+  "text": "Bonjour.",
+  "languages": [
+    {
+      "code": "fr"
+    }
+  ],
+  "usage": {
+    "type": "duration",
+    "seconds": 2
+  }
+}

@@ -7,7 +7,7 @@
 -export([
     plan/1,
     configure/2,
-    encode_fields/5,
+    encode_fields/3,
     start/2,
     send/4,
     reset/1,
@@ -19,6 +19,29 @@
 ]).
 
 -export_type([source/0, part/0, producer/0, plan/0, body/0, ready/0]).
+
+%% One source worker owns sources/files and its parent monitor until finally.
+%% This is distinct from a send channel, whose Gun/stream can change on replay.
+-type source_owner() :: #{
+    parent_pid := pid(), parent_monitor := reference(), control_ref := reference()
+}.
+-type send_channel() :: #{
+    gun_pid := pid(),
+    stream_ref := gun:stream_ref(),
+    parent_pid := pid(),
+    control_ref := reference()
+}.
+-type opened_source() ::
+    binary()
+    | {opened_file, file:io_device(), non_neg_integer()}
+    | {opened_producer, producer(), reference()}.
+%% Endpoint-specific multipart field encodings; raw_field=null disables the
+%% sole-field raw alternative. Existing precedence and file ownership are unchanged.
+-type field_encoding() :: #{
+    encodings := [{binary(), binary(), json | text}],
+    raw_field := binary() | null,
+    files := [{binary(), part()}]
+}.
 
 -type producer() :: #{
     open := fun(() -> {ok, term()} | {error, term()}),
@@ -54,14 +77,8 @@
 -define(CHUNK, 65536).
 
 -doc "Internal per-endpoint text/JSON parts and sole-field raw alternative; not a resource API.".
--spec encode_fields(
-    map(),
-    map() | null,
-    [{binary(), binary(), json | text}],
-    binary() | null,
-    [{binary(), part()}]
-) -> {ok, map()} | {error, openai:error()}.
-encode_fields(Body, Extra, Encodings, RawField, Files) ->
+-spec encode_fields(map(), map() | null, field_encoding()) -> {ok, map()} | {error, openai:error()}.
+encode_fields(Body, Extra, #{encodings := Encodings, raw_field := RawField, files := Files}) ->
     try
         true = is_map(Body),
         Overrides =
@@ -395,7 +412,9 @@ worker(Parent, Tag, #{upload_segments := Segments, upload_content_type := CT}, N
             upload_hash => Hash
         },
         Parent ! {upload_ready, self(), Tag, Ready},
-        run_sources(Parent, ParentM, Tag, Sources, false)
+        run_sources(
+            #{parent_pid => Parent, parent_monitor => ParentM, control_ref => Tag}, Sources, false
+        )
     catch
         _:_ ->
             ResetFailed = get(upload_action) =:= reset,
@@ -465,22 +484,38 @@ reset_sources(Sources) ->
         Sources
     ).
 
-run_sources(Parent, ParentM, Tag, Sources, Sent) ->
+-spec run_sources(source_owner(), [opened_source()], boolean()) -> ok.
+run_sources(#{parent_pid := Parent, parent_monitor := ParentM, control_ref := Tag}, Sources, Sent) ->
     Token = get(upload_transport_tag),
     try
-        source_loop(Parent, ParentM, Tag, Sources, Sent)
+        source_loop(
+            #{parent_pid => Parent, parent_monitor => ParentM, control_ref => Tag}, Sources, Sent
+        )
     catch
         throw:{upload_transport_failed, Token} ->
             Parent ! {upload_transport_failed, self(), Tag},
-            run_sources(Parent, ParentM, Tag, Sources, true);
+            run_sources(
+                #{parent_pid => Parent, parent_monitor => ParentM, control_ref => Tag},
+                Sources,
+                true
+            );
         throw:{upload_paused, Token} ->
-            run_sources(Parent, ParentM, Tag, Sources, true)
+            run_sources(
+                #{parent_pid => Parent, parent_monitor => ParentM, control_ref => Tag},
+                Sources,
+                true
+            )
     end.
 
-source_loop(Parent, ParentM, Tag, Sources, Sent) ->
+-spec source_loop(source_owner(), [opened_source()], boolean()) -> ok.
+source_loop(#{parent_pid := Parent, parent_monitor := ParentM, control_ref := Tag}, Sources, Sent) ->
     receive
         {upload_pause, Parent, Tag} ->
-            source_loop(Parent, ParentM, Tag, Sources, Sent);
+            source_loop(
+                #{parent_pid => Parent, parent_monitor => ParentM, control_ref => Tag},
+                Sources,
+                Sent
+            );
         {upload_reset, Parent, Tag} ->
             put(upload_action, reset),
             case Sent of
@@ -493,7 +528,11 @@ source_loop(Parent, ParentM, Tag, Sources, Sent) ->
             end,
             put(upload_action, idle),
             Parent ! {upload_reset_ready, self(), Tag},
-            source_loop(Parent, ParentM, Tag, Sources, false);
+            source_loop(
+                #{parent_pid => Parent, parent_monitor => ParentM, control_ref => Tag},
+                Sources,
+                false
+            );
         {upload_send, Parent, Gun, Stream} ->
             put(upload_action, send),
             put(upload_remaining, get(upload_length)),
@@ -509,7 +548,16 @@ source_loop(Parent, ParentM, Tag, Sources, Sent) ->
                 _ ->
                     lists:foreach(
                         fun(S) ->
-                            stream_source(S, Gun, Stream, Parent, Tag, 0)
+                            stream_source(
+                                S,
+                                #{
+                                    gun_pid => Gun,
+                                    stream_ref => Stream,
+                                    parent_pid => Parent,
+                                    control_ref => Tag
+                                },
+                                0
+                            )
                         end,
                         Sources
                     )
@@ -527,14 +575,21 @@ source_loop(Parent, ParentM, Tag, Sources, Sent) ->
             end,
             Parent ! {upload_sent, self(), Tag},
             put(upload_action, idle),
-            source_loop(Parent, ParentM, Tag, Sources, true);
+            source_loop(
+                #{parent_pid => Parent, parent_monitor => ParentM, control_ref => Tag},
+                Sources,
+                true
+            );
         {upload_stop, Parent, Tag} ->
             Parent ! {upload_closed, self(), Tag, close_sources()};
         {'DOWN', ParentM, process, Parent, _} ->
             close_sources()
     end.
 
-stream_source(B, Gun, Stream, Parent, Tag, _) when is_binary(B) ->
+-spec stream_source(opened_source(), send_channel(), non_neg_integer()) -> ok.
+stream_source(
+    B, #{gun_pid := Gun, stream_ref := Stream, parent_pid := Parent, control_ref := Tag}, _
+) when is_binary(B) ->
     check_pause(Parent, Tag),
     case B of
         <<>> ->
@@ -542,10 +597,18 @@ stream_source(B, Gun, Stream, Parent, Tag, _) when is_binary(B) ->
         _ ->
             N = min(?CHUNK, byte_size(B)),
             <<Chunk:N/binary, Rest/binary>> = B,
-            chunk(Chunk, Gun, Stream, Parent, Tag),
-            stream_source(Rest, Gun, Stream, Parent, Tag, 0)
+            chunk(Chunk, #{
+                gun_pid => Gun, stream_ref => Stream, parent_pid => Parent, control_ref => Tag
+            }),
+            stream_source(
+                Rest,
+                #{gun_pid => Gun, stream_ref => Stream, parent_pid => Parent, control_ref => Tag},
+                0
+            )
     end;
-stream_source(S, Gun, Stream, Parent, Tag, Count) ->
+stream_source(
+    S, #{gun_pid := Gun, stream_ref := Stream, parent_pid := Parent, control_ref := Tag}, Count
+) ->
     check_pause(Parent, Tag),
     case read_source(S) of
         eof ->
@@ -558,10 +621,29 @@ stream_source(S, Gun, Stream, Parent, Tag, Count) ->
             case source_length(S) of
                 N when is_integer(N), N =:= Count + byte_size(B) ->
                     eof = read_source(S),
-                    chunk(B, Gun, Stream, Parent, Tag);
+                    chunk(B, #{
+                        gun_pid => Gun,
+                        stream_ref => Stream,
+                        parent_pid => Parent,
+                        control_ref => Tag
+                    });
                 _ ->
-                    chunk(B, Gun, Stream, Parent, Tag),
-                    stream_source(S, Gun, Stream, Parent, Tag, Count + byte_size(B))
+                    chunk(B, #{
+                        gun_pid => Gun,
+                        stream_ref => Stream,
+                        parent_pid => Parent,
+                        control_ref => Tag
+                    }),
+                    stream_source(
+                        S,
+                        #{
+                            gun_pid => Gun,
+                            stream_ref => Stream,
+                            parent_pid => Parent,
+                            control_ref => Tag
+                        },
+                        Count + byte_size(B)
+                    )
             end
     end.
 
@@ -596,7 +678,8 @@ read_source({opened_producer, Spec, Ref}) ->
             error(source_failed)
     end.
 
-chunk(B, Gun, Stream, Parent, Tag) ->
+-spec chunk(binary(), send_channel()) -> ok.
+chunk(B, #{gun_pid := Gun, stream_ref := Stream, parent_pid := Parent, control_ref := Tag}) ->
     check_pause(Parent, Tag),
     Fin =
         case get(upload_remaining) of

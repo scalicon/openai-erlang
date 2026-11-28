@@ -7,6 +7,13 @@
 
 -export([source/2, is_identity/1, base_url/1, preflight/2, refresh/3, retry_delay/3]).
 
+%% Token authentication, separate from transport mTLS. Phase deadlines are ms;
+%% exchange retry count does not alter coordinator ownership/cleanup acknowledgement.
+-type exchange_security() :: #{
+    phases := openai_timeout:phases(), identity := openai_auth:x509_identity()
+}.
+-type exchange_retry() :: #{max_attempts := non_neg_integer(), attempts_taken := non_neg_integer()}.
+
 -define(EXCHANGE, <<"https://mtls.auth.openai.com/oauth/token">>).
 
 -spec is_identity(term()) -> boolean().
@@ -111,19 +118,18 @@ refresh(#{identity := Identity, options := Options} = Source, Target, View) ->
                 end,
                 openai_timeout:phases(maps:get(timeout, Source, 10000))
             ),
-            exchange(
-                Client,
-                Payload,
-                Phases,
-                Identity,
-                min(maps:get(max_retries, Source, 2), 2),
-                0
-            );
+            exchange(Client, Payload, #{phases => Phases, identity => Identity}, #{
+                max_attempts => min(maps:get(max_retries, Source, 2), 2), attempts_taken => 0
+            });
         Error ->
             Error
     end.
 
-exchange(Client, Payload, Timeout, Identity, Max, Attempt) ->
+-spec exchange(openai:client(), openai_request:json_value(), exchange_security(), exchange_retry()) ->
+    {ok, map()} | {error, openai:error()}.
+exchange(Client, Payload, #{phases := Timeout, identity := Identity}, #{
+    max_attempts := Max, attempts_taken := Attempt
+}) ->
     Result = openai_http:request(
         Client,
         #{ref => make_ref(), method => post, path => ?EXCHANGE, security => #{}, json => Payload},
@@ -134,7 +140,10 @@ exchange(Client, Payload, Timeout, Identity, Max, Attempt) ->
             %% This is the monitored refresh job, never the coordinator/driver.
             %% Last waiter death cancels it and its tracked HTTP I/O.
             receive
-            after Delay -> exchange(Client, Payload, Timeout, Identity, Max, Attempt + 1)
+            after Delay ->
+                exchange(Client, Payload, #{phases => Timeout, identity => Identity}, #{
+                    max_attempts => Max, attempts_taken => Attempt + 1
+                })
             end;
         _ ->
             response(Result, Identity)

@@ -1,0 +1,26 @@
+[
+  {
+    "created_at": 1795859391,
+    "type": "image_edit.completed",
+    "b64_json": "AA==",
+    "background": "opaque",
+    "output_format": "png",
+    "quality": "low",
+    "safety_identifier": null,
+    "sequence_number": 0,
+    "size": "1024x1024",
+    "usage": {
+      "input_tokens": 1045,
+      "input_tokens_details": {
+        "image_tokens": 1024,
+        "text_tokens": 21
+      },
+      "output_tokens": 824,
+      "output_tokens_details": {
+        "image_tokens": 824,
+        "text_tokens": 0
+      },
+      "total_tokens": 1869
+    }
+  }
+]

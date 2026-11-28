@@ -1,0 +1,6050 @@
+[
+  {
+    "mode": "transcription",
+    "kind": "complete",
+    "input": {
+      "text": "fixture",
+      "languages": [
+        {
+          "code": "fixture"
+        }
+      ],
+      "logprobs": [
+        {
+          "token": "fixture",
+          "bytes": [
+            0.5
+          ],
+          "logprob": 0.5
+        }
+      ],
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "type": "tokens",
+        "input_token_details": {
+          "audio_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "text": "fixture",
+      "languages": [
+        {
+          "code": "fixture"
+        }
+      ],
+      "logprobs": [
+        {
+          "token": "fixture",
+          "bytes": [
+            0.5
+          ],
+          "logprob": 0.5
+        }
+      ],
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "type": "tokens",
+        "input_token_details": {
+          "audio_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    }
+  },
+  {
+    "mode": "transcription",
+    "kind": "complete",
+    "input": {
+      "text": "fixture",
+      "languages": [
+        {
+          "code": "fixture"
+        }
+      ],
+      "logprobs": [
+        {
+          "token": "fixture",
+          "bytes": [
+            0.5
+          ],
+          "logprob": 0.5
+        }
+      ],
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "type": "tokens",
+        "input_token_details": {
+          "audio_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "text": "fixture",
+      "languages": [
+        {
+          "code": "fixture"
+        }
+      ],
+      "logprobs": [
+        {
+          "token": "fixture",
+          "bytes": [
+            0.5
+          ],
+          "logprob": 0.5
+        }
+      ],
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "type": "tokens",
+        "input_token_details": {
+          "audio_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    }
+  },
+  {
+    "mode": "transcription",
+    "kind": "complete",
+    "input": {
+      "text": "fixture",
+      "languages": [
+        {
+          "code": "fixture"
+        }
+      ],
+      "logprobs": [
+        {
+          "token": "fixture",
+          "bytes": [
+            0.5
+          ],
+          "logprob": 0.5
+        }
+      ],
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "type": "tokens",
+        "input_token_details": {
+          "audio_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "text": "fixture",
+      "languages": [
+        {
+          "code": "fixture"
+        }
+      ],
+      "logprobs": [
+        {
+          "token": "fixture",
+          "bytes": [
+            0.5
+          ],
+          "logprob": 0.5
+        }
+      ],
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "type": "tokens",
+        "input_token_details": {
+          "audio_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    }
+  },
+  {
+    "mode": "transcription",
+    "kind": "complete",
+    "input": {
+      "text": "fixture",
+      "languages": [
+        {
+          "code": "fixture"
+        }
+      ],
+      "logprobs": [
+        {
+          "token": "fixture",
+          "bytes": [
+            0.5
+          ],
+          "logprob": 0.5
+        }
+      ],
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "type": "tokens",
+        "input_token_details": {
+          "audio_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "text": "fixture",
+      "languages": [
+        {
+          "code": "fixture"
+        }
+      ],
+      "logprobs": [
+        {
+          "token": "fixture",
+          "bytes": [
+            0.5
+          ],
+          "logprob": 0.5
+        }
+      ],
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "type": "tokens",
+        "input_token_details": {
+          "audio_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    }
+  },
+  {
+    "mode": "transcription",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "transcription",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "text": null,
+      "languages": null,
+      "logprobs": null,
+      "usage": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "transcription",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "transcription",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "text": null,
+      "languages": null,
+      "logprobs": null,
+      "usage": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "transcription",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "transcription",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "text": null,
+      "languages": null,
+      "logprobs": null,
+      "usage": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "transcription",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "transcription",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "text": null,
+      "languages": null,
+      "logprobs": null,
+      "usage": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "transcription_verbose",
+    "kind": "complete",
+    "input": {
+      "duration": 0.5,
+      "language": "fixture",
+      "text": "fixture",
+      "segments": [
+        {
+          "id": 2,
+          "avg_logprob": 0.5,
+          "compression_ratio": 0.5,
+          "end": 0.5,
+          "no_speech_prob": 0.5,
+          "seek": 2,
+          "start": 0.5,
+          "temperature": 0.5,
+          "text": "fixture",
+          "tokens": [
+            2
+          ]
+        }
+      ],
+      "usage": {
+        "seconds": 0.5,
+        "type": "duration"
+      },
+      "words": [
+        {
+          "end": 0.5,
+          "start": 0.5,
+          "word": "fixture"
+        }
+      ]
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "duration": 0.5,
+      "language": "fixture",
+      "text": "fixture",
+      "segments": [
+        {
+          "id": 2,
+          "avg_logprob": 0.5,
+          "compression_ratio": 0.5,
+          "end": 0.5,
+          "no_speech_prob": 0.5,
+          "seek": 2,
+          "start": 0.5,
+          "temperature": 0.5,
+          "text": "fixture",
+          "tokens": [
+            2
+          ]
+        }
+      ],
+      "usage": {
+        "seconds": 0.5,
+        "type": "duration"
+      },
+      "words": [
+        {
+          "end": 0.5,
+          "start": 0.5,
+          "word": "fixture"
+        }
+      ]
+    }
+  },
+  {
+    "mode": "transcription_verbose",
+    "kind": "complete",
+    "input": {
+      "duration": 0.5,
+      "language": "fixture",
+      "text": "fixture",
+      "segments": [
+        {
+          "id": 2,
+          "avg_logprob": 0.5,
+          "compression_ratio": 0.5,
+          "end": 0.5,
+          "no_speech_prob": 0.5,
+          "seek": 2,
+          "start": 0.5,
+          "temperature": 0.5,
+          "text": "fixture",
+          "tokens": [
+            2
+          ]
+        }
+      ],
+      "usage": {
+        "seconds": 0.5,
+        "type": "duration"
+      },
+      "words": [
+        {
+          "end": 0.5,
+          "start": 0.5,
+          "word": "fixture"
+        }
+      ]
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": 0.5,
+      "language": "fixture",
+      "text": "fixture",
+      "segments": [
+        {
+          "id": 2,
+          "avg_logprob": 0.5,
+          "compression_ratio": 0.5,
+          "end": 0.5,
+          "no_speech_prob": 0.5,
+          "seek": 2,
+          "start": 0.5,
+          "temperature": 0.5,
+          "text": "fixture",
+          "tokens": [
+            2
+          ]
+        }
+      ],
+      "usage": {
+        "seconds": 0.5,
+        "type": "duration"
+      },
+      "words": [
+        {
+          "end": 0.5,
+          "start": 0.5,
+          "word": "fixture"
+        }
+      ]
+    }
+  },
+  {
+    "mode": "transcription_verbose",
+    "kind": "complete",
+    "input": {
+      "duration": 0.5,
+      "language": "fixture",
+      "text": "fixture",
+      "segments": [
+        {
+          "id": 2,
+          "avg_logprob": 0.5,
+          "compression_ratio": 0.5,
+          "end": 0.5,
+          "no_speech_prob": 0.5,
+          "seek": 2,
+          "start": 0.5,
+          "temperature": 0.5,
+          "text": "fixture",
+          "tokens": [
+            2
+          ]
+        }
+      ],
+      "usage": {
+        "seconds": 0.5,
+        "type": "duration"
+      },
+      "words": [
+        {
+          "end": 0.5,
+          "start": 0.5,
+          "word": "fixture"
+        }
+      ]
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "duration": 0.5,
+      "language": "fixture",
+      "text": "fixture",
+      "segments": [
+        {
+          "id": 2,
+          "avg_logprob": 0.5,
+          "compression_ratio": 0.5,
+          "end": 0.5,
+          "no_speech_prob": 0.5,
+          "seek": 2,
+          "start": 0.5,
+          "temperature": 0.5,
+          "text": "fixture",
+          "tokens": [
+            2
+          ]
+        }
+      ],
+      "usage": {
+        "seconds": 0.5,
+        "type": "duration"
+      },
+      "words": [
+        {
+          "end": 0.5,
+          "start": 0.5,
+          "word": "fixture"
+        }
+      ]
+    }
+  },
+  {
+    "mode": "transcription_verbose",
+    "kind": "complete",
+    "input": {
+      "duration": 0.5,
+      "language": "fixture",
+      "text": "fixture",
+      "segments": [
+        {
+          "id": 2,
+          "avg_logprob": 0.5,
+          "compression_ratio": 0.5,
+          "end": 0.5,
+          "no_speech_prob": 0.5,
+          "seek": 2,
+          "start": 0.5,
+          "temperature": 0.5,
+          "text": "fixture",
+          "tokens": [
+            2
+          ]
+        }
+      ],
+      "usage": {
+        "seconds": 0.5,
+        "type": "duration"
+      },
+      "words": [
+        {
+          "end": 0.5,
+          "start": 0.5,
+          "word": "fixture"
+        }
+      ]
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": 0.5,
+      "language": "fixture",
+      "text": "fixture",
+      "segments": [
+        {
+          "id": 2,
+          "avg_logprob": 0.5,
+          "compression_ratio": 0.5,
+          "end": 0.5,
+          "no_speech_prob": 0.5,
+          "seek": 2,
+          "start": 0.5,
+          "temperature": 0.5,
+          "text": "fixture",
+          "tokens": [
+            2
+          ]
+        }
+      ],
+      "usage": {
+        "seconds": 0.5,
+        "type": "duration"
+      },
+      "words": [
+        {
+          "end": 0.5,
+          "start": 0.5,
+          "word": "fixture"
+        }
+      ]
+    }
+  },
+  {
+    "mode": "transcription_verbose",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "transcription_verbose",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": null,
+      "language": null,
+      "text": null,
+      "segments": null,
+      "usage": null,
+      "words": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "transcription_verbose",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "transcription_verbose",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": null,
+      "language": null,
+      "text": null,
+      "segments": null,
+      "usage": null,
+      "words": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "transcription_verbose",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "transcription_verbose",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": null,
+      "language": null,
+      "text": null,
+      "segments": null,
+      "usage": null,
+      "words": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "transcription_verbose",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "transcription_verbose",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": null,
+      "language": null,
+      "text": null,
+      "segments": null,
+      "usage": null,
+      "words": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "transcription_diarized",
+    "kind": "complete",
+    "input": {
+      "duration": 0.5,
+      "segments": [
+        {
+          "id": "fixture",
+          "end": 0.5,
+          "speaker": "fixture",
+          "start": 0.5,
+          "text": "fixture",
+          "type": "transcript.text.segment"
+        }
+      ],
+      "task": "transcribe",
+      "text": "fixture",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "type": "tokens",
+        "input_token_details": {
+          "audio_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "duration": 0.5,
+      "segments": [
+        {
+          "id": "fixture",
+          "end": 0.5,
+          "speaker": "fixture",
+          "start": 0.5,
+          "text": "fixture",
+          "type": "transcript.text.segment"
+        }
+      ],
+      "task": "transcribe",
+      "text": "fixture",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "type": "tokens",
+        "input_token_details": {
+          "audio_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    }
+  },
+  {
+    "mode": "transcription_diarized",
+    "kind": "complete",
+    "input": {
+      "duration": 0.5,
+      "segments": [
+        {
+          "id": "fixture",
+          "end": 0.5,
+          "speaker": "fixture",
+          "start": 0.5,
+          "text": "fixture",
+          "type": "transcript.text.segment"
+        }
+      ],
+      "task": "transcribe",
+      "text": "fixture",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "type": "tokens",
+        "input_token_details": {
+          "audio_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": 0.5,
+      "segments": [
+        {
+          "id": "fixture",
+          "end": 0.5,
+          "speaker": "fixture",
+          "start": 0.5,
+          "text": "fixture",
+          "type": "transcript.text.segment"
+        }
+      ],
+      "task": "transcribe",
+      "text": "fixture",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "type": "tokens",
+        "input_token_details": {
+          "audio_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    }
+  },
+  {
+    "mode": "transcription_diarized",
+    "kind": "complete",
+    "input": {
+      "duration": 0.5,
+      "segments": [
+        {
+          "id": "fixture",
+          "end": 0.5,
+          "speaker": "fixture",
+          "start": 0.5,
+          "text": "fixture",
+          "type": "transcript.text.segment"
+        }
+      ],
+      "task": "transcribe",
+      "text": "fixture",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "type": "tokens",
+        "input_token_details": {
+          "audio_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "duration": 0.5,
+      "segments": [
+        {
+          "id": "fixture",
+          "end": 0.5,
+          "speaker": "fixture",
+          "start": 0.5,
+          "text": "fixture",
+          "type": "transcript.text.segment"
+        }
+      ],
+      "task": "transcribe",
+      "text": "fixture",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "type": "tokens",
+        "input_token_details": {
+          "audio_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    }
+  },
+  {
+    "mode": "transcription_diarized",
+    "kind": "complete",
+    "input": {
+      "duration": 0.5,
+      "segments": [
+        {
+          "id": "fixture",
+          "end": 0.5,
+          "speaker": "fixture",
+          "start": 0.5,
+          "text": "fixture",
+          "type": "transcript.text.segment"
+        }
+      ],
+      "task": "transcribe",
+      "text": "fixture",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "type": "tokens",
+        "input_token_details": {
+          "audio_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": 0.5,
+      "segments": [
+        {
+          "id": "fixture",
+          "end": 0.5,
+          "speaker": "fixture",
+          "start": 0.5,
+          "text": "fixture",
+          "type": "transcript.text.segment"
+        }
+      ],
+      "task": "transcribe",
+      "text": "fixture",
+      "usage": {
+        "input_tokens": 2,
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "type": "tokens",
+        "input_token_details": {
+          "audio_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    }
+  },
+  {
+    "mode": "transcription_diarized",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "transcription_diarized",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": null,
+      "segments": null,
+      "task": null,
+      "text": null,
+      "usage": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "transcription_diarized",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "transcription_diarized",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": null,
+      "segments": null,
+      "task": null,
+      "text": null,
+      "usage": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "transcription_diarized",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "transcription_diarized",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": null,
+      "segments": null,
+      "task": null,
+      "text": null,
+      "usage": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "transcription_diarized",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "transcription_diarized",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": null,
+      "segments": null,
+      "task": null,
+      "text": null,
+      "usage": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "translation",
+    "kind": "complete",
+    "input": {
+      "text": "fixture"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "text": "fixture"
+    }
+  },
+  {
+    "mode": "translation",
+    "kind": "complete",
+    "input": {
+      "text": "fixture"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "text": "fixture"
+    }
+  },
+  {
+    "mode": "translation",
+    "kind": "complete",
+    "input": {
+      "text": "fixture"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "text": "fixture"
+    }
+  },
+  {
+    "mode": "translation",
+    "kind": "complete",
+    "input": {
+      "text": "fixture"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "text": "fixture"
+    }
+  },
+  {
+    "mode": "translation",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "translation",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "text": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "translation",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "translation",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "text": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "translation",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "translation",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "text": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "translation",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "translation",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "text": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "translation_verbose",
+    "kind": "complete",
+    "input": {
+      "duration": 0.5,
+      "language": "fixture",
+      "text": "fixture",
+      "segments": [
+        {
+          "id": 2,
+          "avg_logprob": 0.5,
+          "compression_ratio": 0.5,
+          "end": 0.5,
+          "no_speech_prob": 0.5,
+          "seek": 2,
+          "start": 0.5,
+          "temperature": 0.5,
+          "text": "fixture",
+          "tokens": [
+            2
+          ]
+        }
+      ]
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "duration": 0.5,
+      "language": "fixture",
+      "text": "fixture",
+      "segments": [
+        {
+          "id": 2,
+          "avg_logprob": 0.5,
+          "compression_ratio": 0.5,
+          "end": 0.5,
+          "no_speech_prob": 0.5,
+          "seek": 2,
+          "start": 0.5,
+          "temperature": 0.5,
+          "text": "fixture",
+          "tokens": [
+            2
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "mode": "translation_verbose",
+    "kind": "complete",
+    "input": {
+      "duration": 0.5,
+      "language": "fixture",
+      "text": "fixture",
+      "segments": [
+        {
+          "id": 2,
+          "avg_logprob": 0.5,
+          "compression_ratio": 0.5,
+          "end": 0.5,
+          "no_speech_prob": 0.5,
+          "seek": 2,
+          "start": 0.5,
+          "temperature": 0.5,
+          "text": "fixture",
+          "tokens": [
+            2
+          ]
+        }
+      ]
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": 0.5,
+      "language": "fixture",
+      "text": "fixture",
+      "segments": [
+        {
+          "id": 2,
+          "avg_logprob": 0.5,
+          "compression_ratio": 0.5,
+          "end": 0.5,
+          "no_speech_prob": 0.5,
+          "seek": 2,
+          "start": 0.5,
+          "temperature": 0.5,
+          "text": "fixture",
+          "tokens": [
+            2
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "mode": "translation_verbose",
+    "kind": "complete",
+    "input": {
+      "duration": 0.5,
+      "language": "fixture",
+      "text": "fixture",
+      "segments": [
+        {
+          "id": 2,
+          "avg_logprob": 0.5,
+          "compression_ratio": 0.5,
+          "end": 0.5,
+          "no_speech_prob": 0.5,
+          "seek": 2,
+          "start": 0.5,
+          "temperature": 0.5,
+          "text": "fixture",
+          "tokens": [
+            2
+          ]
+        }
+      ]
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "duration": 0.5,
+      "language": "fixture",
+      "text": "fixture",
+      "segments": [
+        {
+          "id": 2,
+          "avg_logprob": 0.5,
+          "compression_ratio": 0.5,
+          "end": 0.5,
+          "no_speech_prob": 0.5,
+          "seek": 2,
+          "start": 0.5,
+          "temperature": 0.5,
+          "text": "fixture",
+          "tokens": [
+            2
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "mode": "translation_verbose",
+    "kind": "complete",
+    "input": {
+      "duration": 0.5,
+      "language": "fixture",
+      "text": "fixture",
+      "segments": [
+        {
+          "id": 2,
+          "avg_logprob": 0.5,
+          "compression_ratio": 0.5,
+          "end": 0.5,
+          "no_speech_prob": 0.5,
+          "seek": 2,
+          "start": 0.5,
+          "temperature": 0.5,
+          "text": "fixture",
+          "tokens": [
+            2
+          ]
+        }
+      ]
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": 0.5,
+      "language": "fixture",
+      "text": "fixture",
+      "segments": [
+        {
+          "id": 2,
+          "avg_logprob": 0.5,
+          "compression_ratio": 0.5,
+          "end": 0.5,
+          "no_speech_prob": 0.5,
+          "seek": 2,
+          "start": 0.5,
+          "temperature": 0.5,
+          "text": "fixture",
+          "tokens": [
+            2
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "mode": "translation_verbose",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "translation_verbose",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": null,
+      "language": null,
+      "text": null,
+      "segments": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "translation_verbose",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "translation_verbose",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": null,
+      "language": null,
+      "text": null,
+      "segments": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "translation_verbose",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "translation_verbose",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": null,
+      "language": null,
+      "text": null,
+      "segments": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "translation_verbose",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "translation_verbose",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "duration": null,
+      "language": null,
+      "text": null,
+      "segments": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "voice_consent",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "language": "fixture",
+      "name": "fixture",
+      "object": "audio.voice_consent"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "language": "fixture",
+      "name": "fixture",
+      "object": "audio.voice_consent"
+    }
+  },
+  {
+    "mode": "voice_consent",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "language": "fixture",
+      "name": "fixture",
+      "object": "audio.voice_consent"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "language": "fixture",
+      "name": "fixture",
+      "object": "audio.voice_consent"
+    }
+  },
+  {
+    "mode": "voice_consent",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "language": "fixture",
+      "name": "fixture",
+      "object": "audio.voice_consent"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "language": "fixture",
+      "name": "fixture",
+      "object": "audio.voice_consent"
+    }
+  },
+  {
+    "mode": "voice_consent",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "language": "fixture",
+      "name": "fixture",
+      "object": "audio.voice_consent"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "language": "fixture",
+      "name": "fixture",
+      "object": "audio.voice_consent"
+    }
+  },
+  {
+    "mode": "voice_consent",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "voice_consent",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "language": null,
+      "name": null,
+      "object": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "voice_consent",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "voice_consent",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "language": null,
+      "name": null,
+      "object": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "voice_consent",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "voice_consent",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "language": null,
+      "name": null,
+      "object": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "voice_consent",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "voice_consent",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "language": null,
+      "name": null,
+      "object": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "voice_consent_deleted",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "audio.voice_consent"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "audio.voice_consent"
+    }
+  },
+  {
+    "mode": "voice_consent_deleted",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "audio.voice_consent"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "audio.voice_consent"
+    }
+  },
+  {
+    "mode": "voice_consent_deleted",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "audio.voice_consent"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "audio.voice_consent"
+    }
+  },
+  {
+    "mode": "voice_consent_deleted",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "audio.voice_consent"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "audio.voice_consent"
+    }
+  },
+  {
+    "mode": "voice_consent_deleted",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "voice_consent_deleted",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "deleted": null,
+      "object": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "voice_consent_deleted",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "voice_consent_deleted",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "deleted": null,
+      "object": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "voice_consent_deleted",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "voice_consent_deleted",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "deleted": null,
+      "object": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "voice_consent_deleted",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "voice_consent_deleted",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "deleted": null,
+      "object": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "voice",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture",
+      "object": "audio.voice",
+      "type": "audio_sample",
+      "prompt": "fixture"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture",
+      "object": "audio.voice",
+      "type": "audio_sample",
+      "prompt": "fixture"
+    }
+  },
+  {
+    "mode": "voice",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture",
+      "object": "audio.voice",
+      "type": "audio_sample",
+      "prompt": "fixture"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture",
+      "object": "audio.voice",
+      "type": "audio_sample",
+      "prompt": "fixture"
+    }
+  },
+  {
+    "mode": "voice",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture",
+      "object": "audio.voice",
+      "type": "audio_sample",
+      "prompt": "fixture"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture",
+      "object": "audio.voice",
+      "type": "audio_sample",
+      "prompt": "fixture"
+    }
+  },
+  {
+    "mode": "voice",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture",
+      "object": "audio.voice",
+      "type": "audio_sample",
+      "prompt": "fixture"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture",
+      "object": "audio.voice",
+      "type": "audio_sample",
+      "prompt": "fixture"
+    }
+  },
+  {
+    "mode": "voice",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "voice",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "name": null,
+      "object": null,
+      "type": null,
+      "prompt": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "voice",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "voice",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "name": null,
+      "object": null,
+      "type": null,
+      "prompt": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "voice",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "type": "future_type",
+      "unknown_extra": false,
+      "null_extra": null,
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "voice",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "name": null,
+      "object": null,
+      "type": "future_type",
+      "prompt": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "voice",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "type": "future_type",
+      "unknown_extra": false,
+      "null_extra": null,
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "voice",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "name": null,
+      "object": null,
+      "type": "future_type",
+      "prompt": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "voice_deleted",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "audio.voice.deleted"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "audio.voice.deleted"
+    }
+  },
+  {
+    "mode": "voice_deleted",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "audio.voice.deleted"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "audio.voice.deleted"
+    }
+  },
+  {
+    "mode": "voice_deleted",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "audio.voice.deleted"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "audio.voice.deleted"
+    }
+  },
+  {
+    "mode": "voice_deleted",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "audio.voice.deleted"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "audio.voice.deleted"
+    }
+  },
+  {
+    "mode": "voice_deleted",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "voice_deleted",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "deleted": null,
+      "object": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "voice_deleted",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "voice_deleted",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "deleted": null,
+      "object": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "voice_deleted",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "voice_deleted",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "deleted": null,
+      "object": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "voice_deleted",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "voice_deleted",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "deleted": null,
+      "object": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "images_response",
+    "kind": "complete",
+    "input": {
+      "created": 2,
+      "background": "transparent",
+      "data": [
+        {
+          "b64_json": "fixture",
+          "revised_prompt": "fixture",
+          "url": "fixture"
+        }
+      ],
+      "output_format": "png",
+      "quality": "low",
+      "safety_identifier": "fixture",
+      "size": "fixture",
+      "svg_usage": {
+        "input_tokens": 2,
+        "model": "fixture",
+        "output_tokens": 2,
+        "reasoning_tokens": 2,
+        "total_tokens": 2
+      },
+      "usage": {
+        "input_tokens": 2,
+        "input_tokens_details": {
+          "image_tokens": 2,
+          "text_tokens": 2
+        },
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "output_tokens_details": {
+          "image_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "created": 2,
+      "background": "transparent",
+      "data": [
+        {
+          "b64_json": "fixture",
+          "revised_prompt": "fixture",
+          "url": "fixture"
+        }
+      ],
+      "output_format": "png",
+      "quality": "low",
+      "safety_identifier": "fixture",
+      "size": "fixture",
+      "svg_usage": {
+        "input_tokens": 2,
+        "model": "fixture",
+        "output_tokens": 2,
+        "reasoning_tokens": 2,
+        "total_tokens": 2
+      },
+      "usage": {
+        "input_tokens": 2,
+        "input_tokens_details": {
+          "image_tokens": 2,
+          "text_tokens": 2
+        },
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "output_tokens_details": {
+          "image_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    }
+  },
+  {
+    "mode": "images_response",
+    "kind": "complete",
+    "input": {
+      "created": 2,
+      "background": "transparent",
+      "data": [
+        {
+          "b64_json": "fixture",
+          "revised_prompt": "fixture",
+          "url": "fixture"
+        }
+      ],
+      "output_format": "png",
+      "quality": "low",
+      "safety_identifier": "fixture",
+      "size": "fixture",
+      "svg_usage": {
+        "input_tokens": 2,
+        "model": "fixture",
+        "output_tokens": 2,
+        "reasoning_tokens": 2,
+        "total_tokens": 2
+      },
+      "usage": {
+        "input_tokens": 2,
+        "input_tokens_details": {
+          "image_tokens": 2,
+          "text_tokens": 2
+        },
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "output_tokens_details": {
+          "image_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "created": 2,
+      "background": "transparent",
+      "data": [
+        {
+          "b64_json": "fixture",
+          "revised_prompt": "fixture",
+          "url": "fixture"
+        }
+      ],
+      "output_format": "png",
+      "quality": "low",
+      "safety_identifier": "fixture",
+      "size": "fixture",
+      "svg_usage": {
+        "input_tokens": 2,
+        "model": "fixture",
+        "output_tokens": 2,
+        "reasoning_tokens": 2,
+        "total_tokens": 2
+      },
+      "usage": {
+        "input_tokens": 2,
+        "input_tokens_details": {
+          "image_tokens": 2,
+          "text_tokens": 2
+        },
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "output_tokens_details": {
+          "image_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    }
+  },
+  {
+    "mode": "images_response",
+    "kind": "complete",
+    "input": {
+      "created": 2,
+      "background": "transparent",
+      "data": [
+        {
+          "b64_json": "fixture",
+          "revised_prompt": "fixture",
+          "url": "fixture"
+        }
+      ],
+      "output_format": "png",
+      "quality": "low",
+      "safety_identifier": "fixture",
+      "size": "fixture",
+      "svg_usage": {
+        "input_tokens": 2,
+        "model": "fixture",
+        "output_tokens": 2,
+        "reasoning_tokens": 2,
+        "total_tokens": 2
+      },
+      "usage": {
+        "input_tokens": 2,
+        "input_tokens_details": {
+          "image_tokens": 2,
+          "text_tokens": 2
+        },
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "output_tokens_details": {
+          "image_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "created": 2,
+      "background": "transparent",
+      "data": [
+        {
+          "b64_json": "fixture",
+          "revised_prompt": "fixture",
+          "url": "fixture"
+        }
+      ],
+      "output_format": "png",
+      "quality": "low",
+      "safety_identifier": "fixture",
+      "size": "fixture",
+      "svg_usage": {
+        "input_tokens": 2,
+        "model": "fixture",
+        "output_tokens": 2,
+        "reasoning_tokens": 2,
+        "total_tokens": 2
+      },
+      "usage": {
+        "input_tokens": 2,
+        "input_tokens_details": {
+          "image_tokens": 2,
+          "text_tokens": 2
+        },
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "output_tokens_details": {
+          "image_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    }
+  },
+  {
+    "mode": "images_response",
+    "kind": "complete",
+    "input": {
+      "created": 2,
+      "background": "transparent",
+      "data": [
+        {
+          "b64_json": "fixture",
+          "revised_prompt": "fixture",
+          "url": "fixture"
+        }
+      ],
+      "output_format": "png",
+      "quality": "low",
+      "safety_identifier": "fixture",
+      "size": "fixture",
+      "svg_usage": {
+        "input_tokens": 2,
+        "model": "fixture",
+        "output_tokens": 2,
+        "reasoning_tokens": 2,
+        "total_tokens": 2
+      },
+      "usage": {
+        "input_tokens": 2,
+        "input_tokens_details": {
+          "image_tokens": 2,
+          "text_tokens": 2
+        },
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "output_tokens_details": {
+          "image_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "created": 2,
+      "background": "transparent",
+      "data": [
+        {
+          "b64_json": "fixture",
+          "revised_prompt": "fixture",
+          "url": "fixture"
+        }
+      ],
+      "output_format": "png",
+      "quality": "low",
+      "safety_identifier": "fixture",
+      "size": "fixture",
+      "svg_usage": {
+        "input_tokens": 2,
+        "model": "fixture",
+        "output_tokens": 2,
+        "reasoning_tokens": 2,
+        "total_tokens": 2
+      },
+      "usage": {
+        "input_tokens": 2,
+        "input_tokens_details": {
+          "image_tokens": 2,
+          "text_tokens": 2
+        },
+        "output_tokens": 2,
+        "total_tokens": 2,
+        "output_tokens_details": {
+          "image_tokens": 2,
+          "text_tokens": 2
+        }
+      }
+    }
+  },
+  {
+    "mode": "images_response",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "images_response",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "created": null,
+      "background": null,
+      "data": null,
+      "output_format": null,
+      "quality": null,
+      "safety_identifier": null,
+      "size": null,
+      "svg_usage": null,
+      "usage": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "images_response",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "images_response",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "created": null,
+      "background": null,
+      "data": null,
+      "output_format": null,
+      "quality": null,
+      "safety_identifier": null,
+      "size": null,
+      "svg_usage": null,
+      "usage": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "images_response",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "images_response",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "created": null,
+      "background": null,
+      "data": null,
+      "output_format": null,
+      "quality": null,
+      "safety_identifier": null,
+      "size": null,
+      "svg_usage": null,
+      "usage": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "images_response",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "images_response",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "created": null,
+      "background": null,
+      "data": null,
+      "output_format": null,
+      "quality": null,
+      "safety_identifier": null,
+      "size": null,
+      "svg_usage": null,
+      "usage": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "upload",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "bytes": 2,
+      "created_at": 2,
+      "expires_at": 2,
+      "filename": "fixture",
+      "object": "upload",
+      "purpose": "fixture",
+      "status": "pending",
+      "file": {
+        "id": "fixture",
+        "bytes": 2,
+        "created_at": 2,
+        "filename": "fixture",
+        "object": "file",
+        "purpose": "assistants",
+        "status": "uploaded",
+        "expires_at": 2,
+        "status_details": "fixture"
+      }
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "bytes": 2,
+      "created_at": 2,
+      "expires_at": 2,
+      "filename": "fixture",
+      "object": "upload",
+      "purpose": "fixture",
+      "status": "pending",
+      "file": {
+        "id": "fixture",
+        "bytes": 2,
+        "created_at": 2,
+        "filename": "fixture",
+        "object": "file",
+        "purpose": "assistants",
+        "status": "uploaded",
+        "expires_at": 2,
+        "status_details": "fixture"
+      }
+    }
+  },
+  {
+    "mode": "upload",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "bytes": 2,
+      "created_at": 2,
+      "expires_at": 2,
+      "filename": "fixture",
+      "object": "upload",
+      "purpose": "fixture",
+      "status": "pending",
+      "file": {
+        "id": "fixture",
+        "bytes": 2,
+        "created_at": 2,
+        "filename": "fixture",
+        "object": "file",
+        "purpose": "assistants",
+        "status": "uploaded",
+        "expires_at": 2,
+        "status_details": "fixture"
+      }
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "bytes": 2,
+      "created_at": 2,
+      "expires_at": 2,
+      "filename": "fixture",
+      "object": "upload",
+      "purpose": "fixture",
+      "status": "pending",
+      "file": {
+        "id": "fixture",
+        "bytes": 2,
+        "created_at": 2,
+        "filename": "fixture",
+        "object": "file",
+        "purpose": "assistants",
+        "status": "uploaded",
+        "expires_at": 2,
+        "status_details": "fixture"
+      }
+    }
+  },
+  {
+    "mode": "upload",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "bytes": 2,
+      "created_at": 2,
+      "expires_at": 2,
+      "filename": "fixture",
+      "object": "upload",
+      "purpose": "fixture",
+      "status": "pending",
+      "file": {
+        "id": "fixture",
+        "bytes": 2,
+        "created_at": 2,
+        "filename": "fixture",
+        "object": "file",
+        "purpose": "assistants",
+        "status": "uploaded",
+        "expires_at": 2,
+        "status_details": "fixture"
+      }
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "bytes": 2,
+      "created_at": 2,
+      "expires_at": 2,
+      "filename": "fixture",
+      "object": "upload",
+      "purpose": "fixture",
+      "status": "pending",
+      "file": {
+        "id": "fixture",
+        "bytes": 2,
+        "created_at": 2,
+        "filename": "fixture",
+        "object": "file",
+        "purpose": "assistants",
+        "status": "uploaded",
+        "expires_at": 2,
+        "status_details": "fixture"
+      }
+    }
+  },
+  {
+    "mode": "upload",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "bytes": 2,
+      "created_at": 2,
+      "expires_at": 2,
+      "filename": "fixture",
+      "object": "upload",
+      "purpose": "fixture",
+      "status": "pending",
+      "file": {
+        "id": "fixture",
+        "bytes": 2,
+        "created_at": 2,
+        "filename": "fixture",
+        "object": "file",
+        "purpose": "assistants",
+        "status": "uploaded",
+        "expires_at": 2,
+        "status_details": "fixture"
+      }
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "bytes": 2,
+      "created_at": 2,
+      "expires_at": 2,
+      "filename": "fixture",
+      "object": "upload",
+      "purpose": "fixture",
+      "status": "pending",
+      "file": {
+        "id": "fixture",
+        "bytes": 2,
+        "created_at": 2,
+        "filename": "fixture",
+        "object": "file",
+        "purpose": "assistants",
+        "status": "uploaded",
+        "expires_at": 2,
+        "status_details": "fixture"
+      }
+    }
+  },
+  {
+    "mode": "upload",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "upload",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "bytes": null,
+      "created_at": null,
+      "expires_at": null,
+      "filename": null,
+      "object": null,
+      "purpose": null,
+      "status": null,
+      "file": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "upload",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "upload",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "bytes": null,
+      "created_at": null,
+      "expires_at": null,
+      "filename": null,
+      "object": null,
+      "purpose": null,
+      "status": null,
+      "file": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "upload",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "status": "future_status",
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "async_": false
+    }
+  },
+  {
+    "mode": "upload",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "bytes": null,
+      "created_at": null,
+      "expires_at": null,
+      "filename": null,
+      "object": null,
+      "purpose": null,
+      "status": "future_status",
+      "file": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "async_": false
+    }
+  },
+  {
+    "mode": "upload",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "status": "future_status",
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "async_": false
+    }
+  },
+  {
+    "mode": "upload",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "bytes": null,
+      "created_at": null,
+      "expires_at": null,
+      "filename": null,
+      "object": null,
+      "purpose": null,
+      "status": "future_status",
+      "file": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "async_": false
+    }
+  },
+  {
+    "mode": "upload_part",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "object": "upload.part",
+      "upload_id": "fixture"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "object": "upload.part",
+      "upload_id": "fixture"
+    }
+  },
+  {
+    "mode": "upload_part",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "object": "upload.part",
+      "upload_id": "fixture"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "object": "upload.part",
+      "upload_id": "fixture"
+    }
+  },
+  {
+    "mode": "upload_part",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "object": "upload.part",
+      "upload_id": "fixture"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "object": "upload.part",
+      "upload_id": "fixture"
+    }
+  },
+  {
+    "mode": "upload_part",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "object": "upload.part",
+      "upload_id": "fixture"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "object": "upload.part",
+      "upload_id": "fixture"
+    }
+  },
+  {
+    "mode": "upload_part",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "upload_part",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "object": null,
+      "upload_id": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "upload_part",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "upload_part",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "object": null,
+      "upload_id": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "upload_part",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "upload_part",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "object": null,
+      "upload_id": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "upload_part",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "upload_part",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "object": null,
+      "upload_id": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "video",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "completed_at": 2,
+      "created_at": 2,
+      "error": {
+        "code": "fixture",
+        "message": "fixture",
+        "headers": {
+          "unknown": "fixture"
+        },
+        "misalignment": {
+          "detailed_explanation": "fixture",
+          "error_type": "fixture",
+          "review_target": "fixture",
+          "steer": {
+            "message": "fixture"
+          }
+        },
+        "param": "fixture",
+        "type": "fixture"
+      },
+      "expires_at": 2,
+      "model": "fixture",
+      "object": "video",
+      "progress": 2,
+      "prompt": "fixture",
+      "remixed_from_video_id": "fixture",
+      "seconds": "fixture",
+      "size": "720x1280",
+      "status": "queued"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "completed_at": 2,
+      "created_at": 2,
+      "error": {
+        "code": "fixture",
+        "message": "fixture",
+        "headers": {
+          "unknown": "fixture"
+        },
+        "misalignment": {
+          "detailed_explanation": "fixture",
+          "error_type": "fixture",
+          "review_target": "fixture",
+          "steer": {
+            "message": "fixture"
+          }
+        },
+        "param": "fixture",
+        "type": "fixture"
+      },
+      "expires_at": 2,
+      "model": "fixture",
+      "object": "video",
+      "progress": 2,
+      "prompt": "fixture",
+      "remixed_from_video_id": "fixture",
+      "seconds": "fixture",
+      "size": "720x1280",
+      "status": "queued"
+    }
+  },
+  {
+    "mode": "video",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "completed_at": 2,
+      "created_at": 2,
+      "error": {
+        "code": "fixture",
+        "message": "fixture",
+        "headers": {
+          "unknown": "fixture"
+        },
+        "misalignment": {
+          "detailed_explanation": "fixture",
+          "error_type": "fixture",
+          "review_target": "fixture",
+          "steer": {
+            "message": "fixture"
+          }
+        },
+        "param": "fixture",
+        "type": "fixture"
+      },
+      "expires_at": 2,
+      "model": "fixture",
+      "object": "video",
+      "progress": 2,
+      "prompt": "fixture",
+      "remixed_from_video_id": "fixture",
+      "seconds": "fixture",
+      "size": "720x1280",
+      "status": "queued"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "completed_at": 2,
+      "created_at": 2,
+      "error": {
+        "code": "fixture",
+        "message": "fixture",
+        "headers": {
+          "unknown": "fixture"
+        },
+        "misalignment": {
+          "detailed_explanation": "fixture",
+          "error_type": "fixture",
+          "review_target": "fixture",
+          "steer": {
+            "message": "fixture"
+          }
+        },
+        "param": "fixture",
+        "type": "fixture"
+      },
+      "expires_at": 2,
+      "model": "fixture",
+      "object": "video",
+      "progress": 2,
+      "prompt": "fixture",
+      "remixed_from_video_id": "fixture",
+      "seconds": "fixture",
+      "size": "720x1280",
+      "status": "queued"
+    }
+  },
+  {
+    "mode": "video",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "completed_at": 2,
+      "created_at": 2,
+      "error": {
+        "code": "fixture",
+        "message": "fixture",
+        "headers": {
+          "unknown": "fixture"
+        },
+        "misalignment": {
+          "detailed_explanation": "fixture",
+          "error_type": "fixture",
+          "review_target": "fixture",
+          "steer": {
+            "message": "fixture"
+          }
+        },
+        "param": "fixture",
+        "type": "fixture"
+      },
+      "expires_at": 2,
+      "model": "fixture",
+      "object": "video",
+      "progress": 2,
+      "prompt": "fixture",
+      "remixed_from_video_id": "fixture",
+      "seconds": "fixture",
+      "size": "720x1280",
+      "status": "queued"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "completed_at": 2,
+      "created_at": 2,
+      "error": {
+        "code": "fixture",
+        "message": "fixture",
+        "headers": {
+          "unknown": "fixture"
+        },
+        "misalignment": {
+          "detailed_explanation": "fixture",
+          "error_type": "fixture",
+          "review_target": "fixture",
+          "steer": {
+            "message": "fixture"
+          }
+        },
+        "param": "fixture",
+        "type": "fixture"
+      },
+      "expires_at": 2,
+      "model": "fixture",
+      "object": "video",
+      "progress": 2,
+      "prompt": "fixture",
+      "remixed_from_video_id": "fixture",
+      "seconds": "fixture",
+      "size": "720x1280",
+      "status": "queued"
+    }
+  },
+  {
+    "mode": "video",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "completed_at": 2,
+      "created_at": 2,
+      "error": {
+        "code": "fixture",
+        "message": "fixture",
+        "headers": {
+          "unknown": "fixture"
+        },
+        "misalignment": {
+          "detailed_explanation": "fixture",
+          "error_type": "fixture",
+          "review_target": "fixture",
+          "steer": {
+            "message": "fixture"
+          }
+        },
+        "param": "fixture",
+        "type": "fixture"
+      },
+      "expires_at": 2,
+      "model": "fixture",
+      "object": "video",
+      "progress": 2,
+      "prompt": "fixture",
+      "remixed_from_video_id": "fixture",
+      "seconds": "fixture",
+      "size": "720x1280",
+      "status": "queued"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "completed_at": 2,
+      "created_at": 2,
+      "error": {
+        "code": "fixture",
+        "message": "fixture",
+        "headers": {
+          "unknown": "fixture"
+        },
+        "misalignment": {
+          "detailed_explanation": "fixture",
+          "error_type": "fixture",
+          "review_target": "fixture",
+          "steer": {
+            "message": "fixture"
+          }
+        },
+        "param": "fixture",
+        "type": "fixture"
+      },
+      "expires_at": 2,
+      "model": "fixture",
+      "object": "video",
+      "progress": 2,
+      "prompt": "fixture",
+      "remixed_from_video_id": "fixture",
+      "seconds": "fixture",
+      "size": "720x1280",
+      "status": "queued"
+    }
+  },
+  {
+    "mode": "video",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "video",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "completed_at": null,
+      "created_at": null,
+      "error": null,
+      "expires_at": null,
+      "model": null,
+      "object": null,
+      "progress": null,
+      "prompt": null,
+      "remixed_from_video_id": null,
+      "seconds": null,
+      "size": null,
+      "status": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "video",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "video",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "completed_at": null,
+      "created_at": null,
+      "error": null,
+      "expires_at": null,
+      "model": null,
+      "object": null,
+      "progress": null,
+      "prompt": null,
+      "remixed_from_video_id": null,
+      "seconds": null,
+      "size": null,
+      "status": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "video",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "status": "future_status",
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "async_": false
+    }
+  },
+  {
+    "mode": "video",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "completed_at": null,
+      "created_at": null,
+      "error": null,
+      "expires_at": null,
+      "model": null,
+      "object": null,
+      "progress": null,
+      "prompt": null,
+      "remixed_from_video_id": null,
+      "seconds": null,
+      "size": null,
+      "status": "future_status",
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "async_": false
+    }
+  },
+  {
+    "mode": "video",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "status": "future_status",
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "async_": false
+    }
+  },
+  {
+    "mode": "video",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "completed_at": null,
+      "created_at": null,
+      "error": null,
+      "expires_at": null,
+      "model": null,
+      "object": null,
+      "progress": null,
+      "prompt": null,
+      "remixed_from_video_id": null,
+      "seconds": null,
+      "size": null,
+      "status": "future_status",
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "async_": false
+    }
+  },
+  {
+    "mode": "video_delete_response",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "video.deleted"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "video.deleted"
+    }
+  },
+  {
+    "mode": "video_delete_response",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "video.deleted"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "video.deleted"
+    }
+  },
+  {
+    "mode": "video_delete_response",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "video.deleted"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "video.deleted"
+    }
+  },
+  {
+    "mode": "video_delete_response",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "video.deleted"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "deleted": false,
+      "object": "video.deleted"
+    }
+  },
+  {
+    "mode": "video_delete_response",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "video_delete_response",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "deleted": null,
+      "object": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "video_delete_response",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "video_delete_response",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "deleted": null,
+      "object": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "video_delete_response",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "video_delete_response",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "deleted": null,
+      "object": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "video_delete_response",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "video_delete_response",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "deleted": null,
+      "object": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "video_create_character_response",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture"
+    }
+  },
+  {
+    "mode": "video_create_character_response",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture"
+    }
+  },
+  {
+    "mode": "video_create_character_response",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture"
+    }
+  },
+  {
+    "mode": "video_create_character_response",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture"
+    }
+  },
+  {
+    "mode": "video_create_character_response",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "video_create_character_response",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "name": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "video_create_character_response",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "video_create_character_response",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "name": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "video_create_character_response",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "video_create_character_response",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "name": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "video_create_character_response",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "video_create_character_response",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "name": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "video_get_character_response",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture"
+    }
+  },
+  {
+    "mode": "video_get_character_response",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture"
+    }
+  },
+  {
+    "mode": "video_get_character_response",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture"
+    }
+  },
+  {
+    "mode": "video_get_character_response",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "name": "fixture"
+    }
+  },
+  {
+    "mode": "video_get_character_response",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "video_get_character_response",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "name": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "video_get_character_response",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "video_get_character_response",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "name": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "video_get_character_response",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "video_get_character_response",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "name": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "video_get_character_response",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "video_get_character_response",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "created_at": null,
+      "name": null,
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "transcription_event",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "end": 0.5,
+      "speaker": "fixture",
+      "start": 0.5,
+      "text": "fixture",
+      "type": "transcript.text.segment"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "end": 0.5,
+      "speaker": "fixture",
+      "start": 0.5,
+      "text": "fixture",
+      "type": "transcript.text.segment"
+    }
+  },
+  {
+    "mode": "transcription_event",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "end": 0.5,
+      "speaker": "fixture",
+      "start": 0.5,
+      "text": "fixture",
+      "type": "transcript.text.segment"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "end": 0.5,
+      "speaker": "fixture",
+      "start": 0.5,
+      "text": "fixture",
+      "type": "transcript.text.segment"
+    }
+  },
+  {
+    "mode": "transcription_event",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "end": 0.5,
+      "speaker": "fixture",
+      "start": 0.5,
+      "text": "fixture",
+      "type": "transcript.text.segment"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "id": "fixture",
+      "end": 0.5,
+      "speaker": "fixture",
+      "start": 0.5,
+      "text": "fixture",
+      "type": "transcript.text.segment"
+    }
+  },
+  {
+    "mode": "transcription_event",
+    "kind": "complete",
+    "input": {
+      "id": "fixture",
+      "end": 0.5,
+      "speaker": "fixture",
+      "start": 0.5,
+      "text": "fixture",
+      "type": "transcript.text.segment"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": "fixture",
+      "end": 0.5,
+      "speaker": "fixture",
+      "start": 0.5,
+      "text": "fixture",
+      "type": "transcript.text.segment"
+    }
+  },
+  {
+    "mode": "transcription_event",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "transcription_event",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "end": null,
+      "speaker": null,
+      "start": null,
+      "text": null,
+      "type": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "transcription_event",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "transcription_event",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "end": null,
+      "speaker": null,
+      "start": null,
+      "text": null,
+      "type": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "transcription_event",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "type": "future_type",
+      "unknown_extra": false,
+      "null_extra": null,
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "transcription_event",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "end": null,
+      "speaker": null,
+      "start": null,
+      "text": null,
+      "type": "future_type",
+      "unknown_extra": false,
+      "null_extra": null,
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "transcription_event",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "type": "future_type",
+      "unknown_extra": false,
+      "null_extra": null,
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "transcription_event",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "id": null,
+      "end": null,
+      "speaker": null,
+      "start": null,
+      "text": null,
+      "type": "future_type",
+      "unknown_extra": false,
+      "null_extra": null,
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "image_gen_event",
+    "kind": "complete",
+    "input": {
+      "b64_json": "fixture",
+      "background": "transparent",
+      "created_at": 2,
+      "output_format": "png",
+      "partial_image_index": 2,
+      "quality": "low",
+      "size": "fixture",
+      "type": "image_generation.partial_image"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "b64_json": "fixture",
+      "background": "transparent",
+      "created_at": 2,
+      "output_format": "png",
+      "partial_image_index": 2,
+      "quality": "low",
+      "size": "fixture",
+      "type": "image_generation.partial_image"
+    }
+  },
+  {
+    "mode": "image_gen_event",
+    "kind": "complete",
+    "input": {
+      "b64_json": "fixture",
+      "background": "transparent",
+      "created_at": 2,
+      "output_format": "png",
+      "partial_image_index": 2,
+      "quality": "low",
+      "size": "fixture",
+      "type": "image_generation.partial_image"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "b64_json": "fixture",
+      "background": "transparent",
+      "created_at": 2,
+      "output_format": "png",
+      "partial_image_index": 2,
+      "quality": "low",
+      "size": "fixture",
+      "type": "image_generation.partial_image"
+    }
+  },
+  {
+    "mode": "image_gen_event",
+    "kind": "complete",
+    "input": {
+      "b64_json": "fixture",
+      "background": "transparent",
+      "created_at": 2,
+      "output_format": "png",
+      "partial_image_index": 2,
+      "quality": "low",
+      "size": "fixture",
+      "type": "image_generation.partial_image"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "b64_json": "fixture",
+      "background": "transparent",
+      "created_at": 2,
+      "output_format": "png",
+      "partial_image_index": 2,
+      "quality": "low",
+      "size": "fixture",
+      "type": "image_generation.partial_image"
+    }
+  },
+  {
+    "mode": "image_gen_event",
+    "kind": "complete",
+    "input": {
+      "b64_json": "fixture",
+      "background": "transparent",
+      "created_at": 2,
+      "output_format": "png",
+      "partial_image_index": 2,
+      "quality": "low",
+      "size": "fixture",
+      "type": "image_generation.partial_image"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "b64_json": "fixture",
+      "background": "transparent",
+      "created_at": 2,
+      "output_format": "png",
+      "partial_image_index": 2,
+      "quality": "low",
+      "size": "fixture",
+      "type": "image_generation.partial_image"
+    }
+  },
+  {
+    "mode": "image_gen_event",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "image_gen_event",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "b64_json": null,
+      "background": null,
+      "created_at": null,
+      "output_format": null,
+      "partial_image_index": null,
+      "quality": null,
+      "size": null,
+      "type": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "image_gen_event",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "image_gen_event",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "b64_json": null,
+      "background": null,
+      "created_at": null,
+      "output_format": null,
+      "partial_image_index": null,
+      "quality": null,
+      "size": null,
+      "type": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "image_gen_event",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "type": "future_type",
+      "unknown_extra": false,
+      "null_extra": null,
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "image_gen_event",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "b64_json": null,
+      "background": null,
+      "created_at": null,
+      "output_format": null,
+      "partial_image_index": null,
+      "quality": null,
+      "size": null,
+      "type": "future_type",
+      "unknown_extra": false,
+      "null_extra": null,
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "image_gen_event",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "type": "future_type",
+      "unknown_extra": false,
+      "null_extra": null,
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "image_gen_event",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "b64_json": null,
+      "background": null,
+      "created_at": null,
+      "output_format": null,
+      "partial_image_index": null,
+      "quality": null,
+      "size": null,
+      "type": "future_type",
+      "unknown_extra": false,
+      "null_extra": null,
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "image_edit_event",
+    "kind": "complete",
+    "input": {
+      "b64_json": "fixture",
+      "background": "transparent",
+      "created_at": 2,
+      "output_format": "png",
+      "partial_image_index": 2,
+      "quality": "low",
+      "size": "fixture",
+      "type": "image_edit.partial_image"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "b64_json": "fixture",
+      "background": "transparent",
+      "created_at": 2,
+      "output_format": "png",
+      "partial_image_index": 2,
+      "quality": "low",
+      "size": "fixture",
+      "type": "image_edit.partial_image"
+    }
+  },
+  {
+    "mode": "image_edit_event",
+    "kind": "complete",
+    "input": {
+      "b64_json": "fixture",
+      "background": "transparent",
+      "created_at": 2,
+      "output_format": "png",
+      "partial_image_index": 2,
+      "quality": "low",
+      "size": "fixture",
+      "type": "image_edit.partial_image"
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "b64_json": "fixture",
+      "background": "transparent",
+      "created_at": 2,
+      "output_format": "png",
+      "partial_image_index": 2,
+      "quality": "low",
+      "size": "fixture",
+      "type": "image_edit.partial_image"
+    }
+  },
+  {
+    "mode": "image_edit_event",
+    "kind": "complete",
+    "input": {
+      "b64_json": "fixture",
+      "background": "transparent",
+      "created_at": 2,
+      "output_format": "png",
+      "partial_image_index": 2,
+      "quality": "low",
+      "size": "fixture",
+      "type": "image_edit.partial_image"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "b64_json": "fixture",
+      "background": "transparent",
+      "created_at": 2,
+      "output_format": "png",
+      "partial_image_index": 2,
+      "quality": "low",
+      "size": "fixture",
+      "type": "image_edit.partial_image"
+    }
+  },
+  {
+    "mode": "image_edit_event",
+    "kind": "complete",
+    "input": {
+      "b64_json": "fixture",
+      "background": "transparent",
+      "created_at": 2,
+      "output_format": "png",
+      "partial_image_index": 2,
+      "quality": "low",
+      "size": "fixture",
+      "type": "image_edit.partial_image"
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "b64_json": "fixture",
+      "background": "transparent",
+      "created_at": 2,
+      "output_format": "png",
+      "partial_image_index": 2,
+      "quality": "low",
+      "size": "fixture",
+      "type": "image_edit.partial_image"
+    }
+  },
+  {
+    "mode": "image_edit_event",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "image_edit_event",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "b64_json": null,
+      "background": null,
+      "created_at": null,
+      "output_format": null,
+      "partial_image_index": null,
+      "quality": null,
+      "size": null,
+      "type": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "image_edit_event",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "image_edit_event",
+    "kind": "presence",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "b64_json": null,
+      "background": null,
+      "created_at": null,
+      "output_format": null,
+      "partial_image_index": null,
+      "quality": null,
+      "size": null,
+      "type": null,
+      "unknown_extra": false,
+      "null_extra": null
+    }
+  },
+  {
+    "mode": "image_edit_event",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": true
+    },
+    "expected": {
+      "type": "future_type",
+      "unknown_extra": false,
+      "null_extra": null,
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "image_edit_event",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "native",
+      "exclude_unset": false
+    },
+    "expected": {
+      "b64_json": null,
+      "background": null,
+      "created_at": null,
+      "output_format": null,
+      "partial_image_index": null,
+      "quality": null,
+      "size": null,
+      "type": "future_type",
+      "unknown_extra": false,
+      "null_extra": null,
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "image_edit_event",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": true
+    },
+    "expected": {
+      "type": "future_type",
+      "unknown_extra": false,
+      "null_extra": null,
+      "status": "future_status",
+      "async_": false
+    }
+  },
+  {
+    "mode": "image_edit_event",
+    "kind": "unknown",
+    "input": {
+      "unknown_extra": false,
+      "null_extra": null,
+      "type": "future_type",
+      "status": "future_status",
+      "async_": false
+    },
+    "options": {
+      "mode": "json",
+      "exclude_unset": false
+    },
+    "expected": {
+      "b64_json": null,
+      "background": null,
+      "created_at": null,
+      "output_format": null,
+      "partial_image_index": null,
+      "quality": null,
+      "size": null,
+      "type": "future_type",
+      "unknown_extra": false,
+      "null_extra": null,
+      "status": "future_status",
+      "async_": false
+    }
+  }
+]

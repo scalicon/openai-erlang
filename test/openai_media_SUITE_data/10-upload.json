@@ -1,0 +1,10 @@
+{
+  "id": "fixture",
+  "object": "upload",
+  "bytes": 127,
+  "created_at": 1795859392,
+  "filename": "stage52.jsonl",
+  "purpose": "batch",
+  "status": "pending",
+  "expires_at": 1795862992
+}

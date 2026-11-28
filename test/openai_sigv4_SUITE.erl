@@ -67,17 +67,17 @@ canonical_vectors(Config) ->
                 headers => maps:to_list(maps:get(<<"headers">>, Row)),
                 body => maps:get(<<"body">>, Row)
             },
-            {ok, Signed} = openai_sigv4:sign(
-                Wire,
-                #{
+            {ok, Signed} = openai_sigv4:sign(Wire, #{
+                credentials => #{
                     access_key_id => <<"FAKEACCESS">>,
                     secret_access_key => <<"fake-secret">>,
                     session_token => maps:get(<<"token">>, Row)
                 },
-                <<"us-east-1">>,
-                maps:get(<<"service">>, Row),
-                <<"20250102T030405Z">>
-            ),
+                region => <<"us-east-1">>,
+                service => maps:get(<<"service">>, Row),
+                timestamp => <<"20250102T030405Z">>,
+                style => aws
+            }),
             ?assertEqual(maps:get(<<"expected">>, Row), maps:from_list(maps:get(headers, Signed)))
         end,
         json:decode(Bytes)
@@ -120,13 +120,13 @@ invalid_inputs(_) ->
         fun(Credentials) ->
             ?assertMatch(
                 {error, #{kind := invalid_argument}},
-                openai_sigv4:sign(
-                    wire(),
-                    Credentials,
-                    <<"us-east-1">>,
-                    <<"bedrock-mantle">>,
-                    <<"20250102T030405Z">>
-                )
+                openai_sigv4:sign(wire(), #{
+                    credentials => Credentials,
+                    region => <<"us-east-1">>,
+                    service => <<"bedrock-mantle">>,
+                    timestamp => <<"20250102T030405Z">>,
+                    style => aws
+                })
             )
         end,
         [
@@ -137,17 +137,17 @@ invalid_inputs(_) ->
     ).
 
 sign(Wire) ->
-    openai_sigv4:sign(
-        Wire,
-        #{
+    openai_sigv4:sign(Wire, #{
+        credentials => #{
             access_key_id => <<"AKIDEXAMPLE">>,
             secret_access_key => <<"wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY">>,
             session_token => <<"fixture-session-token">>
         },
-        <<"us-east-1">>,
-        <<"bedrock-mantle">>,
-        <<"20250102T030405Z">>
-    ).
+        region => <<"us-east-1">>,
+        service => <<"bedrock-mantle">>,
+        timestamp => <<"20250102T030405Z">>,
+        style => aws
+    }).
 
 wire() ->
     #{

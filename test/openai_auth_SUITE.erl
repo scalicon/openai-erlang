@@ -29,6 +29,12 @@
     exhausted_401/1
 ]).
 
+%% One blocked exchange's asynchronous resources; the Client/coordinator are
+%% separate from job/worker/monitor identity and no cleanup assertion is removed.
+-type blocked_exchange() :: #{
+    auth_job_pid := pid(), request_worker_pid := pid(), request_monitor := reference()
+}.
+
 suite() ->
     [{timetrap, {seconds, 30}}].
 
@@ -480,7 +486,9 @@ file_rotation(_) ->
     end.
 
 close_disabled_timers(_) ->
-    blocking(fun(C, Pid, Job, Worker, M) ->
+    blocking(fun(
+        C, Pid, #{auth_job_pid := Job, request_worker_pid := Worker, request_monitor := M}
+    ) ->
         #{requests := Requests} = sys:get_state(Pid),
         [Driver] = [P || #{pid := P} <- maps:values(Requests)],
         DM = monitor(process, Driver),
@@ -498,7 +506,9 @@ close_disabled_timers(_) ->
     end).
 
 cancel_disabled_timers(_) ->
-    blocking(fun(C, Pid, Job, Worker, M) ->
+    blocking(fun(
+        C, Pid, #{auth_job_pid := Job, request_worker_pid := Worker, request_monitor := M}
+    ) ->
         JM = monitor(process, Job),
         %% The public buffered API owns its ref; this targets the registered
         %% transport operation using its known test coordinator state.
@@ -514,7 +524,9 @@ cancel_disabled_timers(_) ->
     end).
 
 application_shutdown(_) ->
-    blocking(fun(_, Pid, Job, Worker, M) ->
+    blocking(fun(
+        _, Pid, #{auth_job_pid := Job, request_worker_pid := Worker, request_monitor := M}
+    ) ->
         PM = monitor(process, Pid),
         JM = monitor(process, Job),
         ok = application:stop(openai),
@@ -528,6 +540,7 @@ application_shutdown(_) ->
         {ok, _} = application:ensure_all_started(openai)
     end).
 
+-spec blocking(fun((openai:client(), pid(), blocked_exchange()) -> any())) -> any().
 blocking(Fun) ->
     with_fixture([], [], fun(F) ->
         Parent = self(),
@@ -550,7 +563,7 @@ blocking(Fun) ->
                     after 3000 -> error(no_refresh)
                     end,
                 try
-                    Fun(D, Pid, J, W, M)
+                    Fun(D, Pid, #{auth_job_pid => J, request_worker_pid => W, request_monitor => M})
                 after
                     case is_process_alive(W) of
                         true -> exit(W, kill);

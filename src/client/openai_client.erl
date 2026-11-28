@@ -14,7 +14,7 @@
 -export([webhook_secret/1]).
 -export([acquire/4, release/1, cancel/2]).
 -export([http_target/1, http_cancel/3]).
--export([new_auth/0, auth_close/1, auth_token/5, auth_invalidate/3, auth_transport/4]).
+-export([new_auth/0, auth_close/1, auth_token/3, auth_invalidate/3, auth_transport/4]).
 -export([
     init/1,
     handle_call/3,
@@ -33,6 +33,46 @@
 %% Pinned Python copy(api_key="") transition out of subject workload auth only.
 %% Never used for auth I/O, workload requests or missing-credential validation.
 -define(WORKLOAD_TRANSITION_KEY, <<"workload-identity-auth">>).
+
+%% Per-attempt admission is distinct from request registration. Required layers
+%% remain separate; grouping does not alter reuse isolation or capacity policy.
+%% Standalone and HTTP auth waits share existing views/jobs. No callback is run
+%% by this grouping; total_deadline is absolute monotonic ms or infinity.
+%% The close caller owns this monitor. wait_budget_ms is the existing finite
+%% cleanup wait, not a successful-cleanup promise or an HTTP deadline.
+-type close_wait() :: #{
+    client_pid := pid(),
+    monitor := reference(),
+    context_ref := reference(),
+    wait_budget_ms := non_neg_integer()
+}.
+
+-type token_wait() :: #{
+    view := reference(),
+    total_deadline := openai_timeout:deadline(),
+    request_ref := reference() | undefined
+}.
+
+-type connection_admission() :: #{
+    attempt_ref := reference(),
+    config := config(),
+    timeouts := pos_integer() | openai_timeout:phases(),
+    transport := trust()
+}.
+-type connection_identity() :: #{
+    attempt_ref := reference(),
+    lease_ref := reference(),
+    worker_pid := pid(),
+    gun_pid := pid()
+}.
+%% Absolute monotonic total deadline; capacity is computed at registration, not
+%% a pool timeout. The coordinator owns links/monitors until confirmed cleanup.
+-type request_admission() :: #{
+    config := config(),
+    request_ref := reference(),
+    total_deadline := openai_timeout:deadline(),
+    capacity_available => boolean()
+}.
 
 -type api_key() ::
     binary()
@@ -446,7 +486,9 @@ close_with_budget(
 ->
     Monitor = monitor(process, Pid),
     try
-        close_result(call(Client, {close, Context}, close), Pid, Monitor, Context, Wait)
+        close_result(call(Client, {close, Context}, close), #{
+            client_pid => Pid, monitor => Monitor, context_ref => Context, wait_budget_ms => Wait
+        })
     after
         demonitor(Monitor, [flush])
     end;
@@ -502,7 +544,9 @@ handle_call({close, Context}, _, #{context := Context} = State) ->
 handle_call({is_closed, Context}, _, #{context := Context, status := Status} = State) ->
     {reply, Status =/= running, State};
 handle_call({connection_started, Attempt, Lease, Worker, Gun}, _, State) ->
-    register_connection(Attempt, Lease, Worker, Gun, State);
+    register_connection(
+        #{attempt_ref => Attempt, lease_ref => Lease, worker_pid => Worker, gun_pid => Gun}, State
+    );
 handle_call({release, Context, Attempt, Lease}, From, #{context := Context} = State) ->
     stop_attempt(Attempt, Lease, From, State);
 handle_call({cancel, Context, Attempt}, From, #{context := Context} = State) ->
@@ -524,12 +568,14 @@ handle_call(
 ) ->
     case
         openai_auth_cache:get(
-            View,
             Source,
-            {self(), Context},
-            Deadline,
-            From,
-            Request,
+            #{
+                view => View,
+                target => {self(), Context},
+                total_deadline => Deadline,
+                reply_to => From,
+                request_ref => Request
+            },
             Cache,
             erlang:monotonic_time(millisecond)
         )
@@ -548,19 +594,41 @@ handle_call(
     From,
     #{context := Context, config := Base} = State
 ) ->
-    acquire_connection(Attempt, maps:merge(Base, Overrides), Timeout, Trust, From, State);
+    acquire_connection(
+        #{
+            attempt_ref => Attempt,
+            config => maps:merge(Base, Overrides),
+            timeouts => Timeout,
+            transport => Trust
+        },
+        From,
+        State
+    );
 handle_call(
     {checkout, Context, URL, Attempt, Timeout, Trust},
     From,
     #{context := Context, config := Base} = State
 ) ->
-    checkout(Attempt, Base#{base_url := URL}, Timeout, Trust, From, State);
+    checkout(
+        #{
+            attempt_ref => Attempt,
+            config => Base#{base_url := URL},
+            timeouts => Timeout,
+            transport => Trust
+        },
+        From,
+        State
+    );
 handle_call(
     {http_register, Context, Overrides, Ref, Deadline},
     From,
     #{context := Context, config := Base} = State
 ) ->
-    register_request(maps:merge(Base, Overrides), Ref, Deadline, From, State);
+    register_request(
+        #{config => maps:merge(Base, Overrides), request_ref => Ref, total_deadline => Deadline},
+        From,
+        State
+    );
 handle_call(_, _, State) ->
     {reply, invalid_handle(), State}.
 
@@ -577,9 +645,17 @@ handle_cast(_, State) ->
 -doc false.
 -spec handle_info(term(), state()) -> {noreply, state()} | {stop, closed_reason(), state()}.
 handle_info({connection_ready, Attempt, Lease, Worker, Gun}, State) ->
-    connection_ready(Attempt, Lease, Worker, Gun, #{}, State);
+    connection_ready(
+        #{attempt_ref => Attempt, lease_ref => Lease, worker_pid => Worker, gun_pid => Gun},
+        #{},
+        State
+    );
 handle_info({connection_ready, Attempt, Lease, Worker, Gun, Route}, State) ->
-    connection_ready(Attempt, Lease, Worker, Gun, Route, State);
+    connection_ready(
+        #{attempt_ref => Attempt, lease_ref => Lease, worker_pid => Worker, gun_pid => Gun},
+        Route,
+        State
+    );
 handle_info({connection_failed, Attempt, Lease, Worker}, State) ->
     connection_failed(Attempt, Lease, Worker, State);
 handle_info({connection_timeout, Attempt, Lease, Worker, Phase}, #{connections := Entries} = State) ->
@@ -597,15 +673,15 @@ handle_info({'DOWN', Monitor, process, _, _}, State) ->
 handle_info({auth_source_selected, View, Pid, JobRef, Selected}, #{auth := Cache} = State) when
     is_map(Selected)
 ->
-    {noreply, State#{auth := openai_auth_cache:selected(View, Pid, JobRef, Selected, Cache)}};
+    {noreply, State#{
+        auth := openai_auth_cache:selected(
+            #{view => View, pid => Pid, request_ref => JobRef}, Selected, Cache
+        )
+    }};
 handle_info({auth_result, View, Pid, JobRef, Result}, #{auth := Cache} = State) ->
     transition(State#{
         auth := openai_auth_cache:result(
-            View,
-            Pid,
-            JobRef,
-            Result,
-            Cache
+            #{view => View, pid => Pid, request_ref => JobRef}, Result, Cache
         )
     });
 handle_info({auth_timeout, View, M}, #{auth := Cache} = State) ->
@@ -671,34 +747,54 @@ format_status(Status) ->
 call_timeout() ->
     1000.
 
--spec acquire_connection(
-    reference(),
-    config(),
-    pos_integer() | openai_timeout:phases(),
-    trust(),
-    gen_server:from(),
-    state()
-) -> {reply, failure(), state()} | {noreply, state()}.
-acquire_connection(Attempt, Config, Timeout, Trust, From, #{connections := Entries} = State) ->
+-spec acquire_connection(connection_admission(), gen_server:from(), state()) ->
+    {reply, failure(), state()} | {noreply, state()}.
+acquire_connection(
+    #{attempt_ref := Attempt, config := Config, timeouts := Timeout, transport := Trust},
+    From,
+    #{connections := Entries} = State
+) ->
     case {maps:is_key(Attempt, Entries), map_size(Entries) < ?MAX_LEASES} of
         {true, _} ->
             {reply, failure(invalid_argument, <<"Attempt reference already in use">>), State};
         {_, false} ->
             {reply, failure(capacity_exceeded, <<"Connection capacity exhausted">>), State};
         {false, true} ->
-            start_connection(Attempt, Config, Timeout, Trust, From, State)
+            start_connection(
+                #{
+                    attempt_ref => Attempt,
+                    config => Config,
+                    timeouts => Timeout,
+                    transport => Trust
+                },
+                From,
+                State
+            )
     end.
 
+-spec start_connection(connection_admission(), gen_server:from(), state()) ->
+    {reply, failure(), state()} | {noreply, state()}.
 start_connection(
-    Attempt,
-    #{base_url := URL},
-    Timeout,
-    Trust,
+    #{
+        attempt_ref := Attempt,
+        config := #{base_url := URL},
+        timeouts := Timeout,
+        transport := Trust
+    },
     From,
     #{connections := Entries} = State
 ) ->
     Lease = make_ref(),
-    case openai_connection_worker:start_link(self(), Attempt, Lease, URL, Timeout, Trust) of
+    case
+        openai_connection_worker:start_link(#{
+            coordinator_pid => self(),
+            attempt_ref => Attempt,
+            lease_ref => Lease,
+            url => URL,
+            timeouts => Timeout,
+            transport => Trust
+        })
+    of
         {ok, Worker} ->
             Holder = element(1, From),
             Entry = #{
@@ -722,7 +818,11 @@ start_connection(
 
 %% Gun init registers before starting DNS/TCP/TLS. This closes the worker-death
 %% window between creating Gun and learning its PID; stale startups cannot connect.
-register_connection(Attempt, Lease, Worker, Gun, #{connections := Entries} = State) ->
+-spec register_connection(connection_identity(), state()) -> {reply, ok | failure(), state()}.
+register_connection(
+    #{attempt_ref := Attempt, lease_ref := Lease, worker_pid := Worker, gun_pid := Gun},
+    #{connections := Entries} = State
+) ->
     case maps:find(Attempt, Entries) of
         {ok, #{lease := Lease, worker := Worker, gun := undefined} = Entry} ->
             New = Entry#{gun := Gun, gun_monitor := monitor(process, Gun)},
@@ -736,11 +836,10 @@ register_connection(Attempt, Lease, Worker, Gun, #{connections := Entries} = Sta
             {reply, failure(cancelled, <<"Stale connection attempt">>), State}
     end.
 
+-spec connection_ready(connection_identity(), #{tunnel => gun:stream_ref()}, state()) ->
+    {noreply, state()}.
 connection_ready(
-    Attempt,
-    Lease,
-    Worker,
-    Gun,
+    #{attempt_ref := Attempt, lease_ref := Lease, worker_pid := Worker, gun_pid := Gun},
     Route,
     #{context := Context, connections := Entries} = State
 ) ->
@@ -954,10 +1053,12 @@ reuse_key(URL, Trust) ->
     {string:lowercase(Host), maps:get(port, URI, 443), CAs}.
 
 checkout(
-    Attempt,
-    #{base_url := URL} = Config,
-    Timeout,
-    Trust,
+    #{
+        attempt_ref := Attempt,
+        config := #{base_url := URL} = Config,
+        timeouts := Timeout,
+        transport := Trust
+    },
     From,
     #{connections := Entries} = State
 ) ->
@@ -987,7 +1088,16 @@ checkout(
             Updated = (maps:remove(Old, Entries))#{Attempt => New},
             {reply, {ok, Handle}, State#{connections := Updated}};
         {false, []} ->
-            acquire_connection(Attempt, Config, Timeout, Trust, From, State)
+            acquire_connection(
+                #{
+                    attempt_ref => Attempt,
+                    config => Config,
+                    timeouts => Timeout,
+                    transport => Trust
+                },
+                From,
+                State
+            )
     end.
 
 checkin(Attempt, Lease, #{connections := Entries, status := Status} = State) ->
@@ -1006,7 +1116,11 @@ clear_holder(#{holder_monitor := Monitor}) ->
     demonitor(Monitor, [flush]),
     ok.
 
-register_request(Config, Ref, Deadline, From, #{requests := Requests} = State) ->
+register_request(
+    #{config := Config, request_ref := Ref, total_deadline := Deadline},
+    From,
+    #{requests := Requests} = State
+) ->
     IO = maps:get(auth_io, Config, undefined),
     Private =
         case IO of
@@ -1029,16 +1143,29 @@ register_request(Config, Ref, Deadline, From, #{requests := Requests} = State) -
             {reply, closed(), State};
         false ->
             register_admitted(
-                Config,
-                Ref,
-                Deadline,
+                #{
+                    config => Config,
+                    request_ref => Ref,
+                    total_deadline => Deadline,
+                    capacity_available => Private orelse PublicCount < ?MAX_LEASES
+                },
                 From,
-                State,
-                Private orelse PublicCount < ?MAX_LEASES
+                State
             )
     end.
 
-register_admitted(Config, Ref, Deadline, From, #{requests := Requests} = State, Capacity) ->
+-spec register_admitted(request_admission(), gen_server:from(), state()) ->
+    {reply, {ok, config()} | failure(), state()}.
+register_admitted(
+    #{
+        config := Config,
+        request_ref := Ref,
+        total_deadline := Deadline,
+        capacity_available := Capacity
+    },
+    From,
+    #{requests := Requests} = State
+) ->
     case
         {
             maps:is_key(Ref, Requests),
@@ -1157,25 +1284,23 @@ new_auth() ->
         }}
     ).
 
--spec auth_token(
-    client() | {pid(), reference()},
-    reference(),
-    map(),
-    openai_timeout:deadline(),
-    reference() | undefined
-) ->
+-spec auth_token(client() | {pid(), reference()}, map(), token_wait()) ->
     {ok,
         binary()
         | openai_sigv4:credentials()
         | #{google_token := binary(), quota_project := binary() | null}}
     | failure().
-auth_token(#{coordinator := Pid, context := Context}, View, Source, Deadline, Request) ->
+auth_token(#{coordinator := Pid, context := Context}, Source, #{
+    view := View, total_deadline := Deadline, request_ref := Request
+}) ->
     auth_call(Pid, {auth_get, Context, View, Source, Deadline, Request});
-auth_token({Pid, Context}, View, Source, Deadline, Request) when
+auth_token({Pid, Context}, Source, #{
+    view := View, total_deadline := Deadline, request_ref := Request
+}) when
     is_pid(Pid), is_reference(Context)
 ->
     auth_call(Pid, {auth_get, Context, View, Source, Deadline, Request});
-auth_token(_, _, _, _, _) ->
+auth_token(_, _, #{view := _, total_deadline := _, request_ref := _}) ->
     invalid_handle().
 
 -spec auth_invalidate(client() | {pid(), reference()}, reference(), binary() | null) ->
@@ -1501,22 +1626,38 @@ call(#{coordinator := Pid, context := Context, overrides := Overrides}, Request,
 call(_, _, _) ->
     invalid_handle().
 
--spec close_result(reply(), pid(), reference(), reference(), pos_integer()) -> ok | failure().
-close_result(closing, Pid, Monitor, Context, Wait) ->
-    await_closed(Pid, Monitor, Context, closing, Wait);
-close_result({error, #{kind := closed}}, Pid, Monitor, Context, Wait) ->
-    await_closed(Pid, Monitor, Context, unconfirmed, Wait);
-close_result({error, #{kind := timeout}}, Pid, Monitor, Context, _Wait) ->
+-spec close_result(reply(), close_wait()) -> ok | failure().
+close_result(closing, #{
+    client_pid := Pid, monitor := Monitor, context_ref := Context, wait_budget_ms := Wait
+}) ->
+    await_closed(
+        #{client_pid => Pid, monitor => Monitor, context_ref => Context, wait_budget_ms => Wait},
+        closing
+    );
+close_result({error, #{kind := closed}}, #{
+    client_pid := Pid, monitor := Monitor, context_ref := Context, wait_budget_ms := Wait
+}) ->
+    await_closed(
+        #{client_pid => Pid, monitor => Monitor, context_ref => Context, wait_budget_ms => Wait},
+        unconfirmed
+    );
+close_result({error, #{kind := timeout}}, #{
+    client_pid := Pid, monitor := Monitor, context_ref := Context, wait_budget_ms := _Wait
+}) ->
     receive
         {'DOWN', Monitor, process, Pid, Reason} -> down_result(Reason, Context)
     after 0 -> close_timeout(acceptance, unconfirmed)
     end;
-close_result({error, _} = Error, _, _, _, _) ->
+close_result({error, _} = Error, #{
+    client_pid := _, monitor := _, context_ref := _, wait_budget_ms := _
+}) ->
     Error.
 
--spec await_closed(pid(), reference(), reference(), unconfirmed | closing, pos_integer()) ->
+-spec await_closed(close_wait(), unconfirmed | closing) ->
     ok | failure().
-await_closed(Pid, Monitor, Context, State, Wait) ->
+await_closed(
+    #{client_pid := Pid, monitor := Monitor, context_ref := Context, wait_budget_ms := Wait}, State
+) ->
     receive
         {'DOWN', Monitor, process, Pid, Reason} -> down_result(Reason, Context)
     after Wait -> close_timeout(termination, State)

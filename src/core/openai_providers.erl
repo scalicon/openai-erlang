@@ -255,7 +255,13 @@ authorize(#{source := #{type := Type}} = Definition, Wire, Credentials) when
                                 [{<<"host">>, openai_sigv4:host_header(maps:get(url, Wire))}]
                         }
                 end,
-            openai_sigv4:sign(WithHost, Credentials, Region, Service, timestamp());
+            openai_sigv4:sign(WithHost, #{
+                credentials => Credentials,
+                region => Region,
+                service => Service,
+                timestamp => timestamp(),
+                style => aws
+            });
         false ->
             credential_failure()
     end;

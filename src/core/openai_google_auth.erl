@@ -7,9 +7,63 @@
 
 -include_lib("public_key/include/public_key.hrl").
 
--export([refresh/5, valid_descriptor/1]).
+-export([refresh/3, valid_descriptor/1]).
 
 -export_type([credential/0]).
+
+%% A selected refresh has a published snapshot and cancellation sink. These
+%% fields are distinct from transport options; no credential values are logged.
+-type transport_options() :: #{
+    tls => openai_tls:settings(),
+    trust_env => boolean(),
+    proxy => openai_client:proxy(),
+    headers => openai_request:headers(),
+    redirect_limit => pos_integer(),
+    oauth_retry => boolean(),
+    source_nested => boolean(),
+    test_peer =>
+        {inet:ip_address(), inet:port_number()}
+        | #{binary() => {inet:ip_address(), inet:port_number()}},
+    test_mds_files => {file:filename_all(), file:filename_all()},
+    test_dmi_file => file:filename_all(),
+    test_gke_bundle => file:filename_all()
+}.
+-type selected_refresh() :: #{
+    source_ready := boolean(),
+    source_sink := {pid(), reference(), reference()} | undefined,
+    source_snapshot := #{config := map(), type := google, options := transport_options()},
+    tls => openai_tls:settings(),
+    trust_env => boolean(),
+    proxy => openai_client:proxy(),
+    headers => openai_request:headers(),
+    redirect_limit => pos_integer(),
+    oauth_retry => boolean(),
+    source_nested => boolean(),
+    test_peer =>
+        {inet:ip_address(), inet:port_number()}
+        | #{binary() => {inet:ip_address(), inet:port_number()}},
+    test_mds_files => {file:filename_all(), file:filename_all()},
+    test_dmi_file => file:filename_all(),
+    test_gke_bundle => file:filename_all()
+}.
+-type auth_owner() :: #{target := {pid(), reference()}, view := reference()}.
+-type auth_scope() :: #{
+    target := {pid(), reference()}, view := reference(), phases := openai_timeout:phases()
+}.
+%% Phase timers belong to HTTP, callback/discovery cancellation to the existing
+%% auth job. No implicit total timer, scope eviction or changed refresh state.
+-type auth_http_request() :: #{
+    method := get | post,
+    url := binary(),
+    headers := openai_request:headers(),
+    body := iodata() | undefined
+}.
+-type metadata_request() :: #{
+    url := binary(), headers := openai_request:headers(), query := openai_request:query()
+}.
+-type metadata_retry() :: #{remaining_attempts := integer(), attempts_taken := non_neg_integer()}.
+-type project_lookup() :: #{url := binary(), headers := openai_request:headers()}.
+-type token_form() :: #{url := binary(), fields := [{binary(), binary()}]}.
 
 -type credential() :: #{
     google_token := binary(), quota_project := binary() | null, usage_metric => binary() | null
@@ -33,9 +87,9 @@ valid_descriptor(D) when is_map(D) ->
 valid_descriptor(_) ->
     false.
 
--spec refresh(map(), map(), {pid(), reference()}, reference(), map()) ->
+-spec refresh(map(), map(), auth_scope()) ->
     {ok, map()} | {error, openai:error()}.
-refresh(Source, State, Target, View, Phases) ->
+refresh(Source, State, #{target := Target, view := View, phases := Phases}) ->
     try
         {Loaded, Options0} = selected(Source, State),
         BaseOptions = test_options(Source, Options0),
@@ -64,7 +118,9 @@ refresh(Source, State, Target, View, Phases) ->
             source_ready => Ready
         },
         Discovery = initial_project_lookup(Config),
-        {Token0, Expiry0, Updated0} = credentials(Config, Options, Target, View, Phases),
+        {Token0, Expiry0, Updated0} = credentials(Config, Options, #{
+            target => Target, view => View, phases => Phases
+        }),
         {Token, Expiry, Updated} =
             case Discovery of
                 null ->
@@ -76,12 +132,12 @@ refresh(Source, State, Target, View, Phases) ->
                             _ -> []
                         end,
                     _ = optional_project(
-                        ProjectURL,
-                        [{<<"authorization">>, <<"Bearer ", Token0/binary>>} | Q],
+                        #{
+                            url => ProjectURL,
+                            headers => [{<<"authorization">>, <<"Bearer ", Token0/binary>>} | Q]
+                        },
                         Options,
-                        Target,
-                        View,
-                        Phases
+                        #{target => Target, view => View, phases => Phases}
                     ),
                     Discovered = Updated0#{adc_checked => true},
                     Following = selected_options(Options#{source_ready := true}, Discovered),
@@ -90,8 +146,12 @@ refresh(Source, State, Target, View, Phases) ->
                         is_number(Expiry0) andalso
                             Expiry0 - erlang:monotonic_time(millisecond) =< 225000
                     of
-                        true -> credentials(Discovered, Following, Target, View, Phases);
-                        false -> {Token0, Expiry0, Discovered}
+                        true ->
+                            credentials(Discovered, Following, #{
+                                target => Target, view => View, phases => Phases
+                            });
+                        false ->
+                            {Token0, Expiry0, Discovered}
                     end
             end,
         {ok, #{
@@ -202,22 +262,26 @@ publish_selection(#{source_ready := true, source_snapshot := Snapshot} = O) ->
 publish_selection(_) ->
     ok.
 
-nested_credentials(C, O, Target, View, Phases) ->
+-spec nested_credentials(map(), map(), auth_scope()) -> {binary(), number() | infinity, map()}.
+nested_credentials(C, O, #{target := Target, view := View, phases := Phases}) ->
     case C of
         #{nested_token := Token, nested_expiry := Expiry} when Expiry =:= infinity ->
             {Token, Expiry, C};
         #{nested_token := Token, nested_expiry := Expiry} ->
             case Expiry - erlang:monotonic_time(millisecond) > 225000 of
                 true -> {Token, Expiry, C};
-                false -> nested_refresh(C, O, Target, View, Phases)
+                false -> nested_refresh(C, O, #{target => Target, view => View, phases => Phases})
             end;
         _ ->
-            nested_refresh(C, O, Target, View, Phases)
+            nested_refresh(C, O, #{target => Target, view => View, phases => Phases})
     end.
 
-nested_refresh(C, O, Target, View, Phases) ->
+-spec nested_refresh(map(), map(), auth_scope()) -> {binary(), number() | infinity, map()}.
+nested_refresh(C, O, #{target := Target, view := View, phases := Phases}) ->
     Nested = selected_options(O#{source_nested => true}, C),
-    {Token, Expiry, Updated} = credentials(C, Nested, Target, View, Phases),
+    {Token, Expiry, Updated} = credentials(C, Nested, #{
+        target => Target, view => View, phases => Phases
+    }),
     {Token, Expiry, Updated#{nested_token => Token, nested_expiry => Expiry}}.
 
 initial_project_lookup(#{<<"type">> := <<"external_account">>, adc_lookup := true} = C) ->
@@ -240,7 +304,10 @@ initial_project_lookup(#{<<"type">> := <<"external_account">>, adc_lookup := tru
 initial_project_lookup(_) ->
     null.
 
-optional_project(URL, Headers, O, Target, View, Phases) ->
+-spec optional_project(project_lookup(), map(), auth_scope()) -> ok.
+optional_project(#{url := URL, headers := Headers}, O, #{
+    target := Target, view := View, phases := Phases
+}) ->
     {ok, Client} = openai_client:auth_transport(Target, View, URL, O),
     case
         openai_http:request(
@@ -267,16 +334,21 @@ optional_project(URL, Headers, O, Target, View, Phases) ->
             throw({auth_error, Error})
     end.
 
-credentials(#{<<"type">> := <<"authorized_user">>} = C, O, Target, View, Phases) ->
+-spec credentials(map(), map(), auth_scope()) -> {binary(), number() | infinity, map()}.
+credentials(#{<<"type">> := <<"authorized_user">>} = C, O, #{
+    target := Target, view := View, phases := Phases
+}) ->
     case cached_user(C) of
         {ok, Token, Expiry} -> {Token, Expiry, C};
-        absent -> authorized_refresh(C, O, Target, View, Phases)
+        absent -> authorized_refresh(C, O, #{target => Target, view => View, phases => Phases})
     end;
-credentials(#{<<"type">> := <<"compute_engine">>} = C, O, Target, View, Phases) ->
-    compute_engine(C, O, Target, View, Phases);
-credentials(
-    #{<<"type">> := <<"service_account">>, <<"universe_domain">> := Domain} = C, _, _, _, _
-) when
+credentials(#{<<"type">> := <<"compute_engine">>} = C, O, #{
+    target := Target, view := View, phases := Phases
+}) ->
+    compute_engine(C, O, #{target => Target, view => View, phases => Phases});
+credentials(#{<<"type">> := <<"service_account">>, <<"universe_domain">> := Domain} = C, _, #{
+    target := _, view := _, phases := _
+}) when
     Domain =/= <<"googleapis.com">>
 ->
     Email = required(<<"client_email">>, C),
@@ -293,11 +365,17 @@ credentials(
         rsa
     ),
     {Token, erlang:monotonic_time(millisecond) + 3600000, C};
-credentials(#{<<"type">> := <<"service_account">>} = C, O, Target, View, Phases) ->
-    service_account(C, O, Target, View, Phases);
-credentials(#{<<"type">> := <<"external_account_authorized_user">>} = C, O, Target, View, Phases) ->
-    external_user(C, O, Target, View, Phases);
-credentials(#{<<"type">> := <<"impersonated_service_account">>} = C, O, Target, View, Phases) ->
+credentials(#{<<"type">> := <<"service_account">>} = C, O, #{
+    target := Target, view := View, phases := Phases
+}) ->
+    service_account(C, O, #{target => Target, view => View, phases => Phases});
+credentials(#{<<"type">> := <<"external_account_authorized_user">>} = C, O, #{
+    target := Target, view := View, phases := Phases
+}) ->
+    external_user(C, O, #{target => Target, view => View, phases => Phases});
+credentials(#{<<"type">> := <<"impersonated_service_account">>} = C, O, #{
+    target := Target, view := View, phases := Phases
+}) ->
     validate_impersonation(C),
     Source = maps:get(<<"source_credentials">>, C),
     true = lists:member(maps:get(<<"type">>, Source, null), [
@@ -308,19 +386,26 @@ credentials(#{<<"type">> := <<"impersonated_service_account">>} = C, O, Target, 
             <<"authorized_user">> -> Source;
             _ -> Source#{<<"scopes">> => [<<"https://www.googleapis.com/auth/iam">>]}
         end,
-    {Access, _, Updated} = nested_credentials(Scoped, O, Target, View, Phases),
+    {Access, _, Updated} = nested_credentials(Scoped, O, #{
+        target => Target, view => View, phases => Phases
+    }),
     Parent = C#{<<"source_credentials">> := Updated},
     NextOptions = selected_options(O, Parent),
     publish_selection(NextOptions),
-    impersonate(Parent, Access, NextOptions, Target, View, Phases);
-credentials(#{<<"type">> := <<"external_account">>} = C, O, Target, View, Phases) ->
-    external_account(C, O, Target, View, Phases);
-credentials(#{<<"type">> := <<"gdch_service_account">>} = C, O, Target, View, Phases) ->
-    gdch(C, O, Target, View, Phases);
-credentials(_, _, _, _, _) ->
+    impersonate(Parent, Access, NextOptions, #{target => Target, view => View, phases => Phases});
+credentials(#{<<"type">> := <<"external_account">>} = C, O, #{
+    target := Target, view := View, phases := Phases
+}) ->
+    external_account(C, O, #{target => Target, view => View, phases => Phases});
+credentials(#{<<"type">> := <<"gdch_service_account">>} = C, O, #{
+    target := Target, view := View, phases := Phases
+}) ->
+    gdch(C, O, #{target => Target, view => View, phases => Phases});
+credentials(_, _, #{target := _, view := _, phases := _}) ->
     throw(unsupported).
 
-compute_engine(C, O, Target, View, Phases) ->
+-spec compute_engine(map(), map(), auth_scope()) -> {binary(), number() | infinity, map()}.
+compute_engine(C, O, #{target := Target, view := View, phases := Phases}) ->
     true = env("NO_GCE_CHECK", <<>>) =/= <<"true">>,
     %% These overrides cannot widen the SDK's narrow metadata peer allowlist.
     lists:foreach(
@@ -340,11 +425,8 @@ compute_engine(C, O, Target, View, Phases) ->
             false ->
                 Ping = metadata_fetch(
                     Source#{metadata_ping => true},
-                    <<"http://169.254.169.254/">>,
-                    Headers,
-                    [],
-                    Target,
-                    View
+                    #{url => <<"http://169.254.169.254/">>, headers => Headers, query => []},
+                    #{target => Target, view => View}
                 ),
                 Detected =
                     case Ping of
@@ -357,11 +439,13 @@ compute_engine(C, O, Target, View, Phases) ->
                 true = Detected orelse gce_residency(Source),
                 {ok, _} = metadata_fetch(
                     Source,
-                    <<"http://metadata.google.internal/computeMetadata/v1/project/project-id">>,
-                    Headers,
-                    [],
-                    Target,
-                    View
+                    #{
+                        url =>
+                            <<"http://metadata.google.internal/computeMetadata/v1/project/project-id">>,
+                        headers => Headers,
+                        query => []
+                    },
+                    #{target => Target, view => View}
                 );
             true ->
                 ok
@@ -374,12 +458,9 @@ compute_engine(C, O, Target, View, Phases) ->
     MetadataOptions = selected_options(O, C#{metadata_selected => true}),
     publish_selection(MetadataOptions),
     {ok, #{status := 200, body := InfoBody}} = metadata_fetch(
-        Source,
-        InfoURL,
-        Headers,
-        [{<<"recursive">>, <<"true">>}],
-        Target,
-        View
+        Source, #{url => InfoURL, headers => Headers, query => [{<<"recursive">>, <<"true">>}]}, #{
+            target => Target, view => View
+        }
     ),
     #{<<"email">> := Email} = json:decode(InfoBody),
     Scopes = maps:get(<<"scopes">>, C),
@@ -387,11 +468,12 @@ compute_engine(C, O, Target, View, Phases) ->
     {TokenSource, TokenHeaders} = agent_request(Source, Headers),
     {ok, #{status := 200, body := TokenBody}} = metadata_fetch(
         TokenSource,
-        <<Root/binary, "token">>,
-        TokenHeaders,
-        [{<<"scopes">>, iolist_to_binary(lists:join(<<",">>, Scopes))}],
-        Target,
-        View
+        #{
+            url => <<Root/binary, "token">>,
+            headers => TokenHeaders,
+            query => [{<<"scopes">>, iolist_to_binary(lists:join(<<",">>, Scopes))}]
+        },
+        #{target => Target, view => View}
     ),
     token(json:decode(TokenBody), C#{metadata_selected => true, metadata_email => Email}).
 
@@ -550,7 +632,10 @@ metadata_tls(O) ->
             error(metadata_certificates_unavailable)
     end.
 
-metadata_fetch(Source, URL, Headers, Query, Target, View) ->
+-spec metadata_fetch(map(), metadata_request(), auth_owner()) -> openai_http:result().
+metadata_fetch(Source, #{url := URL, headers := Headers, query := Query}, #{
+    target := Target, view := View
+}) ->
     Count =
         case maps:get(metadata_ping, Source, false) of
             true ->
@@ -562,11 +647,24 @@ metadata_fetch(Source, URL, Headers, Query, Target, View) ->
             false ->
                 5
         end,
-    metadata_fetch(Source, URL, Headers, Query, Target, View, Count, 0).
+    metadata_fetch(
+        Source,
+        #{url => URL, headers => Headers, query => Query},
+        #{target => Target, view => View},
+        #{remaining_attempts => Count, attempts_taken => 0}
+    ).
 
-metadata_fetch(_, _, _, _, _, _, Count, _) when Count =< 0 ->
+-spec metadata_fetch(map(), metadata_request(), auth_owner(), metadata_retry()) ->
+    openai_http:result().
+metadata_fetch(_, #{url := _, headers := _, query := _}, #{target := _, view := _}, #{
+    remaining_attempts := Count, attempts_taken := _
+}) when Count =< 0 ->
     failure(credential_provider_failed);
-metadata_fetch(Source, URL, Headers, Query, Target, View, Count, Attempt) ->
+metadata_fetch(
+    Source, #{url := URL, headers := Headers, query := Query}, #{target := Target, view := View}, #{
+        remaining_attempts := Count, attempts_taken := Attempt
+    }
+) ->
     Actual =
         case maps:get(mds_mtls, Source, false) of
             true ->
@@ -577,13 +675,23 @@ metadata_fetch(Source, URL, Headers, Query, Target, View, Count, Attempt) ->
             false ->
                 URL
         end,
-    Result = openai_metadata:fetch(Source, Actual, Headers, Query, Target, View),
+    Result = openai_metadata:fetch(Source, #{url => Actual, headers => Headers, query => Query}, #{
+        target => Target, view => View
+    }),
     Current =
         case {maps:get(mds_fallback, Source, false), Result} of
             {true, {ok, #{status := Status}}} when Status >= 400 ->
-                openai_metadata:fetch(maps:remove(tls, Source), URL, Headers, Query, Target, View);
+                openai_metadata:fetch(
+                    maps:remove(tls, Source), #{url => URL, headers => Headers, query => Query}, #{
+                        target => Target, view => View
+                    }
+                );
             {true, {error, #{kind := Kind}}} when Kind =:= connection_error; Kind =:= timeout ->
-                openai_metadata:fetch(maps:remove(tls, Source), URL, Headers, Query, Target, View);
+                openai_metadata:fetch(
+                    maps:remove(tls, Source), #{url => URL, headers => Headers, query => Query}, #{
+                        target => Target, view => View
+                    }
+                );
             _ ->
                 Result
         end,
@@ -600,7 +708,12 @@ metadata_fetch(Source, URL, Headers, Query, Target, View, Count, Attempt) ->
             Delay = ceil(math:pow(2, Attempt) * (0.9 + 0.2 * rand:uniform()) * 1000),
             receive
             after Delay ->
-                metadata_fetch(Source, URL, Headers, Query, Target, View, Count - 1, Attempt + 1)
+                metadata_fetch(
+                    Source,
+                    #{url => URL, headers => Headers, query => Query},
+                    #{target => Target, view => View},
+                    #{remaining_attempts => Count - 1, attempts_taken => Attempt + 1}
+                )
             end;
         false ->
             Current
@@ -676,7 +789,9 @@ cached_user(#{<<"token">> := Token, <<"expiry">> := Time}) when is_binary(Token)
 cached_user(_) ->
     absent.
 
-authorized_refresh(C, O, Target, View, Phases) ->
+-spec authorized_refresh(map(), selected_refresh(), auth_scope()) ->
+    {binary(), integer() | infinity, map()}.
+authorized_refresh(C, O, #{target := Target, view := View, phases := Phases}) ->
     %% google-auth intentionally uses the standard OAuth endpoint for this type,
     %% ignoring an arbitrary token_uri in the ADC file.
     Fields =
@@ -695,10 +810,14 @@ authorized_refresh(C, O, Target, View, Phases) ->
                 error -> [];
                 {ok, RAPT} -> [{<<"rapt">>, RAPT}]
             end,
-    Data = post(?TOKEN, Fields, O#{oauth_retry => true}, Target, View, Phases),
+    Data = post(#{url => ?TOKEN, fields => Fields}, O#{oauth_retry => true}, #{
+        target => Target, view => View, phases => Phases
+    }),
     token(Data, C).
 
-service_account(C, O, Target, View, Phases) ->
+-spec service_account(map(), selected_refresh(), auth_scope()) ->
+    {binary(), integer() | infinity, map()}.
+service_account(C, O, #{target := Target, view := View, phases := Phases}) ->
     Email = required(<<"client_email">>, C),
     URL = required(<<"token_uri">>, C),
     Now = erlang:system_time(second),
@@ -711,42 +830,44 @@ service_account(C, O, Target, View, Phases) ->
     },
     JWT = jwt(Claims, C, rsa),
     Data = post(
-        URL,
-        [
-            {<<"grant_type">>, <<"urn:ietf:params:oauth:grant-type:jwt-bearer">>},
-            {<<"assertion">>, JWT}
-        ],
+        #{
+            url => URL,
+            fields => [
+                {<<"grant_type">>, <<"urn:ietf:params:oauth:grant-type:jwt-bearer">>},
+                {<<"assertion">>, JWT}
+            ]
+        },
         O#{oauth_retry => true},
-        Target,
-        View,
-        Phases
+        #{target => Target, view => View, phases => Phases}
     ),
     token(Data, C).
 
-external_user(C, O, Target, View, Phases) ->
+-spec external_user(map(), selected_refresh(), auth_scope()) ->
+    {binary(), integer() | infinity, map()}.
+external_user(C, O, #{target := Target, view := View, phases := Phases}) ->
     URL = required(<<"token_url">>, C),
     ID = required(<<"client_id">>, C),
     Secret = required(<<"client_secret">>, C),
     Basic = <<"Basic ", (base64:encode(<<ID/binary, ":", Secret/binary>>))/binary>>,
     Data = post(
-        URL,
-        [
-            {<<"grant_type">>, <<"refresh_token">>},
-            {<<"refresh_token">>, required(<<"refresh_token">>, C)}
-        ],
+        #{
+            url => URL,
+            fields => [
+                {<<"grant_type">>, <<"refresh_token">>},
+                {<<"refresh_token">>, required(<<"refresh_token">>, C)}
+            ]
+        },
         O#{headers => [{<<"authorization">>, Basic}]},
-        Target,
-        View,
-        Phases
+        #{target => Target, view => View, phases => Phases}
     ),
     token(Data, C).
 
+-spec external_account(map(), selected_refresh(), auth_scope()) ->
+    {binary(), integer() | infinity, map()}.
 external_account(
     #{sts_token := Token, sts_expiry := Expires, <<"service_account_impersonation_url">> := _} = C,
     O,
-    Target,
-    View,
-    Phases
+    #{target := Target, view := View, phases := Phases}
 ) ->
     case Expires =:= infinity orelse Expires - erlang:monotonic_time(millisecond) > 225000 of
         true ->
@@ -759,14 +880,16 @@ external_account(
                     error ->
                         O
                 end,
-            impersonate(C, Token, Options, Target, View, Phases);
+            impersonate(C, Token, Options, #{target => Target, view => View, phases => Phases});
         false ->
-            external_exchange(C, O, Target, View, Phases)
+            external_exchange(C, O, #{target => Target, view => View, phases => Phases})
     end;
-external_account(C, O, Target, View, Phases) ->
-    external_exchange(C, O, Target, View, Phases).
+external_account(C, O, #{target := Target, view := View, phases := Phases}) ->
+    external_exchange(C, O, #{target => Target, view => View, phases => Phases}).
 
-external_exchange(C, O, Target, View, Phases) ->
+-spec external_exchange(map(), selected_refresh(), auth_scope()) ->
+    {binary(), integer() | infinity, map()}.
+external_exchange(C, O, #{target := Target, view := View, phases := Phases}) ->
     case maps:is_key(<<"service_account_impersonation_url">>, C) of
         true -> validate_impersonation(C);
         false -> ok
@@ -796,17 +919,14 @@ external_exchange(C, O, Target, View, Phases) ->
                                 <<>>,
                                 [global]
                             ),
-                            openai_google_aws:subject(
-                                Source,
-                                required(<<"audience">>, C),
-                                O,
-                                Target,
-                                View,
-                                Phases,
-                                Timestamp
-                            );
+                            openai_google_aws:subject(Source, required(<<"audience">>, C), O, #{
+                                target => Target,
+                                view => View,
+                                phases => Phases,
+                                signing_timestamp => Timestamp
+                            });
                         false ->
-                            subject(Source, O, Target, View, Phases)
+                            subject(Source, O, #{target => Target, view => View, phases => Phases})
                     end,
                 {SelectedSubject, O}
         end,
@@ -849,19 +969,24 @@ external_exchange(C, O, Target, View, Phases) ->
                 {Extra, ExchangeOptions}
         end,
     Fields = [{K, V} || {K, V} <- Fields0 ++ ExtraFields, V =/= null, V =/= <<>>],
-    Data = post(required(<<"token_url">>, C), Fields, AuthOptions, Target, View, Phases),
+    Data = post(#{url => required(<<"token_url">>, C), fields => Fields}, AuthOptions, #{
+        target => Target, view => View, phases => Phases
+    }),
     {Access, Expiry, Updated} = token(Data, C),
     case maps:is_key(<<"service_account_impersonation_url">>, C) of
         true ->
             Cached = Updated#{sts_token => Access, sts_expiry => Expiry},
             Following = selected_options(ExchangeOptions, Cached),
             publish_selection(Following),
-            impersonate(Cached, Access, Following, Target, View, Phases);
+            impersonate(Cached, Access, Following, #{
+                target => Target, view => View, phases => Phases
+            });
         false ->
             {Access, Expiry, Updated}
     end.
 
-gdch(C, O, Target, View, Phases) ->
+-spec gdch(map(), selected_refresh(), auth_scope()) -> {binary(), integer() | infinity, map()}.
+gdch(C, O, #{target := Target, view := View, phases := Phases}) ->
     <<"1">> = maps:get(<<"format_version">>, C),
     _ = required(<<"private_key_id">>, C),
     %% Vertex does not invent a GDCH audience; the unconfigured value is null.
@@ -883,23 +1008,23 @@ gdch(C, O, Target, View, Phases) ->
         ec
     ),
     Data = request(
-        post,
-        URL,
-        [{<<"content-type">>, <<"application/json">>}],
-        json:encode(#{
-            <<"grant_type">> => <<"urn:ietf:params:oauth:grant-type:token-exchange">>,
-            <<"audience">> => Audience,
-            <<"requested_token_type">> => <<"urn:ietf:params:oauth:token-type:access_token">>,
-            <<"subject_token">> => JWT,
-            <<"subject_token_type">> => <<"urn:ietf:params:oauth:token-type:jwt">>
-        }),
+        #{
+            method => post,
+            url => URL,
+            headers => [{<<"content-type">>, <<"application/json">>}],
+            body => json:encode(#{
+                <<"grant_type">> => <<"urn:ietf:params:oauth:grant-type:token-exchange">>,
+                <<"audience">> => Audience,
+                <<"requested_token_type">> => <<"urn:ietf:params:oauth:token-type:access_token">>,
+                <<"subject_token">> => JWT,
+                <<"subject_token_type">> => <<"urn:ietf:params:oauth:token-type:jwt">>
+            })
+        },
         case maps:get(<<"ca_cert_path">>, C, null) of
             null -> O#{oauth_retry => true};
             CAFile -> O#{tls => #{cacertfile => CAFile}, oauth_retry => true}
         end,
-        Target,
-        View,
-        Phases
+        #{target => Target, view => View, phases => Phases}
     ),
     token(json:decode(Data), C).
 
@@ -910,7 +1035,9 @@ validate_impersonation(C) ->
     true = LastSlash < Action,
     ok.
 
-impersonate(C, Access, O, Target, View, Phases) ->
+-spec impersonate(map(), binary(), selected_refresh(), auth_scope()) ->
+    {binary(), integer(), map()}.
+impersonate(C, Access, O, #{target := Target, view := View, phases := Phases}) ->
     URL = maps:get(<<"service_account_impersonation_url">>, C),
     External = maps:get(<<"type">>, C) =:= <<"external_account">>,
     Options =
@@ -929,17 +1056,17 @@ impersonate(C, Access, O, Target, View, Phases) ->
         <<"lifetime">> => <<(integer_to_binary(Lifetime))/binary, "s">>
     }),
     Bytes = request(
-        post,
-        URL,
-        [
-            {<<"content-type">>, <<"application/json">>},
-            {<<"authorization">>, <<"Bearer ", Access/binary>>}
-        ],
-        Body,
+        #{
+            method => post,
+            url => URL,
+            headers => [
+                {<<"content-type">>, <<"application/json">>},
+                {<<"authorization">>, <<"Bearer ", Access/binary>>}
+            ],
+            body => Body
+        },
         O,
-        Target,
-        View,
-        Phases
+        #{target => Target, view => View, phases => Phases}
     ),
     #{<<"accessToken">> := Token, <<"expireTime">> := Time} = json:decode(Bytes),
     Expires = calendar:rfc3339_to_system_time(binary_to_list(Time), [{unit, millisecond}]),
@@ -949,15 +1076,16 @@ impersonate(C, Access, O, Target, View, Phases) ->
         C
     }.
 
-subject(#{<<"executable">> := _}, _, _, _, _) ->
+-spec subject(map(), map(), auth_scope()) -> binary().
+subject(#{<<"executable">> := _}, _, #{target := _, view := _, phases := _}) ->
     %% Fail before process launch until the OS-child cleanup gate is resolved.
     throw(unsupported);
-subject(#{<<"environment_id">> := _}, _, _, _, _) ->
+subject(#{<<"environment_id">> := _}, _, #{target := _, view := _, phases := _}) ->
     throw(unsupported);
-subject(#{<<"file">> := Path} = S, _, _, _, _) ->
+subject(#{<<"file">> := Path} = S, _, #{target := _, view := _, phases := _}) ->
     {ok, Bytes} = file:read_file(Path),
     subject_bytes(Bytes, S);
-subject(#{<<"url">> := URL} = S, O, Target, View, Phases) ->
+subject(#{<<"url">> := URL} = S, O, #{target := Target, view := View, phases := Phases}) ->
     Headers = maps:to_list(maps:get(<<"headers">>, S, #{})),
     Bytes =
         case uri_string:parse(URL) of
@@ -984,14 +1112,18 @@ subject(#{<<"url">> := URL} = S, O, Target, View, Phases) ->
                 CleanURL = uri_string:recompose(maps:remove(query, URI)),
                 M = (maps:with([test_peer], O))#{kind => Kind, timeout => Phases},
                 {ok, #{status := 200, body := Body}} = openai_metadata:fetch(
-                    M, CleanURL, Headers, Query, Target, View
+                    M, #{url => CleanURL, headers => Headers, query => Query}, #{
+                        target => Target, view => View
+                    }
                 ),
                 Body;
             _ ->
-                request(get, URL, Headers, undefined, O, Target, View, Phases)
+                request(#{method => get, url => URL, headers => Headers, body => undefined}, O, #{
+                    target => Target, view => View, phases => Phases
+                })
         end,
     subject_bytes(Bytes, S);
-subject(_, _, _, _, _) ->
+subject(_, _, #{target := _, view := _, phases := _}) ->
     throw(unsupported).
 
 certificate_subject(Certificate, O) ->
@@ -1172,26 +1304,41 @@ earlier(infinity, _) ->
 earlier(Time, Buffer) ->
     Time - Buffer.
 
-post(URL, Fields, O, Target, View, Phases) ->
+-spec post(token_form(), map(), auth_scope()) -> openai_request:json_value().
+post(#{url := URL, fields := Fields}, O, #{target := Target, view := View, phases := Phases}) ->
     Bytes = request(
-        post,
-        URL,
-        [
-            {<<"content-type">>, <<"application/x-www-form-urlencoded">>}
-            | maps:get(headers, O, [])
-        ],
-        uri_string:compose_query(Fields),
+        #{
+            method => post,
+            url => URL,
+            headers => [
+                {<<"content-type">>, <<"application/x-www-form-urlencoded">>}
+                | maps:get(headers, O, [])
+            ],
+            body => uri_string:compose_query(Fields)
+        },
         maps:remove(headers, O),
-        Target,
-        View,
-        Phases
+        #{target => Target, view => View, phases => Phases}
     ),
     json:decode(Bytes).
 
-request(Method, URL, Headers, Body, O, Target, View, Phases) ->
-    request(Method, URL, Headers, Body, O, Target, View, Phases, 0).
+-spec request(auth_http_request(), selected_refresh(), auth_scope()) -> binary().
+request(#{method := Method, url := URL, headers := Headers, body := Body}, O, #{
+    target := Target, view := View, phases := Phases
+}) ->
+    request(
+        #{method => Method, url => URL, headers => Headers, body => Body},
+        O,
+        #{target => Target, view => View, phases => Phases},
+        0
+    ).
 
-request(Method, URL, Headers, Body, O, Target, View, Phases, Attempt) ->
+-spec request(auth_http_request(), map(), auth_scope(), non_neg_integer()) -> binary().
+request(
+    #{method := Method, url := URL, headers := Headers, body := Body},
+    O,
+    #{target := Target, view := View, phases := Phases},
+    Attempt
+) ->
     publish_selection(O),
     case openai_client:auth_transport(Target, View, URL, O#{redirect_limit => 30}) of
         {ok, Client} ->
@@ -1229,7 +1376,15 @@ request(Method, URL, Headers, Body, O, Target, View, Phases, Attempt) ->
                             receive
                             after Delay ->
                                 request(
-                                    Method, URL, Headers, Body, O, Target, View, Phases, Attempt + 1
+                                    #{
+                                        method => Method,
+                                        url => URL,
+                                        headers => Headers,
+                                        body => Body
+                                    },
+                                    O,
+                                    #{target => Target, view => View, phases => Phases},
+                                    Attempt + 1
                                 )
                             end;
                         false ->

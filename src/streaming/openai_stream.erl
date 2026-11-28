@@ -8,6 +8,7 @@
     cursor/3,
     as_responses/1,
     as_chat/1,
+    as_media/2,
     next/1,
     raw_next/1,
     send_next/1,
@@ -27,10 +28,12 @@
     '$openai_stream' := true,
     pid := pid(),
     ref := reference(),
-    kind := raw | responses | chat,
+    kind :=
+        raw | responses | chat | {media, transcription_event | image_gen_event | image_edit_event},
     metadata := openai_response:metadata()
 }.
--type result() :: {ok, openai_request:json_value()} | eos | {error, openai:error()}.
+-type result() ::
+    {ok, openai_request:json_value() | openai_response:response()} | eos | {error, openai:error()}.
 
 -doc false.
 -spec cursor(pid(), reference(), openai_response:metadata()) -> stream().
@@ -47,12 +50,26 @@ as_responses(Stream) ->
 as_chat(Stream) ->
     Stream#{kind := chat}.
 
+-doc false.
+-spec as_media(stream(), transcription_event | image_gen_event | image_edit_event) -> stream().
+as_media(Stream, Mode) ->
+    Stream#{kind := {media, Mode}}.
+
 -doc "Read one JSON-native event. Only the creating process may consume the cursor.".
 -spec next(stream()) -> result().
 next(#{'$openai_stream' := true, kind := responses} = Stream) ->
     openai_responses_stream:next(Stream);
 next(#{'$openai_stream' := true, kind := chat} = Stream) ->
     openai_chat_completions_stream:next(Stream);
+next(#{kind := {media, Mode}} = Stream) ->
+    case raw_next(Stream) of
+        {ok, Data} when is_map(Data) ->
+            openai_response:from_media_stream(Data, Mode, metadata(Stream));
+        {ok, Value} ->
+            {ok, Value};
+        Other ->
+            Other
+    end;
 next(Stream) ->
     raw_next(Stream).
 
@@ -95,7 +112,11 @@ close(_) ->
     failure(invalid_argument).
 
 -doc "Consume using Fun(Event, Acc); close in after, including callback exceptions.".
--spec fold(stream(), fun((map(), term()) -> term()), term()) ->
+-spec fold(
+    stream(),
+    fun((openai_request:json_value() | openai_response:response(), term()) -> term()),
+    term()
+) ->
     {ok, term()} | {error, openai:error()}.
 fold(Stream, Fun, Acc) when is_function(Fun, 2) ->
     try fold_loop(Stream, Fun, Acc) of
@@ -126,7 +147,8 @@ fold_loop(Stream, Fun, Acc) ->
     end.
 
 -doc "Optional consume adapter; always closes, no second HTTP request.".
--spec consume(stream(), fun((map()) -> term())) -> ok | {error, openai:error()}.
+-spec consume(stream(), fun((openai_request:json_value() | openai_response:response()) -> term())) ->
+    ok | {error, openai:error()}.
 consume(Stream, Fun) when is_function(Fun, 1) ->
     case
         fold(

@@ -5,11 +5,38 @@
 
 -moduledoc "Internal AWS subject assertion for Google federation; no AWS API request is sent.".
 
--export([subject/7, assertion/5]).
+-export([subject/4, assertion/2]).
 
--spec subject(map(), binary(), map(), {pid(), reference()}, reference(), map(), binary()) ->
+%% Google AWS federation only queries the selected IMDS source, never arbitrary
+%% metadata endpoints. The existing allowlist still validates every request.
+-type federation_metadata() :: #{
+    kind := aws_imds,
+    timeout := openai_timeout:phases(),
+    test_peer =>
+        {inet:ip_address(), inet:port_number()}
+        | #{binary() => {inet:ip_address(), inet:port_number()}}
+}.
+-type auth_owner() :: #{target := {pid(), reference()}, view := reference()}.
+%% Federation assertion and metadata I/O share the existing auth-owned context.
+-type federation_runtime() :: #{
+    target := {pid(), reference()},
+    view := reference(),
+    phases := openai_timeout:phases(),
+    signing_timestamp := binary()
+}.
+-type metadata_request() :: #{url := binary(), headers := openai_request:headers()}.
+-type assertion_scope() :: #{
+    verification_url := binary(),
+    region := binary(),
+    audience := binary(),
+    timestamp := binary()
+}.
+
+-spec subject(map(), binary(), map(), federation_runtime()) ->
     binary().
-subject(S, Audience, Options, Target, View, Phases, Timestamp) ->
+subject(S, Audience, Options, #{
+    target := Target, view := View, phases := Phases, signing_timestamp := Timestamp
+}) ->
     <<"aws1">> = maps:get(<<"environment_id">>, S),
     M = (maps:with([test_peer], Options))#{kind => aws_imds, timeout => Phases},
     Region =
@@ -19,10 +46,11 @@ subject(S, Audience, Options, Target, View, Phases, Timestamp) ->
                     false ->
                         Zone = get(
                             M,
-                            maps:get(<<"region_url">>, S),
-                            headers(S, M, Target, View),
-                            Target,
-                            View
+                            #{
+                                url => maps:get(<<"region_url">>, S),
+                                headers => headers(S, M, Target, View)
+                            },
+                            #{target => Target, view => View}
                         ),
                         binary:part(Zone, 0, byte_size(Zone) - 1);
                     Default ->
@@ -46,9 +74,11 @@ subject(S, Audience, Options, Target, View, Phases, Timestamp) ->
             _ ->
                 H = headers(S, M, Target, View),
                 Root = maps:get(<<"url">>, S),
-                Role = get(M, Root, H, Target, View),
+                Role = get(M, #{url => Root, headers => H}, #{target => Target, view => View}),
                 URL = <<(string:trim(Root, trailing, "/"))/binary, "/", Role/binary>>,
-                Data = json:decode(get(M, URL, H, Target, View)),
+                Data = json:decode(
+                    get(M, #{url => URL, headers => H}, #{target => Target, view => View})
+                ),
                 #{
                     access_key_id => maps:get(<<"AccessKeyId">>, Data),
                     secret_access_key => maps:get(<<"SecretAccessKey">>, Data),
@@ -58,10 +88,21 @@ subject(S, Audience, Options, Target, View, Phases, Timestamp) ->
     Verification = binary:replace(
         maps:get(<<"regional_cred_verification_url">>, S), <<"{region}">>, Region, [global]
     ),
-    assertion(Verification, Region, Credentials, Audience, Timestamp).
+    assertion(
+        #{
+            verification_url => Verification,
+            region => Region,
+            audience => Audience,
+            timestamp => Timestamp
+        },
+        Credentials
+    ).
 
--spec assertion(binary(), binary(), openai_sigv4:credentials(), binary(), binary()) -> binary().
-assertion(URL, Region, Credentials0, Audience, Timestamp) ->
+-spec assertion(assertion_scope(), openai_sigv4:credentials()) -> binary().
+assertion(
+    #{verification_url := URL, region := Region, audience := Audience, timestamp := Timestamp},
+    Credentials0
+) ->
     #{scheme := <<"https">>} = uri_string:parse(URL),
     Credentials =
         case maps:get(session_token, Credentials0, null) of
@@ -101,17 +142,21 @@ headers(S, M, Target, View) ->
         {ok, URL} ->
             {ok, #{status := 200, body := Token}} = openai_metadata:fetch(
                 M#{method => put},
-                URL,
-                [{<<"X-aws-ec2-metadata-token-ttl-seconds">>, <<"300">>}],
-                [],
-                Target,
-                View
+                #{
+                    url => URL,
+                    headers => [{<<"X-aws-ec2-metadata-token-ttl-seconds">>, <<"300">>}],
+                    query => []
+                },
+                #{target => Target, view => View}
             ),
             [{<<"X-aws-ec2-metadata-token">>, Token}]
     end.
 
-get(M, URL, H, Target, View) ->
-    {ok, #{status := 200, body := Body}} = openai_metadata:fetch(M, URL, H, [], Target, View),
+-spec get(federation_metadata(), metadata_request(), auth_owner()) -> binary().
+get(M, #{url := URL, headers := H}, #{target := Target, view := View}) ->
+    {ok, #{status := 200, body := Body}} = openai_metadata:fetch(
+        M, #{url => URL, headers => H, query => []}, #{target => Target, view => View}
+    ),
     Body.
 
 bytes(Value) ->

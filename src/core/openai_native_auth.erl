@@ -7,6 +7,19 @@
 
 -export([refresh/2, refresh/4, region/1]).
 
+-type auth_owner() :: #{
+    target := {pid(), reference()} | {select, {pid(), reference()} | undefined} | undefined,
+    view := reference() | undefined
+}.
+-type acquired() :: #{
+    state := map(),
+    credentials := openai_sigv4:credentials() | null,
+    expires := integer() | infinity | pending
+}.
+
+%% Native discovery carries one auth owner/view while recursive profile traversal
+%% retains its own visited set; executable/MFA gates are unchanged.
+
 -spec refresh(openai_providers:definition(), map()) -> {ok, map()} | {error, openai:error()}.
 refresh(#{name := bedrock} = Definition, State) ->
     refresh(Definition, State, undefined, undefined);
@@ -65,7 +78,7 @@ acquire(Source, _, Target, View) ->
             has_section(SharedBytes, Profile),
     case Explicit of
         true ->
-            profile_credentials(Profile, Config, Target, View, []);
+            profile_credentials(Profile, Config, #{target => Target, view => View}, []);
         false ->
             case environment() of
                 {ok, Env} ->
@@ -73,7 +86,9 @@ acquire(Source, _, Target, View) ->
                 absent ->
                     case nonempty_env("AWS_WEB_IDENTITY_TOKEN_FILE", null) of
                         null ->
-                            profile_credentials(Profile, Config, Target, View, []);
+                            profile_credentials(
+                                Profile, Config, #{target => Target, view => View}, []
+                            );
                         TokenFile ->
                             Web = Config#{
                                 <<"web_identity_token_file">> => TokenFile,
@@ -141,7 +156,9 @@ environment() ->
             }}
     end.
 
-profile_credentials(Profile, Config, Target, View, Visited) ->
+-spec profile_credentials(binary(), map(), auth_owner(), [binary()]) ->
+    {ok, acquired()} | {error, openai:error()}.
+profile_credentials(Profile, Config, #{target := Target, view := View}, Visited) ->
     Shared = section(file("AWS_SHARED_CREDENTIALS_FILE", ".aws/credentials"), Profile),
     Full = maps:merge(Config, Shared),
     %% Higher-priority role/web-identity/SSO modes must not silently fall through
@@ -162,7 +179,7 @@ profile_credentials(Profile, Config, Target, View, Visited) ->
                 View
             );
         #{<<"role_arn">> := _} ->
-            role(Profile, Full, Target, View, Visited);
+            role(Profile, Full, #{target => Target, view => View}, Visited);
         #{<<"sso_session">> := _} ->
             sso(Full, Target, View);
         #{<<"sso_start_url">> := _} ->
@@ -174,7 +191,9 @@ profile_credentials(Profile, Config, Target, View, Visited) ->
             end
     end.
 
-role(Profile, Full, Target, View, Visited) ->
+-spec role(binary(), map(), auth_owner(), [binary()]) ->
+    {ok, acquired()} | {error, openai:error()}.
+role(Profile, Full, #{target := Target, view := View}, Visited) ->
     case maps:is_key(<<"mfa_serial">>, Full) of
         true ->
             failure(unsupported_option);
@@ -207,9 +226,14 @@ role(Profile, Full, Target, View, Visited) ->
                             source_config(maps:remove(source_sink, Full), Config0),
                             file("AWS_CONFIG_FILE", ".aws/config")
                         ),
-                        profile_credentials(SourceProfile, Config, selection_target(Target), View, [
-                            Profile | Visited
-                        ])
+                        profile_credentials(
+                            SourceProfile,
+                            Config,
+                            #{target => selection_target(Target), view => View},
+                            [
+                                Profile | Visited
+                            ]
+                        )
                 end,
             case Base of
                 {ok, Snapshot} ->
@@ -285,7 +309,9 @@ remote_state(#{mode := metadata, config := C} = State, Target, View) ->
     end;
 remote_state(#{mode := sso, config := C, cache_file := CacheFile} = State, Target, View) ->
     case
-        openai_aws_auth:sso(C, CacheFile, maps:get(token_snapshot, State, undefined), Target, View)
+        openai_aws_auth:sso(C, CacheFile, maps:get(token_snapshot, State, undefined), #{
+            target => Target, view => View
+        })
     of
         {ok, #{token_snapshot := Token} = Value} ->
             {ok, (maps:remove(token_snapshot, Value))#{state => State#{token_snapshot => Token}}};
@@ -336,7 +362,7 @@ remote_state(#{mode := Mode, config := C} = State, {_, _} = Target, View) ->
             {<<"RoleSessionName">>, maps:get(<<"role_session_name">>, C)}
         ] ++ Extra ++
             Optional,
-    case openai_aws_auth:sts(C, Authentication, Fields, Target, View) of
+    case openai_aws_auth:sts(C, Authentication, Fields, #{target => Target, view => View}) of
         {ok, Value} -> {ok, Value#{state => New}};
         Error -> Error
     end.

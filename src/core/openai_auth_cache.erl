@@ -7,9 +7,9 @@
 
 -export([
     new/0,
-    get/8,
-    result/5,
-    selected/5,
+    get/4,
+    result/3,
+    selected/3,
     publish/2,
     down/2,
     timeout/3,
@@ -22,6 +22,18 @@
 ]).
 
 -export_type([cache/0]).
+
+%% Waiter identity and total deadline are per caller, never cached credential
+%% lifetime. reply_to is monitored; request_ref may be undefined for standalone auth.
+-type auth_wait() :: #{
+    view := reference(),
+    target := {pid(), reference()},
+    total_deadline := openai_timeout:deadline(),
+    reply_to := gen_server:from(),
+    request_ref := reference() | undefined
+}.
+%% Stale jobs must match all three fields; DOWN remains a separate acknowledgement.
+-type job_identity() :: #{view := reference(), pid := pid(), request_ref := reference()}.
 
 -type value() ::
     binary()
@@ -64,18 +76,20 @@
 new() ->
     #{views => #{}, monitors => #{}, active => #{}}.
 
--spec get(
-    reference(),
-    map(),
-    {pid(), reference()},
-    openai_timeout:deadline(),
-    gen_server:from(),
-    reference() | undefined,
-    cache(),
-    integer()
-) ->
+-spec get(map(), auth_wait(), cache(), integer()) ->
     {reply, {ok, value()} | {error, openai:error()}, cache()} | {noreply, cache()}.
-get(View, Source, Target, TotalDeadline, From, Request, Cache, Now) ->
+get(
+    Source,
+    #{
+        view := View,
+        target := Target,
+        total_deadline := TotalDeadline,
+        reply_to := From,
+        request_ref := Request
+    },
+    Cache,
+    Now
+) ->
     Entry = maps:get(View, maps:get(views, Cache), #{
         source => Source,
         target => Target,
@@ -184,9 +198,9 @@ owns(View, Request, Cache) ->
             false
     end.
 
--spec result(reference(), pid(), reference(), {ok, map()} | {error, map()}, cache()) ->
+-spec result(job_identity(), {ok, map()} | {error, map()}, cache()) ->
     cache().
-result(View, Pid, Ref, Result, Cache) ->
+result(#{view := View, pid := Pid, request_ref := Ref}, Result, Cache) ->
     case maps:find(View, maps:get(views, Cache)) of
         {ok, #{job := #{pid := Pid, ref := Ref, abandoned := false} = Job} = E} ->
             store(View, E#{job := Job#{result => Result}}, Cache);
@@ -202,8 +216,8 @@ publish({Parent, View, Ref}, Selected) ->
 publish(undefined, _) ->
     ok.
 
--spec selected(reference(), pid(), reference(), map(), cache()) -> cache().
-selected(View, Pid, Ref, Selected, Cache) ->
+-spec selected(job_identity(), map(), cache()) -> cache().
+selected(#{view := View, pid := Pid, request_ref := Ref}, Selected, Cache) ->
     case maps:find(View, maps:get(views, Cache)) of
         {ok,
             #{closing := false, job := #{pid := Pid, ref := Ref, down := false, abandoned := false}} =

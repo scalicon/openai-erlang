@@ -14,9 +14,17 @@
 
 -ifdef(TEST).
 
--export([verify_at/5]).
+-export([verify_at/4]).
 
 -endif.
+
+%% Test-injected clock is seconds, not milliseconds; public verify signatures
+%% and timestamp leniency remain unchanged. No I/O or process ownership.
+-type verification_clock() :: #{options := options(), now_seconds := integer()}.
+-type signature_input() :: #{signature := binary(), timestamp := binary(), webhook_id := binary()}.
+-type base64_progress() :: #{
+    quartet_position := 0..3, carry := non_neg_integer(), padding_count := non_neg_integer()
+}.
 
 -type headers() :: [{binary(), binary()}].
 -type options() :: #{secret => binary() | null | undefined, tolerance => integer()}.
@@ -36,11 +44,13 @@ or mismatched signatures return invalid_webhook_signature. Errors contain no inp
 """.
 -spec verify_signature(openai:client(), binary(), headers(), options()) -> result().
 verify_signature(Client, Payload, Headers, Options) ->
-    verify_at(Client, Payload, Headers, Options, erlang:system_time(second)).
+    verify_at(Client, Payload, Headers, #{
+        options => Options, now_seconds => erlang:system_time(second)
+    }).
 
 %% Only exported in test builds: deterministic replay-window boundary assertions.
--spec verify_at(openai:client(), binary(), headers(), options(), integer()) -> result().
-verify_at(Client, Payload, Headers, Options, Now) ->
+-spec verify_at(openai:client(), binary(), headers(), verification_clock()) -> result().
+verify_at(Client, Payload, Headers, #{options := Options, now_seconds := Now}) ->
     try
         {ok, Inherited} = openai_client:webhook_secret(Client),
         true = is_map(Options),
@@ -67,16 +77,22 @@ verify_at(Client, Payload, Headers, Options, Now) ->
         ID = header(<<"webhook-id">>, Headers),
         Seconds = timestamp(Timestamp),
         case Now - Seconds > Tolerance orelse Seconds > Now + Tolerance of
-            true -> failure(invalid_webhook_signature);
-            false -> match(Payload, Signature, Timestamp, ID, Secret)
+            true ->
+                failure(invalid_webhook_signature);
+            false ->
+                match(
+                    Payload,
+                    #{signature => Signature, timestamp => Timestamp, webhook_id => ID},
+                    Secret
+                )
         end
     catch
         throw:invalid_webhook_signature -> failure(invalid_webhook_signature);
         error:_ -> failure(invalid_argument)
     end.
 
--spec match(binary(), binary(), binary(), binary(), binary()) -> result().
-match(Payload, Signature, Timestamp, ID, Secret) ->
+-spec match(binary(), signature_input(), binary()) -> result().
+match(Payload, #{signature := Signature, timestamp := Timestamp, webhook_id := ID}, Secret) ->
     Key =
         case Secret of
             <<"whsec_", Encoded/binary>> -> decode_secret(Encoded);
@@ -119,34 +135,60 @@ decode_secret(Encoded) ->
         end,
         binary_to_list(Encoded)
     ),
-    decode_secret(Encoded, 0, 0, 0, []).
+    decode_secret(Encoded, #{quartet_position => 0, carry => 0, padding_count => 0}, []).
 
 %% Preserve Python's permissive padding: surplus '=' is ignored, completed
 %% padding ends decoding, while a partial final quartet still needs padding.
--spec decode_secret(binary(), 0..3, non_neg_integer(), non_neg_integer(), [byte()]) -> binary().
-decode_secret(<<>>, 0, _, _, Acc) ->
+-spec decode_secret(binary(), base64_progress(), [byte()]) -> binary().
+decode_secret(<<>>, #{quartet_position := 0, carry := _, padding_count := _}, Acc) ->
     list_to_binary(lists:reverse(Acc));
-decode_secret(<<>>, _, _, _, _) ->
+decode_secret(<<>>, #{quartet_position := _, carry := _, padding_count := _}, _) ->
     error(badarg);
-decode_secret(<<$=, Rest/binary>>, Position, Carry, Pads, Acc) ->
+decode_secret(
+    <<$=, Rest/binary>>, #{quartet_position := Position, carry := Carry, padding_count := Pads}, Acc
+) ->
     case Position >= 2 andalso Position + Pads + 1 >= 4 of
-        true -> list_to_binary(lists:reverse(Acc));
-        false -> decode_secret(Rest, Position, Carry, Pads + 1, Acc)
+        true ->
+            list_to_binary(lists:reverse(Acc));
+        false ->
+            decode_secret(
+                Rest,
+                #{quartet_position => Position, carry => Carry, padding_count => Pads + 1},
+                Acc
+            )
     end;
-decode_secret(<<Byte, Rest/binary>>, Position, Carry, Pads, Acc) ->
+decode_secret(
+    <<Byte, Rest/binary>>,
+    #{quartet_position := Position, carry := Carry, padding_count := Pads},
+    Acc
+) ->
     case base64_digit(Byte) of
         invalid ->
-            decode_secret(Rest, Position, Carry, Pads, Acc);
+            decode_secret(
+                Rest, #{quartet_position => Position, carry => Carry, padding_count => Pads}, Acc
+            );
         Value ->
             case Position of
                 0 ->
-                    decode_secret(Rest, 1, Value, 0, Acc);
+                    decode_secret(
+                        Rest, #{quartet_position => 1, carry => Value, padding_count => 0}, Acc
+                    );
                 1 ->
-                    decode_secret(Rest, 2, Value band 15, 0, [(Carry bsl 2) bor (Value bsr 4) | Acc]);
+                    decode_secret(
+                        Rest,
+                        #{quartet_position => 2, carry => Value band 15, padding_count => 0},
+                        [(Carry bsl 2) bor (Value bsr 4) | Acc]
+                    );
                 2 ->
-                    decode_secret(Rest, 3, Value band 3, 0, [(Carry bsl 4) bor (Value bsr 2) | Acc]);
+                    decode_secret(
+                        Rest, #{quartet_position => 3, carry => Value band 3, padding_count => 0}, [
+                            (Carry bsl 4) bor (Value bsr 2) | Acc
+                        ]
+                    );
                 3 ->
-                    decode_secret(Rest, 0, 0, 0, [(Carry bsl 6) bor Value | Acc])
+                    decode_secret(Rest, #{quartet_position => 0, carry => 0, padding_count => 0}, [
+                        (Carry bsl 6) bor Value | Acc
+                    ])
             end
     end.
 

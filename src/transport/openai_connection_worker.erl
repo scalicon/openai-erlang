@@ -8,8 +8,34 @@
 
 -moduledoc "Gun owner for leased HTTPS/CONNECT and independent direct WSS; never handles API payload.".
 
--export([start_link/6, init/6]).
--export([start_ws/5]).
+-export([start_link/1, init/1]).
+-export([start_ws/1]).
+
+%% Immutable startup identity. Coordinator/owner and Gun are monitored inside
+%% init; no DNS/network precedes registration. Millisecond timeouts retain null/
+%% infinity semantics; the finite shutdown budget remains independent.
+-type connection_init() :: #{
+    coordinator_pid := pid(),
+    attempt_ref := reference(),
+    lease_ref := reference(),
+    url := binary(),
+    timeouts := pos_integer() | openai_timeout:phases(),
+    transport := openai_client:trust()
+}.
+-type opening_attempt() :: #{
+    coordinator_pid := pid(),
+    attempt_ref := reference(),
+    lease_ref := reference(),
+    url := binary(),
+    timeouts := openai_timeout:phases()
+}.
+-type websocket_init() :: #{
+    owner_pid := pid(),
+    request_ref := reference(),
+    url := binary(),
+    transport := openai_client:transport(),
+    opening_budget_ms := pos_integer()
+}.
 
 -type state() :: #{
     coordinator := pid(),
@@ -29,47 +55,67 @@
 }.
 
 -doc "Start a linked owner; only the worker performs Gun startup and TLS work.".
--spec start_link(
-    pid(),
-    reference(),
-    reference(),
-    binary(),
-    pos_integer() | openai_timeout:phases(),
-    openai_client:trust()
-) -> {ok, pid()} | {error, term()}.
-start_link(Coordinator, Attempt, Lease, URL, Timeout, Trust) ->
-    proc_lib:start_link(
-        ?MODULE, init, [Coordinator, Attempt, Lease, URL, Timeout, Trust], infinity
-    ).
-
--doc "Start the same Gun owner for a dedicated WSS resource parent, outside HTTP leases.".
--spec start_ws(pid(), reference(), binary(), openai_client:transport(), pos_integer()) ->
-    {ok, pid()} | {error, term()}.
-start_ws(Parent, Ref, URL, Transport, Budget) ->
+-spec start_link(connection_init()) -> {ok, pid()} | {error, term()}.
+start_link(#{
+    coordinator_pid := Coordinator,
+    attempt_ref := Attempt,
+    lease_ref := Lease,
+    url := URL,
+    timeouts := Timeout,
+    transport := Trust
+}) ->
     proc_lib:start_link(
         ?MODULE,
         init,
         [
-            Parent,
-            Ref,
-            Ref,
-            URL,
-            openai_timeout:phases(Budget),
-            Transport#{ws => true}
+            #{
+                coordinator_pid => Coordinator,
+                attempt_ref => Attempt,
+                lease_ref => Lease,
+                url => URL,
+                timeouts => Timeout,
+                transport => Trust
+            }
+        ],
+        infinity
+    ).
+
+-doc "Start the same Gun owner for a dedicated WSS resource parent, outside HTTP leases.".
+-spec start_ws(websocket_init()) ->
+    {ok, pid()} | {error, term()}.
+start_ws(#{
+    owner_pid := Parent,
+    request_ref := Ref,
+    url := URL,
+    transport := Transport,
+    opening_budget_ms := Budget
+}) ->
+    proc_lib:start_link(
+        ?MODULE,
+        init,
+        [
+            #{
+                coordinator_pid => Parent,
+                attempt_ref => Ref,
+                lease_ref => Ref,
+                url => URL,
+                timeouts => openai_timeout:phases(Budget),
+                transport => Transport#{ws => true}
+            }
         ],
         2000
     ).
 
 -doc false.
--spec init(
-    pid(),
-    reference(),
-    reference(),
-    binary(),
-    pos_integer() | openai_timeout:phases(),
-    openai_client:trust()
-) -> no_return().
-init(Coordinator, Attempt, Lease, URL, Timeout, Trust) ->
+-spec init(connection_init()) -> no_return().
+init(#{
+    coordinator_pid := Coordinator,
+    attempt_ref := Attempt,
+    lease_ref := Lease,
+    url := URL,
+    timeouts := Timeout,
+    transport := Trust
+}) ->
     %% Trap both normal and abnormal coordinator link exits; never rely on
     %% terminate/2 for cleanup. The monitor also observes normal coordinator death.
     process_flag(trap_exit, true),
@@ -80,8 +126,19 @@ init(Coordinator, Attempt, Lease, URL, Timeout, Trust) ->
     Result =
         try
             case maps:get(connect, Phases) of
-                0 -> {error, {timeout, connect}};
-                _ -> open(Coordinator, Attempt, Lease, URL, Phases, Transport)
+                0 ->
+                    {error, {timeout, connect}};
+                _ ->
+                    open(
+                        #{
+                            coordinator_pid => Coordinator,
+                            attempt_ref => Attempt,
+                            lease_ref => Lease,
+                            url => URL,
+                            timeouts => Phases
+                        },
+                        Transport
+                    )
             end
         catch
             _:_ -> {error, startup_failed}
@@ -112,12 +169,17 @@ init(Coordinator, Attempt, Lease, URL, Timeout, Trust) ->
             exit(normal)
     end.
 
+%% Gun documents its startup error reason as any(); init deliberately maps that
+%% opaque upstream reason to connection_failed without exposing options/credentials.
+-spec open(opening_attempt(), openai_client:transport()) -> {ok, pid()} | {error, term()}.
 open(
-    Coordinator,
-    Attempt,
-    Lease,
-    URL,
-    Timeout,
+    #{
+        coordinator_pid := Coordinator,
+        attempt_ref := Attempt,
+        lease_ref := Lease,
+        url := URL,
+        timeouts := Timeout
+    },
     #{metadata_peer := Peer, metadata_origin := {Host, Port}, proxy := null} = Transport
 ) ->
     Secure = maps:get(metadata_secure, Transport, false),
@@ -148,7 +210,16 @@ open(
                 }
         end,
     gun:open(Peer, Port, maps:merge(Options, SocketOptions));
-open(Coordinator, Attempt, Lease, URL, Timeout, #{tls := TLS0, proxy := Proxy} = Transport) ->
+open(
+    #{
+        coordinator_pid := Coordinator,
+        attempt_ref := Attempt,
+        lease_ref := Lease,
+        url := URL,
+        timeouts := Timeout
+    },
+    #{tls := TLS0, proxy := Proxy} = Transport
+) ->
     {Endpoint, TLS1} =
         case Proxy of
             null -> {URL, TLS0};

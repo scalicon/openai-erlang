@@ -19,11 +19,13 @@ list(Client, ID, Params, Options) when is_binary(ID), byte_size(ID) > 0 ->
         {ok, Segment} ->
             openai_page:resource_request(
                 Client,
-                <<"/responses/", Segment/binary, "/input_items">>,
+                #{
+                    path => <<"/responses/", Segment/binary, "/input_items">>,
+                    item_mode => response_item,
+                    allowed_query_params => ['after', include, limit, order]
+                },
                 Params,
-                Options,
-                response_item,
-                ['after', include, limit, order]
+                Options
             );
         Error ->
             Error

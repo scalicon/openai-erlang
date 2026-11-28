@@ -50,12 +50,20 @@ reference_vectors(Config) ->
                         ),
                         ?assertEqual(
                             maps:get(<<"before_close">>, Expected),
-                            kind(openai_webhooks:verify_at(C, Body, Headers, O, Now))
+                            kind(
+                                openai_webhooks:verify_at(C, Body, Headers, #{
+                                    options => O, now_seconds => Now
+                                })
+                            )
                         ),
                         ok = openai:close(C),
                         ?assertEqual(
                             maps:get(<<"after_close">>, Expected),
-                            kind(openai_webhooks:verify_at(C, Body, Headers, O, Now))
+                            kind(
+                                openai_webhooks:verify_at(C, Body, Headers, #{
+                                    options => O, now_seconds => Now
+                                })
+                            )
                         )
                     after
                         ok = openai:close(C)

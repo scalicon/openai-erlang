@@ -19,11 +19,13 @@ list(Client, ID, Params, Options) when is_binary(ID), byte_size(ID) > 0 ->
         {ok, Segment} ->
             openai_page:resource_request(
                 Client,
-                <<"/chat/completions/", Segment/binary, "/messages">>,
+                #{
+                    path => <<"/chat/completions/", Segment/binary, "/messages">>,
+                    item_mode => chat_completion_store_message,
+                    allowed_query_params => ['after', limit, order]
+                },
                 Params,
-                Options,
-                chat_completion_store_message,
-                ['after', limit, order]
+                Options
             );
         Error ->
             Error

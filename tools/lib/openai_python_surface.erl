@@ -12,56 +12,87 @@
 
 -doc "Reads balanced logical statements and indentation blocks; strings/comments are opaque. Throws a located diagnostic on unsupported lexical input.".
 -spec parse(binary()) -> [map()].
+
+%% Pure external-reference lexer state. Locations preserve original line/column
+%% errors; reversed buffers are accumulators, not positional argument containers.
+-type surface_token() :: {binary() | newline, pos_integer(), non_neg_integer()}.
+-type scan_position() :: #{
+    line := pos_integer(), column := non_neg_integer(), delimiter_stack := [char()]
+}.
+-type quote_state() :: #{
+    quote_char := char(),
+    triple_quoted := boolean(),
+    line := pos_integer(),
+    column := non_neg_integer(),
+    reversed_text := [char()]
+}.
+-type split_state() :: #{
+    delimiter_depth := integer(), current_reversed := [binary()], groups_reversed := [[binary()]]
+}.
+
 parse(Source) ->
     Chars = unicode:characters_to_list(binary:replace(Source, <<"\r\n">>, <<"\n">>, [global])),
-    Tokens = scan(Chars, 1, 0, [], []),
+    Tokens = scan(Chars, #{line => 1, column => 0, delimiter_stack => []}, []),
     Statements = statements(Tokens, [], []),
     {Nodes, []} = block(Statements, 0),
     decorate(Nodes, []).
 
-scan([], L, _, [], Acc) ->
+-spec scan([char()], scan_position(), [surface_token()]) -> [surface_token()].
+scan([], #{line := L, column := _, delimiter_stack := []}, Acc) ->
     lists:reverse([{newline, L, 0} | Acc]);
-scan([], L, _, Stack, _) ->
+scan([], #{line := L, column := _, delimiter_stack := Stack}, _) ->
     fail(L, {unclosed_delimiters, Stack});
-scan([$\n | Rest], L, _, Stack, Acc) ->
+scan([$\n | Rest], #{line := L, column := _, delimiter_stack := Stack}, Acc) ->
     Next =
         case Stack of
             [] -> [{newline, L, 0} | Acc];
             _ -> Acc
         end,
-    scan(Rest, L + 1, 0, Stack, Next);
-scan([$\s | Rest], L, C, Stack, Acc) ->
-    scan(Rest, L, C + 1, Stack, Acc);
-scan([$\t | _], L, _, _, _) ->
+    scan(Rest, #{line => L + 1, column => 0, delimiter_stack => Stack}, Next);
+scan([$\s | Rest], #{line := L, column := C, delimiter_stack := Stack}, Acc) ->
+    scan(Rest, #{line => L, column => C + 1, delimiter_stack => Stack}, Acc);
+scan([$\t | _], #{line := L, column := _, delimiter_stack := _}, _) ->
     fail(L, tab_not_supported);
-scan([$# | Rest], L, C, Stack, Acc) ->
-    scan(drop_comment(Rest), L, C, Stack, Acc);
-scan([$\\, $\n | Rest], L, _, Stack, Acc) ->
-    scan(Rest, L + 1, 0, Stack, Acc);
-scan([Q | _] = Input, L, C, Stack, Acc) when Q =:= $'; Q =:= $" ->
+scan([$# | Rest], #{line := L, column := C, delimiter_stack := Stack}, Acc) ->
+    scan(drop_comment(Rest), #{line => L, column => C, delimiter_stack => Stack}, Acc);
+scan([$\\, $\n | Rest], #{line := L, column := _, delimiter_stack := Stack}, Acc) ->
+    scan(Rest, #{line => L + 1, column => 0, delimiter_stack => Stack}, Acc);
+scan([Q | _] = Input, #{line := L, column := C, delimiter_stack := Stack}, Acc) when
+    Q =:= $'; Q =:= $"
+->
     {Value, Rest, EndL, EndC} = string_token(Input, L, C),
-    scan(Rest, EndL, EndC, Stack, [{Value, L, C} | Acc]);
-scan([H | _] = Input, L, C, Stack, Acc) when
+    scan(Rest, #{line => EndL, column => EndC, delimiter_stack => Stack}, [{Value, L, C} | Acc]);
+scan([H | _] = Input, #{line := L, column := C, delimiter_stack := Stack}, Acc) when
     H >= $a, H =< $z; H >= $A, H =< $Z; H =:= $_; H >= $0, H =< $9
 ->
     {Word, Rest} = lists:splitwith(fun word_char/1, Input),
-    scan(Rest, L, C + length(Word), Stack, [{list_to_binary(Word), L, C} | Acc]);
-scan([$-, $> | Rest], L, C, Stack, Acc) ->
-    scan(Rest, L, C + 2, Stack, [{<<"->">>, L, C} | Acc]);
-scan([H | Rest], L, C, Stack, Acc) when H =:= $(; H =:= $[; H =:= ${ ->
-    scan(Rest, L, C + 1, [H | Stack], [{<<H>>, L, C} | Acc]);
-scan([H | Rest], L, C, [Open | Stack], Acc) when H =:= $); H =:= $]; H =:= $} ->
+    scan(Rest, #{line => L, column => C + length(Word), delimiter_stack => Stack}, [
+        {list_to_binary(Word), L, C} | Acc
+    ]);
+scan([$-, $> | Rest], #{line := L, column := C, delimiter_stack := Stack}, Acc) ->
+    scan(Rest, #{line => L, column => C + 2, delimiter_stack => Stack}, [{<<"->">>, L, C} | Acc]);
+scan([H | Rest], #{line := L, column := C, delimiter_stack := Stack}, Acc) when
+    H =:= $(; H =:= $[; H =:= ${
+->
+    scan(Rest, #{line => L, column => C + 1, delimiter_stack => [H | Stack]}, [{<<H>>, L, C} | Acc]);
+scan([H | Rest], #{line := L, column := C, delimiter_stack := [Open | Stack]}, Acc) when
+    H =:= $); H =:= $]; H =:= $}
+->
     case {Open, H} of
         {$(, $)} -> ok;
         {$[, $]} -> ok;
         {${, $}} -> ok;
         _ -> fail(L, mismatched_delimiter)
     end,
-    scan(Rest, L, C + 1, Stack, [{<<H>>, L, C} | Acc]);
-scan([H | Rest], L, C, Stack, Acc) ->
+    scan(Rest, #{line => L, column => C + 1, delimiter_stack => Stack}, [{<<H>>, L, C} | Acc]);
+scan([H | Rest], #{line := L, column := C, delimiter_stack := Stack}, Acc) ->
     case lists:member(H, ".,:;@=+-*/%&|^~<>!") of
-        true -> scan(Rest, L, C + 1, Stack, [{<<H>>, L, C} | Acc]);
-        false -> fail(L, {unsupported_character, H})
+        true ->
+            scan(Rest, #{line => L, column => C + 1, delimiter_stack => Stack}, [
+                {<<H>>, L, C} | Acc
+            ]);
+        false ->
+            fail(L, {unsupported_character, H})
     end.
 
 word_char(H) ->
@@ -76,24 +107,55 @@ drop_comment([]) ->
     [].
 
 string_token([Q, Q, Q | Rest], L, C) ->
-    quoted(Rest, Q, true, L, C + 3, [Q, Q, Q]);
+    quoted(Rest, #{
+        quote_char => Q,
+        triple_quoted => true,
+        line => L,
+        column => C + 3,
+        reversed_text => [Q, Q, Q]
+    });
 string_token([Q | Rest], L, C) ->
-    quoted(Rest, Q, false, L, C + 1, [Q]).
+    quoted(Rest, #{
+        quote_char => Q, triple_quoted => false, line => L, column => C + 1, reversed_text => [Q]
+    }).
 
-quoted([], _, _, L, _, _) ->
+-spec quoted([char()], quote_state()) -> {binary(), [char()], pos_integer(), non_neg_integer()}.
+quoted([], #{quote_char := _, triple_quoted := _, line := L, column := _, reversed_text := _}) ->
     fail(L, unterminated_string);
-quoted([Q, Q, Q | Rest], Q, true, L, C, Acc) ->
+quoted([Q, Q, Q | Rest], #{
+    quote_char := Q, triple_quoted := true, line := L, column := C, reversed_text := Acc
+}) ->
     {unicode:characters_to_binary(lists:reverse([Q, Q, Q | Acc])), Rest, L, C + 3};
-quoted([Q | Rest], Q, false, L, C, Acc) ->
+quoted([Q | Rest], #{
+    quote_char := Q, triple_quoted := false, line := L, column := C, reversed_text := Acc
+}) ->
     {unicode:characters_to_binary(lists:reverse([Q | Acc])), Rest, L, C + 1};
-quoted([$\\, H | Rest], Q, Triple, L, C, Acc) ->
+quoted([$\\, H | Rest], #{
+    quote_char := Q, triple_quoted := Triple, line := L, column := C, reversed_text := Acc
+}) ->
     {NL, NC} = advance(H, L, C + 1),
-    quoted(Rest, Q, Triple, NL, NC, [H, $\\ | Acc]);
-quoted([$\n | _], _, false, L, _, _) ->
+    quoted(Rest, #{
+        quote_char => Q,
+        triple_quoted => Triple,
+        line => NL,
+        column => NC,
+        reversed_text => [H, $\\ | Acc]
+    });
+quoted([$\n | _], #{
+    quote_char := _, triple_quoted := false, line := L, column := _, reversed_text := _
+}) ->
     fail(L, newline_in_short_string);
-quoted([H | Rest], Q, Triple, L, C, Acc) ->
+quoted([H | Rest], #{
+    quote_char := Q, triple_quoted := Triple, line := L, column := C, reversed_text := Acc
+}) ->
     {NL, NC} = advance(H, L, C),
-    quoted(Rest, Q, Triple, NL, NC, [H | Acc]).
+    quoted(Rest, #{
+        quote_char => Q,
+        triple_quoted => Triple,
+        line => NL,
+        column => NC,
+        reversed_text => [H | Acc]
+    }).
 
 advance($\n, L, _) ->
     {L + 1, 0};
@@ -166,13 +228,20 @@ decorate([S | Rest], Acc) ->
 -doc "Splits tokens at a delimiter only outside nested brackets.".
 -spec split([binary()], binary()) -> [[binary()]].
 split(Tokens, Delim) ->
-    split(Tokens, Delim, 0, [], []).
+    split(Tokens, Delim, #{delimiter_depth => 0, current_reversed => [], groups_reversed => []}).
 
-split([], _, _, Cur, Acc) ->
+-spec split([binary()], binary(), split_state()) -> [[binary()]].
+split([], _, #{delimiter_depth := _, current_reversed := Cur, groups_reversed := Acc}) ->
     lists:reverse([lists:reverse(Cur) | Acc]);
-split([Delim | Rest], Delim, 0, Cur, Acc) ->
-    split(Rest, Delim, 0, [], [lists:reverse(Cur) | Acc]);
-split([T | Rest], Delim, Depth, Cur, Acc) ->
+split([Delim | Rest], Delim, #{
+    delimiter_depth := 0, current_reversed := Cur, groups_reversed := Acc
+}) ->
+    split(Rest, Delim, #{
+        delimiter_depth => 0, current_reversed => [], groups_reversed => [lists:reverse(Cur) | Acc]
+    });
+split([T | Rest], Delim, #{
+    delimiter_depth := Depth, current_reversed := Cur, groups_reversed := Acc
+}) ->
     D =
         case T of
             <<"(">> -> 1;
@@ -183,7 +252,9 @@ split([T | Rest], Delim, Depth, Cur, Acc) ->
             <<"}">> -> -1;
             _ -> 0
         end,
-    split(Rest, Delim, Depth + D, [T | Cur], Acc).
+    split(Rest, Delim, #{
+        delimiter_depth => Depth + D, current_reversed => [T | Cur], groups_reversed => Acc
+    }).
 
 -doc "Canonical, lossless token spelling with normalized whitespace.".
 -spec text([binary()]) -> binary().

@@ -19,6 +19,8 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     from_decoded/4,
     construct/2,
     from_stream/2,
+    from_media_stream/3,
+    is_media_mode/1,
     from_chat_stream/2,
     close_stream_cursor/1,
     with_page/2,
@@ -36,7 +38,7 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     output_text/1
 ]).
 
--export_type([response/0, mode/0, options/0, json_options/0, metadata/0]).
+-export_type([response/0, mode/0, resource_mode/0, options/0, json_options/0, metadata/0]).
 
 -type chat_mode() ::
     chat_completion | chat_completion_deleted | chat_chunk | chat_event | parsed_chat_completion.
@@ -48,12 +50,39 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     | model
     | model_deleted
     | moderation_response
-    | file_bytes.
+    | file_bytes
+    | media_bytes
+    | transcription
+    | transcription_verbose
+    | transcription_diarized
+    | translation
+    | translation_verbose
+    | voice_consent
+    | voice_consent_deleted
+    | voice
+    | voice_deleted
+    | images_response
+    | upload
+    | upload_part
+    | video
+    | video_delete_response
+    | video_create_character_response
+    | video_get_character_response
+    | transcription_event
+    | image_gen_event
+    | image_edit_event.
 
 -define(RESOURCE_MODE(M),
     ((M) =:= embedding_response orelse (M) =:= embedding_response_explicit orelse
         (M) =:= file_object orelse (M) =:= file_deleted orelse (M) =:= model orelse
-        (M) =:= model_deleted orelse (M) =:= moderation_response)
+        (M) =:= model_deleted orelse (M) =:= moderation_response orelse
+        (M) =:= transcription orelse (M) =:= transcription_verbose orelse
+        (M) =:= transcription_diarized orelse (M) =:= translation orelse (M) =:= translation_verbose orelse
+        (M) =:= voice_consent orelse (M) =:= voice_consent_deleted orelse (M) =:= voice orelse
+        (M) =:= voice_deleted orelse (M) =:= images_response orelse (M) =:= upload orelse
+        (M) =:= upload_part orelse (M) =:= video orelse (M) =:= video_delete_response orelse
+        (M) =:= video_create_character_response orelse (M) =:= video_get_character_response orelse
+        (M) =:= transcription_event orelse (M) =:= image_gen_event orelse (M) =:= image_edit_event)
 ).
 
 -type mode() ::
@@ -216,7 +245,26 @@ construct(Data, Mode) when is_map(Data) ->
             file_deleted,
             model,
             model_deleted,
-            moderation_response
+            moderation_response,
+            transcription,
+            transcription_verbose,
+            transcription_diarized,
+            translation,
+            translation_verbose,
+            voice_consent,
+            voice_consent_deleted,
+            voice,
+            voice_deleted,
+            images_response,
+            upload,
+            upload_part,
+            video,
+            video_delete_response,
+            video_create_character_response,
+            video_get_character_response,
+            transcription_event,
+            image_gen_event,
+            image_edit_event
         ]),
         Encodable =
             case lists:member(Mode, [responses, stream_event]) of
@@ -243,6 +291,14 @@ from_decoded(Decoded, Raw, Mode, Meta) ->
             Other ->
                 Other
         end
+    end).
+
+-doc false.
+-spec from_media_stream(map(), resource_mode(), metadata()) ->
+    {ok, response()} | {error, openai:error()}.
+from_media_stream(Data, Mode, Meta) ->
+    protect(fun() ->
+        {ok, (value(<<>>, Mode, Data, Meta))#{stream_model => true}}
     end).
 
 -doc false.
@@ -276,10 +332,21 @@ results are classified here; the underlying HTTP transport remains raw.
 -spec from_http(openai_error:http(), mode()) -> result().
 from_http(#{stream_cursor := Stream, status := Status, headers := Headers} = Http, Mode) ->
     Meta = #{status => Status, headers => Headers, request_id => header_id(Headers)},
+    Cursor =
+        case Mode of
+            {raw, M} when
+                M =:= transcription_event; M =:= image_gen_event; M =:= image_edit_event
+            ->
+                openai_stream:as_media(Stream, M);
+            M when M =:= transcription_event; M =:= image_gen_event; M =:= image_edit_event ->
+                openai_stream:as_media(Stream, M);
+            _ ->
+                Stream
+        end,
     Result = protect(fun() ->
         case raw_mode(Mode, maps:get(raw_response, Http, undefined)) of
-            {raw, _} -> {ok, (value(<<>>, Mode, null, Meta))#{stream_cursor => Stream}};
-            _ -> {ok, Stream}
+            {raw, _} -> {ok, (value(<<>>, Mode, null, Meta))#{stream_cursor => Cursor}};
+            _ -> {ok, Cursor}
         end
     end),
     case Result of
@@ -302,7 +369,9 @@ from_http(#{status := _, body := Bytes, headers := Headers} = Http, _) ->
         Error -> Error
     end.
 
-valid_mode(Mode) when ?RESOURCE_MODE(Mode); Mode =:= file_bytes ->
+valid_mode(Mode) when
+    ?RESOURCE_MODE(Mode); Mode =:= file_bytes; Mode =:= media_bytes
+->
     true;
 valid_mode(compaction) ->
     true;
@@ -323,7 +392,7 @@ valid_mode(binary) ->
 valid_mode(none) ->
     true;
 valid_mode({raw, Mode}) ->
-    ?RESOURCE_MODE(Mode) orelse Mode =:= file_bytes orelse
+    ?RESOURCE_MODE(Mode) orelse Mode =:= file_bytes orelse Mode =:= media_bytes orelse
         lists:member(Mode, [
             responses,
             compaction,
@@ -347,7 +416,7 @@ raw_mode(Mode, <<"true">>) ->
 raw_mode(_, _) ->
     throw(unsupported_option).
 
-adapt(Bytes, file_bytes, _) ->
+adapt(Bytes, Mode, _) when Mode =:= file_bytes; Mode =:= media_bytes ->
     {ok, Bytes};
 adapt(Bytes, Mode, Meta) when ?RESOURCE_MODE(Mode) ->
     case model_data(Bytes, Meta) of
@@ -803,6 +872,34 @@ model(Original, Type, Opts) when is_map(Original) ->
 model(Data, _, _) ->
     Data.
 
+-doc false.
+-spec is_media_mode(atom() | tuple()) -> boolean().
+is_media_mode({raw, M}) ->
+    is_media_mode(M);
+is_media_mode(M) ->
+    lists:member(M, [
+        media_bytes,
+        transcription,
+        transcription_verbose,
+        transcription_diarized,
+        translation,
+        translation_verbose,
+        voice,
+        voice_deleted,
+        voice_consent,
+        voice_consent_deleted,
+        images_response,
+        upload,
+        upload_part,
+        video,
+        video_delete_response,
+        video_create_character_response,
+        video_get_character_response,
+        transcription_event,
+        image_gen_event,
+        image_edit_event
+    ]).
+
 model_resource(Data, Mode, Opts) ->
     Key =
         case Mode of
@@ -819,11 +916,89 @@ model_resource(Data, Mode, Opts) ->
             model_deleted ->
                 <<"types.model_deleted:ModelDeleted">>;
             moderation_response ->
-                <<"types.moderation_create_response:ModerationCreateResponse">>
+                <<"types.moderation_create_response:ModerationCreateResponse">>;
+            _ ->
+                media_type(Mode)
         end,
-    Type = {chat, Key},
+    Type =
+        case Key of
+            K when is_binary(K) -> {chat, K};
+            Descriptor -> Descriptor
+        end,
     %% These are direct model casts, not a union validation/selection branch.
-    model(Data, Type, Opts#{unchecked => true, resource_model => true}).
+    case Type of
+        {chat_union, Types} ->
+            Selected =
+                case lists:keyfind(maps:get(<<"type">>, Data, undefined), 1, Types) of
+                    {_, Choice} ->
+                        Choice;
+                    false ->
+                        {_, First} = hd(Types),
+                        First
+                end,
+            model(Data, Selected, Opts#{
+                unchecked => model_unchecked(Data, Selected), resource_model => true
+            });
+        _ ->
+            model(Data, Type, Opts#{unchecked => true, resource_model => true})
+    end.
+
+media_type(transcription) ->
+    {chat, <<"types.audio.transcription:Transcription">>};
+media_type(transcription_verbose) ->
+    {chat, <<"types.audio.transcription_verbose:TranscriptionVerbose">>};
+media_type(transcription_diarized) ->
+    {chat, <<"types.audio.transcription_diarized:TranscriptionDiarized">>};
+media_type(translation) ->
+    {chat, <<"types.audio.translation:Translation">>};
+media_type(translation_verbose) ->
+    {chat, <<"types.audio.translation_verbose:TranslationVerbose">>};
+media_type(voice_consent) ->
+    {chat, <<"types.audio.voice_consent:VoiceConsent">>};
+media_type(voice_consent_deleted) ->
+    {chat, <<"types.audio.voice_consent_deleted:VoiceConsentDeleted">>};
+media_type(voice) ->
+    {chat, <<"types.audio.voice:Voice">>};
+media_type(voice_deleted) ->
+    {chat, <<"types.audio.voice_deleted:VoiceDeleted">>};
+media_type(images_response) ->
+    {chat, <<"types.images_response:ImagesResponse">>};
+media_type(upload) ->
+    {chat, <<"types.upload:Upload">>};
+media_type(upload_part) ->
+    {chat, <<"types.uploads.upload_part:UploadPart">>};
+media_type(video) ->
+    {chat, <<"types.video:Video">>};
+media_type(video_delete_response) ->
+    {chat, <<"types.video_delete_response:VideoDeleteResponse">>};
+media_type(video_create_character_response) ->
+    {chat, <<"types.video_create_character_response:VideoCreateCharacterResponse">>};
+media_type(video_get_character_response) ->
+    {chat, <<"types.video_get_character_response:VideoGetCharacterResponse">>};
+media_type(transcription_event) ->
+    {chat_union, [
+        {<<"transcript.text.segment">>,
+            {chat,
+                <<"types.audio.transcription_text_segment_event:TranscriptionTextSegmentEvent">>}},
+        {<<"transcript.text.delta">>,
+            {chat, <<"types.audio.transcription_text_delta_event:TranscriptionTextDeltaEvent">>}},
+        {<<"transcript.text.done">>,
+            {chat, <<"types.audio.transcription_text_done_event:TranscriptionTextDoneEvent">>}}
+    ]};
+media_type(image_gen_event) ->
+    {chat_union, [
+        {<<"image_generation.partial_image">>,
+            {chat, <<"types.image_gen_partial_image_event:ImageGenPartialImageEvent">>}},
+        {<<"image_generation.completed">>,
+            {chat, <<"types.image_gen_completed_event:ImageGenCompletedEvent">>}}
+    ]};
+media_type(image_edit_event) ->
+    {chat_union, [
+        {<<"image_edit.partial_image">>,
+            {chat, <<"types.image_edit_partial_image_event:ImageEditPartialImageEvent">>}},
+        {<<"image_edit.completed">>,
+            {chat, <<"types.image_edit_completed_event:ImageEditCompletedEvent">>}}
+    ]}.
 
 field({Wire, Name, Default, Child}, Data, Opts, Acc) ->
     Found =
@@ -3180,6 +3355,478 @@ checks({chat, <<"types.moderation_create_response:ModerationCreateResponse">>}) 
         {<<"id">>, string},
         {<<"model">>, string},
         {<<"results">>, {array, {model, <<"types.moderation:Moderation">>}}}
+    ];
+checks({chat, <<"types.audio.transcription:Logprob">>}) ->
+    [
+        {<<"token">>, {one_of, [string, null]}},
+        {<<"bytes">>, {one_of, [{array, number}, null]}},
+        {<<"logprob">>, {one_of, [number, null]}}
+    ];
+checks({chat, <<"types.audio.transcription:Transcription">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"languages">>,
+            {one_of, [
+                {array, {model, <<"types.audio.transcription_language:TranscriptionLanguage">>}},
+                null
+            ]}},
+        {<<"logprobs">>,
+            {one_of, [{array, {model, <<"types.audio.transcription:Logprob">>}}, null]}},
+        {<<"usage">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"types.audio.transcription:UsageTokens">>},
+                    {model, <<"types.audio.transcription:UsageDuration">>}
+                ]},
+                null
+            ]}}
+    ];
+checks({chat, <<"types.audio.transcription:UsageDuration">>}) ->
+    [
+        {<<"seconds">>, number},
+        {<<"type">>, {enum, [<<"duration">>]}}
+    ];
+checks({chat, <<"types.audio.transcription:UsageTokens">>}) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"output_tokens">>, integer},
+        {<<"total_tokens">>, integer},
+        {<<"type">>, {enum, [<<"tokens">>]}},
+        {<<"input_token_details">>,
+            {one_of, [{model, <<"types.audio.transcription:UsageTokensInputTokenDetails">>}, null]}}
+    ];
+checks({chat, <<"types.audio.transcription:UsageTokensInputTokenDetails">>}) ->
+    [
+        {<<"audio_tokens">>, {one_of, [integer, null]}},
+        {<<"text_tokens">>, {one_of, [integer, null]}}
+    ];
+checks({chat, <<"types.audio.transcription_diarized:TranscriptionDiarized">>}) ->
+    [
+        {<<"duration">>, number},
+        {<<"segments">>,
+            {array,
+                {model,
+                    <<"types.audio.transcription_diarized_segment:TranscriptionDiarizedSegment">>}}},
+        {<<"task">>, {enum, [<<"transcribe">>]}},
+        {<<"text">>, string},
+        {<<"usage">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"types.audio.transcription_diarized:UsageTokens">>},
+                    {model, <<"types.audio.transcription_diarized:UsageDuration">>}
+                ]},
+                null
+            ]}}
+    ];
+checks({chat, <<"types.audio.transcription_diarized:UsageDuration">>}) ->
+    [
+        {<<"seconds">>, number},
+        {<<"type">>, {enum, [<<"duration">>]}}
+    ];
+checks({chat, <<"types.audio.transcription_diarized:UsageTokens">>}) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"output_tokens">>, integer},
+        {<<"total_tokens">>, integer},
+        {<<"type">>, {enum, [<<"tokens">>]}},
+        {<<"input_token_details">>,
+            {one_of, [
+                {model, <<"types.audio.transcription_diarized:UsageTokensInputTokenDetails">>}, null
+            ]}}
+    ];
+checks({chat, <<"types.audio.transcription_diarized:UsageTokensInputTokenDetails">>}) ->
+    [
+        {<<"audio_tokens">>, {one_of, [integer, null]}},
+        {<<"text_tokens">>, {one_of, [integer, null]}}
+    ];
+checks({chat, <<"types.audio.transcription_diarized_segment:TranscriptionDiarizedSegment">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"end">>, number},
+        {<<"speaker">>, string},
+        {<<"start">>, number},
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"transcript.text.segment">>]}}
+    ];
+checks({chat, <<"types.audio.transcription_language:TranscriptionLanguage">>}) ->
+    [
+        {<<"code">>, string}
+    ];
+checks({chat, <<"types.audio.transcription_segment:TranscriptionSegment">>}) ->
+    [
+        {<<"id">>, integer},
+        {<<"avg_logprob">>, number},
+        {<<"compression_ratio">>, number},
+        {<<"end">>, number},
+        {<<"no_speech_prob">>, number},
+        {<<"seek">>, integer},
+        {<<"start">>, number},
+        {<<"temperature">>, number},
+        {<<"text">>, string},
+        {<<"tokens">>, {array, integer}}
+    ];
+checks({chat, <<"types.audio.transcription_text_delta_event:Logprob">>}) ->
+    [
+        {<<"token">>, {one_of, [string, null]}},
+        {<<"bytes">>, {one_of, [{array, integer}, null]}},
+        {<<"logprob">>, {one_of, [number, null]}}
+    ];
+checks({chat, <<"types.audio.transcription_text_delta_event:TranscriptionTextDeltaEvent">>}) ->
+    [
+        {<<"delta">>, string},
+        {<<"type">>, {enum, [<<"transcript.text.delta">>]}},
+        {<<"logprobs">>,
+            {one_of, [
+                {array, {model, <<"types.audio.transcription_text_delta_event:Logprob">>}}, null
+            ]}},
+        {<<"segment_id">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.audio.transcription_text_done_event:Logprob">>}) ->
+    [
+        {<<"token">>, {one_of, [string, null]}},
+        {<<"bytes">>, {one_of, [{array, integer}, null]}},
+        {<<"logprob">>, {one_of, [number, null]}}
+    ];
+checks({chat, <<"types.audio.transcription_text_done_event:TranscriptionTextDoneEvent">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"transcript.text.done">>]}},
+        {<<"languages">>,
+            {one_of, [
+                {array, {model, <<"types.audio.transcription_language:TranscriptionLanguage">>}},
+                null
+            ]}},
+        {<<"logprobs">>,
+            {one_of, [
+                {array, {model, <<"types.audio.transcription_text_done_event:Logprob">>}}, null
+            ]}},
+        {<<"usage">>,
+            {one_of, [{model, <<"types.audio.transcription_text_done_event:Usage">>}, null]}}
+    ];
+checks({chat, <<"types.audio.transcription_text_done_event:Usage">>}) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"output_tokens">>, integer},
+        {<<"total_tokens">>, integer},
+        {<<"type">>, {enum, [<<"tokens">>]}},
+        {<<"input_token_details">>,
+            {one_of, [
+                {model, <<"types.audio.transcription_text_done_event:UsageInputTokenDetails">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"types.audio.transcription_text_done_event:UsageInputTokenDetails">>}) ->
+    [
+        {<<"audio_tokens">>, {one_of, [integer, null]}},
+        {<<"text_tokens">>, {one_of, [integer, null]}}
+    ];
+checks({chat, <<"types.audio.transcription_text_segment_event:TranscriptionTextSegmentEvent">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"end">>, number},
+        {<<"speaker">>, string},
+        {<<"start">>, number},
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"transcript.text.segment">>]}}
+    ];
+checks({chat, <<"types.audio.transcription_verbose:TranscriptionVerbose">>}) ->
+    [
+        {<<"duration">>, number},
+        {<<"language">>, string},
+        {<<"text">>, string},
+        {<<"segments">>,
+            {one_of, [
+                {array, {model, <<"types.audio.transcription_segment:TranscriptionSegment">>}}, null
+            ]}},
+        {<<"usage">>, {one_of, [{model, <<"types.audio.transcription_verbose:Usage">>}, null]}},
+        {<<"words">>,
+            {one_of, [
+                {array, {model, <<"types.audio.transcription_word:TranscriptionWord">>}}, null
+            ]}}
+    ];
+checks({chat, <<"types.audio.transcription_verbose:Usage">>}) ->
+    [
+        {<<"seconds">>, number},
+        {<<"type">>, {enum, [<<"duration">>]}}
+    ];
+checks({chat, <<"types.audio.transcription_word:TranscriptionWord">>}) ->
+    [
+        {<<"end">>, number},
+        {<<"start">>, number},
+        {<<"word">>, string}
+    ];
+checks({chat, <<"types.audio.translation:Translation">>}) ->
+    [
+        {<<"text">>, string}
+    ];
+checks({chat, <<"types.audio.translation_verbose:TranslationVerbose">>}) ->
+    [
+        {<<"duration">>, number},
+        {<<"language">>, string},
+        {<<"text">>, string},
+        {<<"segments">>,
+            {one_of, [
+                {array, {model, <<"types.audio.transcription_segment:TranscriptionSegment">>}}, null
+            ]}}
+    ];
+checks({chat, <<"types.audio.voice:Voice">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"audio.voice">>]}},
+        {<<"type">>, {enum, [<<"audio_sample">>, <<"prompt">>]}},
+        {<<"prompt">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.audio.voice_consent:VoiceConsent">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"language">>, string},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"audio.voice_consent">>]}}
+    ];
+checks({chat, <<"types.audio.voice_consent_deleted:VoiceConsentDeleted">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"audio.voice_consent">>]}}
+    ];
+checks({chat, <<"types.audio.voice_deleted:VoiceDeleted">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"audio.voice.deleted">>]}}
+    ];
+checks({chat, <<"types.image:Image">>}) ->
+    [
+        {<<"b64_json">>, {one_of, [string, null]}},
+        {<<"revised_prompt">>, {one_of, [string, null]}},
+        {<<"url">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.image_edit_completed_event:ImageEditCompletedEvent">>}) ->
+    [
+        {<<"b64_json">>, string},
+        {<<"background">>, {enum, [<<"transparent">>, <<"opaque">>, <<"auto">>]}},
+        {<<"created_at">>, integer},
+        {<<"output_format">>, {enum, [<<"png">>, <<"webp">>, <<"jpeg">>]}},
+        {<<"quality">>,
+            {enum, [<<"low">>, <<"medium">>, <<"high">>, <<"xhigh">>, <<"max">>, <<"auto">>]}},
+        {<<"size">>,
+            {one_of, [
+                string, {enum, [<<"1024x1024">>, <<"1024x1536">>, <<"1536x1024">>, <<"auto">>]}
+            ]}},
+        {<<"type">>, {enum, [<<"image_edit.completed">>]}},
+        {<<"usage">>, {model, <<"types.image_edit_completed_event:Usage">>}},
+        {<<"safety_identifier">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.image_edit_completed_event:Usage">>}) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"input_tokens_details">>,
+            {model, <<"types.image_edit_completed_event:UsageInputTokensDetails">>}},
+        {<<"output_tokens">>, integer},
+        {<<"total_tokens">>, integer}
+    ];
+checks({chat, <<"types.image_edit_completed_event:UsageInputTokensDetails">>}) ->
+    [
+        {<<"image_tokens">>, integer},
+        {<<"text_tokens">>, integer}
+    ];
+checks({chat, <<"types.image_edit_partial_image_event:ImageEditPartialImageEvent">>}) ->
+    [
+        {<<"b64_json">>, string},
+        {<<"background">>, {enum, [<<"transparent">>, <<"opaque">>, <<"auto">>]}},
+        {<<"created_at">>, integer},
+        {<<"output_format">>, {enum, [<<"png">>, <<"webp">>, <<"jpeg">>]}},
+        {<<"partial_image_index">>, integer},
+        {<<"quality">>,
+            {enum, [<<"low">>, <<"medium">>, <<"high">>, <<"xhigh">>, <<"max">>, <<"auto">>]}},
+        {<<"size">>,
+            {one_of, [
+                string, {enum, [<<"1024x1024">>, <<"1024x1536">>, <<"1536x1024">>, <<"auto">>]}
+            ]}},
+        {<<"type">>, {enum, [<<"image_edit.partial_image">>]}}
+    ];
+checks({chat, <<"types.image_gen_completed_event:ImageGenCompletedEvent">>}) ->
+    [
+        {<<"b64_json">>, string},
+        {<<"background">>, {enum, [<<"transparent">>, <<"opaque">>, <<"auto">>]}},
+        {<<"created_at">>, integer},
+        {<<"output_format">>, {enum, [<<"png">>, <<"webp">>, <<"jpeg">>]}},
+        {<<"quality">>,
+            {enum, [<<"low">>, <<"medium">>, <<"high">>, <<"xhigh">>, <<"max">>, <<"auto">>]}},
+        {<<"size">>,
+            {one_of, [
+                string, {enum, [<<"1024x1024">>, <<"1024x1536">>, <<"1536x1024">>, <<"auto">>]}
+            ]}},
+        {<<"type">>, {enum, [<<"image_generation.completed">>]}},
+        {<<"usage">>, {model, <<"types.image_gen_completed_event:Usage">>}},
+        {<<"safety_identifier">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.image_gen_completed_event:Usage">>}) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"input_tokens_details">>,
+            {model, <<"types.image_gen_completed_event:UsageInputTokensDetails">>}},
+        {<<"output_tokens">>, integer},
+        {<<"total_tokens">>, integer}
+    ];
+checks({chat, <<"types.image_gen_completed_event:UsageInputTokensDetails">>}) ->
+    [
+        {<<"image_tokens">>, integer},
+        {<<"text_tokens">>, integer}
+    ];
+checks({chat, <<"types.image_gen_partial_image_event:ImageGenPartialImageEvent">>}) ->
+    [
+        {<<"b64_json">>, string},
+        {<<"background">>, {enum, [<<"transparent">>, <<"opaque">>, <<"auto">>]}},
+        {<<"created_at">>, integer},
+        {<<"output_format">>, {enum, [<<"png">>, <<"webp">>, <<"jpeg">>]}},
+        {<<"partial_image_index">>, integer},
+        {<<"quality">>,
+            {enum, [<<"low">>, <<"medium">>, <<"high">>, <<"xhigh">>, <<"max">>, <<"auto">>]}},
+        {<<"size">>,
+            {one_of, [
+                string, {enum, [<<"1024x1024">>, <<"1024x1536">>, <<"1536x1024">>, <<"auto">>]}
+            ]}},
+        {<<"type">>, {enum, [<<"image_generation.partial_image">>]}}
+    ];
+checks({chat, <<"types.images_response:ImagesResponse">>}) ->
+    [
+        {<<"created">>, integer},
+        {<<"background">>, {one_of, [{enum, [<<"transparent">>, <<"opaque">>]}, null]}},
+        {<<"data">>, {one_of, [{array, {model, <<"types.image:Image">>}}, null]}},
+        {<<"output_format">>,
+            {one_of, [{enum, [<<"png">>, <<"webp">>, <<"jpeg">>, <<"gif">>, <<"svg">>]}, null]}},
+        {<<"quality">>,
+            {one_of, [{enum, [<<"low">>, <<"medium">>, <<"high">>, <<"xhigh">>, <<"max">>]}, null]}},
+        {<<"safety_identifier">>, {one_of, [string, null]}},
+        {<<"size">>,
+            {one_of, [string, {enum, [<<"1024x1024">>, <<"1024x1536">>, <<"1536x1024">>]}, null]}},
+        {<<"svg_usage">>, {one_of, [{model, <<"types.images_response:SvgUsage">>}, null]}},
+        {<<"usage">>, {one_of, [{model, <<"types.images_response:Usage">>}, null]}}
+    ];
+checks({chat, <<"types.images_response:SvgUsage">>}) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"model">>, string},
+        {<<"output_tokens">>, integer},
+        {<<"reasoning_tokens">>, integer},
+        {<<"total_tokens">>, integer}
+    ];
+checks({chat, <<"types.images_response:Usage">>}) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"input_tokens_details">>, {model, <<"types.images_response:UsageInputTokensDetails">>}},
+        {<<"output_tokens">>, integer},
+        {<<"total_tokens">>, integer},
+        {<<"output_tokens_details">>,
+            {one_of, [{model, <<"types.images_response:UsageOutputTokensDetails">>}, null]}}
+    ];
+checks({chat, <<"types.images_response:UsageInputTokensDetails">>}) ->
+    [
+        {<<"image_tokens">>, integer},
+        {<<"text_tokens">>, integer}
+    ];
+checks({chat, <<"types.images_response:UsageOutputTokensDetails">>}) ->
+    [
+        {<<"image_tokens">>, integer},
+        {<<"text_tokens">>, integer}
+    ];
+checks({chat, <<"types.upload:Upload">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"bytes">>, integer},
+        {<<"created_at">>, integer},
+        {<<"expires_at">>, integer},
+        {<<"filename">>, string},
+        {<<"object">>, {enum, [<<"upload">>]}},
+        {<<"purpose">>, string},
+        {<<"status">>, {enum, [<<"pending">>, <<"completed">>, <<"cancelled">>, <<"expired">>]}},
+        {<<"file">>, {one_of, [{model, <<"types.file_object:FileObject">>}, null]}}
+    ];
+checks({chat, <<"types.uploads.upload_part:UploadPart">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"object">>, {enum, [<<"upload.part">>]}},
+        {<<"upload_id">>, string}
+    ];
+checks({chat, <<"types.video:Video">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"completed_at">>, {one_of, [integer, null]}},
+        {<<"created_at">>, integer},
+        {<<"error">>, {one_of, [{model, <<"types.video_create_error:VideoCreateError">>}, null]}},
+        {<<"expires_at">>, {one_of, [integer, null]}},
+        {<<"model">>,
+            {one_of, [
+                string,
+                {enum, [
+                    <<"sora-2">>,
+                    <<"sora-2-pro">>,
+                    <<"sora-2-2025-10-06">>,
+                    <<"sora-2-pro-2025-10-06">>,
+                    <<"sora-2-2025-12-08">>
+                ]}
+            ]}},
+        {<<"object">>, {enum, [<<"video">>]}},
+        {<<"progress">>, integer},
+        {<<"prompt">>, {one_of, [string, null]}},
+        {<<"remixed_from_video_id">>, {one_of, [string, null]}},
+        {<<"seconds">>, {one_of, [string, {enum, [<<"4">>, <<"8">>, <<"12">>]}]}},
+        {<<"size">>, {enum, [<<"720x1280">>, <<"1280x720">>, <<"1024x1792">>, <<"1792x1024">>]}},
+        {<<"status">>, {enum, [<<"queued">>, <<"in_progress">>, <<"completed">>, <<"failed">>]}}
+    ];
+checks({chat, <<"types.video_create_character_response:VideoCreateCharacterResponse">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"created_at">>, integer},
+        {<<"name">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.video_create_error:Misalignment">>}) ->
+    [
+        {<<"detailed_explanation">>, {one_of, [string, null]}},
+        {<<"error_type">>,
+            {one_of, [
+                string,
+                {enum, [
+                    <<"potentially_unintended_data_transfer">>,
+                    <<"potentially_unintended_data_access">>,
+                    <<"potentially_unintended_destructive_activity">>,
+                    <<"other">>
+                ]},
+                null
+            ]}},
+        {<<"review_target">>, {one_of, [string, null]}},
+        {<<"steer">>, {one_of, [{model, <<"types.video_create_error:MisalignmentSteer">>}, null]}}
+    ];
+checks({chat, <<"types.video_create_error:MisalignmentSteer">>}) ->
+    [
+        {<<"message">>, string}
+    ];
+checks({chat, <<"types.video_create_error:VideoCreateError">>}) ->
+    [
+        {<<"code">>, string},
+        {<<"message">>, string},
+        {<<"headers">>, {one_of, [{object, string}, null]}},
+        {<<"misalignment">>,
+            {one_of, [{model, <<"types.video_create_error:Misalignment">>}, null]}},
+        {<<"param">>, {one_of, [string, null]}},
+        {<<"type">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.video_delete_response:VideoDeleteResponse">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"video.deleted">>]}}
+    ];
+checks({chat, <<"types.video_get_character_response:VideoGetCharacterResponse">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"created_at">>, integer},
+        {<<"name">>, {one_of, [string, null]}}
     ];
 checks(_) ->
     [].
@@ -5948,6 +6595,413 @@ fields({chat, <<"types.moderation_create_response:ModerationCreateResponse">>}) 
         {<<"id">>, <<"id">>, required, raw},
         {<<"model">>, <<"model">>, required, raw},
         {<<"results">>, <<"results">>, required, {list, {chat, <<"types.moderation:Moderation">>}}}
+    ];
+fields({chat, <<"types.audio.transcription:Logprob">>}) ->
+    [
+        {<<"token">>, <<"token">>, null, raw},
+        {<<"bytes">>, <<"bytes">>, null, {list, chat_float}},
+        {<<"logprob">>, <<"logprob">>, null, chat_float}
+    ];
+fields({chat, <<"types.audio.transcription:Transcription">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"languages">>, <<"languages">>, null,
+            {list, {chat, <<"types.audio.transcription_language:TranscriptionLanguage">>}}},
+        {<<"logprobs">>, <<"logprobs">>, null,
+            {list, {chat, <<"types.audio.transcription:Logprob">>}}},
+        {<<"usage">>, <<"usage">>, null,
+            {chat_union, [
+                {<<"tokens">>, {chat, <<"types.audio.transcription:UsageTokens">>}},
+                {<<"duration">>, {chat, <<"types.audio.transcription:UsageDuration">>}}
+            ]}}
+    ];
+fields({chat, <<"types.audio.transcription:UsageDuration">>}) ->
+    [
+        {<<"seconds">>, <<"seconds">>, required, chat_float},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.audio.transcription:UsageTokens">>}) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"total_tokens">>, <<"total_tokens">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"input_token_details">>, <<"input_token_details">>, null,
+            {chat, <<"types.audio.transcription:UsageTokensInputTokenDetails">>}}
+    ];
+fields({chat, <<"types.audio.transcription:UsageTokensInputTokenDetails">>}) ->
+    [
+        {<<"audio_tokens">>, <<"audio_tokens">>, null, raw},
+        {<<"text_tokens">>, <<"text_tokens">>, null, raw}
+    ];
+fields({chat, <<"types.audio.transcription_diarized:TranscriptionDiarized">>}) ->
+    [
+        {<<"duration">>, <<"duration">>, required, chat_float},
+        {<<"segments">>, <<"segments">>, required,
+            {list,
+                {chat,
+                    <<"types.audio.transcription_diarized_segment:TranscriptionDiarizedSegment">>}}},
+        {<<"task">>, <<"task">>, required, raw},
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"usage">>, <<"usage">>, null,
+            {chat_union, [
+                {<<"tokens">>, {chat, <<"types.audio.transcription_diarized:UsageTokens">>}},
+                {<<"duration">>, {chat, <<"types.audio.transcription_diarized:UsageDuration">>}}
+            ]}}
+    ];
+fields({chat, <<"types.audio.transcription_diarized:UsageDuration">>}) ->
+    [
+        {<<"seconds">>, <<"seconds">>, required, chat_float},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.audio.transcription_diarized:UsageTokens">>}) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"total_tokens">>, <<"total_tokens">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"input_token_details">>, <<"input_token_details">>, null,
+            {chat, <<"types.audio.transcription_diarized:UsageTokensInputTokenDetails">>}}
+    ];
+fields({chat, <<"types.audio.transcription_diarized:UsageTokensInputTokenDetails">>}) ->
+    [
+        {<<"audio_tokens">>, <<"audio_tokens">>, null, raw},
+        {<<"text_tokens">>, <<"text_tokens">>, null, raw}
+    ];
+fields({chat, <<"types.audio.transcription_diarized_segment:TranscriptionDiarizedSegment">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"end">>, <<"end">>, required, chat_float},
+        {<<"speaker">>, <<"speaker">>, required, raw},
+        {<<"start">>, <<"start">>, required, chat_float},
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.audio.transcription_language:TranscriptionLanguage">>}) ->
+    [
+        {<<"code">>, <<"code">>, required, raw}
+    ];
+fields({chat, <<"types.audio.transcription_segment:TranscriptionSegment">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"avg_logprob">>, <<"avg_logprob">>, required, chat_float},
+        {<<"compression_ratio">>, <<"compression_ratio">>, required, chat_float},
+        {<<"end">>, <<"end">>, required, chat_float},
+        {<<"no_speech_prob">>, <<"no_speech_prob">>, required, chat_float},
+        {<<"seek">>, <<"seek">>, required, raw},
+        {<<"start">>, <<"start">>, required, chat_float},
+        {<<"temperature">>, <<"temperature">>, required, chat_float},
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"tokens">>, <<"tokens">>, required, {list, raw}}
+    ];
+fields({chat, <<"types.audio.transcription_text_delta_event:Logprob">>}) ->
+    [
+        {<<"token">>, <<"token">>, null, raw},
+        {<<"bytes">>, <<"bytes">>, null, {list, raw}},
+        {<<"logprob">>, <<"logprob">>, null, chat_float}
+    ];
+fields({chat, <<"types.audio.transcription_text_delta_event:TranscriptionTextDeltaEvent">>}) ->
+    [
+        {<<"delta">>, <<"delta">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"logprobs">>, <<"logprobs">>, null,
+            {list, {chat, <<"types.audio.transcription_text_delta_event:Logprob">>}}},
+        {<<"segment_id">>, <<"segment_id">>, null, raw}
+    ];
+fields({chat, <<"types.audio.transcription_text_done_event:Logprob">>}) ->
+    [
+        {<<"token">>, <<"token">>, null, raw},
+        {<<"bytes">>, <<"bytes">>, null, {list, raw}},
+        {<<"logprob">>, <<"logprob">>, null, chat_float}
+    ];
+fields({chat, <<"types.audio.transcription_text_done_event:TranscriptionTextDoneEvent">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"languages">>, <<"languages">>, null,
+            {list, {chat, <<"types.audio.transcription_language:TranscriptionLanguage">>}}},
+        {<<"logprobs">>, <<"logprobs">>, null,
+            {list, {chat, <<"types.audio.transcription_text_done_event:Logprob">>}}},
+        {<<"usage">>, <<"usage">>, null,
+            {chat, <<"types.audio.transcription_text_done_event:Usage">>}}
+    ];
+fields({chat, <<"types.audio.transcription_text_done_event:Usage">>}) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"total_tokens">>, <<"total_tokens">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"input_token_details">>, <<"input_token_details">>, null,
+            {chat, <<"types.audio.transcription_text_done_event:UsageInputTokenDetails">>}}
+    ];
+fields({chat, <<"types.audio.transcription_text_done_event:UsageInputTokenDetails">>}) ->
+    [
+        {<<"audio_tokens">>, <<"audio_tokens">>, null, raw},
+        {<<"text_tokens">>, <<"text_tokens">>, null, raw}
+    ];
+fields({chat, <<"types.audio.transcription_text_segment_event:TranscriptionTextSegmentEvent">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"end">>, <<"end">>, required, chat_float},
+        {<<"speaker">>, <<"speaker">>, required, raw},
+        {<<"start">>, <<"start">>, required, chat_float},
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.audio.transcription_verbose:TranscriptionVerbose">>}) ->
+    [
+        {<<"duration">>, <<"duration">>, required, chat_float},
+        {<<"language">>, <<"language">>, required, raw},
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"segments">>, <<"segments">>, null,
+            {list, {chat, <<"types.audio.transcription_segment:TranscriptionSegment">>}}},
+        {<<"usage">>, <<"usage">>, null, {chat, <<"types.audio.transcription_verbose:Usage">>}},
+        {<<"words">>, <<"words">>, null,
+            {list, {chat, <<"types.audio.transcription_word:TranscriptionWord">>}}}
+    ];
+fields({chat, <<"types.audio.transcription_verbose:Usage">>}) ->
+    [
+        {<<"seconds">>, <<"seconds">>, required, chat_float},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.audio.transcription_word:TranscriptionWord">>}) ->
+    [
+        {<<"end">>, <<"end">>, required, chat_float},
+        {<<"start">>, <<"start">>, required, chat_float},
+        {<<"word">>, <<"word">>, required, raw}
+    ];
+fields({chat, <<"types.audio.translation:Translation">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw}
+    ];
+fields({chat, <<"types.audio.translation_verbose:TranslationVerbose">>}) ->
+    [
+        {<<"duration">>, <<"duration">>, required, chat_float},
+        {<<"language">>, <<"language">>, required, raw},
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"segments">>, <<"segments">>, null,
+            {list, {chat, <<"types.audio.transcription_segment:TranscriptionSegment">>}}}
+    ];
+fields({chat, <<"types.audio.voice:Voice">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"prompt">>, <<"prompt">>, null, raw}
+    ];
+fields({chat, <<"types.audio.voice_consent:VoiceConsent">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"language">>, <<"language">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"types.audio.voice_consent_deleted:VoiceConsentDeleted">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"types.audio.voice_deleted:VoiceDeleted">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"types.image:Image">>}) ->
+    [
+        {<<"b64_json">>, <<"b64_json">>, null, raw},
+        {<<"revised_prompt">>, <<"revised_prompt">>, null, raw},
+        {<<"url">>, <<"url">>, null, raw}
+    ];
+fields({chat, <<"types.image_edit_completed_event:ImageEditCompletedEvent">>}) ->
+    [
+        {<<"b64_json">>, <<"b64_json">>, required, raw},
+        {<<"background">>, <<"background">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"output_format">>, <<"output_format">>, required, raw},
+        {<<"quality">>, <<"quality">>, required, raw},
+        {<<"size">>, <<"size">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"usage">>, <<"usage">>, required, {chat, <<"types.image_edit_completed_event:Usage">>}},
+        {<<"safety_identifier">>, <<"safety_identifier">>, null, raw}
+    ];
+fields({chat, <<"types.image_edit_completed_event:Usage">>}) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"input_tokens_details">>, <<"input_tokens_details">>, required,
+            {chat, <<"types.image_edit_completed_event:UsageInputTokensDetails">>}},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"total_tokens">>, <<"total_tokens">>, required, raw}
+    ];
+fields({chat, <<"types.image_edit_completed_event:UsageInputTokensDetails">>}) ->
+    [
+        {<<"image_tokens">>, <<"image_tokens">>, required, raw},
+        {<<"text_tokens">>, <<"text_tokens">>, required, raw}
+    ];
+fields({chat, <<"types.image_edit_partial_image_event:ImageEditPartialImageEvent">>}) ->
+    [
+        {<<"b64_json">>, <<"b64_json">>, required, raw},
+        {<<"background">>, <<"background">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"output_format">>, <<"output_format">>, required, raw},
+        {<<"partial_image_index">>, <<"partial_image_index">>, required, raw},
+        {<<"quality">>, <<"quality">>, required, raw},
+        {<<"size">>, <<"size">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.image_gen_completed_event:ImageGenCompletedEvent">>}) ->
+    [
+        {<<"b64_json">>, <<"b64_json">>, required, raw},
+        {<<"background">>, <<"background">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"output_format">>, <<"output_format">>, required, raw},
+        {<<"quality">>, <<"quality">>, required, raw},
+        {<<"size">>, <<"size">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"usage">>, <<"usage">>, required, {chat, <<"types.image_gen_completed_event:Usage">>}},
+        {<<"safety_identifier">>, <<"safety_identifier">>, null, raw}
+    ];
+fields({chat, <<"types.image_gen_completed_event:Usage">>}) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"input_tokens_details">>, <<"input_tokens_details">>, required,
+            {chat, <<"types.image_gen_completed_event:UsageInputTokensDetails">>}},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"total_tokens">>, <<"total_tokens">>, required, raw}
+    ];
+fields({chat, <<"types.image_gen_completed_event:UsageInputTokensDetails">>}) ->
+    [
+        {<<"image_tokens">>, <<"image_tokens">>, required, raw},
+        {<<"text_tokens">>, <<"text_tokens">>, required, raw}
+    ];
+fields({chat, <<"types.image_gen_partial_image_event:ImageGenPartialImageEvent">>}) ->
+    [
+        {<<"b64_json">>, <<"b64_json">>, required, raw},
+        {<<"background">>, <<"background">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"output_format">>, <<"output_format">>, required, raw},
+        {<<"partial_image_index">>, <<"partial_image_index">>, required, raw},
+        {<<"quality">>, <<"quality">>, required, raw},
+        {<<"size">>, <<"size">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.images_response:ImagesResponse">>}) ->
+    [
+        {<<"created">>, <<"created">>, required, raw},
+        {<<"background">>, <<"background">>, null, raw},
+        {<<"data">>, <<"data">>, null, {list, {chat, <<"types.image:Image">>}}},
+        {<<"output_format">>, <<"output_format">>, null, raw},
+        {<<"quality">>, <<"quality">>, null, raw},
+        {<<"safety_identifier">>, <<"safety_identifier">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw},
+        {<<"svg_usage">>, <<"svg_usage">>, null, {chat, <<"types.images_response:SvgUsage">>}},
+        {<<"usage">>, <<"usage">>, null, {chat, <<"types.images_response:Usage">>}}
+    ];
+fields({chat, <<"types.images_response:SvgUsage">>}) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"reasoning_tokens">>, <<"reasoning_tokens">>, required, raw},
+        {<<"total_tokens">>, <<"total_tokens">>, required, raw}
+    ];
+fields({chat, <<"types.images_response:Usage">>}) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"input_tokens_details">>, <<"input_tokens_details">>, required,
+            {chat, <<"types.images_response:UsageInputTokensDetails">>}},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"total_tokens">>, <<"total_tokens">>, required, raw},
+        {<<"output_tokens_details">>, <<"output_tokens_details">>, null,
+            {chat, <<"types.images_response:UsageOutputTokensDetails">>}}
+    ];
+fields({chat, <<"types.images_response:UsageInputTokensDetails">>}) ->
+    [
+        {<<"image_tokens">>, <<"image_tokens">>, required, raw},
+        {<<"text_tokens">>, <<"text_tokens">>, required, raw}
+    ];
+fields({chat, <<"types.images_response:UsageOutputTokensDetails">>}) ->
+    [
+        {<<"image_tokens">>, <<"image_tokens">>, required, raw},
+        {<<"text_tokens">>, <<"text_tokens">>, required, raw}
+    ];
+fields({chat, <<"types.upload:Upload">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"bytes">>, <<"bytes">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"expires_at">>, <<"expires_at">>, required, raw},
+        {<<"filename">>, <<"filename">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"purpose">>, <<"purpose">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"file">>, <<"file">>, null, {chat, <<"types.file_object:FileObject">>}}
+    ];
+fields({chat, <<"types.uploads.upload_part:UploadPart">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"upload_id">>, <<"upload_id">>, required, raw}
+    ];
+fields({chat, <<"types.video:Video">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"completed_at">>, <<"completed_at">>, null, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"error">>, <<"error">>, null, {chat, <<"types.video_create_error:VideoCreateError">>}},
+        {<<"expires_at">>, <<"expires_at">>, null, raw},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"progress">>, <<"progress">>, required, raw},
+        {<<"prompt">>, <<"prompt">>, null, raw},
+        {<<"remixed_from_video_id">>, <<"remixed_from_video_id">>, null, raw},
+        {<<"seconds">>, <<"seconds">>, required, raw},
+        {<<"size">>, <<"size">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw}
+    ];
+fields({chat, <<"types.video_create_character_response:VideoCreateCharacterResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, null, raw}
+    ];
+fields({chat, <<"types.video_create_error:Misalignment">>}) ->
+    [
+        {<<"detailed_explanation">>, <<"detailed_explanation">>, null, raw},
+        {<<"error_type">>, <<"error_type">>, null, raw},
+        {<<"review_target">>, <<"review_target">>, null, raw},
+        {<<"steer">>, <<"steer">>, null, {chat, <<"types.video_create_error:MisalignmentSteer">>}}
+    ];
+fields({chat, <<"types.video_create_error:MisalignmentSteer">>}) ->
+    [
+        {<<"message">>, <<"message">>, required, raw}
+    ];
+fields({chat, <<"types.video_create_error:VideoCreateError">>}) ->
+    [
+        {<<"code">>, <<"code">>, required, raw},
+        {<<"message">>, <<"message">>, required, raw},
+        {<<"headers">>, <<"headers">>, null, raw},
+        {<<"misalignment">>, <<"misalignment">>, null,
+            {chat, <<"types.video_create_error:Misalignment">>}},
+        {<<"param">>, <<"param">>, null, raw},
+        {<<"type">>, <<"type">>, null, raw}
+    ];
+fields({chat, <<"types.video_delete_response:VideoDeleteResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"types.video_get_character_response:VideoGetCharacterResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, null, raw}
     ];
 fields(compaction) ->
     required([<<"id">>, <<"created_at">>, <<"object">>]) ++

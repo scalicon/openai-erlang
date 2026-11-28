@@ -1208,13 +1208,13 @@ signing(_) ->
                 body => Body,
                 headers => [{K, V} || {K, V} <- maps:to_list(H), lists:member(K, SignedNames)]
             },
-            {ok, Expected} = openai_sigv4:sign(
-                Wire,
-                Credentials,
-                <<"us-east-1">>,
-                <<"bedrock">>,
-                maps:get(<<"x-amz-date">>, H)
-            ),
+            {ok, Expected} = openai_sigv4:sign(Wire, #{
+                credentials => Credentials,
+                region => <<"us-east-1">>,
+                service => <<"bedrock">>,
+                timestamp => maps:get(<<"x-amz-date">>, H),
+                style => aws
+            }),
             ?assert(Auth =:= proplists:get_value(<<"authorization">>, maps:get(headers, Expected)))
         end)
     end).

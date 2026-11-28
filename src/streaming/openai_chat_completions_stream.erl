@@ -17,6 +17,10 @@
 
 -export_type([response_format/0, state/0]).
 
+%% Identifies one optional field projection in the pure accumulator. Neither
+%% delta/message JSON nor a validator result is copied/reparsed by grouping it.
+-type delta_projection() :: #{event_kind := content_delta | refusal_delta, field := binary()}.
+
 -type response_format() ::
     undefined
     | map()
@@ -505,8 +509,8 @@ build_choice(ChunkChoice, {Plan, State}) ->
     M = maps:get(<<"message">>, Choice),
     D = maps:get(<<"delta">>, ChunkChoice),
     P1 =
-        Plan ++ optional_delta(content_delta, <<"content">>, D, M, I) ++
-            optional_delta(refusal_delta, <<"refusal">>, D, M, I),
+        Plan ++ optional_delta(#{event_kind => content_delta, field => <<"content">>}, D, M, I) ++
+            optional_delta(#{event_kind => refusal_delta, field => <<"refusal">>}, D, M, I),
     P2 =
         P1 ++
             [
@@ -560,7 +564,8 @@ build_choice(ChunkChoice, {Plan, State}) ->
         empty(maps:get(<<"tool_calls">>, D, null))
     ).
 
-optional_delta(Type, Key, D, M, I) ->
+-spec optional_delta(delta_projection(), map(), map(), non_neg_integer()) -> [tuple()].
+optional_delta(#{event_kind := Type, field := Key}, D, M, I) ->
     case maps:get(Key, D, null) =/= null andalso maps:get(Key, M, null) =/= null of
         true -> [{Type, I, maps:get(Key, D), maps:get(<<"parsed">>, M, null)}];
         false -> []

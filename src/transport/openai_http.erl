@@ -12,12 +12,42 @@ resource-level status classification and response models belong to resource APIs
 One driver owns one operation while a connection worker remains the Gun owner.
 """.
 
--export([request/3, request_async/3, cancel/2, init/7]).
+-export([request/3, request_async/3, cancel/2, init/1]).
 
 -export_type([request/0, response/0, options/0, result/0, headers/0]).
 
 -define(MAX_BODY_BYTES, 1048576).
 -define(CLEANUP_MS, 2000).
+
+%% Driver startup has one owner and one shared Client context. started_at_ms is
+%% monotonic and includes callback time in an explicitly enabled total deadline.
+-type http_init() :: #{
+    coordinator_pid := pid(),
+    context_ref := reference(),
+    client_overrides := openai_client:options(),
+    prepared_request := openai_request:prepared(),
+    request_options := options(),
+    started_at_ms := integer(),
+    owner_pid := pid()
+}.
+%% Final wire fields, kept separate from the lease identity and mutable driver
+%% state. Sending does not itself prove peer receipt or autonomous cleanup.
+-type outbound_send() :: #{
+    gun_pid := pid(),
+    method := binary(),
+    target := binary(),
+    headers := headers(),
+    body := openai_upload:body()
+}.
+%% Refresh/invalidation belongs to the existing cancellable auth job. No new
+%% callback timer; total_deadline is monotonic milliseconds or infinity.
+-type workload_request() :: #{
+    target := {pid(), reference()},
+    view := reference(),
+    total_deadline := openai_timeout:deadline(),
+    request_ref := reference(),
+    expected_invalidated_token := binary() | null | undefined
+}.
 
 -type headers() :: [{binary(), binary()}].
 -type request() :: openai_request:request().
@@ -151,7 +181,17 @@ request_async(Client, Request, Options) ->
                 proc_lib:start(
                     ?MODULE,
                     init,
-                    [Coordinator, Context, Overrides, Prepared, Options, Started, self()],
+                    [
+                        #{
+                            coordinator_pid => Coordinator,
+                            context_ref => Context,
+                            client_overrides => Overrides,
+                            prepared_request => Prepared,
+                            request_options => Options,
+                            started_at_ms => Started,
+                            owner_pid => self()
+                        }
+                    ],
                     infinity
                 )
             of
@@ -180,7 +220,17 @@ execute(Client, Request, Options, Started) ->
                 proc_lib:start(
                     ?MODULE,
                     init,
-                    [Coordinator, Context, Overrides, Request, Options, Started, self()],
+                    [
+                        #{
+                            coordinator_pid => Coordinator,
+                            context_ref => Context,
+                            client_overrides => Overrides,
+                            prepared_request => Request,
+                            request_options => Options,
+                            started_at_ms => Started,
+                            owner_pid => self()
+                        }
+                    ],
                     infinity
                 )
             of
@@ -213,16 +263,16 @@ execute_error(_) ->
     error_result(connection_error).
 
 -doc false.
--spec init(
-    pid(),
-    reference(),
-    openai_client:options(),
-    openai_request:prepared(),
-    options(),
-    integer(),
-    pid()
-) -> no_return().
-init(Coordinator, Context, Overrides, Request, Options, Started, Owner) ->
+-spec init(http_init()) -> no_return().
+init(#{
+    coordinator_pid := Coordinator,
+    context_ref := Context,
+    client_overrides := Overrides,
+    prepared_request := Request,
+    request_options := Options,
+    started_at_ms := Started,
+    owner_pid := Owner
+}) ->
     process_flag(trap_exit, true),
     OwnerM = monitor(process, Owner),
     CoordinatorM = monitor(process, Coordinator),
@@ -324,10 +374,12 @@ select_upload(Config, #{request := Request} = State) ->
         end,
     case
         openai_request:build_unsigned(
-            maps:get(base_url, Config),
-            client_headers(Config),
-            maps:get(default_query, Config, #{}),
-            openai_headers:defaults(),
+            #{
+                base_url => maps:get(base_url, Config),
+                client_headers => client_headers(Config),
+                default_query => maps:get(default_query, Config, #{}),
+                sdk_headers => openai_headers:defaults()
+            },
             maps:get(request, State)
         )
     of
@@ -739,10 +791,12 @@ workload_credentials(Config, State) ->
     Request = maps:get(request, State),
     case
         openai_request:build_unsigned(
-            maps:get(base_url, Config),
-            client_headers(Config),
-            maps:get(default_query, Config, #{}),
-            openai_headers:defaults(),
+            #{
+                base_url => maps:get(base_url, Config),
+                client_headers => client_headers(Config),
+                default_query => maps:get(default_query, Config, #{}),
+                sdk_headers => openai_headers:defaults()
+            },
             Request
         )
     of
@@ -800,7 +854,13 @@ workload_wire(Config, State, #{headers := Headers} = Wire) ->
                     Ref = maps:get(ref, Request),
                     Expected = maps:get(auth_invalidate, State, undefined),
                     Fun = fun() ->
-                        workload_token(Source, DriverTarget, View, Deadline, Ref, Expected)
+                        workload_token(Source, #{
+                            target => DriverTarget,
+                            view => View,
+                            total_deadline => Deadline,
+                            request_ref => Ref,
+                            expected_invalidated_token => Expected
+                        })
                     end,
                     State#{
                         config => Config,
@@ -811,7 +871,16 @@ workload_wire(Config, State, #{headers := Headers} = Wire) ->
             end
     end.
 
-workload_token(#{borrowed := Auth}, _, _, Deadline, _, Expected) ->
+-spec workload_token(map(), workload_request()) ->
+    {ok, binary() | openai_sigv4:credentials() | openai_google_auth:credential()}
+    | {error, openai:error()}.
+workload_token(#{borrowed := Auth}, #{
+    target := _,
+    view := _,
+    total_deadline := Deadline,
+    request_ref := _,
+    expected_invalidated_token := Expected
+}) ->
     case Expected of
         undefined -> ok;
         _ -> ok = openai_auth:invalidate_token(Auth, Expected)
@@ -822,22 +891,32 @@ workload_token(#{borrowed := Auth}, _, _, Deadline, _, Expected) ->
             Ms -> Ms
         end,
     openai_auth:get_token(Auth, #{total_timeout_ms => Total});
-workload_token(Source, Target, View, Deadline, Ref, Expected) ->
+workload_token(Source, #{
+    target := Target,
+    view := View,
+    total_deadline := Deadline,
+    request_ref := Ref,
+    expected_invalidated_token := Expected
+}) ->
     case Expected of
         undefined -> ok;
         _ -> ok = openai_client:auth_invalidate(Target, View, Expected)
     end,
-    openai_client:auth_token(Target, View, Source, Deadline, Ref).
+    openai_client:auth_token(Target, Source, #{
+        view => View, total_deadline => Deadline, request_ref => Ref
+    }).
 
 provider_credentials(Provider, Config, State) ->
     {ok, Fallback} = openai_providers:definition(Provider),
     Definition = maps:get(provider_runtime, Config, Fallback),
     case
         openai_request:build_unsigned(
-            maps:get(base_url, Config),
-            client_headers(Config),
-            maps:get(default_query, Config, #{}),
-            openai_headers:defaults(),
+            #{
+                base_url => maps:get(base_url, Config),
+                client_headers => client_headers(Config),
+                default_query => maps:get(default_query, Config, #{}),
+                sdk_headers => openai_headers:defaults()
+            },
             maps:get(request, State)
         )
     of
@@ -912,7 +991,9 @@ provider_evaluate(#{source := #{type := google_shared, auth := Auth}}, _, State)
     Deadline = maps:get(deadline, State),
     Phases = maps:get(timeouts, State),
     Fun = fun() ->
-        openai_client:auth_token(Owner, View, Source#{timeout => Phases}, Deadline, undefined)
+        openai_client:auth_token(Owner, Source#{timeout => Phases}, #{
+            view => View, total_deadline => Deadline, request_ref => undefined
+        })
     end,
     State#{stage := credentials, credential_worker => openai_credentials:start(Fun, auth)};
 provider_evaluate(#{source := #{type := Type}} = Definition, Config, State) when
@@ -924,11 +1005,9 @@ provider_evaluate(#{source := #{type := Type}} = Definition, Config, State) when
     Ref = maps:get(ref, maps:get(request, State)),
     Fun = fun() ->
         openai_client:auth_token(
-            Target,
-            View,
-            #{provider_definition => Definition, timeout => maps:get(timeouts, State)},
-            Deadline,
-            Ref
+            Target, #{provider_definition => Definition, timeout => maps:get(timeouts, State)}, #{
+                view => View, total_deadline => Deadline, request_ref => Ref
+            }
         )
     end,
     State#{stage := credentials, credential_worker => openai_credentials:start(Fun, auth)};
@@ -993,7 +1072,13 @@ before_acquire(Config, State) ->
 
 build_wire(#{auth_io := _} = Config, State) ->
     Result = openai_request:build_unsigned(
-        maps:get(base_url, Config), [], #{}, [], maps:get(request, State)
+        #{
+            base_url => maps:get(base_url, Config),
+            client_headers => [],
+            default_query => #{},
+            sdk_headers => []
+        },
+        maps:get(request, State)
     ),
     case {maps:get(transport, Config), Result} of
         {#{metadata_origin := {Host, Port}}, #{url := URL} = Wire} ->
@@ -1018,11 +1103,13 @@ build_wire(#{auth_io := _} = Config, State) ->
     end;
 build_wire(Config, State) ->
     openai_request:build(
-        maps:get(base_url, Config),
-        maps:get(api_key, Config),
-        client_headers(Config),
-        maps:get(default_query, Config, #{}),
-        openai_headers:defaults(),
+        #{
+            base_url => maps:get(base_url, Config),
+            api_key => maps:get(api_key, Config),
+            client_headers => client_headers(Config),
+            default_query => maps:get(default_query, Config, #{}),
+            sdk_headers => openai_headers:defaults()
+        },
         maps:get(request, State)
     ).
 
@@ -1035,7 +1122,15 @@ sign_auth_wire(
     Timestamp = iolist_to_binary(
         io_lib:format("~4..0B~2..0B~2..0BT~2..0B~2..0B~2..0BZ", [Y, M, D, H, Min, S])
     ),
-    case openai_sigv4:sign(WithHost, Credentials, Region, <<"sts">>, Timestamp) of
+    case
+        openai_sigv4:sign(WithHost, #{
+            credentials => Credentials,
+            region => Region,
+            service => <<"sts">>,
+            timestamp => Timestamp,
+            style => aws
+        })
+    of
         {ok, Signed} -> Signed;
         Error -> Error
     end;
@@ -1140,12 +1235,35 @@ send_request(
             interrupt(Kind, New);
         {true, continue} ->
             case maps:get(write, maps:get(timeouts, State)) of
-                0 -> interrupt_result(timeout_result(write), New);
-                _ -> start_send(Gun, Method, Target, Headers, Body, Lease, New)
+                0 ->
+                    interrupt_result(timeout_result(write), New);
+                _ ->
+                    start_send(
+                        #{
+                            gun_pid => Gun,
+                            method => Method,
+                            target => Target,
+                            headers => Headers,
+                            body => Body
+                        },
+                        Lease,
+                        New
+                    )
             end
     end.
 
-start_send(Gun, Method, Target, Headers, #{upload_length := 0} = Body, Lease, State) ->
+-spec start_send(outbound_send(), openai_client:lease(), state()) -> state().
+start_send(
+    #{
+        gun_pid := Gun,
+        method := Method,
+        target := Target,
+        headers := Headers,
+        body := #{upload_length := 0} = Body
+    },
+    Lease,
+    State
+) ->
     Stream = gun:request(
         Gun,
         Method,
@@ -1158,7 +1276,11 @@ start_send(Gun, Method, Target, Headers, #{upload_length := 0} = Body, Lease, St
     phase(write, now_ms(), State#{
         stage := writing, stream => Stream, upload_start_seen => false, upload_complete => false
     });
-start_send(Gun, Method, Target, Headers, Body, Lease, State) when is_map(Body) ->
+start_send(
+    #{gun_pid := Gun, method := Method, target := Target, headers := Headers, body := Body},
+    Lease,
+    State
+) when is_map(Body) ->
     Stream = gun:headers(
         Gun,
         Method,
@@ -1170,7 +1292,11 @@ start_send(Gun, Method, Target, Headers, Body, Lease, State) when is_map(Body) -
     phase(write, now_ms(), State#{
         stage := writing, stream => Stream, upload_start_seen => false, upload_complete => false
     });
-start_send(Gun, Method, Target, Headers, Body, Lease, State) ->
+start_send(
+    #{gun_pid := Gun, method := Method, target := Target, headers := Headers, body := Body},
+    Lease,
+    State
+) ->
     Stream = gun:request(
         Gun,
         Method,

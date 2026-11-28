@@ -7,14 +7,25 @@
 
 -export([refresh/3]).
 
+%% HTTPS subject-token exchange is owned by its existing auth context/view.
+%% Options preserve their source-level TLS and phase budgets; no API credentials.
+-type exchange_request() :: #{
+    url := binary(),
+    options := openai_auth:options(),
+    target := {pid(), reference()},
+    view := reference()
+}.
+
 -spec refresh(map(), {pid(), reference()}, reference()) -> {ok, map()} | {error, map()}.
 refresh(#{provider_definition := #{name := vertex, source := Definition}} = Source, Target, View) ->
     openai_google_auth:refresh(
         Definition#{source_sink => maps:get(source_sink, Source, undefined)},
         maps:get(native_state, Source, #{}),
-        Target,
-        View,
-        maps:get(timeout, Source, openai_timeout:default())
+        #{
+            target => Target,
+            view => View,
+            phases => maps:get(timeout, Source, openai_timeout:default())
+        }
     );
 refresh(#{provider_definition := Definition} = Source, Target, View) ->
     Descriptor = maps:get(source, Definition),
@@ -26,16 +37,20 @@ refresh(#{kind := native_google, google_source := Definition} = Source, Target, 
     openai_google_auth:refresh(
         Definition#{source_sink => maps:get(source_sink, Source, undefined)},
         maps:get(native_state, Source, #{}),
-        Target,
-        View,
-        maps:get(timeout, Source, openai_timeout:default())
+        #{
+            target => Target,
+            view => View,
+            phases => maps:get(timeout, Source, openai_timeout:default())
+        }
     );
 refresh(#{kind := x509} = Source, Target, View) ->
     openai_x509:refresh(Source, Target, View);
 refresh(#{identity := Identity, exchange_url := URL, options := Options}, Target, View) ->
     try subject(maps:get(provider, Identity), Target, View) of
         Token when is_binary(Token), byte_size(Token) > 0 ->
-            exchange(Identity, Token, URL, Options, Target, View);
+            exchange(Identity, Token, #{
+                url => URL, options => Options, target => Target, view => View
+            });
         _ ->
             failure(subject_token_provider_failed)
     catch
@@ -50,7 +65,9 @@ subject(#{token_file := Path}, _, _) ->
     {ok, Bytes} = file:read_file(Path),
     string:trim(Bytes).
 
-exchange(Identity, Subject, URL, Options, Target, View) ->
+-spec exchange(openai_auth:identity(), binary(), exchange_request()) ->
+    {ok, map()} | {error, openai:error()}.
+exchange(Identity, Subject, #{url := URL, options := Options, target := Target, view := View}) ->
     Type =
         case maps:get(token_type, maps:get(provider, Identity)) of
             jwt -> <<"urn:ietf:params:oauth:token-type:jwt">>;

@@ -8,6 +8,7 @@
 
 -export([
     open/4,
+    buffered/4,
     cached/4,
     valid_limits/1,
     read/1,
@@ -47,6 +48,21 @@
     eof := boolean(),
     text_state := map()
 }.
+%% One actual network/EOF progress packet. The existing reader and actor state
+%% remain separate arguments; opaque public handles are not inspected elsewhere.
+-type reader_input() :: #{bytes := binary(), eof := boolean()}.
+-type cursor_reader() :: #{
+    '$openai_body_reader' := true,
+    body := body(),
+    id := cursor,
+    kind := bytes,
+    size := null,
+    offset := non_neg_integer(),
+    buffer := binary(),
+    eof := boolean(),
+    text_state := map()
+}.
+
 -type limits() :: #{
     raw_bytes => non_neg_integer() | null,
     decoded_bytes => non_neg_integer() | null,
@@ -54,6 +70,38 @@
 }.
 
 -define(CLEANUP, 2000).
+
+-doc false.
+-spec buffered(openai:client(), map(), map(), atom()) -> openai:result().
+buffered(Client, Request, Options, Cast) ->
+    case valid_limits(maps:get(body_limits, Options, #{})) of
+        false -> error_value(invalid_argument);
+        true -> buffered_start(Client, Request, Options, Cast)
+    end.
+
+buffered_start(Client, Request, Options, Cast) ->
+    Ref = make_ref(),
+    case gen_server:start(?MODULE, {self(), Ref, Client, Request, Options, {buffered, Cast}}, []) of
+        {ok, Pid} ->
+            M = monitor(process, Pid),
+            try
+                Handle = #{'$openai_body' => true, pid => Pid, ref => Ref},
+                Result = call(Handle, open),
+                case release(Handle) of
+                    ok ->
+                        receive
+                            {'DOWN', M, process, Pid, _} -> Result
+                        after ?CLEANUP -> error_value(cleanup_timeout)
+                        end;
+                    Error ->
+                        Error
+                end
+            after
+                demonitor(M, [flush])
+            end;
+        _ ->
+            error_value(internal_error)
+    end.
 
 -type post_parser() :: fun(
     (openai_response:response()) -> {ok, openai_response:response()} | {error, openai:error()}
@@ -393,6 +441,7 @@ init({Owner, Ref, Client, Request, Options, Mode}) ->
     {BaseMode, Parser} =
         case Mode of
             {structured, Base, F} -> {Base, F};
+            {buffered, Base} -> {Base, undefined};
             _ -> {Mode, undefined}
         end,
     {ok, #{
@@ -427,6 +476,11 @@ init({Owner, Ref, Client, Request, Options, Mode}) ->
             end,
         parsed => #{},
         structured => Parser,
+        buffered =>
+            case Mode of
+                {buffered, _} -> true;
+                _ -> false
+            end,
         structured_result => undefined,
         structured_ticket => undefined,
         page => undefined,
@@ -549,6 +603,26 @@ owner_call({parse, Which}, From, S) ->
             model_deleted,
             moderation_response,
             file_bytes,
+            media_bytes,
+            transcription,
+            transcription_verbose,
+            transcription_diarized,
+            translation,
+            translation_verbose,
+            voice_consent,
+            voice_consent_deleted,
+            voice,
+            voice_deleted,
+            images_response,
+            upload,
+            upload_part,
+            video,
+            video_delete_response,
+            video_create_character_response,
+            video_get_character_response,
+            transcription_event,
+            image_gen_event,
+            image_edit_event,
             json,
             text,
             binary,
@@ -632,13 +706,10 @@ start_reader(Reader, From, #{operation := undefined} = S) ->
             Offset = maps:get(offset, Reader),
             Part = binary:part(Bytes, Offset, byte_size(Bytes) - Offset),
             NewReader = Reader#{offset := byte_size(Bytes), eof := true},
-            finish_reader(
-                Part,
-                true,
-                NewReader,
-                From,
-                S#{operation := {reader, From, NewReader}}
-            );
+            {noreply,
+                reader_progress(#{bytes => Part, eof => true}, NewReader, From, S#{
+                    operation := {reader, From, NewReader}
+                })};
         {_, Consumed, _} when Consumed =/= undefined, Consumed =/= ID ->
             {reply, error_value(stream_consumed), S};
         {_, ID, _} when
@@ -726,7 +797,7 @@ decoded(Bytes, S) ->
                 {complete, From, Kind, Parts, Raw} ->
                     advance(New#{operation := {complete, From, Kind, [Bytes | Parts], Raw}});
                 {reader, From, Reader} ->
-                    reader_progress(Bytes, false, Reader, From, New)
+                    reader_progress(#{bytes => Bytes, eof => false}, Reader, From, New)
             end
     end.
 
@@ -766,9 +837,11 @@ complete_eof(#{operation := {complete, From, Kind, Parts, Raw}} = S) ->
             New
     end;
 complete_eof(#{operation := {reader, From, Reader}} = S) ->
-    reader_progress(<<>>, true, Reader, From, S).
+    reader_progress(#{bytes => <<>>, eof => true}, Reader, From, S).
 
-reader_progress(Bytes, EOF, Reader, From, S) ->
+-spec reader_progress(reader_input(), reader() | cursor_reader(), gen_server:from(), map()) ->
+    map().
+reader_progress(#{bytes := Bytes, eof := EOF}, Reader, From, S) ->
     case convert(Bytes, EOF, Reader) of
         {ok, Text, Updated} ->
             Buffer = maps:get(buffer, Reader),
@@ -804,10 +877,6 @@ reader_progress(Bytes, EOF, Reader, From, S) ->
         Error ->
             fail_operation(Error, S)
     end.
-
-finish_reader(Bytes, EOF, Reader, From, S) ->
-    New = reader_progress(Bytes, EOF, Reader, From, S),
-    {noreply, New}.
 
 renew_reader(#{id := cursor} = Reader, S) ->
     {Reader, S};
@@ -972,7 +1041,7 @@ network_reply({ok, Bytes}, S) when is_binary(Bytes) ->
         true ->
             case maps:get(operation, New) of
                 {reader, From, #{kind := raw} = Reader} ->
-                    {noreply, reader_progress(Bytes, false, Reader, From, New)};
+                    {noreply, reader_progress(#{bytes => Bytes, eof => false}, Reader, From, New)};
                 {complete, From, Kind, Parts, Raw} ->
                     {noreply,
                         advance(New#{
@@ -1046,6 +1115,24 @@ terminal_error(_) ->
 opened(From, _, #{structured := Parser} = S) when Parser =/= undefined ->
     gen_server:reply(From, {ok, handle(S)}),
     {noreply, S};
+opened(From, Marker, #{buffered := true} = S) ->
+    Cast = maps:get(mode, S),
+    Kind =
+        case Marker of
+            <<"true">> -> {escape, {raw, Cast}};
+            undefined -> {escape, Cast};
+            <<>> -> {escape, Cast};
+            _ -> unsupported
+        end,
+    case Kind of
+        unsupported ->
+            {_, Closed} = close_network(S),
+            gen_server:reply(From, error_value(unsupported_option)),
+            {stop, normal, Closed#{operation := undefined}};
+        _ ->
+            {noreply,
+                advance(S#{consumed := complete, operation := {complete, From, Kind, [], []}})}
+    end;
 opened(From, <<"stream">>, S) ->
     gen_server:reply(From, {ok, handle(S)}),
     {noreply, S};
@@ -1101,7 +1188,21 @@ start_cursor(S) ->
             undefined -> #{};
             L -> L
         end,
-    openai_body_cursor:start(self(), maps:get(owner, S), maps:get(metadata, S), Limits).
+    case openai_body_cursor:start(self(), maps:get(owner, S), maps:get(metadata, S), Limits) of
+        {ok, Cursor, Pid} ->
+            Adapted =
+                case maps:get(mode, S) of
+                    M when
+                        M =:= transcription_event; M =:= image_gen_event; M =:= image_edit_event
+                    ->
+                        openai_stream:as_media(Cursor, M);
+                    _ ->
+                        Cursor
+                end,
+            {ok, Adapted, Pid};
+        Error ->
+            Error
+    end.
 
 handle(S) ->
     #{'$openai_body' => true, pid => self(), ref => maps:get(ref, S)}.

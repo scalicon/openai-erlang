@@ -12,6 +12,23 @@
 
 -define(DATA, "test/openai_http_SUITE_data").
 
+%% External reference runtime only; none of these paths are SDK dependencies.
+%% Scratch files belong to the comparison runner; timeout_ms is a finite OS-call budget.
+%% Comparison identity is separate from the two original values. Values retain
+%% the existing arbitrary-term equality contract; diagnostics never include them.
+-type comparison_location() :: #{
+    scenario := binary(),
+    section := request | response | request_headers,
+    field := atom() | binary()
+}.
+-type header_values() :: #{expected := binary() | null, actual := binary() | null}.
+-type trace_pair() :: #{expected := request_trace(), actual := request_trace()}.
+
+-type reference_runtime() :: #{
+    executable := file:filename(), adapter := file:filename(), source_root := file:filename()
+}.
+-type reference_run() :: #{scratch_dir := file:filename(), timeout_ms := pos_integer()}.
+
 -type stage() :: reference | fixture | erlang_request | adapter | comparison.
 -type failure() :: #{
     stage := stage(),
@@ -150,7 +167,11 @@ smoke(Python, Adapter, Reference, Timeout) ->
                         erlang_trace(ErlangFixture)
                     end),
                     PythonTraces = in_stage(adapter, fun() ->
-                        python_trace(Python, Adapter, Reference, PythonFixture, Scratch, Timeout)
+                        python_trace(
+                            #{executable => Python, adapter => Adapter, source_root => Reference},
+                            PythonFixture,
+                            #{scratch_dir => Scratch, timeout_ms => Timeout}
+                        )
                     end),
                     ok = in_stage(fixture, fun() ->
                         ok = openai_https_fixture:assert_complete(ErlangFixture),
@@ -566,11 +587,11 @@ response_headers() ->
         <<"www-authenticate">>
     ].
 
--spec python_trace(
-    file:filename(), file:filename(), file:filename(), map(), file:filename(), pos_integer()
-) ->
+-spec python_trace(reference_runtime(), map(), reference_run()) ->
     [trace()].
-python_trace(Python, Adapter, Reference, F, Scratch, Timeout) ->
+python_trace(#{executable := Python, adapter := Adapter, source_root := Reference}, F, #{
+    scratch_dir := Scratch, timeout_ms := Timeout
+}) ->
     CA = filename:absname(filename:join(Scratch, "ca.pem")),
     ok = file:write_file(
         CA,
@@ -771,13 +792,21 @@ compare_trace(
 ) ->
     lists:foreach(
         fun(Field) ->
-            equal(Name, request, Field, maps:get(Field, EReq), maps:get(Field, PReq))
+            equal(
+                #{scenario => Name, section => request, field => Field},
+                maps:get(Field, EReq),
+                maps:get(Field, PReq)
+            )
         end,
         [method, path, query, body]
     ),
     lists:foreach(
         fun(Field) ->
-            equal(Name, response, Field, maps:get(Field, EResp), maps:get(Field, PResp))
+            equal(
+                #{scenario => Name, section => response, field => Field},
+                maps:get(Field, EResp),
+                maps:get(Field, PResp)
+            )
         end,
         [status, headers, other_headers, body]
     ),
@@ -791,7 +820,11 @@ compare_trace(
                 true ->
                     false;
                 false ->
-                    case known_header_difference(Header, EValue, PValue, EReq, PReq) of
+                    case
+                        known_header_difference(Header, #{expected => EValue, actual => PValue}, #{
+                            expected => EReq, actual => PReq
+                        })
+                    of
                         true ->
                             Metadata =
                                 case Header of
@@ -818,30 +851,30 @@ compare_trace(
                                 python => PValue
                             }};
                         false ->
-                            equal(Name, request_headers, Header, EValue, PValue)
+                            equal(
+                                #{scenario => Name, section => request_headers, field => Header},
+                                EValue,
+                                PValue
+                            )
                     end
             end
         end,
         lists:usort(maps:keys(EH) ++ maps:keys(PH))
     ).
 
--spec known_header_difference(binary(), term(), term(), map(), map()) -> boolean().
-known_header_difference(
-    <<"content-length">>,
-    <<"0">>,
-    null,
-    #{body := <<>>},
-    #{body := <<>>}
-) ->
+-spec known_header_difference(binary(), header_values(), trace_pair()) -> boolean().
+known_header_difference(<<"content-length">>, #{expected := <<"0">>, actual := null}, #{
+    expected := #{body := <<>>}, actual := #{body := <<>>}
+}) ->
     true;
-known_header_difference(Header, _, _, _, _) ->
+known_header_difference(Header, #{expected := _, actual := _}, #{expected := _, actual := _}) ->
     lists:member(Header, default_differences()).
 
--spec equal(binary(), request | response | request_headers, atom() | binary(), term(), term()) ->
+-spec equal(comparison_location(), term(), term()) ->
     ok | no_return().
-equal(_, _, _, V, V) ->
+equal(#{scenario := _, section := _, field := _}, V, V) ->
     ok;
-equal(Name, Location, Field, _, _) ->
+equal(#{scenario := Name, section := Location, field := Field}, _, _) ->
     throw({smoke, #{kind => mismatch, scenario => Name, location => Location, field => Field}}).
 
 default_differences() ->

@@ -20,6 +20,10 @@ Chat lists/messages and Responses input items support immutable
 [Pages and lazy traversal](docs/API.md#pagination-and-list-resources).
 [Models, Embeddings, Moderations and Files](docs/API.md#basic-resources) include
 buffered/raw/lazy HTTP Body modes, file content and processing wait.
+[Audio, Images, Uploads and Videos](docs/API.md#media-resources) reuse the same
+pipeline, including media SSE and sequential upload/poll helpers. Retired video
+and image-variation endpoints retain the pinned request contract; local coverage
+does not establish availability of those services.
 Other HTTP resources, typed Realtime events and reconnect are not yet implemented;
 client creation does not open network connections.
 

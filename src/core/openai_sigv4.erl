@@ -5,9 +5,19 @@
 
 -moduledoc "Internal Bedrock signing over final request bytes or a resettable upload prehash.".
 
--export([sign/5, sign_google/4, host_header/1]).
+-export([sign/2, sign_google/4, host_header/1]).
 
 -export_type([credentials/0]).
+
+%% Signing uses the exact final wire bytes and supplied UTC signing timestamp.
+%% Credentials are never formatted into diagnostics by this immutable descriptor.
+-type signing_context() :: #{
+    credentials := credentials(),
+    region := binary(),
+    service := binary(),
+    timestamp := binary(),
+    style := aws | google
+}.
 
 -type credentials() :: #{
     access_key_id := binary(),
@@ -15,19 +25,28 @@
     session_token => binary() | null
 }.
 
--spec sign(openai_request:wire(), credentials(), binary(), binary(), binary()) ->
-    {ok, openai_request:wire()} | {error, openai:error()}.
-sign(Wire, Credentials, Region, Service, Timestamp) ->
-    sign(Wire, Credentials, Region, Service, Timestamp, aws).
-
 -spec sign_google(openai_request:wire(), credentials(), binary(), binary()) ->
     {ok, openai_request:wire()} | {error, openai:error()}.
 sign_google(Wire, Credentials, Region, Timestamp) ->
     #{host := Host} = uri_string:parse(maps:get(url, Wire)),
     [Service | _] = binary:split(Host, <<".">>, [global]),
-    sign(Wire, Credentials, Region, Service, Timestamp, google).
+    sign(Wire, #{
+        credentials => Credentials,
+        region => Region,
+        service => Service,
+        timestamp => Timestamp,
+        style => google
+    }).
 
-sign(Wire, Credentials, Region, Service, Timestamp, Style) ->
+-spec sign(openai_request:wire(), signing_context()) ->
+    {ok, openai_request:wire()} | {error, openai:error()}.
+sign(Wire, #{
+    credentials := Credentials,
+    region := Region,
+    service := Service,
+    timestamp := Timestamp,
+    style := Style
+}) ->
     try
         #{access_key_id := Access, secret_access_key := Secret} = Credentials,
         true = valid(Access) andalso valid(Region),

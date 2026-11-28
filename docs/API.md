@@ -13,6 +13,11 @@
   - [Embeddings](#embeddings)
   - [Models and moderations](#models-and-moderations)
   - [Files](#files)
+- [Media resources](#media-resources)
+  - [Audio](#audio)
+  - [Images](#images)
+  - [Uploads](#uploads)
+  - [Videos](#videos)
 - [Responses](#responses)
   - [Responses SSE streams](#responses-sse-streams)
     - [Raw streaming](#raw-streaming)
@@ -1676,3 +1681,148 @@ case openai:new(#{api_key => <<>>}) of
     {ok, Client} -> openai:close(Client)
 end.
 ```
+
+## Media resources
+
+All methods return `{ok, Value} | {error, openai:error()}` and reuse the Client's
+credentials, retry, timeout and TLS settings. `C` is `openai:client()`, IDs are
+unescaped nonempty binaries, `P` is the module's exported `params()` map, and `O`
+is its `options()` type. Named parameters accept atom/binary keys; conflicting
+spellings are rejected. Extra body/query/headers use existing resource precedence.
+No model, voice, size or other server default is inserted for omitted parameters.
+Modules also export finite per-method types such as `create_params()`,
+`update_params()` and `list_params()`; `params()` is their namespace union.
+Specs list named fields and source types. Binary keys are equivalent spellings of
+those names, not unrestricted extras. Required groups are documented beside the
+types; `omit`/`undefined` omit a value, while `null` remains a supplied JSON value.
+
+Normal model results are `openai_response:response()` (with the existing non-strict
+JSON/text fallback). Use `openai_response:to_map/1,2` or `to_json/1,2`; metadata is
+separate. `response_mode => {raw, Mode}` returns an immutable raw Response;
+`{body, Mode}` returns `openai_body:body()`, which must be released in `try/after`.
+Raw parse preserves bytes/metadata and is repeatable; a raw semantic stream parses
+to the same cursor, without rewind or another request. Materialized values survive
+Client close and Body release. Binary outputs contain Content-Encoding decoded
+bytes; raw stores the original entity bytes separately.
+
+### Audio
+
+| Public signature (default-options form) | Required / optional named parameters | Default result / mode |
+|---|---|---|
+| `openai_audio_speech:create(C,P,O)` (`/2`) | input, model, voice; instructions, response_format, speed, stream_format | decoded `binary()`; `binary` |
+| `openai_audio_transcriptions:create(C,P,O)` (`/2`) | file, model; chunking_strategy, include, keywords, known_speaker_names, known_speaker_references, language, languages, prompt, response_format, stream, temperature, timestamp_granularities | Transcription / Verbose / Diarized Response; text or semantic Stream according to format |
+| `openai_audio_translations:create(C,P,O)` (`/2`) | file, model; prompt, response_format, temperature | Translation / Verbose Response or UTF-8 binary |
+| `openai_audio_voice_consents:create(C,P,O)` (`/2`) | language, name, recording | VoiceConsent Response; `voice_consent` |
+| `openai_audio_voice_consents:retrieve(C,ID,O)` (`/2`) | ID | VoiceConsent Response |
+| `openai_audio_voice_consents:update(C,ID,P,O)` (`/3`) | name | VoiceConsent Response |
+| `openai_audio_voice_consents:delete(C,ID,O)` (`/2`) | ID | VoiceConsentDeleted Response; `voice_consent_deleted` |
+| `openai_audio_voice_consents:list(C,P,O)` (`/2`) | optional after, limit | cursor Page; `page` |
+| `openai_audio_voices:create(C,P,O)` (`/2`) | name + audio_sample + consent **or** name + prompt + type; optional model, script_hint | Voice Response; `voice` |
+| `openai_audio_voices:delete(C,ID,O)` (`/2`) | ID | VoiceDeleted Response; `voice_deleted` |
+
+Counterparts are the identically named methods under Python `client.audio`.
+Files/recordings use [finite upload sources](#multipart-and-upload-sources), not
+filename strings. Custom sample voices require an enabled account and genuine
+consent/sample recordings; examples use controlled local fixtures.
+
+Transcription modes: default/`json` → `transcription`, `verbose_json` →
+`transcription_verbose`, `diarized_json` → `transcription_diarized`;
+`text`/`srt`/`vtt` → `text` (UTF-8 binary). Translation uses `translation`,
+`translation_verbose` or `text`. Unknown formats follow the base-model non-strict
+fallback; model-specific support remains a service decision. `stream=true` on
+transcriptions selects `transcription_event`; translations have no semantic stream.
+Speech `stream_format=sse` still returns binary/raw/Body bytes, not typed events.
+Text/srt/vtt transcription and translation use the same media materialization and
+optional `body_limits` in normal, raw, header-selected raw and Body modes.
+Voice creation checks the alternative required groups before credentials or HTTP;
+enum values and other server policy remain the server's responsibility.
+
+```erlang
+{ok,Raw}=openai_audio_speech:create(C,
+    #{model=><<"gpt-4o-mini-tts">>,input=><<"Hello.">>,voice=><<"coral">>},
+    #{response_mode=>{raw,binary}}),
+{ok,Audio}=openai_response:parse(Raw),
+{ok,Audio}=openai_response:parse(Raw),
+Meta=openai_response:metadata(Raw).
+```
+
+Speech/translation model availability and deprecations must be checked before
+real use; the SDK does not silently substitute a Realtime workflow.
+
+### Images
+
+`openai_images:generate(C,P,O)`, `edit(C,P,O)`, `create_variation(C,P,O)` each
+have `/2` forms. Generate requires prompt; edit requires image and prompt;
+variation requires image. File arrays preserve repeated image fields. All named
+options in the module's function docs are supported, including model, n, quality,
+size, response_format, output_format, background, compression, stream/partial_images,
+and finite SVG/markup/GIF settings where present in the pinned method signature.
+Model-specific restrictions remain with the server; variation is a retired endpoint.
+
+Default mode `images_response` returns an ImagesResponse Response. Base64 strings
+and URLs are data; neither is automatically decoded or downloaded. `stream=true`
+selects `image_gen_event` for generate and `image_edit_event` for edit. `next/1`
+returns event Response values, `eos`, or a safe error; non-model scalar events
+retain the reference non-strict JSON fallback. No Chat/Responses accumulator is used.
+
+```erlang
+{ok,Raw}=openai_images:generate(C,
+    #{prompt=><<"A blue square on white.">>,model=><<"gpt-image-2.6-flare">>,stream=>true},
+    #{response_mode=>{raw,image_gen_event}}),
+{ok,S}=openai_response:parse(Raw),
+{ok,S}=openai_response:parse(Raw),
+try openai_stream:next(S) after openai_stream:close(S) end.
+```
+
+Partial images may be absent even when requested. Preserve the actual terminal
+event/usage; a heartbeat or partial image is not completion.
+
+### Uploads
+
+| Signature (default-options form) | Parameters | Result |
+|---|---|---|
+| `openai_uploads:create(C,P,O)` (`/2`) | bytes, filename, mime_type, purpose; optional expires_after | Upload Response; `upload` |
+| `openai_uploads_parts:create(C,ID,P,O)` (`/3`) | data (finite upload part) | UploadPart Response; `upload_part` |
+| `openai_uploads:complete(C,ID,P,O)` (`/3`) | ordered part_ids; optional md5 | Upload Response |
+| `openai_uploads:cancel(C,ID,O)` (`/2`) | ID | Upload Response |
+| `openai_uploads:upload_file_chunked(C,P,O)` (`/2`) | file, mime_type, purpose; filename, bytes, part_size, md5 | Upload Response |
+
+Counterparts: `client.uploads.create/complete/cancel/upload_file_chunked` and
+`client.uploads.parts.create`. The helper sends parts sequentially (default
+67108864 bytes), closes local file I/O on error, and completes with ordered part IDs.
+Binary source requires filename and bytes; `{file,Path}` infers basename/stat size,
+explicit metadata wins. The helper does not retry the whole workflow or automatically
+cancel a remote Upload. For explicit finally cleanup of IDs, use the low-level
+methods as in [uploads_chunked.erl](../examples/uploads_chunked.erl).
+Completed Upload contains a File; delete that File separately when no longer needed.
+
+### Videos
+
+The pinned Videos/Sora service is retired. These methods preserve its SDK contract;
+local/reference tests do not prove positive service availability.
+
+| Signature (default-options form) | Named parameters / result |
+|---|---|
+| `openai_videos:create(C,P,O)` (`/2`) | prompt; input_reference, model, seconds, size → Video Response |
+| `retrieve(C,ID,O)` (`/2`) | ID → Video Response |
+| `list(C,P,O)` (`/2`) | after, limit, order → conversation-cursor Page |
+| `delete(C,ID,O)` (`/2`) | ID → VideoDeleteResponse |
+| `download_content(C,ID,O)` (`/2`) | `download_options()` includes variant (video/thumbnail/spritesheet) → decoded binary; raw/Body available |
+| `create_character(C,P,O)` (`/2`) | name, video → VideoCreateCharacterResponse |
+| `get_character(C,ID,O)` (`/2`) | ID → VideoGetCharacterResponse |
+| `edit(C,P,O)` (`/2`) | prompt, video (file or ID reference) → Video Response |
+| `extend(C,P,O)` (`/2`) | prompt, seconds, video → Video Response |
+| `remix(C,ID,P,O)` (`/3`) | prompt → Video Response |
+| `create_and_poll(C,P,O)` (`/2`) | create fields plus poll_interval_ms → final Video Response |
+| `poll(C,ID,PollOptions)` (`/2`) | `#{poll_interval_ms => non_neg_integer()}` → Video Response |
+
+Counterparts are `client.videos` methods of the same names. Modes are `video`,
+`video_delete_response`, `video_create_character_response`,
+`video_get_character_response`, `binary` and `page`, as appropriate. Poll performs
+an immediate retrieve; queued/in_progress wait, completed/failed/unknown status
+returns the value. Interval is milliseconds: explicit value, first server poll
+hint, then 1000. No hidden workflow deadline; Client close interrupts waits.
+Creation-only request overrides are not copied into polling requests.
+
+See [media contracts](CONTRACTS.md#media-resource-contracts) and
+[runnable local examples](../examples/README.md#media-resources).

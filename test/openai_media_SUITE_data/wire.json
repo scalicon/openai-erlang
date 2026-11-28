@@ -1,0 +1,2011 @@
+[
+  {
+    "resource": "audio.speech",
+    "module": "openai_audio_speech",
+    "method": "create",
+    "args": [],
+    "params": {
+      "input": "input",
+      "model": "tts-1",
+      "voice": "ash"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/audio/speech",
+      "query": "",
+      "accept": "application/octet-stream",
+      "multipart": false,
+      "body": {
+        "model": "tts-1",
+        "input": "input",
+        "voice": "ash"
+      }
+    },
+    "source": "audio/test_speech.py::test_method_create"
+  },
+  {
+    "resource": "audio.speech",
+    "module": "openai_audio_speech",
+    "method": "create",
+    "args": [],
+    "params": {
+      "input": "input",
+      "model": "tts-1",
+      "voice": "ash",
+      "instructions": "instructions",
+      "response_format": "mp3",
+      "speed": 0.25,
+      "stream_format": "sse"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/audio/speech",
+      "query": "",
+      "accept": "application/octet-stream",
+      "multipart": false,
+      "body": {
+        "model": "tts-1",
+        "input": "input",
+        "voice": "ash",
+        "instructions": "instructions",
+        "response_format": "mp3",
+        "speed": 0.25,
+        "stream_format": "sse"
+      }
+    },
+    "source": "audio/test_speech.py::test_method_create_with_all_params"
+  },
+  {
+    "resource": "audio.transcriptions",
+    "module": "openai_audio_transcriptions",
+    "method": "create",
+    "args": [],
+    "params": {
+      "file": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "model": "gpt-4o-transcribe"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/audio/transcriptions",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "file",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "model",
+          "filename": null,
+          "content_type": null,
+          "hex": "6770742d346f2d7472616e736372696265"
+        }
+      ]
+    },
+    "source": "audio/test_transcriptions.py::test_method_create_overload_1"
+  },
+  {
+    "resource": "audio.transcriptions",
+    "module": "openai_audio_transcriptions",
+    "method": "create",
+    "args": [],
+    "params": {
+      "file": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "model": "gpt-4o-transcribe",
+      "chunking_strategy": "auto",
+      "include": [
+        "logprobs"
+      ],
+      "keywords": [
+        "string"
+      ],
+      "known_speaker_names": [
+        "string"
+      ],
+      "known_speaker_references": [
+        "string"
+      ],
+      "language": "language",
+      "languages": [
+        "string"
+      ],
+      "prompt": "prompt",
+      "response_format": "json",
+      "stream": false,
+      "temperature": 0,
+      "timestamp_granularities": [
+        "word"
+      ]
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/audio/transcriptions",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "chunking_strategy",
+          "filename": null,
+          "content_type": null,
+          "hex": "6175746f"
+        },
+        {
+          "name": "file",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "include[]",
+          "filename": null,
+          "content_type": null,
+          "hex": "6c6f6770726f6273"
+        },
+        {
+          "name": "keywords[]",
+          "filename": null,
+          "content_type": null,
+          "hex": "737472696e67"
+        },
+        {
+          "name": "known_speaker_names[]",
+          "filename": null,
+          "content_type": null,
+          "hex": "737472696e67"
+        },
+        {
+          "name": "known_speaker_references[]",
+          "filename": null,
+          "content_type": null,
+          "hex": "737472696e67"
+        },
+        {
+          "name": "language",
+          "filename": null,
+          "content_type": null,
+          "hex": "6c616e6775616765"
+        },
+        {
+          "name": "languages[]",
+          "filename": null,
+          "content_type": null,
+          "hex": "737472696e67"
+        },
+        {
+          "name": "model",
+          "filename": null,
+          "content_type": null,
+          "hex": "6770742d346f2d7472616e736372696265"
+        },
+        {
+          "name": "prompt",
+          "filename": null,
+          "content_type": null,
+          "hex": "70726f6d7074"
+        },
+        {
+          "name": "response_format",
+          "filename": null,
+          "content_type": null,
+          "hex": "6a736f6e"
+        },
+        {
+          "name": "stream",
+          "filename": null,
+          "content_type": null,
+          "hex": "66616c7365"
+        },
+        {
+          "name": "temperature",
+          "filename": null,
+          "content_type": null,
+          "hex": "30"
+        },
+        {
+          "name": "timestamp_granularities[]",
+          "filename": null,
+          "content_type": null,
+          "hex": "776f7264"
+        }
+      ]
+    },
+    "source": "audio/test_transcriptions.py::test_method_create_with_all_params_overload_1"
+  },
+  {
+    "resource": "audio.transcriptions",
+    "module": "openai_audio_transcriptions",
+    "method": "create",
+    "args": [],
+    "params": {
+      "file": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "model": "gpt-4o-transcribe",
+      "stream": true
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/audio/transcriptions",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "file",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "model",
+          "filename": null,
+          "content_type": null,
+          "hex": "6770742d346f2d7472616e736372696265"
+        },
+        {
+          "name": "stream",
+          "filename": null,
+          "content_type": null,
+          "hex": "74727565"
+        }
+      ]
+    },
+    "source": "audio/test_transcriptions.py::test_method_create_overload_2"
+  },
+  {
+    "resource": "audio.transcriptions",
+    "module": "openai_audio_transcriptions",
+    "method": "create",
+    "args": [],
+    "params": {
+      "file": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "model": "gpt-4o-transcribe",
+      "stream": true,
+      "chunking_strategy": "auto",
+      "include": [
+        "logprobs"
+      ],
+      "keywords": [
+        "string"
+      ],
+      "known_speaker_names": [
+        "string"
+      ],
+      "known_speaker_references": [
+        "string"
+      ],
+      "language": "language",
+      "languages": [
+        "string"
+      ],
+      "prompt": "prompt",
+      "response_format": "json",
+      "temperature": 0,
+      "timestamp_granularities": [
+        "word"
+      ]
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/audio/transcriptions",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "chunking_strategy",
+          "filename": null,
+          "content_type": null,
+          "hex": "6175746f"
+        },
+        {
+          "name": "file",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "include[]",
+          "filename": null,
+          "content_type": null,
+          "hex": "6c6f6770726f6273"
+        },
+        {
+          "name": "keywords[]",
+          "filename": null,
+          "content_type": null,
+          "hex": "737472696e67"
+        },
+        {
+          "name": "known_speaker_names[]",
+          "filename": null,
+          "content_type": null,
+          "hex": "737472696e67"
+        },
+        {
+          "name": "known_speaker_references[]",
+          "filename": null,
+          "content_type": null,
+          "hex": "737472696e67"
+        },
+        {
+          "name": "language",
+          "filename": null,
+          "content_type": null,
+          "hex": "6c616e6775616765"
+        },
+        {
+          "name": "languages[]",
+          "filename": null,
+          "content_type": null,
+          "hex": "737472696e67"
+        },
+        {
+          "name": "model",
+          "filename": null,
+          "content_type": null,
+          "hex": "6770742d346f2d7472616e736372696265"
+        },
+        {
+          "name": "prompt",
+          "filename": null,
+          "content_type": null,
+          "hex": "70726f6d7074"
+        },
+        {
+          "name": "response_format",
+          "filename": null,
+          "content_type": null,
+          "hex": "6a736f6e"
+        },
+        {
+          "name": "stream",
+          "filename": null,
+          "content_type": null,
+          "hex": "74727565"
+        },
+        {
+          "name": "temperature",
+          "filename": null,
+          "content_type": null,
+          "hex": "30"
+        },
+        {
+          "name": "timestamp_granularities[]",
+          "filename": null,
+          "content_type": null,
+          "hex": "776f7264"
+        }
+      ]
+    },
+    "source": "audio/test_transcriptions.py::test_method_create_with_all_params_overload_2"
+  },
+  {
+    "resource": "audio.translations",
+    "module": "openai_audio_translations",
+    "method": "create",
+    "args": [],
+    "params": {
+      "file": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "model": "whisper-1"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/audio/translations",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "file",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "model",
+          "filename": null,
+          "content_type": null,
+          "hex": "776869737065722d31"
+        }
+      ]
+    },
+    "source": "audio/test_translations.py::test_method_create"
+  },
+  {
+    "resource": "audio.translations",
+    "module": "openai_audio_translations",
+    "method": "create",
+    "args": [],
+    "params": {
+      "file": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "model": "whisper-1",
+      "prompt": "prompt",
+      "response_format": "json",
+      "temperature": 0
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/audio/translations",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "file",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "model",
+          "filename": null,
+          "content_type": null,
+          "hex": "776869737065722d31"
+        },
+        {
+          "name": "prompt",
+          "filename": null,
+          "content_type": null,
+          "hex": "70726f6d7074"
+        },
+        {
+          "name": "response_format",
+          "filename": null,
+          "content_type": null,
+          "hex": "6a736f6e"
+        },
+        {
+          "name": "temperature",
+          "filename": null,
+          "content_type": null,
+          "hex": "30"
+        }
+      ]
+    },
+    "source": "audio/test_translations.py::test_method_create_with_all_params"
+  },
+  {
+    "resource": "audio.voice_consents",
+    "module": "openai_audio_voice_consents",
+    "method": "create",
+    "args": [],
+    "params": {
+      "language": "language",
+      "name": "name",
+      "recording": {
+        "$file_hex": "4578616d706c652064617461"
+      }
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/audio/voice_consents",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "language",
+          "filename": null,
+          "content_type": null,
+          "hex": "6c616e6775616765"
+        },
+        {
+          "name": "name",
+          "filename": null,
+          "content_type": null,
+          "hex": "6e616d65"
+        },
+        {
+          "name": "recording",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        }
+      ]
+    },
+    "source": "audio/test_voice_consents.py::test_method_create"
+  },
+  {
+    "resource": "audio.voice_consents",
+    "module": "openai_audio_voice_consents",
+    "method": "retrieve",
+    "args": [
+      "consent_id"
+    ],
+    "params": {},
+    "wire": {
+      "method": "GET",
+      "path": "/v1/audio/voice_consents/consent_id",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": ""
+    },
+    "source": "audio/test_voice_consents.py::test_method_retrieve"
+  },
+  {
+    "resource": "audio.voice_consents",
+    "module": "openai_audio_voice_consents",
+    "method": "update",
+    "args": [],
+    "params": {
+      "consent_id": "consent_id",
+      "name": "name"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/audio/voice_consents/consent_id",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": {
+        "name": "name"
+      }
+    },
+    "source": "audio/test_voice_consents.py::test_method_update"
+  },
+  {
+    "resource": "audio.voice_consents",
+    "module": "openai_audio_voice_consents",
+    "method": "list",
+    "args": [],
+    "params": {},
+    "wire": {
+      "method": "GET",
+      "path": "/v1/audio/voice_consents",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": ""
+    },
+    "source": "audio/test_voice_consents.py::test_method_list"
+  },
+  {
+    "resource": "audio.voice_consents",
+    "module": "openai_audio_voice_consents",
+    "method": "list",
+    "args": [],
+    "params": {
+      "after": "after",
+      "limit": 0
+    },
+    "wire": {
+      "method": "GET",
+      "path": "/v1/audio/voice_consents",
+      "query": "after=after&limit=0",
+      "accept": "application/json",
+      "multipart": false,
+      "body": ""
+    },
+    "source": "audio/test_voice_consents.py::test_method_list_with_all_params"
+  },
+  {
+    "resource": "audio.voice_consents",
+    "module": "openai_audio_voice_consents",
+    "method": "delete",
+    "args": [
+      "consent_id"
+    ],
+    "params": {},
+    "wire": {
+      "method": "DELETE",
+      "path": "/v1/audio/voice_consents/consent_id",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": ""
+    },
+    "source": "audio/test_voice_consents.py::test_method_delete"
+  },
+  {
+    "resource": "audio.voices",
+    "module": "openai_audio_voices",
+    "method": "create",
+    "args": [],
+    "params": {
+      "audio_sample": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "consent": "consent",
+      "name": "x"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/audio/voices",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "audio_sample",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "consent",
+          "filename": null,
+          "content_type": null,
+          "hex": "636f6e73656e74"
+        },
+        {
+          "name": "name",
+          "filename": null,
+          "content_type": null,
+          "hex": "78"
+        }
+      ]
+    },
+    "source": "audio/test_voices.py::test_method_create_overload_1"
+  },
+  {
+    "resource": "audio.voices",
+    "module": "openai_audio_voices",
+    "method": "create",
+    "args": [],
+    "params": {
+      "audio_sample": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "consent": "consent",
+      "name": "x",
+      "type": "audio_sample"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/audio/voices",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "audio_sample",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "consent",
+          "filename": null,
+          "content_type": null,
+          "hex": "636f6e73656e74"
+        },
+        {
+          "name": "name",
+          "filename": null,
+          "content_type": null,
+          "hex": "78"
+        },
+        {
+          "name": "type",
+          "filename": null,
+          "content_type": null,
+          "hex": "617564696f5f73616d706c65"
+        }
+      ]
+    },
+    "source": "audio/test_voices.py::test_method_create_with_all_params_overload_1"
+  },
+  {
+    "resource": "audio.voices",
+    "module": "openai_audio_voices",
+    "method": "create",
+    "args": [],
+    "params": {
+      "name": "x",
+      "prompt": "prompt",
+      "type": "prompt"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/audio/voices",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "name",
+          "filename": null,
+          "content_type": null,
+          "hex": "78"
+        },
+        {
+          "name": "prompt",
+          "filename": null,
+          "content_type": null,
+          "hex": "70726f6d7074"
+        },
+        {
+          "name": "type",
+          "filename": null,
+          "content_type": null,
+          "hex": "70726f6d7074"
+        }
+      ]
+    },
+    "source": "audio/test_voices.py::test_method_create_overload_2"
+  },
+  {
+    "resource": "audio.voices",
+    "module": "openai_audio_voices",
+    "method": "create",
+    "args": [],
+    "params": {
+      "name": "x",
+      "prompt": "prompt",
+      "type": "prompt",
+      "model": "auto",
+      "script_hint": "script_hint"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/audio/voices",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "model",
+          "filename": null,
+          "content_type": null,
+          "hex": "6175746f"
+        },
+        {
+          "name": "name",
+          "filename": null,
+          "content_type": null,
+          "hex": "78"
+        },
+        {
+          "name": "prompt",
+          "filename": null,
+          "content_type": null,
+          "hex": "70726f6d7074"
+        },
+        {
+          "name": "script_hint",
+          "filename": null,
+          "content_type": null,
+          "hex": "7363726970745f68696e74"
+        },
+        {
+          "name": "type",
+          "filename": null,
+          "content_type": null,
+          "hex": "70726f6d7074"
+        }
+      ]
+    },
+    "source": "audio/test_voices.py::test_method_create_with_all_params_overload_2"
+  },
+  {
+    "resource": "audio.voices",
+    "module": "openai_audio_voices",
+    "method": "delete",
+    "args": [
+      "voice_id"
+    ],
+    "params": {},
+    "wire": {
+      "method": "DELETE",
+      "path": "/v1/audio/voices/voice_id",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": ""
+    },
+    "source": "audio/test_voices.py::test_method_delete"
+  },
+  {
+    "resource": "images",
+    "module": "openai_images",
+    "method": "create_variation",
+    "args": [],
+    "params": {
+      "image": {
+        "$file_hex": "4578616d706c652064617461"
+      }
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/images/variations",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "image",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        }
+      ]
+    },
+    "source": "test_images.py::test_method_create_variation"
+  },
+  {
+    "resource": "images",
+    "module": "openai_images",
+    "method": "create_variation",
+    "args": [],
+    "params": {
+      "image": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "model": "gpt-image-1.5",
+      "n": 1,
+      "response_format": "url",
+      "size": "1024x1024",
+      "user": "user-1234"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/images/variations",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "image",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "model",
+          "filename": null,
+          "content_type": null,
+          "hex": "6770742d696d6167652d312e35"
+        },
+        {
+          "name": "n",
+          "filename": null,
+          "content_type": null,
+          "hex": "31"
+        },
+        {
+          "name": "response_format",
+          "filename": null,
+          "content_type": null,
+          "hex": "75726c"
+        },
+        {
+          "name": "size",
+          "filename": null,
+          "content_type": null,
+          "hex": "313032347831303234"
+        },
+        {
+          "name": "user",
+          "filename": null,
+          "content_type": null,
+          "hex": "757365722d31323334"
+        }
+      ]
+    },
+    "source": "test_images.py::test_method_create_variation_with_all_params"
+  },
+  {
+    "resource": "images",
+    "module": "openai_images",
+    "method": "edit",
+    "args": [],
+    "params": {
+      "image": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "prompt": "A cute baby sea otter wearing a beret"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/images/edits",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "image",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "prompt",
+          "filename": null,
+          "content_type": null,
+          "hex": "412063757465206261627920736561206f747465722077656172696e672061206265726574"
+        }
+      ]
+    },
+    "source": "test_images.py::test_method_edit_overload_1"
+  },
+  {
+    "resource": "images",
+    "module": "openai_images",
+    "method": "edit",
+    "args": [],
+    "params": {
+      "image": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "prompt": "A cute baby sea otter wearing a beret",
+      "background": "transparent",
+      "complexity": "low",
+      "frame_count": 2,
+      "frame_duration_ms": 20,
+      "input_fidelity": "high",
+      "markup": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "mask": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "model": "gpt-image-1.5",
+      "n": 1,
+      "output_compression": 100,
+      "output_format": "png",
+      "partial_images": 1,
+      "quality": "high",
+      "response_format": "url",
+      "safety_identifier": "user-1234",
+      "size": "1024x1024",
+      "stream": false,
+      "svg": {
+        "model": "x",
+        "reasoning": {
+          "effort": "none"
+        }
+      },
+      "user": "user-1234"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/images/edits",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "background",
+          "filename": null,
+          "content_type": null,
+          "hex": "7472616e73706172656e74"
+        },
+        {
+          "name": "complexity",
+          "filename": null,
+          "content_type": null,
+          "hex": "6c6f77"
+        },
+        {
+          "name": "frame_count",
+          "filename": null,
+          "content_type": null,
+          "hex": "32"
+        },
+        {
+          "name": "frame_duration_ms",
+          "filename": null,
+          "content_type": null,
+          "hex": "3230"
+        },
+        {
+          "name": "image",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "input_fidelity",
+          "filename": null,
+          "content_type": null,
+          "hex": "68696768"
+        },
+        {
+          "name": "markup",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "mask",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "model",
+          "filename": null,
+          "content_type": null,
+          "hex": "6770742d696d6167652d312e35"
+        },
+        {
+          "name": "n",
+          "filename": null,
+          "content_type": null,
+          "hex": "31"
+        },
+        {
+          "name": "output_compression",
+          "filename": null,
+          "content_type": null,
+          "hex": "313030"
+        },
+        {
+          "name": "output_format",
+          "filename": null,
+          "content_type": null,
+          "hex": "706e67"
+        },
+        {
+          "name": "partial_images",
+          "filename": null,
+          "content_type": null,
+          "hex": "31"
+        },
+        {
+          "name": "prompt",
+          "filename": null,
+          "content_type": null,
+          "hex": "412063757465206261627920736561206f747465722077656172696e672061206265726574"
+        },
+        {
+          "name": "quality",
+          "filename": null,
+          "content_type": null,
+          "hex": "68696768"
+        },
+        {
+          "name": "response_format",
+          "filename": null,
+          "content_type": null,
+          "hex": "75726c"
+        },
+        {
+          "name": "safety_identifier",
+          "filename": null,
+          "content_type": null,
+          "hex": "757365722d31323334"
+        },
+        {
+          "name": "size",
+          "filename": null,
+          "content_type": null,
+          "hex": "313032347831303234"
+        },
+        {
+          "name": "stream",
+          "filename": null,
+          "content_type": null,
+          "hex": "66616c7365"
+        },
+        {
+          "name": "svg[model]",
+          "filename": null,
+          "content_type": null,
+          "hex": "78"
+        },
+        {
+          "name": "svg[reasoning][effort]",
+          "filename": null,
+          "content_type": null,
+          "hex": "6e6f6e65"
+        },
+        {
+          "name": "user",
+          "filename": null,
+          "content_type": null,
+          "hex": "757365722d31323334"
+        }
+      ]
+    },
+    "source": "test_images.py::test_method_edit_with_all_params_overload_1"
+  },
+  {
+    "resource": "images",
+    "module": "openai_images",
+    "method": "edit",
+    "args": [],
+    "params": {
+      "image": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "prompt": "A cute baby sea otter wearing a beret",
+      "stream": true
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/images/edits",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "image",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "prompt",
+          "filename": null,
+          "content_type": null,
+          "hex": "412063757465206261627920736561206f747465722077656172696e672061206265726574"
+        },
+        {
+          "name": "stream",
+          "filename": null,
+          "content_type": null,
+          "hex": "74727565"
+        }
+      ]
+    },
+    "source": "test_images.py::test_method_edit_overload_2"
+  },
+  {
+    "resource": "images",
+    "module": "openai_images",
+    "method": "edit",
+    "args": [],
+    "params": {
+      "image": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "prompt": "A cute baby sea otter wearing a beret",
+      "stream": true,
+      "background": "transparent",
+      "complexity": "low",
+      "frame_count": 2,
+      "frame_duration_ms": 20,
+      "input_fidelity": "high",
+      "markup": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "mask": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "model": "gpt-image-1.5",
+      "n": 1,
+      "output_compression": 100,
+      "output_format": "png",
+      "partial_images": 1,
+      "quality": "high",
+      "response_format": "url",
+      "safety_identifier": "user-1234",
+      "size": "1024x1024",
+      "svg": {
+        "model": "x",
+        "reasoning": {
+          "effort": "none"
+        }
+      },
+      "user": "user-1234"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/images/edits",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "background",
+          "filename": null,
+          "content_type": null,
+          "hex": "7472616e73706172656e74"
+        },
+        {
+          "name": "complexity",
+          "filename": null,
+          "content_type": null,
+          "hex": "6c6f77"
+        },
+        {
+          "name": "frame_count",
+          "filename": null,
+          "content_type": null,
+          "hex": "32"
+        },
+        {
+          "name": "frame_duration_ms",
+          "filename": null,
+          "content_type": null,
+          "hex": "3230"
+        },
+        {
+          "name": "image",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "input_fidelity",
+          "filename": null,
+          "content_type": null,
+          "hex": "68696768"
+        },
+        {
+          "name": "markup",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "mask",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "model",
+          "filename": null,
+          "content_type": null,
+          "hex": "6770742d696d6167652d312e35"
+        },
+        {
+          "name": "n",
+          "filename": null,
+          "content_type": null,
+          "hex": "31"
+        },
+        {
+          "name": "output_compression",
+          "filename": null,
+          "content_type": null,
+          "hex": "313030"
+        },
+        {
+          "name": "output_format",
+          "filename": null,
+          "content_type": null,
+          "hex": "706e67"
+        },
+        {
+          "name": "partial_images",
+          "filename": null,
+          "content_type": null,
+          "hex": "31"
+        },
+        {
+          "name": "prompt",
+          "filename": null,
+          "content_type": null,
+          "hex": "412063757465206261627920736561206f747465722077656172696e672061206265726574"
+        },
+        {
+          "name": "quality",
+          "filename": null,
+          "content_type": null,
+          "hex": "68696768"
+        },
+        {
+          "name": "response_format",
+          "filename": null,
+          "content_type": null,
+          "hex": "75726c"
+        },
+        {
+          "name": "safety_identifier",
+          "filename": null,
+          "content_type": null,
+          "hex": "757365722d31323334"
+        },
+        {
+          "name": "size",
+          "filename": null,
+          "content_type": null,
+          "hex": "313032347831303234"
+        },
+        {
+          "name": "stream",
+          "filename": null,
+          "content_type": null,
+          "hex": "74727565"
+        },
+        {
+          "name": "svg[model]",
+          "filename": null,
+          "content_type": null,
+          "hex": "78"
+        },
+        {
+          "name": "svg[reasoning][effort]",
+          "filename": null,
+          "content_type": null,
+          "hex": "6e6f6e65"
+        },
+        {
+          "name": "user",
+          "filename": null,
+          "content_type": null,
+          "hex": "757365722d31323334"
+        }
+      ]
+    },
+    "source": "test_images.py::test_method_edit_with_all_params_overload_2"
+  },
+  {
+    "resource": "images",
+    "module": "openai_images",
+    "method": "generate",
+    "args": [],
+    "params": {
+      "prompt": "A cute baby sea otter"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/images/generations",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": {
+        "prompt": "A cute baby sea otter"
+      }
+    },
+    "source": "test_images.py::test_method_generate_overload_1"
+  },
+  {
+    "resource": "images",
+    "module": "openai_images",
+    "method": "generate",
+    "args": [],
+    "params": {
+      "prompt": "A cute baby sea otter",
+      "background": "transparent",
+      "complexity": "low",
+      "frame_count": 2,
+      "frame_duration_ms": 20,
+      "model": "gpt-image-2.5-flare",
+      "moderation": "low",
+      "n": 1,
+      "output_compression": 100,
+      "output_format": "png",
+      "partial_images": 1,
+      "quality": "medium",
+      "response_format": "url",
+      "safety_identifier": "user-1234",
+      "size": "1024x1024",
+      "stream": false,
+      "style": "vivid",
+      "svg": {
+        "model": "x",
+        "reasoning": {
+          "effort": "none"
+        }
+      },
+      "user": "user-1234"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/images/generations",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": {
+        "model": "gpt-image-2.5-flare",
+        "stream": false,
+        "prompt": "A cute baby sea otter",
+        "background": "transparent",
+        "complexity": "low",
+        "frame_count": 2,
+        "frame_duration_ms": 20,
+        "moderation": "low",
+        "n": 1,
+        "output_compression": 100,
+        "output_format": "png",
+        "partial_images": 1,
+        "quality": "medium",
+        "response_format": "url",
+        "safety_identifier": "user-1234",
+        "size": "1024x1024",
+        "style": "vivid",
+        "svg": {
+          "model": "x",
+          "reasoning": {
+            "effort": "none"
+          }
+        },
+        "user": "user-1234"
+      }
+    },
+    "source": "test_images.py::test_method_generate_with_all_params_overload_1"
+  },
+  {
+    "resource": "images",
+    "module": "openai_images",
+    "method": "generate",
+    "args": [],
+    "params": {
+      "prompt": "A cute baby sea otter",
+      "stream": true
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/images/generations",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": {
+        "stream": true,
+        "prompt": "A cute baby sea otter"
+      }
+    },
+    "source": "test_images.py::test_method_generate_overload_2"
+  },
+  {
+    "resource": "images",
+    "module": "openai_images",
+    "method": "generate",
+    "args": [],
+    "params": {
+      "prompt": "A cute baby sea otter",
+      "stream": true,
+      "background": "transparent",
+      "complexity": "low",
+      "frame_count": 2,
+      "frame_duration_ms": 20,
+      "model": "gpt-image-2.5-flare",
+      "moderation": "low",
+      "n": 1,
+      "output_compression": 100,
+      "output_format": "png",
+      "partial_images": 1,
+      "quality": "medium",
+      "response_format": "url",
+      "safety_identifier": "user-1234",
+      "size": "1024x1024",
+      "style": "vivid",
+      "svg": {
+        "model": "x",
+        "reasoning": {
+          "effort": "none"
+        }
+      },
+      "user": "user-1234"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/images/generations",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": {
+        "model": "gpt-image-2.5-flare",
+        "stream": true,
+        "prompt": "A cute baby sea otter",
+        "background": "transparent",
+        "complexity": "low",
+        "frame_count": 2,
+        "frame_duration_ms": 20,
+        "moderation": "low",
+        "n": 1,
+        "output_compression": 100,
+        "output_format": "png",
+        "partial_images": 1,
+        "quality": "medium",
+        "response_format": "url",
+        "safety_identifier": "user-1234",
+        "size": "1024x1024",
+        "style": "vivid",
+        "svg": {
+          "model": "x",
+          "reasoning": {
+            "effort": "none"
+          }
+        },
+        "user": "user-1234"
+      }
+    },
+    "source": "test_images.py::test_method_generate_with_all_params_overload_2"
+  },
+  {
+    "resource": "uploads",
+    "module": "openai_uploads",
+    "method": "create",
+    "args": [],
+    "params": {
+      "bytes": 0,
+      "filename": "filename",
+      "mime_type": "mime_type",
+      "purpose": "assistants"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/uploads",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": {
+        "bytes": 0,
+        "filename": "filename",
+        "mime_type": "mime_type",
+        "purpose": "assistants"
+      }
+    },
+    "source": "test_uploads.py::test_method_create"
+  },
+  {
+    "resource": "uploads",
+    "module": "openai_uploads",
+    "method": "create",
+    "args": [],
+    "params": {
+      "bytes": 0,
+      "filename": "filename",
+      "mime_type": "mime_type",
+      "purpose": "assistants",
+      "expires_after": {
+        "anchor": "created_at",
+        "seconds": 3600
+      }
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/uploads",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": {
+        "bytes": 0,
+        "filename": "filename",
+        "mime_type": "mime_type",
+        "purpose": "assistants",
+        "expires_after": {
+          "anchor": "created_at",
+          "seconds": 3600
+        }
+      }
+    },
+    "source": "test_uploads.py::test_method_create_with_all_params"
+  },
+  {
+    "resource": "uploads",
+    "module": "openai_uploads",
+    "method": "cancel",
+    "args": [
+      "upload_abc123"
+    ],
+    "params": {},
+    "wire": {
+      "method": "POST",
+      "path": "/v1/uploads/upload_abc123/cancel",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": ""
+    },
+    "source": "test_uploads.py::test_method_cancel"
+  },
+  {
+    "resource": "uploads",
+    "module": "openai_uploads",
+    "method": "complete",
+    "args": [],
+    "params": {
+      "upload_id": "upload_abc123",
+      "part_ids": [
+        "string"
+      ]
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/uploads/upload_abc123/complete",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": {
+        "part_ids": [
+          "string"
+        ]
+      }
+    },
+    "source": "test_uploads.py::test_method_complete"
+  },
+  {
+    "resource": "uploads",
+    "module": "openai_uploads",
+    "method": "complete",
+    "args": [],
+    "params": {
+      "upload_id": "upload_abc123",
+      "part_ids": [
+        "string"
+      ],
+      "md5": "md5"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/uploads/upload_abc123/complete",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": {
+        "part_ids": [
+          "string"
+        ],
+        "md5": "md5"
+      }
+    },
+    "source": "test_uploads.py::test_method_complete_with_all_params"
+  },
+  {
+    "resource": "uploads.parts",
+    "module": "openai_uploads_parts",
+    "method": "create",
+    "args": [],
+    "params": {
+      "upload_id": "upload_abc123",
+      "data": {
+        "$file_hex": "4578616d706c652064617461"
+      }
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/uploads/upload_abc123/parts",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "data",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        }
+      ]
+    },
+    "source": "uploads/test_parts.py::test_method_create"
+  },
+  {
+    "resource": "videos",
+    "module": "openai_videos",
+    "method": "create",
+    "args": [],
+    "params": {
+      "prompt": "x"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/videos",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "prompt",
+          "filename": null,
+          "content_type": null,
+          "hex": "78"
+        }
+      ]
+    },
+    "source": "test_videos.py::test_method_create"
+  },
+  {
+    "resource": "videos",
+    "module": "openai_videos",
+    "method": "create",
+    "args": [],
+    "params": {
+      "prompt": "x",
+      "input_reference": {
+        "$file_hex": "4578616d706c652064617461"
+      },
+      "model": "sora-2",
+      "seconds": "4",
+      "size": "720x1280"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/videos",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "input_reference",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        },
+        {
+          "name": "model",
+          "filename": null,
+          "content_type": null,
+          "hex": "736f72612d32"
+        },
+        {
+          "name": "prompt",
+          "filename": null,
+          "content_type": null,
+          "hex": "78"
+        },
+        {
+          "name": "seconds",
+          "filename": null,
+          "content_type": null,
+          "hex": "34"
+        },
+        {
+          "name": "size",
+          "filename": null,
+          "content_type": null,
+          "hex": "3732307831323830"
+        }
+      ]
+    },
+    "source": "test_videos.py::test_method_create_with_all_params"
+  },
+  {
+    "resource": "videos",
+    "module": "openai_videos",
+    "method": "retrieve",
+    "args": [
+      "video_123"
+    ],
+    "params": {},
+    "wire": {
+      "method": "GET",
+      "path": "/v1/videos/video_123",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": ""
+    },
+    "source": "test_videos.py::test_method_retrieve"
+  },
+  {
+    "resource": "videos",
+    "module": "openai_videos",
+    "method": "list",
+    "args": [],
+    "params": {},
+    "wire": {
+      "method": "GET",
+      "path": "/v1/videos",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": ""
+    },
+    "source": "test_videos.py::test_method_list"
+  },
+  {
+    "resource": "videos",
+    "module": "openai_videos",
+    "method": "list",
+    "args": [],
+    "params": {
+      "after": "after",
+      "limit": 0,
+      "order": "asc"
+    },
+    "wire": {
+      "method": "GET",
+      "path": "/v1/videos",
+      "query": "after=after&limit=0&order=asc",
+      "accept": "application/json",
+      "multipart": false,
+      "body": ""
+    },
+    "source": "test_videos.py::test_method_list_with_all_params"
+  },
+  {
+    "resource": "videos",
+    "module": "openai_videos",
+    "method": "delete",
+    "args": [
+      "video_123"
+    ],
+    "params": {},
+    "wire": {
+      "method": "DELETE",
+      "path": "/v1/videos/video_123",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": ""
+    },
+    "source": "test_videos.py::test_method_delete"
+  },
+  {
+    "resource": "videos",
+    "module": "openai_videos",
+    "method": "create_character",
+    "args": [],
+    "params": {
+      "name": "x",
+      "video": {
+        "$file_hex": "4578616d706c652064617461"
+      }
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/videos/characters",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "name",
+          "filename": null,
+          "content_type": null,
+          "hex": "78"
+        },
+        {
+          "name": "video",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        }
+      ]
+    },
+    "source": "test_videos.py::test_method_create_character"
+  },
+  {
+    "resource": "videos",
+    "module": "openai_videos",
+    "method": "download_content",
+    "args": [],
+    "params": {
+      "video_id": "video_123"
+    },
+    "wire": {
+      "method": "GET",
+      "path": "/v1/videos/video_123/content",
+      "query": "",
+      "accept": "application/binary",
+      "multipart": false,
+      "body": ""
+    },
+    "source": "test_videos.py::test_method_download_content"
+  },
+  {
+    "resource": "videos",
+    "module": "openai_videos",
+    "method": "download_content",
+    "args": [],
+    "params": {
+      "video_id": "video_123",
+      "variant": "video"
+    },
+    "wire": {
+      "method": "GET",
+      "path": "/v1/videos/video_123/content",
+      "query": "variant=video",
+      "accept": "application/binary",
+      "multipart": false,
+      "body": ""
+    },
+    "source": "test_videos.py::test_method_download_content_with_all_params"
+  },
+  {
+    "resource": "videos",
+    "module": "openai_videos",
+    "method": "edit",
+    "args": [],
+    "params": {
+      "prompt": "x",
+      "video": {
+        "$file_hex": "4578616d706c652064617461"
+      }
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/videos/edits",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "prompt",
+          "filename": null,
+          "content_type": null,
+          "hex": "78"
+        },
+        {
+          "name": "video",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        }
+      ]
+    },
+    "source": "test_videos.py::test_method_edit"
+  },
+  {
+    "resource": "videos",
+    "module": "openai_videos",
+    "method": "extend",
+    "args": [],
+    "params": {
+      "prompt": "x",
+      "seconds": "4",
+      "video": {
+        "$file_hex": "4578616d706c652064617461"
+      }
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/videos/extensions",
+      "query": "",
+      "accept": "application/json",
+      "multipart": true,
+      "body": [
+        {
+          "name": "prompt",
+          "filename": null,
+          "content_type": null,
+          "hex": "78"
+        },
+        {
+          "name": "seconds",
+          "filename": null,
+          "content_type": null,
+          "hex": "34"
+        },
+        {
+          "name": "video",
+          "filename": "upload",
+          "content_type": "application/octet-stream",
+          "hex": "4578616d706c652064617461"
+        }
+      ]
+    },
+    "source": "test_videos.py::test_method_extend"
+  },
+  {
+    "resource": "videos",
+    "module": "openai_videos",
+    "method": "get_character",
+    "args": [
+      "char_123"
+    ],
+    "params": {},
+    "wire": {
+      "method": "GET",
+      "path": "/v1/videos/characters/char_123",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": ""
+    },
+    "source": "test_videos.py::test_method_get_character"
+  },
+  {
+    "resource": "videos",
+    "module": "openai_videos",
+    "method": "remix",
+    "args": [],
+    "params": {
+      "video_id": "video_123",
+      "prompt": "x"
+    },
+    "wire": {
+      "method": "POST",
+      "path": "/v1/videos/video_123/remix",
+      "query": "",
+      "accept": "application/json",
+      "multipart": false,
+      "body": {
+        "prompt": "x"
+      }
+    },
+    "source": "test_videos.py::test_method_remix"
+  }
+]

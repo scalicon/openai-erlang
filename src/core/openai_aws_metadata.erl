@@ -7,12 +7,29 @@
 
 -export([select/1, select/2, refresh/3, expiration/4]).
 
+-type auth_owner() :: #{target := {pid(), reference()}, view := reference()}.
+%% Source-specific retries count remaining attempts. Allowlist/budgets are still
+%% taken from source(), not arbitrary API request configuration.
+-type metadata_request() :: #{url := binary(), headers := openai_request:headers()}.
+
 -type source() :: #{
     kind := aws_ecs | aws_imds,
     url := binary(),
     timeout := non_neg_integer(),
     attempts := non_neg_integer(),
     test_peer => term(),
+    v1_disabled => boolean()
+}.
+
+%% Only an individual metadata HTTP attempt adds method/JSON validation flags.
+-type attempt_source() :: #{
+    kind := aws_ecs | aws_imds,
+    url := binary(),
+    timeout := non_neg_integer(),
+    attempts := non_neg_integer(),
+    test_peer => term(),
+    method => get | put,
+    json_response => boolean(),
     v1_disabled => boolean()
 }.
 
@@ -98,7 +115,9 @@ refresh(#{kind := Kind} = Source, Target, View) ->
             case Kind of
                 aws_ecs ->
                     Headers = container_headers(),
-                    response(Source, maps:get(url, Source), Headers, Target, View);
+                    response(Source, #{url => maps:get(url, Source), headers => Headers}, #{
+                        target => Target, view => View
+                    });
                 aws_imds ->
                     Token = token(Source, Target, View),
                     true = Token =/= null orelse not maps:get(v1_disabled, Source),
@@ -112,12 +131,19 @@ refresh(#{kind := Kind} = Source, Target, View) ->
                         "/latest/meta-data/iam/security-credentials/"
                     >>,
                     {ok, #{status := 200, body := Roles}} = attempt(
-                        Source, Root, Headers, Target, View, maps:get(attempts, Source)
+                        Source,
+                        #{url => Root, headers => Headers},
+                        #{target => Target, view => View},
+                        maps:get(attempts, Source)
                     ),
                     Role = Roles,
                     true =
                         re:run(Role, <<"\\A[A-Za-z0-9_+=,.@-]+\\z">>, [{capture, none}]) =:= match,
-                    Result = response(Source, <<Root/binary, Role/binary>>, Headers, Target, View),
+                    Result = response(
+                        Source, #{url => <<Root/binary, Role/binary>>, headers => Headers}, #{
+                            target => Target, view => View
+                        }
+                    ),
                     <<"Success">> = maps:get(<<"Code">>, Result),
                     Result
             end,
@@ -146,7 +172,10 @@ token(Source, Target, View) ->
         {<<"x-aws-ec2-metadata-token-ttl-seconds">>, <<"21600">>}, {<<"Content-Type">>, omit}
     ],
     Result = attempt(
-        Source#{method => put}, URL, Headers, Target, View, maps:get(attempts, Source)
+        Source#{method => put},
+        #{url => URL, headers => Headers},
+        #{target => Target, view => View},
+        maps:get(attempts, Source)
     ),
     case Result of
         {ok, #{status := 200, body := Token}} -> Token;
@@ -154,16 +183,24 @@ token(Source, Target, View) ->
         _ -> null
     end.
 
-response(Source, URL, Headers, Target, View) ->
+-spec response(attempt_source(), metadata_request(), auth_owner()) -> openai_request:json_value().
+response(Source, #{url := URL, headers := Headers}, #{target := Target, view := View}) ->
     {ok, #{status := 200, body := Body}} = attempt(
-        Source#{json_response => true}, URL, Headers, Target, View, maps:get(attempts, Source)
+        Source#{json_response => true},
+        #{url => URL, headers => Headers},
+        #{target => Target, view => View},
+        maps:get(attempts, Source)
     ),
     json:decode(Body).
 
-attempt(_, _, _, _, _, 0) ->
+-spec attempt(attempt_source(), metadata_request(), auth_owner(), non_neg_integer()) ->
+    openai_http:result().
+attempt(_, #{url := _, headers := _}, #{target := _, view := _}, 0) ->
     failure();
-attempt(Source, URL, Headers, Target, View, Count) ->
-    Result = openai_metadata:fetch(Source, URL, Headers, [], Target, View),
+attempt(Source, #{url := URL, headers := Headers}, #{target := Target, view := View}, Count) ->
+    Result = openai_metadata:fetch(Source, #{url => URL, headers => Headers, query => []}, #{
+        target => Target, view => View
+    }),
     Valid =
         case Result of
             {ok, #{status := 200, body := B}} ->
@@ -200,7 +237,13 @@ attempt(Source, URL, Headers, Target, View, Count) ->
                     aws_imds -> 0
                 end,
             receive
-            after Delay -> attempt(Source, URL, Headers, Target, View, Count - 1)
+            after Delay ->
+                attempt(
+                    Source,
+                    #{url => URL, headers => Headers},
+                    #{target => Target, view => View},
+                    Count - 1
+                )
             end;
         _ ->
             Result

@@ -7,7 +7,17 @@
 
 -include_lib("public_key/include/public_key.hrl").
 
--export([sts/5, sso/5, login/4, login_load/1, dpop/4, retry_plan/1, retryable/2, endpoint/3]).
+-export([sts/4, sso/4, login/4, login_load/1, dpop/4, retry_plan/1, retryable/2, endpoint/3]).
+
+-type auth_owner() :: #{target := {pid(), reference()}, view := reference()}.
+%% Native AWS retry budget, distinct from public SDK max_retries. Quota is
+%% request-local and sleeps remain in the existing cancellable auth job.
+-type aws_retry() :: #{
+    mode := legacy | standard,
+    max_attempts := pos_integer(),
+    attempts_taken := non_neg_integer(),
+    retry_quota := integer()
+}.
 
 -spec login_load(file:filename_all()) -> {ok, map()} | {error, openai:error()}.
 login_load(File) ->
@@ -174,11 +184,11 @@ dpop(PEM, URL, ID, Now) ->
 b64(B) ->
     base64:encode(iolist_to_binary(B), #{mode => urlsafe, padding => false}).
 
--spec sso(map(), file:filename_all(), map() | undefined, {pid(), reference()}, reference()) ->
+-spec sso(map(), file:filename_all(), map() | undefined, auth_owner()) ->
     {ok, map()} | {error, openai:error()}.
-sso(C, CacheFile, Cached, Target, View) ->
+sso(C, CacheFile, Cached, #{target := Target, view := View}) ->
     try
-        Token = sso_token(C, CacheFile, Cached, Target, View),
+        Token = sso_token(C, CacheFile, Cached, #{target => Target, view => View}),
         Access = maps:get(<<"accessToken">>, Token),
         Region = maps:get(<<"sso_region">>, C),
         {URL, _} = endpoint(sso, Region, C),
@@ -227,7 +237,8 @@ sso(C, CacheFile, Cached, Target, View) ->
             failure()
     end.
 
-sso_token(C, File, Cached, Target, View) ->
+-spec sso_token(map(), file:filename_all(), map() | undefined, auth_owner()) -> map().
+sso_token(C, File, Cached, #{target := Target, view := View}) ->
     Now = erlang:system_time(millisecond),
     Session = maps:is_key(<<"sso_session">>, C),
     Fresh =
@@ -246,7 +257,7 @@ sso_token(C, File, Cached, Target, View) ->
                 Token = json:decode(Bytes),
                 Updated =
                     case Session andalso iso(maps:get(<<"expiresAt">>, Token)) - Now < 900000 of
-                        true -> refresh_sso(C, File, Token, Target, View);
+                        true -> refresh_sso(C, File, Token, #{target => Target, view => View});
                         false -> Token
                     end,
                 true = iso(maps:get(<<"expiresAt">>, Updated)) > Now,
@@ -263,7 +274,8 @@ sso_token(C, File, Cached, Target, View) ->
             end
     end.
 
-refresh_sso(C, File, Token, Target, View) ->
+-spec refresh_sso(map(), file:filename_all(), map(), auth_owner()) -> map().
+refresh_sso(C, File, Token, #{target := Target, view := View}) ->
     Required = [
         <<"refreshToken">>, <<"clientId">>, <<"clientSecret">>, <<"registrationExpiresAt">>
     ],
@@ -282,11 +294,12 @@ refresh_sso(C, File, Token, Target, View) ->
                 iso(maps:get(<<"registrationExpiresAt">>, Token)) > erlang:system_time(millisecond)
             of
                 false -> Token;
-                true -> refresh_sso_http(C, File, Token, Target, View)
+                true -> refresh_sso_http(C, File, Token, #{target => Target, view => View})
             end
     end.
 
-refresh_sso_http(C, File, Token, Target, View) ->
+-spec refresh_sso_http(map(), file:filename_all(), map(), auth_owner()) -> map().
+refresh_sso_http(C, File, Token, #{target := Target, view := View}) ->
     Region = maps:get(<<"sso_region">>, C),
     {URL, _} = endpoint(sso_oidc, Region, C),
     {ok, Client} = openai_client:auth_transport(Target, View, URL, transport_options()),
@@ -365,9 +378,15 @@ iso(B) ->
 aws_request(Client, Request, Options) ->
     C = maps:get(native_config, Options),
     {Mode, Attempts} = retry_plan(C),
-    aws_request(Client, Request, maps:remove(native_config, Options), Mode, Attempts, 0, 500).
+    aws_request(Client, Request, maps:remove(native_config, Options), #{
+        mode => Mode, max_attempts => Attempts, attempts_taken => 0, retry_quota => 500
+    }).
 
-aws_request(Client, Request, Options, Mode, Attempts, Taken, Quota) ->
+-spec aws_request(openai:client(), openai_http:request(), openai_http:options(), aws_retry()) ->
+    openai_http:result().
+aws_request(Client, Request, Options, #{
+    mode := Mode, max_attempts := Attempts, attempts_taken := Taken, retry_quota := Quota
+}) ->
     Result = openai_http:request(Client, Request#{ref => make_ref()}, Options),
     Cost =
         case Result of
@@ -387,7 +406,12 @@ aws_request(Client, Request, Options, Mode, Attempts, Taken, Quota) ->
             Delay = ceil(rand:uniform() * Maximum * 1000),
             receive
             after Delay ->
-                aws_request(Client, Request, Options, Mode, Attempts, Taken + 1, Quota - Cost)
+                aws_request(Client, Request, Options, #{
+                    mode => Mode,
+                    max_attempts => Attempts,
+                    attempts_taken => Taken + 1,
+                    retry_quota => Quota - Cost
+                })
             end;
         false ->
             Result
@@ -496,14 +520,9 @@ transport_options() ->
         File -> #{trust_env => false, tls => #{cacertfile => unicode:characters_to_binary(File)}}
     end.
 
--spec sts(
-    map(),
-    openai_sigv4:credentials() | null,
-    [{binary(), binary()}],
-    {pid(), reference()},
-    reference()
-) -> {ok, map()} | {error, openai:error()}.
-sts(Config, Credentials, Fields, Target, View) ->
+-spec sts(map(), openai_sigv4:credentials() | null, [{binary(), binary()}], auth_owner()) ->
+    {ok, map()} | {error, openai:error()}.
+sts(Config, Credentials, Fields, #{target := Target, view := View}) ->
     try
         Region = region(Config),
         {URL, SigningRegion} = endpoint(sts, Region, Config),

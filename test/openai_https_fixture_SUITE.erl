@@ -30,6 +30,23 @@
     sse_cancel/1
 ]).
 
+%% Expected responses for the two successive requests of one controlled client.
+-type expected_exchange() :: #{
+    initial_status := pos_integer(),
+    initial_body := binary(),
+    followup_status := pos_integer(),
+    followup_body := binary()
+}.
+-type sse_read_config() :: #{
+    gun_pid := pid(),
+    stream_ref := gun:stream_ref(),
+    target_bytes := non_neg_integer(),
+    update_flow := boolean()
+}.
+-type fixture_request() :: #{
+    method := binary(), path := binary(), headers := [{binary(), binary()}], body := binary()
+}.
+
 suite() ->
     [{timetrap, {seconds, 30}}].
 
@@ -81,7 +98,10 @@ sse_flow_control(_) ->
             {R, H, _} = sse_start(P, #{flow => 1}),
             [A, B, C] = sse_chunks(),
             sse_send(H, A),
-            A = sse_read(P, R, byte_size(A), <<>>, true),
+            A = sse_read(
+                #{gun_pid => P, stream_ref => R, target_bytes => byte_size(A), update_flow => true},
+                <<>>
+            ),
             %% gun:info synchronizes with Gun after delivery. Exhausted Gun
             %% credit makes the TLS socket passive; no receive timeout is used
             %% as evidence. This is transport flow control, not SDK buffering
@@ -95,7 +115,10 @@ sse_flow_control(_) ->
             sse_barrier(H),
             {ok, [{active, false}]} = ssl:getopts(Socket, [active]),
             ok = gun:update_flow(P, R, 1),
-            B = sse_read(P, R, byte_size(B), <<>>, true),
+            B = sse_read(
+                #{gun_pid => P, stream_ref => R, target_bytes => byte_size(B), update_flow => true},
+                <<>>
+            ),
             H ! {finish, C},
             C = sse_complete(P, R, <<>>, true),
             ?assertEqual(?SSE_BODY, <<A/binary, B/binary, C/binary>>)
@@ -110,7 +133,10 @@ sse_abort(_) ->
             CM = monitor(process, Connection),
             [A | _] = sse_chunks(),
             sse_send(H, A),
-            A = sse_read(P, R, byte_size(A), <<>>, true),
+            A = sse_read(
+                #{gun_pid => P, stream_ref => R, target_bytes => byte_size(A), update_flow => true},
+                <<>>
+            ),
             H ! abort,
             ?assertMatch({error, _}, gun:await_body(P, R, 2000)),
             down(HM, H),
@@ -130,7 +156,10 @@ sse_cancel(_) ->
             ServerMonitor = monitor(process, Server),
             [A | _] = sse_chunks(),
             sse_send(Handler, A),
-            A = sse_read(P, R, byte_size(A), <<>>, true),
+            A = sse_read(
+                #{gun_pid => P, stream_ref => R, target_bytes => byte_size(A), update_flow => true},
+                <<>>
+            ),
             ok = gun:cancel(P, R),
             {ok, #{state := stopping}} = gun:stream_info(P, R),
             ok = gun:close(P),
@@ -190,12 +219,14 @@ sse_send(H, Body) ->
 
 -spec sse_read(pid(), gun:stream_ref(), non_neg_integer()) -> binary().
 sse_read(P, R, Size) ->
-    sse_read(P, R, Size, <<>>, false).
+    sse_read(#{gun_pid => P, stream_ref => R, target_bytes => Size, update_flow => false}, <<>>).
 
--spec sse_read(pid(), gun:stream_ref(), non_neg_integer(), binary(), boolean()) -> binary().
-sse_read(_, _, Size, Body, _) when byte_size(Body) =:= Size ->
+-spec sse_read(sse_read_config(), binary()) -> binary().
+sse_read(#{gun_pid := _, stream_ref := _, target_bytes := Size, update_flow := _}, Body) when
+    byte_size(Body) =:= Size
+->
     Body;
-sse_read(P, R, Size, Body, Flow) ->
+sse_read(#{gun_pid := P, stream_ref := R, target_bytes := Size, update_flow := Flow}, Body) ->
     %% TLS/HTTP may coalesce or split server writes. Only bytes are compared.
     {data, nofin, Data} = gun:await(P, R, 2000),
     Next = <<Body/binary, Data/binary>>,
@@ -203,7 +234,7 @@ sse_read(P, R, Size, Body, Flow) ->
         true -> ok = gun:update_flow(P, R, 1);
         false -> ok
     end,
-    sse_read(P, R, Size, Next, Flow).
+    sse_read(#{gun_pid => P, stream_ref => R, target_bytes => Size, update_flow => Flow}, Next).
 
 -spec sse_complete(pid(), gun:stream_ref(), binary(), boolean()) -> binary().
 sse_complete(P, R, Body, Flow) ->
@@ -228,13 +259,14 @@ response_and_assertions(_) ->
     },
     with_fixture(#{routes => #{<<"/example">> => [Step]}, observer => self()}, fun(F) ->
         with_connection(F, fun(P) ->
-            {201, Headers, Body} = request(
-                P,
-                <<"POST">>,
-                <<"/example?tag=a&tag=b">>,
-                [{<<"authorization">>, <<"Bearer fake-key">>}, {<<"x-test">>, <<"value">>}],
-                <<"request">>
-            ),
+            {201, Headers, Body} = request(P, #{
+                method => <<"POST">>,
+                path => <<"/example?tag=a&tag=b">>,
+                headers => [
+                    {<<"authorization">>, <<"Bearer fake-key">>}, {<<"x-test">>, <<"value">>}
+                ],
+                body => <<"request">>
+            }),
             ?assertEqual(
                 <<"application/octet-stream">>,
                 proplists:get_value(<<"content-type">>, Headers)
@@ -282,17 +314,16 @@ diagnostics(_) ->
         #{routes => #{<<"/check">> => [(step(200, <<"ok">>))#{expect => Expected}]}},
         fun(F) ->
             with_connection(F, fun(P) ->
-                {500, _, Diagnostic} = request(
-                    P,
-                    <<"GET">>,
-                    <<"/check?x=2">>,
-                    [
+                {500, _, Diagnostic} = request(P, #{
+                    method => <<"GET">>,
+                    path => <<"/check?x=2">>,
+                    headers => [
                         {<<"authorization">>, <<"Bearer fake-actual-secret">>},
                         {<<"cookie">>, <<"fake-actual-cookie">>},
                         {<<"x-api-key">>, <<"fake-actual-api">>}
                     ],
-                    <<"actual-body">>
-                ),
+                    body => <<"actual-body">>
+                }),
                 ?assertNotEqual(nomatch, binary:match(Diagnostic, <<"request_mismatch">>)),
                 {fixture_scenario, #{
                     errors := [#{kind := request_mismatch, fields := Fields}],
@@ -314,13 +345,12 @@ diagnostics(_) ->
                     completion_error(F),
                     sys:get_status(maps:get(scenario, F))
                 ]),
-                {200, _, <<"ok">>} = request(
-                    P,
-                    <<"POST">>,
-                    <<"/check?x=1">>,
-                    maps:to_list(maps:get(headers, Expected)),
-                    <<"expected-body">>
-                ),
+                {200, _, <<"ok">>} = request(P, #{
+                    method => <<"POST">>,
+                    path => <<"/check?x=1">>,
+                    headers => maps:to_list(maps:get(headers, Expected)),
+                    body => <<"expected-body">>
+                }),
                 {500, _, Exhausted} = get(P, <<"/check">>),
                 ?assertNotEqual(nomatch, binary:match(Exhausted, <<"exhausted_route">>))
             end),
@@ -359,8 +389,26 @@ parallel_isolation(_) ->
                 fun(B) ->
                     ?assertNotEqual(maps:get(url, A), maps:get(url, B)),
                     Parent = self(),
-                    {AP, AM} = parallel_client(Parent, A, 201, <<"a1">>, 202, <<"a2">>),
-                    {BP, BM} = parallel_client(Parent, B, 203, <<"b1">>, 204, <<>>),
+                    {AP, AM} = parallel_client(
+                        A,
+                        #{
+                            initial_status => 201,
+                            initial_body => <<"a1">>,
+                            followup_status => 202,
+                            followup_body => <<"a2">>
+                        },
+                        Parent
+                    ),
+                    {BP, BM} = parallel_client(
+                        B,
+                        #{
+                            initial_status => 203,
+                            initial_body => <<"b1">>,
+                            followup_status => 204,
+                            followup_body => <<>>
+                        },
+                        Parent
+                    ),
                     ready(AP),
                     ready(BP),
                     AP ! next,
@@ -532,9 +580,10 @@ with_connection(F, Fun) ->
     end.
 
 get(P, Path) ->
-    request(P, <<"GET">>, Path, [], <<>>).
+    request(P, #{method => <<"GET">>, path => Path, headers => [], body => <<>>}).
 
-request(P, Method, Path, Headers, Body) ->
+-spec request(pid(), fixture_request()) -> {pos_integer(), [{binary(), binary()}], binary()}.
+request(P, #{method := Method, path := Path, headers := Headers, body := Body}) ->
     Ref = gun:request(P, Method, Path, Headers, Body),
     case gun:await(P, Ref, 2000) of
         {response, fin, Status, ResponseHeaders} ->
@@ -569,7 +618,17 @@ assert_redacted(Terms) ->
         ]
     ).
 
-parallel_client(Parent, F, FirstStatus, FirstBody, SecondStatus, SecondBody) ->
+-spec parallel_client(map(), expected_exchange(), pid()) -> {pid(), reference()}.
+parallel_client(
+    F,
+    #{
+        initial_status := FirstStatus,
+        initial_body := FirstBody,
+        followup_status := SecondStatus,
+        followup_body := SecondBody
+    },
+    Parent
+) ->
     spawn_monitor(fun() ->
         with_connection(F, fun(P) ->
             {FirstStatus, _, FirstBody} = get(P, <<"/same">>),

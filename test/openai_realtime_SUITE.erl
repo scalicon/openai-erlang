@@ -34,6 +34,14 @@
     application_shutdown/1
 ]).
 
+%% Resources of an already opened connection; fixture and Client remain
+%% separate arguments so independent lifetimes stay explicit in cleanup assertions.
+-type connected_resource() :: #{
+    connection := openai_realtime_connection:connection(),
+    peer_handler_pid := pid(),
+    driver_pid := pid()
+}.
+
 suite() ->
     [{timetrap, {seconds, 60}}].
 
@@ -422,7 +430,7 @@ pending_send_termination(_) ->
     ).
 
 pending_send_close(_) ->
-    with_connection(fun(_F, _C, Conn, H, D) ->
+    with_connection(fun(_F, _C, #{connection := Conn, peer_handler_pid := H, driver_pid := D}) ->
         #{gun := {G, _}} = sys:get_state(D),
         Resources = resource_monitors(D),
         ok = sys:suspend(G),
@@ -463,7 +471,9 @@ pending_send_close(_) ->
     end).
 
 message_boundaries(_) ->
-    _ = with_connection(fun(_F, _C, Conn, _H, _D) ->
+    _ = with_connection(fun(
+        _F, _C, #{connection := Conn, peer_handler_pid := _H, driver_pid := _D}
+    ) ->
         ?assertMatch(
             {error, #{kind := body_too_large}},
             openai_realtime_connection:send_raw(Conn, {binary, binary:copy(<<0>>, 1048577)})
@@ -473,7 +483,7 @@ message_boundaries(_) ->
         {ok, R} = openai_realtime_connection:recv_bytes(Conn, 3000),
         ?assert(byte_size(R) =:= 1048576 andalso crypto:hash(sha256, R) =:= crypto:hash(sha256, B))
     end),
-    with_connection(fun(_F, _C, Conn, H, D) ->
+    with_connection(fun(_F, _C, #{connection := Conn, peer_handler_pid := H, driver_pid := D}) ->
         H ! {send_many, [{binary, binary:copy(<<0>>, 1048576)}, {binary, <<1>>}]},
         await(fun() ->
             maps:get(stage, sys:get_state(D)) =:= terminal
@@ -558,7 +568,7 @@ handshake_errors(_) ->
     end).
 
 slow_consumer(_) ->
-    with_connection(fun(_F, _C, Conn, H, D) ->
+    with_connection(fun(_F, _C, #{connection := Conn, peer_handler_pid := H, driver_pid := D}) ->
         #{gun := {G, _}} = sys:get_state(D),
         #{socket := Socket} = gun:info(G),
         H ! {send, {text, <<"one">>}},
@@ -580,7 +590,7 @@ slow_consumer(_) ->
     end).
 
 send_deadline(_) ->
-    with_connection(fun(_F, _C, Conn, H, D) ->
+    with_connection(fun(_F, _C, #{connection := Conn, peer_handler_pid := H, driver_pid := D}) ->
         Resources = resource_monitors(D),
         HM = monitor(process, H),
         #{gun := {G, _}} = sys:get_state(D),
@@ -609,7 +619,7 @@ send_deadline(_) ->
     end).
 
 driver_crash(_) ->
-    with_connection(fun(_F, C, _Conn, H, D) ->
+    with_connection(fun(_F, C, #{connection := _Conn, peer_handler_pid := H, driver_pid := D}) ->
         Resources = resource_monitors(D),
         HM = monitor(process, H),
         spawn(fun() ->
@@ -626,7 +636,7 @@ driver_crash(_) ->
     end).
 
 diagnostics(_) ->
-    with_connection(fun(_F, _C, _Conn, _H, D) ->
+    with_connection(fun(_F, _C, #{connection := _Conn, peer_handler_pid := _H, driver_pid := D}) ->
         B = iolist_to_binary(io_lib:format("~p", [sys:get_status(D)])),
         ?assertEqual(nomatch, binary:match(B, <<"fake-test-key">>)),
         ?assertEqual(nomatch, binary:match(B, <<"Bearer">>))
@@ -671,7 +681,9 @@ opening_shutdown(_) ->
     end).
 
 raw_exchange(_) ->
-    with_connection(fun(_F, _C, Connection, H, D) ->
+    with_connection(fun(
+        _F, _C, #{connection := Connection, peer_handler_pid := H, driver_pid := D}
+    ) ->
         lists:foreach(
             fun(Frame = {_, Bytes}) ->
                 ok = openai_realtime_connection:send_raw(Connection, Frame),
@@ -977,7 +989,7 @@ provider_cleanup(_) ->
     end).
 
 validation(_) ->
-    with_connection(fun(F, C, Conn, _H, _D) ->
+    with_connection(fun(F, C, #{connection := Conn, peer_handler_pid := _H, driver_pid := _D}) ->
         lists:foreach(
             fun(O) ->
                 ?assertMatch({error, _}, openai_realtime:connect(C, O))
@@ -1037,7 +1049,7 @@ validation(_) ->
     end).
 
 receive_timeout(_) ->
-    with_connection(fun(_F, _C, Conn, H, D) ->
+    with_connection(fun(_F, _C, #{connection := Conn, peer_handler_pid := H, driver_pid := D}) ->
         ?assertMatch({error, #{kind := timeout}}, openai_realtime_connection:recv_bytes(Conn, 0)),
         ?assertMatch({error, #{kind := timeout}}, openai_realtime_connection:recv_bytes(Conn, 10)),
         ?assertNot(maps:is_key(receiver, sys:get_state(D))),
@@ -1057,7 +1069,9 @@ receive_timeout(_) ->
 peer_failures(_) ->
     lists:foreach(
         fun({Frame, Kind}) ->
-            with_connection(fun(_F, _C, Conn, H, _D) ->
+            with_connection(fun(
+                _F, _C, #{connection := Conn, peer_handler_pid := H, driver_pid := _D}
+            ) ->
                 H ! {send, Frame},
                 ?assertMatch(
                     {error, #{kind := Kind, ws_close := #{code := _, reason := <<"peer">>}}},
@@ -1067,7 +1081,7 @@ peer_failures(_) ->
         end,
         [{{close, 1000, <<"peer">>}, closed}, {{close, 1011, <<"peer">>}, connection_error}]
     ),
-    with_connection(fun(_F, _C, Conn, H, _D) ->
+    with_connection(fun(_F, _C, #{connection := Conn, peer_handler_pid := H, driver_pid := _D}) ->
         H ! abort,
         ?assertMatch(
             {error, #{kind := connection_error}}, openai_realtime_connection:recv_bytes(Conn, 2000)
@@ -1075,7 +1089,7 @@ peer_failures(_) ->
     end).
 
 send_capacity(_) ->
-    with_connection(fun(_F, _C, Conn, H, D) ->
+    with_connection(fun(_F, _C, #{connection := Conn, peer_handler_pid := H, driver_pid := D}) ->
         #{gun := {G, _}} = sys:get_state(D),
         ok = sys:suspend(G),
         Parent = self(),
@@ -1138,7 +1152,7 @@ provider_exit() ->
     exit(<<"private-provider-exit">>).
 
 receive_overflow(_) ->
-    _ = with_connection(fun(_F, _C, Conn, H, D) ->
+    _ = with_connection(fun(_F, _C, #{connection := Conn, peer_handler_pid := H, driver_pid := D}) ->
         Resources = resource_monitors(D),
         H ! {send_many, [{text, <<N>>} || N <- lists:seq(1, 17)]},
         await(fun() ->
@@ -1155,7 +1169,7 @@ receive_overflow(_) ->
             {error, #{kind := capacity_exceeded}}, openai_realtime_connection:recv_bytes(Conn, 0)
         )
     end),
-    with_connection(fun(_F, _C, Conn, H, _D) ->
+    with_connection(fun(_F, _C, #{connection := Conn, peer_handler_pid := H, driver_pid := _D}) ->
         H ! {send, {binary, binary:copy(<<0>>, 1048577)}},
         ?assertMatch(
             {error, #{kind := body_too_large}}, openai_realtime_connection:recv_bytes(Conn, 3000)
@@ -1163,7 +1177,7 @@ receive_overflow(_) ->
     end).
 
 application_shutdown(_) ->
-    with_connection(fun(_F, C, Conn, H, D) ->
+    with_connection(fun(_F, C, #{connection := Conn, peer_handler_pid := H, driver_pid := D}) ->
         Resources = resource_monitors(D),
         HM = monitor(process, H),
         ok = openai:close(C),
@@ -1180,6 +1194,7 @@ application_shutdown(_) ->
         {ok, _} = application:ensure_all_started(openai)
     end).
 
+-spec with_connection(fun((map(), openai:client(), connected_resource()) -> any())) -> any().
 with_connection(Fun) ->
     with_fixture(fun(F) ->
         {ok, C} = openai:new(options(F)),
@@ -1189,7 +1204,7 @@ with_connection(Fun) ->
             [D] = children() -- Before,
             {H, _} = handshake(),
             try
-                Fun(F, C, Conn, H, D)
+                Fun(F, C, #{connection => Conn, peer_handler_pid => H, driver_pid => D})
             after
                 ok = openai_realtime_connection:close(Conn)
             end

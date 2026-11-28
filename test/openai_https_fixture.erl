@@ -31,7 +31,8 @@
     uri_names => [string()],
     plain_http => boolean(),
     client_auth => boolean(),
-    controlled_chat => boolean()
+    controlled_chat => boolean(),
+    controlled_media => boolean()
 }.
 -type fixture() :: #{
     listener := reference(),
@@ -66,7 +67,9 @@
     observer := pid() | undefined,
     scenario => pid(),
     proxy => map(),
-    client_auth => boolean()
+    client_auth => boolean(),
+    controlled_chat => boolean(),
+    controlled_media => boolean()
 }.
 
 -spec start() -> fixture().
@@ -271,6 +274,10 @@ respond(<<"/v1/sse">>, Req, _, Settings) ->
     chunks(Stream, Settings);
 respond(<<"/v1/chat/completions">>, Req, Body, #{controlled_chat := true} = Settings) ->
     respond(<<"/v1/sse">>, Req, Body, Settings);
+respond(<<"/v1/audio/speech">>, Req, _, #{controlled_media := true} = Settings) ->
+    Stream = cowboy_req:stream_reply(200, #{<<"content-type">> => <<"audio/wav">>}, Req),
+    notify(Settings, {fixture_stream, self()}),
+    chunks(Stream, Settings);
 respond(<<"/v1/trailers">>, Req, _, _) ->
     Stream = cowboy_req:stream_reply(200, #{<<"trailer">> => <<"x-check">>}, Req),
     ok = cowboy_req:stream_body(<<"abc">>, nofin, Stream),
@@ -377,7 +384,8 @@ validate_options(Options) ->
                         dns_names,
                         uri_names,
                         plain_http,
-                        controlled_chat
+                        controlled_chat,
+                        controlled_media
                     ])
                 end,
                 maps:keys(Options)

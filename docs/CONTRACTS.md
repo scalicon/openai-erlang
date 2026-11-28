@@ -415,6 +415,8 @@ Response/error layer, retries and timeouts; see [Responses](API.md#responses).
 
 Models, Embeddings, Moderations and Files methods also use that pipeline, with
 their model/raw/lazy HTTP Body modes; see [basic resources](#basic-resource-contracts).
+Audio, Images, Uploads and Videos use the same mechanisms; see
+[media mappings and service-availability boundaries](#media-resource-contracts).
 
 Current internal limits per HTTP context are 8 registered requests and 8 connections
 (including pending, busy, idle and closing connections). Exhaustion returns
@@ -2300,3 +2302,125 @@ Counterparts: [provider preparation](https://github.com/openai/openai-python/blo
 [subject cache/exchange](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/auth/_workload.py),
 [AWS adapter](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_bedrock_auth.py),
 [locked native dependencies](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/uv.lock).
+
+## Media resource contracts
+
+The media methods target pinned Python3.52.0 at
+311924f055110122991cc23b988a1836793551a1. No Python runtime, object framework,
+new transport, cache registry or dependency is required. Public
+[signatures and examples](API.md#media-resources) use the existing Client,
+immutable Response/Page, raw wrappers, Body and Stream.
+
+| Pinned Python API | Erlang mapping |
+|---|---|
+| `audio.speech.create` | `openai_audio_speech:create/2,3` |
+| `audio.transcriptions.create` | `openai_audio_transcriptions:create/2,3` |
+| `audio.translations.create` | `openai_audio_translations:create/2,3` |
+| `audio.voice_consents.create/retrieve/update/delete/list` | `openai_audio_voice_consents:create/2,3`, `retrieve/2,3`, `update/3,4`, `delete/2,3`, `list/2,3` |
+| `audio.voices.create/delete` | `openai_audio_voices:create/2,3`, `delete/2,3` |
+| `images.generate/edit/create_variation` | `openai_images:generate/2,3`, `edit/2,3`, `create_variation/2,3` |
+| `uploads.create/complete/cancel/upload_file_chunked` | `openai_uploads:create/2,3`, `complete/3,4`, `cancel/2,3`, `upload_file_chunked/2,3` |
+| `uploads.parts.create` | `openai_uploads_parts:create/3,4` |
+| `videos.create/retrieve/list/delete` | `openai_videos:create/2,3`, `retrieve/2,3`, `list/2,3`, `delete/2,3` |
+| `videos.download_content/create_character/get_character` | `openai_videos:download_content/2,3`, `create_character/2,3`, `get_character/2,3` |
+| `videos.edit/extend/remix/create_and_poll/poll` | `openai_videos:edit/2,3`, `extend/2,3`, `remix/3,4`, `create_and_poll/2,3`, `poll/2,3` |
+| ordinary method `.with_raw_response` | `{raw,Mode}`; immutable raw Response, including status/headers/request_id and repeatable parse |
+| ordinary method `.with_streaming_response` | `{body,Mode}`; existing lazy HTTP Body, explicit close/release |
+
+The27 wire methods have separate normal/raw/Body entry paths. The3 orchestration
+helpers compose resource calls, not new endpoint/wrapper methods. Orchestration
+helpers do not accept a response_mode override; use individual resource
+methods for raw/Body ownership. Semantic media streams have no snapshot accumulator:
+stream_limits line/event budgets apply, while snapshot_bytes has no retained view
+to constrain. These settings are not a bound on total VM memory. Speech and video
+content use the agreed decoded binary result rather than a legacy HTTPX wrapper;
+the raw container retains original entity bytes independently of decoded parse.
+Buffered media wire results internally materialize using the existing temporary Body owner,
+then confirms its release/DOWN. This avoids imposing the legacy buffered1MiB
+transport/decoder cap on media; it does not remove global non-media limits or close
+their separate limits/pool gap. Media list methods retain the existing Page binary
+pipeline and its generic buffered limitations under CAP-0042; this change does not
+claim removal of those limits. Optional body_limits on materialized media wire
+results apply without a hidden media
+cap, including normal and header-selected raw. Explicit Body values retain the
+established cache/close/release lifecycle. No process exists per event or Page.
+
+All named params follow the pinned resource signatures. API models enforce only
+the same finite request construction boundary as existing resources, not a new
+client-side service model-policy validator. No model/voice/quality/duration default
+is inserted. Finite nested atom-key descriptors become wire keys; conflicting
+atom/binary spellings fail before credentials/HTTP. Extra body values override
+named values, extra query overrides named query, headers retain override/omit rules.
+Typed references remain JSON/form fields; file fields use existing finite sources,
+MIME inference, repeated fields and replay policy. No media URL is fetched locally.
+Credentials are selected by bearer-only security, never by URL spelling; ordinary
+admin credentials are not a fallback. Retries/callback refresh/cancellation/TLS/
+redirect handling remain in the shared pipeline. Non-replayable sources are not
+resent through body-preserving redirects or auth replay.
+
+Audio format selection follows
+[the pinned resource helper](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/audio/transcriptions.py):
+default/json base model, verbose model, transcription diarized model, or decoded
+UTF-8 text for text/srt/vtt. Resource identity selects buffered media materialization
+without extending the accepted casts; generic Client text requests retain their existing path.
+These audio formats' normal/raw/header-selected raw/Body paths enforce the supplied raw and
+decoded byte limits, with no inherited media1MiB cap. Voice creation requires
+name/audio_sample/consent or name/prompt/type before credentials and HTTP, matching
+the pinned required-argument groups; null is supplied, omit/undefined are absent.
+This presence check adds no enum or account policy validation. Unknown formats use
+the base-model non-strict fallback; diagnostics never include private audio/payloads. Translation has no
+diarized model or semantic stream. Speech `stream_format=sse` remains binary or
+Body byte/text/line data: its pinned resource casts to legacy binary and does not
+construct a typed speech event stream. Transcription stream=true uses finite
+segment/delta/done models; images use separate generate/edit partial/completed
+models. These reuse the raw pull SSE reader, not Responses/Chat accumulators.
+Repeated raw/Body parse shares the cursor, including its closed/consumed state.
+Unknown events/extras are retained. Non-map JSON events use the pinned non-strict
+scalar fallback. Malformed JSON/UTF-8/transport errors remain errors with cleanup.
+No optional br/zstd support, codec registry, event queues or hidden byte caps are
+added; existing CAP-0041 decoding limitations remain.
+
+Response descriptors cover Transcription/Verbose/Diarized and nested language/
+segment/word/logprob/usage, Translation/Verbose, VoiceConsent/Deleted, Voice/Deleted,
+ImagesResponse/Image, image generation/edit event unions and usage details, Upload/
+UploadPart/File and Video/create-error/delete/character result graphs. Defaults,
+presence, aliases/extras and native/json serialization reuse existing finite model
+rules. API-name serialization retains unknown extras; named-view collision and
+coercion/float formatting decisions remain as documented, not silently simplified.
+Base64 output is preserved as a wire string; no automatic image decoder or player.
+Media models do not acquire Response output_text/parsed/computed properties.
+
+[Chunked upload](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_uploads.py)
+uses sequential parts with default67108864 bytes, caller-specified part_size,
+ordered completion IDs and optional MD5. In-memory bytes require filename/declared
+size before HTTP; file paths infer basename/stat size, explicit metadata wins.
+The `{file,Path}` helper input is lazy like the reference path; `{path,Path}`
+retains the SDK's eager snapshot meaning. In-memory data is already immutable.
+Empty input or zero part_size completes with no parts; negative size on bytes
+reads remaining bytes (pinned probe), without a new safety cap. Owned file handles
+close in finally; a failed part does not complete. The helper does not automatically
+cancel an already-created remote Upload or retry the workflow. Use explicit
+low-level ownership for guaranteed cleanup attempts, and record unknown outcomes.
+No local close or TTL assumption proves remote cleanup. A completed Upload's File
+has separate deletion ownership. Unsupported source shapes fail safely.
+
+[Video polling](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/videos.py)
+retrieves immediately with X-Stainless-Poll-Helper; an explicit interval adds
+X-Stainless-Custom-Poll-Interval. Queued/in_progress wait through cancellable receive;
+explicit interval wins, otherwise the first server openai-poll-after-ms hint wins,
+otherwise1000ms. Once selected, the interval is retained. Completed/failed/unknown
+status returns the model; failed is not automatically an exception.
+Only a user-supplied interval produces X-Stainless-Custom-Poll-Interval on each
+request; the first server hint/default delay is retained without adding that header.
+create_and_poll uses creation request overrides only for creation, then effective Client options
+for polling. No hidden workflow deadline or automatic remote deletion/cancel is
+introduced. Client close/application shutdown interrupt waits; owner death uses
+existing process ownership. Request phase/total timers retain their own scopes.
+Cleanup budgets remain finite and failures do not become successful cleanup.
+
+Videos/Sora and image variation are retained despite service retirement; API errors
+are returned normally rather than replaced by a local success or another provider.
+Controlled CT/reference evidence is the accepted substitute for unavailable positive
+live tests of those endpoints. Custom voice/consent tests use synthetic local
+fixtures; they do not establish genuine consent, account access or live delivery.
+No genuine recordings or existing account objects are created/modified by examples.

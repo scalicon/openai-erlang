@@ -36,6 +36,16 @@ json_utf(Bytes, Codec) ->
         _ -> error(invalid_json_encoding)
     end.
 
+%% One incremental decode step; final controls replacement of an incomplete
+%% trailing sequence only. No extra reads, buffering cap or codec registry.
+-type decode_step() :: #{final := boolean(), codec := codec()}.
+-type utf8_prefix() :: #{
+    remaining_continuations := 0..3,
+    minimum_byte := 16#80 | 16#90 | 16#a0,
+    maximum_byte := 16#8f | 16#9f | 16#bf,
+    width_bytes := pos_integer()
+}.
+
 -type codec() :: utf8 | latin1 | ascii | {utf16 | utf32, little | big}.
 
 -spec decode(binary(), [{binary(), binary()}]) -> {ok, binary()} | {error, openai:error()}.
@@ -109,11 +119,16 @@ feed(Bytes, Final, #{tail := Tail} = State) ->
                     false ->
                         {Codec, Data} = select_codec(maps:get(name, State), Input),
                         incremental_decode(
-                            Data, Final, Codec, State#{codec := Codec, tail := <<>>}, []
+                            Data,
+                            #{final => Final, codec => Codec},
+                            State#{codec := Codec, tail := <<>>},
+                            []
                         )
                 end;
             Codec ->
-                incremental_decode(Input, Final, Codec, State#{tail := <<>>}, [])
+                incremental_decode(
+                    Input, #{final => Final, codec => Codec}, State#{tail := <<>>}, []
+                )
         end
     catch
         throw:Kind ->
@@ -130,9 +145,10 @@ codec_pending(Name, Bytes, false) ->
         _ -> false
     end.
 
-incremental_decode(Bytes, _, ascii, State, _) ->
+-spec incremental_decode(binary(), decode_step(), map(), [binary()]) -> {ok, binary(), map()}.
+incremental_decode(Bytes, #{final := _, codec := ascii}, State, _) ->
     {ok, replace(Bytes, ascii, []), State};
-incremental_decode(Bytes, Final, Codec, State, Acc) ->
+incremental_decode(Bytes, #{final := Final, codec := Codec}, State, Acc) ->
     case unicode:characters_to_binary(Bytes, Codec, utf8) of
         Good when is_binary(Good) -> {ok, iolist_to_binary(lists:reverse([Good | Acc])), State};
         {incomplete, Good, Rest} when not Final ->
@@ -142,7 +158,9 @@ incremental_decode(Bytes, Final, Codec, State, Acc) ->
         {error, Good, Rest} ->
             Width = bad_width(Rest, Codec),
             <<_:Width/binary, Next/binary>> = Rest,
-            incremental_decode(Next, Final, Codec, State, [<<16#fffd/utf8>>, Good | Acc])
+            incremental_decode(Next, #{final => Final, codec => Codec}, State, [
+                <<16#fffd/utf8>>, Good | Acc
+            ])
     end.
 
 select_codec(Name, Bytes) ->
@@ -285,17 +303,68 @@ bad_width(Rest, {utf32, _}) ->
     min(4, byte_size(Rest));
 bad_width(<<Lead, Rest/binary>>, utf8) ->
     case Lead of
-        L when L >= 16#c2, L =< 16#df -> prefix(Rest, 1, 16#80, 16#bf, 1);
-        16#e0 -> prefix(Rest, 2, 16#a0, 16#bf, 1);
-        16#ed -> prefix(Rest, 2, 16#80, 16#9f, 1);
-        L when L >= 16#e1, L =< 16#ef -> prefix(Rest, 2, 16#80, 16#bf, 1);
-        16#f0 -> prefix(Rest, 3, 16#90, 16#bf, 1);
-        16#f4 -> prefix(Rest, 3, 16#80, 16#8f, 1);
-        L when L >= 16#f1, L =< 16#f3 -> prefix(Rest, 3, 16#80, 16#bf, 1);
-        _ -> 1
+        L when L >= 16#c2, L =< 16#df ->
+            prefix(Rest, #{
+                remaining_continuations => 1,
+                minimum_byte => 16#80,
+                maximum_byte => 16#bf,
+                width_bytes => 1
+            });
+        16#e0 ->
+            prefix(Rest, #{
+                remaining_continuations => 2,
+                minimum_byte => 16#a0,
+                maximum_byte => 16#bf,
+                width_bytes => 1
+            });
+        16#ed ->
+            prefix(Rest, #{
+                remaining_continuations => 2,
+                minimum_byte => 16#80,
+                maximum_byte => 16#9f,
+                width_bytes => 1
+            });
+        L when L >= 16#e1, L =< 16#ef ->
+            prefix(Rest, #{
+                remaining_continuations => 2,
+                minimum_byte => 16#80,
+                maximum_byte => 16#bf,
+                width_bytes => 1
+            });
+        16#f0 ->
+            prefix(Rest, #{
+                remaining_continuations => 3,
+                minimum_byte => 16#90,
+                maximum_byte => 16#bf,
+                width_bytes => 1
+            });
+        16#f4 ->
+            prefix(Rest, #{
+                remaining_continuations => 3,
+                minimum_byte => 16#80,
+                maximum_byte => 16#8f,
+                width_bytes => 1
+            });
+        L when L >= 16#f1, L =< 16#f3 ->
+            prefix(Rest, #{
+                remaining_continuations => 3,
+                minimum_byte => 16#80,
+                maximum_byte => 16#bf,
+                width_bytes => 1
+            });
+        _ ->
+            1
     end.
 
-prefix(<<C, Rest/binary>>, N, Min, Max, Size) when N > 0, C >= Min, C =< Max ->
-    prefix(Rest, N - 1, 16#80, 16#bf, Size + 1);
-prefix(_, _, _, _, Size) ->
+-spec prefix(binary(), utf8_prefix()) -> pos_integer().
+prefix(<<C, Rest/binary>>, #{
+    remaining_continuations := N, minimum_byte := Min, maximum_byte := Max, width_bytes := Size
+}) when N > 0, C >= Min, C =< Max ->
+    prefix(Rest, #{
+        remaining_continuations => N - 1,
+        minimum_byte => 16#80,
+        maximum_byte => 16#bf,
+        width_bytes => Size + 1
+    });
+prefix(_, #{remaining_continuations := _, minimum_byte := _, maximum_byte := _, width_bytes := Size}) ->
     Size.

@@ -341,7 +341,9 @@ field_encodings(_) ->
         {<<"settings">>, <<"application/json">>, json}
     ],
     {ok, #{body := <<"v=0">>}} = openai_upload:encode_fields(
-        #{<<"offer">> => <<"v=0">>, <<"settings">> => omit}, null, Enc, <<"offer">>, []
+        #{<<"offer">> => <<"v=0">>, <<"settings">> => omit}, null, #{
+            encodings => Enc, raw_field => <<"offer">>, files => []
+        }
     ),
     {ok, #{
         files := [
@@ -349,15 +351,13 @@ field_encodings(_) ->
             {<<"settings">>, {null, <<"null">>, <<"application/json">>}}
         ]
     }} =
-        openai_upload:encode_fields(
-            #{<<"offer">> => <<"v=0">>}, #{<<"settings">> => null}, Enc, <<"offer">>, []
-        ),
+        openai_upload:encode_fields(#{<<"offer">> => <<"v=0">>}, #{<<"settings">> => null}, #{
+            encodings => Enc, raw_field => <<"offer">>, files => []
+        }),
     {ok, Params} = openai_upload:encode_fields(
-        #{<<"offer">> => <<"v=0">>},
-        #{<<"settings">> => #{<<"nested">> => [true, null]}},
-        Enc,
-        <<"offer">>,
-        []
+        #{<<"offer">> => <<"v=0">>}, #{<<"settings">> => #{<<"nested">> => [true, null]}}, #{
+            encodings => Enc, raw_field => <<"offer">>, files => []
+        }
     ),
     with([step(200)], fun(C, _) ->
         {ok, _} = post(C, Params),

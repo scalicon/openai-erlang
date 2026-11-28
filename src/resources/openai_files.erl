@@ -16,6 +16,23 @@
 
 -export_type([create_params/0, options/0, poll_options/0]).
 
+%% Existing-object operation: ID escaping remains in existing/4, headers are
+%% defaults only; request options keep their later override/omission precedence.
+-type existing_endpoint() :: #{
+    method := get | delete,
+    response_mode := openai_response:mode(),
+    suffix := binary(),
+    headers := openai_request:headers()
+}.
+%% Monotonic milliseconds and a monitor owned by wait_for_processing's finally.
+%% No deadline is added to each HTTP request; the reference checking order is kept.
+-type processing_wait() :: #{
+    started_at_ms := integer(),
+    poll_interval_ms := non_neg_integer(),
+    max_wait_ms := non_neg_integer(),
+    coordinator_monitor := reference()
+}.
+
 -type create_params() :: #{
     atom() | binary() =>
         openai_upload:part() | openai_request:json_value() | map() | omit | undefined
@@ -70,7 +87,9 @@ retrieve(C, ID) ->
 
 -spec retrieve(openai:client(), binary(), options()) -> openai:result().
 retrieve(C, ID, O) ->
-    existing(C, ID, O, get, file_object, <<>>, []).
+    existing(
+        C, ID, #{method => get, response_mode => file_object, suffix => <<>>, headers => []}, O
+    ).
 
 -spec delete(openai:client(), binary()) -> openai:result().
 delete(C, ID) ->
@@ -79,7 +98,9 @@ delete(C, ID) ->
 -doc "Delete an explicitly selected file; parsed result is FileDeleted.".
 -spec delete(openai:client(), binary(), options()) -> openai:result().
 delete(C, ID, O) ->
-    existing(C, ID, O, delete, file_deleted, <<>>, []).
+    existing(
+        C, ID, #{method => delete, response_mode => file_deleted, suffix => <<>>, headers => []}, O
+    ).
 
 -spec list(openai:client(), map()) -> openai_page:result().
 list(C, P) ->
@@ -88,9 +109,18 @@ list(C, P) ->
 -doc "CursorPage<FileObject>; optional after/limit/order/purpose, no eager continuation.".
 -spec list(openai:client(), map(), options()) -> openai_page:result().
 list(C, P, O) ->
-    openai_page:resource_request(C, <<"/files">>, P, O, file_object, [
-        'after', limit, order, purpose
-    ]).
+    openai_page:resource_request(
+        C,
+        #{
+            path => <<"/files">>,
+            item_mode => file_object,
+            allowed_query_params => [
+                'after', limit, order, purpose
+            ]
+        },
+        P,
+        O
+    ).
 
 -spec content(openai:client(), binary()) -> openai:result().
 content(C, ID) ->
@@ -99,7 +129,17 @@ content(C, ID) ->
 -doc "Decoded binary bytes by default. Raw retains original entity bytes; Body exposes incremental decoding and helpers.".
 -spec content(openai:client(), binary(), options()) -> openai:result().
 content(C, ID, O) ->
-    existing(C, ID, O, get, binary, <<"/content">>, [{<<"Accept">>, <<"application/binary">>}]).
+    existing(
+        C,
+        ID,
+        #{
+            method => get,
+            response_mode => binary,
+            suffix => <<"/content">>,
+            headers => [{<<"Accept">>, <<"application/binary">>}]
+        },
+        O
+    ).
 
 -spec retrieve_content(openai:client(), binary()) -> openai:result().
 retrieve_content(C, ID) ->
@@ -108,9 +148,14 @@ retrieve_content(C, ID) ->
 -doc "Deprecated reference text contract: decoded UTF-8 binary, with ordinary Accept defaults.".
 -spec retrieve_content(openai:client(), binary(), options()) -> openai:result().
 retrieve_content(C, ID, O) ->
-    existing(C, ID, O, get, text, <<"/content">>, []).
+    existing(
+        C, ID, #{method => get, response_mode => text, suffix => <<"/content">>, headers => []}, O
+    ).
 
-existing(C, ID, Options, Method, Mode, Suffix, Headers) when is_binary(ID), byte_size(ID) > 0 ->
+-spec existing(openai:client(), binary(), existing_endpoint(), options()) -> openai:result().
+existing(
+    C, ID, #{method := Method, response_mode := Mode, suffix := Suffix, headers := Headers}, Options
+) when is_binary(ID), byte_size(ID) > 0 ->
     case
         {
             openai_request:escape_path_segment(ID),
@@ -143,7 +188,7 @@ existing(C, ID, Options, Method, Mode, Suffix, Headers) when is_binary(ID), byte
         {_, Error} ->
             Error
     end;
-existing(_, _, _, _, _, _, _) ->
+existing(_, _, #{method := _, response_mode := _, suffix := _, headers := _}, _) ->
     invalid().
 
 canonical(M) ->
@@ -186,7 +231,12 @@ wait_for_processing(C, ID, Options) when is_binary(ID), byte_size(ID) > 0, is_ma
         M = monitor(process, Coordinator),
         try
             Start = erlang:monotonic_time(millisecond),
-            poll(C, ID, retrieve(C, ID), Start, Interval, Max, M)
+            poll(C, ID, retrieve(C, ID), #{
+                started_at_ms => Start,
+                poll_interval_ms => Interval,
+                max_wait_ms => Max,
+                coordinator_monitor => M
+            })
         after
             demonitor(M, [flush])
         end
@@ -196,9 +246,17 @@ wait_for_processing(C, ID, Options) when is_binary(ID), byte_size(ID) > 0, is_ma
 wait_for_processing(_, _, _) ->
     invalid().
 
-poll(_, _, {error, _} = Error, _, _, _, _) ->
+-spec poll(openai:client(), binary(), openai:result(), processing_wait()) -> openai:result().
+poll(_, _, {error, _} = Error, #{
+    started_at_ms := _, poll_interval_ms := _, max_wait_ms := _, coordinator_monitor := _
+}) ->
     Error;
-poll(C, ID, {ok, Value}, Start, Interval, Max, M) ->
+poll(C, ID, {ok, Value}, #{
+    started_at_ms := Start,
+    poll_interval_ms := Interval,
+    max_wait_ms := Max,
+    coordinator_monitor := M
+}) ->
     case openai_response:to_map(Value) of
         #{<<"status">> := Status} ->
             case lists:member(Status, [<<"processed">>, <<"error">>, <<"deleted">>]) of
@@ -222,7 +280,12 @@ poll(C, ID, {ok, Value}, Start, Interval, Max, M) ->
                                             message => <<"File processing wait expired">>
                                         }};
                                     false ->
-                                        poll(C, ID, Next, Start, Interval, Max, M)
+                                        poll(C, ID, Next, #{
+                                            started_at_ms => Start,
+                                            poll_interval_ms => Interval,
+                                            max_wait_ms => Max,
+                                            coordinator_monitor => M
+                                        })
                                 end
                         end
                     end
