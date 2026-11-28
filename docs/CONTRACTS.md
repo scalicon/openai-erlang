@@ -1,5 +1,10 @@
 # Public contracts
 
+The [pinned Python → Erlang API mapping](PYTHON-ERLANG-API-MAPPING.md) is the
+canonical method/signature/parameter cross-reference. Tables here explain shared
+contracts and intentional differences; implemented methods and explicit gaps are
+reconciled in that reference. Neither table implies complete pinned SDK parity.
+
 Client lifecycle, Client/Responses/Chat requests and streaming helpers, Response/error values,
 local webhook verification and direct/raw Realtime WSS are implemented in the
 subsets below. Immutable Pages and explicit lazy pagination are implemented;
@@ -572,10 +577,9 @@ reject literal/percent-encoded dot-segments. HTTP query rules follow below.
 JSON data uses binary keys/text and compact UTF-8 encoding. An absent whole JSON
 body, `undefined`, `omit` or whole-body `null` sends no JSON body; nested `null`
 is encoded. Sentinels inside arbitrary JSON maps/arrays are errors, not pruning
-instructions. For non-GET methods, raw binary and a present JSON body are mutually
-exclusive. GET ignores both raw and structured bodies, including when both are
-provided, and removes Content-Type after the header merge. Other methods start
-with Content-Type application/json even without a body or with raw bytes;
+instructions. Raw binary and a present JSON body are mutually exclusive for
+every verb, including GET. GET supports either raw or structured body.
+All methods start with Content-Type application/json even without a body or with raw bytes;
 Client/request headers may override or omit it. Omission does not regenerate it.
 JSON object key order is not Python insertion order.
 
@@ -761,12 +765,14 @@ async client implementation or resource-specific model parser in this facade.
 
 Required `response_mode` adapts Python's required `cast_to` to the existing finite
 mode set. `json` returns JSON-native data directly. `responses` returns the audited
-ordinary model value, while `text` and `binary` retain opaque buffered Response
-wrappers so body/metadata accessors remain consistent. This is an explicit Erlang
-adaptation of Python str/bytes return values, not identical return types. `text`
-validates UTF-8; `binary` preserves bytes. Raw wraps any supported mode without
+ordinary model value, with the documented non-strict native/text fallbacks.
+`text` returns decoded UTF-8 binary. Generic Client `binary` retains an opaque
+buffered Response with bytes/metadata; binary resource methods return decoded
+bytes directly, with metadata/entity bytes available through raw/Body.
+Raw wraps any supported mode without
 parsing successful data, retaining bytes/status/headers/request ID; `parse/1`
-later returns that mode's existing result (including wrappers for text/binary).
+later returns that mode's existing result (decoded binary for text, a Response
+for generic Client binary).
 Raw still classifies non-2xx responses immediately after retry exhaustion.
 Malformed successful JSON is not retried. An empty success body needs text,
 binary/raw or none mode; finite NoneType is supported, while arbitrary casts/coercion and automatic
@@ -1146,7 +1152,7 @@ remaining union is either JSON pass-through or explicitly rejected:
 | `context_management`, `conversation` string/object union, `image`, `moderation`, `include`, `tool_choice` string/object union, all `tools` variants, input_text.prompt_cache_breakpoint | JSON-native pass-through without nested model-specific transforms. Nested sentinels are rejected rather than silently pruned. |
 | `metadata`, schema/variables dictionaries, unknown extra-body fields | Arbitrary JSON preserved, including nested nulls and array order. No recursive omission or atom-key aliases. |
 | Python datetime/BaseModel/file/generator values, non-JSON atoms or nested SDK sentinels outside the boundaries above | Explicit safe invalid_argument; no Python-object coercion/validation framework. |
-| Named `stream=true` | Pull SSE cursor; raw parse shares it without HTTP/rewind. Later extra_body/query change wire values, not return mode, following Python. Lazy wrappers/arbitrary casts remain unsupported. |
+| Named `stream=true` | Pull SSE cursor; raw parse shares it without HTTP/rewind. Later extra_body/query change wire values, not return mode, following Python. Lazy Body uses its separately documented lifecycle; arbitrary casts remain unsupported. |
 
 These are representation checks, not a claim of Python strict validation or a
 complete union audit. Each uncovered branch above is allowed only as JSON; its
@@ -1201,13 +1207,13 @@ an absent override in Erlang; it is not a promise to duplicate explicit Python
 NotGiven objects inside an arbitrary Mapping. Maps use deterministic key order;
 ordered extra pairs preserve repetitions/order, with existing sentinel-ambiguity
 checks. No new query encoder or transport is involved. JSON-native extra_body is
-validated but GET sends neither it nor Content-Type, matching the Python transport's
-GET-body suppression. Unlike create's named-body merge, delete's extra_body has
+sent as the optional GET JSON body when supplied; the common Content-Type default
+can be overridden or omitted. Unlike create's named-body merge, delete's extra_body has
 no named body to merge: its JSON dictionary is not recursively or top-level pruned.
 Unsupported nested SDK sentinel values are errors.
 
-Buffered false/null/absent and pull SSE true are supported. Lazy HTTP body
-wrappers remain separate future features. Structured query retains its existing
+Buffered false/null/absent, pull SSE true and explicit lazy Body modes are
+supported. Structured query retains its existing
 precedence; streaming retrieve sends the effective query to the server.
 Buffered retrieve reuses the existing selected descriptors/opaque union boundaries;
 it does not complete the Responses schema namespace or validate arbitrary tools.
@@ -1363,7 +1369,8 @@ Atom/binary duplicate parameter names are rejected. Missing required arguments
 are local errors, but supplied model/input values are not subjected to invented
 server validation/defaults. Optional named omission/undefined removes the argument;
 null stays explicit. Additional wire values belong in extras, with existing
-header/query/JSON precedence. GET bodies remain suppressed as in the pinned builder.
+header/query/JSON precedence. An explicit extra JSON body can be sent with GET;
+the common Content-Type override/omission rules apply.
 No model is trained/deleted or batch submitted merely by constructing a request.
 
 The finite schema graph covers Embedding/Usage/CreateEmbeddingResponse;
@@ -1442,8 +1449,10 @@ Counterparts: pinned [resources](https://github.com/openai/openai-python/tree/31
 Buffered Response value helpers and HTTP error classification are implemented
 above the raw transport; buffered Responses create/retrieve/delete, cancel,
 compact and input-token count, plus the documented Chat methods/helpers, are implemented.
-Models/Embeddings/Moderations/Files are also implemented below; other resources
-remain future work. Model adaptation uses the internal parser and returns immutable values
+Models/Embeddings/Moderations/Files, media, Batches/fine-tuning/Vector Stores and
+the [platform resources](API.md#platform-resources) are also implemented.
+Unimplemented namespaces are listed in the [mapping](PYTHON-ERLANG-API-MAPPING.md#coverage-boundaries).
+Model adaptation uses the internal parser and returns immutable values
 through these public resources. It does not create a process or change HTTP cleanup/reuse behavior.
 
 An ordinary model-based Response is an opaque immutable **value**, without a
@@ -1486,9 +1495,9 @@ revive a default. Not every nullable Python option permits clearing an inherited
 |---|---|---|---|
 | Python `to_dict` | `openai_response:to_map(Response) -> map() \| {error, Error}`; `to_map(Response, Options) -> map() \| {error, Error}` | Model-based JSON-object data only; binary keys, including model-name aliases. Does not wrap arrays/scalars/binary/text into artificial maps. | Implemented subset |
 | Python `to_json` | `openai_response:to_json(Response) -> binary() \| {error, Error}`; `to_json(Response, Options) -> binary() \| {error, Error}` | UTF-8 JSON binary, with the same data/exclusion rules as `to_map`. | Implemented subset |
-| Top-level request ID | `openai_response:request_id(Response) -> binary() \| undefined \| {error, Error}` | Also accepts buffered binary/text/raw response wrappers; missing header returns `undefined`. | Implemented subset |
+| Top-level request ID | `openai_response:request_id(Response) -> binary() \| undefined \| {error, Error}` | Also accepts generic buffered binary and raw response wrappers (including raw text); direct text binaries have no metadata accessor. Missing header returns `undefined`. | Implemented subset |
 | Response metadata | `openai_response:metadata(Response) -> map() \| {error, Error}` | Available HTTP `status`, `headers`, and `request_id` (binary or `undefined`); separate from API data. | Implemented subset |
-| Buffered body | `openai_response:body(Response) -> binary() \| {error, Error}` | Buffered binary/text payload or raw bytes; no implicit JSON encoding or streaming-body consumption. | Implemented subset |
+| Buffered body | `openai_response:body(Response) -> binary() \| {error, Error}` | Bytes retained by a Response/raw wrapper; no implicit JSON encoding or streaming-body consumption. Direct text/resource-binary results are already binaries. | Implemented subset |
 | Raw parsing | `openai_response:parse(Raw) -> {ok, Parsed} \| {error, Error}` | Parsed type follows the endpoint; preserve originating metadata when the result is a response wrapper. No new request. | Implemented subset |
 | Page metadata | `openai_page:metadata(Page) -> map() \| {error, Error}` | Metadata of this page's HTTP response, separate from API data; no network access. | Implemented |
 | Stream metadata | `openai_stream:metadata(Stream) -> map() \| {error, Error}` | Non-consuming HTTP metadata query by any holder; remains available after natural completion while the stream handle lives, even after the network request/lease is released. Return a closed error after explicit close or owner/client cleanup. | Implemented subset |
@@ -1573,8 +1582,10 @@ ordinary API data. Each fetched Page has its own metadata. Stream metadata stays
 outside event payloads; do not inject request IDs into every event. Endpoint
 final-response wrappers may retain the originating stream metadata separately.
 
-Buffered binary/text responses use opaque values retaining metadata; `body/1`
-returns the payload binary. Text is UTF-8, binary content is arbitrary bytes.
+Text mode returns decoded UTF-8 binary. Generic Client binary mode retains an
+opaque Response with payload bytes through `body/1`; binary resource methods
+return decoded bytes directly. Raw and Body provide metadata and original entity
+bytes independently of these successful parsed values.
 Raw response values separate status/headers from the unchanged body bytes;
 parse explicitly rather than treating raw status/headers as JSON model fields.
 JSON arrays/scalars remain their JSON-native types where an endpoint returns

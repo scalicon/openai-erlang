@@ -27,8 +27,11 @@ does not establish availability of those services.
 [Batches, fine-tuning and Vector Stores](docs/API.md#batches-fine-tuning-and-vector-stores)
 support normal/raw/Body results through the same pipeline, including finite
 schemas and vector-store poll/upload helpers with explicit remote ownership.
-Other HTTP resources, typed Realtime events and reconnect are not yet implemented;
-client creation does not open network connections.
+[Platform resources](docs/API.md#platform-resources) include Completions,
+Containers, Conversations, Decisions, Evals, Live/Realtime HTTP signaling,
+Skills, Safety and provenance checks. Typed Realtime events, reconnect and the
+remaining resource namespaces are not implemented; client creation does not
+open network connections.
 
 Local [webhook signature verification](docs/API.md#webhooks) uses `webhook_secret`
 and `openai_webhooks:verify_signature/3,4`, including after HTTP Client close.
@@ -43,6 +46,8 @@ executable discovery, MFA and provider/workload WSS integration remain incomplet
 
 See [public contracts](docs/CONTRACTS.md) for the supported client options and
 lifecycle, and the agreed future resource/value interfaces.
+The [pinned Python → Erlang API mapping](docs/PYTHON-ERLANG-API-MAPPING.md)
+lists implemented methods, signatures, parameters, results and explicit gaps.
 
 ## Requirements
 

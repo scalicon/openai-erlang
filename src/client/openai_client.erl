@@ -44,7 +44,7 @@
     client_pid := pid(),
     monitor := reference(),
     context_ref := reference(),
-    wait_budget_ms := non_neg_integer()
+    wait_budget_ms := 1000 | 2000
 }.
 
 -type token_wait() :: #{
@@ -336,6 +336,27 @@
     cause => diagnostic()
 }.
 -type failure() :: {error, error()}.
+%% Local coordinator failures do not contain HTTP response/payload fields.
+%% These are narrower than failure(), which also serves resource requests.
+-type call_failure() ::
+    {error, #{
+        kind := application_not_started | closed | timeout | client_start_failed | internal_error,
+        message := binary(),
+        operation => operation(),
+        phase => startup,
+        cause => diagnostic()
+    }}.
+%% Awaiting DOWN can only fail locally or expire during termination; it cannot
+%% produce a startup/HTTP failure. The close caller retains monitor ownership.
+-type close_wait_failure() ::
+    {error, #{
+        kind := closed | timeout | internal_error,
+        message := binary(),
+        operation => close,
+        phase => termination,
+        close_state => unconfirmed | closing,
+        cause => diagnostic()
+    }}.
 -type request() ::
     {auth_get, reference(), reference(), map(), openai_timeout:deadline(), reference() | undefined}
     | {auth_invalidate, reference(), reference(), binary() | null}
@@ -1676,7 +1697,7 @@ close_result({error, _} = Error, #{
     Error.
 
 -spec await_closed(close_wait(), unconfirmed | closing) ->
-    ok | failure().
+    ok | close_wait_failure().
 await_closed(
     #{client_pid := Pid, monitor := Monitor, context_ref := Context, wait_budget_ms := Wait}, State
 ) ->
@@ -1711,7 +1732,7 @@ close_timeout(Phase, State) ->
     }}.
 
 %% Match expected OTP failure shapes explicitly; never turn every exit into closed.
--spec call_error(operation(), term()) -> failure().
+-spec call_error(operation(), term()) -> call_failure().
 call_error(Operation, {Reason, {gen_server, call, _}}) ->
     call_error(Operation, Reason);
 call_error(Operation, noproc) ->

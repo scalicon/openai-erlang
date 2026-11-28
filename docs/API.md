@@ -1,5 +1,6 @@
 # Public API reference
 
+- [Pinned Python → Erlang API mapping](PYTHON-ERLANG-API-MAPPING.md)
 - [openai:new/1](#openainew1)
 - [openai:with_options/2](#openaiwith_options2)
 - [openai:copy/2](#openaicopy2)
@@ -61,6 +62,9 @@ option derivation do not open network connections.
 See [CONTRACTS](CONTRACTS.md) for shared lifecycle, cleanup guarantees and
 Python compatibility rules, and [examples](../examples/README.md) for exact
 compile/run commands. Client handles are opaque; do not inspect their fields.
+The [canonical API mapping](PYTHON-ERLANG-API-MAPPING.md) reconciles the pinned
+Python declarations with current Erlang exports, parameter placement and results.
+The tables here are usage summaries; they do not claim complete SDK parity.
 
 ## Platform resources
 
@@ -373,9 +377,9 @@ These are low-level Client methods; buffered Responses create is documented belo
 `openai:request()` requires atom `method` (`get`, `head`, `post`, `put`, `patch`,
 `delete`, `options`) and binary `path`. Optional fields are `query`, `headers`,
 `json`, `body` and `files`. `json` is JSON-native input; binary `body` is raw bytes, the
-counterpart of Python `content`. GET ignores both and removes Content-Type.
-Other methods reject simultaneous JSON and raw bodies, and default to
-Content-Type application/json unless overridden or omitted. Body omission/null rules are in the
+counterpart of Python `content`. All verbs, including GET, reject simultaneous
+JSON and raw bodies. GET supports either body. Content-Type defaults to
+application/json unless overridden or omitted. Body omission/null rules are in the
 [serialization contract](CONTRACTS.md#request-serialization).
 An internal request reference is generated; callers do not supply one.
 
@@ -398,8 +402,9 @@ is supported with `responses` / `{raw,responses}` and the same optional
 | `none` | `{ok, null}` for successful status, without interpreting the body; Python NoneType cast |
 | `{raw, Mode}` | `{ok, openai_response:response()}`; buffered bytes/metadata now, `parse/1` later using the stored mode |
 
-`Mode` inside `raw` is one of `responses`, `compaction`, `input_token_count`,
-`json`, `text`, `binary`, `none`. Raw does not
+These are common generic casts. Resource methods expose their own finite casts
+listed in the [mapping](PYTHON-ERLANG-API-MAPPING.md#direct-resource-api), and
+`{body, Cast}` uses the [Body contract](#lazy-http-bodies). Raw does not
 turn HTTP errors into successes: non-2xx statuses are classified after retries.
 For JSON Content-Type, malformed JSON returns `invalid_response`. With a non-JSON
 or missing Content-Type, `json` returns decoded text; model modes first attempt
@@ -415,8 +420,10 @@ This mode selection is a limited analogue of Python's required
 
 The exact `X-Stainless-Raw-Response: true` request marker selects a buffered raw
 value even for a parsed mode. Explicit raw modes insert the canonical marker as
-Python's raw helper does; other nonempty values require an unavailable modern
-wrapper and are rejected. An explicit raw mode still works if the marker is absent.
+Python's raw helper does; other nonempty values without an explicit Body mode
+require an unsupported modern-wrapper selection and are rejected. Explicit
+`{body, Cast}` selects the implemented Body lifecycle. An explicit raw mode still
+works if the marker is absent.
 
 ```erlang
 {ok, Models} = openai:get(Client, <<"/models">>, #{response_mode => json}),
