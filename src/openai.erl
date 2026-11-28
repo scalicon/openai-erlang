@@ -184,7 +184,9 @@ request_checked(Client, Request, #{response_mode := Mode} = Options, Materialize
             maps:get(stream, Options, false) =/= true orelse
             Mode =:= responses orelse Mode =:= {raw, responses} orelse
             Mode =:= chat_completion orelse Mode =:= {raw, chat_completion} orelse
-            Mode =:= {body, responses} orelse Mode =:= {body, chat_completion},
+            Mode =:= {body, responses} orelse Mode =:= {body, chat_completion} orelse
+            Mode =:= completion orelse Mode =:= {raw, completion} orelse
+            Mode =:= {body, completion},
     case
         StreamMode andalso valid_mode(Mode) andalso keys(Request, RequestKeys) andalso
             keys(Options, OptionKeys)
@@ -391,7 +393,42 @@ resource_mode(Mode) ->
         vector_store_file,
         vector_store_file_deleted,
         file_content_response,
-        vector_store_file_batch
+        vector_store_file_batch,
+        completion,
+        container_create_response,
+        container_list_response,
+        container_retrieve_response,
+        file_create_response,
+        file_list_response,
+        file_retrieve_response,
+        content_provenance_check,
+        conversation,
+        conversation_deleted_resource,
+        conversation_item_list,
+        conversation_item,
+        decision,
+        eval_create_response,
+        eval_delete_response,
+        eval_list_response,
+        eval_retrieve_response,
+        eval_update_response,
+        run_cancel_response,
+        run_create_response,
+        run_delete_response,
+        run_list_response,
+        run_retrieve_response,
+        output_item_list_response,
+        output_item_retrieve_response,
+        live_create_response,
+        session_fork_response,
+        client_secret_create_response,
+        realtime_translation_client_secret_create_response,
+        safety_alert,
+        safety_case,
+        skill,
+        deleted_skill,
+        skill_version,
+        deleted_skill_version
     ]).
 
 keys(Map, Allowed) ->

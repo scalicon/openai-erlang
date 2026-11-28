@@ -16,6 +16,55 @@ types and specs accompany implementation, rather than empty declarations.
 Error `kind` is an atom and `message` is a UTF-8 binary. Page-specific
 `next_page_info` uses the tagged values described under [Pagination](#pagination).
 
+## Platform resources
+
+Completions, Containers/files/content, provenance checks, Conversations/items,
+Decisions, Evals/runs/output items, Live sessions, Realtime calls/client secrets,
+translation client secrets, Safety alerts/cases and Skills/versions/content use
+the existing Client/request/Response/Page/Body/Stream machinery. The signatures
+and finite casts are listed in [API](API.md#platform-resources).
+
+| Reference behavior | Erlang mapping |
+|---|---|
+| Buffered model result | Immutable Response; original JSON and extras retained; existing serialization rules apply |
+| NoneType successful cast | `null`, even for non-JSON or empty successful bodies; raw bytes/metadata retained independently |
+| Legacy binary wrapper | Default decoded binary; metadata/entity bytes through existing raw or Body; no new wrapper |
+| Cursor list | Existing immutable Page; lazy explicit continuation preserves query/options |
+| Completion `stream=true` | Existing Stream of Completion Responses; raw/Body repeated parse returns the same cursor |
+| Resource raw / streaming-response wrappers | `{raw, Cast}` / `{body, Cast}`, with existing close/release ownership |
+| HTTP SDP signaling | Raw SDP if session omitted; multipart for explicit null/present session; no WebRTC engine |
+
+All methods select bearer credentials explicitly; admin credentials never become
+a fallback. Required named parameters, duplicate atom/binary spellings and path
+identifiers validate before credentials or opening sources. Null is distinct
+from omission; no additional model-specific server policy or defaults are imposed.
+Extra body/query/header precedence follows the shared builder. File/files parts
+use the existing finite multipart source descriptors. Computed SDP Content-Type
+overrides caller Content-Type; caller Accept can override/omit the default.
+Model casts retain the existing non-strict text fallback; HTTP errors classify
+before any successful-body cast. The declared new schema graphs do not imply
+full Pydantic serialization parity for malformed server scalar values: the
+existing boolean/integer JSON projection boundary is unchanged.
+These platform models share the Response container, not the Responses resource's
+output semantics: `output_text/1` is not a generic accessor for them.
+
+Finite request descriptors cover the reachable declared nested unions, lists and
+configuration/event graphs for these resources, including Live/Realtime types.
+They serialize JSON; they are not built-in JSON Schema validators or typed event
+dispatchers. Response descriptors use the same non-strict construction and
+serialization layer, isolated from descriptors of previously accepted resources.
+No WSS typed-event engine, media transport, automatic tool execution, implicit
+polling, remote rollback or automatic child cleanup is added.
+
+Applications own remote objects. Conversation items must be deleted explicitly
+before their parent. Eval runs must be cancelled when necessary and deleted
+before the Eval; parent deletion is not treated as proof of child deletion.
+Skill parent deletion may cascade versions; deleting a default version requires
+changing the default first. Delete acknowledgement and subsequent GET404 are
+distinct observations; neither proves physical erasure of stored data.
+Issued secrets must be kept private; issuance does not start a session and no
+unsupported revoke operation is invented.
+
 ## Buffered structured parsing
 
 Chat/beta parse and Responses parse reuse the public Client pipeline, immutable

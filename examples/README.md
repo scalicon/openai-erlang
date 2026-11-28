@@ -1,5 +1,29 @@
 # Client examples
 
+## Platform resources
+
+[platform_resources.erl](platform_resources.erl) uses public Conversation/Page,
+repeated raw parse and Container binary Body APIs against local trusted Cowboy.
+It creates no remote objects. Run it with fake credentials:
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/platform-example
+erlc -Werror -o _checkout/tmp/platform-example examples/platform_resources.erl
+erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
+  _checkout/tmp/platform-example -eval '
+{ok,_}=application:ensure_all_started(cowboy),
+S=fun(B)->#{response=>#{status=>200,headers=>#{<<"content-type">>=><<"application/json">>,<<"x-request-id">>=><<"req_example">>},body=>B}} end,
+F=openai_https_fixture:start(#{routes=>#{
+ <<"/v1/conversations/conv-local">>=>[S(<<"{\"id\":\"conv-local\",\"metadata\":{}}">>)],
+ <<"/v1/conversations/conv-local/items">>=>[S(<<"{\"data\":[],\"has_more\":false}">>)],
+ <<"/v1/containers/cntr-local/files/file-local/content">>=>[S(<<"downloaded bytes">>)]}}),
+CA="_checkout/tmp/platform-example/ca.pem",
+ok=file:write_file(CA,public_key:pem_encode([{list_to_existing_atom("Certificate"),B,not_encrypted}||B<-maps:get(cacerts,F)])),
+try ok=platform_resources:run(<<(maps:get(url,F))/binary,"v1">>,CA),ok=openai_https_fixture:assert_complete(F)
+after ok=openai_https_fixture:stop(F) end,halt().'
+```
+
 ## Vector stores
 
 [vector_stores.erl](vector_stores.erl) demonstrates a Page, repeated raw parse,

@@ -471,6 +471,4632 @@ fields(<<"openai.types.vector_stores.file_update_params:FileUpdateParams">>) ->
         <<"vector_store_id">> => raw,
         <<"attributes">> => raw
     };
+fields(<<"openai.types.chat.chat_completion_function_tool_param:ChatCompletionFunctionToolParam">>) ->
+    #{
+        <<"function">> => <<"openai.types.shared_params.function_definition:FunctionDefinition">>,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.chat.chat_completion_stream_options_param:ChatCompletionStreamOptionsParam">>
+) ->
+    #{
+        <<"include_obfuscation">> => raw,
+        <<"include_usage">> => raw
+    };
+fields(<<"openai.types.completion_create_params:CompletionCreateParamsNonStreaming">>) ->
+    #{
+        <<"model">> => raw,
+        <<"prompt">> => {union, [raw, {list, raw}, {list, {list, raw}}]},
+        <<"best_of">> => raw,
+        <<"echo">> => raw,
+        <<"frequency_penalty">> => raw,
+        <<"logit_bias">> => raw,
+        <<"logprobs">> => raw,
+        <<"max_tokens">> => raw,
+        <<"n">> => raw,
+        <<"presence_penalty">> => raw,
+        <<"seed">> => raw,
+        <<"stop">> => {union, [raw, {list, raw}]},
+        <<"stream_options">> =>
+            <<"openai.types.chat.chat_completion_stream_options_param:ChatCompletionStreamOptionsParam">>,
+        <<"suffix">> => raw,
+        <<"temperature">> => raw,
+        <<"top_p">> => raw,
+        <<"user">> => raw,
+        <<"stream">> => raw
+    };
+fields(<<"openai.types.container_create_params:ContainerCreateParams">>) ->
+    #{
+        <<"name">> => raw,
+        <<"expires_after">> => <<"openai.types.container_create_params:ExpiresAfter">>,
+        <<"file_ids">> => {list, raw},
+        <<"memory_limit">> => raw,
+        <<"network_policy">> =>
+            {union, [
+                <<"openai.types.responses.container_network_policy_disabled_param:ContainerNetworkPolicyDisabledParam">>,
+                <<"openai.types.responses.container_network_policy_allowlist_param:ContainerNetworkPolicyAllowlistParam">>
+            ]},
+        <<"skills">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.skill_reference_param:SkillReferenceParam">>,
+                    <<"openai.types.responses.inline_skill_param:InlineSkillParam">>
+                ]}}
+    };
+fields(<<"openai.types.container_create_params:ExpiresAfter">>) ->
+    #{
+        <<"anchor">> => raw,
+        <<"minutes">> => raw
+    };
+fields(<<"openai.types.container_list_params:ContainerListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"name">> => raw,
+        <<"order">> => raw
+    };
+fields(<<"openai.types.containers.file_create_params:FileCreateParams">>) ->
+    #{
+        <<"file">> => raw,
+        <<"file_id">> => raw
+    };
+fields(<<"openai.types.containers.file_list_params:FileListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(
+    <<"openai.types.content_provenance_check_create_params:ContentProvenanceCheckCreateParams">>
+) ->
+    #{<<"file">> => raw};
+fields(<<"openai.types.conversations.conversation_create_params:ConversationCreateParams">>) ->
+    #{
+        <<"items">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.easy_input_message_param:EasyInputMessageParam">>,
+                    <<"openai.types.responses.response_input_item_param:Message">>,
+                    <<"openai.types.responses.response_output_message_param:ResponseOutputMessageParam">>,
+                    <<"openai.types.responses.response_file_search_tool_call_param:ResponseFileSearchToolCallParam">>,
+                    <<"openai.types.responses.response_computer_tool_call_param:ResponseComputerToolCallParam">>,
+                    <<"openai.types.responses.response_input_item_param:ComputerCallOutput">>,
+                    <<"openai.types.responses.response_function_web_search_param:ResponseFunctionWebSearchParam">>,
+                    <<"openai.types.responses.response_function_tool_call_param:ResponseFunctionToolCallParam">>,
+                    <<"openai.types.responses.response_input_item_param:FunctionCallOutput">>,
+                    <<"openai.types.responses.response_input_item_param:ToolSearchCall">>,
+                    <<"openai.types.responses.response_tool_search_output_item_param_param:ResponseToolSearchOutputItemParamParam">>,
+                    <<"openai.types.responses.response_input_item_param:AdditionalTools">>,
+                    <<"openai.types.responses.response_configuration_update_item_param_param:ResponseConfigurationUpdateItemParamParam">>,
+                    <<"openai.types.responses.response_reasoning_item_param:ResponseReasoningItemParam">>,
+                    <<"openai.types.responses.response_compaction_item_param_param:ResponseCompactionItemParamParam">>,
+                    <<"openai.types.responses.response_input_item_param:ImageGenerationCall">>,
+                    <<"openai.types.responses.response_code_interpreter_tool_call_param:ResponseCodeInterpreterToolCallParam">>,
+                    <<"openai.types.responses.response_input_item_param:LocalShellCall">>,
+                    <<"openai.types.responses.response_input_item_param:LocalShellCallOutput">>,
+                    <<"openai.types.responses.response_input_item_param:ShellCall">>,
+                    <<"openai.types.responses.response_input_item_param:ShellCallOutput">>,
+                    <<"openai.types.responses.response_input_item_param:ApplyPatchCall">>,
+                    <<"openai.types.responses.response_input_item_param:ApplyPatchCallOutput">>,
+                    <<"openai.types.responses.response_input_item_param:McpListTools">>,
+                    <<"openai.types.responses.response_input_item_param:McpApprovalRequest">>,
+                    <<"openai.types.responses.response_input_item_param:McpApprovalResponse">>,
+                    <<"openai.types.responses.response_input_item_param:McpCall">>,
+                    <<"openai.types.responses.response_custom_tool_call_output_param:ResponseCustomToolCallOutputParam">>,
+                    <<"openai.types.responses.response_custom_tool_call_param:ResponseCustomToolCallParam">>,
+                    <<"openai.types.responses.response_input_item_param:CompactionTrigger">>,
+                    <<"openai.types.responses.response_input_item_param:ItemReference">>,
+                    <<"openai.types.responses.response_input_item_param:Program">>,
+                    <<"openai.types.responses.response_input_item_param:ProgramOutput">>
+                ]}},
+        <<"metadata">> => raw
+    };
+fields(<<"openai.types.conversations.conversation_update_params:ConversationUpdateParams">>) ->
+    #{<<"metadata">> => raw};
+fields(<<"openai.types.conversations.item_create_params:ItemCreateParams">>) ->
+    #{
+        <<"items">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.easy_input_message_param:EasyInputMessageParam">>,
+                    <<"openai.types.responses.response_input_item_param:Message">>,
+                    <<"openai.types.responses.response_output_message_param:ResponseOutputMessageParam">>,
+                    <<"openai.types.responses.response_file_search_tool_call_param:ResponseFileSearchToolCallParam">>,
+                    <<"openai.types.responses.response_computer_tool_call_param:ResponseComputerToolCallParam">>,
+                    <<"openai.types.responses.response_input_item_param:ComputerCallOutput">>,
+                    <<"openai.types.responses.response_function_web_search_param:ResponseFunctionWebSearchParam">>,
+                    <<"openai.types.responses.response_function_tool_call_param:ResponseFunctionToolCallParam">>,
+                    <<"openai.types.responses.response_input_item_param:FunctionCallOutput">>,
+                    <<"openai.types.responses.response_input_item_param:ToolSearchCall">>,
+                    <<"openai.types.responses.response_tool_search_output_item_param_param:ResponseToolSearchOutputItemParamParam">>,
+                    <<"openai.types.responses.response_input_item_param:AdditionalTools">>,
+                    <<"openai.types.responses.response_configuration_update_item_param_param:ResponseConfigurationUpdateItemParamParam">>,
+                    <<"openai.types.responses.response_reasoning_item_param:ResponseReasoningItemParam">>,
+                    <<"openai.types.responses.response_compaction_item_param_param:ResponseCompactionItemParamParam">>,
+                    <<"openai.types.responses.response_input_item_param:ImageGenerationCall">>,
+                    <<"openai.types.responses.response_code_interpreter_tool_call_param:ResponseCodeInterpreterToolCallParam">>,
+                    <<"openai.types.responses.response_input_item_param:LocalShellCall">>,
+                    <<"openai.types.responses.response_input_item_param:LocalShellCallOutput">>,
+                    <<"openai.types.responses.response_input_item_param:ShellCall">>,
+                    <<"openai.types.responses.response_input_item_param:ShellCallOutput">>,
+                    <<"openai.types.responses.response_input_item_param:ApplyPatchCall">>,
+                    <<"openai.types.responses.response_input_item_param:ApplyPatchCallOutput">>,
+                    <<"openai.types.responses.response_input_item_param:McpListTools">>,
+                    <<"openai.types.responses.response_input_item_param:McpApprovalRequest">>,
+                    <<"openai.types.responses.response_input_item_param:McpApprovalResponse">>,
+                    <<"openai.types.responses.response_input_item_param:McpCall">>,
+                    <<"openai.types.responses.response_custom_tool_call_output_param:ResponseCustomToolCallOutputParam">>,
+                    <<"openai.types.responses.response_custom_tool_call_param:ResponseCustomToolCallParam">>,
+                    <<"openai.types.responses.response_input_item_param:CompactionTrigger">>,
+                    <<"openai.types.responses.response_input_item_param:ItemReference">>,
+                    <<"openai.types.responses.response_input_item_param:Program">>,
+                    <<"openai.types.responses.response_input_item_param:ProgramOutput">>
+                ]}},
+        <<"include">> => {list, raw}
+    };
+fields(<<"openai.types.conversations.item_list_params:ItemListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"include">> => {list, raw},
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(<<"openai.types.conversations.item_retrieve_params:ItemRetrieveParams">>) ->
+    #{
+        <<"conversation_id">> => raw,
+        <<"include">> => {list, raw}
+    };
+fields(<<"openai.types.decision_create_params:DecisionCreateParams">>) ->
+    #{
+        <<"input">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.decision_create_params:InputUnionMember1DecisionInputUserMessage">>,
+                        <<"openai.types.decision_create_params:InputUnionMember1DecisionInputDeveloperMessage">>,
+                        <<"openai.types.decision_create_params:InputUnionMember1DecisionInputSystemMessage">>,
+                        <<"openai.types.decision_create_params:InputUnionMember1DecisionInputAssistantMessage">>,
+                        <<"openai.types.decision_create_params:InputUnionMember1DecisionInputFunctionCall">>,
+                        <<"openai.types.decision_create_params:InputUnionMember1DecisionInputFunctionCallOutput">>,
+                        <<"openai.types.decision_create_params:InputUnionMember1DecisionInputCustomToolCall">>,
+                        <<"openai.types.decision_create_params:InputUnionMember1DecisionInputCustomToolCallOutput">>
+                    ]}}
+            ]},
+        <<"model">> => raw,
+        <<"questions">> =>
+            {list,
+                {union, [
+                    <<"openai.types.decision_create_params:QuestionQuestionParamPredicate">>,
+                    <<"openai.types.decision_create_params:QuestionQuestionParamChoice">>,
+                    <<"openai.types.decision_create_params:QuestionQuestionParamScore">>
+                ]}},
+        <<"prompt_cache_key">> => raw,
+        <<"prompt_cache_options">> => <<"openai.types.decision_create_params:PromptCacheOptions">>,
+        <<"safety_identifier">> => raw
+    };
+fields(
+    <<"openai.types.decision_create_params:InputDecisionInputAssistantMessageContentDecisionInputAssistantContentPartDecisionInputOutputText">>
+) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.decision_create_params:InputDecisionInputAssistantMessageContentDecisionInputAssistantContentPartDecisionInputRefusal">>
+) ->
+    #{
+        <<"refusal">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.decision_create_params:InputUnionMember1DecisionInputAssistantMessage">>) ->
+    #{
+        <<"content">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.decision_create_params:InputDecisionInputAssistantMessageContentDecisionInputAssistantContentPartDecisionInputOutputText">>,
+                        <<"openai.types.decision_create_params:InputDecisionInputAssistantMessageContentDecisionInputAssistantContentPartDecisionInputRefusal">>
+                    ]}}
+            ]},
+        <<"role">> => raw,
+        <<"phase">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.decision_create_params:InputUnionMember1DecisionInputCustomToolCall">>) ->
+    #{
+        <<"call_id">> => raw,
+        <<"input">> => raw,
+        <<"name">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"namespace">> => raw,
+        <<"status">> => raw
+    };
+fields(
+    <<"openai.types.decision_create_params:InputUnionMember1DecisionInputCustomToolCallOutput">>
+) ->
+    #{
+        <<"call_id">> => raw,
+        <<"output">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.decision_input_text_param:DecisionInputTextParam">>,
+                        <<"openai.types.decision_input_image_param:DecisionInputImageParam">>
+                    ]}}
+            ]},
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.decision_create_params:InputUnionMember1DecisionInputDeveloperMessage">>) ->
+    #{
+        <<"content">> =>
+            {union, [
+                raw, {list, <<"openai.types.decision_input_text_param:DecisionInputTextParam">>}
+            ]},
+        <<"role">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.decision_create_params:InputUnionMember1DecisionInputFunctionCall">>) ->
+    #{
+        <<"arguments">> => raw,
+        <<"call_id">> => raw,
+        <<"name">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"namespace">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.decision_create_params:InputUnionMember1DecisionInputFunctionCallOutput">>) ->
+    #{
+        <<"call_id">> => raw,
+        <<"output">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.decision_input_text_param:DecisionInputTextParam">>,
+                        <<"openai.types.decision_input_image_param:DecisionInputImageParam">>
+                    ]}}
+            ]},
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.decision_create_params:InputUnionMember1DecisionInputSystemMessage">>) ->
+    #{
+        <<"content">> =>
+            {union, [
+                raw, {list, <<"openai.types.decision_input_text_param:DecisionInputTextParam">>}
+            ]},
+        <<"role">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.decision_create_params:InputUnionMember1DecisionInputUserMessage">>) ->
+    #{
+        <<"content">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.decision_input_text_param:DecisionInputTextParam">>,
+                        <<"openai.types.decision_input_image_param:DecisionInputImageParam">>,
+                        <<"openai.types.shared_params.decision_input_json:DecisionInputJSON">>
+                    ]}}
+            ]},
+        <<"role">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.decision_create_params:PromptCacheOptions">>) ->
+    #{
+        <<"mode">> => raw,
+        <<"ttl">> => raw
+    };
+fields(<<"openai.types.decision_create_params:QuestionQuestionParamChoice">>) ->
+    #{
+        <<"choices">> =>
+            {list, <<"openai.types.decision_create_params:QuestionQuestionParamChoiceChoice">>},
+        <<"instructions">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.shared_params.decision_question_input_text:DecisionQuestionInputText">>,
+                        <<"openai.types.shared_params.decision_question_input_image:DecisionQuestionInputImage">>,
+                        <<"openai.types.shared_params.decision_input_json:DecisionInputJSON">>
+                    ]}}
+            ]},
+        <<"type">> => raw,
+        <<"name">> => raw
+    };
+fields(<<"openai.types.decision_create_params:QuestionQuestionParamChoiceChoice">>) ->
+    #{
+        <<"value">> => raw,
+        <<"description">> => raw
+    };
+fields(<<"openai.types.decision_create_params:QuestionQuestionParamPredicate">>) ->
+    #{
+        <<"instructions">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.shared_params.decision_question_input_text:DecisionQuestionInputText">>,
+                        <<"openai.types.shared_params.decision_question_input_image:DecisionQuestionInputImage">>,
+                        <<"openai.types.shared_params.decision_input_json:DecisionInputJSON">>
+                    ]}}
+            ]},
+        <<"type">> => raw,
+        <<"name">> => raw
+    };
+fields(<<"openai.types.decision_create_params:QuestionQuestionParamScore">>) ->
+    #{
+        <<"instructions">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.shared_params.decision_question_input_text:DecisionQuestionInputText">>,
+                        <<"openai.types.shared_params.decision_question_input_image:DecisionQuestionInputImage">>,
+                        <<"openai.types.shared_params.decision_input_json:DecisionInputJSON">>
+                    ]}}
+            ]},
+        <<"levels">> =>
+            {list, <<"openai.types.decision_create_params:QuestionQuestionParamScoreLevel">>},
+        <<"type">> => raw,
+        <<"name">> => raw
+    };
+fields(<<"openai.types.decision_create_params:QuestionQuestionParamScoreLevel">>) ->
+    #{
+        <<"label">> => raw,
+        <<"description">> => raw
+    };
+fields(<<"openai.types.decision_input_image_param:DecisionInputImageParam">>) ->
+    #{
+        <<"image_url">> => raw,
+        <<"type">> => raw,
+        <<"detail">> => raw,
+        <<"prompt_cache_breakpoint">> =>
+            <<"openai.types.decision_prompt_cache_breakpoint_param:DecisionPromptCacheBreakpointParam">>
+    };
+fields(<<"openai.types.decision_input_text_param:DecisionInputTextParam">>) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw,
+        <<"prompt_cache_breakpoint">> =>
+            <<"openai.types.decision_prompt_cache_breakpoint_param:DecisionPromptCacheBreakpointParam">>
+    };
+fields(
+    <<"openai.types.decision_prompt_cache_breakpoint_param:DecisionPromptCacheBreakpointParam">>
+) ->
+    #{<<"mode">> => raw};
+fields(<<"openai.types.eval_create_params:DataSourceConfigCustom">>) ->
+    #{
+        <<"item_schema">> => raw,
+        <<"type">> => raw,
+        <<"include_sample_schema">> => raw
+    };
+fields(<<"openai.types.eval_create_params:DataSourceConfigLogs">>) ->
+    #{
+        <<"type">> => raw,
+        <<"metadata">> => raw
+    };
+fields(<<"openai.types.eval_create_params:DataSourceConfigStoredCompletions">>) ->
+    #{
+        <<"type">> => raw,
+        <<"metadata">> => raw
+    };
+fields(<<"openai.types.eval_create_params:EvalCreateParams">>) ->
+    #{
+        <<"data_source_config">> =>
+            {union, [
+                <<"openai.types.eval_create_params:DataSourceConfigCustom">>,
+                <<"openai.types.eval_create_params:DataSourceConfigLogs">>,
+                <<"openai.types.eval_create_params:DataSourceConfigStoredCompletions">>
+            ]},
+        <<"testing_criteria">> =>
+            {list,
+                {union, [
+                    <<"openai.types.eval_create_params:TestingCriterionLabelModel">>,
+                    <<"openai.types.graders.string_check_grader_param:StringCheckGraderParam">>,
+                    <<"openai.types.eval_create_params:TestingCriterionTextSimilarity">>,
+                    <<"openai.types.eval_create_params:TestingCriterionPython">>,
+                    <<"openai.types.eval_create_params:TestingCriterionScoreModel">>
+                ]}},
+        <<"metadata">> => raw,
+        <<"name">> => raw
+    };
+fields(<<"openai.types.eval_create_params:TestingCriterionLabelModel">>) ->
+    #{
+        <<"input">> =>
+            {list,
+                {union, [
+                    <<"openai.types.eval_create_params:TestingCriterionLabelModelInputSimpleInputMessage">>,
+                    <<"openai.types.eval_create_params:TestingCriterionLabelModelInputEvalItem">>
+                ]}},
+        <<"labels">> => {list, raw},
+        <<"model">> => raw,
+        <<"name">> => raw,
+        <<"passing_labels">> => {list, raw},
+        <<"type">> => raw
+    };
+fields(<<"openai.types.eval_create_params:TestingCriterionLabelModelInputEvalItem">>) ->
+    #{
+        <<"content">> =>
+            {union, [
+                raw,
+                <<"openai.types.responses.response_input_text_param:ResponseInputTextParam">>,
+                <<"openai.types.eval_create_params:TestingCriterionLabelModelInputEvalItemContentOutputText">>,
+                <<"openai.types.eval_create_params:TestingCriterionLabelModelInputEvalItemContentInputImage">>,
+                <<"openai.types.responses.response_input_audio_param:ResponseInputAudioParam">>,
+                {list,
+                    {union, [
+                        raw,
+                        <<"openai.types.responses.response_input_text_param:ResponseInputTextParam">>,
+                        <<"openai.types.graders.grader_inputs_param:GraderInputsParamItemOutputText">>,
+                        <<"openai.types.graders.grader_inputs_param:GraderInputsParamItemInputImage">>,
+                        <<"openai.types.responses.response_input_audio_param:ResponseInputAudioParam">>
+                    ]}}
+            ]},
+        <<"role">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.eval_create_params:TestingCriterionLabelModelInputEvalItemContentInputImage">>
+) ->
+    #{
+        <<"image_url">> => raw,
+        <<"type">> => raw,
+        <<"detail">> => raw
+    };
+fields(
+    <<"openai.types.eval_create_params:TestingCriterionLabelModelInputEvalItemContentOutputText">>
+) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.eval_create_params:TestingCriterionLabelModelInputSimpleInputMessage">>) ->
+    #{
+        <<"content">> => raw,
+        <<"role">> => raw
+    };
+fields(<<"openai.types.eval_create_params:TestingCriterionPython">>) ->
+    #{
+        <<"name">> => raw,
+        <<"source">> => raw,
+        <<"type">> => raw,
+        <<"image_tag">> => raw,
+        <<"pass_threshold">> => raw
+    };
+fields(<<"openai.types.eval_create_params:TestingCriterionScoreModel">>) ->
+    #{
+        <<"input">> => {list, <<"openai.types.graders.score_model_grader_param:Input">>},
+        <<"model">> => raw,
+        <<"name">> => raw,
+        <<"type">> => raw,
+        <<"range">> => {list, raw},
+        <<"sampling_params">> => <<"openai.types.graders.score_model_grader_param:SamplingParams">>,
+        <<"pass_threshold">> => raw
+    };
+fields(<<"openai.types.eval_create_params:TestingCriterionTextSimilarity">>) ->
+    #{
+        <<"evaluation_metric">> => raw,
+        <<"input">> => raw,
+        <<"name">> => raw,
+        <<"reference">> => raw,
+        <<"type">> => raw,
+        <<"pass_threshold">> => raw
+    };
+fields(<<"openai.types.eval_list_params:EvalListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw,
+        <<"order_by">> => raw
+    };
+fields(<<"openai.types.eval_update_params:EvalUpdateParams">>) ->
+    #{
+        <<"metadata">> => raw,
+        <<"name">> => raw
+    };
+fields(
+    <<"openai.types.evals.create_eval_completions_run_data_source_param:CreateEvalCompletionsRunDataSourceParam">>
+) ->
+    #{
+        <<"source">> =>
+            {union, [
+                <<"openai.types.evals.create_eval_completions_run_data_source_param:SourceFileContent">>,
+                <<"openai.types.evals.create_eval_completions_run_data_source_param:SourceFileID">>,
+                <<"openai.types.evals.create_eval_completions_run_data_source_param:SourceStoredCompletions">>
+            ]},
+        <<"type">> => raw,
+        <<"input_messages">> =>
+            {union, [
+                <<"openai.types.evals.create_eval_completions_run_data_source_param:InputMessagesTemplate">>,
+                <<"openai.types.evals.create_eval_completions_run_data_source_param:InputMessagesItemReference">>
+            ]},
+        <<"model">> => raw,
+        <<"sampling_params">> =>
+            <<"openai.types.evals.create_eval_completions_run_data_source_param:SamplingParams">>
+    };
+fields(
+    <<"openai.types.evals.create_eval_completions_run_data_source_param:InputMessagesItemReference">>
+) ->
+    #{
+        <<"item_reference">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.evals.create_eval_completions_run_data_source_param:InputMessagesTemplate">>
+) ->
+    #{
+        <<"template">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.easy_input_message_param:EasyInputMessageParam">>,
+                    <<"openai.types.evals.create_eval_completions_run_data_source_param:InputMessagesTemplateTemplateEvalItem">>
+                ]}},
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.evals.create_eval_completions_run_data_source_param:InputMessagesTemplateTemplateEvalItem">>
+) ->
+    #{
+        <<"content">> =>
+            {union, [
+                raw,
+                <<"openai.types.responses.response_input_text_param:ResponseInputTextParam">>,
+                <<"openai.types.evals.create_eval_completions_run_data_source_param:InputMessagesTemplateTemplateEvalItemContentOutputText">>,
+                <<"openai.types.evals.create_eval_completions_run_data_source_param:InputMessagesTemplateTemplateEvalItemContentInputImage">>,
+                <<"openai.types.responses.response_input_audio_param:ResponseInputAudioParam">>,
+                {list,
+                    {union, [
+                        raw,
+                        <<"openai.types.responses.response_input_text_param:ResponseInputTextParam">>,
+                        <<"openai.types.graders.grader_inputs_param:GraderInputsParamItemOutputText">>,
+                        <<"openai.types.graders.grader_inputs_param:GraderInputsParamItemInputImage">>,
+                        <<"openai.types.responses.response_input_audio_param:ResponseInputAudioParam">>
+                    ]}}
+            ]},
+        <<"role">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.evals.create_eval_completions_run_data_source_param:InputMessagesTemplateTemplateEvalItemContentInputImage">>
+) ->
+    #{
+        <<"image_url">> => raw,
+        <<"type">> => raw,
+        <<"detail">> => raw
+    };
+fields(
+    <<"openai.types.evals.create_eval_completions_run_data_source_param:InputMessagesTemplateTemplateEvalItemContentOutputText">>
+) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.evals.create_eval_completions_run_data_source_param:SamplingParams">>) ->
+    #{
+        <<"max_completion_tokens">> => raw,
+        <<"reasoning_effort">> => raw,
+        <<"response_format">> =>
+            {union, [
+                <<"openai.types.shared_params.response_format_text:ResponseFormatText">>,
+                <<"openai.types.shared_params.response_format_json_schema:ResponseFormatJSONSchema">>,
+                <<"openai.types.shared_params.response_format_json_object:ResponseFormatJSONObject">>
+            ]},
+        <<"seed">> => raw,
+        <<"temperature">> => raw,
+        <<"tools">> =>
+            {list,
+                <<"openai.types.chat.chat_completion_function_tool_param:ChatCompletionFunctionToolParam">>},
+        <<"top_p">> => raw
+    };
+fields(<<"openai.types.evals.create_eval_completions_run_data_source_param:SourceFileContent">>) ->
+    #{
+        <<"content">> =>
+            {list,
+                <<"openai.types.evals.create_eval_completions_run_data_source_param:SourceFileContentContent">>},
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.evals.create_eval_completions_run_data_source_param:SourceFileContentContent">>
+) ->
+    #{
+        <<"item">> => raw,
+        <<"sample">> => raw
+    };
+fields(<<"openai.types.evals.create_eval_completions_run_data_source_param:SourceFileID">>) ->
+    #{
+        <<"id">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.evals.create_eval_completions_run_data_source_param:SourceStoredCompletions">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"created_after">> => raw,
+        <<"created_before">> => raw,
+        <<"limit">> => raw,
+        <<"metadata">> => raw,
+        <<"model">> => raw
+    };
+fields(
+    <<"openai.types.evals.create_eval_jsonl_run_data_source_param:CreateEvalJSONLRunDataSourceParam">>
+) ->
+    #{
+        <<"source">> =>
+            {union, [
+                <<"openai.types.evals.create_eval_jsonl_run_data_source_param:SourceFileContent">>,
+                <<"openai.types.evals.create_eval_jsonl_run_data_source_param:SourceFileID">>
+            ]},
+        <<"type">> => raw
+    };
+fields(<<"openai.types.evals.create_eval_jsonl_run_data_source_param:SourceFileContent">>) ->
+    #{
+        <<"content">> =>
+            {list,
+                <<"openai.types.evals.create_eval_jsonl_run_data_source_param:SourceFileContentContent">>},
+        <<"type">> => raw
+    };
+fields(<<"openai.types.evals.create_eval_jsonl_run_data_source_param:SourceFileContentContent">>) ->
+    #{
+        <<"item">> => raw,
+        <<"sample">> => raw
+    };
+fields(<<"openai.types.evals.create_eval_jsonl_run_data_source_param:SourceFileID">>) ->
+    #{
+        <<"id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSource">>) ->
+    #{
+        <<"source">> =>
+            {union, [
+                <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceSourceFileContent">>,
+                <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceSourceFileID">>,
+                <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceSourceResponses">>
+            ]},
+        <<"type">> => raw,
+        <<"input_messages">> =>
+            {union, [
+                <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceInputMessagesTemplate">>,
+                <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceInputMessagesItemReference">>
+            ]},
+        <<"model">> => raw,
+        <<"sampling_params">> =>
+            <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceSamplingParams">>
+    };
+fields(
+    <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceInputMessagesItemReference">>
+) ->
+    #{
+        <<"item_reference">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceInputMessagesTemplate">>
+) ->
+    #{
+        <<"template">> =>
+            {list,
+                {union, [
+                    <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceInputMessagesTemplateTemplateChatMessage">>,
+                    <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceInputMessagesTemplateTemplateEvalItem">>
+                ]}},
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceInputMessagesTemplateTemplateChatMessage">>
+) ->
+    #{
+        <<"content">> => raw,
+        <<"role">> => raw
+    };
+fields(
+    <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceInputMessagesTemplateTemplateEvalItem">>
+) ->
+    #{
+        <<"content">> =>
+            {union, [
+                raw,
+                <<"openai.types.responses.response_input_text_param:ResponseInputTextParam">>,
+                <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceInputMessagesTemplateTemplateEvalItemContentOutputText">>,
+                <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceInputMessagesTemplateTemplateEvalItemContentInputImage">>,
+                <<"openai.types.responses.response_input_audio_param:ResponseInputAudioParam">>,
+                {list,
+                    {union, [
+                        raw,
+                        <<"openai.types.responses.response_input_text_param:ResponseInputTextParam">>,
+                        <<"openai.types.graders.grader_inputs_param:GraderInputsParamItemOutputText">>,
+                        <<"openai.types.graders.grader_inputs_param:GraderInputsParamItemInputImage">>,
+                        <<"openai.types.responses.response_input_audio_param:ResponseInputAudioParam">>
+                    ]}}
+            ]},
+        <<"role">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceInputMessagesTemplateTemplateEvalItemContentInputImage">>
+) ->
+    #{
+        <<"image_url">> => raw,
+        <<"type">> => raw,
+        <<"detail">> => raw
+    };
+fields(
+    <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceInputMessagesTemplateTemplateEvalItemContentOutputText">>
+) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceSamplingParams">>
+) ->
+    #{
+        <<"max_completion_tokens">> => raw,
+        <<"reasoning_effort">> => raw,
+        <<"seed">> => raw,
+        <<"temperature">> => raw,
+        <<"text">> =>
+            <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceSamplingParamsText">>,
+        <<"tools">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.function_tool_param:FunctionToolParam">>,
+                    <<"openai.types.responses.file_search_tool_param:FileSearchToolParam">>,
+                    <<"openai.types.responses.computer_tool_param:ComputerToolParam">>,
+                    <<"openai.types.responses.computer_use_preview_tool_param:ComputerUsePreviewToolParam">>,
+                    <<"openai.types.responses.web_search_tool_param:WebSearchToolParam">>,
+                    <<"openai.types.responses.tool_param:Mcp">>,
+                    <<"openai.types.responses.tool_param:CodeInterpreter">>,
+                    <<"openai.types.responses.tool_param:ProgrammaticToolCalling">>,
+                    <<"openai.types.responses.tool_param:ImageGeneration">>,
+                    <<"openai.types.responses.tool_param:LocalShell">>,
+                    <<"openai.types.responses.function_shell_tool_param:FunctionShellToolParam">>,
+                    <<"openai.types.responses.custom_tool_param:CustomToolParam">>,
+                    <<"openai.types.responses.namespace_tool_param:NamespaceToolParam">>,
+                    <<"openai.types.responses.tool_search_tool_param:ToolSearchToolParam">>,
+                    <<"openai.types.responses.web_search_preview_tool_param:WebSearchPreviewToolParam">>,
+                    <<"openai.types.responses.apply_patch_tool_param:ApplyPatchToolParam">>
+                ]}},
+        <<"top_p">> => raw
+    };
+fields(
+    <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceSamplingParamsText">>
+) ->
+    #{
+        <<"format">> =>
+            {union, [
+                <<"openai.types.shared_params.response_format_text:ResponseFormatText">>,
+                <<"openai.types.responses.response_format_text_json_schema_config_param:ResponseFormatTextJSONSchemaConfigParam">>,
+                <<"openai.types.shared_params.response_format_json_object:ResponseFormatJSONObject">>
+            ]}
+    };
+fields(
+    <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceSourceFileContent">>
+) ->
+    #{
+        <<"content">> =>
+            {list,
+                <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceSourceFileContentContent">>},
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceSourceFileContentContent">>
+) ->
+    #{
+        <<"item">> => raw,
+        <<"sample">> => raw
+    };
+fields(
+    <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceSourceFileID">>
+) ->
+    #{
+        <<"id">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSourceSourceResponses">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"created_after">> => raw,
+        <<"created_before">> => raw,
+        <<"instructions_search">> => raw,
+        <<"metadata">> => raw,
+        <<"model">> => raw,
+        <<"reasoning_effort">> => raw,
+        <<"temperature">> => raw,
+        <<"tools">> => {list, raw},
+        <<"top_p">> => raw,
+        <<"users">> => {list, raw}
+    };
+fields(<<"openai.types.evals.run_create_params:RunCreateParams">>) ->
+    #{
+        <<"data_source">> =>
+            {union, [
+                <<"openai.types.evals.create_eval_jsonl_run_data_source_param:CreateEvalJSONLRunDataSourceParam">>,
+                <<"openai.types.evals.create_eval_completions_run_data_source_param:CreateEvalCompletionsRunDataSourceParam">>,
+                <<"openai.types.evals.run_create_params:DataSourceCreateEvalResponsesRunDataSource">>
+            ]},
+        <<"metadata">> => raw,
+        <<"name">> => raw
+    };
+fields(<<"openai.types.evals.run_list_params:RunListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.evals.runs.output_item_list_params:OutputItemListParams">>) ->
+    #{
+        <<"eval_id">> => raw,
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.live.audio_format_param:AudioPCM">>) ->
+    #{
+        <<"rate">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.audio_format_param:AudioPCMA">>) ->
+    #{
+        <<"rate">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.audio_format_param:AudioPCMU">>) ->
+    #{
+        <<"rate">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.client_config_param:ClientConfigParam">>) ->
+    #{
+        <<"data_channel">> =>
+            <<"openai.types.live.data_channel_config_param:DataChannelConfigParam">>
+    };
+fields(<<"openai.types.live.client_delegation_param:ClientDelegationParam">>) ->
+    #{
+        <<"type">> => raw,
+        <<"acknowledgement_delay_ms">> => raw
+    };
+fields(<<"openai.types.live.commentary_append_event_param:CommentaryAppendEventParam">>) ->
+    #{
+        <<"content">> => raw,
+        <<"delegation_id">> => raw,
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.live.connect_client_event_param:TransportDtmfSend">>) ->
+    #{
+        <<"event">> => raw,
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.live.custom_voice_param:CustomVoiceParam">>) ->
+    #{<<"id">> => raw};
+fields(<<"openai.types.live.data_channel_config_param:DataChannelConfigParam">>) ->
+    #{
+        <<"allowed_client_events">> => {union, [raw, {list, raw}]},
+        <<"allowed_server_events">> =>
+            {union, [
+                raw,
+                {list, <<"openai.types.live.server_event_selector_param:ServerEventSelectorParam">>}
+            ]}
+    };
+fields(<<"openai.types.live.decision_assistant_message_param:ContentPartOutputText">>) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.decision_assistant_message_param:ContentPartRefusal">>) ->
+    #{
+        <<"refusal">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.decision_assistant_message_param:DecisionAssistantMessageParam">>) ->
+    #{
+        <<"content">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.live.decision_assistant_message_param:ContentPartOutputText">>,
+                        <<"openai.types.live.decision_assistant_message_param:ContentPartRefusal">>
+                    ]}}
+            ]},
+        <<"role">> => raw,
+        <<"id">> => raw,
+        <<"phase">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.decision_choice_option_param:DecisionChoiceOptionParam">>) ->
+    #{
+        <<"value">> => raw,
+        <<"description">> => raw
+    };
+fields(<<"openai.types.live.decision_create_event_param:DecisionCreateEventParam">>) ->
+    #{
+        <<"event_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.decision_developer_message_param:DecisionDeveloperMessageParam">>) ->
+    #{
+        <<"content">> =>
+            {union, [
+                raw,
+                {list, <<"openai.types.live.decision_input_text_param:DecisionInputTextParam">>}
+            ]},
+        <<"role">> => raw,
+        <<"id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.decision_input_text_param:DecisionInputTextParam">>) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.decision_item_create_event_param:DecisionItemCreateEventParam">>) ->
+    #{
+        <<"item">> =>
+            {union, [
+                <<"openai.types.live.decision_user_message_param:DecisionUserMessageParam">>,
+                <<"openai.types.live.decision_developer_message_param:DecisionDeveloperMessageParam">>,
+                <<"openai.types.live.decision_system_message_param:DecisionSystemMessageParam">>,
+                <<"openai.types.live.decision_assistant_message_param:DecisionAssistantMessageParam">>,
+                <<"openai.types.live.decision_item_create_event_param:ItemFunctionCall">>,
+                <<"openai.types.live.decision_item_create_event_param:ItemFunctionCallOutput">>,
+                <<"openai.types.live.decision_item_create_event_param:ItemCustomToolCall">>,
+                <<"openai.types.live.decision_item_create_event_param:ItemCustomToolCallOutput">>
+            ]},
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.live.decision_item_create_event_param:ItemCustomToolCall">>) ->
+    #{
+        <<"call_id">> => raw,
+        <<"input">> => raw,
+        <<"name">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"namespace">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.live.decision_item_create_event_param:ItemCustomToolCallOutput">>) ->
+    #{
+        <<"call_id">> => raw,
+        <<"output">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.live.decision_input_text_param:DecisionInputTextParam">>,
+                        <<"openai.types.live.decision_item_create_event_param:ItemCustomToolCallOutputOutputPartsInputImage">>
+                    ]}}
+            ]},
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"status">> => raw
+    };
+fields(
+    <<"openai.types.live.decision_item_create_event_param:ItemCustomToolCallOutputOutputPartsInputImage">>
+) ->
+    #{
+        <<"image_url">> => raw,
+        <<"type">> => raw,
+        <<"detail">> => raw
+    };
+fields(<<"openai.types.live.decision_item_create_event_param:ItemFunctionCall">>) ->
+    #{
+        <<"arguments">> => raw,
+        <<"call_id">> => raw,
+        <<"name">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"namespace">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.live.decision_item_create_event_param:ItemFunctionCallOutput">>) ->
+    #{
+        <<"call_id">> => raw,
+        <<"output">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.live.decision_input_text_param:DecisionInputTextParam">>,
+                        <<"openai.types.live.decision_item_create_event_param:ItemFunctionCallOutputOutputPartsInputImage">>
+                    ]}}
+            ]},
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"status">> => raw
+    };
+fields(
+    <<"openai.types.live.decision_item_create_event_param:ItemFunctionCallOutputOutputPartsInputImage">>
+) ->
+    #{
+        <<"image_url">> => raw,
+        <<"type">> => raw,
+        <<"detail">> => raw
+    };
+fields(<<"openai.types.live.decision_item_delete_event_param:DecisionItemDeleteEventParam">>) ->
+    #{
+        <<"item_id">> => raw,
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.live.decision_question_param:Choice">>) ->
+    #{
+        <<"choices">> =>
+            {list, <<"openai.types.live.decision_choice_option_param:DecisionChoiceOptionParam">>},
+        <<"instructions">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.live.decision_input_text_param:DecisionInputTextParam">>,
+                        <<"openai.types.live.decision_question_param:ChoiceInstructionsPartsInputImage">>,
+                        <<"openai.types.live.decision_question_param:ChoiceInstructionsPartsInputJSON">>
+                    ]}}
+            ]},
+        <<"type">> => raw,
+        <<"name">> => raw
+    };
+fields(<<"openai.types.live.decision_question_param:ChoiceInstructionsPartsInputImage">>) ->
+    #{
+        <<"image_url">> => raw,
+        <<"type">> => raw,
+        <<"detail">> => raw
+    };
+fields(<<"openai.types.live.decision_question_param:ChoiceInstructionsPartsInputJSON">>) ->
+    #{
+        <<"data">> => {union, [raw, {list, raw}]},
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.decision_question_param:Predicate">>) ->
+    #{
+        <<"instructions">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.live.decision_input_text_param:DecisionInputTextParam">>,
+                        <<"openai.types.live.decision_question_param:PredicateInstructionsPartsInputImage">>,
+                        <<"openai.types.live.decision_question_param:PredicateInstructionsPartsInputJSON">>
+                    ]}}
+            ]},
+        <<"type">> => raw,
+        <<"name">> => raw
+    };
+fields(<<"openai.types.live.decision_question_param:PredicateInstructionsPartsInputImage">>) ->
+    #{
+        <<"image_url">> => raw,
+        <<"type">> => raw,
+        <<"detail">> => raw
+    };
+fields(<<"openai.types.live.decision_question_param:PredicateInstructionsPartsInputJSON">>) ->
+    #{
+        <<"data">> => {union, [raw, {list, raw}]},
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.decision_question_param:Score">>) ->
+    #{
+        <<"instructions">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.live.decision_input_text_param:DecisionInputTextParam">>,
+                        <<"openai.types.live.decision_question_param:ScoreInstructionsPartsInputImage">>,
+                        <<"openai.types.live.decision_question_param:ScoreInstructionsPartsInputJSON">>
+                    ]}}
+            ]},
+        <<"levels">> => {list, <<"openai.types.live.decision_question_param:ScoreLevel">>},
+        <<"type">> => raw,
+        <<"name">> => raw
+    };
+fields(<<"openai.types.live.decision_question_param:ScoreInstructionsPartsInputImage">>) ->
+    #{
+        <<"image_url">> => raw,
+        <<"type">> => raw,
+        <<"detail">> => raw
+    };
+fields(<<"openai.types.live.decision_question_param:ScoreInstructionsPartsInputJSON">>) ->
+    #{
+        <<"data">> => {union, [raw, {list, raw}]},
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.decision_question_param:ScoreLevel">>) ->
+    #{
+        <<"label">> => raw,
+        <<"description">> => raw
+    };
+fields(<<"openai.types.live.decision_system_message_param:DecisionSystemMessageParam">>) ->
+    #{
+        <<"content">> =>
+            {union, [
+                raw,
+                {list, <<"openai.types.live.decision_input_text_param:DecisionInputTextParam">>}
+            ]},
+        <<"role">> => raw,
+        <<"id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.decision_trigger_param:DecisionTriggerParam">>) ->
+    #{
+        <<"decisions">> => <<"openai.types.live.decision_trigger_param:Decisions">>,
+        <<"event_type">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.decision_trigger_param:Decisions">>) ->
+    #{
+        <<"questions">> =>
+            {list,
+                {union, [
+                    <<"openai.types.live.decision_question_param:Choice">>,
+                    <<"openai.types.live.decision_question_param:Predicate">>,
+                    <<"openai.types.live.decision_question_param:Score">>
+                ]}}
+    };
+fields(<<"openai.types.live.decision_user_message_param:ContentPartInputImage">>) ->
+    #{
+        <<"image_url">> => raw,
+        <<"type">> => raw,
+        <<"detail">> => raw
+    };
+fields(<<"openai.types.live.decision_user_message_param:ContentPartInputJSON">>) ->
+    #{
+        <<"data">> => {union, [raw, {list, raw}]},
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.decision_user_message_param:ContentPartInputText">>) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.decision_user_message_param:DecisionUserMessageParam">>) ->
+    #{
+        <<"content">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.live.decision_user_message_param:ContentPartInputText">>,
+                        <<"openai.types.live.decision_user_message_param:ContentPartInputImage">>,
+                        <<"openai.types.live.decision_user_message_param:ContentPartInputJSON">>
+                    ]}}
+            ]},
+        <<"role">> => raw,
+        <<"id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.decisions_delegation_config_param:DecisionsDelegationConfigParam">>) ->
+    #{
+        <<"model">> => raw,
+        <<"questions">> =>
+            {list,
+                {union, [
+                    <<"openai.types.live.decision_question_param:Choice">>,
+                    <<"openai.types.live.decision_question_param:Predicate">>,
+                    <<"openai.types.live.decision_question_param:Score">>
+                ]}}
+    };
+fields(
+    <<"openai.types.live.decisions_delegation_update_config_param:DecisionsDelegationUpdateConfigParam">>
+) ->
+    #{
+        <<"model">> => raw,
+        <<"questions">> =>
+            {list,
+                {union, [
+                    <<"openai.types.live.decision_question_param:Choice">>,
+                    <<"openai.types.live.decision_question_param:Predicate">>,
+                    <<"openai.types.live.decision_question_param:Score">>
+                ]}}
+    };
+fields(<<"openai.types.live.fork_session_config_param:Audio">>) ->
+    #{
+        <<"format">> =>
+            {union, [
+                <<"openai.types.live.audio_format_param:AudioPCM">>,
+                <<"openai.types.live.audio_format_param:AudioPCMU">>,
+                <<"openai.types.live.audio_format_param:AudioPCMA">>
+            ]}
+    };
+fields(<<"openai.types.live.fork_session_config_param:Delegation">>) ->
+    #{
+        <<"type">> => raw,
+        <<"acknowledgement_delay_ms">> => raw,
+        <<"responses">> =>
+            <<"openai.types.live.responses_delegation_update_config_param:ResponsesDelegationUpdateConfigParam">>
+    };
+fields(<<"openai.types.live.fork_session_config_param:ForkSessionConfigParam">>) ->
+    #{
+        <<"audio">> => <<"openai.types.live.fork_session_config_param:Audio">>,
+        <<"client">> => <<"openai.types.live.client_config_param:ClientConfigParam">>,
+        <<"delegation">> => <<"openai.types.live.fork_session_config_param:Delegation">>,
+        <<"store">> => raw
+    };
+fields(<<"openai.types.live.fork_session_start_event_param:ForkSessionStartEventParam">>) ->
+    #{
+        <<"session">> => <<"openai.types.live.fork_session_config_param:ForkSessionConfigParam">>,
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.live.function_tool_param:FunctionToolParam">>) ->
+    #{
+        <<"name">> => raw,
+        <<"type">> => raw,
+        <<"description">> => raw,
+        <<"parameters">> => raw,
+        <<"strict">> => raw
+    };
+fields(<<"openai.types.live.initial_item_param:Assistant">>) ->
+    #{
+        <<"content">> =>
+            {list,
+                {union, [
+                    <<"openai.types.live.initial_item_param:AssistantContentText">>,
+                    <<"openai.types.live.initial_item_param:AssistantContentOutputText">>
+                ]}},
+        <<"role">> => raw,
+        <<"id">> => raw,
+        <<"status">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.initial_item_param:AssistantContentOutputText">>) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.initial_item_param:AssistantContentText">>) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.initial_item_param:Developer">>) ->
+    #{
+        <<"content">> => {list, <<"openai.types.live.initial_item_param:DeveloperContent">>},
+        <<"role">> => raw,
+        <<"id">> => raw,
+        <<"status">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.initial_item_param:DeveloperContent">>) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.initial_item_param:User">>) ->
+    #{
+        <<"content">> => {list, <<"openai.types.live.initial_item_param:UserContent">>},
+        <<"role">> => raw,
+        <<"id">> => raw,
+        <<"status">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.initial_item_param:UserContent">>) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.input_audio_append_event_param:InputAudioAppendEventParam">>) ->
+    #{
+        <<"audio">> => raw,
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.live.input_audio_mute_event_param:InputAudioMuteEventParam">>) ->
+    #{
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.live.input_audio_unmute_event_param:InputAudioUnmuteEventParam">>) ->
+    #{
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.live.instructions_append_event_param:InstructionsAppendEventParam">>) ->
+    #{
+        <<"content">> => raw,
+        <<"delegation_id">> => raw,
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.live.live_create_params:LiveCreateParams">>) ->
+    #{
+        <<"session">> => <<"openai.types.live.media_session_config_param:MediaSessionConfigParam">>,
+        <<"transport">> => <<"openai.types.live.live_create_params:Transport">>
+    };
+fields(<<"openai.types.live.live_create_params:Transport">>) ->
+    #{
+        <<"sdp">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.media_session_config_param:Audio">>) ->
+    #{<<"output">> => <<"openai.types.live.media_session_config_param:AudioOutput">>};
+fields(<<"openai.types.live.media_session_config_param:AudioOutput">>) ->
+    #{<<"voice">> => {union, [raw, <<"openai.types.live.custom_voice_param:CustomVoiceParam">>]}};
+fields(<<"openai.types.live.media_session_config_param:DelegationDecisions">>) ->
+    #{
+        <<"decisions">> =>
+            <<"openai.types.live.decisions_delegation_config_param:DecisionsDelegationConfigParam">>,
+        <<"type">> => raw,
+        <<"acknowledgement_delay_ms">> => raw
+    };
+fields(<<"openai.types.live.media_session_config_param:DelegationResponses">>) ->
+    #{
+        <<"responses">> =>
+            <<"openai.types.live.responses_delegation_config_param:ResponsesDelegationConfigParam">>,
+        <<"type">> => raw,
+        <<"acknowledgement_delay_ms">> => raw
+    };
+fields(<<"openai.types.live.media_session_config_param:MediaSessionConfigParam">>) ->
+    #{
+        <<"model">> => raw,
+        <<"audio">> => <<"openai.types.live.media_session_config_param:Audio">>,
+        <<"client">> => <<"openai.types.live.client_config_param:ClientConfigParam">>,
+        <<"delegation">> =>
+            {union, [
+                <<"openai.types.live.client_delegation_param:ClientDelegationParam">>,
+                <<"openai.types.live.media_session_config_param:DelegationResponses">>,
+                <<"openai.types.live.media_session_config_param:DelegationDecisions">>
+            ]},
+        <<"input">> =>
+            {list,
+                {union, [
+                    <<"openai.types.live.initial_item_param:Developer">>,
+                    <<"openai.types.live.initial_item_param:User">>,
+                    <<"openai.types.live.initial_item_param:Assistant">>
+                ]}},
+        <<"instructions">> => raw,
+        <<"safety_identifier">> => raw,
+        <<"store">> => raw,
+        <<"triggers">> =>
+            {list, <<"openai.types.live.decision_trigger_param:DecisionTriggerParam">>}
+    };
+fields(<<"openai.types.live.media_session_fork_config_param:Delegation">>) ->
+    #{
+        <<"type">> => raw,
+        <<"acknowledgement_delay_ms">> => raw,
+        <<"responses">> =>
+            <<"openai.types.live.responses_delegation_update_config_param:ResponsesDelegationUpdateConfigParam">>
+    };
+fields(<<"openai.types.live.media_session_fork_config_param:MediaSessionForkConfigParam">>) ->
+    #{
+        <<"client">> => <<"openai.types.live.client_config_param:ClientConfigParam">>,
+        <<"delegation">> => <<"openai.types.live.media_session_fork_config_param:Delegation">>,
+        <<"store">> => raw
+    };
+fields(
+    <<"openai.types.live.output_audio_fixture_play_event_param:OutputAudioFixturePlayEventParam">>
+) ->
+    #{
+        <<"audio">> => raw,
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.live.response_create_event_param:ResponseCreateEventParam">>) ->
+    #{
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.live.response_item_create_event_param:ResponseItemCreateEventParam">>) ->
+    #{
+        <<"item">> =>
+            {union, [
+                <<"openai.types.responses.easy_input_message_param:EasyInputMessageParam">>,
+                <<"openai.types.responses.response_input_item_param:Message">>,
+                <<"openai.types.responses.response_output_message_param:ResponseOutputMessageParam">>,
+                <<"openai.types.responses.response_file_search_tool_call_param:ResponseFileSearchToolCallParam">>,
+                <<"openai.types.responses.response_computer_tool_call_param:ResponseComputerToolCallParam">>,
+                <<"openai.types.responses.response_input_item_param:ComputerCallOutput">>,
+                <<"openai.types.responses.response_function_web_search_param:ResponseFunctionWebSearchParam">>,
+                <<"openai.types.responses.response_function_tool_call_param:ResponseFunctionToolCallParam">>,
+                <<"openai.types.responses.response_input_item_param:FunctionCallOutput">>,
+                <<"openai.types.responses.response_input_item_param:ToolSearchCall">>,
+                <<"openai.types.responses.response_tool_search_output_item_param_param:ResponseToolSearchOutputItemParamParam">>,
+                <<"openai.types.responses.response_input_item_param:AdditionalTools">>,
+                <<"openai.types.responses.response_configuration_update_item_param_param:ResponseConfigurationUpdateItemParamParam">>,
+                <<"openai.types.responses.response_reasoning_item_param:ResponseReasoningItemParam">>,
+                <<"openai.types.responses.response_compaction_item_param_param:ResponseCompactionItemParamParam">>,
+                <<"openai.types.responses.response_input_item_param:ImageGenerationCall">>,
+                <<"openai.types.responses.response_code_interpreter_tool_call_param:ResponseCodeInterpreterToolCallParam">>,
+                <<"openai.types.responses.response_input_item_param:LocalShellCall">>,
+                <<"openai.types.responses.response_input_item_param:LocalShellCallOutput">>,
+                <<"openai.types.responses.response_input_item_param:ShellCall">>,
+                <<"openai.types.responses.response_input_item_param:ShellCallOutput">>,
+                <<"openai.types.responses.response_input_item_param:ApplyPatchCall">>,
+                <<"openai.types.responses.response_input_item_param:ApplyPatchCallOutput">>,
+                <<"openai.types.responses.response_input_item_param:McpListTools">>,
+                <<"openai.types.responses.response_input_item_param:McpApprovalRequest">>,
+                <<"openai.types.responses.response_input_item_param:McpApprovalResponse">>,
+                <<"openai.types.responses.response_input_item_param:McpCall">>,
+                <<"openai.types.responses.response_custom_tool_call_output_param:ResponseCustomToolCallOutputParam">>,
+                <<"openai.types.responses.response_custom_tool_call_param:ResponseCustomToolCallParam">>,
+                <<"openai.types.responses.response_input_item_param:CompactionTrigger">>,
+                <<"openai.types.responses.response_input_item_param:ItemReference">>,
+                <<"openai.types.responses.response_input_item_param:Program">>,
+                <<"openai.types.responses.response_input_item_param:ProgramOutput">>
+            ]},
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.live.responses_delegation_config_param:Reasoning">>) ->
+    #{
+        <<"effort">> => raw,
+        <<"summary">> => raw
+    };
+fields(<<"openai.types.live.responses_delegation_config_param:ResponsesDelegationConfigParam">>) ->
+    #{
+        <<"model">> => raw,
+        <<"instructions">> => raw,
+        <<"max_output_tokens">> => raw,
+        <<"parallel_tool_calls">> => raw,
+        <<"reasoning">> => <<"openai.types.live.responses_delegation_config_param:Reasoning">>,
+        <<"service_tier">> => raw,
+        <<"text">> => <<"openai.types.live.responses_delegation_config_param:Text">>,
+        <<"tool_choice">> =>
+            {union, [
+                raw,
+                <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveFunctionToolChoiceParam">>,
+                <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveMCPToolChoiceParam">>,
+                <<"openai.types.live.responses_delegation_config_param:ToolChoiceFileSearch">>,
+                <<"openai.types.live.responses_delegation_config_param:ToolChoiceWebSearch">>,
+                <<"openai.types.live.responses_delegation_config_param:ToolChoiceWebSearchPreview">>,
+                <<"openai.types.live.responses_delegation_config_param:ToolChoiceImageGeneration">>,
+                <<"openai.types.live.responses_delegation_config_param:ToolChoiceComputer">>,
+                <<"openai.types.live.responses_delegation_config_param:ToolChoiceCodeInterpreter">>,
+                <<"openai.types.live.responses_delegation_config_param:ToolChoiceProgrammaticToolCalling">>,
+                <<"openai.types.live.responses_delegation_config_param:ToolChoiceShell">>,
+                <<"openai.types.live.responses_delegation_config_param:ToolChoiceCustom">>,
+                <<"openai.types.live.responses_delegation_config_param:ToolChoiceApplyPatch">>,
+                <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParam">>
+            ]},
+        <<"tools">> =>
+            {list,
+                {union, [
+                    <<"openai.types.live.function_tool_param:FunctionToolParam">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolWebSearch">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolFileSearch">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolCodeInterpreter">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolShell">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolImageGeneration">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolMcp">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolCustom">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolNamespace">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolSearch">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolProgrammaticToolCalling">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolComputer">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolApplyPatch">>
+                ]}}
+    };
+fields(<<"openai.types.live.responses_delegation_config_param:Text">>) ->
+    #{<<"verbosity">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolApplyPatch">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolChoiceApplyPatch">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolChoiceCodeInterpreter">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolChoiceComputer">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolChoiceCustom">>) ->
+    #{
+        <<"name">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.responses_delegation_config_param:ToolChoiceFileSearch">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolChoiceImageGeneration">>) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParam">>
+) ->
+    #{
+        <<"tools">> =>
+            {list,
+                {union, [
+                    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolLiveFunctionToolChoiceParam">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolLiveMCPToolChoiceParam">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolFileSearch">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolWebSearch">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolWebSearchPreview">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolImageGeneration">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolComputer">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolCodeInterpreter">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolProgrammaticToolCalling">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolShell">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolCustom">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolApplyPatch">>
+                ]}},
+        <<"type">> => raw,
+        <<"mode">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolApplyPatch">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolCodeInterpreter">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolComputer">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolCustom">>
+) ->
+    #{
+        <<"name">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolFileSearch">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolImageGeneration">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolLiveFunctionToolChoiceParam">>
+) ->
+    #{
+        <<"name">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolLiveMCPToolChoiceParam">>
+) ->
+    #{
+        <<"name">> => raw,
+        <<"server_label">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolProgrammaticToolCalling">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolShell">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolWebSearch">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolWebSearchPreview">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveFunctionToolChoiceParam">>
+) ->
+    #{
+        <<"name">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.responses_delegation_config_param:ToolChoiceLiveMCPToolChoiceParam">>) ->
+    #{
+        <<"name">> => raw,
+        <<"server_label">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.responses_delegation_config_param:ToolChoiceProgrammaticToolCalling">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolChoiceShell">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolChoiceWebSearch">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolChoiceWebSearchPreview">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolCodeInterpreter">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolComputer">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolCustom">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolFileSearch">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolImageGeneration">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolMcp">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolNamespace">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolProgrammaticToolCalling">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolSearch">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_config_param:ToolShell">>) ->
+    #{
+        <<"type">> => raw,
+        <<"environment">> =>
+            {union, [
+                <<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentContainerAuto">>,
+                <<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentContainerReference">>,
+                <<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentLocal">>
+            ]}
+    };
+fields(<<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentContainerAuto">>) ->
+    #{
+        <<"type">> => raw,
+        <<"file_ids">> => {list, raw},
+        <<"memory_limit">> => raw,
+        <<"network_policy">> =>
+            {union, [
+                <<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentContainerAutoNetworkPolicyDisabled">>,
+                <<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentContainerAutoNetworkPolicyAllowlist">>
+            ]},
+        <<"skills">> =>
+            {list,
+                {union, [
+                    <<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentContainerAutoSkillSkillReference">>,
+                    <<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentContainerAutoSkillInline">>
+                ]}}
+    };
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentContainerAutoNetworkPolicyAllowlist">>
+) ->
+    #{
+        <<"allowed_domains">> => {list, raw},
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentContainerAutoNetworkPolicyDisabled">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentContainerAutoSkillInline">>
+) ->
+    #{
+        <<"description">> => raw,
+        <<"name">> => raw,
+        <<"source">> =>
+            <<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentContainerAutoSkillInlineSource">>,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentContainerAutoSkillInlineSource">>
+) ->
+    #{
+        <<"data">> => raw,
+        <<"media_type">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentContainerAutoSkillSkillReference">>
+) ->
+    #{
+        <<"skill_id">> => raw,
+        <<"type">> => raw,
+        <<"version">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentContainerReference">>
+) ->
+    #{
+        <<"container_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentLocal">>) ->
+    #{
+        <<"type">> => raw,
+        <<"skills">> =>
+            {list,
+                <<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentLocalSkill">>}
+    };
+fields(<<"openai.types.live.responses_delegation_config_param:ToolShellEnvironmentLocalSkill">>) ->
+    #{
+        <<"description">> => raw,
+        <<"name">> => raw,
+        <<"path">> => raw
+    };
+fields(<<"openai.types.live.responses_delegation_config_param:ToolWebSearch">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:Reasoning">>) ->
+    #{
+        <<"effort">> => raw,
+        <<"summary">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ResponsesDelegationUpdateConfigParam">>
+) ->
+    #{
+        <<"instructions">> => raw,
+        <<"max_output_tokens">> => raw,
+        <<"model">> => raw,
+        <<"parallel_tool_calls">> => raw,
+        <<"reasoning">> =>
+            <<"openai.types.live.responses_delegation_update_config_param:Reasoning">>,
+        <<"service_tier">> => raw,
+        <<"text">> => <<"openai.types.live.responses_delegation_update_config_param:Text">>,
+        <<"tool_choice">> =>
+            {union, [
+                raw,
+                <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveFunctionToolChoiceParam">>,
+                <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveMCPToolChoiceParam">>,
+                <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceFileSearch">>,
+                <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceWebSearch">>,
+                <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceWebSearchPreview">>,
+                <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceImageGeneration">>,
+                <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceComputer">>,
+                <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceCodeInterpreter">>,
+                <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceProgrammaticToolCalling">>,
+                <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceShell">>,
+                <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceCustom">>,
+                <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceApplyPatch">>,
+                <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParam">>
+            ]},
+        <<"tools">> =>
+            {list,
+                {union, [
+                    <<"openai.types.live.function_tool_param:FunctionToolParam">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolWebSearch">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolFileSearch">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolCodeInterpreter">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolShell">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolImageGeneration">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolMcp">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolCustom">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolNamespace">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolSearch">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolProgrammaticToolCalling">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolComputer">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolApplyPatch">>
+                ]}}
+    };
+fields(<<"openai.types.live.responses_delegation_update_config_param:Text">>) ->
+    #{<<"verbosity">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolApplyPatch">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolChoiceApplyPatch">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolChoiceCodeInterpreter">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolChoiceComputer">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolChoiceCustom">>) ->
+    #{
+        <<"name">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolChoiceFileSearch">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolChoiceImageGeneration">>) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParam">>
+) ->
+    #{
+        <<"tools">> =>
+            {list,
+                {union, [
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolLiveFunctionToolChoiceParam">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolLiveMCPToolChoiceParam">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolFileSearch">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolWebSearch">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolWebSearchPreview">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolImageGeneration">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolComputer">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolCodeInterpreter">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolProgrammaticToolCalling">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolShell">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolCustom">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolApplyPatch">>
+                ]}},
+        <<"type">> => raw,
+        <<"mode">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolApplyPatch">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolCodeInterpreter">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolComputer">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolCustom">>
+) ->
+    #{
+        <<"name">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolFileSearch">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolImageGeneration">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolLiveFunctionToolChoiceParam">>
+) ->
+    #{
+        <<"name">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolLiveMCPToolChoiceParam">>
+) ->
+    #{
+        <<"name">> => raw,
+        <<"server_label">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolProgrammaticToolCalling">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolShell">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolWebSearch">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveAllowedToolsChoiceParamToolWebSearchPreview">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveFunctionToolChoiceParam">>
+) ->
+    #{
+        <<"name">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceLiveMCPToolChoiceParam">>
+) ->
+    #{
+        <<"name">> => raw,
+        <<"server_label">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolChoiceProgrammaticToolCalling">>
+) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolChoiceShell">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolChoiceWebSearch">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolChoiceWebSearchPreview">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolCodeInterpreter">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolComputer">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolCustom">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolFileSearch">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolImageGeneration">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolMcp">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolNamespace">>) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolProgrammaticToolCalling">>
+) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolSearch">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolShell">>) ->
+    #{
+        <<"type">> => raw,
+        <<"environment">> =>
+            {union, [
+                <<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentContainerAuto">>,
+                <<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentContainerReference">>,
+                <<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentLocal">>
+            ]}
+    };
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentContainerAuto">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"file_ids">> => {list, raw},
+        <<"memory_limit">> => raw,
+        <<"network_policy">> =>
+            {union, [
+                <<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentContainerAutoNetworkPolicyDisabled">>,
+                <<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentContainerAutoNetworkPolicyAllowlist">>
+            ]},
+        <<"skills">> =>
+            {list,
+                {union, [
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentContainerAutoSkillSkillReference">>,
+                    <<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentContainerAutoSkillInline">>
+                ]}}
+    };
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentContainerAutoNetworkPolicyAllowlist">>
+) ->
+    #{
+        <<"allowed_domains">> => {list, raw},
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentContainerAutoNetworkPolicyDisabled">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentContainerAutoSkillInline">>
+) ->
+    #{
+        <<"description">> => raw,
+        <<"name">> => raw,
+        <<"source">> =>
+            <<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentContainerAutoSkillInlineSource">>,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentContainerAutoSkillInlineSource">>
+) ->
+    #{
+        <<"data">> => raw,
+        <<"media_type">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentContainerAutoSkillSkillReference">>
+) ->
+    #{
+        <<"skill_id">> => raw,
+        <<"type">> => raw,
+        <<"version">> => raw
+    };
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentContainerReference">>
+) ->
+    #{
+        <<"container_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentLocal">>) ->
+    #{
+        <<"type">> => raw,
+        <<"skills">> =>
+            {list,
+                <<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentLocalSkill">>}
+    };
+fields(
+    <<"openai.types.live.responses_delegation_update_config_param:ToolShellEnvironmentLocalSkill">>
+) ->
+    #{
+        <<"description">> => raw,
+        <<"name">> => raw,
+        <<"path">> => raw
+    };
+fields(<<"openai.types.live.responses_delegation_update_config_param:ToolWebSearch">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.server_event_selector_param:ServerEventSelectorParam">>) ->
+    #{
+        <<"type">> => raw,
+        <<"response_event">> => raw
+    };
+fields(<<"openai.types.live.session_accept_params:Session">>) ->
+    #{
+        <<"model">> => raw,
+        <<"type">> => raw,
+        <<"audio">> => <<"openai.types.live.session_accept_params:SessionAudio">>,
+        <<"delegation">> =>
+            {union, [
+                <<"openai.types.live.client_delegation_param:ClientDelegationParam">>,
+                <<"openai.types.live.session_accept_params:SessionDelegationResponses">>,
+                <<"openai.types.live.session_accept_params:SessionDelegationDecisions">>
+            ]},
+        <<"input">> =>
+            {list,
+                {union, [
+                    <<"openai.types.live.initial_item_param:Developer">>,
+                    <<"openai.types.live.initial_item_param:User">>,
+                    <<"openai.types.live.initial_item_param:Assistant">>
+                ]}},
+        <<"instructions">> => raw,
+        <<"safety_identifier">> => raw,
+        <<"store">> => raw,
+        <<"triggers">> =>
+            {list, <<"openai.types.live.decision_trigger_param:DecisionTriggerParam">>}
+    };
+fields(<<"openai.types.live.session_accept_params:SessionAcceptParams">>) ->
+    #{<<"session">> => <<"openai.types.live.session_accept_params:Session">>};
+fields(<<"openai.types.live.session_accept_params:SessionAudio">>) ->
+    #{<<"output">> => <<"openai.types.live.session_accept_params:SessionAudioOutput">>};
+fields(<<"openai.types.live.session_accept_params:SessionAudioOutput">>) ->
+    #{<<"voice">> => {union, [raw, <<"openai.types.live.custom_voice_param:CustomVoiceParam">>]}};
+fields(<<"openai.types.live.session_accept_params:SessionDelegationDecisions">>) ->
+    #{
+        <<"decisions">> =>
+            <<"openai.types.live.decisions_delegation_config_param:DecisionsDelegationConfigParam">>,
+        <<"type">> => raw,
+        <<"acknowledgement_delay_ms">> => raw
+    };
+fields(<<"openai.types.live.session_accept_params:SessionDelegationResponses">>) ->
+    #{
+        <<"responses">> =>
+            <<"openai.types.live.responses_delegation_config_param:ResponsesDelegationConfigParam">>,
+        <<"type">> => raw,
+        <<"acknowledgement_delay_ms">> => raw
+    };
+fields(<<"openai.types.live.session_close_event_param:SessionCloseEventParam">>) ->
+    #{
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.live.session_config_param:Audio">>) ->
+    #{
+        <<"format">> =>
+            {union, [
+                <<"openai.types.live.audio_format_param:AudioPCM">>,
+                <<"openai.types.live.audio_format_param:AudioPCMU">>,
+                <<"openai.types.live.audio_format_param:AudioPCMA">>
+            ]},
+        <<"output">> => <<"openai.types.live.session_config_param:AudioOutput">>
+    };
+fields(<<"openai.types.live.session_config_param:AudioOutput">>) ->
+    #{<<"voice">> => {union, [raw, <<"openai.types.live.custom_voice_param:CustomVoiceParam">>]}};
+fields(<<"openai.types.live.session_config_param:DelegationDecisions">>) ->
+    #{
+        <<"decisions">> =>
+            <<"openai.types.live.decisions_delegation_config_param:DecisionsDelegationConfigParam">>,
+        <<"type">> => raw,
+        <<"acknowledgement_delay_ms">> => raw
+    };
+fields(<<"openai.types.live.session_config_param:DelegationResponses">>) ->
+    #{
+        <<"responses">> =>
+            <<"openai.types.live.responses_delegation_config_param:ResponsesDelegationConfigParam">>,
+        <<"type">> => raw,
+        <<"acknowledgement_delay_ms">> => raw
+    };
+fields(<<"openai.types.live.session_config_param:SessionConfigParam">>) ->
+    #{
+        <<"model">> => raw,
+        <<"audio">> => <<"openai.types.live.session_config_param:Audio">>,
+        <<"client">> => <<"openai.types.live.client_config_param:ClientConfigParam">>,
+        <<"delegation">> =>
+            {union, [
+                <<"openai.types.live.client_delegation_param:ClientDelegationParam">>,
+                <<"openai.types.live.session_config_param:DelegationResponses">>,
+                <<"openai.types.live.session_config_param:DelegationDecisions">>
+            ]},
+        <<"input">> =>
+            {list,
+                {union, [
+                    <<"openai.types.live.initial_item_param:Developer">>,
+                    <<"openai.types.live.initial_item_param:User">>,
+                    <<"openai.types.live.initial_item_param:Assistant">>
+                ]}},
+        <<"instructions">> => raw,
+        <<"safety_identifier">> => raw,
+        <<"store">> => raw,
+        <<"triggers">> =>
+            {list, <<"openai.types.live.decision_trigger_param:DecisionTriggerParam">>}
+    };
+fields(<<"openai.types.live.session_fork_params:SessionForkParams">>) ->
+    #{
+        <<"transport">> => <<"openai.types.live.session_fork_params:Transport">>,
+        <<"session">> =>
+            <<"openai.types.live.media_session_fork_config_param:MediaSessionForkConfigParam">>
+    };
+fields(<<"openai.types.live.session_fork_params:Transport">>) ->
+    #{
+        <<"sdp">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.live.session_refer_params:SessionReferParams">>) ->
+    #{<<"target_uri">> => raw};
+fields(<<"openai.types.live.session_reject_params:SessionRejectParams">>) ->
+    #{<<"status_code">> => raw};
+fields(<<"openai.types.live.session_start_event_param:SessionStartEventParam">>) ->
+    #{
+        <<"session">> => <<"openai.types.live.session_config_param:SessionConfigParam">>,
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.live.session_update_config_param:DelegationDecisions">>) ->
+    #{
+        <<"type">> => raw,
+        <<"acknowledgement_delay_ms">> => raw,
+        <<"decisions">> =>
+            <<"openai.types.live.decisions_delegation_update_config_param:DecisionsDelegationUpdateConfigParam">>
+    };
+fields(<<"openai.types.live.session_update_config_param:DelegationResponses">>) ->
+    #{
+        <<"type">> => raw,
+        <<"acknowledgement_delay_ms">> => raw,
+        <<"responses">> =>
+            <<"openai.types.live.responses_delegation_update_config_param:ResponsesDelegationUpdateConfigParam">>
+    };
+fields(<<"openai.types.live.session_update_config_param:SessionUpdateConfigParam">>) ->
+    #{
+        <<"delegation">> =>
+            {union, [
+                <<"openai.types.live.client_delegation_param:ClientDelegationParam">>,
+                <<"openai.types.live.session_update_config_param:DelegationResponses">>,
+                <<"openai.types.live.session_update_config_param:DelegationDecisions">>
+            ]},
+        <<"triggers">> =>
+            {list, <<"openai.types.live.decision_trigger_param:DecisionTriggerParam">>}
+    };
+fields(<<"openai.types.live.session_update_event_param:SessionUpdateEventParam">>) ->
+    #{
+        <<"session">> =>
+            <<"openai.types.live.session_update_config_param:SessionUpdateConfigParam">>,
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.live.sideband_connect_params:SidebandConnectParams">>) ->
+    #{<<"graceful_close">> => raw};
+fields(<<"openai.types.live.thinking_append_event_param:ThinkingAppendEventParam">>) ->
+    #{
+        <<"content">> => raw,
+        <<"delegation_id">> => raw,
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.realtime.audio_transcription_param:AudioTranscriptionParam">>) ->
+    #{
+        <<"delay">> => raw,
+        <<"keywords">> => {list, raw},
+        <<"language">> => raw,
+        <<"languages">> => {list, raw},
+        <<"model">> => raw,
+        <<"prompt">> => raw
+    };
+fields(<<"openai.types.realtime.call_accept_params:CallAcceptParams">>) ->
+    #{
+        <<"type">> => raw,
+        <<"audio">> =>
+            <<"openai.types.realtime.realtime_audio_config_param:RealtimeAudioConfigParam">>,
+        <<"include">> => {list, raw},
+        <<"instructions">> => raw,
+        <<"max_output_tokens">> => raw,
+        <<"model">> => raw,
+        <<"output_modalities">> => {list, raw},
+        <<"parallel_tool_calls">> => raw,
+        <<"prompt">> => <<"openai.types.responses.response_prompt_param:ResponsePromptParam">>,
+        <<"reasoning">> =>
+            <<"openai.types.realtime.realtime_reasoning_param:RealtimeReasoningParam">>,
+        <<"tool_choice">> =>
+            {union, [
+                raw,
+                <<"openai.types.responses.tool_choice_function_param:ToolChoiceFunctionParam">>,
+                <<"openai.types.responses.tool_choice_mcp_param:ToolChoiceMcpParam">>
+            ]},
+        <<"tools">> =>
+            {list,
+                {union, [
+                    <<"openai.types.realtime.realtime_function_tool_param:RealtimeFunctionToolParam">>,
+                    <<"openai.types.realtime.realtime_tools_config_param:Mcp">>
+                ]}},
+        <<"tracing">> =>
+            {union, [
+                raw, <<"openai.types.realtime.realtime_tracing_config_param:TracingConfiguration">>
+            ]},
+        <<"truncation">> =>
+            {union, [
+                raw,
+                <<"openai.types.realtime.realtime_truncation_retention_ratio_param:RealtimeTruncationRetentionRatioParam">>
+            ]}
+    };
+fields(<<"openai.types.realtime.call_create_params:CallCreateParams">>) ->
+    #{
+        <<"sdp">> => raw,
+        <<"session">> =>
+            <<"openai.types.realtime.realtime_session_create_request_param:RealtimeSessionCreateRequestParam">>
+    };
+fields(<<"openai.types.realtime.call_refer_params:CallReferParams">>) ->
+    #{<<"target_uri">> => raw};
+fields(<<"openai.types.realtime.call_reject_params:CallRejectParams">>) ->
+    #{<<"status_code">> => raw};
+fields(<<"openai.types.realtime.client_secret_create_params:ClientSecretCreateParams">>) ->
+    #{
+        <<"expires_after">> => <<"openai.types.realtime.client_secret_create_params:ExpiresAfter">>,
+        <<"session">> =>
+            {union, [
+                <<"openai.types.realtime.realtime_session_create_request_param:RealtimeSessionCreateRequestParam">>,
+                <<"openai.types.realtime.realtime_transcription_session_create_request_param:RealtimeTranscriptionSessionCreateRequestParam">>
+            ]}
+    };
+fields(<<"openai.types.realtime.client_secret_create_params:ExpiresAfter">>) ->
+    #{
+        <<"anchor">> => raw,
+        <<"seconds">> => raw
+    };
+fields(
+    <<"openai.types.realtime.conversation_item_create_event_param:ConversationItemCreateEventParam">>
+) ->
+    #{
+        <<"item">> =>
+            {union, [
+                <<"openai.types.realtime.realtime_conversation_item_system_message_param:RealtimeConversationItemSystemMessageParam">>,
+                <<"openai.types.realtime.realtime_conversation_item_user_message_param:RealtimeConversationItemUserMessageParam">>,
+                <<"openai.types.realtime.realtime_conversation_item_assistant_message_param:RealtimeConversationItemAssistantMessageParam">>,
+                <<"openai.types.realtime.realtime_conversation_item_function_call_param:RealtimeConversationItemFunctionCallParam">>,
+                <<"openai.types.realtime.realtime_conversation_item_function_call_output_param:RealtimeConversationItemFunctionCallOutputParam">>,
+                <<"openai.types.realtime.realtime_mcp_approval_response_param:RealtimeMcpApprovalResponseParam">>,
+                <<"openai.types.realtime.realtime_mcp_list_tools_param:RealtimeMcpListToolsParam">>,
+                <<"openai.types.realtime.realtime_mcp_tool_call_param:RealtimeMcpToolCallParam">>,
+                <<"openai.types.realtime.realtime_mcp_approval_request_param:RealtimeMcpApprovalRequestParam">>
+            ]},
+        <<"type">> => raw,
+        <<"event_id">> => raw,
+        <<"previous_item_id">> => raw
+    };
+fields(
+    <<"openai.types.realtime.conversation_item_delete_event_param:ConversationItemDeleteEventParam">>
+) ->
+    #{
+        <<"item_id">> => raw,
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(
+    <<"openai.types.realtime.conversation_item_retrieve_event_param:ConversationItemRetrieveEventParam">>
+) ->
+    #{
+        <<"item_id">> => raw,
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(
+    <<"openai.types.realtime.conversation_item_truncate_event_param:ConversationItemTruncateEventParam">>
+) ->
+    #{
+        <<"audio_end_ms">> => raw,
+        <<"content_index">> => raw,
+        <<"item_id">> => raw,
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(
+    <<"openai.types.realtime.input_audio_buffer_append_event_param:InputAudioBufferAppendEventParam">>
+) ->
+    #{
+        <<"audio">> => raw,
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(
+    <<"openai.types.realtime.input_audio_buffer_clear_event_param:InputAudioBufferClearEventParam">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(
+    <<"openai.types.realtime.input_audio_buffer_commit_event_param:InputAudioBufferCommitEventParam">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(
+    <<"openai.types.realtime.output_audio_buffer_clear_event_param:OutputAudioBufferClearEventParam">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_audio_config_input_param:NoiseReduction">>) ->
+    #{
+        <<"strength">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_audio_config_input_param:RealtimeAudioConfigInputParam">>) ->
+    #{
+        <<"format">> =>
+            {union, [
+                <<"openai.types.realtime.realtime_audio_formats_param:AudioPCM">>,
+                <<"openai.types.realtime.realtime_audio_formats_param:AudioPCMU">>,
+                <<"openai.types.realtime.realtime_audio_formats_param:AudioPCMA">>
+            ]},
+        <<"noise_reduction">> =>
+            <<"openai.types.realtime.realtime_audio_config_input_param:NoiseReduction">>,
+        <<"transcription">> =>
+            <<"openai.types.realtime.audio_transcription_param:AudioTranscriptionParam">>,
+        <<"turn_detection">> =>
+            {union, [
+                <<"openai.types.realtime.realtime_audio_input_turn_detection_param:ServerVad">>,
+                <<"openai.types.realtime.realtime_audio_input_turn_detection_param:SemanticVad">>
+            ]}
+    };
+fields(
+    <<"openai.types.realtime.realtime_audio_config_output_param:RealtimeAudioConfigOutputParam">>
+) ->
+    #{
+        <<"format">> =>
+            {union, [
+                <<"openai.types.realtime.realtime_audio_formats_param:AudioPCM">>,
+                <<"openai.types.realtime.realtime_audio_formats_param:AudioPCMU">>,
+                <<"openai.types.realtime.realtime_audio_formats_param:AudioPCMA">>
+            ]},
+        <<"speed">> => raw,
+        <<"voice">> =>
+            {union, [raw, <<"openai.types.realtime.realtime_audio_config_output_param:VoiceID">>]}
+    };
+fields(<<"openai.types.realtime.realtime_audio_config_output_param:VoiceID">>) ->
+    #{<<"id">> => raw};
+fields(<<"openai.types.realtime.realtime_audio_config_param:RealtimeAudioConfigParam">>) ->
+    #{
+        <<"input">> =>
+            <<"openai.types.realtime.realtime_audio_config_input_param:RealtimeAudioConfigInputParam">>,
+        <<"output">> =>
+            <<"openai.types.realtime.realtime_audio_config_output_param:RealtimeAudioConfigOutputParam">>
+    };
+fields(<<"openai.types.realtime.realtime_audio_formats_param:AudioPCM">>) ->
+    #{
+        <<"rate">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_audio_formats_param:AudioPCMA">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.realtime.realtime_audio_formats_param:AudioPCMU">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.realtime.realtime_audio_input_turn_detection_param:SemanticVad">>) ->
+    #{
+        <<"type">> => raw,
+        <<"create_response">> => raw,
+        <<"eagerness">> => raw,
+        <<"interrupt_response">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_audio_input_turn_detection_param:ServerVad">>) ->
+    #{
+        <<"type">> => raw,
+        <<"create_response">> => raw,
+        <<"idle_timeout_ms">> => raw,
+        <<"interrupt_response">> => raw,
+        <<"prefix_padding_ms">> => raw,
+        <<"silence_duration_ms">> => raw,
+        <<"threshold">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_connect_params:RealtimeConnectParams">>) ->
+    #{
+        <<"call_id">> => raw,
+        <<"model">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_conversation_item_assistant_message_param:Content">>) ->
+    #{
+        <<"audio">> => raw,
+        <<"text">> => raw,
+        <<"transcript">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.realtime.realtime_conversation_item_assistant_message_param:RealtimeConversationItemAssistantMessageParam">>
+) ->
+    #{
+        <<"content">> =>
+            {list,
+                <<"openai.types.realtime.realtime_conversation_item_assistant_message_param:Content">>},
+        <<"role">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"object">> => raw,
+        <<"status">> => raw
+    };
+fields(
+    <<"openai.types.realtime.realtime_conversation_item_function_call_output_param:RealtimeConversationItemFunctionCallOutputParam">>
+) ->
+    #{
+        <<"call_id">> => raw,
+        <<"output">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"object">> => raw,
+        <<"status">> => raw
+    };
+fields(
+    <<"openai.types.realtime.realtime_conversation_item_function_call_param:RealtimeConversationItemFunctionCallParam">>
+) ->
+    #{
+        <<"arguments">> => raw,
+        <<"name">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"call_id">> => raw,
+        <<"object">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_conversation_item_system_message_param:Content">>) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.realtime.realtime_conversation_item_system_message_param:RealtimeConversationItemSystemMessageParam">>
+) ->
+    #{
+        <<"content">> =>
+            {list,
+                <<"openai.types.realtime.realtime_conversation_item_system_message_param:Content">>},
+        <<"role">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"object">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_conversation_item_user_message_param:Content">>) ->
+    #{
+        <<"audio">> => raw,
+        <<"detail">> => raw,
+        <<"image_url">> => raw,
+        <<"text">> => raw,
+        <<"transcript">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.realtime.realtime_conversation_item_user_message_param:RealtimeConversationItemUserMessageParam">>
+) ->
+    #{
+        <<"content">> =>
+            {list,
+                <<"openai.types.realtime.realtime_conversation_item_user_message_param:Content">>},
+        <<"role">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"object">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_function_tool_param:RealtimeFunctionToolParam">>) ->
+    #{
+        <<"description">> => raw,
+        <<"name">> => raw,
+        <<"parameters">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.realtime.realtime_mcp_approval_request_param:RealtimeMcpApprovalRequestParam">>
+) ->
+    #{
+        <<"id">> => raw,
+        <<"arguments">> => raw,
+        <<"name">> => raw,
+        <<"server_label">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.realtime.realtime_mcp_approval_response_param:RealtimeMcpApprovalResponseParam">>
+) ->
+    #{
+        <<"id">> => raw,
+        <<"approval_request_id">> => raw,
+        <<"approve">> => raw,
+        <<"type">> => raw,
+        <<"reason">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_mcp_list_tools_param:RealtimeMcpListToolsParam">>) ->
+    #{
+        <<"server_label">> => raw,
+        <<"tools">> => {list, <<"openai.types.realtime.realtime_mcp_list_tools_param:Tool">>},
+        <<"type">> => raw,
+        <<"id">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_mcp_list_tools_param:Tool">>) ->
+    #{
+        <<"input_schema">> => raw,
+        <<"name">> => raw,
+        <<"annotations">> => raw,
+        <<"description">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_mcp_protocol_error_param:RealtimeMcpProtocolErrorParam">>) ->
+    #{
+        <<"code">> => raw,
+        <<"message">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_mcp_tool_call_param:RealtimeMcpToolCallParam">>) ->
+    #{
+        <<"id">> => raw,
+        <<"arguments">> => raw,
+        <<"name">> => raw,
+        <<"server_label">> => raw,
+        <<"type">> => raw,
+        <<"approval_request_id">> => raw,
+        <<"error">> =>
+            {union, [
+                <<"openai.types.realtime.realtime_mcp_protocol_error_param:RealtimeMcpProtocolErrorParam">>,
+                <<"openai.types.realtime.realtime_mcp_tool_execution_error_param:RealtimeMcpToolExecutionErrorParam">>,
+                <<"openai.types.realtime.realtime_mcphttp_error_param:RealtimeMcphttpErrorParam">>
+            ]},
+        <<"output">> => raw
+    };
+fields(
+    <<"openai.types.realtime.realtime_mcp_tool_execution_error_param:RealtimeMcpToolExecutionErrorParam">>
+) ->
+    #{
+        <<"message">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_mcphttp_error_param:RealtimeMcphttpErrorParam">>) ->
+    #{
+        <<"code">> => raw,
+        <<"message">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_reasoning_param:RealtimeReasoningParam">>) ->
+    #{<<"effort">> => raw};
+fields(<<"openai.types.realtime.realtime_response_create_audio_output_param:Output">>) ->
+    #{
+        <<"format">> =>
+            {union, [
+                <<"openai.types.realtime.realtime_audio_formats_param:AudioPCM">>,
+                <<"openai.types.realtime.realtime_audio_formats_param:AudioPCMU">>,
+                <<"openai.types.realtime.realtime_audio_formats_param:AudioPCMA">>
+            ]},
+        <<"voice">> =>
+            {union, [
+                raw,
+                <<"openai.types.realtime.realtime_response_create_audio_output_param:OutputVoiceID">>
+            ]}
+    };
+fields(<<"openai.types.realtime.realtime_response_create_audio_output_param:OutputVoiceID">>) ->
+    #{<<"id">> => raw};
+fields(
+    <<"openai.types.realtime.realtime_response_create_audio_output_param:RealtimeResponseCreateAudioOutputParam">>
+) ->
+    #{
+        <<"output">> =>
+            <<"openai.types.realtime.realtime_response_create_audio_output_param:Output">>
+    };
+fields(
+    <<"openai.types.realtime.realtime_response_create_mcp_tool_param:AllowedToolsMcpToolFilter">>
+) ->
+    #{
+        <<"read_only">> => raw,
+        <<"tool_names">> => {list, raw}
+    };
+fields(
+    <<"openai.types.realtime.realtime_response_create_mcp_tool_param:RealtimeResponseCreateMcpToolParam">>
+) ->
+    #{
+        <<"server_label">> => raw,
+        <<"type">> => raw,
+        <<"allowed_callers">> => {list, raw},
+        <<"allowed_tools">> =>
+            {union, [
+                {list, raw},
+                <<"openai.types.realtime.realtime_response_create_mcp_tool_param:AllowedToolsMcpToolFilter">>
+            ]},
+        <<"authorization">> => raw,
+        <<"connector_id">> => raw,
+        <<"defer_loading">> => raw,
+        <<"headers">> => raw,
+        <<"require_approval">> =>
+            {union, [
+                <<"openai.types.realtime.realtime_response_create_mcp_tool_param:RequireApprovalMcpToolApprovalFilter">>,
+                raw
+            ]},
+        <<"server_description">> => raw,
+        <<"server_url">> => raw,
+        <<"tunnel_id">> => raw
+    };
+fields(
+    <<"openai.types.realtime.realtime_response_create_mcp_tool_param:RequireApprovalMcpToolApprovalFilter">>
+) ->
+    #{
+        <<"always">> =>
+            <<"openai.types.realtime.realtime_response_create_mcp_tool_param:RequireApprovalMcpToolApprovalFilterAlways">>,
+        <<"never">> =>
+            <<"openai.types.realtime.realtime_response_create_mcp_tool_param:RequireApprovalMcpToolApprovalFilterNever">>
+    };
+fields(
+    <<"openai.types.realtime.realtime_response_create_mcp_tool_param:RequireApprovalMcpToolApprovalFilterAlways">>
+) ->
+    #{
+        <<"read_only">> => raw,
+        <<"tool_names">> => {list, raw}
+    };
+fields(
+    <<"openai.types.realtime.realtime_response_create_mcp_tool_param:RequireApprovalMcpToolApprovalFilterNever">>
+) ->
+    #{
+        <<"read_only">> => raw,
+        <<"tool_names">> => {list, raw}
+    };
+fields(
+    <<"openai.types.realtime.realtime_response_create_params_param:RealtimeResponseCreateParamsParam">>
+) ->
+    #{
+        <<"audio">> =>
+            <<"openai.types.realtime.realtime_response_create_audio_output_param:RealtimeResponseCreateAudioOutputParam">>,
+        <<"conversation">> => raw,
+        <<"input">> =>
+            {list,
+                {union, [
+                    <<"openai.types.realtime.realtime_conversation_item_system_message_param:RealtimeConversationItemSystemMessageParam">>,
+                    <<"openai.types.realtime.realtime_conversation_item_user_message_param:RealtimeConversationItemUserMessageParam">>,
+                    <<"openai.types.realtime.realtime_conversation_item_assistant_message_param:RealtimeConversationItemAssistantMessageParam">>,
+                    <<"openai.types.realtime.realtime_conversation_item_function_call_param:RealtimeConversationItemFunctionCallParam">>,
+                    <<"openai.types.realtime.realtime_conversation_item_function_call_output_param:RealtimeConversationItemFunctionCallOutputParam">>,
+                    <<"openai.types.realtime.realtime_mcp_approval_response_param:RealtimeMcpApprovalResponseParam">>,
+                    <<"openai.types.realtime.realtime_mcp_list_tools_param:RealtimeMcpListToolsParam">>,
+                    <<"openai.types.realtime.realtime_mcp_tool_call_param:RealtimeMcpToolCallParam">>,
+                    <<"openai.types.realtime.realtime_mcp_approval_request_param:RealtimeMcpApprovalRequestParam">>
+                ]}},
+        <<"instructions">> => raw,
+        <<"max_output_tokens">> => raw,
+        <<"metadata">> => raw,
+        <<"output_modalities">> => {list, raw},
+        <<"parallel_tool_calls">> => raw,
+        <<"prompt">> => <<"openai.types.responses.response_prompt_param:ResponsePromptParam">>,
+        <<"reasoning">> =>
+            <<"openai.types.realtime.realtime_reasoning_param:RealtimeReasoningParam">>,
+        <<"tool_choice">> =>
+            {union, [
+                raw,
+                <<"openai.types.responses.tool_choice_function_param:ToolChoiceFunctionParam">>,
+                <<"openai.types.responses.tool_choice_mcp_param:ToolChoiceMcpParam">>
+            ]},
+        <<"tools">> =>
+            {list,
+                {union, [
+                    <<"openai.types.realtime.realtime_function_tool_param:RealtimeFunctionToolParam">>,
+                    <<"openai.types.realtime.realtime_response_create_mcp_tool_param:RealtimeResponseCreateMcpToolParam">>
+                ]}}
+    };
+fields(
+    <<"openai.types.realtime.realtime_response_create_params_with_references_param:RealtimeResponseCreateParamsWithReferencesParam">>
+) ->
+    #{
+        <<"audio">> =>
+            <<"openai.types.realtime.realtime_response_create_audio_output_param:RealtimeResponseCreateAudioOutputParam">>,
+        <<"conversation">> => raw,
+        <<"input">> =>
+            {list,
+                {union, [
+                    <<"openai.types.realtime.realtime_conversation_item_system_message_param:RealtimeConversationItemSystemMessageParam">>,
+                    <<"openai.types.realtime.realtime_conversation_item_user_message_param:RealtimeConversationItemUserMessageParam">>,
+                    <<"openai.types.realtime.realtime_conversation_item_assistant_message_param:RealtimeConversationItemAssistantMessageParam">>,
+                    <<"openai.types.realtime.realtime_conversation_item_function_call_param:RealtimeConversationItemFunctionCallParam">>,
+                    <<"openai.types.realtime.realtime_conversation_item_function_call_output_param:RealtimeConversationItemFunctionCallOutputParam">>,
+                    <<"openai.types.realtime.realtime_mcp_approval_response_param:RealtimeMcpApprovalResponseParam">>,
+                    <<"openai.types.realtime.realtime_mcp_list_tools_param:RealtimeMcpListToolsParam">>,
+                    <<"openai.types.realtime.realtime_mcp_tool_call_param:RealtimeMcpToolCallParam">>,
+                    <<"openai.types.realtime.realtime_mcp_approval_request_param:RealtimeMcpApprovalRequestParam">>,
+                    <<"openai.types.realtime.response_item_reference_param:ResponseItemReferenceParam">>
+                ]}},
+        <<"instructions">> => raw,
+        <<"max_output_tokens">> => raw,
+        <<"metadata">> => raw,
+        <<"output_modalities">> => {list, raw},
+        <<"parallel_tool_calls">> => raw,
+        <<"prompt">> => <<"openai.types.responses.response_prompt_param:ResponsePromptParam">>,
+        <<"reasoning">> =>
+            <<"openai.types.realtime.realtime_reasoning_param:RealtimeReasoningParam">>,
+        <<"tool_choice">> =>
+            {union, [
+                raw,
+                <<"openai.types.responses.tool_choice_function_param:ToolChoiceFunctionParam">>,
+                <<"openai.types.responses.tool_choice_mcp_param:ToolChoiceMcpParam">>
+            ]},
+        <<"tools">> =>
+            {list,
+                {union, [
+                    <<"openai.types.realtime.realtime_function_tool_param:RealtimeFunctionToolParam">>,
+                    <<"openai.types.realtime.realtime_response_create_mcp_tool_param:RealtimeResponseCreateMcpToolParam">>
+                ]}}
+    };
+fields(
+    <<"openai.types.realtime.realtime_session_create_request_param:RealtimeSessionCreateRequestParam">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"audio">> =>
+            <<"openai.types.realtime.realtime_audio_config_param:RealtimeAudioConfigParam">>,
+        <<"include">> => {list, raw},
+        <<"instructions">> => raw,
+        <<"max_output_tokens">> => raw,
+        <<"model">> => raw,
+        <<"output_modalities">> => {list, raw},
+        <<"parallel_tool_calls">> => raw,
+        <<"prompt">> => <<"openai.types.responses.response_prompt_param:ResponsePromptParam">>,
+        <<"reasoning">> =>
+            <<"openai.types.realtime.realtime_reasoning_param:RealtimeReasoningParam">>,
+        <<"tool_choice">> =>
+            {union, [
+                raw,
+                <<"openai.types.responses.tool_choice_function_param:ToolChoiceFunctionParam">>,
+                <<"openai.types.responses.tool_choice_mcp_param:ToolChoiceMcpParam">>
+            ]},
+        <<"tools">> =>
+            {list,
+                {union, [
+                    <<"openai.types.realtime.realtime_function_tool_param:RealtimeFunctionToolParam">>,
+                    <<"openai.types.realtime.realtime_tools_config_param:Mcp">>
+                ]}},
+        <<"tracing">> =>
+            {union, [
+                raw, <<"openai.types.realtime.realtime_tracing_config_param:TracingConfiguration">>
+            ]},
+        <<"truncation">> =>
+            {union, [
+                raw,
+                <<"openai.types.realtime.realtime_truncation_retention_ratio_param:RealtimeTruncationRetentionRatioParam">>
+            ]}
+    };
+fields(<<"openai.types.realtime.realtime_tools_config_param:Mcp">>) ->
+    #{
+        <<"server_label">> => raw,
+        <<"type">> => raw,
+        <<"allowed_callers">> => {list, raw},
+        <<"allowed_tools">> =>
+            {union, [
+                {list, raw},
+                <<"openai.types.realtime.realtime_tools_config_param:McpAllowedToolsMcpToolFilter">>
+            ]},
+        <<"authorization">> => raw,
+        <<"connector_id">> => raw,
+        <<"defer_loading">> => raw,
+        <<"headers">> => raw,
+        <<"require_approval">> =>
+            {union, [
+                <<"openai.types.realtime.realtime_tools_config_param:McpRequireApprovalMcpToolApprovalFilter">>,
+                raw
+            ]},
+        <<"server_description">> => raw,
+        <<"server_url">> => raw,
+        <<"tunnel_id">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_tools_config_param:McpAllowedToolsMcpToolFilter">>) ->
+    #{
+        <<"read_only">> => raw,
+        <<"tool_names">> => {list, raw}
+    };
+fields(
+    <<"openai.types.realtime.realtime_tools_config_param:McpRequireApprovalMcpToolApprovalFilter">>
+) ->
+    #{
+        <<"always">> =>
+            <<"openai.types.realtime.realtime_tools_config_param:McpRequireApprovalMcpToolApprovalFilterAlways">>,
+        <<"never">> =>
+            <<"openai.types.realtime.realtime_tools_config_param:McpRequireApprovalMcpToolApprovalFilterNever">>
+    };
+fields(
+    <<"openai.types.realtime.realtime_tools_config_param:McpRequireApprovalMcpToolApprovalFilterAlways">>
+) ->
+    #{
+        <<"read_only">> => raw,
+        <<"tool_names">> => {list, raw}
+    };
+fields(
+    <<"openai.types.realtime.realtime_tools_config_param:McpRequireApprovalMcpToolApprovalFilterNever">>
+) ->
+    #{
+        <<"read_only">> => raw,
+        <<"tool_names">> => {list, raw}
+    };
+fields(<<"openai.types.realtime.realtime_tools_config_union_param:Mcp">>) ->
+    #{
+        <<"server_label">> => raw,
+        <<"type">> => raw,
+        <<"allowed_callers">> => {list, raw},
+        <<"allowed_tools">> =>
+            {union, [
+                {list, raw},
+                <<"openai.types.realtime.realtime_tools_config_union_param:McpAllowedToolsMcpToolFilter">>
+            ]},
+        <<"authorization">> => raw,
+        <<"connector_id">> => raw,
+        <<"defer_loading">> => raw,
+        <<"headers">> => raw,
+        <<"require_approval">> =>
+            {union, [
+                <<"openai.types.realtime.realtime_tools_config_union_param:McpRequireApprovalMcpToolApprovalFilter">>,
+                raw
+            ]},
+        <<"server_description">> => raw,
+        <<"server_url">> => raw,
+        <<"tunnel_id">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_tools_config_union_param:McpAllowedToolsMcpToolFilter">>) ->
+    #{
+        <<"read_only">> => raw,
+        <<"tool_names">> => {list, raw}
+    };
+fields(
+    <<"openai.types.realtime.realtime_tools_config_union_param:McpRequireApprovalMcpToolApprovalFilter">>
+) ->
+    #{
+        <<"always">> =>
+            <<"openai.types.realtime.realtime_tools_config_union_param:McpRequireApprovalMcpToolApprovalFilterAlways">>,
+        <<"never">> =>
+            <<"openai.types.realtime.realtime_tools_config_union_param:McpRequireApprovalMcpToolApprovalFilterNever">>
+    };
+fields(
+    <<"openai.types.realtime.realtime_tools_config_union_param:McpRequireApprovalMcpToolApprovalFilterAlways">>
+) ->
+    #{
+        <<"read_only">> => raw,
+        <<"tool_names">> => {list, raw}
+    };
+fields(
+    <<"openai.types.realtime.realtime_tools_config_union_param:McpRequireApprovalMcpToolApprovalFilterNever">>
+) ->
+    #{
+        <<"read_only">> => raw,
+        <<"tool_names">> => {list, raw}
+    };
+fields(<<"openai.types.realtime.realtime_tracing_config_param:TracingConfiguration">>) ->
+    #{
+        <<"group_id">> => raw,
+        <<"metadata">> => raw,
+        <<"workflow_name">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_transcription_session_audio_input_param:NoiseReduction">>) ->
+    #{
+        <<"strength">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.realtime.realtime_transcription_session_audio_input_param:RealtimeTranscriptionSessionAudioInputParam">>
+) ->
+    #{
+        <<"format">> =>
+            {union, [
+                <<"openai.types.realtime.realtime_audio_formats_param:AudioPCM">>,
+                <<"openai.types.realtime.realtime_audio_formats_param:AudioPCMU">>,
+                <<"openai.types.realtime.realtime_audio_formats_param:AudioPCMA">>
+            ]},
+        <<"noise_reduction">> =>
+            <<"openai.types.realtime.realtime_transcription_session_audio_input_param:NoiseReduction">>,
+        <<"transcription">> =>
+            <<"openai.types.realtime.audio_transcription_param:AudioTranscriptionParam">>,
+        <<"turn_detection">> =>
+            {union, [
+                <<"openai.types.realtime.realtime_transcription_session_audio_input_turn_detection_param:ServerVad">>,
+                <<"openai.types.realtime.realtime_transcription_session_audio_input_turn_detection_param:SemanticVad">>
+            ]}
+    };
+fields(
+    <<"openai.types.realtime.realtime_transcription_session_audio_input_turn_detection_param:SemanticVad">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"create_response">> => raw,
+        <<"eagerness">> => raw,
+        <<"interrupt_response">> => raw
+    };
+fields(
+    <<"openai.types.realtime.realtime_transcription_session_audio_input_turn_detection_param:ServerVad">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"create_response">> => raw,
+        <<"idle_timeout_ms">> => raw,
+        <<"interrupt_response">> => raw,
+        <<"prefix_padding_ms">> => raw,
+        <<"silence_duration_ms">> => raw,
+        <<"threshold">> => raw
+    };
+fields(
+    <<"openai.types.realtime.realtime_transcription_session_audio_param:RealtimeTranscriptionSessionAudioParam">>
+) ->
+    #{
+        <<"input">> =>
+            <<"openai.types.realtime.realtime_transcription_session_audio_input_param:RealtimeTranscriptionSessionAudioInputParam">>
+    };
+fields(
+    <<"openai.types.realtime.realtime_transcription_session_create_request_param:RealtimeTranscriptionSessionCreateRequestParam">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"audio">> =>
+            <<"openai.types.realtime.realtime_transcription_session_audio_param:RealtimeTranscriptionSessionAudioParam">>,
+        <<"include">> => {list, raw}
+    };
+fields(
+    <<"openai.types.realtime.realtime_translation_input_audio_buffer_append_event_param:RealtimeTranslationInputAudioBufferAppendEventParam">>
+) ->
+    #{
+        <<"audio">> => raw,
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(
+    <<"openai.types.realtime.realtime_translation_session_close_event_param:RealtimeTranslationSessionCloseEventParam">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_translation_session_create_request_param:Audio">>) ->
+    #{
+        <<"input">> =>
+            <<"openai.types.realtime.realtime_translation_session_create_request_param:AudioInput">>,
+        <<"output">> =>
+            <<"openai.types.realtime.realtime_translation_session_create_request_param:AudioOutput">>
+    };
+fields(<<"openai.types.realtime.realtime_translation_session_create_request_param:AudioInput">>) ->
+    #{
+        <<"noise_reduction">> =>
+            <<"openai.types.realtime.realtime_translation_session_create_request_param:AudioInputNoiseReduction">>,
+        <<"transcription">> =>
+            <<"openai.types.realtime.realtime_translation_session_create_request_param:AudioInputTranscription">>
+    };
+fields(
+    <<"openai.types.realtime.realtime_translation_session_create_request_param:AudioInputNoiseReduction">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"strength">> => raw
+    };
+fields(
+    <<"openai.types.realtime.realtime_translation_session_create_request_param:AudioInputTranscription">>
+) ->
+    #{<<"model">> => raw};
+fields(<<"openai.types.realtime.realtime_translation_session_create_request_param:AudioOutput">>) ->
+    #{<<"language">> => raw};
+fields(
+    <<"openai.types.realtime.realtime_translation_session_create_request_param:RealtimeTranslationSessionCreateRequestParam">>
+) ->
+    #{
+        <<"model">> => raw,
+        <<"audio">> =>
+            <<"openai.types.realtime.realtime_translation_session_create_request_param:Audio">>
+    };
+fields(
+    <<"openai.types.realtime.realtime_translation_session_update_event_param:RealtimeTranslationSessionUpdateEventParam">>
+) ->
+    #{
+        <<"session">> =>
+            <<"openai.types.realtime.realtime_translation_session_update_request_param:RealtimeTranslationSessionUpdateRequestParam">>,
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(<<"openai.types.realtime.realtime_translation_session_update_request_param:Audio">>) ->
+    #{
+        <<"input">> =>
+            <<"openai.types.realtime.realtime_translation_session_update_request_param:AudioInput">>,
+        <<"output">> =>
+            <<"openai.types.realtime.realtime_translation_session_update_request_param:AudioOutput">>
+    };
+fields(<<"openai.types.realtime.realtime_translation_session_update_request_param:AudioInput">>) ->
+    #{
+        <<"noise_reduction">> =>
+            <<"openai.types.realtime.realtime_translation_session_update_request_param:AudioInputNoiseReduction">>,
+        <<"transcription">> =>
+            <<"openai.types.realtime.realtime_translation_session_update_request_param:AudioInputTranscription">>
+    };
+fields(
+    <<"openai.types.realtime.realtime_translation_session_update_request_param:AudioInputNoiseReduction">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"strength">> => raw
+    };
+fields(
+    <<"openai.types.realtime.realtime_translation_session_update_request_param:AudioInputTranscription">>
+) ->
+    #{<<"model">> => raw};
+fields(<<"openai.types.realtime.realtime_translation_session_update_request_param:AudioOutput">>) ->
+    #{<<"language">> => raw};
+fields(
+    <<"openai.types.realtime.realtime_translation_session_update_request_param:RealtimeTranslationSessionUpdateRequestParam">>
+) ->
+    #{
+        <<"audio">> =>
+            <<"openai.types.realtime.realtime_translation_session_update_request_param:Audio">>
+    };
+fields(
+    <<"openai.types.realtime.realtime_truncation_retention_ratio_param:RealtimeTruncationRetentionRatioParam">>
+) ->
+    #{
+        <<"retention_ratio">> => raw,
+        <<"type">> => raw,
+        <<"token_limits">> =>
+            <<"openai.types.realtime.realtime_truncation_retention_ratio_param:TokenLimits">>
+    };
+fields(<<"openai.types.realtime.realtime_truncation_retention_ratio_param:TokenLimits">>) ->
+    #{<<"post_instructions">> => raw};
+fields(<<"openai.types.realtime.response_cancel_event_param:ResponseCancelEventParam">>) ->
+    #{
+        <<"type">> => raw,
+        <<"event_id">> => raw,
+        <<"response_id">> => raw
+    };
+fields(<<"openai.types.realtime.response_create_event_param:ResponseCreateEventParam">>) ->
+    #{
+        <<"type">> => raw,
+        <<"event_id">> => raw,
+        <<"response">> =>
+            <<"openai.types.realtime.realtime_response_create_params_param:RealtimeResponseCreateParamsParam">>
+    };
+fields(
+    <<"openai.types.realtime.response_create_event_with_references_param:ResponseCreateEventWithReferencesParam">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"event_id">> => raw,
+        <<"response">> =>
+            <<"openai.types.realtime.realtime_response_create_params_with_references_param:RealtimeResponseCreateParamsWithReferencesParam">>
+    };
+fields(<<"openai.types.realtime.response_item_reference_param:ResponseItemReferenceParam">>) ->
+    #{
+        <<"id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.realtime.session_update_event_param:SessionUpdateEventParam">>) ->
+    #{
+        <<"session">> =>
+            {union, [
+                <<"openai.types.realtime.realtime_session_create_request_param:RealtimeSessionCreateRequestParam">>,
+                <<"openai.types.realtime.realtime_transcription_session_create_request_param:RealtimeTranscriptionSessionCreateRequestParam">>
+            ]},
+        <<"type">> => raw,
+        <<"event_id">> => raw
+    };
+fields(
+    <<"openai.types.realtime.translations.client_secret_create_params:ClientSecretCreateParams">>
+) ->
+    #{
+        <<"session">> =>
+            <<"openai.types.realtime.realtime_translation_session_create_request_param:RealtimeTranslationSessionCreateRequestParam">>,
+        <<"expires_after">> =>
+            <<"openai.types.realtime.translations.client_secret_create_params:ExpiresAfter">>
+    };
+fields(<<"openai.types.realtime.translations.client_secret_create_params:ExpiresAfter">>) ->
+    #{
+        <<"anchor">> => raw,
+        <<"seconds">> => raw
+    };
+fields(<<"openai.types.responses.apply_patch_tool_param:ApplyPatchToolParam">>) ->
+    #{
+        <<"type">> => raw,
+        <<"allowed_callers">> => {list, raw}
+    };
+fields(<<"openai.types.responses.computer_action_list_param:Click">>) ->
+    #{
+        <<"button">> => raw,
+        <<"type">> => raw,
+        <<"x">> => raw,
+        <<"y">> => raw,
+        <<"keys">> => {list, raw}
+    };
+fields(<<"openai.types.responses.computer_action_list_param:DoubleClick">>) ->
+    #{
+        <<"keys">> => {list, raw},
+        <<"type">> => raw,
+        <<"x">> => raw,
+        <<"y">> => raw
+    };
+fields(<<"openai.types.responses.computer_action_list_param:Drag">>) ->
+    #{
+        <<"path">> => {list, <<"openai.types.responses.computer_action_list_param:DragPath">>},
+        <<"type">> => raw,
+        <<"keys">> => {list, raw}
+    };
+fields(<<"openai.types.responses.computer_action_list_param:DragPath">>) ->
+    #{
+        <<"x">> => raw,
+        <<"y">> => raw
+    };
+fields(<<"openai.types.responses.computer_action_list_param:Keypress">>) ->
+    #{
+        <<"keys">> => {list, raw},
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.computer_action_list_param:Move">>) ->
+    #{
+        <<"type">> => raw,
+        <<"x">> => raw,
+        <<"y">> => raw,
+        <<"keys">> => {list, raw}
+    };
+fields(<<"openai.types.responses.computer_action_list_param:Screenshot">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.computer_action_list_param:Scroll">>) ->
+    #{
+        <<"scroll_x">> => raw,
+        <<"scroll_y">> => raw,
+        <<"type">> => raw,
+        <<"x">> => raw,
+        <<"y">> => raw,
+        <<"keys">> => {list, raw}
+    };
+fields(<<"openai.types.responses.computer_action_list_param:Type">>) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.computer_action_list_param:Wait">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.computer_tool_param:ComputerToolParam">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.computer_use_preview_tool_param:ComputerUsePreviewToolParam">>) ->
+    #{
+        <<"display_height">> => raw,
+        <<"display_width">> => raw,
+        <<"environment">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.container_auto_param:ContainerAutoParam">>) ->
+    #{
+        <<"type">> => raw,
+        <<"file_ids">> => {list, raw},
+        <<"memory_limit">> => raw,
+        <<"network_policy">> =>
+            {union, [
+                <<"openai.types.responses.container_network_policy_disabled_param:ContainerNetworkPolicyDisabledParam">>,
+                <<"openai.types.responses.container_network_policy_allowlist_param:ContainerNetworkPolicyAllowlistParam">>
+            ]},
+        <<"skills">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.skill_reference_param:SkillReferenceParam">>,
+                    <<"openai.types.responses.inline_skill_param:InlineSkillParam">>
+                ]}}
+    };
+fields(
+    <<"openai.types.responses.container_network_policy_allowlist_param:ContainerNetworkPolicyAllowlistParam">>
+) ->
+    #{
+        <<"allowed_domains">> => {list, raw},
+        <<"type">> => raw,
+        <<"domain_secrets">> =>
+            {list,
+                <<"openai.types.responses.container_network_policy_domain_secret_param:ContainerNetworkPolicyDomainSecretParam">>}
+    };
+fields(
+    <<"openai.types.responses.container_network_policy_disabled_param:ContainerNetworkPolicyDisabledParam">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.responses.container_network_policy_domain_secret_param:ContainerNetworkPolicyDomainSecretParam">>
+) ->
+    #{
+        <<"domain">> => raw,
+        <<"name">> => raw,
+        <<"value">> => raw
+    };
+fields(<<"openai.types.responses.container_reference_param:ContainerReferenceParam">>) ->
+    #{
+        <<"container_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.custom_tool_param:CustomToolParam">>) ->
+    #{
+        <<"async">> => raw,
+        <<"name">> => raw,
+        <<"type">> => raw,
+        <<"allowed_callers">> => {list, raw},
+        <<"defer_loading">> => raw,
+        <<"description">> => raw,
+        <<"format">> =>
+            {union, [
+                <<"openai.types.shared_params.custom_tool_input_format:Text">>,
+                <<"openai.types.shared_params.custom_tool_input_format:Grammar">>
+            ]}
+    };
+fields(<<"openai.types.responses.easy_input_message_param:EasyInputMessageParam">>) ->
+    #{
+        <<"content">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.responses.response_input_text_param:ResponseInputTextParam">>,
+                        <<"openai.types.responses.response_input_image_param:ResponseInputImageParam">>,
+                        <<"openai.types.responses.response_input_file_param:ResponseInputFileParam">>
+                    ]}}
+            ]},
+        <<"role">> => raw,
+        <<"phase">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.file_search_tool_param:FileSearchToolParam">>) ->
+    #{
+        <<"type">> => raw,
+        <<"vector_store_ids">> => {list, raw},
+        <<"filters">> =>
+            {union, [
+                <<"openai.types.shared_params.comparison_filter:ComparisonFilter">>,
+                <<"openai.types.shared_params.compound_filter:CompoundFilter">>
+            ]},
+        <<"max_num_results">> => raw,
+        <<"ranking_options">> => <<"openai.types.responses.file_search_tool_param:RankingOptions">>
+    };
+fields(<<"openai.types.responses.file_search_tool_param:RankingOptions">>) ->
+    #{
+        <<"hybrid_search">> =>
+            <<"openai.types.responses.file_search_tool_param:RankingOptionsHybridSearch">>,
+        <<"ranker">> => raw,
+        <<"score_threshold">> => raw
+    };
+fields(<<"openai.types.responses.file_search_tool_param:RankingOptionsHybridSearch">>) ->
+    #{
+        <<"embedding_weight">> => raw,
+        <<"text_weight">> => raw
+    };
+fields(<<"openai.types.responses.function_shell_tool_param:FunctionShellToolParam">>) ->
+    #{
+        <<"type">> => raw,
+        <<"allowed_callers">> => {list, raw},
+        <<"environment">> =>
+            {union, [
+                <<"openai.types.responses.container_auto_param:ContainerAutoParam">>,
+                <<"openai.types.responses.local_environment_param:LocalEnvironmentParam">>,
+                <<"openai.types.responses.container_reference_param:ContainerReferenceParam">>
+            ]}
+    };
+fields(<<"openai.types.responses.function_tool_param:FunctionToolParam">>) ->
+    #{
+        <<"async">> => raw,
+        <<"name">> => raw,
+        <<"parameters">> => raw,
+        <<"strict">> => raw,
+        <<"type">> => raw,
+        <<"allowed_callers">> => {list, raw},
+        <<"defer_loading">> => raw,
+        <<"description">> => raw,
+        <<"output_schema">> => raw
+    };
+fields(<<"openai.types.responses.inline_skill_param:InlineSkillParam">>) ->
+    #{
+        <<"description">> => raw,
+        <<"name">> => raw,
+        <<"source">> =>
+            <<"openai.types.responses.inline_skill_source_param:InlineSkillSourceParam">>,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.inline_skill_source_param:InlineSkillSourceParam">>) ->
+    #{
+        <<"data">> => raw,
+        <<"media_type">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.local_environment_param:LocalEnvironmentParam">>) ->
+    #{
+        <<"type">> => raw,
+        <<"skills">> => {list, <<"openai.types.responses.local_skill_param:LocalSkillParam">>}
+    };
+fields(<<"openai.types.responses.local_skill_param:LocalSkillParam">>) ->
+    #{
+        <<"description">> => raw,
+        <<"name">> => raw,
+        <<"path">> => raw
+    };
+fields(<<"openai.types.responses.mcp_tool_call_error_param:HTTPError">>) ->
+    #{
+        <<"code">> => raw,
+        <<"message">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.mcp_tool_call_error_param:McpProtocolError">>) ->
+    #{
+        <<"code">> => raw,
+        <<"message">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.mcp_tool_call_error_param:McpToolExecutionError">>) ->
+    #{
+        <<"content">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.namespace_tool_param:NamespaceToolParam">>) ->
+    #{
+        <<"description">> => raw,
+        <<"name">> => raw,
+        <<"tools">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.namespace_tool_param:ToolFunction">>,
+                    <<"openai.types.responses.custom_tool_param:CustomToolParam">>
+                ]}},
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.namespace_tool_param:ToolFunction">>) ->
+    #{
+        <<"async">> => raw,
+        <<"name">> => raw,
+        <<"type">> => raw,
+        <<"allowed_callers">> => {list, raw},
+        <<"defer_loading">> => raw,
+        <<"description">> => raw,
+        <<"output_schema">> => raw,
+        <<"parameters">> => raw,
+        <<"strict">> => raw
+    };
+fields(<<"openai.types.responses.response_code_interpreter_tool_call_param:OutputImage">>) ->
+    #{
+        <<"type">> => raw,
+        <<"url">> => raw
+    };
+fields(<<"openai.types.responses.response_code_interpreter_tool_call_param:OutputLogs">>) ->
+    #{
+        <<"logs">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_code_interpreter_tool_call_param:ResponseCodeInterpreterToolCallParam">>
+) ->
+    #{
+        <<"id">> => raw,
+        <<"code">> => raw,
+        <<"container_id">> => raw,
+        <<"outputs">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.response_code_interpreter_tool_call_param:OutputLogs">>,
+                    <<"openai.types.responses.response_code_interpreter_tool_call_param:OutputImage">>
+                ]}},
+        <<"status">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_compaction_item_param_param:ResponseCompactionItemParamParam">>
+) ->
+    #{
+        <<"encrypted_content">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_computer_tool_call_output_screenshot_param:ResponseComputerToolCallOutputScreenshotParam">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"file_id">> => raw,
+        <<"image_url">> => raw
+    };
+fields(<<"openai.types.responses.response_computer_tool_call_param:ActionClick">>) ->
+    #{
+        <<"button">> => raw,
+        <<"type">> => raw,
+        <<"x">> => raw,
+        <<"y">> => raw,
+        <<"keys">> => {list, raw}
+    };
+fields(<<"openai.types.responses.response_computer_tool_call_param:ActionDoubleClick">>) ->
+    #{
+        <<"keys">> => {list, raw},
+        <<"type">> => raw,
+        <<"x">> => raw,
+        <<"y">> => raw
+    };
+fields(<<"openai.types.responses.response_computer_tool_call_param:ActionDrag">>) ->
+    #{
+        <<"path">> =>
+            {list, <<"openai.types.responses.response_computer_tool_call_param:ActionDragPath">>},
+        <<"type">> => raw,
+        <<"keys">> => {list, raw}
+    };
+fields(<<"openai.types.responses.response_computer_tool_call_param:ActionDragPath">>) ->
+    #{
+        <<"x">> => raw,
+        <<"y">> => raw
+    };
+fields(<<"openai.types.responses.response_computer_tool_call_param:ActionKeypress">>) ->
+    #{
+        <<"keys">> => {list, raw},
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_computer_tool_call_param:ActionMove">>) ->
+    #{
+        <<"type">> => raw,
+        <<"x">> => raw,
+        <<"y">> => raw,
+        <<"keys">> => {list, raw}
+    };
+fields(<<"openai.types.responses.response_computer_tool_call_param:ActionScreenshot">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_computer_tool_call_param:ActionScroll">>) ->
+    #{
+        <<"scroll_x">> => raw,
+        <<"scroll_y">> => raw,
+        <<"type">> => raw,
+        <<"x">> => raw,
+        <<"y">> => raw,
+        <<"keys">> => {list, raw}
+    };
+fields(<<"openai.types.responses.response_computer_tool_call_param:ActionType">>) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_computer_tool_call_param:ActionWait">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_computer_tool_call_param:PendingSafetyCheck">>) ->
+    #{
+        <<"id">> => raw,
+        <<"code">> => raw,
+        <<"message">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_computer_tool_call_param:ResponseComputerToolCallParam">>
+) ->
+    #{
+        <<"id">> => raw,
+        <<"call_id">> => raw,
+        <<"pending_safety_checks">> =>
+            {list,
+                <<"openai.types.responses.response_computer_tool_call_param:PendingSafetyCheck">>},
+        <<"status">> => raw,
+        <<"type">> => raw,
+        <<"action">> =>
+            {union, [
+                <<"openai.types.responses.response_computer_tool_call_param:ActionClick">>,
+                <<"openai.types.responses.response_computer_tool_call_param:ActionDoubleClick">>,
+                <<"openai.types.responses.response_computer_tool_call_param:ActionDrag">>,
+                <<"openai.types.responses.response_computer_tool_call_param:ActionKeypress">>,
+                <<"openai.types.responses.response_computer_tool_call_param:ActionMove">>,
+                <<"openai.types.responses.response_computer_tool_call_param:ActionScreenshot">>,
+                <<"openai.types.responses.response_computer_tool_call_param:ActionScroll">>,
+                <<"openai.types.responses.response_computer_tool_call_param:ActionType">>,
+                <<"openai.types.responses.response_computer_tool_call_param:ActionWait">>
+            ]},
+        <<"actions">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.computer_action_list_param:Click">>,
+                    <<"openai.types.responses.computer_action_list_param:DoubleClick">>,
+                    <<"openai.types.responses.computer_action_list_param:Drag">>,
+                    <<"openai.types.responses.computer_action_list_param:Keypress">>,
+                    <<"openai.types.responses.computer_action_list_param:Move">>,
+                    <<"openai.types.responses.computer_action_list_param:Screenshot">>,
+                    <<"openai.types.responses.computer_action_list_param:Scroll">>,
+                    <<"openai.types.responses.computer_action_list_param:Type">>,
+                    <<"openai.types.responses.computer_action_list_param:Wait">>
+                ]}}
+    };
+fields(<<"openai.types.responses.response_configuration_update_item_param_param:Reasoning">>) ->
+    #{<<"effort">> => raw};
+fields(
+    <<"openai.types.responses.response_configuration_update_item_param_param:ResponseConfigurationUpdateItemParamParam">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"reasoning">> =>
+            <<"openai.types.responses.response_configuration_update_item_param_param:Reasoning">>,
+        <<"text">> =>
+            <<"openai.types.responses.response_configuration_update_item_param_param:Text">>
+    };
+fields(<<"openai.types.responses.response_configuration_update_item_param_param:Text">>) ->
+    #{
+        <<"format">> =>
+            {union, [
+                <<"openai.types.shared_params.response_format_text:ResponseFormatText">>,
+                <<"openai.types.responses.response_format_text_json_schema_config_param:ResponseFormatTextJSONSchemaConfigParam">>
+            ]}
+    };
+fields(<<"openai.types.responses.response_custom_tool_call_output_param:CallerDirect">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_custom_tool_call_output_param:CallerProgram">>) ->
+    #{
+        <<"caller_id">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_custom_tool_call_output_param:ResponseCustomToolCallOutputParam">>
+) ->
+    #{
+        <<"call_id">> => raw,
+        <<"output">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.responses.response_input_text_param:ResponseInputTextParam">>,
+                        <<"openai.types.responses.response_input_image_param:ResponseInputImageParam">>,
+                        <<"openai.types.responses.response_input_file_param:ResponseInputFileParam">>
+                    ]}}
+            ]},
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"caller">> =>
+            {union, [
+                <<"openai.types.responses.response_custom_tool_call_output_param:CallerDirect">>,
+                <<"openai.types.responses.response_custom_tool_call_output_param:CallerProgram">>
+            ]}
+    };
+fields(<<"openai.types.responses.response_custom_tool_call_param:CallerDirect">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_custom_tool_call_param:CallerProgram">>) ->
+    #{
+        <<"caller_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_custom_tool_call_param:ResponseCustomToolCallParam">>) ->
+    #{
+        <<"async">> => raw,
+        <<"call_id">> => raw,
+        <<"input">> => raw,
+        <<"name">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"caller">> =>
+            {union, [
+                <<"openai.types.responses.response_custom_tool_call_param:CallerDirect">>,
+                <<"openai.types.responses.response_custom_tool_call_param:CallerProgram">>
+            ]},
+        <<"namespace">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_file_search_tool_call_param:ResponseFileSearchToolCallParam">>
+) ->
+    #{
+        <<"id">> => raw,
+        <<"queries">> => {list, raw},
+        <<"status">> => raw,
+        <<"type">> => raw,
+        <<"results">> =>
+            {list, <<"openai.types.responses.response_file_search_tool_call_param:Result">>}
+    };
+fields(<<"openai.types.responses.response_file_search_tool_call_param:Result">>) ->
+    #{
+        <<"attributes">> => raw,
+        <<"file_id">> => raw,
+        <<"filename">> => raw,
+        <<"score">> => raw,
+        <<"text">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_format_text_json_schema_config_param:ResponseFormatTextJSONSchemaConfigParam">>
+) ->
+    #{
+        <<"name">> => raw,
+        <<"schema">> => raw,
+        <<"type">> => raw,
+        <<"description">> => raw,
+        <<"strict">> => raw
+    };
+fields(<<"openai.types.responses.response_function_shell_call_output_content_param:OutcomeExit">>) ->
+    #{
+        <<"exit_code">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_function_shell_call_output_content_param:OutcomeTimeout">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.responses.response_function_shell_call_output_content_param:ResponseFunctionShellCallOutputContentParam">>
+) ->
+    #{
+        <<"outcome">> =>
+            {union, [
+                <<"openai.types.responses.response_function_shell_call_output_content_param:OutcomeTimeout">>,
+                <<"openai.types.responses.response_function_shell_call_output_content_param:OutcomeExit">>
+            ]},
+        <<"stderr">> => raw,
+        <<"stdout">> => raw
+    };
+fields(<<"openai.types.responses.response_function_tool_call_param:CallerDirect">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_function_tool_call_param:CallerProgram">>) ->
+    #{
+        <<"caller_id">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_function_tool_call_param:ResponseFunctionToolCallParam">>
+) ->
+    #{
+        <<"async">> => raw,
+        <<"arguments">> => raw,
+        <<"call_id">> => raw,
+        <<"name">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"caller">> =>
+            {union, [
+                <<"openai.types.responses.response_function_tool_call_param:CallerDirect">>,
+                <<"openai.types.responses.response_function_tool_call_param:CallerProgram">>
+            ]},
+        <<"namespace">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.responses.response_function_web_search_param:ActionFind">>) ->
+    #{
+        <<"pattern">> => raw,
+        <<"type">> => raw,
+        <<"url">> => raw
+    };
+fields(<<"openai.types.responses.response_function_web_search_param:ActionOpenPage">>) ->
+    #{
+        <<"type">> => raw,
+        <<"url">> => raw
+    };
+fields(<<"openai.types.responses.response_function_web_search_param:ActionSearch">>) ->
+    #{
+        <<"type">> => raw,
+        <<"queries">> => {list, raw},
+        <<"query">> => raw,
+        <<"sources">> =>
+            {list,
+                <<"openai.types.responses.response_function_web_search_param:ActionSearchSource">>}
+    };
+fields(<<"openai.types.responses.response_function_web_search_param:ActionSearchSource">>) ->
+    #{
+        <<"type">> => raw,
+        <<"url">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_function_web_search_param:ResponseFunctionWebSearchParam">>
+) ->
+    #{
+        <<"id">> => raw,
+        <<"action">> =>
+            {union, [
+                <<"openai.types.responses.response_function_web_search_param:ActionSearch">>,
+                <<"openai.types.responses.response_function_web_search_param:ActionOpenPage">>,
+                <<"openai.types.responses.response_function_web_search_param:ActionFind">>
+            ]},
+        <<"status">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_file_content_param:PromptCacheBreakpoint">>) ->
+    #{
+        <<"mode">> => raw,
+        <<"ttl">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_input_file_content_param:ResponseInputFileContentParam">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"detail">> => raw,
+        <<"file_data">> => raw,
+        <<"file_id">> => raw,
+        <<"file_url">> => raw,
+        <<"filename">> => raw,
+        <<"prompt_cache_breakpoint">> =>
+            <<"openai.types.responses.response_input_file_content_param:PromptCacheBreakpoint">>
+    };
+fields(<<"openai.types.responses.response_input_file_param:PromptCacheBreakpoint">>) ->
+    #{
+        <<"mode">> => raw,
+        <<"ttl">> => raw
+    };
+fields(<<"openai.types.responses.response_input_file_param:ResponseInputFileParam">>) ->
+    #{
+        <<"type">> => raw,
+        <<"detail">> => raw,
+        <<"file_data">> => raw,
+        <<"file_id">> => raw,
+        <<"file_url">> => raw,
+        <<"filename">> => raw,
+        <<"prompt_cache_breakpoint">> =>
+            <<"openai.types.responses.response_input_file_param:PromptCacheBreakpoint">>
+    };
+fields(<<"openai.types.responses.response_input_image_content_param:PromptCacheBreakpoint">>) ->
+    #{
+        <<"mode">> => raw,
+        <<"ttl">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_input_image_content_param:ResponseInputImageContentParam">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"detail">> => raw,
+        <<"file_id">> => raw,
+        <<"image_url">> => raw,
+        <<"prompt_cache_breakpoint">> =>
+            <<"openai.types.responses.response_input_image_content_param:PromptCacheBreakpoint">>
+    };
+fields(<<"openai.types.responses.response_input_image_param:PromptCacheBreakpoint">>) ->
+    #{
+        <<"mode">> => raw,
+        <<"ttl">> => raw
+    };
+fields(<<"openai.types.responses.response_input_image_param:ResponseInputImageParam">>) ->
+    #{
+        <<"detail">> => raw,
+        <<"type">> => raw,
+        <<"file_id">> => raw,
+        <<"image_url">> => raw,
+        <<"prompt_cache_breakpoint">> =>
+            <<"openai.types.responses.response_input_image_param:PromptCacheBreakpoint">>
+    };
+fields(<<"openai.types.responses.response_input_item_param:AdditionalTools">>) ->
+    #{
+        <<"role">> => raw,
+        <<"tools">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.function_tool_param:FunctionToolParam">>,
+                    <<"openai.types.responses.file_search_tool_param:FileSearchToolParam">>,
+                    <<"openai.types.responses.computer_tool_param:ComputerToolParam">>,
+                    <<"openai.types.responses.computer_use_preview_tool_param:ComputerUsePreviewToolParam">>,
+                    <<"openai.types.responses.web_search_tool_param:WebSearchToolParam">>,
+                    <<"openai.types.responses.tool_param:Mcp">>,
+                    <<"openai.types.responses.tool_param:CodeInterpreter">>,
+                    <<"openai.types.responses.tool_param:ProgrammaticToolCalling">>,
+                    <<"openai.types.responses.tool_param:ImageGeneration">>,
+                    <<"openai.types.responses.tool_param:LocalShell">>,
+                    <<"openai.types.responses.function_shell_tool_param:FunctionShellToolParam">>,
+                    <<"openai.types.responses.custom_tool_param:CustomToolParam">>,
+                    <<"openai.types.responses.namespace_tool_param:NamespaceToolParam">>,
+                    <<"openai.types.responses.tool_search_tool_param:ToolSearchToolParam">>,
+                    <<"openai.types.responses.web_search_preview_tool_param:WebSearchPreviewToolParam">>,
+                    <<"openai.types.responses.apply_patch_tool_param:ApplyPatchToolParam">>
+                ]}},
+        <<"type">> => raw,
+        <<"id">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:ApplyPatchCall">>) ->
+    #{
+        <<"call_id">> => raw,
+        <<"operation">> =>
+            {union, [
+                <<"openai.types.responses.response_input_item_param:ApplyPatchCallOperationCreateFile">>,
+                <<"openai.types.responses.response_input_item_param:ApplyPatchCallOperationDeleteFile">>,
+                <<"openai.types.responses.response_input_item_param:ApplyPatchCallOperationUpdateFile">>
+            ]},
+        <<"status">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"caller">> =>
+            {union, [
+                <<"openai.types.responses.response_input_item_param:ApplyPatchCallCallerDirect">>,
+                <<"openai.types.responses.response_input_item_param:ApplyPatchCallCallerProgram">>
+            ]}
+    };
+fields(<<"openai.types.responses.response_input_item_param:ApplyPatchCallCallerDirect">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_input_item_param:ApplyPatchCallCallerProgram">>) ->
+    #{
+        <<"caller_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:ApplyPatchCallOperationCreateFile">>) ->
+    #{
+        <<"diff">> => raw,
+        <<"path">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:ApplyPatchCallOperationDeleteFile">>) ->
+    #{
+        <<"path">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:ApplyPatchCallOperationUpdateFile">>) ->
+    #{
+        <<"diff">> => raw,
+        <<"path">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:ApplyPatchCallOutput">>) ->
+    #{
+        <<"call_id">> => raw,
+        <<"status">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"caller">> =>
+            {union, [
+                <<"openai.types.responses.response_input_item_param:ApplyPatchCallOutputCallerDirect">>,
+                <<"openai.types.responses.response_input_item_param:ApplyPatchCallOutputCallerProgram">>
+            ]},
+        <<"output">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:ApplyPatchCallOutputCallerDirect">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_input_item_param:ApplyPatchCallOutputCallerProgram">>) ->
+    #{
+        <<"caller_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:CompactionTrigger">>) ->
+    #{
+        <<"type">> => raw,
+        <<"id">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:ComputerCallOutput">>) ->
+    #{
+        <<"call_id">> => raw,
+        <<"output">> =>
+            <<"openai.types.responses.response_computer_tool_call_output_screenshot_param:ResponseComputerToolCallOutputScreenshotParam">>,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"acknowledged_safety_checks">> =>
+            {list,
+                <<"openai.types.responses.response_input_item_param:ComputerCallOutputAcknowledgedSafetyCheck">>},
+        <<"status">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_input_item_param:ComputerCallOutputAcknowledgedSafetyCheck">>
+) ->
+    #{
+        <<"id">> => raw,
+        <<"code">> => raw,
+        <<"message">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:FunctionCallOutput">>) ->
+    #{
+        <<"output">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.responses.response_input_text_content_param:ResponseInputTextContentParam">>,
+                        <<"openai.types.responses.response_input_image_content_param:ResponseInputImageContentParam">>,
+                        <<"openai.types.responses.response_input_file_content_param:ResponseInputFileContentParam">>
+                    ]}}
+            ]},
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"call_id">> => raw,
+        <<"caller">> =>
+            {union, [
+                <<"openai.types.responses.response_input_item_param:FunctionCallOutputCallerDirect">>,
+                <<"openai.types.responses.response_input_item_param:FunctionCallOutputCallerProgram">>
+            ]},
+        <<"name">> => raw,
+        <<"namespace">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:FunctionCallOutputCallerDirect">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_input_item_param:FunctionCallOutputCallerProgram">>) ->
+    #{
+        <<"caller_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:ImageGenerationCall">>) ->
+    #{
+        <<"id">> => raw,
+        <<"result">> => raw,
+        <<"status">> => raw,
+        <<"type">> => raw,
+        <<"action">> => raw,
+        <<"background">> => raw,
+        <<"error">> =>
+            <<"openai.types.responses.response_input_item_param:ImageGenerationCallError">>,
+        <<"output_format">> => raw,
+        <<"quality">> => raw,
+        <<"revised_prompt">> => raw,
+        <<"size">> => raw,
+        <<"svg_usage">> =>
+            <<"openai.types.responses.response_input_item_param:ImageGenerationCallSvgUsage">>
+    };
+fields(<<"openai.types.responses.response_input_item_param:ImageGenerationCallError">>) ->
+    #{
+        <<"code">> => raw,
+        <<"message">> => raw,
+        <<"param">> => raw,
+        <<"type">> => raw,
+        <<"moderation_details">> =>
+            <<"openai.types.responses.response_input_item_param:ImageGenerationCallErrorModerationDetails">>
+    };
+fields(
+    <<"openai.types.responses.response_input_item_param:ImageGenerationCallErrorModerationDetails">>
+) ->
+    #{
+        <<"categories">> => {list, raw},
+        <<"moderation_stage">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:ImageGenerationCallSvgUsage">>) ->
+    #{
+        <<"input_tokens">> => raw,
+        <<"model">> => raw,
+        <<"output_tokens">> => raw,
+        <<"reasoning_tokens">> => raw,
+        <<"total_tokens">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:ItemReference">>) ->
+    #{
+        <<"id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:LocalShellCall">>) ->
+    #{
+        <<"id">> => raw,
+        <<"action">> => <<"openai.types.responses.response_input_item_param:LocalShellCallAction">>,
+        <<"call_id">> => raw,
+        <<"status">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:LocalShellCallAction">>) ->
+    #{
+        <<"command">> => {list, raw},
+        <<"env">> => raw,
+        <<"type">> => raw,
+        <<"timeout_ms">> => raw,
+        <<"user">> => raw,
+        <<"working_directory">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:LocalShellCallOutput">>) ->
+    #{
+        <<"id">> => raw,
+        <<"output">> => raw,
+        <<"type">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:McpApprovalRequest">>) ->
+    #{
+        <<"id">> => raw,
+        <<"arguments">> => raw,
+        <<"name">> => raw,
+        <<"server_label">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:McpApprovalResponse">>) ->
+    #{
+        <<"approval_request_id">> => raw,
+        <<"approve">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"reason">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:McpCall">>) ->
+    #{
+        <<"id">> => raw,
+        <<"arguments">> => raw,
+        <<"name">> => raw,
+        <<"server_label">> => raw,
+        <<"type">> => raw,
+        <<"approval_request_id">> => raw,
+        <<"error">> =>
+            {union, [
+                <<"openai.types.responses.mcp_tool_call_error_param:McpProtocolError">>,
+                <<"openai.types.responses.mcp_tool_call_error_param:McpToolExecutionError">>,
+                <<"openai.types.responses.mcp_tool_call_error_param:HTTPError">>
+            ]},
+        <<"output">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:McpListTools">>) ->
+    #{
+        <<"id">> => raw,
+        <<"server_label">> => raw,
+        <<"tools">> =>
+            {list, <<"openai.types.responses.response_input_item_param:McpListToolsTool">>},
+        <<"type">> => raw,
+        <<"error">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:McpListToolsTool">>) ->
+    #{
+        <<"input_schema">> => raw,
+        <<"name">> => raw,
+        <<"annotations">> => raw,
+        <<"description">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:Message">>) ->
+    #{
+        <<"content">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.response_input_text_param:ResponseInputTextParam">>,
+                    <<"openai.types.responses.response_input_image_param:ResponseInputImageParam">>,
+                    <<"openai.types.responses.response_input_file_param:ResponseInputFileParam">>
+                ]}},
+        <<"role">> => raw,
+        <<"status">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:Program">>) ->
+    #{
+        <<"id">> => raw,
+        <<"call_id">> => raw,
+        <<"code">> => raw,
+        <<"fingerprint">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:ProgramOutput">>) ->
+    #{
+        <<"id">> => raw,
+        <<"call_id">> => raw,
+        <<"result">> => raw,
+        <<"status">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:ShellCall">>) ->
+    #{
+        <<"action">> => <<"openai.types.responses.response_input_item_param:ShellCallAction">>,
+        <<"call_id">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"caller">> =>
+            {union, [
+                <<"openai.types.responses.response_input_item_param:ShellCallCallerDirect">>,
+                <<"openai.types.responses.response_input_item_param:ShellCallCallerProgram">>
+            ]},
+        <<"environment">> =>
+            {union, [
+                <<"openai.types.responses.local_environment_param:LocalEnvironmentParam">>,
+                <<"openai.types.responses.container_reference_param:ContainerReferenceParam">>
+            ]},
+        <<"status">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:ShellCallAction">>) ->
+    #{
+        <<"commands">> => {list, raw},
+        <<"max_output_length">> => raw,
+        <<"timeout_ms">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:ShellCallCallerDirect">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_input_item_param:ShellCallCallerProgram">>) ->
+    #{
+        <<"caller_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:ShellCallOutput">>) ->
+    #{
+        <<"call_id">> => raw,
+        <<"output">> =>
+            {list,
+                <<"openai.types.responses.response_function_shell_call_output_content_param:ResponseFunctionShellCallOutputContentParam">>},
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"caller">> =>
+            {union, [
+                <<"openai.types.responses.response_input_item_param:ShellCallOutputCallerDirect">>,
+                <<"openai.types.responses.response_input_item_param:ShellCallOutputCallerProgram">>
+            ]},
+        <<"max_output_length">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:ShellCallOutputCallerDirect">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_input_item_param:ShellCallOutputCallerProgram">>) ->
+    #{
+        <<"caller_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_item_param:ToolSearchCall">>) ->
+    #{
+        <<"arguments">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"call_id">> => raw,
+        <<"execution">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.responses.response_input_text_content_param:PromptCacheBreakpoint">>) ->
+    #{
+        <<"mode">> => raw,
+        <<"ttl">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_input_text_content_param:ResponseInputTextContentParam">>
+) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw,
+        <<"prompt_cache_breakpoint">> =>
+            <<"openai.types.responses.response_input_text_content_param:PromptCacheBreakpoint">>
+    };
+fields(<<"openai.types.responses.response_output_message_param:ResponseOutputMessageParam">>) ->
+    #{
+        <<"id">> => raw,
+        <<"content">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.response_output_text_param:ResponseOutputTextParam">>,
+                    <<"openai.types.responses.response_output_refusal_param:ResponseOutputRefusalParam">>
+                ]}},
+        <<"role">> => raw,
+        <<"status">> => raw,
+        <<"type">> => raw,
+        <<"phase">> => raw
+    };
+fields(<<"openai.types.responses.response_output_refusal_param:ResponseOutputRefusalParam">>) ->
+    #{
+        <<"refusal">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_output_text_param:AnnotationContainerFileCitation">>) ->
+    #{
+        <<"container_id">> => raw,
+        <<"end_index">> => raw,
+        <<"file_id">> => raw,
+        <<"filename">> => raw,
+        <<"start_index">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_output_text_param:AnnotationFileCitation">>) ->
+    #{
+        <<"file_id">> => raw,
+        <<"filename">> => raw,
+        <<"index">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_output_text_param:AnnotationFilePath">>) ->
+    #{
+        <<"file_id">> => raw,
+        <<"index">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_output_text_param:AnnotationURLCitation">>) ->
+    #{
+        <<"end_index">> => raw,
+        <<"start_index">> => raw,
+        <<"title">> => raw,
+        <<"type">> => raw,
+        <<"url">> => raw
+    };
+fields(<<"openai.types.responses.response_output_text_param:Logprob">>) ->
+    #{
+        <<"token">> => raw,
+        <<"bytes">> => {list, raw},
+        <<"logprob">> => raw,
+        <<"top_logprobs">> =>
+            {list, <<"openai.types.responses.response_output_text_param:LogprobTopLogprob">>}
+    };
+fields(<<"openai.types.responses.response_output_text_param:LogprobTopLogprob">>) ->
+    #{
+        <<"token">> => raw,
+        <<"bytes">> => {list, raw},
+        <<"logprob">> => raw
+    };
+fields(<<"openai.types.responses.response_output_text_param:ResponseOutputTextParam">>) ->
+    #{
+        <<"annotations">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.response_output_text_param:AnnotationFileCitation">>,
+                    <<"openai.types.responses.response_output_text_param:AnnotationURLCitation">>,
+                    <<"openai.types.responses.response_output_text_param:AnnotationContainerFileCitation">>,
+                    <<"openai.types.responses.response_output_text_param:AnnotationFilePath">>
+                ]}},
+        <<"text">> => raw,
+        <<"type">> => raw,
+        <<"logprobs">> => {list, <<"openai.types.responses.response_output_text_param:Logprob">>}
+    };
+fields(<<"openai.types.responses.response_prompt_param:ResponsePromptParam">>) ->
+    #{
+        <<"id">> => raw,
+        <<"variables">> => raw,
+        <<"version">> => raw
+    };
+fields(<<"openai.types.responses.response_reasoning_item_param:Content">>) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_reasoning_item_param:ResponseReasoningItemParam">>) ->
+    #{
+        <<"id">> => raw,
+        <<"summary">> => {list, <<"openai.types.responses.response_reasoning_item_param:Summary">>},
+        <<"type">> => raw,
+        <<"content">> => {list, <<"openai.types.responses.response_reasoning_item_param:Content">>},
+        <<"encrypted_content">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.responses.response_reasoning_item_param:Summary">>) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_tool_search_output_item_param_param:ResponseToolSearchOutputItemParamParam">>
+) ->
+    #{
+        <<"tools">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.function_tool_param:FunctionToolParam">>,
+                    <<"openai.types.responses.file_search_tool_param:FileSearchToolParam">>,
+                    <<"openai.types.responses.computer_tool_param:ComputerToolParam">>,
+                    <<"openai.types.responses.computer_use_preview_tool_param:ComputerUsePreviewToolParam">>,
+                    <<"openai.types.responses.web_search_tool_param:WebSearchToolParam">>,
+                    <<"openai.types.responses.response_tool_search_output_item_param_param:ToolMcp">>,
+                    <<"openai.types.responses.response_tool_search_output_item_param_param:ToolCodeInterpreter">>,
+                    <<"openai.types.responses.response_tool_search_output_item_param_param:ToolProgrammaticToolCalling">>,
+                    <<"openai.types.responses.response_tool_search_output_item_param_param:ToolImageGeneration">>,
+                    <<"openai.types.responses.response_tool_search_output_item_param_param:ToolLocalShell">>,
+                    <<"openai.types.responses.function_shell_tool_param:FunctionShellToolParam">>,
+                    <<"openai.types.responses.custom_tool_param:CustomToolParam">>,
+                    <<"openai.types.responses.tool_search_output_namespace_tool_param:ToolSearchOutputNamespaceToolParam">>,
+                    <<"openai.types.responses.tool_search_tool_param:ToolSearchToolParam">>,
+                    <<"openai.types.responses.web_search_preview_tool_param:WebSearchPreviewToolParam">>,
+                    <<"openai.types.responses.apply_patch_tool_param:ApplyPatchToolParam">>
+                ]}},
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"call_id">> => raw,
+        <<"execution">> => raw,
+        <<"status">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_tool_search_output_item_param_param:ToolCodeInterpreter">>
+) ->
+    #{
+        <<"container">> =>
+            {union, [
+                raw,
+                <<"openai.types.responses.response_tool_search_output_item_param_param:ToolCodeInterpreterContainerCodeInterpreterToolAuto">>
+            ]},
+        <<"type">> => raw,
+        <<"allowed_callers">> => {list, raw}
+    };
+fields(
+    <<"openai.types.responses.response_tool_search_output_item_param_param:ToolCodeInterpreterContainerCodeInterpreterToolAuto">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"file_ids">> => {list, raw},
+        <<"memory_limit">> => raw,
+        <<"network_policy">> =>
+            {union, [
+                <<"openai.types.responses.container_network_policy_disabled_param:ContainerNetworkPolicyDisabledParam">>,
+                <<"openai.types.responses.container_network_policy_allowlist_param:ContainerNetworkPolicyAllowlistParam">>
+            ]}
+    };
+fields(
+    <<"openai.types.responses.response_tool_search_output_item_param_param:ToolImageGeneration">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"action">> => raw,
+        <<"background">> => raw,
+        <<"complexity">> => raw,
+        <<"frame_count">> => raw,
+        <<"frame_duration_ms">> => raw,
+        <<"input_fidelity">> => raw,
+        <<"input_image_mask">> =>
+            <<"openai.types.responses.response_tool_search_output_item_param_param:ToolImageGenerationInputImageMask">>,
+        <<"model">> => raw,
+        <<"moderation">> => raw,
+        <<"output_compression">> => raw,
+        <<"output_format">> => raw,
+        <<"partial_images">> => raw,
+        <<"quality">> => raw,
+        <<"size">> => raw,
+        <<"svg">> =>
+            <<"openai.types.responses.response_tool_search_output_item_param_param:ToolImageGenerationSvg">>
+    };
+fields(
+    <<"openai.types.responses.response_tool_search_output_item_param_param:ToolImageGenerationInputImageMask">>
+) ->
+    #{
+        <<"file_id">> => raw,
+        <<"image_url">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_tool_search_output_item_param_param:ToolImageGenerationSvg">>
+) ->
+    #{
+        <<"model">> => raw,
+        <<"reasoning">> =>
+            <<"openai.types.responses.response_tool_search_output_item_param_param:ToolImageGenerationSvgReasoning">>
+    };
+fields(
+    <<"openai.types.responses.response_tool_search_output_item_param_param:ToolImageGenerationSvgReasoning">>
+) ->
+    #{<<"effort">> => raw};
+fields(<<"openai.types.responses.response_tool_search_output_item_param_param:ToolLocalShell">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_tool_search_output_item_param_param:ToolMcp">>) ->
+    #{
+        <<"server_label">> => raw,
+        <<"type">> => raw,
+        <<"allowed_callers">> => {list, raw},
+        <<"allowed_tools">> =>
+            {union, [
+                {list, raw},
+                <<"openai.types.responses.response_tool_search_output_item_param_param:ToolMcpAllowedToolsMcpToolFilter">>
+            ]},
+        <<"authorization">> => raw,
+        <<"connector_id">> => raw,
+        <<"defer_loading">> => raw,
+        <<"headers">> => raw,
+        <<"require_approval">> =>
+            {union, [
+                <<"openai.types.responses.response_tool_search_output_item_param_param:ToolMcpRequireApprovalMcpToolApprovalFilter">>,
+                raw
+            ]},
+        <<"server_description">> => raw,
+        <<"server_url">> => raw,
+        <<"tunnel_id">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_tool_search_output_item_param_param:ToolMcpAllowedToolsMcpToolFilter">>
+) ->
+    #{
+        <<"read_only">> => raw,
+        <<"tool_names">> => {list, raw}
+    };
+fields(
+    <<"openai.types.responses.response_tool_search_output_item_param_param:ToolMcpRequireApprovalMcpToolApprovalFilter">>
+) ->
+    #{
+        <<"always">> =>
+            <<"openai.types.responses.response_tool_search_output_item_param_param:ToolMcpRequireApprovalMcpToolApprovalFilterAlways">>,
+        <<"never">> =>
+            <<"openai.types.responses.response_tool_search_output_item_param_param:ToolMcpRequireApprovalMcpToolApprovalFilterNever">>
+    };
+fields(
+    <<"openai.types.responses.response_tool_search_output_item_param_param:ToolMcpRequireApprovalMcpToolApprovalFilterAlways">>
+) ->
+    #{
+        <<"read_only">> => raw,
+        <<"tool_names">> => {list, raw}
+    };
+fields(
+    <<"openai.types.responses.response_tool_search_output_item_param_param:ToolMcpRequireApprovalMcpToolApprovalFilterNever">>
+) ->
+    #{
+        <<"read_only">> => raw,
+        <<"tool_names">> => {list, raw}
+    };
+fields(
+    <<"openai.types.responses.response_tool_search_output_item_param_param:ToolProgrammaticToolCalling">>
+) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.skill_reference_param:SkillReferenceParam">>) ->
+    #{
+        <<"skill_id">> => raw,
+        <<"type">> => raw,
+        <<"version">> => raw
+    };
+fields(<<"openai.types.responses.tool_choice_function_param:ToolChoiceFunctionParam">>) ->
+    #{
+        <<"name">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.tool_choice_mcp_param:ToolChoiceMcpParam">>) ->
+    #{
+        <<"server_label">> => raw,
+        <<"type">> => raw,
+        <<"name">> => raw
+    };
+fields(<<"openai.types.responses.tool_param:CodeInterpreter">>) ->
+    #{
+        <<"container">> =>
+            {union, [
+                raw,
+                <<"openai.types.responses.tool_param:CodeInterpreterContainerCodeInterpreterToolAuto">>
+            ]},
+        <<"type">> => raw,
+        <<"allowed_callers">> => {list, raw}
+    };
+fields(<<"openai.types.responses.tool_param:CodeInterpreterContainerCodeInterpreterToolAuto">>) ->
+    #{
+        <<"type">> => raw,
+        <<"file_ids">> => {list, raw},
+        <<"memory_limit">> => raw,
+        <<"network_policy">> =>
+            {union, [
+                <<"openai.types.responses.container_network_policy_disabled_param:ContainerNetworkPolicyDisabledParam">>,
+                <<"openai.types.responses.container_network_policy_allowlist_param:ContainerNetworkPolicyAllowlistParam">>
+            ]}
+    };
+fields(<<"openai.types.responses.tool_param:ImageGeneration">>) ->
+    #{
+        <<"type">> => raw,
+        <<"action">> => raw,
+        <<"background">> => raw,
+        <<"complexity">> => raw,
+        <<"frame_count">> => raw,
+        <<"frame_duration_ms">> => raw,
+        <<"input_fidelity">> => raw,
+        <<"input_image_mask">> =>
+            <<"openai.types.responses.tool_param:ImageGenerationInputImageMask">>,
+        <<"model">> => raw,
+        <<"moderation">> => raw,
+        <<"output_compression">> => raw,
+        <<"output_format">> => raw,
+        <<"partial_images">> => raw,
+        <<"quality">> => raw,
+        <<"size">> => raw,
+        <<"svg">> => <<"openai.types.responses.tool_param:ImageGenerationSvg">>
+    };
+fields(<<"openai.types.responses.tool_param:ImageGenerationInputImageMask">>) ->
+    #{
+        <<"file_id">> => raw,
+        <<"image_url">> => raw
+    };
+fields(<<"openai.types.responses.tool_param:ImageGenerationSvg">>) ->
+    #{
+        <<"model">> => raw,
+        <<"reasoning">> => <<"openai.types.responses.tool_param:ImageGenerationSvgReasoning">>
+    };
+fields(<<"openai.types.responses.tool_param:ImageGenerationSvgReasoning">>) ->
+    #{<<"effort">> => raw};
+fields(<<"openai.types.responses.tool_param:LocalShell">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.tool_param:Mcp">>) ->
+    #{
+        <<"server_label">> => raw,
+        <<"type">> => raw,
+        <<"allowed_callers">> => {list, raw},
+        <<"allowed_tools">> =>
+            {union, [
+                {list, raw}, <<"openai.types.responses.tool_param:McpAllowedToolsMcpToolFilter">>
+            ]},
+        <<"authorization">> => raw,
+        <<"connector_id">> => raw,
+        <<"defer_loading">> => raw,
+        <<"headers">> => raw,
+        <<"require_approval">> =>
+            {union, [
+                <<"openai.types.responses.tool_param:McpRequireApprovalMcpToolApprovalFilter">>, raw
+            ]},
+        <<"server_description">> => raw,
+        <<"server_url">> => raw,
+        <<"tunnel_id">> => raw
+    };
+fields(<<"openai.types.responses.tool_param:McpAllowedToolsMcpToolFilter">>) ->
+    #{
+        <<"read_only">> => raw,
+        <<"tool_names">> => {list, raw}
+    };
+fields(<<"openai.types.responses.tool_param:McpRequireApprovalMcpToolApprovalFilter">>) ->
+    #{
+        <<"always">> =>
+            <<"openai.types.responses.tool_param:McpRequireApprovalMcpToolApprovalFilterAlways">>,
+        <<"never">> =>
+            <<"openai.types.responses.tool_param:McpRequireApprovalMcpToolApprovalFilterNever">>
+    };
+fields(<<"openai.types.responses.tool_param:McpRequireApprovalMcpToolApprovalFilterAlways">>) ->
+    #{
+        <<"read_only">> => raw,
+        <<"tool_names">> => {list, raw}
+    };
+fields(<<"openai.types.responses.tool_param:McpRequireApprovalMcpToolApprovalFilterNever">>) ->
+    #{
+        <<"read_only">> => raw,
+        <<"tool_names">> => {list, raw}
+    };
+fields(<<"openai.types.responses.tool_param:ProgrammaticToolCalling">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.tool_search_output_namespace_tool_param:ToolFunction">>) ->
+    #{
+        <<"async">> => raw,
+        <<"name">> => raw,
+        <<"type">> => raw,
+        <<"allowed_callers">> => {list, raw},
+        <<"defer_loading">> => raw,
+        <<"description">> => raw,
+        <<"output_schema">> => raw,
+        <<"parameters">> => raw,
+        <<"strict">> => raw
+    };
+fields(
+    <<"openai.types.responses.tool_search_output_namespace_tool_param:ToolSearchOutputNamespaceToolParam">>
+) ->
+    #{
+        <<"description">> => raw,
+        <<"name">> => raw,
+        <<"tools">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.tool_search_output_namespace_tool_param:ToolFunction">>,
+                    <<"openai.types.responses.custom_tool_param:CustomToolParam">>
+                ]}},
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.tool_search_tool_param:ToolSearchToolParam">>) ->
+    #{
+        <<"type">> => raw,
+        <<"description">> => raw,
+        <<"execution">> => raw,
+        <<"parameters">> => raw
+    };
+fields(<<"openai.types.responses.web_search_preview_tool_param:UserLocation">>) ->
+    #{
+        <<"type">> => raw,
+        <<"city">> => raw,
+        <<"country">> => raw,
+        <<"region">> => raw,
+        <<"timezone">> => raw
+    };
+fields(<<"openai.types.responses.web_search_preview_tool_param:WebSearchPreviewToolParam">>) ->
+    #{
+        <<"type">> => raw,
+        <<"search_content_types">> => {list, raw},
+        <<"search_context_size">> => raw,
+        <<"user_location">> =>
+            <<"openai.types.responses.web_search_preview_tool_param:UserLocation">>
+    };
+fields(<<"openai.types.responses.web_search_tool_param:Filters">>) ->
+    #{<<"allowed_domains">> => {list, raw}};
+fields(<<"openai.types.responses.web_search_tool_param:UserLocation">>) ->
+    #{
+        <<"city">> => raw,
+        <<"country">> => raw,
+        <<"region">> => raw,
+        <<"timezone">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.web_search_tool_param:WebSearchToolParam">>) ->
+    #{
+        <<"type">> => raw,
+        <<"external_web_access">> => raw,
+        <<"filters">> => <<"openai.types.responses.web_search_tool_param:Filters">>,
+        <<"search_context_size">> => raw,
+        <<"user_location">> => <<"openai.types.responses.web_search_tool_param:UserLocation">>
+    };
+fields(<<"openai.types.shared_params.custom_tool_input_format:Grammar">>) ->
+    #{
+        <<"definition">> => raw,
+        <<"syntax">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.shared_params.custom_tool_input_format:Text">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.shared_params.decision_input_json:DecisionInputJSON">>) ->
+    #{
+        <<"data">> => {union, [raw, {list, raw}]},
+        <<"type">> => raw
+    };
+fields(<<"openai.types.shared_params.decision_question_input_image:DecisionQuestionInputImage">>) ->
+    #{
+        <<"image_url">> => raw,
+        <<"type">> => raw,
+        <<"detail">> => raw
+    };
+fields(<<"openai.types.shared_params.decision_question_input_text:DecisionQuestionInputText">>) ->
+    #{
+        <<"text">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.shared_params.function_definition:FunctionDefinition">>) ->
+    #{
+        <<"name">> => raw,
+        <<"description">> => raw,
+        <<"parameters">> => raw,
+        <<"strict">> => raw
+    };
+fields(<<"openai.types.shared_params.response_format_json_object:ResponseFormatJSONObject">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.shared_params.response_format_json_schema:JSONSchema">>) ->
+    #{
+        <<"name">> => raw,
+        <<"description">> => raw,
+        <<"schema">> => raw,
+        <<"strict">> => raw
+    };
+fields(<<"openai.types.shared_params.response_format_json_schema:ResponseFormatJSONSchema">>) ->
+    #{
+        <<"json_schema">> =>
+            <<"openai.types.shared_params.response_format_json_schema:JSONSchema">>,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.shared_params.response_format_text:ResponseFormatText">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.skill_create_params:SkillCreateParams">>) ->
+    #{<<"files">> => {union, [{list, raw}, raw]}};
+fields(<<"openai.types.skill_list_params:SkillListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(<<"openai.types.skill_update_params:SkillUpdateParams">>) ->
+    #{<<"default_version">> => raw};
+fields(<<"openai.types.skills.version_create_params:VersionCreateParams">>) ->
+    #{
+        <<"default">> => raw,
+        <<"files">> => {union, [{list, raw}, raw]}
+    };
+fields(<<"openai.types.skills.version_list_params:VersionListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
 fields(_) ->
     #{}.
 
@@ -495,5 +5121,40 @@ materializes(Mode) ->
         vector_store_file,
         vector_store_file_deleted,
         file_content_response,
-        vector_store_file_batch
+        vector_store_file_batch,
+        completion,
+        container_create_response,
+        container_list_response,
+        container_retrieve_response,
+        file_create_response,
+        file_list_response,
+        file_retrieve_response,
+        content_provenance_check,
+        conversation,
+        conversation_deleted_resource,
+        conversation_item_list,
+        conversation_item,
+        decision,
+        eval_create_response,
+        eval_delete_response,
+        eval_list_response,
+        eval_retrieve_response,
+        eval_update_response,
+        run_cancel_response,
+        run_create_response,
+        run_delete_response,
+        run_list_response,
+        run_retrieve_response,
+        output_item_list_response,
+        output_item_retrieve_response,
+        live_create_response,
+        session_fork_response,
+        client_secret_create_response,
+        realtime_translation_client_secret_create_response,
+        safety_alert,
+        safety_case,
+        skill,
+        deleted_skill,
+        skill_version,
+        deleted_skill_version
     ]).

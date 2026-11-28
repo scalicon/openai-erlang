@@ -1194,7 +1194,10 @@ start_cursor(S) ->
             Adapted =
                 case maps:get(mode, S) of
                     M when
-                        M =:= transcription_event; M =:= image_gen_event; M =:= image_edit_event
+                        M =:= completion;
+                        M =:= transcription_event;
+                        M =:= image_gen_event;
+                        M =:= image_edit_event
                     ->
                         openai_stream:as_media(Cursor, M);
                     _ ->

@@ -74,9 +74,12 @@
     keys := [atom()],
     required := [atom()],
     schema := openai_resource_schema:shape(),
-    mode := openai_response:resource_mode(),
+    mode := openai_response:resource_mode() | none | media_bytes,
     page_kind := none | single | cursor | conversation_cursor,
-    beta := boolean()
+    beta := boolean(),
+    query_keys => [atom()],
+    encoding => json | {multipart, [atom()]} | sdp,
+    accept => binary()
 }.
 
 -doc false.
@@ -98,7 +101,7 @@ resource_call(
         mode := ItemMode,
         page_kind := PageKind,
         beta := Beta
-    },
+    } = Endpoint,
     Params,
     Options
 ) ->
@@ -114,9 +117,23 @@ resource_call(
                 Required
             ),
             Path = iolist_to_binary([resource_segment(Piece) || Piece <- Pieces]),
-            Data = typed_resource_json(Named, Schema),
+            Encoding = maps:get(encoding, Endpoint, json),
+            FileKeys =
+                case Encoding of
+                    {multipart, F} -> F;
+                    _ -> []
+                end,
+            Data = typed_resource_json(
+                maps:without([atom_to_binary(K) || K <- FileKeys], Named), Schema
+            ),
+            QueryKeys =
+                case Method of
+                    get -> maps:keys(Data);
+                    _ -> [atom_to_binary(K) || K <- maps:get(query_keys, Endpoint, [])]
+                end,
             Mode =
                 case PageKind of
+                    none when ItemMode =:= media_bytes -> binary;
                     none -> ItemMode;
                     _ -> page
                 end,
@@ -125,25 +142,72 @@ resource_call(
                     get -> #{};
                     _ -> Data
                 end,
-            {ok, O0} = resource_options(Input, Options, Mode),
+            BodyData = maps:without(QueryKeys, Input),
+            BaseOptions =
+                case ItemMode of
+                    completion -> maps:remove(stream_limits, Options);
+                    _ -> Options
+                end,
+            {ok, O0} = resource_options(BodyData, BaseOptions, Mode),
             H =
                 case Beta of
-                    true -> [{<<"OpenAI-Beta">>, <<"assistants=v2">>} | maps:get(headers, O0)];
-                    false -> maps:get(headers, O0)
+                    true ->
+                        [
+                            {<<"OpenAI-Beta">>, <<"assistants=v2">>}
+                            | resource_accept(Endpoint, maps:get(headers, O0))
+                        ];
+                    false ->
+                        resource_accept(Endpoint, maps:get(headers, O0))
                 end,
             {ok, Query} =
-                case Method of
-                    get -> merge_query(Data, maps:get(query, O0));
-                    _ -> {ok, maps:get(query, O0)}
+                case {Method, QueryKeys} of
+                    {get, _} -> merge_query(maps:with(QueryKeys, Data), maps:get(query, O0));
+                    {_, []} -> {ok, maps:get(query, O0)};
+                    _ -> merge_query(maps:with(QueryKeys, Data), maps:get(query, O0))
                 end,
             Wire0 = #{method => Method, path => Path, headers => H, query => Query},
             HasBody = Method =/= get andalso Keys =/= [],
-            Wire =
-                case {HasBody, maps:get(extra_body, Options, undefined)} of
-                    {false, Absent} when Absent =:= undefined; Absent =:= null -> Wire0;
-                    _ -> Wire0#{json => maps:get(json, O0)}
+            Wire = resource_payload(
+                #{
+                    encoding => Encoding,
+                    named => Named,
+                    data => maps:get(json, O0),
+                    has_body => HasBody,
+                    extra => maps:get(extra_body, Options, undefined)
+                },
+                Wire0
+            ),
+            Selected =
+                case maps:get(response_mode, O0) of
+                    binary when ItemMode =:= media_bytes -> media_bytes;
+                    {K, binary} when ItemMode =:= media_bytes -> {K, media_bytes};
+                    V -> V
                 end,
-            {ok, Wire, (maps:without([headers, query, json], O0))#{
+            StreamOptions =
+                case ItemMode of
+                    completion -> maps:with([stream_limits], Options);
+                    _ -> #{}
+                end,
+            Streaming =
+                case {ItemMode, maps:get(<<"stream">>, Named, false)} of
+                    {completion, true} ->
+                        true;
+                    {completion, V0} when
+                        V0 =:= false; V0 =:= null; V0 =:= omit; V0 =:= undefined
+                    ->
+                        false;
+                    {completion, _} ->
+                        error(invalid_stream);
+                    _ ->
+                        false
+                end,
+            EffectiveStream =
+                case ItemMode of
+                    completion -> StreamOptions#{stream => Streaming};
+                    _ -> #{}
+                end,
+            {ok, Wire, (maps:merge(maps:without([headers, query, json], O0), EffectiveStream))#{
+                response_mode => Selected,
                 security => #{bearer_auth => true}
             }}
         catch
@@ -164,6 +228,72 @@ resource_call(
         Error ->
             Error
     end.
+
+%% Endpoint defaults remain before caller headers, including omission markers.
+-spec resource_accept(resource_endpoint(), headers()) -> headers().
+resource_accept(#{accept := Accept}, Headers) ->
+    [{<<"Accept">>, Accept} | Headers];
+resource_accept(_, Headers) ->
+    Headers.
+
+-type resource_payload() :: #{
+    encoding := json | {multipart, [atom()]} | sdp,
+    named := map(),
+    data := map(),
+    has_body := boolean(),
+    extra := map() | null | undefined
+}.
+
+%% JSON fields and file sources have separate ownership; preparing never opens I/O.
+-spec resource_payload(resource_payload(), map()) -> map().
+resource_payload(#{encoding := json, has_body := false, extra := E}, Wire) when
+    E =:= undefined; E =:= null
+->
+    Wire;
+resource_payload(#{encoding := json, data := Data}, Wire) ->
+    Wire#{json => Data};
+resource_payload(
+    #{encoding := {multipart, Keys}, named := Named, data := Data, has_body := HasBody},
+    #{headers := Headers} = Wire
+) ->
+    Files = lists:flatmap(
+        fun(K) ->
+            resource_file(K, maps:get(atom_to_binary(K), Named, omit))
+        end,
+        Keys
+    ),
+    case Files of
+        [] ->
+            case {HasBody, map_size(Data)} of
+                {false, 0} -> Wire;
+                _ -> Wire#{json => Data}
+            end;
+        _ ->
+            Wire#{
+                json => Data,
+                files => Files,
+                headers => [{<<"Content-Type">>, <<"multipart/form-data">>} | Headers]
+            }
+    end;
+resource_payload(#{encoding := sdp, data := Data}, #{headers := Headers} = Wire) ->
+    {ok, Encoded} = openai_upload:encode_fields(Data, null, #{
+        encodings => [
+            {<<"sdp">>, <<"application/sdp">>, text}, {<<"session">>, <<"application/json">>, json}
+        ],
+        raw_field => <<"sdp">>,
+        files => []
+    }),
+    WithoutType = [{K, V} || {K, V} <- Headers, string:lowercase(K) =/= <<"content-type">>],
+    maps:merge(Wire, Encoded#{headers => WithoutType ++ maps:get(headers, Encoded)}).
+
+-spec resource_file(atom(), openai_upload:part() | [openai_upload:part()] | omit | undefined) ->
+    [{binary(), openai_upload:part()}].
+resource_file(_, V) when V =:= omit; V =:= undefined ->
+    [];
+resource_file(files, Files) when is_list(Files) ->
+    [{<<"files[]">>, F} || F <- Files];
+resource_file(Key, File) ->
+    [{atom_to_binary(Key), File}].
 
 resource_segment(#{id := ID}) when is_binary(ID), byte_size(ID) > 0 ->
     {ok, Escaped} = escape_path_segment(ID),

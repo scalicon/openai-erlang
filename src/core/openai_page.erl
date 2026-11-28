@@ -56,7 +56,42 @@
     | vector_store_file
     | vector_store_file_deleted
     | file_content_response
-    | vector_store_file_batch.
+    | vector_store_file_batch
+    | completion
+    | container_create_response
+    | container_list_response
+    | container_retrieve_response
+    | file_create_response
+    | file_list_response
+    | file_retrieve_response
+    | content_provenance_check
+    | conversation
+    | conversation_deleted_resource
+    | conversation_item_list
+    | conversation_item
+    | decision
+    | eval_create_response
+    | eval_delete_response
+    | eval_list_response
+    | eval_retrieve_response
+    | eval_update_response
+    | run_cancel_response
+    | run_create_response
+    | run_delete_response
+    | run_list_response
+    | run_retrieve_response
+    | output_item_list_response
+    | output_item_retrieve_response
+    | live_create_response
+    | session_fork_response
+    | client_secret_create_response
+    | realtime_translation_client_secret_create_response
+    | safety_alert
+    | safety_case
+    | skill
+    | deleted_skill
+    | skill_version
+    | deleted_skill_version.
 -type info() :: null | {params, openai_request:query()} | {url, binary()} | {json, map()}.
 -type options() :: #{
     page_kind := kind(),
@@ -126,7 +161,42 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
             vector_store_file,
             vector_store_file_deleted,
             file_content_response,
-            vector_store_file_batch
+            vector_store_file_batch,
+            completion,
+            container_create_response,
+            container_list_response,
+            container_retrieve_response,
+            file_create_response,
+            file_list_response,
+            file_retrieve_response,
+            content_provenance_check,
+            conversation,
+            conversation_deleted_resource,
+            conversation_item_list,
+            conversation_item,
+            decision,
+            eval_create_response,
+            eval_delete_response,
+            eval_list_response,
+            eval_retrieve_response,
+            eval_update_response,
+            run_cancel_response,
+            run_create_response,
+            run_delete_response,
+            run_list_response,
+            run_retrieve_response,
+            output_item_list_response,
+            output_item_retrieve_response,
+            live_create_response,
+            session_fork_response,
+            client_secret_create_response,
+            realtime_translation_client_secret_create_response,
+            safety_alert,
+            safety_case,
+            skill,
+            deleted_skill,
+            skill_version,
+            deleted_skill_version
         ]),
         Allowed = [
             page_kind,

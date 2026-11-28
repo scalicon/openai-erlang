@@ -97,7 +97,7 @@ start(Options) ->
                 [{uniformResourceIdentifier, Name} || Name <- maps:get(uri_names, Options, [])],
         critical = false
     },
-    Key = {namedCurve, ?'secp256r1'},
+    Key = {namedCurve, ?secp256r1},
     TLS = public_key:pkix_test_data(#{
         root => [{key, Key}, {digest, sha256}],
         peer => [{key, Key}, {digest, sha256}, {extensions, [SAN]}]

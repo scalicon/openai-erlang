@@ -254,7 +254,7 @@ native_login(_) ->
                     filename:join(Dir, "config"),
                     <<"[profile login]\nlogin_session=fake-login-session\nregion=us-east-1\n">>
                 ),
-                Key = public_key:generate_key({namedCurve, ?'secp256r1'}),
+                Key = public_key:generate_key({namedCurve, ?secp256r1}),
                 PEM = public_key:pem_encode([public_key:pem_entry_encode('ECPrivateKey', Key)]),
                 Access = #{
                     <<"accessKeyId">> => <<"LOGIN_FAKE">>,

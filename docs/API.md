@@ -19,6 +19,7 @@
   - [Uploads](#uploads)
   - [Videos](#videos)
 - [Batches, fine-tuning and vector stores](#batches-fine-tuning-and-vector-stores)
+- [Platform resources](#platform-resources)
 - [Responses](#responses)
   - [Responses SSE streams](#responses-sse-streams)
     - [Raw streaming](#raw-streaming)
@@ -60,6 +61,119 @@ option derivation do not open network connections.
 See [CONTRACTS](CONTRACTS.md) for shared lifecycle, cleanup guarantees and
 Python compatibility rules, and [examples](../examples/README.md) for exact
 compile/run commands. Client handles are opaque; do not inspect their fields.
+
+## Platform resources
+
+All functions below use the existing Client pipeline and return `{ok, Value}` or
+`{error, Error}`. `Options` is optional (omit its final argument for defaults).
+Params accept atom or binary wire names; duplicate spellings are rejected.
+Composite identifiers are named maps with exactly the documented keys.
+No call polls, creates children or deletes remote resources implicitly.
+Model casts retain the shared non-strict text fallback: a successful non-JSON
+response can be a decoded binary rather than a Response. Check the value before
+calling model helpers. `none` still returns `null`; binary casts return decoded
+body bytes, with original entity bytes retained by raw/Body.
+
+| Public signature | Required Params | Normal result / raw or Body cast |
+|---|---|---|
+| `openai_completions:create(Client, Params, Options)` | `model`, `prompt` | Response / `completion` |
+| `openai_containers:create(Client, Params, Options)` | `name` | Response / `container_create_response` |
+| `openai_containers:delete(Client, ID, Options); IDs: container_id` | none | null / `none` |
+| `openai_containers:list(Client, Params, Options)` | none | Page / `page` |
+| `openai_containers:retrieve(Client, ID, Options); IDs: container_id` | none | Response / `container_retrieve_response` |
+| `openai_containers_files:create(Client, ID, Params, Options); IDs: container_id` | none | Response / `file_create_response` |
+| `openai_containers_files:delete(Client, IDs, Options); IDs: container_id, file_id` | none | null / `none` |
+| `openai_containers_files:list(Client, ID, Params, Options); IDs: container_id` | none | Page / `page` |
+| `openai_containers_files:retrieve(Client, IDs, Options); IDs: container_id, file_id` | none | Response / `file_retrieve_response` |
+| `openai_containers_files_content:retrieve(Client, IDs, Options); IDs: container_id, file_id` | none | binary / `binary` |
+| `openai_content_provenance_checks:create(Client, Params, Options)` | `file` | Response / `content_provenance_check` |
+| `openai_conversations:create(Client, Params, Options)` | none | Response / `conversation` |
+| `openai_conversations:delete(Client, ID, Options); IDs: conversation_id` | none | Response / `conversation_deleted_resource` |
+| `openai_conversations:retrieve(Client, ID, Options); IDs: conversation_id` | none | Response / `conversation` |
+| `openai_conversations:update(Client, ID, Params, Options); IDs: conversation_id` | `metadata` | Response / `conversation` |
+| `openai_conversations_items:create(Client, ID, Params, Options); IDs: conversation_id` | `items` | Response / `conversation_item_list` |
+| `openai_conversations_items:delete(Client, IDs, Options); IDs: conversation_id, item_id` | none | Response / `conversation` |
+| `openai_conversations_items:list(Client, ID, Params, Options); IDs: conversation_id` | none | Page / `page` |
+| `openai_conversations_items:retrieve(Client, IDs, Params, Options); IDs: conversation_id, item_id` | none | Response / `conversation_item` |
+| `openai_decisions:create(Client, Params, Options)` | `input`, `model`, `questions` | Response / `decision` |
+| `openai_evals:create(Client, Params, Options)` | `data_source_config`, `testing_criteria` | Response / `eval_create_response` |
+| `openai_evals:delete(Client, ID, Options); IDs: eval_id` | none | Response / `eval_delete_response` |
+| `openai_evals:list(Client, Params, Options)` | none | Page / `page` |
+| `openai_evals:retrieve(Client, ID, Options); IDs: eval_id` | none | Response / `eval_retrieve_response` |
+| `openai_evals:update(Client, ID, Params, Options); IDs: eval_id` | none | Response / `eval_update_response` |
+| `openai_evals_runs:cancel(Client, IDs, Options); IDs: eval_id, run_id` | none | Response / `run_cancel_response` |
+| `openai_evals_runs:create(Client, ID, Params, Options); IDs: eval_id` | `data_source` | Response / `run_create_response` |
+| `openai_evals_runs:delete(Client, IDs, Options); IDs: eval_id, run_id` | none | Response / `run_delete_response` |
+| `openai_evals_runs:list(Client, ID, Params, Options); IDs: eval_id` | none | Page / `page` |
+| `openai_evals_runs:retrieve(Client, IDs, Options); IDs: eval_id, run_id` | none | Response / `run_retrieve_response` |
+| `openai_evals_runs_output_items:list(Client, IDs, Params, Options); IDs: eval_id, run_id` | none | Page / `page` |
+| `openai_evals_runs_output_items:retrieve(Client, IDs, Options); IDs: eval_id, run_id, output_item_id` | none | Response / `output_item_retrieve_response` |
+| `openai_live:create(Client, Params, Options)` | `session`, `transport` | Response / `live_create_response` |
+| `openai_live_sessions:accept(Client, ID, Params, Options); IDs: session_id` | `session` | null / `none` |
+| `openai_live_sessions:download_recording(Client, ID, Options); IDs: session_id` | none | binary / `binary` |
+| `openai_live_sessions:fork(Client, ID, Params, Options); IDs: session_id` | `transport` | Response / `session_fork_response` |
+| `openai_live_sessions:hangup(Client, ID, Options); IDs: session_id` | none | null / `none` |
+| `openai_live_sessions:refer(Client, ID, Params, Options); IDs: session_id` | `target_uri` | null / `none` |
+| `openai_live_sessions:reject(Client, ID, Params, Options); IDs: session_id` | `status_code` | null / `none` |
+| `openai_realtime_calls:accept(Client, ID, Params, Options); IDs: call_id` | `type` | null / `none` |
+| `openai_realtime_calls:create(Client, Params, Options)` | `sdp` | binary / `binary` |
+| `openai_realtime_calls:hangup(Client, ID, Options); IDs: call_id` | none | null / `none` |
+| `openai_realtime_calls:refer(Client, ID, Params, Options); IDs: call_id` | `target_uri` | null / `none` |
+| `openai_realtime_calls:reject(Client, ID, Params, Options); IDs: call_id` | none | null / `none` |
+| `openai_realtime_client_secrets:create(Client, Params, Options)` | none | Response / `client_secret_create_response` |
+| `openai_realtime_translations_client_secrets:create(Client, Params, Options)` | `session` | Response / `realtime_translation_client_secret_create_response` |
+| `openai_safety_alerts:retrieve(Client, ID, Options); IDs: id` | none | Response / `safety_alert` |
+| `openai_safety_cases:retrieve(Client, ID, Options); IDs: id` | none | Response / `safety_case` |
+| `openai_skills:create(Client, Params, Options)` | none | Response / `skill` |
+| `openai_skills:delete(Client, ID, Options); IDs: skill_id` | none | Response / `deleted_skill` |
+| `openai_skills:list(Client, Params, Options)` | none | Page / `page` |
+| `openai_skills:retrieve(Client, ID, Options); IDs: skill_id` | none | Response / `skill` |
+| `openai_skills:update(Client, ID, Params, Options); IDs: skill_id` | `default_version` | Response / `skill` |
+| `openai_skills_content:retrieve(Client, ID, Options); IDs: skill_id` | none | binary / `binary` |
+| `openai_skills_versions:create(Client, ID, Params, Options); IDs: skill_id` | none | Response / `skill_version` |
+| `openai_skills_versions:delete(Client, IDs, Options); IDs: skill_id, version` | none | Response / `deleted_skill_version` |
+| `openai_skills_versions:list(Client, ID, Params, Options); IDs: skill_id` | none | Page / `page` |
+| `openai_skills_versions:retrieve(Client, IDs, Options); IDs: skill_id, version` | none | Response / `skill_version` |
+| `openai_skills_versions_content:retrieve(Client, IDs, Options); IDs: skill_id, version` | none | binary / `binary` |
+
+```erlang
+{ok, Raw} = openai_conversations:retrieve(Client, ConversationID,
+    #{response_mode => {raw, conversation}}),
+{ok, Value} = openai_response:parse(Raw),
+{ok, Value} = openai_response:parse(Raw),
+Data = openai_response:to_map(Value),
+Metadata = openai_response:metadata(Raw).
+
+{ok, Body} = openai_containers_files_content:retrieve(Client,
+    #{container_id => ContainerID, file_id => FileID},
+    #{response_mode => {body, binary}}),
+try
+    {ok, Bytes} = openai_body:parse(Body),
+    {ok, Bytes} = openai_body:parse(Body)
+after
+    ok = openai_body:release(Body)
+end.
+
+{ok, Items} = openai_conversations_items:list(Client, ConversationID,
+    #{limit => 10}),
+FirstItems = openai_page:items(Items),
+Continuation = openai_page:next_page_info(Items).
+```
+
+`openai_completions:create/2,3` with `stream => true` returns the existing
+Stream (or raw/Body parsing to the same cursor). Read with `openai_stream:next/1`
+and close in `after`; release an enclosing Body as well. It has no Chat/Responses
+accumulator. Legacy service availability is independent of this local contract.
+
+HTTP SDP signaling is `openai_realtime_calls:create(Client, #{sdp => SDP}, Options)`.
+It returns SDP bytes, **not a media connection**. Session omitted sends SDP directly;
+session null/present uses multipart. The encoder owns Content-Type; extra Accept
+overrides the endpoint default. No WebRTC engine, SIP call creation, NIF or automatic
+session connection is provided. Secret values are sensitive: do not print them.
+
+See [platform_resources.erl](../examples/platform_resources.erl) for a runnable local
+example and [Platform contracts](CONTRACTS.md#platform-resources) for lifecycle,
+schema coverage and cleanup responsibilities.
 
 ## Buffered structured parsing
 

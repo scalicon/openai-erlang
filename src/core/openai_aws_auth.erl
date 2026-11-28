@@ -61,7 +61,7 @@ login(C, File, Target, View) ->
             of
                 true ->
                     [PrivateEntry] = public_key:pem_decode(maps:get(<<"dpopKey">>, Token)),
-                    #'ECPrivateKey'{parameters = {namedCurve, ?'secp256r1'}} = public_key:pem_entry_decode(
+                    #'ECPrivateKey'{parameters = {namedCurve, ?secp256r1}} = public_key:pem_entry_decode(
                         PrivateEntry
                     );
                 false ->
@@ -165,7 +165,7 @@ login_result(Token) ->
 dpop(PEM, URL, ID, Now) ->
     [Entry] = public_key:pem_decode(PEM),
     #'ECPrivateKey'{
-        parameters = {namedCurve, ?'secp256r1'}, publicKey = <<4, X:32/binary, Y:32/binary>>
+        parameters = {namedCurve, ?secp256r1}, publicKey = <<4, X:32/binary, Y:32/binary>>
     } = Key = public_key:pem_entry_decode(Entry),
     H = json:encode(#{
         <<"typ">> => <<"dpop+jwt">>,

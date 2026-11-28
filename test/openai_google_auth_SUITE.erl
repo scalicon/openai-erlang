@@ -683,7 +683,7 @@ impersonation(_) ->
     ).
 
 gdch(_) ->
-    Key = public_key:generate_key({namedCurve, ?'secp256r1'}),
+    Key = public_key:generate_key({namedCurve, ?secp256r1}),
     with_fixture(#{<<"/gdch">> => [token(<<"gdch-token">>)]}, fun(F, O, _) ->
         Cfg = #{
             <<"type">> => <<"gdch_service_account">>,

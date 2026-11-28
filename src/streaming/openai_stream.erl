@@ -29,7 +29,10 @@
     pid := pid(),
     ref := reference(),
     kind :=
-        raw | responses | chat | {media, transcription_event | image_gen_event | image_edit_event},
+        raw
+        | responses
+        | chat
+        | {media, completion | transcription_event | image_gen_event | image_edit_event},
     metadata := openai_response:metadata()
 }.
 -type result() ::
@@ -51,7 +54,8 @@ as_chat(Stream) ->
     Stream#{kind := chat}.
 
 -doc false.
--spec as_media(stream(), transcription_event | image_gen_event | image_edit_event) -> stream().
+-spec as_media(stream(), completion | transcription_event | image_gen_event | image_edit_event) ->
+    stream().
 as_media(Stream, Mode) ->
     Stream#{kind := {media, Mode}}.
 
