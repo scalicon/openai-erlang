@@ -24,6 +24,9 @@ buffered/raw/lazy HTTP Body modes, file content and processing wait.
 pipeline, including media SSE and sequential upload/poll helpers. Retired video
 and image-variation endpoints retain the pinned request contract; local coverage
 does not establish availability of those services.
+[Batches, fine-tuning and Vector Stores](docs/API.md#batches-fine-tuning-and-vector-stores)
+support normal/raw/Body results through the same pipeline, including finite
+schemas and vector-store poll/upload helpers with explicit remote ownership.
 Other HTTP resources, typed Realtime events and reconnect are not yet implemented;
 client creation does not open network connections.
 

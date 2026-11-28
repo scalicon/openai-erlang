@@ -1,0 +1,785 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+-module(openai_vector_store_helpers).
+
+-moduledoc false.
+
+-export([poll/4, create_and_poll/4, upload/4, bulk/4]).
+
+-export_type([poll_options/0, bulk_options/0, upload_summary/0, uploaded_file/0, failed_input/0]).
+
+%% Milliseconds; undefined means no poll deadline. No timeout is imposed on an
+%% in-flight HTTP request by the poll clock. Batch max_wait_ms is an extension.
+-type poll_options() :: #{poll_interval_ms => non_neg_integer(), max_wait_ms => non_neg_integer()}.
+-type bulk_options() :: #{
+    poll_interval_ms => non_neg_integer(),
+    max_wait_ms => non_neg_integer(),
+    max_concurrency => pos_integer()
+}.
+-type uploaded_file() :: #{
+    input_index := pos_integer(), file_id := binary(), request_id => binary()
+}.
+-type failed_input() :: #{
+    input_index := pos_integer(), kind := atom(), status => 200..599, request_id => binary()
+}.
+-type upload_summary() :: #{
+    phase := uploads | batch_create | polling,
+    uploaded_files := [uploaded_file()],
+    failed_inputs := [failed_input()],
+    unknown_inputs := [pos_integer()],
+    not_started_inputs := [pos_integer()],
+    existing_file_ids := [binary()],
+    batch_outcome := not_started | created | unknown,
+    batch_id => binary(),
+    local_cleanup := confirmed | unconfirmed,
+    remote_cleanup := not_attempted,
+    primary_error => openai:error()
+}.
+-type ids() :: openai_vector_stores_files:ids() | openai_vector_stores_file_batches:ids().
+-type timing() :: #{
+    supplied := non_neg_integer() | undefined,
+    effective := non_neg_integer() | undefined,
+    deadline := integer() | infinity,
+    coordinator_monitor := reference()
+}.
+-type item() :: #{input_index := pos_integer(), source := openai_upload:part()}.
+-type pending() :: #{
+    input_index := pos_integer(),
+    pid := pid(),
+    monitor := reference(),
+    ref := reference(),
+    reply_alias := reference(),
+    down := boolean(),
+    result => openai_http:result()
+}.
+-type work() :: #{
+    client := openai:client(),
+    queue := [item()],
+    active := #{pid() => pending()},
+    limit := pos_integer(),
+    coordinator_monitor := reference(),
+    context := reference(),
+    uploaded := [uploaded_file()],
+    failed := [failed_input()],
+    unknown := [pos_integer()],
+    not_started := [pos_integer()],
+    primary => openai:error(),
+    stopping := boolean(),
+    cancel_deadline := integer() | infinity,
+    cleanup := confirmed | unconfirmed,
+    closed_proof := boolean()
+}.
+
+-define(CLEANUP, 2000).
+
+-spec poll(openai:client(), file | batch, ids(), poll_options()) -> openai:result().
+poll(Client, Kind, IDs, Options) ->
+    case timing(Client, Options) of
+        {ok, Timing} ->
+            try
+                poll_loop(Client, Kind, IDs, Timing)
+            after
+                demonitor(maps:get(coordinator_monitor, Timing), [flush])
+            end;
+        Error ->
+            Error
+    end.
+
+-spec timing(openai:client(), poll_options()) -> {ok, timing()} | {error, openai:error()}.
+timing(Client, Options) ->
+    try
+        true = is_map(Options),
+        true = maps:keys(Options) -- [poll_interval_ms, max_wait_ms] =:= [],
+        I = maps:get(poll_interval_ms, Options, undefined),
+        Max = maps:get(max_wait_ms, Options, undefined),
+        true = valid_duration(I),
+        true = valid_duration(Max),
+        {ok, Coordinator, _, _} = openai_client:http_target(Client),
+        Deadline =
+            case Max of
+                undefined -> infinity;
+                _ -> now_ms() + Max
+            end,
+        {ok, #{
+            supplied => I,
+            effective => I,
+            deadline => Deadline,
+            coordinator_monitor => monitor(process, Coordinator)
+        }}
+    catch
+        _:_ -> failure(invalid_argument)
+    end.
+
+valid_duration(undefined) ->
+    true;
+valid_duration(N) ->
+    is_integer(N) andalso N >= 0.
+
+now_ms() ->
+    erlang:monotonic_time(millisecond).
+
+remaining(infinity) ->
+    infinity;
+remaining(Deadline) ->
+    max(0, Deadline - now_ms()).
+
+-spec poll_loop(openai:client(), file | batch, ids(), timing()) -> openai:result().
+poll_loop(
+    Client,
+    Kind,
+    IDs,
+    #{deadline := Deadline, supplied := Supplied, effective := Effective, coordinator_monitor := M} =
+        Timing
+) ->
+    case {remaining(Deadline), openai:is_closed(Client)} of
+        {0, _} ->
+            failure(timeout);
+        {_, true} ->
+            failure(closed);
+        _ ->
+            H0 = [{<<"X-Stainless-Poll-Helper">>, <<"true">>}],
+            H =
+                case Supplied of
+                    undefined ->
+                        H0;
+                    _ ->
+                        H0 ++
+                            [{<<"X-Stainless-Custom-Poll-Interval">>, integer_to_binary(Supplied)}]
+                end,
+            Mode =
+                case Kind of
+                    file -> vector_store_file;
+                    batch -> vector_store_file_batch
+                end,
+            Result =
+                case Kind of
+                    file ->
+                        openai_vector_stores_files:retrieve(Client, IDs, #{
+                            response_mode => {raw, Mode}, extra_headers => H
+                        });
+                    batch ->
+                        openai_vector_stores_file_batches:retrieve(Client, IDs, #{
+                            response_mode => {raw, Mode}, extra_headers => H
+                        })
+                end,
+            case Result of
+                {ok, Raw} ->
+                    case openai_response:parse(Raw) of
+                        {ok, Value} ->
+                            Data = openai_response:to_map(Value),
+                            case pending_result(Kind, Data) of
+                                false ->
+                                    {ok, Value};
+                                invalid ->
+                                    failure(invalid_response);
+                                true ->
+                                    case delay(Effective, openai_response:metadata(Raw)) of
+                                        {ok, Delay} ->
+                                            Wait =
+                                                case remaining(Deadline) of
+                                                    infinity -> Delay;
+                                                    Left -> min(Delay, Left)
+                                                end,
+                                            receive
+                                                {'DOWN', M, process, _, _} -> failure(closed)
+                                            after Wait ->
+                                                poll_loop(Client, Kind, IDs, Timing#{
+                                                    effective := Delay
+                                                })
+                                            end;
+                                        Error ->
+                                            Error
+                                    end
+                            end;
+                        ParamsError ->
+                            ParamsError
+                    end;
+                Error ->
+                    Error
+            end
+    end.
+
+pending_result(file, #{<<"status">> := <<"in_progress">>}) ->
+    true;
+pending_result(file, #{<<"status">> := _}) ->
+    false;
+pending_result(batch, #{<<"file_counts">> := #{<<"in_progress">> := N}}) when is_number(N) ->
+    N > 0;
+pending_result(batch, #{<<"file_counts">> := #{<<"in_progress">> := N}}) when is_boolean(N) ->
+    N;
+pending_result(_, _) ->
+    invalid.
+
+delay(undefined, #{headers := Headers}) ->
+    try
+        I =
+            case [V || {K, V} <- Headers, string:lowercase(K) =:= <<"openai-poll-after-ms">>] of
+                [] -> 1000;
+                [V | _] -> binary_to_integer(V)
+            end,
+        true = I >= 0,
+        {ok, I}
+    catch
+        _:_ -> failure(invalid_response)
+    end;
+delay(I, _) ->
+    {ok, I}.
+
+-spec create_and_poll(
+    openai:client(), file | batch, #{ids := ids() | binary(), params := map()}, map()
+) -> openai:result().
+create_and_poll(Client, Kind, #{ids := IDs, params := Params}, Options) ->
+    case split_options(Options, [poll_interval_ms, max_wait_ms], true) of
+        {ok, Poll, HTTP} ->
+            Result =
+                case {Kind, IDs} of
+                    {file, #{vector_store_id := VS, file_id := F}} ->
+                        case
+                            openai_request:resource_params(Params, [attributes, chunking_strategy])
+                        of
+                            {ok, Body} ->
+                                openai_vector_stores_files:create(
+                                    Client, VS, Body#{<<"file_id">> => F}, HTTP
+                                );
+                            ParamsError ->
+                                ParamsError
+                        end;
+                    {batch, VS} ->
+                        openai_vector_stores_file_batches:create(Client, VS, Params, HTTP)
+                end,
+            case Result of
+                {ok, _Value} when Kind =:= file -> poll(Client, file, IDs, Poll);
+                {ok, Value} ->
+                    case openai_response:to_map(Value) of
+                        #{<<"id">> := B} ->
+                            poll(Client, batch, #{vector_store_id => IDs, batch_id => B}, Poll);
+                        _ ->
+                            failure(invalid_response)
+                    end;
+                Error ->
+                    Error
+            end;
+        Error ->
+            Error
+    end.
+
+-spec upload(openai:client(), binary(), map(), map()) -> openai:result().
+upload(Client, VS, Params, Options) when is_binary(VS), byte_size(VS) > 0 ->
+    case upload_input(VS, Params, Options) of
+        {ok, Source, Attrs, Poll, ShouldPoll} ->
+            case run_uploads(Client, [Source], 1) of
+                {ok, [#{file_id := File}] = Uploaded} ->
+                    HTTPResult = openai_vector_stores_files:create(
+                        Client, VS, Attrs#{file_id => File}, #{}
+                    ),
+                    case HTTPResult of
+                        {ok, Value} when ShouldPoll =:= false -> {ok, Value};
+                        {ok, _} ->
+                            case
+                                poll(Client, file, #{vector_store_id => VS, file_id => File}, Poll)
+                            of
+                                {error, E} ->
+                                    {error, E#{
+                                        upload_summary => summary(#{
+                                            uploaded_files => Uploaded,
+                                            existing_file_ids => [],
+                                            phase => polling,
+                                            batch_outcome => created
+                                        })
+                                    }};
+                                Result ->
+                                    Result
+                            end;
+                        {error, E} ->
+                            {error, E#{
+                                upload_summary => summary(#{
+                                    uploaded_files => Uploaded,
+                                    existing_file_ids => [],
+                                    phase => batch_create,
+                                    batch_outcome => create_outcome(E)
+                                })
+                            }}
+                    end;
+                {error, E} ->
+                    {error, E}
+            end;
+        Error ->
+            Error
+    end;
+upload(_, _, _, _) ->
+    failure(invalid_argument).
+
+upload_input(VS, Params, #{poll := ShouldPoll, options := Options}) ->
+    try
+        ok = openai_request:validate_resource_ids([VS]),
+        Allowed =
+            case ShouldPoll of
+                true -> [file, attributes, chunking_strategy];
+                false -> [file, chunking_strategy]
+            end,
+        {ok, #{<<"file">> := Source} = P} = openai_request:resource_params(Params, Allowed),
+        {ok, Poll, #{}} = split_options(
+            Options,
+            case ShouldPoll of
+                true -> [poll_interval_ms, max_wait_ms];
+                false -> []
+            end,
+            false
+        ),
+        Attrs = maps:from_list([
+            {binary_to_existing_atom(K), V}
+         || {K, V} <- maps:to_list(maps:remove(<<"file">>, P))
+        ]),
+        {ok, Source, Attrs, Poll, ShouldPoll}
+    catch
+        _:_ -> failure(invalid_argument)
+    end.
+
+-spec bulk(openai:client(), binary(), map(), bulk_options()) -> openai:result().
+bulk(Client, VS, Params, Options) when is_binary(VS), byte_size(VS) > 0 ->
+    case bulk_input(VS, Params, Options) of
+        {ok, Sources, Existing, Create, Poll, Limit} ->
+            case run_uploads(Client, Sources, Limit) of
+                {ok, Uploaded} ->
+                    IDs = Existing ++ [maps:get(file_id, F) || F <- Uploaded],
+                    case
+                        openai_vector_stores_file_batches:create(
+                            Client, VS, Create#{file_ids => IDs}, #{}
+                        )
+                    of
+                        {ok, Value} ->
+                            case openai_response:to_map(Value) of
+                                #{<<"id">> := B} ->
+                                    case
+                                        poll(
+                                            Client,
+                                            batch,
+                                            #{vector_store_id => VS, batch_id => B},
+                                            Poll
+                                        )
+                                    of
+                                        {error, E} ->
+                                            {error, E#{
+                                                upload_summary => (summary(#{
+                                                    uploaded_files => Uploaded,
+                                                    existing_file_ids => Existing,
+                                                    phase => polling,
+                                                    batch_outcome => created
+                                                }))#{
+                                                    batch_id => B
+                                                }
+                                            }};
+                                        Result ->
+                                            Result
+                                    end;
+                                _ ->
+                                    {error, (error_value(invalid_response))#{
+                                        upload_summary => summary(#{
+                                            uploaded_files => Uploaded,
+                                            existing_file_ids => Existing,
+                                            phase => batch_create,
+                                            batch_outcome => unknown
+                                        })
+                                    }}
+                            end;
+                        {error, E} ->
+                            {error, E#{
+                                upload_summary => summary(#{
+                                    uploaded_files => Uploaded,
+                                    existing_file_ids => Existing,
+                                    phase => batch_create,
+                                    batch_outcome => create_outcome(E)
+                                })
+                            }}
+                    end;
+                {error, #{upload_summary := S} = E} ->
+                    {error, E#{upload_summary := S#{existing_file_ids := Existing}}}
+            end;
+        Error ->
+            Error
+    end;
+bulk(_, _, _, _) ->
+    failure(invalid_argument).
+
+bulk_input(VS, Params, Options) ->
+    try
+        ok = openai_request:validate_resource_ids([VS]),
+        {ok, #{<<"files">> := Sources} = P} = openai_request:resource_params(Params, [
+            files, file_ids, chunking_strategy
+        ]),
+        true = is_list(Sources),
+        Existing = maps:get(<<"file_ids">>, P, []),
+        true = is_list(Existing),
+        Limit = maps:get(max_concurrency, Options, 5),
+        true = is_integer(Limit) andalso Limit > 0,
+        {ok, Poll, #{}} = split_options(
+            maps:remove(max_concurrency, Options), [poll_interval_ms, max_wait_ms], false
+        ),
+        Create =
+            case maps:find(<<"chunking_strategy">>, P) of
+                {ok, V} -> #{chunking_strategy => V};
+                error -> #{}
+            end,
+        {ok, Sources, Existing, Create, Poll, Limit}
+    catch
+        _:_ -> failure(invalid_argument)
+    end.
+
+split_options(Options, Names, HTTPAllowed) ->
+    try
+        true = is_map(Options),
+        HTTPNames =
+            case HTTPAllowed of
+                true ->
+                    [
+                        extra_headers,
+                        extra_query,
+                        extra_body,
+                        timeout,
+                        total_timeout_ms,
+                        max_retries,
+                        follow_redirects
+                    ];
+                false ->
+                    []
+            end,
+        true = maps:keys(Options) -- (Names ++ HTTPNames) =:= [],
+        Poll = maps:with(Names, Options),
+        true = lists:all(fun valid_duration/1, maps:values(Poll)),
+        {ok, Poll, maps:without(Names, Options)}
+    catch
+        _:_ -> failure(invalid_argument)
+    end.
+
+-spec run_uploads(openai:client(), [openai_upload:part()], pos_integer()) ->
+    {ok, [uploaded_file()]} | {error, openai:error()}.
+run_uploads(Client, Sources, Limit) ->
+    case openai_client:http_target(Client) of
+        {ok, Coordinator, Context, _} ->
+            M = monitor(process, Coordinator),
+            Queue = [
+                #{input_index => I, source => S}
+             || {I, S} <- lists:zip(lists:seq(1, length(Sources)), Sources)
+            ],
+            State = #{
+                client => Client,
+                queue => Queue,
+                active => #{},
+                limit => Limit,
+                coordinator_monitor => M,
+                context => Context,
+                uploaded => [],
+                failed => [],
+                unknown => [],
+                not_started => [],
+                stopping => false,
+                cancel_deadline => infinity,
+                cleanup => confirmed,
+                closed_proof => false
+            },
+            try
+                finish(work(pump(State)))
+            after
+                demonitor(M, [flush])
+            end;
+        Error ->
+            Error
+    end.
+
+-spec pump(work()) -> work().
+pump(#{stopping := true} = State) ->
+    State;
+pump(#{queue := []} = State) ->
+    State;
+pump(#{active := A, limit := Limit} = State) when map_size(A) >= Limit ->
+    State;
+pump(
+    #{client := Client, queue := [#{input_index := Index, source := Source} | Rest], active := A} =
+        State
+) ->
+    case openai:is_closed(Client) of
+        true ->
+            stop(State);
+        _ ->
+            Ref = make_ref(),
+            case openai_files:prepare_create(#{file => Source, purpose => <<"assistants">>}, #{}) of
+                {ok, Request, Options} ->
+                    Alias = alias(),
+                    case
+                        openai_http:request_async_owned(
+                            Client,
+                            Request#{ref => Ref, security => #{bearer_auth => true}},
+                            maps:without([security, response_mode], Options),
+                            Alias
+                        )
+                    of
+                        {ok, Pid} ->
+                            Entry = #{
+                                input_index => Index,
+                                pid => Pid,
+                                monitor => monitor(process, Pid),
+                                ref => Ref,
+                                reply_alias => Alias,
+                                down => false
+                            },
+                            pump(State#{queue := Rest, active := A#{Pid => Entry}});
+                        {error, E} ->
+                            unalias(Alias),
+                            pump(record(Index, {error, E}, false, State#{queue := Rest}))
+                    end;
+                {error, E} ->
+                    pump(record(Index, {error, E}, false, State#{queue := Rest}))
+            end
+    end.
+
+-spec work(work()) -> work().
+work(#{queue := [], active := A} = State) when map_size(A) =:= 0 ->
+    State;
+work(
+    #{coordinator_monitor := CM, context := Context, cancel_deadline := Deadline, active := Active} =
+        State
+) ->
+    Wait = remaining(Deadline),
+    Replies = maps:from_list([{A, true} || #{reply_alias := A} <- maps:values(Active)]),
+    Monitors = maps:from_list([{M, P} || #{monitor := M, pid := P} <- maps:values(Active)]),
+    receive
+        {'DOWN', CM, process, _, Reason} ->
+            Proof = Reason =:= {shutdown, {client_closed, Context}},
+            work(stop(State#{closed_proof := Proof}));
+        {http_reply, Alias, _} = Message when is_map_key(Alias, Replies) ->
+            work(pump(consume(Message, State)));
+        {'DOWN', M, process, P, _} = Message when
+            is_map_key(M, Monitors), map_get(M, Monitors) =:= P
+        ->
+            work(pump(consume(Message, State)))
+    after Wait -> abandon_waiters(State#{cleanup := unconfirmed, stopping := true})
+    end.
+
+%% Abandon only local reply aliases after the finite cancellation budget. The
+%% existing Client still owns any unconfirmed driver/resources. Preserve an
+%% acknowledgement already delivered at the boundary for manual remote cleanup.
+-spec abandon_waiters(work()) -> work().
+abandon_waiters(#{active := Active} = State) ->
+    maps:fold(
+        fun(_, #{monitor := M, reply_alias := Alias, input_index := I}, Acc) ->
+            demonitor(M, [flush]),
+            unalias(Alias),
+            receive
+                {http_reply, Alias, Reply} ->
+                    case upload_result(Reply) of
+                        {{ok, File}, _} -> record(I, {ok, File}, true, Acc);
+                        _ -> Acc
+                    end
+            after 0 -> Acc
+            end
+        end,
+        State,
+        Active
+    ).
+
+-spec consume(term(), work()) -> work().
+consume(Message, #{active := Active} = State) ->
+    lists:foldl(
+        fun({Pid, Entry}, Acc) ->
+            consume_entry(Message, Pid, Entry, Acc)
+        end,
+        State,
+        maps:to_list(Active)
+    ).
+
+-spec consume_entry(term(), pid(), pending(), work()) -> work().
+consume_entry(
+    Message, Pid, #{monitor := M, reply_alias := Alias} = Entry, #{active := Active} = State
+) ->
+    Updated =
+        case Message of
+            {'DOWN', M, process, Pid, _} ->
+                Entry#{
+                    down := true,
+                    result => maps:get(result, Entry, {error, error_value(connection_error)})
+                };
+            {http_reply, Alias, Reply} ->
+                Entry#{result => Reply};
+            _ ->
+                Entry
+        end,
+    case Updated of
+        #{down := true, result := Result, input_index := Index, ref := Ref} ->
+            unalias(Alias),
+            {SafeResult, Confirmed} = upload_result(Result),
+            Budget =
+                case maps:get(cancel_deadline, State) of
+                    infinity -> ?CLEANUP;
+                    D -> max(1, remaining(D))
+                end,
+            {Barrier, Proof} = cleanup_barrier(State, Ref, Budget),
+            Cleanup =
+                case (Confirmed orelse Proof) andalso Barrier =:= ok of
+                    true -> maps:get(cleanup, State);
+                    false -> unconfirmed
+                end,
+            Next = record(Index, SafeResult, true, State#{
+                active := maps:remove(Pid, Active), cleanup := Cleanup, closed_proof := Proof
+            }),
+            case SafeResult of
+                {error, #{kind := closed}} -> stop(Next);
+                {error, #{kind := cancelled}} -> stop(Next);
+                _ -> Next
+            end;
+        _ ->
+            State#{active := Active#{Pid := Updated}}
+    end.
+
+%% Client.close's terminal monitor reason is emitted only after its resource
+%% registry is drained. A port/driver DOWN alone is deliberately insufficient.
+-spec cleanup_barrier(work(), reference(), pos_integer()) ->
+    {ok | {error, openai:error()}, boolean()}.
+cleanup_barrier(#{closed_proof := true}, _, _) ->
+    {ok, true};
+cleanup_barrier(#{client := Client, coordinator_monitor := M, context := Context}, Ref, Budget) ->
+    case openai_client:http_await_cleanup(Client, Ref, Budget) of
+        ok ->
+            {ok, false};
+        Error ->
+            receive
+                {'DOWN', M, process, _, {shutdown, {client_closed, Context}}} -> {ok, true}
+            after 0 -> {Error, false}
+            end
+    end.
+
+upload_result({ok, Http}) ->
+    case openai_response:from_http(Http, file_object) of
+        {ok, Value} ->
+            case openai_response:to_map(Value) of
+                #{<<"id">> := ID} when is_binary(ID), byte_size(ID) > 0 ->
+                    Meta = openai_response:metadata(Value),
+                    {
+                        {ok,
+                            maps:filter(
+                                fun(_, V) ->
+                                    is_binary(V)
+                                end,
+                                #{file_id => ID, request_id => maps:get(request_id, Meta, null)}
+                            )},
+                        true
+                    };
+                _ ->
+                    {{error, error_value(invalid_response)}, true}
+            end;
+        {error, E} ->
+            {{error, E}, maps:get(kind, E) =/= cleanup_timeout}
+    end;
+upload_result({error, E}) ->
+    {{error, E}, maps:get(kind, E) =/= cleanup_timeout}.
+
+record(Index, {ok, Uploaded}, _, #{uploaded := Files} = State) ->
+    State#{uploaded := [Uploaded#{input_index => Index} | Files]};
+record(Index, {error, E}, Dispatched, #{failed := Failures, unknown := Unknown} = State) ->
+    Failure = (maps:with([kind, status, request_id], E))#{input_index => Index},
+    U =
+        case Dispatched of
+            true -> [Index | Unknown];
+            false -> Unknown
+        end,
+    State#{failed := [Failure | Failures], unknown := U, primary => maps:get(primary, State, E)}.
+
+-spec stop(work()) -> work().
+stop(#{stopping := true} = State) ->
+    State;
+stop(#{active := Active, queue := Queue, not_started := NotStarted} = State) ->
+    maps:foreach(
+        fun(Pid, _) ->
+            Pid ! {http_stop, cancelled}
+        end,
+        Active
+    ),
+    State#{
+        stopping := true,
+        queue := [],
+        cancel_deadline := now_ms() + ?CLEANUP,
+        not_started := NotStarted ++ [I || #{input_index := I} <- Queue],
+        primary => maps:get(primary, State, error_value(closed))
+    }.
+
+-spec finish(work()) -> {ok, [uploaded_file()]} | {error, openai:error()}.
+finish(
+    #{
+        uploaded := Uploaded,
+        failed := Failed,
+        unknown := Unknown,
+        not_started := NotStarted,
+        active := Active,
+        cleanup := Cleanup
+    } = State
+) ->
+    Sorted = lists:sort(
+        fun(A, B) ->
+            maps:get(input_index, A) =< maps:get(input_index, B)
+        end,
+        Uploaded
+    ),
+    case maps:find(primary, State) of
+        error when Cleanup =:= confirmed -> {ok, lists:reverse(Uploaded)};
+        _ ->
+            Primary = maps:get(primary, State, error_value(cleanup_timeout)),
+            Known = [maps:get(input_index, F) || F <- Sorted],
+            UnknownAll = (Unknown ++ [I || #{input_index := I} <- maps:values(Active)]) -- Known,
+            S = (summary(#{
+                uploaded_files => Sorted,
+                failed_inputs => Failed,
+                unknown_inputs => UnknownAll,
+                not_started_inputs => NotStarted,
+                existing_file_ids => [],
+                phase => uploads,
+                batch_outcome => not_started
+            }))#{
+                local_cleanup := Cleanup
+            },
+            case Cleanup of
+                confirmed ->
+                    {error, Primary#{upload_summary => S}};
+                unconfirmed ->
+                    {error, (error_value(cleanup_timeout))#{
+                        upload_summary => S#{primary_error => Primary}
+                    }}
+            end
+    end.
+
+summary(
+    #{
+        uploaded_files := Uploaded,
+        existing_file_ids := Existing,
+        phase := Phase,
+        batch_outcome := Outcome
+    } = Details
+) ->
+    Sort = fun(Items) ->
+        lists:sort(
+            fun(A, B) ->
+                maps:get(input_index, A) =< maps:get(input_index, B)
+            end,
+            Items
+        )
+    end,
+    #{
+        phase => Phase,
+        uploaded_files => Sort(Uploaded),
+        failed_inputs => Sort(maps:get(failed_inputs, Details, [])),
+        unknown_inputs => lists:usort(maps:get(unknown_inputs, Details, [])),
+        not_started_inputs => lists:sort(maps:get(not_started_inputs, Details, [])),
+        existing_file_ids => Existing,
+        batch_outcome => Outcome,
+        local_cleanup => confirmed,
+        remote_cleanup => not_attempted
+    }.
+
+failure(K) ->
+    {error, error_value(K)}.
+
+error_value(K) ->
+    #{kind => K, message => <<"Vector store operation did not complete">>}.
+
+create_outcome(#{kind := K}) when K =:= invalid_argument; K =:= unsupported_option ->
+    not_started;
+create_outcome(_) ->
+    unknown.

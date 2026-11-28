@@ -12,6 +12,8 @@
     resource_params/2,
     prepare_media_request/3,
     resource_options/3,
+    resource_call/4,
+    validate_resource_ids/1,
     prepare/1,
     validate_origin/2,
     foreign/2,
@@ -37,7 +39,11 @@
     json_value/0,
     wire/0,
     security/0,
-    resource_options/0
+    resource_options/0,
+    resource_endpoint/0,
+    named_value/0,
+    media_endpoint/0,
+    media_params/0
 ]).
 
 -type resource_options() :: #{
@@ -53,7 +59,168 @@
     body_limits => openai_body:limits()
 }.
 
--export_type([media_endpoint/0, media_params/0]).
+%% Finite resource facades supply this descriptor; it is never a user option.
+%% Parent identifiers are escaped exactly once. JSON TypedDict omission uses
+%% static schema positions; arbitrary JSON dictionaries remain untouched.
+-type named_value() ::
+    json_value()
+    | omit
+    | undefined
+    | [named_value()]
+    | #{atom() | binary() => named_value()}.
+-type resource_endpoint() :: #{
+    method := get | post | delete,
+    path := [binary() | #{id := binary()}],
+    keys := [atom()],
+    required := [atom()],
+    schema := openai_resource_schema:shape(),
+    mode := openai_response:resource_mode(),
+    page_kind := none | single | cursor | conversation_cursor,
+    beta := boolean()
+}.
+
+-doc false.
+-spec resource_call(
+    openai:client(),
+    resource_endpoint(),
+    #{atom() | binary() => named_value()},
+    resource_options()
+) ->
+    openai:result() | openai_page:result().
+resource_call(
+    Client,
+    #{
+        method := Method,
+        path := Pieces,
+        keys := Keys,
+        required := Required,
+        schema := Schema,
+        mode := ItemMode,
+        page_kind := PageKind,
+        beta := Beta
+    },
+    Params,
+    Options
+) ->
+    Prepared =
+        try
+            true = openai_body:valid_limits(maps:get(body_limits, Options, #{})),
+            {ok, Named} = resource_params(Params, Keys),
+            true = lists:all(
+                fun(Key) ->
+                    V = maps:get(atom_to_binary(Key), Named, undefined),
+                    V =/= undefined andalso V =/= omit
+                end,
+                Required
+            ),
+            Path = iolist_to_binary([resource_segment(Piece) || Piece <- Pieces]),
+            Data = typed_resource_json(Named, Schema),
+            Mode =
+                case PageKind of
+                    none -> ItemMode;
+                    _ -> page
+                end,
+            Input =
+                case Method of
+                    get -> #{};
+                    _ -> Data
+                end,
+            {ok, O0} = resource_options(Input, Options, Mode),
+            H =
+                case Beta of
+                    true -> [{<<"OpenAI-Beta">>, <<"assistants=v2">>} | maps:get(headers, O0)];
+                    false -> maps:get(headers, O0)
+                end,
+            {ok, Query} =
+                case Method of
+                    get -> merge_query(Data, maps:get(query, O0));
+                    _ -> {ok, maps:get(query, O0)}
+                end,
+            Wire0 = #{method => Method, path => Path, headers => H, query => Query},
+            HasBody = Method =/= get andalso Keys =/= [],
+            Wire =
+                case {HasBody, maps:get(extra_body, Options, undefined)} of
+                    {false, Absent} when Absent =:= undefined; Absent =:= null -> Wire0;
+                    _ -> Wire0#{json => maps:get(json, O0)}
+                end,
+            {ok, Wire, (maps:without([headers, query, json], O0))#{
+                security => #{bearer_auth => true}
+            }}
+        catch
+            _:_ -> invalid()
+        end,
+    %% Never catch exceptions around a live request and turn them into validation
+    %% errors; input checks and network execution have separate boundaries.
+    case Prepared of
+        {ok, Request, HTTPOptions} when PageKind =:= none ->
+            openai:request_media(Client, Request, HTTPOptions);
+        {ok, #{path := PagePath} = Request, HTTPOptions} ->
+            openai_page:request(Client, PagePath, (maps:merge(
+                HTTPOptions,
+                maps:without([path], Request)
+            ))#{
+                page_kind => PageKind, item_mode => ItemMode
+            });
+        Error ->
+            Error
+    end.
+
+resource_segment(#{id := ID}) when is_binary(ID), byte_size(ID) > 0 ->
+    {ok, Escaped} = escape_path_segment(ID),
+    Escaped;
+resource_segment(Segment) when is_binary(Segment) ->
+    Segment.
+
+%% Internal early gate for helpers that create Files before their parent request.
+%% Reuse exactly the same segment validation/escaping as resource_call/4.
+-doc false.
+-spec validate_resource_ids([binary()]) -> ok | failure().
+validate_resource_ids(IDs) ->
+    try
+        lists:foreach(
+            fun(ID) ->
+                _ = resource_segment(#{id => ID}),
+                ok
+            end,
+            IDs
+        ),
+        ok
+    catch
+        _:_ -> invalid()
+    end.
+
+typed_resource_json(Value, raw) ->
+    Value;
+typed_resource_json(Values, {list, Shape}) when is_list(Values) ->
+    [typed_resource_json(V, Shape) || V <- Values];
+typed_resource_json(Value, {union, Shapes}) ->
+    lists:foldl(
+        fun(Shape, V) ->
+            typed_resource_json(V, Shape)
+        end,
+        Value,
+        Shapes
+    );
+typed_resource_json(Value, Schema) when is_map(Value), is_binary(Schema) ->
+    Fields = openai_resource_schema:fields(Schema),
+    maps:fold(
+        fun(Key, V, Acc) ->
+            K =
+                case Key of
+                    A when is_atom(A) -> atom_to_binary(A);
+                    B when is_binary(B) -> B
+                end,
+            false = maps:is_key(K, Acc),
+            case V of
+                Absent when Absent =:= omit; Absent =:= undefined -> Acc;
+                _ -> Acc#{K => typed_resource_json(V, maps:get(K, Fields, raw))}
+            end
+        end,
+        #{},
+        Value
+    );
+typed_resource_json(Value, _) ->
+    Value.
 
 %% Required endpoint fields fully describe one media resource request. resource_id
 %% is absent/undefined for collection endpoints; no policy is inferred from a URL.

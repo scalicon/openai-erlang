@@ -374,7 +374,24 @@ resource_mode(Mode) ->
         video_get_character_response,
         transcription_event,
         image_gen_event,
-        image_edit_event
+        image_edit_event,
+        batch,
+        grader_run_response,
+        grader_validate_response,
+        permission_create_response,
+        permission_retrieve_response,
+        permission_list_response,
+        permission_delete_response,
+        fine_tuning_job,
+        fine_tuning_job_event,
+        fine_tuning_job_checkpoint,
+        vector_store,
+        vector_store_deleted,
+        vector_store_search_response,
+        vector_store_file,
+        vector_store_file_deleted,
+        file_content_response,
+        vector_store_file_batch
     ]).
 
 keys(Map, Allowed) ->

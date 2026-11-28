@@ -13,6 +13,7 @@ One driver owns one operation while a connection worker remains the Gun owner.
 """.
 
 -export([request/3, request_async/3, cancel/2, init/1]).
+-export([request_async_owned/4]).
 
 -export_type([request/0, response/0, options/0, result/0, headers/0]).
 
@@ -76,7 +77,7 @@ One driver owns one operation while a connection worker remains the Gun owner.
 -type state() :: #{
     coordinator := pid(),
     context := reference(),
-    from := gen_server:from() | undefined,
+    from := gen_server:from() | {http_reply, reference()} | undefined,
     owner := pid(),
     overrides := openai_client:options(),
     owner_monitor := reference(),
@@ -172,6 +173,27 @@ request(Client, Request, Options) ->
 -spec request_async(openai:client(), request(), options()) ->
     {ok, pid(), gen_server:request_id()} | {error, openai:error()}.
 request_async(Client, Request, Options) ->
+    case start_driver(Client, Request, Options) of
+        {ok, Pid} -> {ok, Pid, gen_server:send_request(Pid, execute)};
+        Error -> Error
+    end.
+
+%% Internal caller-owned alias protocol for selective receives in upload helpers.
+%% Deactivating the alias discards future replies without touching other mail.
+-doc false.
+-spec request_async_owned(openai:client(), request(), options(), reference()) ->
+    {ok, pid()} | {error, openai:error()}.
+request_async_owned(Client, Request, Options, Alias) when is_reference(Alias) ->
+    case start_driver(Client, Request, Options) of
+        {ok, Pid} ->
+            Pid ! {http_execute, self(), Alias},
+            {ok, Pid};
+        Error ->
+            Error
+    end.
+
+-spec start_driver(openai:client(), request(), options()) -> {ok, pid()} | {error, openai:error()}.
+start_driver(Client, Request, Options) ->
     Started = now_ms(),
     case
         {valid_options(Options), openai_request:prepare(Request), openai_client:http_target(Client)}
@@ -195,7 +217,7 @@ request_async(Client, Request, Options) ->
                     infinity
                 )
             of
-                {ok, Pid} -> {ok, Pid, gen_server:send_request(Pid, execute)};
+                {ok, Pid} -> {ok, Pid};
                 _ -> error_result(internal_error)
             end;
         {_, {error, _} = Error, _} ->
@@ -489,6 +511,10 @@ loop(#{stage := Stage, deadline := Deadline} = State) ->
             receive
                 {'$gen_call', {Owner, _} = From, execute} when Owner =:= map_get(owner, State) ->
                     report(State#{from := From}, timeout_result(total));
+                {http_execute, Owner, Alias} when
+                    Owner =:= map_get(owner, State), is_reference(Alias)
+                ->
+                    report(State#{from := {http_reply, Alias}}, timeout_result(total));
                 {'DOWN', M, process, _, _} when
                     M =:= map_get(owner_monitor, State); M =:= map_get(coordinator_monitor, State)
                 ->
@@ -604,22 +630,18 @@ dispatch(
 ) ->
     sse_call(Action, From, State);
 dispatch(
+    {http_execute, Owner, Alias}, #{owner := Owner, stage := waiting} = State
+) when is_reference(Alias) ->
+    execute_request({http_reply, Alias}, State);
+dispatch(
     {'$gen_call', {Owner, _} = From, execute},
     #{
         owner := Owner,
         stage := waiting,
-        coordinator := Coordinator,
-        context := Context,
-        overrides := Overrides,
-        request := #{ref := Ref},
-        deadline := Deadline
+        coordinator := _
     } = State
 ) ->
-    Pending = gen_server:send_request(
-        Coordinator,
-        {http_register, Context, Overrides, Ref, Deadline}
-    ),
-    State#{from := From, pending => Pending, stage := registering};
+    execute_request(From, State);
 dispatch({http_stop, _}, #{stage := stream_done}) ->
     exit(normal);
 dispatch({'DOWN', M, process, _, _}, #{stage := stream_done, owner_monitor := M}) ->
@@ -725,6 +747,29 @@ dispatch(Message, #{stage := finishing, pending := Pending, mode := Mode} = Stat
     end;
 dispatch(_, State) ->
     State.
+
+-spec execute_request(gen_server:from() | {http_reply, reference()}, state()) -> state().
+execute_request(
+    From,
+    #{
+        coordinator := Coordinator,
+        context := Context,
+        overrides := Overrides,
+        request := #{ref := Ref},
+        deadline := Deadline
+    } = State
+) ->
+    Pending = gen_server:send_request(
+        Coordinator, {http_register, Context, Overrides, Ref, Deadline}
+    ),
+    State#{from := From, pending => Pending, stage := registering}.
+
+-spec http_reply(gen_server:from() | {http_reply, reference()}, term()) -> ok.
+http_reply({http_reply, Alias}, Result) ->
+    Alias ! {http_reply, Alias, Result},
+    ok;
+http_reply(From, Result) ->
+    gen_server:reply(From, Result).
 
 %% User code runs outside the driver loop, before any connection checkout.
 -spec credentials(openai_client:config(), state()) -> state().
@@ -1909,7 +1954,7 @@ report_buffered(
             {ok, Worker} ->
                 upload_cleanup(Worker, State, Result)
         end,
-    gen_server:reply(From, Final),
+    http_reply(From, Final),
     Coordinator ! {http_result_sent, Ref, self()},
     exit(normal).
 
@@ -1989,7 +2034,7 @@ sse_open(
                 trailers => [],
                 stream_cursor => Cursor
             },
-            gen_server:reply(
+            http_reply(
                 From,
                 {ok,
                     case Marker of

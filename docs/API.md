@@ -18,6 +18,7 @@
   - [Images](#images)
   - [Uploads](#uploads)
   - [Videos](#videos)
+- [Batches, fine-tuning and vector stores](#batches-fine-tuning-and-vector-stores)
 - [Responses](#responses)
   - [Responses SSE streams](#responses-sse-streams)
     - [Raw streaming](#raw-streaming)
@@ -1826,3 +1827,131 @@ Creation-only request overrides are not copied into polling requests.
 
 See [media contracts](CONTRACTS.md#media-resource-contracts) and
 [runnable local examples](../examples/README.md#media-resources).
+
+## Batches, fine-tuning and vector stores
+
+All methods below use the existing Client pipeline, errors, retries and timeouts.
+`C` is `openai:client()`, each ID is a nonempty binary, `Params` is the module's
+finite `METHOD_params()` map, and `Options` is `openai_request:resource_options()`.
+The final Options argument may be omitted. Atom or binary parameter spellings
+are accepted; conflicting spellings are rejected. Required fields are listed
+in each exported spec's documentation. Nested JSON data is not server-policy validation.
+Python counterparts use the resource names in the first column.
+
+Normal returns `{ok, Response}` or `{ok, Page}` as indicated; non-JSON successful
+model fallback can be binary. Errors return `{error, openai:error()}`. Options
+`response_mode => {raw, Mode}` return the existing raw Response; `{body, Mode}`
+returns `openai_body:body()`, which must be released. For list/search/content use
+`page` as Mode; other modes are in the last column. Repeated raw parse preserves
+the same materialized result and metadata; Body follows the existing close/release
+contract. There is no new wrapper or transport.
+
+| Pinned resource.method | Erlang signature (with Options) | Result / Mode |
+| --- | --- | --- |
+| `batches.create` | `openai_batches:create(C, Params, Options)` | Response / `batch` |
+| `batches.retrieve` | `openai_batches:retrieve(C, ID, Options)` | Response / `batch` |
+| `batches.list` | `openai_batches:list(C, Params, Options)` | Page / `page` |
+| `batches.cancel` | `openai_batches:cancel(C, ID, Options)` | Response / `batch` |
+| `fine_tuning.alpha.graders.run` | `openai_fine_tuning_alpha_graders:run(C, Params, Options)` | Response / `grader_run_response` |
+| `fine_tuning.alpha.graders.validate` | `openai_fine_tuning_alpha_graders:validate(C, Params, Options)` | Response / `grader_validate_response` |
+| `fine_tuning.checkpoints.permissions.create` | `openai_fine_tuning_checkpoints_permissions:create(C, ID, Params, Options)` | Page / `page` |
+| `fine_tuning.checkpoints.permissions.retrieve` | `openai_fine_tuning_checkpoints_permissions:retrieve(C, ID, Params, Options)` | Response / `permission_retrieve_response` |
+| `fine_tuning.checkpoints.permissions.list` | `openai_fine_tuning_checkpoints_permissions:list(C, ID, Params, Options)` | Page / `page` |
+| `fine_tuning.checkpoints.permissions.delete` | `openai_fine_tuning_checkpoints_permissions:delete(C, IDs, Options)` | Response / `permission_delete_response` |
+| `fine_tuning.jobs.create` | `openai_fine_tuning_jobs:create(C, Params, Options)` | Response / `fine_tuning_job` |
+| `fine_tuning.jobs.retrieve` | `openai_fine_tuning_jobs:retrieve(C, ID, Options)` | Response / `fine_tuning_job` |
+| `fine_tuning.jobs.list` | `openai_fine_tuning_jobs:list(C, Params, Options)` | Page / `page` |
+| `fine_tuning.jobs.cancel` | `openai_fine_tuning_jobs:cancel(C, ID, Options)` | Response / `fine_tuning_job` |
+| `fine_tuning.jobs.list_events` | `openai_fine_tuning_jobs:list_events(C, ID, Params, Options)` | Page / `page` |
+| `fine_tuning.jobs.pause` | `openai_fine_tuning_jobs:pause(C, ID, Options)` | Response / `fine_tuning_job` |
+| `fine_tuning.jobs.resume` | `openai_fine_tuning_jobs:resume(C, ID, Options)` | Response / `fine_tuning_job` |
+| `fine_tuning.jobs.checkpoints.list` | `openai_fine_tuning_jobs_checkpoints:list(C, ID, Params, Options)` | Page / `page` |
+| `vector_stores.create` | `openai_vector_stores:create(C, Params, Options)` | Response / `vector_store` |
+| `vector_stores.retrieve` | `openai_vector_stores:retrieve(C, ID, Options)` | Response / `vector_store` |
+| `vector_stores.update` | `openai_vector_stores:update(C, ID, Params, Options)` | Response / `vector_store` |
+| `vector_stores.list` | `openai_vector_stores:list(C, Params, Options)` | Page / `page` |
+| `vector_stores.delete` | `openai_vector_stores:delete(C, ID, Options)` | Response / `vector_store_deleted` |
+| `vector_stores.search` | `openai_vector_stores:search(C, ID, Params, Options)` | Page / `page` |
+| `vector_stores.files.create` | `openai_vector_stores_files:create(C, ID, Params, Options)` | Response / `vector_store_file` |
+| `vector_stores.files.retrieve` | `openai_vector_stores_files:retrieve(C, IDs, Options)` | Response / `vector_store_file` |
+| `vector_stores.files.update` | `openai_vector_stores_files:update(C, IDs, Params, Options)` | Response / `vector_store_file` |
+| `vector_stores.files.list` | `openai_vector_stores_files:list(C, ID, Params, Options)` | Page / `page` |
+| `vector_stores.files.delete` | `openai_vector_stores_files:delete(C, IDs, Options)` | Response / `vector_store_file_deleted` |
+| `vector_stores.files.content` | `openai_vector_stores_files:content(C, IDs, Options)` | Page / `page` |
+| `vector_stores.file_batches.create` | `openai_vector_stores_file_batches:create(C, ID, Params, Options)` | Response / `vector_store_file_batch` |
+| `vector_stores.file_batches.retrieve` | `openai_vector_stores_file_batches:retrieve(C, IDs, Options)` | Response / `vector_store_file_batch` |
+| `vector_stores.file_batches.cancel` | `openai_vector_stores_file_batches:cancel(C, IDs, Options)` | Response / `vector_store_file_batch` |
+| `vector_stores.file_batches.list_files` | `openai_vector_stores_file_batches:list_files(C, IDs, Params, Options)` | Page / `page` |
+
+Composite IDs are typed maps, not positional tuples:
+
+```erlang
+FileIDs = #{vector_store_id => <<"vs_example">>, file_id => <<"file_example">>},
+BatchIDs = #{vector_store_id => <<"vs_example">>, batch_id => <<"vsfb_example">>},
+PermissionIDs = #{fine_tuned_model_checkpoint => <<"ft_checkpoint">>,
+                  permission_id => <<"perm_example">>},
+{ok, Raw} = openai_vector_stores_files:retrieve(C, FileIDs,
+    #{response_mode => {raw, vector_store_file}}),
+{ok, File} = openai_response:parse(Raw),
+{ok, File} = openai_response:parse(Raw),
+#{request_id := RequestID} = openai_response:metadata(Raw).
+```
+
+`openai_vector_stores_files:poll(C, FileIDs, PollOptions)` and
+`openai_vector_stores_file_batches:poll(C, BatchIDs, PollOptions)` return terminal
+Response values, including failed/cancelled status. `poll_interval_ms` is an
+optional nonnegative integer; absent uses the first `openai-poll-after-ms` hint,
+then 1000ms default. Only an explicit interval sends the custom poll header.
+`max_wait_ms` is optional, defaults unbounded; zero performs no poll GET.
+It limits the loop/sleep, not the HTTP request's own timeout/retry policy.
+The batch maximum is an Erlang extension.
+
+File helpers (each final Options may be omitted):
+
+```erlang
+{ok, Attached} = openai_vector_stores_files:create_and_poll(C, FileIDs,
+    #{attributes => #{<<"checked">> => true}}, #{poll_interval_ms => 100}),
+{ok, Uploaded} = openai_vector_stores_files:upload(C, <<"vs_example">>,
+    #{file => {<<"notes.txt">>, {file, <<"/tmp/notes.txt">>}, <<"text/plain">>}}),
+{ok, Indexed} = openai_vector_stores_files:upload_and_poll(C, <<"vs_example">>,
+    #{file => {<<"notes.txt">>, <<"notes">>}}, #{max_wait_ms => 5000}),
+{ok, Batch} = openai_vector_stores_file_batches:create_and_poll(C, <<"vs_example">>,
+    #{file_ids => [<<"file_example">>]}, #{max_wait_ms => 5000}),
+Result = openai_vector_stores_file_batches:upload_and_poll(C, <<"vs_example">>,
+    #{files => [{<<"a.txt">>, <<"a">>}, {<<"b.txt">>, <<"b">>}],
+      file_ids => [<<"already_uploaded">>]},
+    #{max_concurrency => 5, max_wait_ms => 5000}).
+```
+
+Uploads use purpose `assistants`; the caller owns every created remote File.
+Invalid parent/path IDs fail before opening sources, credentials or HTTP; caller
+mailbox messages and unrelated monitor notifications are preserved.
+No automatic rollback occurs. Errors may contain `upload_summary` with original
+error, acknowledged `uploaded_files` (input index/File ID/request ID),
+`unknown_inputs`, `not_started_inputs` and `local_cleanup => confirmed | unconfirmed`.
+Keep those IDs for manual cleanup. Ordinary upload failure drains the queue;
+Client close/cancellation stops admission and cancels active work. No batch is
+created when uploads fail. Unconfirmed local cleanup is an error, not success.
+Poll time starts after creation/upload/attachment; no hidden helper HTTP deadline.
+
+Checkpoint permission requests use bearer selection; provide an appropriately
+authorized bearer credential. The SDK does not switch to the admin credential.
+Grader content may be a string, one text/image/audio item, or an array. For example,
+with a caller-authorized grader model (placeholder below):
+
+```erlang
+Grader = #{type => <<"score_model">>, name => <<"score">>,
+    model => <<"authorized-grader-model">>, range => [0.0, 1.0],
+    input => [#{role => <<"user">>, content =>
+        [#{type => <<"output_text">>, text => <<"hello">>}]}]},
+{ok, Raw} = openai_fine_tuning_alpha_graders:validate(C, #{grader => Grader},
+    #{response_mode => {raw, grader_validate_response}}),
+{ok, Value} = openai_response:parse(Raw),
+{ok, Value} = openai_response:parse(Raw),
+Data = openai_response:to_map(Value, #{mode => native, exclude_unset => false}).
+```
+
+Training/Batch jobs and permissions require caller-owned prerequisites; examples
+do not create training or inference jobs automatically. See the runnable
+[local vector-store example](../examples/vector_stores.erl) and detailed
+[contracts](CONTRACTS.md#vector-store-and-training-resource-contracts).

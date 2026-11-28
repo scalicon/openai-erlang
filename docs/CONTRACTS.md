@@ -1327,7 +1327,7 @@ they do not select a union's checked validation branch. Unmatched scalar/contain
 values retain reference non-strict behavior; finite nested model lists are
 constructed where the reference does so. This is not application/Pydantic schema
 validation. New model descriptors do not support output_text. FileChunkingStrategy
-belongs to later Vector Stores bindings, not an invented Files.create option.
+belongs to Vector Stores bindings, not a Files.create option.
 
 ### Embedding post-parsing
 
@@ -2424,3 +2424,67 @@ Controlled CT/reference evidence is the accepted substitute for unavailable posi
 live tests of those endpoints. Custom voice/consent tests use synthetic local
 fixtures; they do not establish genuine consent, account access or live delivery.
 No genuine recordings or existing account objects are created/modified by examples.
+
+## Vector-store and training resource contracts
+
+Batches, fine-tuning jobs/checkpoints/permissions/graders and vector stores use
+the existing Client request pipeline and immutable Response/Page containers.
+Their finite response descriptors cover Batch/counts/errors/usage, graders,
+permissions, fine-tuning jobs/methods/hyperparameters/integrations/events/checkpoints,
+vector stores/chunking/filter/search/file/content/batch models. Request descriptors
+apply omission recursively at the supported TypedDict positions, not in arbitrary
+user dictionaries. Server policy validation remains server-side. Unknown extras
+and JSON values follow the existing API-name serialization contract; named-view
+alias collisions and existing coercion limitations remain unchanged.
+
+| Reference operation | Erlang mapping |
+| --- | --- |
+| resource method, with_raw_response, with_streaming_response | same finite facade; normal, `{raw,Mode}`, `{body,Mode}` |
+| list/search/content Page | existing Page; `page` raw/Body mode, original method/query/options for continuation |
+| multiple path IDs | named typed maps; each ID escaped exactly once |
+| files.poll / batches.poll | synchronous returning helper; receive/timer waiting; explicit interval in milliseconds |
+| file max_wait_seconds | `max_wait_ms`; same loop timing, no new per-request deadline |
+| batch maximum wait | optional `max_wait_ms` extension, unbounded default |
+| upload_and_poll concurrent uploads | existing asynchronous HTTP drivers; default concurrency5; no additional per-upload process |
+| partial upload exception | safe error plus `upload_summary`; no remote rollback |
+
+Poll returns a terminal object, including failed/cancelled. Its clock starts after
+upload/attach/create in composition helpers. Zero maximum prevents the first poll;
+a terminal in-flight result is preserved after clock expiry. Waits are interruptible
+by Client lifecycle. Explicit poll intervals alone send the custom interval header;
+an implicit server hint/default is not promoted to an explicit option. No hidden
+HTTP total deadline or automatic remote cancellation is introduced.
+
+Ordinary bulk upload failures finish the pending queue under the synchronous
+mapping. Cancellation/Client.close stops new uploads, requests cancellation of
+active drivers and waits for cleanup. Owner death uses existing driver ownership.
+Acknowledged remote File IDs are retained before subsequent failures. Requests
+without acknowledged IDs can have unknown outcomes, never assumed rolled back.
+No batch POST follows upload failure. A confirmed local cleanup means the existing
+request registry released its resources, not merely driver DOWN. An unconfirmed
+cleanup yields cleanup_timeout and retains the primary error in upload_summary.
+Every remotely created File remains caller-owned, including after attach/poll error.
+Upload helpers preserve unrelated caller mailbox messages and monitor notifications;
+only their own reply aliases and monitors are received. Aliases are deactivated on
+completion/abandonment, without re-enqueuing unrelated messages. Cancellation keeps
+the existing finite cleanup budget and request-registry confirmation.
+
+Upload parent IDs and composed path IDs are validated before source admission,
+credential evaluation or HTTP, using the same URI-segment rules as the eventual
+resource request (including nonempty UTF-8 and dot-segment rejection). This early
+gate is an intentional Erlang contract: the pinned helper can validate after
+creating a File. Pre-admission invalid IDs create no remote resource; errors after
+admission still retain upload_summary and never trigger remote rollback.
+
+Score/label grader input content supports strings, individual text/image/audio
+items and arrays of those items. The array uses the shared GraderInputItem
+descriptors; singular items use their score/label descriptors. Optional image
+detail is unset by default (shown as null with exclude_unset=false), not an
+invented client-side auto value. Native/json/default/alias/exclusion serialization
+uses the finite graph; it does not perform application/Pydantic validation.
+
+Vector-store content is a JSON Page, unlike Files.content binary bytes. Checkpoint
+permissions use bearer selection from the pinned resource; no automatic admin-key
+fallback. Helpers do not create training/Batch inference jobs or execute graders
+locally. Positive cloud availability/account permissions are separate from local
+method/reference coverage.

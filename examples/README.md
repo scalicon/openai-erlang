@@ -1,5 +1,32 @@
 # Client examples
 
+## Vector stores
+
+[vector_stores.erl](vector_stores.erl) demonstrates a Page, repeated raw parse,
+metadata and a search Body retained after Client.close and released in `after`.
+Upload helpers validate parent IDs before opening the source and preserve the
+calling process's application messages/monitors. Keep acknowledged File IDs from
+upload_summary for manual cleanup after a post-upload error; no rollback is implied.
+Run against local Cowboy with fake credentials; it does not create remote objects:
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/vector-example
+erlc -Werror -o _checkout/tmp/vector-example examples/vector_stores.erl
+erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
+  _checkout/tmp/vector-example -eval '
+{ok,_}=application:ensure_all_started(cowboy),
+S=fun(B)->#{response=>#{status=>200,headers=>#{<<"content-type">>=><<"application/json">>},body=>B}} end,
+F=openai_https_fixture:start(#{routes=>#{
+ <<"/v1/vector_stores">>=>[S(<<"{\"data\":[],\"has_more\":false}">>)],
+ <<"/v1/vector_stores/vs-fixture">>=>[S(<<"{\"id\":\"vs-fixture\"}">>)],
+ <<"/v1/vector_stores/vs-fixture/search">>=>[S(<<"{\"data\":[{\"file_id\":\"file-fixture\",\"score\":1.0,\"content\":[{\"type\":\"text\",\"text\":\"violet-17\"}]}]}">>)]}}),
+CA="_checkout/tmp/vector-example/ca.pem",
+ok=file:write_file(CA,public_key:pem_encode([{list_to_existing_atom("Certificate"),B,not_encrypted}||B<-maps:get(cacerts,F)])),
+try ok=vector_stores:run(<<(maps:get(url,F))/binary,"v1">>,CA),ok=openai_https_fixture:assert_complete(F)
+after ok=openai_https_fixture:stop(F) end,halt().'
+```
+
 ## Media resources
 
 [audio_media.erl](audio_media.erl), [images_stream.erl](images_stream.erl),

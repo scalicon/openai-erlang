@@ -1,0 +1,386 @@
+[
+  {
+    "module": "openai_batches",
+    "method": "list",
+    "status": 200,
+    "body": "{\"object\":\"list\",\"data\":[],\"first_id\":null,\"last_id\":null,\"has_more\":false}",
+    "source_slot": 2,
+    "original_sha256": "f95c48fe69dce0a104589abe24254b483243cdca68fb2265fd5c93312b739e92",
+    "sanitized": true,
+    "expected": {
+      "data": [],
+      "has_more": false,
+      "object": "list",
+      "first_id": null,
+      "last_id": null
+    }
+  },
+  {
+    "module": "openai_fine_tuning_jobs",
+    "method": "list",
+    "status": 200,
+    "body": "{\"object\":\"list\",\"data\":[],\"has_more\":false}",
+    "source_slot": 3,
+    "original_sha256": "cac5ab2b96d75cd8452688c410b7d165e5e979d6011c240f70f3f1124e27c871",
+    "sanitized": true,
+    "expected": {
+      "data": [],
+      "has_more": false,
+      "object": "list"
+    }
+  },
+  {
+    "module": "openai_fine_tuning_alpha_graders",
+    "method": "validate",
+    "status": 200,
+    "body": "{\"grader\":{\"type\":\"string_check\",\"name\":\"redacted_1999949052d7\",\"input\":\"ok\",\"reference\":\"ok\",\"operation\":\"eq\"}}",
+    "source_slot": 4,
+    "original_sha256": "1aaf4e35a0690e8c78b8761d0c82abc03995babc37d92bfaf5d01a3f66ff6cdf",
+    "sanitized": true,
+    "expected": {
+      "grader": {
+        "input": "ok",
+        "name": "redacted_1999949052d7",
+        "operation": "eq",
+        "reference": "ok",
+        "type": "string_check"
+      }
+    }
+  },
+  {
+    "module": "openai_fine_tuning_alpha_graders",
+    "method": "run",
+    "status": 200,
+    "body": "{\"reward\":1.0,\"metadata\":{\"name\":\"redacted\",\"type\":\"redacted\",\"errors\":\"redacted\",\"execution_time\":\"redacted\",\"metadata\":\"redacted\",\"scores\":\"redacted\",\"token_usage\":\"redacted\",\"sampled_model_name\":\"redacted\"},\"sub_rewards\":{},\"model_grader_token_usage_per_model\":{}}",
+    "source_slot": 5,
+    "original_sha256": "d25ec2c3962038c93f2ddcace48ef53b8b92aae54b8b7272c8ca70745962cab6",
+    "sanitized": true,
+    "expected": {
+      "metadata": {
+        "errors": "redacted",
+        "execution_time": "redacted",
+        "name": "redacted",
+        "sampled_model_name": "redacted",
+        "scores": "redacted",
+        "token_usage": "redacted",
+        "type": "redacted",
+        "metadata": "redacted"
+      },
+      "model_grader_token_usage_per_model": {},
+      "reward": 1.0,
+      "sub_rewards": {}
+    }
+  },
+  {
+    "module": "openai_vector_stores",
+    "method": "create",
+    "status": 200,
+    "body": "{\"id\":\"redacted_52115343ba7b\",\"object\":\"vector_store\",\"created_at\":1795882951,\"name\":\"redacted_c04a5bab20f8\",\"description\":null,\"usage_bytes\":0,\"file_counts\":{\"in_progress\":0,\"completed\":0,\"failed\":0,\"cancelled\":0,\"total\":0},\"status\":\"completed\",\"expires_after\":{\"anchor\":\"last_active_at\",\"days\":1},\"expires_at\":1795969351,\"last_active_at\":1795882951,\"metadata\":{}}",
+    "source_slot": 6,
+    "original_sha256": "1e8781f586041141d959729ce25659ffeb8c738de58d4ab4ceb7032895056dbc",
+    "sanitized": true,
+    "expected": {
+      "id": "redacted_52115343ba7b",
+      "created_at": 1795882951,
+      "file_counts": {
+        "cancelled": 0,
+        "completed": 0,
+        "failed": 0,
+        "in_progress": 0,
+        "total": 0
+      },
+      "last_active_at": 1795882951,
+      "metadata": {},
+      "name": "redacted_c04a5bab20f8",
+      "object": "vector_store",
+      "status": "completed",
+      "usage_bytes": 0,
+      "expires_after": {
+        "anchor": "last_active_at",
+        "days": 1
+      },
+      "expires_at": 1795969351,
+      "description": null
+    }
+  },
+  {
+    "module": "openai_vector_stores_files",
+    "method": "create",
+    "status": 200,
+    "body": "{\"id\":\"redacted_7c39ab695deb\",\"object\":\"vector_store.file\",\"usage_bytes\":0,\"created_at\":1795882951,\"vector_store_id\":\"redacted_52115343ba7b\",\"status\":\"in_progress\",\"last_error\":null,\"chunking_strategy\":{\"type\":\"static\",\"static\":{\"max_chunk_size_tokens\":800,\"chunk_overlap_tokens\":400}},\"attributes\":{}}",
+    "source_slot": 7,
+    "original_sha256": "13a78d051e337108e69938bf152f8ab9a50ce102b246de1db6e67de835bfd37e",
+    "sanitized": true,
+    "expected": {
+      "id": "redacted_7c39ab695deb",
+      "created_at": 1795882951,
+      "last_error": null,
+      "object": "vector_store.file",
+      "status": "in_progress",
+      "usage_bytes": 0,
+      "vector_store_id": "redacted_52115343ba7b",
+      "attributes": {},
+      "chunking_strategy": {
+        "static": {
+          "chunk_overlap_tokens": 400,
+          "max_chunk_size_tokens": 800
+        },
+        "type": "static"
+      }
+    }
+  },
+  {
+    "module": "openai_vector_stores_files",
+    "method": "update",
+    "status": 400,
+    "body": "{\"error\":{\"message\":\"Cannot patch metadata; ingestion incomplete for profiles\",\"type\":\"invalid_request_error\",\"param\":null,\"code\":null}}",
+    "source_slot": 8,
+    "original_sha256": "9288aef845c3c0d8f6dd498e02e224f5a09f4be4512149dadc128532233512d7",
+    "sanitized": true
+  },
+  {
+    "module": "openai_vector_stores_files",
+    "method": "retrieve",
+    "status": 200,
+    "body": "{\"id\":\"redacted_7c39ab695deb\",\"object\":\"vector_store.file\",\"usage_bytes\":0,\"created_at\":1795882952,\"vector_store_id\":\"redacted_52115343ba7b\",\"status\":\"in_progress\",\"last_error\":null,\"chunking_strategy\":{\"type\":\"static\",\"static\":{\"max_chunk_size_tokens\":800,\"chunk_overlap_tokens\":400}},\"attributes\":{}}",
+    "source_slot": 9,
+    "original_sha256": "0018863155d955e8918a5e157f00d5ac8c02969234ba422105a1694eb45594d5",
+    "sanitized": true,
+    "expected": {
+      "id": "redacted_7c39ab695deb",
+      "created_at": 1795882952,
+      "last_error": null,
+      "object": "vector_store.file",
+      "status": "in_progress",
+      "usage_bytes": 0,
+      "vector_store_id": "redacted_52115343ba7b",
+      "attributes": {},
+      "chunking_strategy": {
+        "static": {
+          "chunk_overlap_tokens": 400,
+          "max_chunk_size_tokens": 800
+        },
+        "type": "static"
+      }
+    }
+  },
+  {
+    "module": "openai_vector_stores_files",
+    "method": "list",
+    "status": 200,
+    "body": "{\"object\":\"list\",\"data\":[],\"first_id\":null,\"last_id\":null,\"has_more\":false}",
+    "source_slot": 10,
+    "original_sha256": "f95c48fe69dce0a104589abe24254b483243cdca68fb2265fd5c93312b739e92",
+    "sanitized": true,
+    "expected": {
+      "data": [],
+      "has_more": false,
+      "object": "list",
+      "first_id": null,
+      "last_id": null
+    }
+  },
+  {
+    "module": "openai_vector_stores",
+    "method": "update",
+    "status": 200,
+    "body": "{\"id\":\"redacted_52115343ba7b\",\"object\":\"vector_store\",\"created_at\":1795882951,\"name\":\"redacted_934bf071339b\",\"description\":null,\"usage_bytes\":0,\"file_counts\":{\"in_progress\":1,\"completed\":0,\"failed\":0,\"cancelled\":0,\"total\":1},\"status\":\"in_progress\",\"expires_after\":{\"anchor\":\"last_active_at\",\"days\":1},\"expires_at\":1795969355,\"last_active_at\":1795882955,\"metadata\":{}}",
+    "source_slot": 13,
+    "original_sha256": "018d07bc357d1c2d331fbe4880489b9b7b4608e464e9949dbbe09a1b542963ee",
+    "sanitized": true,
+    "expected": {
+      "id": "redacted_52115343ba7b",
+      "created_at": 1795882951,
+      "file_counts": {
+        "cancelled": 0,
+        "completed": 0,
+        "failed": 0,
+        "in_progress": 1,
+        "total": 1
+      },
+      "last_active_at": 1795882955,
+      "metadata": {},
+      "name": "redacted_934bf071339b",
+      "object": "vector_store",
+      "status": "in_progress",
+      "usage_bytes": 0,
+      "expires_after": {
+        "anchor": "last_active_at",
+        "days": 1
+      },
+      "expires_at": 1795969355,
+      "description": null
+    }
+  },
+  {
+    "module": "openai_vector_stores",
+    "method": "retrieve",
+    "status": 200,
+    "body": "{\"id\":\"redacted_52115343ba7b\",\"object\":\"vector_store\",\"created_at\":1795882951,\"name\":\"redacted_934bf071339b\",\"description\":null,\"usage_bytes\":0,\"file_counts\":{\"in_progress\":1,\"completed\":0,\"failed\":0,\"cancelled\":0,\"total\":1},\"status\":\"in_progress\",\"expires_after\":{\"anchor\":\"last_active_at\",\"days\":1},\"expires_at\":1795969355,\"last_active_at\":1795882955,\"metadata\":{}}",
+    "source_slot": 14,
+    "original_sha256": "018d07bc357d1c2d331fbe4880489b9b7b4608e464e9949dbbe09a1b542963ee",
+    "sanitized": true,
+    "expected": {
+      "id": "redacted_52115343ba7b",
+      "created_at": 1795882951,
+      "file_counts": {
+        "cancelled": 0,
+        "completed": 0,
+        "failed": 0,
+        "in_progress": 1,
+        "total": 1
+      },
+      "last_active_at": 1795882955,
+      "metadata": {},
+      "name": "redacted_934bf071339b",
+      "object": "vector_store",
+      "status": "in_progress",
+      "usage_bytes": 0,
+      "expires_after": {
+        "anchor": "last_active_at",
+        "days": 1
+      },
+      "expires_at": 1795969355,
+      "description": null
+    }
+  },
+  {
+    "module": "openai_vector_stores",
+    "method": "list",
+    "status": 200,
+    "body": "{\"object\":\"list\",\"data\":[{\"id\":\"redacted_52115343ba7b\",\"object\":\"vector_store\",\"created_at\":1795882951,\"name\":\"redacted_934bf071339b\",\"description\":null,\"usage_bytes\":0,\"file_counts\":{\"in_progress\":1,\"completed\":0,\"failed\":0,\"cancelled\":0,\"total\":1},\"status\":\"in_progress\",\"expires_after\":{\"anchor\":\"last_active_at\",\"days\":1},\"expires_at\":1795969355,\"last_active_at\":1795882955,\"metadata\":{}}],\"first_id\":\"redacted_52115343ba7b\",\"last_id\":\"redacted_52115343ba7b\",\"has_more\":false}",
+    "source_slot": 15,
+    "original_sha256": "2afcb787bf3456b21deb65d899da7370135a5523657d6f4790afb1a9c858bb4a",
+    "sanitized": true,
+    "expected": {
+      "data": [
+        {
+          "id": "redacted_52115343ba7b",
+          "created_at": 1795882951,
+          "file_counts": {
+            "cancelled": 0,
+            "completed": 0,
+            "failed": 0,
+            "in_progress": 1,
+            "total": 1
+          },
+          "last_active_at": 1795882955,
+          "metadata": {},
+          "name": "redacted_934bf071339b",
+          "object": "vector_store",
+          "status": "in_progress",
+          "usage_bytes": 0,
+          "expires_after": {
+            "anchor": "last_active_at",
+            "days": 1
+          },
+          "expires_at": 1795969355,
+          "description": null
+        }
+      ],
+      "has_more": false,
+      "object": "list",
+      "first_id": "redacted_52115343ba7b",
+      "last_id": "redacted_52115343ba7b"
+    }
+  },
+  {
+    "module": "openai_vector_stores_files",
+    "method": "delete",
+    "status": 200,
+    "body": "{\"id\":\"redacted_7c39ab695deb\",\"object\":\"vector_store.file.deleted\",\"deleted\":true}",
+    "source_slot": 16,
+    "original_sha256": "5da3bd399c06499119ce8dc7861120bee83da33734ad4b3b95c27820968b6fc4",
+    "sanitized": true,
+    "expected": {
+      "id": "redacted_7c39ab695deb",
+      "deleted": true,
+      "object": "vector_store.file.deleted"
+    }
+  },
+  {
+    "module": "openai_vector_stores_file_batches",
+    "method": "create",
+    "status": 200,
+    "body": "{\"id\":\"redacted_fd064ca65b79\",\"object\":\"vector_store.file_batch\",\"created_at\":1795882958,\"status\":\"in_progress\",\"vector_store_id\":\"redacted_52115343ba7b\",\"file_counts\":{\"in_progress\":1,\"completed\":0,\"failed\":0,\"cancelled\":0,\"total\":1}}",
+    "source_slot": 17,
+    "original_sha256": "d56c89d9df25624057c0233df4b2d24b513853b0e6f31ca1a3fdada201c73b38",
+    "sanitized": true,
+    "expected": {
+      "id": "redacted_fd064ca65b79",
+      "created_at": 1795882958,
+      "file_counts": {
+        "cancelled": 0,
+        "completed": 0,
+        "failed": 0,
+        "in_progress": 1,
+        "total": 1
+      },
+      "object": "vector_store.file_batch",
+      "status": "in_progress",
+      "vector_store_id": "redacted_52115343ba7b"
+    }
+  },
+  {
+    "module": "openai_vector_stores_file_batches",
+    "method": "retrieve",
+    "status": 200,
+    "body": "{\"id\":\"redacted_fd064ca65b79\",\"object\":\"vector_store.file_batch\",\"created_at\":1795882958,\"status\":\"in_progress\",\"vector_store_id\":\"redacted_52115343ba7b\",\"file_counts\":{\"in_progress\":1,\"completed\":0,\"failed\":0,\"cancelled\":0,\"total\":1}}",
+    "source_slot": 18,
+    "original_sha256": "d56c89d9df25624057c0233df4b2d24b513853b0e6f31ca1a3fdada201c73b38",
+    "sanitized": true,
+    "expected": {
+      "id": "redacted_fd064ca65b79",
+      "created_at": 1795882958,
+      "file_counts": {
+        "cancelled": 0,
+        "completed": 0,
+        "failed": 0,
+        "in_progress": 1,
+        "total": 1
+      },
+      "object": "vector_store.file_batch",
+      "status": "in_progress",
+      "vector_store_id": "redacted_52115343ba7b"
+    }
+  },
+  {
+    "module": "openai_vector_stores_file_batches",
+    "method": "list_files",
+    "status": 200,
+    "body": "{\"object\":\"list\",\"data\":[],\"first_id\":null,\"last_id\":null,\"has_more\":false}",
+    "source_slot": 19,
+    "original_sha256": "f95c48fe69dce0a104589abe24254b483243cdca68fb2265fd5c93312b739e92",
+    "sanitized": true,
+    "expected": {
+      "data": [],
+      "has_more": false,
+      "object": "list",
+      "first_id": null,
+      "last_id": null
+    }
+  },
+  {
+    "module": "openai_vector_stores",
+    "method": "delete",
+    "status": 200,
+    "body": "{\"id\":\"redacted_52115343ba7b\",\"object\":\"vector_store.deleted\",\"deleted\":true}",
+    "source_slot": 20,
+    "original_sha256": "116c7f4ac5e3897e8545cc90e34572901d44ab1c41667ce5b4123f56b31febf9",
+    "sanitized": true,
+    "expected": {
+      "id": "redacted_52115343ba7b",
+      "deleted": true,
+      "object": "vector_store.deleted"
+    }
+  },
+  {
+    "module": "openai_vector_stores",
+    "method": "retrieve",
+    "status": 404,
+    "body": "{\"error\":{\"message\":\"No vector store found with id 'vs_6b0affc691f88191bb66592fa7bbc3ab'.\",\"type\":\"invalid_request_error\",\"param\":\"vector_store_id\",\"code\":null}}",
+    "source_slot": 21,
+    "original_sha256": "dc67421d2f941724e84ff747c70c70089afd107608de04e0205d17586c8a2072",
+    "sanitized": true
+  }
+]

@@ -39,7 +39,24 @@
     | file_object
     | model
     | voice_consent
-    | video.
+    | video
+    | batch
+    | grader_run_response
+    | grader_validate_response
+    | permission_create_response
+    | permission_retrieve_response
+    | permission_list_response
+    | permission_delete_response
+    | fine_tuning_job
+    | fine_tuning_job_event
+    | fine_tuning_job_checkpoint
+    | vector_store
+    | vector_store_deleted
+    | vector_store_search_response
+    | vector_store_file
+    | vector_store_file_deleted
+    | file_content_response
+    | vector_store_file_batch.
 -type info() :: null | {params, openai_request:query()} | {url, binary()} | {json, map()}.
 -type options() :: #{
     page_kind := kind(),
@@ -92,7 +109,24 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
             file_object,
             model,
             voice_consent,
-            video
+            video,
+            batch,
+            grader_run_response,
+            grader_validate_response,
+            permission_create_response,
+            permission_retrieve_response,
+            permission_list_response,
+            permission_delete_response,
+            fine_tuning_job,
+            fine_tuning_job_event,
+            fine_tuning_job_checkpoint,
+            vector_store,
+            vector_store_deleted,
+            vector_store_search_response,
+            vector_store_file,
+            vector_store_file_deleted,
+            file_content_response,
+            vector_store_file_batch
         ]),
         Allowed = [
             page_kind,
@@ -128,7 +162,12 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
         HTTPOptions = (maps:without([page_kind, item_mode, method | Fields], Options))#{
             response_mode => Mode
         },
-        case openai:request(Client, Req, HTTPOptions) of
+        Result =
+            case openai_resource_schema:materializes(maps:get(item_mode, Options)) of
+                true -> openai:request_media(Client, Req, HTTPOptions);
+                false -> openai:request(Client, Req, HTTPOptions)
+            end,
+        case Result of
             {ok, Value} ->
                 openai_response:with_page(Value, #{
                     client => Client, path => Path, options => Options

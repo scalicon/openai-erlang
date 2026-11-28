@@ -32,7 +32,8 @@
     plain_http => boolean(),
     client_auth => boolean(),
     controlled_chat => boolean(),
-    controlled_media => boolean()
+    controlled_media => boolean(),
+    controlled_vector_upload => boolean()
 }.
 -type fixture() :: #{
     listener := reference(),
@@ -69,7 +70,8 @@
     proxy => map(),
     client_auth => boolean(),
     controlled_chat => boolean(),
-    controlled_media => boolean()
+    controlled_media => boolean(),
+    controlled_vector_upload => boolean()
 }.
 
 -spec start() -> fixture().
@@ -218,6 +220,18 @@ init(Req0, Settings) ->
     Response = respond(Path, Req, Info, Settings),
     {ok, Response, Settings}.
 
+respond(<<"/v1/files">>, Req, _, #{controlled_vector_upload := true} = Settings) ->
+    notify(Settings, {fixture_upload, self()}),
+    receive
+        {upload_reply, Status, Bytes} ->
+            cowboy_req:reply(
+                Status,
+                #{<<"content-type">> => <<"application/json">>},
+                Bytes,
+                Req
+            )
+    after 10000 -> cowboy_req:reply(504, Req)
+    end;
 respond(_, Req, Info, #{scenario := Pid}) ->
     case gen_server:call(Pid, {request, Info}) of
         {ok, #{status := Status, headers := Headers, body := Body}} ->
@@ -385,7 +399,8 @@ validate_options(Options) ->
                         uri_names,
                         plain_http,
                         controlled_chat,
-                        controlled_media
+                        controlled_media,
+                        controlled_vector_upload
                     ])
                 end,
                 maps:keys(Options)

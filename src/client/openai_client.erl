@@ -13,7 +13,7 @@
 -export([new/1, with_options/2, close/1, is_closed/1, config/1, start_link/2]).
 -export([webhook_secret/1]).
 -export([acquire/4, release/1, cancel/2]).
--export([http_target/1, http_cancel/3]).
+-export([http_target/1, http_cancel/3, http_await_cleanup/3]).
 -export([new_auth/0, auth_close/1, auth_token/3, auth_invalidate/3, auth_transport/4]).
 -export([
     init/1,
@@ -326,6 +326,7 @@
     body => openai_request:json_value(),
     raw_body => binary(),
     completion => openai_response:response(),
+    upload_summary => openai_vector_store_helpers:upload_summary(),
     oauth_error => openai_request:json_value(),
     ws_close => #{code => integer(), reason => binary()},
     type => openai_request:json_value(),
@@ -459,6 +460,18 @@ http_cancel(#{coordinator := Pid, context := Context}, Ref, Wait) when is_pid(Pi
 http_cancel(_, _, _) ->
     invalid_handle().
 
+%% Internal async-resource barrier, called after the known driver's result/DOWN.
+%% It reuses the request's existing waiters and lease-ownership predicate; a
+%% driver exiting alone is not evidence that its connection/source was released.
+-doc false.
+-spec http_await_cleanup(client(), reference(), pos_integer()) -> ok | failure().
+http_await_cleanup(#{coordinator := Pid, context := Context}, Ref, Budget) ->
+    try
+        gen_server:call(Pid, {http_await_cleanup, Context, Ref}, Budget)
+    catch
+        exit:_ -> failure(cleanup_timeout, <<"Request cleanup was not confirmed">>)
+    end.
+
 %% Connection timeout is managed by the coordinator, not by a caller abandoning
 %% an RPC. This internal wait also observes coordinator death via gen_server.
 transport_call(#{coordinator := Pid}, Request, Operation) when is_pid(Pid) ->
@@ -555,6 +568,15 @@ handle_call({checkin, Context, Attempt, Lease}, _, #{context := Context} = State
     checkin(Attempt, Lease, State);
 handle_call({http_cancel, Context, Ref}, From, #{context := Context} = State) ->
     cancel_request(Ref, From, State);
+handle_call(
+    {http_await_cleanup, Context, Ref}, From, #{context := Context, requests := Requests} = State
+) ->
+    case maps:find(Ref, Requests) of
+        error ->
+            {reply, ok, State};
+        {ok, #{waiters := Waiters} = Driver} ->
+            transition(State#{requests := Requests#{Ref := Driver#{waiters := [From | Waiters]}}})
+    end;
 handle_call(_, _, #{status := closing} = State) ->
     {reply, closed(), State};
 handle_call({check, Context}, _, #{context := Context} = State) ->

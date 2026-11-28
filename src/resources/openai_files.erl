@@ -16,6 +16,8 @@
 
 -export_type([create_params/0, options/0, poll_options/0]).
 
+-export([prepare_create/2]).
+
 %% Existing-object operation: ID escaping remains in existing/4, headers are
 %% defaults only; request options keep their later override/omission precedence.
 -type existing_endpoint() :: #{
@@ -47,6 +49,17 @@ create(C, P) ->
 -doc "Required file/purpose; optional expires_after. File is a finite source/part descriptor, not a filename string.".
 -spec create(openai:client(), create_params(), options()) -> openai:result().
 create(C, P, Options) ->
+    case prepare_create(P, Options) of
+        {ok, Request, Effective} -> openai:request(C, Request, Effective);
+        Error -> Error
+    end.
+
+%% The bulk helper starts these same prepared uploads with the existing async
+%% HTTP driver, retaining its request ref for cancellation/cleanup confirmation.
+-doc false.
+-spec prepare_create(create_params(), options()) ->
+    {ok, openai:request(), openai:request_options()} | {error, openai:error()}.
+prepare_create(P, Options) ->
     try
         {ok, #{<<"file">> := File, <<"purpose">> := _} = Params} = openai_request:resource_params(
             P, [file, purpose, expires_after]
@@ -67,13 +80,18 @@ create(C, P, Options) ->
             end,
         case openai_request:resource_options(Data, Options, file_object) of
             {ok, O} ->
-                openai:post(C, <<"/files">>, O#{
-                    files => Files,
-                    headers := [
-                        {<<"Content-Type">>, <<"multipart/form-data">>} | maps:get(headers, O)
-                    ],
-                    security => #{bearer_auth => true}
-                });
+                {ok,
+                    #{
+                        method => post,
+                        path => <<"/files">>,
+                        json => maps:get(json, O),
+                        query => maps:get(query, O),
+                        files => Files,
+                        headers => [
+                            {<<"Content-Type">>, <<"multipart/form-data">>} | maps:get(headers, O)
+                        ]
+                    },
+                    (maps:without([json, query, headers], O))#{security => #{bearer_auth => true}}};
             Error ->
                 Error
         end
