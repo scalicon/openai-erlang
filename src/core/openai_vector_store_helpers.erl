@@ -6,6 +6,10 @@
 
 -export([poll/4, create_and_poll/4, upload/4, bulk/4]).
 
+-ifdef(TEST).
+-export([cleanup_barrier/3]).
+-endif.
+
 -export_type([poll_options/0, bulk_options/0, upload_summary/0, uploaded_file/0, failed_input/0]).
 
 %% Milliseconds; undefined means no poll deadline. No timeout is imposed on an
@@ -115,9 +119,13 @@ valid_duration(undefined) ->
 valid_duration(N) ->
     is_integer(N) andalso N >= 0.
 
+-spec now_ms() -> integer().
 now_ms() ->
     erlang:monotonic_time(millisecond).
 
+-spec remaining
+    (infinity) -> infinity;
+    (integer()) -> non_neg_integer().
 remaining(infinity) ->
     infinity;
 remaining(Deadline) ->
@@ -610,7 +618,7 @@ consume_entry(
             Budget =
                 case maps:get(cancel_deadline, State) of
                     infinity -> ?CLEANUP;
-                    D -> max(1, remaining(D))
+                    D when is_integer(D) -> max(0, D - now_ms())
                 end,
             {Barrier, Proof} = cleanup_barrier(State, Ref, Budget),
             Cleanup =
@@ -632,19 +640,34 @@ consume_entry(
 
 %% Client.close's terminal monitor reason is emitted only after its resource
 %% registry is drained. A port/driver DOWN alone is deliberately insufficient.
--spec cleanup_barrier(work(), reference(), pos_integer()) ->
+-spec cleanup_barrier(work(), reference(), non_neg_integer()) ->
     {ok | {error, openai:error()}, boolean()}.
 cleanup_barrier(#{closed_proof := true}, _, _) ->
     {ok, true};
-cleanup_barrier(#{client := Client, coordinator_monitor := M, context := Context}, Ref, Budget) ->
-    case openai_client:http_await_cleanup(Client, Ref, Budget) of
+cleanup_barrier(#{client := Client, cancel_deadline := CancelDeadline} = State, Ref, Budget) ->
+    %% The RPC and our independent monitor share one budget. Their DOWN signals
+    %% need not become visible together; only the context-specific reason proves
+    %% that Client resources were drained. Never restart the cancellation clock.
+    Deadline = min(now_ms() + Budget, CancelDeadline),
+    Result =
+        case remaining(Deadline) of
+            0 -> {error, error_value(cleanup_timeout)};
+            Wait -> openai_client:http_await_cleanup(Client, Ref, Wait)
+        end,
+    case Result of
         ok ->
             {ok, false};
         Error ->
-            receive
-                {'DOWN', M, process, _, {shutdown, {client_closed, Context}}} -> {ok, true}
-            after 0 -> {Error, false}
-            end
+            await_cleanup_proof(State, Error, Deadline)
+    end.
+
+-spec await_cleanup_proof(work(), {error, openai:error()}, integer()) ->
+    {ok | {error, openai:error()}, boolean()}.
+await_cleanup_proof(#{coordinator_monitor := M, context := Context}, Error, Deadline) ->
+    receive
+        {'DOWN', M, process, _, {shutdown, {client_closed, Context}}} -> {ok, true};
+        {'DOWN', M, process, _, _} -> {Error, false}
+    after remaining(Deadline) -> {Error, false}
     end.
 
 upload_result({ok, Http}) ->

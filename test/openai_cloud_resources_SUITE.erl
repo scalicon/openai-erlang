@@ -21,6 +21,7 @@
 -export([parameters/1, invalid/1, limits/1, retries/1, bulk_owner_death/1]).
 -export([capture_replay/1]).
 -export([upload_mailbox/1, upload_ids/1, grader_variants/1]).
+-export([cleanup_confirmation/1]).
 
 all() ->
     [
@@ -39,6 +40,7 @@ all() ->
         bulk_owner_death,
         capture_replay,
         upload_mailbox,
+        cleanup_confirmation,
         upload_ids,
         grader_variants
     ].
@@ -195,6 +197,104 @@ upload_mailbox(_) ->
         end,
         upload_calls()
     ).
+
+%% Deterministic signal-delivery boundary: the cleanup RPC has failed, while
+%% the independent context-proof monitor is deliberately held by a gate.
+%% The stand-in sends a real monitor DOWN (never a forged mailbox message).
+cleanup_confirmation(_) ->
+    {ok, C} = openai:new(#{api_key => <<"fake">>, trust_env => false}),
+    {ok, _, Context, _} = openai_client:http_target(C),
+    ok = openai:close(C),
+    Parent = self(),
+    Gate = spawn(fun() ->
+        receive
+            release -> exit({shutdown, {client_closed, Context}});
+            stop -> ok
+        end
+    end),
+    {Helper, HM} = spawn_monitor(fun() ->
+        CM = monitor(process, Gate),
+        Seed = mailbox_seed(),
+        State = cleanup_state(C, Context, CM),
+        Parent ! {proof_monitor, self(), CM},
+        Result = openai_vector_store_helpers:cleanup_barrier(State, make_ref(), 2000),
+        mailbox_preserved(Seed),
+        Parent ! {proof_result, self(), Result}
+    end),
+    try
+        receive
+            {proof_monitor, Helper, _} -> ok
+        after 2000 -> error(no_proof_monitor)
+        end,
+        await_proof_wait(Helper, erlang:monotonic_time(millisecond) + 2000),
+        Gate ! release,
+        receive
+            {proof_result, Helper, Result} -> ?assertEqual({ok, true}, Result)
+        after 2000 -> error(no_proof_result)
+        end,
+        down(Helper, HM)
+    after
+        exit(Gate, kill),
+        exit(Helper, kill)
+    end,
+    %% Exhausted cancellation budget is legitimately unconfirmed; it must not
+    %% be replaced by a fresh per-driver budget or certified by an unrelated DOWN.
+    M = make_ref(),
+    State = (cleanup_state(C, Context, M))#{
+        cancel_deadline := erlang:monotonic_time(millisecond) - 1
+    },
+    ?assertMatch(
+        {{error, #{kind := cleanup_timeout}}, false},
+        openai_vector_store_helpers:cleanup_barrier(State, make_ref(), 2000)
+    ),
+    self() ! {'DOWN', M, process, self(), normal},
+    ?assertMatch(
+        {{error, #{kind := cleanup_timeout}}, false},
+        openai_vector_store_helpers:cleanup_barrier(State, make_ref(), 2000)
+    ),
+    ok.
+
+cleanup_state(Client, Context, Monitor) ->
+    #{
+        client => Client,
+        context => Context,
+        coordinator_monitor => Monitor,
+        cancel_deadline => infinity,
+        closed_proof => false,
+        queue => [],
+        active => #{},
+        limit => 1,
+        uploaded => [],
+        failed => [],
+        unknown => [],
+        not_started => [],
+        stopping => true,
+        cleanup => confirmed
+    }.
+
+%% Observe the receive barrier rather than depending on scheduler speed/sleeps.
+await_proof_wait(Helper, Deadline) ->
+    case process_info(Helper, [current_function, status]) of
+        [
+            {current_function, {openai_vector_store_helpers, await_cleanup_proof, 3}},
+            {status, waiting}
+        ] ->
+            ok;
+        undefined ->
+            error(proof_wait_abandoned);
+        _ ->
+            receive
+                {proof_result, Helper, Result} -> error({proof_wait_abandoned, Result})
+            after 0 ->
+                case erlang:monotonic_time(millisecond) < Deadline of
+                    true ->
+                        erlang:yield(),
+                        await_proof_wait(Helper, Deadline);
+                    false ->
+                        error(no_proof_wait)
+                end
+            end
+    end.
 
 upload_ids(_) ->
     Counts = atomics:new(2, []),
