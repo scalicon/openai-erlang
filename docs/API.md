@@ -20,6 +20,7 @@
   - [Uploads](#uploads)
   - [Videos](#videos)
 - [Batches, fine-tuning and vector stores](#batches-fine-tuning-and-vector-stores)
+- [Organization administration](#organization-administration)
 - [Platform resources](#platform-resources)
 - [Responses](#responses)
   - [Responses SSE streams](#responses-sse-streams)
@@ -65,6 +66,106 @@ compile/run commands. Client handles are opaque; do not inspect their fields.
 The [canonical API mapping](PYTHON-ERLANG-API-MAPPING.md) reconciles the pinned
 Python declarations with current Erlang exports, parameter placement and results.
 The tables here are usage summaries; they do not claim complete SDK parity.
+
+## Organization administration
+
+The35 `openai_admin_organization_*` modules implement143 direct HTTP methods.
+See the [complete signatures, arguments and paired calls](PYTHON-ERLANG-API-MAPPING.md#organization-administration).
+They reuse Client/Response/Page/Body; no call polls, grants access or rolls back
+remote resources implicitly. Service permissions/availability remain separate.
+
+```erlang
+{ok, C} = openai:new(#{api_key => <<>>, admin_api_key => AdminKey,
+    organization => OrgID, max_retries => 0, follow_redirects => false}),
+try
+    {ok, Page} = openai_admin_organization_groups:list(C, #{limit => 20}),
+    io:format("Groups: ~p~n", [length(openai_page:items(Page))])
+after ok = openai:close(C) end.
+```
+
+All143 select admin authentication explicitly; an ordinary credential/provider is
+not fallback and its callback is not invoked. AdminKey may instead come from
+OPENAI_ADMIN_KEY. Existing constructor/copy/env and header override/omission
+semantics remain unchanged; security is never inferred from URL.
+
+| Family | Module and methods |
+|---|---|
+|admin_api_keys|[openai_admin_organization_admin_api_keys](../src/resources/openai_admin_organization_admin_api_keys.erl): `create`, `delete`, `list`, `retrieve`|
+|audit_logs|[openai_admin_organization_audit_logs](../src/resources/openai_admin_organization_audit_logs.erl): `list`|
+|certificates|[openai_admin_organization_certificates](../src/resources/openai_admin_organization_certificates.erl): `activate`, `create`, `deactivate`, `delete`, `list`, `retrieve`, `update`|
+|data_retention|[openai_admin_organization_data_retention](../src/resources/openai_admin_organization_data_retention.erl): `retrieve`, `update`|
+|external_keys|[openai_admin_organization_external_keys](../src/resources/openai_admin_organization_external_keys.erl): `create`, `delete`, `list`, `retrieve`, `validate`|
+|external_storage|[openai_admin_organization_external_storage](../src/resources/openai_admin_organization_external_storage.erl): `create`, `delete`, `list`, `retrieve`, `validate`|
+|groups|[openai_admin_organization_groups](../src/resources/openai_admin_organization_groups.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|groups.roles|[openai_admin_organization_groups_roles](../src/resources/openai_admin_organization_groups_roles.erl): `create`, `delete`, `list`, `retrieve`|
+|groups.users|[openai_admin_organization_groups_users](../src/resources/openai_admin_organization_groups_users.erl): `create`, `delete`, `list`, `retrieve`|
+|invites|[openai_admin_organization_invites](../src/resources/openai_admin_organization_invites.erl): `create`, `delete`, `list`, `retrieve`|
+|projects|[openai_admin_organization_projects](../src/resources/openai_admin_organization_projects.erl): `archive`, `create`, `list`, `retrieve`, `update`|
+|projects.api_keys|[openai_admin_organization_projects_api_keys](../src/resources/openai_admin_organization_projects_api_keys.erl): `delete`, `list`, `retrieve`, `update`|
+|projects.certificates|[openai_admin_organization_projects_certificates](../src/resources/openai_admin_organization_projects_certificates.erl): `activate`, `deactivate`, `list`|
+|projects.data_retention|[openai_admin_organization_projects_data_retention](../src/resources/openai_admin_organization_projects_data_retention.erl): `retrieve`, `update`|
+|projects.groups|[openai_admin_organization_projects_groups](../src/resources/openai_admin_organization_projects_groups.erl): `create`, `delete`, `list`, `retrieve`|
+|projects.groups.roles|[openai_admin_organization_projects_groups_roles](../src/resources/openai_admin_organization_projects_groups_roles.erl): `create`, `delete`, `list`, `retrieve`|
+|projects.hosted_tool_permissions|[openai_admin_organization_projects_hosted_tool_permissions](../src/resources/openai_admin_organization_projects_hosted_tool_permissions.erl): `retrieve`, `update`|
+|projects.model_permissions|[openai_admin_organization_projects_model_permissions](../src/resources/openai_admin_organization_projects_model_permissions.erl): `delete`, `retrieve`, `update`|
+|projects.rate_limits|[openai_admin_organization_projects_rate_limits](../src/resources/openai_admin_organization_projects_rate_limits.erl): `list_rate_limits`, `update_rate_limit`|
+|projects.roles|[openai_admin_organization_projects_roles](../src/resources/openai_admin_organization_projects_roles.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|projects.service_accounts|[openai_admin_organization_projects_service_accounts](../src/resources/openai_admin_organization_projects_service_accounts.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|projects.service_accounts.api_keys|[openai_admin_organization_projects_service_accounts_api_keys](../src/resources/openai_admin_organization_projects_service_accounts_api_keys.erl): `create`|
+|projects.service_tier_settings|[openai_admin_organization_projects_service_tier_settings](../src/resources/openai_admin_organization_projects_service_tier_settings.erl): `retrieve`, `update`|
+|projects.spend_alerts|[openai_admin_organization_projects_spend_alerts](../src/resources/openai_admin_organization_projects_spend_alerts.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|projects.spend_limit|[openai_admin_organization_projects_spend_limit](../src/resources/openai_admin_organization_projects_spend_limit.erl): `delete`, `retrieve`, `update`|
+|projects.users|[openai_admin_organization_projects_users](../src/resources/openai_admin_organization_projects_users.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|projects.users.roles|[openai_admin_organization_projects_users_roles](../src/resources/openai_admin_organization_projects_users_roles.erl): `create`, `delete`, `list`, `retrieve`|
+|roles|[openai_admin_organization_roles](../src/resources/openai_admin_organization_roles.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|spend_alerts|[openai_admin_organization_spend_alerts](../src/resources/openai_admin_organization_spend_alerts.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|spend_limit|[openai_admin_organization_spend_limit](../src/resources/openai_admin_organization_spend_limit.erl): `delete`, `retrieve`, `update`|
+|usage|[openai_admin_organization_usage](../src/resources/openai_admin_organization_usage.erl): `audio_speeches`, `audio_transcriptions`, `code_interpreter_sessions`, `completions`, `costs`, `decisions`, `embeddings`, `file_search_calls`, `images`, `moderations`, `vector_stores`, `web_search_calls`|
+|users|[openai_admin_organization_users](../src/resources/openai_admin_organization_users.erl): `delete`, `list`, `retrieve`, `update`|
+|users.roles|[openai_admin_organization_users_roles](../src/resources/openai_admin_organization_users_roles.erl): `create`, `delete`, `list`, `retrieve`|
+|workload_identity_providers|[openai_admin_organization_workload_identity_providers](../src/resources/openai_admin_organization_workload_identity_providers.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|workload_identity_providers.federation_rules|[openai_admin_organization_workload_identity_providers_federation_rules](../src/resources/openai_admin_organization_workload_identity_providers_federation_rules.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+
+Path IDs are nonempty unescaped binaries; compound IDs are exact named typed maps.
+Params accept atom/binary wire names; duplicates fail locally. Required presence,
+omit/undefined and null stay distinct. external_keys.create accepts the four
+pinned AWS/GCP/Azure/OCI required groups; presence validation does not verify cloud
+configuration or add server policy rules. Exported specs describe nested maps.
+
+```erlang
+{ok, Raw} = openai_admin_organization_groups:retrieve(C, GroupID,
+    #{response_mode => {raw, admin_groups_retrieve}}),
+{ok, Group} = openai_response:parse(Raw),
+{ok, Group} = openai_response:parse(Raw),
+Metadata = openai_response:metadata(Raw),
+{ok, Binding} = openai_admin_organization_projects_groups_roles:retrieve(C,
+    #{project_id => ProjectID, group_id => ExistingGroupID, role_id => RoleID}).
+```
+
+Groups/role lists use next-cursor Page: `next` becomes `after` only on explicit
+get_next_page/traversal. Query/options/security are retained; no prefetch. Four
+certificate activate/deactivate operations return single Pages via POST. Usage/
+costs return Response models, not Pages despite data arrays. Page wrappers use
+`{raw,page}` / `{body,page}`. Unix time filters and expiry use seconds; HTTP options
+use milliseconds, without new polling/deadline defaults.
+
+```erlang
+{ok, Body} = openai_admin_organization_usage:completions(C,
+    #{start_time => StartSeconds, end_time => EndSeconds, limit => 1},
+    #{response_mode => {body, admin_usage_completions}}),
+try
+    {ok, Usage} = openai_body:parse(Body),
+    {ok, Usage} = openai_body:parse(Body),
+    io:format("Usage: ~p~n", [openai_response:to_map(Usage)])
+after ok = openai_body:release(Body) end.
+```
+
+Non-page models retain the non-strict successful text fallback: handle `{ok,Text}`
+when `is_binary(Text)` before model helpers. Metadata/raw bytes, Body cache/
+close/release and materialized values follow [common contracts](CONTRACTS.md#organization-administration).
+Client.close only cleans local resources; remote deletion is explicit. The
+[runnable local example](../examples/README.md#organization-administration) uses
+fake credentials and no real organization changes.
 
 ## Platform resources
 

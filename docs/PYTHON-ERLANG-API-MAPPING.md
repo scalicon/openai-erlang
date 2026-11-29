@@ -18,6 +18,7 @@ one implementation, with tagged results and explicit lifecycle operations.
   - [Value and iterator operations](#value-and-iterator-operations)
   - [Authentication and local operations](#authentication-and-local-operations)
 - [Direct resource API](#direct-resource-api)
+- [Organization administration](#organization-administration)
 - [Public helpers](#public-helpers)
 - [Coverage boundaries](#coverage-boundaries)
 - [Maintaining this reference](#maintaining-this-reference)
@@ -731,7 +732,8 @@ endpoints. A direct method maps to one HTTP operation, although aliases or
 different casts can share its method/path. The 16 include the beta Chat parse
 alias. Overloads omitting Options and normal/raw/Body modes do not add endpoints
 or method groups. Generic SDK operations and the stream/accumulator operations
-listed separately below are outside that 160 count.
+listed separately below are outside that 160 count. The administrative additions
+below bring the current total to303 facade groups (287 direct +16 helpers).
 
 Direct methods below make one base HTTP operation; configured retries/redirects
 can create further attempts. List methods return their first Page only; explicit
@@ -7140,6 +7142,3820 @@ result = client.videos.remix(video_id, **params, **options)
 Result = openai_videos:remix(Client, ID, Params, Options).
 ```
 
+## Organization administration
+
+These143 new direct methods/35 namespaces bring the earlier144 direct methods
+to **287 direct methods +16 resource helpers =303 facade method groups**. Overloads/
+raw/Body are not endpoints. This addition follows current source/specs; the base
+catalog keeps its earlier provenance and separately deferred corrections.
+All methods use admin security through existing mechanisms. Sync/async Python
+share parameter declarations; AsyncOpenAI adds await/async context. Erlang has
+one implementation and no Python objects/runtime dependency.
+
+Shared `extra_headers/extra_query/extra_body/timeout` map to Options. Convert
+Python timeout seconds to Erlang milliseconds. Options default to #{} and each
+method's finite cast/Page. Omit/NotGiven map to omission (omit/undefined where
+supported); explicit None maps to null where declared, without type coercions
+or policy validation added for requests. Path IDs and Params are separate;
+compound IDs use exact named maps. Nested typed maps and arbitrary JSON/extras
+keep the common omission/presence contract and existing serialization adaptations.
+Results are tagged; model text fallback, raw repeated parse, Page continuation,
+Body close/release and values after close use the common mapping above.
+
+Paired examples use **upstream test placeholders**, not real resources/credentials
+or live authorization. Page wrappers cast to page; non-page models use the stated
+cast. This catalog records implementation, not positive cloud availability.
+
+### `admin.organization.admin_api_keys.create`
+
+Create an organization admin API key. `POST /organization/admin_api_keys`.
+
+Python: `client.admin.organization.admin_api_keys.create(*, name: str, expires_in_seconds: int | Omit = omit, **options) -> AdminAPIKeyCreateResponse`.
+
+Erlang: `openai_admin_organization_admin_api_keys:create(Client, Params)` / `openai_admin_organization_admin_api_keys:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`name`|`str`|required; `Params.name`. Exported specs give Erlang field types.|
+|`expires_in_seconds`|`int \| Omit`|omit; `Params.expires_in_seconds`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_admin_api_keys_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.admin_api_keys.create(name='New Admin Key')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_admin_api_keys:create(Client, #{<<"name">> => <<"New Admin Key">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/admin_api_keys.py#L46) · [Erlang source/spec](../src/resources/openai_admin_organization_admin_api_keys.erl).
+
+### `admin.organization.admin_api_keys.delete`
+
+Delete an organization admin API key. `DELETE /organization/admin_api_keys/{key_id}`.
+
+Python: `client.admin.organization.admin_api_keys.delete(key_id: str, **options) -> AdminAPIKeyDeleteResponse`.
+
+Erlang: `openai_admin_organization_admin_api_keys:delete(Client, ID)` / `openai_admin_organization_admin_api_keys:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`key_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_admin_api_keys_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.admin_api_keys.delete(key_id='key_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_admin_api_keys:delete(Client, <<"key_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/admin_api_keys.py#L183) · [Erlang source/spec](../src/resources/openai_admin_organization_admin_api_keys.erl).
+
+### `admin.organization.admin_api_keys.list`
+
+List organization API keys. `GET /organization/admin_api_keys`.
+
+Python: `client.admin.organization.admin_api_keys.list(*, after: Optional[str] | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncCursorPage[AdminAPIKey]`.
+
+Erlang: `openai_admin_organization_admin_api_keys:list(Client, Params)` / `openai_admin_organization_admin_api_keys:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`after`|`Optional[str] \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.admin_api_keys.list()
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_admin_api_keys:list(Client, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/admin_api_keys.py#L131) · [Erlang source/spec](../src/resources/openai_admin_organization_admin_api_keys.erl).
+
+### `admin.organization.admin_api_keys.retrieve`
+
+Retrieve a single organization API key. `GET /organization/admin_api_keys/{key_id}`.
+
+Python: `client.admin.organization.admin_api_keys.retrieve(key_id: str, **options) -> AdminAPIKey`.
+
+Erlang: `openai_admin_organization_admin_api_keys:retrieve(Client, ID)` / `openai_admin_organization_admin_api_keys:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`key_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_admin_api_keys_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.admin_api_keys.retrieve(key_id='key_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_admin_api_keys:retrieve(Client, <<"key_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/admin_api_keys.py#L92) · [Erlang source/spec](../src/resources/openai_admin_organization_admin_api_keys.erl).
+
+### `admin.organization.audit_logs.list`
+
+List user actions and configuration changes within this organization.. `GET /organization/audit_logs`.
+
+Python: `client.admin.organization.audit_logs.list(*, actor_emails: SequenceNotStr[str] | Omit = omit, actor_ids: SequenceNotStr[str] | Omit = omit, after: str | Omit = omit, before: str | Omit = omit, effective_at: audit_log_list_params.EffectiveAt | Omit = omit, event_types: List[Literal['api_key.created', 'api_key.updated', 'api_key.deleted', 'certificate.created', 'certificate.updated', 'certificate.deleted', 'certificates.activated', 'certificates.deactivated', 'checkpoint.permission.created', 'checkpoint.permission.deleted', 'external_key.registered', 'external_key.removed', 'external_storage.registered', 'external_storage.removed', 'group.created', 'group.updated', 'group.deleted', 'invite.sent', 'invite.accepted', 'invite.deleted', 'ip_allowlist.created', 'ip_allowlist.updated', 'ip_allowlist.deleted', 'ip_allowlist.config.activated', 'ip_allowlist.config.deactivated', 'login.succeeded', 'login.failed', 'logout.succeeded', 'logout.failed', 'organization.updated', 'project.created', 'project.updated', 'project.archived', 'project.deleted', 'rate_limit.updated', 'rate_limit.deleted', 'resource.deleted', 'tunnel.created', 'tunnel.updated', 'tunnel.deleted', 'workload_identity_provider.created', 'workload_identity_provider.updated', 'workload_identity_provider.deleted', 'workload_identity_provider_mapping.created', 'workload_identity_provider_mapping.updated', 'workload_identity_provider_mapping.deleted', 'role.created', 'role.updated', 'role.deleted', 'role.assignment.created', 'role.assignment.deleted', 'role.bound_to_resource', 'role.unbound_from_resource', 'scim.enabled', 'scim.disabled', 'service_account.created', 'service_account.updated', 'service_account.deleted', 'user.added', 'user.updated', 'user.deleted', 'tenant.metadata.updated', 'tenant.microsoft_entra_mapping.upserted', 'tenant.microsoft_entra_mapping.deleted', 'tenant.workload_identity.provider.created', 'tenant.workload_identity.provider.updated', 'tenant.workload_identity.provider.archived', 'tenant.workload_identity.mapping.created', 'tenant.workload_identity.mapping.updated', 'tenant.workload_identity.mapping.archived', 'tenant.workload_identity.binding.created', 'tenant.workload_identity.principal.provisioned', 'tenant.workload_identity.access_token.issued', 'tenant.admin_api_key.created', 'tenant.admin_api_key.updated', 'tenant.admin_api_key.deleted', 'tenant.project_api_key.created', 'tenant.trusted_access.business_verification.started', 'tenant.trusted_access.application.submitted', 'tenant.chatgpt_access_token.revoked', 'tenant.migration.completed', 'tenant.sso.migrated', 'tenant.domains.migrated', 'tenant.sso_connection.created', 'tenant.sso_connection.updated', 'tenant.sso_connection.deleted', 'tenant.sso_connection.setup.started', 'tenant.policy.created', 'tenant.policy.updated', 'tenant.policy.deleted', 'tenant.policy.attached', 'tenant.policy.detached', 'tenant.principal_authentication_policy.resolved', 'tenant.scim.setup.started', 'tenant.scim.deletion.requested', 'tenant.scim.directory.created', 'tenant.product_access_policy.updated', 'tenant.resource_share_grant.created', 'tenant.resource_share_grant.updated', 'tenant.resource_share_grant.accepted', 'tenant.resource_share_grant.declined', 'tenant.resource_share_grant.revoked', 'tenant.resource_share_grant.deleted', 'tenant.service_account.updated', 'tenant.service_account.deleted', 'tenant.service_account.token.revoked', 'tenant.billing.overage_limit.updated', 'tenant.billing.alerts.updated', 'tenant.billing.info.updated', 'tenant.usage_limit.workspace.updated', 'tenant.usage_limit.group.updated', 'tenant.usage_limit.user.updated', 'tenant.usage_limit.increase_request.updated', 'tenant.usage_limit.increase_request.resolved', 'tenant.group.created', 'tenant.group.updated', 'tenant.group.deleted', 'tenant.group.member.added', 'tenant.group.member.removed', 'tenant.migration_rollout.status.updated', 'tenant.migration_rollout.tier.updated', 'tenant.role.metadata.updated', 'tenant.custom_role.created', 'tenant.custom_role.updated', 'tenant.custom_role.deleted', 'tenant.role_assignment.created', 'tenant.role_assignment.deleted', 'tenant.resource_role_assignment.created', 'tenant.resource_role_assignment.deleted', 'tenant.resource_access.updated', 'tenant.resource_access.deleted', 'tenant.ads_account.onboarding.redemption', 'tenant.session_policy.created', 'tenant.session_policy.updated', 'tenant.session_policy.deleted', 'tenant.session_revocation.started', 'tenant.third_party_app_policy.updated', 'tenant.user.added', 'tenant.user.updated', 'tenant.user.removed', 'tenant.user.looked_up', 'tenant.user.invited', 'tenant.membership.revoked', 'tenant.api_organization_invite.upserted', 'tenant.api_organization_invite.deleted', 'tenant.chatgpt_workspace_invite.upserted', 'tenant.membership.accepted', 'tenant.membership.declined', 'tenant.workspace_invite_email_settings.updated']] | Omit = omit, limit: int | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, resource_ids: SequenceNotStr[str] | Omit = omit, tenant_only: bool | Omit = omit, **options) -> SyncConversationCursorPage[AuditLogListResponse]`.
+
+Erlang: `openai_admin_organization_audit_logs:list(Client, Params)` / `openai_admin_organization_audit_logs:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`actor_emails`|`SequenceNotStr[str] \| Omit`|omit; `Params.actor_emails`. Exported specs give Erlang field types.|
+|`actor_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.actor_ids`. Exported specs give Erlang field types.|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`before`|`str \| Omit`|omit; `Params.before`. Exported specs give Erlang field types.|
+|`effective_at`|`audit_log_list_params.EffectiveAt \| Omit`|omit; `Params.effective_at`. Exported specs give Erlang field types.|
+|`event_types`|`List[Literal['api_key.created', 'api_key.updated', 'api_key.deleted', 'certificate.created', 'certificate.updated', 'certificate.deleted', 'certificates.activated', 'certificates.deactivated', 'checkpoint.permission.created', 'checkpoint.permission.deleted', 'external_key.registered', 'external_key.removed', 'external_storage.registered', 'external_storage.removed', 'group.created', 'group.updated', 'group.deleted', 'invite.sent', 'invite.accepted', 'invite.deleted', 'ip_allowlist.created', 'ip_allowlist.updated', 'ip_allowlist.deleted', 'ip_allowlist.config.activated', 'ip_allowlist.config.deactivated', 'login.succeeded', 'login.failed', 'logout.succeeded', 'logout.failed', 'organization.updated', 'project.created', 'project.updated', 'project.archived', 'project.deleted', 'rate_limit.updated', 'rate_limit.deleted', 'resource.deleted', 'tunnel.created', 'tunnel.updated', 'tunnel.deleted', 'workload_identity_provider.created', 'workload_identity_provider.updated', 'workload_identity_provider.deleted', 'workload_identity_provider_mapping.created', 'workload_identity_provider_mapping.updated', 'workload_identity_provider_mapping.deleted', 'role.created', 'role.updated', 'role.deleted', 'role.assignment.created', 'role.assignment.deleted', 'role.bound_to_resource', 'role.unbound_from_resource', 'scim.enabled', 'scim.disabled', 'service_account.created', 'service_account.updated', 'service_account.deleted', 'user.added', 'user.updated', 'user.deleted', 'tenant.metadata.updated', 'tenant.microsoft_entra_mapping.upserted', 'tenant.microsoft_entra_mapping.deleted', 'tenant.workload_identity.provider.created', 'tenant.workload_identity.provider.updated', 'tenant.workload_identity.provider.archived', 'tenant.workload_identity.mapping.created', 'tenant.workload_identity.mapping.updated', 'tenant.workload_identity.mapping.archived', 'tenant.workload_identity.binding.created', 'tenant.workload_identity.principal.provisioned', 'tenant.workload_identity.access_token.issued', 'tenant.admin_api_key.created', 'tenant.admin_api_key.updated', 'tenant.admin_api_key.deleted', 'tenant.project_api_key.created', 'tenant.trusted_access.business_verification.started', 'tenant.trusted_access.application.submitted', 'tenant.chatgpt_access_token.revoked', 'tenant.migration.completed', 'tenant.sso.migrated', 'tenant.domains.migrated', 'tenant.sso_connection.created', 'tenant.sso_connection.updated', 'tenant.sso_connection.deleted', 'tenant.sso_connection.setup.started', 'tenant.policy.created', 'tenant.policy.updated', 'tenant.policy.deleted', 'tenant.policy.attached', 'tenant.policy.detached', 'tenant.principal_authentication_policy.resolved', 'tenant.scim.setup.started', 'tenant.scim.deletion.requested', 'tenant.scim.directory.created', 'tenant.product_access_policy.updated', 'tenant.resource_share_grant.created', 'tenant.resource_share_grant.updated', 'tenant.resource_share_grant.accepted', 'tenant.resource_share_grant.declined', 'tenant.resource_share_grant.revoked', 'tenant.resource_share_grant.deleted', 'tenant.service_account.updated', 'tenant.service_account.deleted', 'tenant.service_account.token.revoked', 'tenant.billing.overage_limit.updated', 'tenant.billing.alerts.updated', 'tenant.billing.info.updated', 'tenant.usage_limit.workspace.updated', 'tenant.usage_limit.group.updated', 'tenant.usage_limit.user.updated', 'tenant.usage_limit.increase_request.updated', 'tenant.usage_limit.increase_request.resolved', 'tenant.group.created', 'tenant.group.updated', 'tenant.group.deleted', 'tenant.group.member.added', 'tenant.group.member.removed', 'tenant.migration_rollout.status.updated', 'tenant.migration_rollout.tier.updated', 'tenant.role.metadata.updated', 'tenant.custom_role.created', 'tenant.custom_role.updated', 'tenant.custom_role.deleted', 'tenant.role_assignment.created', 'tenant.role_assignment.deleted', 'tenant.resource_role_assignment.created', 'tenant.resource_role_assignment.deleted', 'tenant.resource_access.updated', 'tenant.resource_access.deleted', 'tenant.ads_account.onboarding.redemption', 'tenant.session_policy.created', 'tenant.session_policy.updated', 'tenant.session_policy.deleted', 'tenant.session_revocation.started', 'tenant.third_party_app_policy.updated', 'tenant.user.added', 'tenant.user.updated', 'tenant.user.removed', 'tenant.user.looked_up', 'tenant.user.invited', 'tenant.membership.revoked', 'tenant.api_organization_invite.upserted', 'tenant.api_organization_invite.deleted', 'tenant.chatgpt_workspace_invite.upserted', 'tenant.membership.accepted', 'tenant.membership.declined', 'tenant.workspace_invite_email_settings.updated']] \| Omit`|omit; `Params.event_types`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`project_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.project_ids`. Exported specs give Erlang field types.|
+|`resource_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.resource_ids`. Exported specs give Erlang field types.|
+|`tenant_only`|`bool \| Omit`|omit; `Params.tenant_only`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (conversation_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.audit_logs.list()
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_audit_logs:list(Client, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/audit_logs.py#L46) · [Erlang source/spec](../src/resources/openai_admin_organization_audit_logs.erl).
+
+### `admin.organization.certificates.activate`
+
+Activate certificates at the organization level.. `POST /organization/certificates/activate`.
+
+Python: `client.admin.organization.certificates.activate(*, certificate_ids: SequenceNotStr[str], **options) -> SyncPage[CertificateActivateResponse]`.
+
+Erlang: `openai_admin_organization_certificates:activate(Client, Params)` / `openai_admin_organization_certificates:activate(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`certificate_ids`|`SequenceNotStr[str]`|required; `Params.certificate_ids`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (single)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.certificates.activate(certificate_ids=['cert_abc'])
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_certificates:activate(Client, #{<<"certificate_ids">> => [<<"cert_abc">>]}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/certificates.py#L288) · [Erlang source/spec](../src/resources/openai_admin_organization_certificates.erl).
+
+### `admin.organization.certificates.create`
+
+Upload a certificate to the organization.. `POST /organization/certificates`.
+
+Python: `client.admin.organization.certificates.create(*, certificate: str, name: str | Omit = omit, **options) -> Certificate`.
+
+Erlang: `openai_admin_organization_certificates:create(Client, Params)` / `openai_admin_organization_certificates:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`certificate`|`str`|required; `Params.certificate`. Exported specs give Erlang field types.|
+|`name`|`str \| Omit`|omit; `Params.name`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_certificates_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.certificates.create(certificate='certificate')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_certificates:create(Client, #{<<"certificate">> => <<"certificate">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/certificates.py#L55) · [Erlang source/spec](../src/resources/openai_admin_organization_certificates.erl).
+
+### `admin.organization.certificates.deactivate`
+
+Deactivate certificates at the organization level.. `POST /organization/certificates/deactivate`.
+
+Python: `client.admin.organization.certificates.deactivate(*, certificate_ids: SequenceNotStr[str], **options) -> SyncPage[CertificateDeactivateResponse]`.
+
+Erlang: `openai_admin_organization_certificates:deactivate(Client, Params)` / `openai_admin_organization_certificates:deactivate(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`certificate_ids`|`SequenceNotStr[str]`|required; `Params.certificate_ids`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (single)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.certificates.deactivate(certificate_ids=['cert_abc'])
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_certificates:deactivate(Client, #{<<"certificate_ids">> => [<<"cert_abc">>]}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/certificates.py#L330) · [Erlang source/spec](../src/resources/openai_admin_organization_certificates.erl).
+
+### `admin.organization.certificates.delete`
+
+Delete a certificate from the organization.. `DELETE /organization/certificates/{certificate_id}`.
+
+Python: `client.admin.organization.certificates.delete(certificate_id: str, **options) -> CertificateDeleteResponse`.
+
+Erlang: `openai_admin_organization_certificates:delete(Client, ID)` / `openai_admin_organization_certificates:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`certificate_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_certificates_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.certificates.delete(certificate_id='certificate_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_certificates:delete(Client, <<"certificate_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/certificates.py#L249) · [Erlang source/spec](../src/resources/openai_admin_organization_certificates.erl).
+
+### `admin.organization.certificates.list`
+
+List uploaded certificates for this organization.. `GET /organization/certificates`.
+
+Python: `client.admin.organization.certificates.list(*, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncConversationCursorPage[CertificateListResponse]`.
+
+Erlang: `openai_admin_organization_certificates:list(Client, Params)` / `openai_admin_organization_certificates:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (conversation_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.certificates.list()
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_certificates:list(Client, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/certificates.py#L192) · [Erlang source/spec](../src/resources/openai_admin_organization_certificates.erl).
+
+### `admin.organization.certificates.retrieve`
+
+Get a certificate that has been uploaded to the organization.. `GET /organization/certificates/{certificate_id}`.
+
+Python: `client.admin.organization.certificates.retrieve(certificate_id: str, *, include: List[Literal['content']] | Omit = omit, **options) -> Certificate`.
+
+Erlang: `openai_admin_organization_certificates:retrieve(Client, ID, Params)` / `openai_admin_organization_certificates:retrieve(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`certificate_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`include`|`List[Literal['content']] \| Omit`|omit; `Params.include`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_certificates_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.certificates.retrieve(certificate_id='certificate_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_certificates:retrieve(Client, <<"certificate_id">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/certificates.py#L106) · [Erlang source/spec](../src/resources/openai_admin_organization_certificates.erl).
+
+### `admin.organization.certificates.update`
+
+Modify a certificate.. `POST /organization/certificates/{certificate_id}`.
+
+Python: `client.admin.organization.certificates.update(certificate_id: str, *, name: str | Omit = omit, **options) -> Certificate`.
+
+Erlang: `openai_admin_organization_certificates:update(Client, ID, Params)` / `openai_admin_organization_certificates:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`certificate_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`name`|`str \| Omit`|omit; `Params.name`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_certificates_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.certificates.update(certificate_id='certificate_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_certificates:update(Client, <<"certificate_id">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/certificates.py#L150) · [Erlang source/spec](../src/resources/openai_admin_organization_certificates.erl).
+
+### `admin.organization.data_retention.retrieve`
+
+Retrieves organization data retention controls.. `GET /organization/data_retention`.
+
+Python: `client.admin.organization.data_retention.retrieve(**options) -> OrganizationDataRetention`.
+
+Erlang: `openai_admin_organization_data_retention:retrieve(Client)` / `openai_admin_organization_data_retention:retrieve(Client, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|none|—|Shared Options only.|
+
+Default result/cast: `admin_data_retention_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.data_retention.retrieve()
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_data_retention:retrieve(Client).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/data_retention.py#L42) · [Erlang source/spec](../src/resources/openai_admin_organization_data_retention.erl).
+
+### `admin.organization.data_retention.update`
+
+Updates organization data retention controls.. `POST /organization/data_retention`.
+
+Python: `client.admin.organization.data_retention.update(*, retention_type: Literal['zero_data_retention', 'modified_abuse_monitoring', 'enhanced_zero_data_retention', 'enhanced_modified_abuse_monitoring'], **options) -> OrganizationDataRetention`.
+
+Erlang: `openai_admin_organization_data_retention:update(Client, Params)` / `openai_admin_organization_data_retention:update(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`retention_type`|`Literal['zero_data_retention', 'modified_abuse_monitoring', 'enhanced_zero_data_retention', 'enhanced_modified_abuse_monitoring']`|required; `Params.retention_type`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_data_retention_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.data_retention.update(retention_type='zero_data_retention')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_data_retention:update(Client, #{<<"retention_type">> => <<"zero_data_retention">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/data_retention.py#L65) · [Erlang source/spec](../src/resources/openai_admin_organization_data_retention.erl).
+
+### `admin.organization.external_keys.create`
+
+. `POST /organization/external_keys`.
+
+Python: `client.admin.organization.external_keys.create(*, external_id: str | Omit = omit, kms_arn: str | Omit = omit, name: str, role_arn: str | Omit = omit, type: Literal['aws'] | Literal['gcp'] | Literal['azure'] | Literal['oci'], purpose: Union[Literal['ekm'], Literal['psp_decryption']] | Omit = omit, audience: str | Omit = omit, kms_key_location: str | Omit = omit, kms_key_name: str | Omit = omit, kms_key_ring_name: str | Omit = omit, kms_project_id: str | Omit = omit, workload_identity_pool_id: str | Omit = omit, workload_identity_project_number: str | Omit = omit, workload_identity_provider_id: str | Omit = omit, kms_key_version: str | Omit = omit, key_name: str | Omit = omit, tenant_id: str | Omit = omit, vault_uri: str | Omit = omit, key_version: str | Omit = omit, key_ocid: str | Omit = omit, region: str | Omit = omit, vault_ocid: str | Omit = omit, key_version_ocid: str | Omit = omit, **options) -> ExternalKey`.
+
+Erlang: `openai_admin_organization_external_keys:create(Client, Params)` / `openai_admin_organization_external_keys:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`external_id`|`str \| Omit`|omit; `Params.external_id`. Exported specs give Erlang field types.|
+|`kms_arn`|`str \| Omit`|omit; `Params.kms_arn`. Exported specs give Erlang field types.|
+|`name`|`str`|required; `Params.name`. Exported specs give Erlang field types.|
+|`role_arn`|`str \| Omit`|omit; `Params.role_arn`. Exported specs give Erlang field types.|
+|`type`|`Literal['aws'] \| Literal['gcp'] \| Literal['azure'] \| Literal['oci']`|required; `Params.type`. Exported specs give Erlang field types.|
+|`purpose`|`Union[Literal['ekm'], Literal['psp_decryption']] \| Omit`|omit; `Params.purpose`. Exported specs give Erlang field types.|
+|`audience`|`str \| Omit`|omit; `Params.audience`. Exported specs give Erlang field types.|
+|`kms_key_location`|`str \| Omit`|omit; `Params.kms_key_location`. Exported specs give Erlang field types.|
+|`kms_key_name`|`str \| Omit`|omit; `Params.kms_key_name`. Exported specs give Erlang field types.|
+|`kms_key_ring_name`|`str \| Omit`|omit; `Params.kms_key_ring_name`. Exported specs give Erlang field types.|
+|`kms_project_id`|`str \| Omit`|omit; `Params.kms_project_id`. Exported specs give Erlang field types.|
+|`workload_identity_pool_id`|`str \| Omit`|omit; `Params.workload_identity_pool_id`. Exported specs give Erlang field types.|
+|`workload_identity_project_number`|`str \| Omit`|omit; `Params.workload_identity_project_number`. Exported specs give Erlang field types.|
+|`workload_identity_provider_id`|`str \| Omit`|omit; `Params.workload_identity_provider_id`. Exported specs give Erlang field types.|
+|`kms_key_version`|`str \| Omit`|omit; `Params.kms_key_version`. Exported specs give Erlang field types.|
+|`key_name`|`str \| Omit`|omit; `Params.key_name`. Exported specs give Erlang field types.|
+|`tenant_id`|`str \| Omit`|omit; `Params.tenant_id`. Exported specs give Erlang field types.|
+|`vault_uri`|`str \| Omit`|omit; `Params.vault_uri`. Exported specs give Erlang field types.|
+|`key_version`|`str \| Omit`|omit; `Params.key_version`. Exported specs give Erlang field types.|
+|`key_ocid`|`str \| Omit`|omit; `Params.key_ocid`. Exported specs give Erlang field types.|
+|`region`|`str \| Omit`|omit; `Params.region`. Exported specs give Erlang field types.|
+|`vault_ocid`|`str \| Omit`|omit; `Params.vault_ocid`. Exported specs give Erlang field types.|
+|`key_version_ocid`|`str \| Omit`|omit; `Params.key_version_ocid`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_external_keys_create`. Admin-only; no implicit remote workflow. Alternative required groups: external_id + kms_arn + name + role_arn + type; audience + kms_key_location + kms_key_name + kms_key_ring_name + kms_project_id + name + type + workload_identity_pool_id + workload_identity_project_number + workload_identity_provider_id; key_name + name + tenant_id + type + vault_uri; key_ocid + name + region + type + vault_ocid. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.external_keys.create(external_id='external_id', kms_arn='kms_arn', name='name', role_arn='arn:aws:iam::123456789012:role/example-role', type='aws')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_external_keys:create(Client, #{<<"external_id">> => <<"external_id">>, <<"kms_arn">> => <<"kms_arn">>, <<"name">> => <<"name">>, <<"role_arn">> => <<"arn:aws:iam::123456789012:role/example-role">>, <<"type">> => <<"aws">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/external_keys.py#L249) · [Erlang source/spec](../src/resources/openai_admin_organization_external_keys.erl).
+
+### `admin.organization.external_keys.delete`
+
+Delete an external key config for the user's organization. `DELETE /organization/external_keys/{external_key_id}`.
+
+Python: `client.admin.organization.external_keys.delete(external_key_id: str, **options) -> ExternalKey`.
+
+Erlang: `openai_admin_organization_external_keys:delete(Client, ID)` / `openai_admin_organization_external_keys:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`external_key_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_external_keys_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.external_keys.delete(external_key_id='external_key_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_external_keys:delete(Client, <<"external_key_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/external_keys.py#L409) · [Erlang source/spec](../src/resources/openai_admin_organization_external_keys.erl).
+
+### `admin.organization.external_keys.list`
+
+List the external key configs registered on the user's organization. `GET /organization/external_keys`.
+
+Python: `client.admin.organization.external_keys.list(*, after: Optional[str] | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, purpose: Literal['ekm', 'psp_decryption'] | Omit = omit, **options) -> SyncCursorPage[ExternalKey]`.
+
+Erlang: `openai_admin_organization_external_keys:list(Client, Params)` / `openai_admin_organization_external_keys:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`after`|`Optional[str] \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+|`purpose`|`Literal['ekm', 'psp_decryption'] \| Omit`|omit; `Params.purpose`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.external_keys.list()
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_external_keys:list(Client, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/external_keys.py#L359) · [Erlang source/spec](../src/resources/openai_admin_organization_external_keys.erl).
+
+### `admin.organization.external_keys.retrieve`
+
+Retrieve a stored external key registration for the user's organization.. `GET /organization/external_keys/{external_key_id}`.
+
+Python: `client.admin.organization.external_keys.retrieve(external_key_id: str, **options) -> ExternalKey`.
+
+Erlang: `openai_admin_organization_external_keys:retrieve(Client, ID)` / `openai_admin_organization_external_keys:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`external_key_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_external_keys_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.external_keys.retrieve(external_key_id='external_key_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_external_keys:retrieve(Client, <<"external_key_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/external_keys.py#L322) · [Erlang source/spec](../src/resources/openai_admin_organization_external_keys.erl).
+
+### `admin.organization.external_keys.validate`
+
+Validate an external key config for the user's organization. `POST /organization/external_keys/{external_key_id}/validate`.
+
+Python: `client.admin.organization.external_keys.validate(external_key_id: str, **options) -> ExternalKeyValidateResponse`.
+
+Erlang: `openai_admin_organization_external_keys:validate(Client, ID)` / `openai_admin_organization_external_keys:validate(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`external_key_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_external_keys_validate`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.external_keys.validate(external_key_id='external_key_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_external_keys:validate(Client, <<"external_key_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/external_keys.py#L446) · [Erlang source/spec](../src/resources/openai_admin_organization_external_keys.erl).
+
+### `admin.organization.external_storage.create`
+
+Register one customer-managed external storage configuration.. `POST /organization/external_storage`.
+
+Python: `client.admin.organization.external_storage.create(*, project_id: str, provider: external_storage_create_params.Provider, **options) -> ExternalStorageConfiguration`.
+
+Erlang: `openai_admin_organization_external_storage:create(Client, Params)` / `openai_admin_organization_external_storage:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `Params.project_id`. Exported specs give Erlang field types.|
+|`provider`|`external_storage_create_params.Provider`|required; `Params.provider`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_external_storage_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.external_storage.create(project_id='proj_123', provider={'bucket': 'bucket', 'role_arn': 'role_arn', 'type': 'aws'})
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_external_storage:create(Client, #{<<"project_id">> => <<"proj_123">>, <<"provider">> => #{<<"bucket">> => <<"bucket">>, <<"role_arn">> => <<"role_arn">>, <<"type">> => <<"aws">>}}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/external_storage.py#L48) · [Erlang source/spec](../src/resources/openai_admin_organization_external_storage.erl).
+
+### `admin.organization.external_storage.delete`
+
+Disconnect a customer-managed external storage configuration.. `DELETE /organization/external_storage/{external_storage_id}`.
+
+Python: `client.admin.organization.external_storage.delete(external_storage_id: str, **options) -> ExternalStorageDeleted`.
+
+Erlang: `openai_admin_organization_external_storage:delete(Client, ID)` / `openai_admin_organization_external_storage:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`external_storage_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_external_storage_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.external_storage.delete(external_storage_id='extstorage_123')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_external_storage:delete(Client, <<"extstorage_123">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/external_storage.py#L182) · [Erlang source/spec](../src/resources/openai_admin_organization_external_storage.erl).
+
+### `admin.organization.external_storage.list`
+
+List the organization's customer-managed external storage configurations.. `GET /organization/external_storage`.
+
+Python: `client.admin.organization.external_storage.list(*, after: Optional[str] | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, project_id: Optional[str] | Omit = omit, **options) -> SyncCursorPage[ExternalStorageConfiguration]`.
+
+Erlang: `openai_admin_organization_external_storage:list(Client, Params)` / `openai_admin_organization_external_storage:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`after`|`Optional[str] \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+|`project_id`|`Optional[str] \| Omit`|omit; `Params.project_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.external_storage.list()
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_external_storage:list(Client, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/external_storage.py#L132) · [Erlang source/spec](../src/resources/openai_admin_organization_external_storage.erl).
+
+### `admin.organization.external_storage.retrieve`
+
+Get one customer-managed external storage configuration.. `GET /organization/external_storage/{external_storage_id}`.
+
+Python: `client.admin.organization.external_storage.retrieve(external_storage_id: str, **options) -> ExternalStorageConfiguration`.
+
+Erlang: `openai_admin_organization_external_storage:retrieve(Client, ID)` / `openai_admin_organization_external_storage:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`external_storage_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_external_storage_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.external_storage.retrieve(external_storage_id='extstorage_123')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_external_storage:retrieve(Client, <<"extstorage_123">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/external_storage.py#L91) · [Erlang source/spec](../src/resources/openai_admin_organization_external_storage.erl).
+
+### `admin.organization.external_storage.validate`
+
+Validate one customer-managed external storage configuration.. `POST /organization/external_storage/{external_storage_id}/validate`.
+
+Python: `client.admin.organization.external_storage.validate(external_storage_id: str, **options) -> ExternalStorageConfiguration`.
+
+Erlang: `openai_admin_organization_external_storage:validate(Client, ID)` / `openai_admin_organization_external_storage:validate(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`external_storage_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_external_storage_validate`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.external_storage.validate(external_storage_id='extstorage_123')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_external_storage:validate(Client, <<"extstorage_123">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/external_storage.py#L227) · [Erlang source/spec](../src/resources/openai_admin_organization_external_storage.erl).
+
+### `admin.organization.groups.create`
+
+Creates a new group in the organization.. `POST /organization/groups`.
+
+Python: `client.admin.organization.groups.create(*, name: str, **options) -> Group`.
+
+Erlang: `openai_admin_organization_groups:create(Client, Params)` / `openai_admin_organization_groups:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`name`|`str`|required; `Params.name`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_groups_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.groups.create(name='x')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_groups:create(Client, #{<<"name">> => <<"x">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/groups/groups.py#L69) · [Erlang source/spec](../src/resources/openai_admin_organization_groups.erl).
+
+### `admin.organization.groups.delete`
+
+Deletes a group from the organization.. `DELETE /organization/groups/{group_id}`.
+
+Python: `client.admin.organization.groups.delete(group_id: str, **options) -> GroupDeleteResponse`.
+
+Erlang: `openai_admin_organization_groups:delete(Client, ID)` / `openai_admin_organization_groups:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`group_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_groups_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.groups.delete(group_id='group_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_groups:delete(Client, <<"group_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/groups/groups.py#L241) · [Erlang source/spec](../src/resources/openai_admin_organization_groups.erl).
+
+### `admin.organization.groups.list`
+
+Lists all groups in the organization.. `GET /organization/groups`.
+
+Python: `client.admin.organization.groups.list(*, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[Group]`.
+
+Erlang: `openai_admin_organization_groups:list(Client, Params)` / `openai_admin_organization_groups:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (next_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.groups.list()
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_groups:list(Client, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/groups/groups.py#L185) · [Erlang source/spec](../src/resources/openai_admin_organization_groups.erl).
+
+### `admin.organization.groups.retrieve`
+
+Retrieves a group.. `GET /organization/groups/{group_id}`.
+
+Python: `client.admin.organization.groups.retrieve(group_id: str, **options) -> Group`.
+
+Erlang: `openai_admin_organization_groups:retrieve(Client, ID)` / `openai_admin_organization_groups:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`group_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_groups_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.groups.retrieve(group_id='group_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_groups:retrieve(Client, <<"group_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/groups/groups.py#L107) · [Erlang source/spec](../src/resources/openai_admin_organization_groups.erl).
+
+### `admin.organization.groups.update`
+
+Updates a group's information.. `POST /organization/groups/{group_id}`.
+
+Python: `client.admin.organization.groups.update(group_id: str, *, name: str, **options) -> GroupUpdateResponse`.
+
+Erlang: `openai_admin_organization_groups:update(Client, ID, Params)` / `openai_admin_organization_groups:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`group_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`name`|`str`|required; `Params.name`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_groups_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.groups.update(group_id='group_id', name='x')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_groups:update(Client, <<"group_id">>, #{<<"name">> => <<"x">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/groups/groups.py#L144) · [Erlang source/spec](../src/resources/openai_admin_organization_groups.erl).
+
+### `admin.organization.groups.roles.create`
+
+Assigns an organization role to a group within the organization.. `POST /organization/groups/{group_id}/roles`.
+
+Python: `client.admin.organization.groups.roles.create(group_id: str, *, role_id: str, **options) -> RoleCreateResponse`.
+
+Erlang: `openai_admin_organization_groups_roles:create(Client, ID, Params)` / `openai_admin_organization_groups_roles:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`group_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`role_id`|`str`|required; `Params.role_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_groups_roles_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.groups.roles.create(group_id='group_id', role_id='role_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_groups_roles:create(Client, <<"group_id">>, #{<<"role_id">> => <<"role_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/groups/roles.py#L46) · [Erlang source/spec](../src/resources/openai_admin_organization_groups_roles.erl).
+
+### `admin.organization.groups.roles.delete`
+
+Unassigns an organization role from a group within the organization.. `DELETE /organization/groups/{group_id}/roles/{role_id}`.
+
+Python: `client.admin.organization.groups.roles.delete(role_id: str, *, group_id: str, **options) -> RoleDeleteResponse`.
+
+Erlang: `openai_admin_organization_groups_roles:delete(Client, IDs)` / `openai_admin_organization_groups_roles:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`role_id`|`str`|required; `IDs.role_id`. Exported specs give Erlang field types.|
+|`group_id`|`str`|required; `IDs.group_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_groups_roles_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.groups.roles.delete(role_id='role_id', group_id='group_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_groups_roles:delete(Client, #{group_id => <<"group_id">>, role_id => <<"role_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/groups/roles.py#L183) · [Erlang source/spec](../src/resources/openai_admin_organization_groups_roles.erl).
+
+### `admin.organization.groups.roles.list`
+
+Lists the organization roles assigned to a group within the organization.. `GET /organization/groups/{group_id}/roles`.
+
+Python: `client.admin.organization.groups.roles.list(group_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[RoleListResponse]`.
+
+Erlang: `openai_admin_organization_groups_roles:list(Client, ID, Params)` / `openai_admin_organization_groups_roles:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`group_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (next_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.groups.roles.list(group_id='group_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_groups_roles:list(Client, <<"group_id">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/groups/roles.py#L127) · [Erlang source/spec](../src/resources/openai_admin_organization_groups_roles.erl).
+
+### `admin.organization.groups.roles.retrieve`
+
+Retrieves an organization role assigned to a group.. `GET /organization/groups/{group_id}/roles/{role_id}`.
+
+Python: `client.admin.organization.groups.roles.retrieve(role_id: str, *, group_id: str, **options) -> RoleRetrieveResponse`.
+
+Erlang: `openai_admin_organization_groups_roles:retrieve(Client, IDs)` / `openai_admin_organization_groups_roles:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`role_id`|`str`|required; `IDs.role_id`. Exported specs give Erlang field types.|
+|`group_id`|`str`|required; `IDs.group_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_groups_roles_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.groups.roles.retrieve(role_id='role_id', group_id='group_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_groups_roles:retrieve(Client, #{group_id => <<"group_id">>, role_id => <<"role_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/groups/roles.py#L87) · [Erlang source/spec](../src/resources/openai_admin_organization_groups_roles.erl).
+
+### `admin.organization.groups.users.create`
+
+Adds a user to a group.. `POST /organization/groups/{group_id}/users`.
+
+Python: `client.admin.organization.groups.users.create(group_id: str, *, user_id: str, **options) -> UserCreateResponse`.
+
+Erlang: `openai_admin_organization_groups_users:create(Client, ID, Params)` / `openai_admin_organization_groups_users:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`group_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`user_id`|`str`|required; `Params.user_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_groups_users_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.groups.users.create(group_id='group_id', user_id='user_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_groups_users:create(Client, <<"group_id">>, #{<<"user_id">> => <<"user_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/groups/users.py#L46) · [Erlang source/spec](../src/resources/openai_admin_organization_groups_users.erl).
+
+### `admin.organization.groups.users.delete`
+
+Removes a user from a group.. `DELETE /organization/groups/{group_id}/users/{user_id}`.
+
+Python: `client.admin.organization.groups.users.delete(user_id: str, *, group_id: str, **options) -> UserDeleteResponse`.
+
+Erlang: `openai_admin_organization_groups_users:delete(Client, IDs)` / `openai_admin_organization_groups_users:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`user_id`|`str`|required; `IDs.user_id`. Exported specs give Erlang field types.|
+|`group_id`|`str`|required; `IDs.group_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_groups_users_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.groups.users.delete(user_id='user_id', group_id='group_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_groups_users:delete(Client, #{group_id => <<"group_id">>, user_id => <<"user_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/groups/users.py#L184) · [Erlang source/spec](../src/resources/openai_admin_organization_groups_users.erl).
+
+### `admin.organization.groups.users.list`
+
+Lists the users assigned to a group.. `GET /organization/groups/{group_id}/users`.
+
+Python: `client.admin.organization.groups.users.list(group_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[OrganizationGroupUser]`.
+
+Erlang: `openai_admin_organization_groups_users:list(Client, ID, Params)` / `openai_admin_organization_groups_users:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`group_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (next_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.groups.users.list(group_id='group_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_groups_users:list(Client, <<"group_id">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/groups/users.py#L127) · [Erlang source/spec](../src/resources/openai_admin_organization_groups_users.erl).
+
+### `admin.organization.groups.users.retrieve`
+
+Retrieves a user in a group.. `GET /organization/groups/{group_id}/users/{user_id}`.
+
+Python: `client.admin.organization.groups.users.retrieve(user_id: str, *, group_id: str, **options) -> UserRetrieveResponse`.
+
+Erlang: `openai_admin_organization_groups_users:retrieve(Client, IDs)` / `openai_admin_organization_groups_users:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`user_id`|`str`|required; `IDs.user_id`. Exported specs give Erlang field types.|
+|`group_id`|`str`|required; `IDs.group_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_groups_users_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.groups.users.retrieve(user_id='user_id', group_id='group_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_groups_users:retrieve(Client, #{group_id => <<"group_id">>, user_id => <<"user_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/groups/users.py#L87) · [Erlang source/spec](../src/resources/openai_admin_organization_groups_users.erl).
+
+### `admin.organization.invites.create`
+
+Create an invite for a user to the organization.. `POST /organization/invites`.
+
+Python: `client.admin.organization.invites.create(*, email: str, role: Literal['reader', 'owner'], projects: Iterable[invite_create_params.Project] | Omit = omit, **options) -> Invite`.
+
+Erlang: `openai_admin_organization_invites:create(Client, Params)` / `openai_admin_organization_invites:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`email`|`str`|required; `Params.email`. Exported specs give Erlang field types.|
+|`role`|`Literal['reader', 'owner']`|required; `Params.role`. Exported specs give Erlang field types.|
+|`projects`|`Iterable[invite_create_params.Project] \| Omit`|omit; `Params.projects`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_invites_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.invites.create(email='email', role='reader')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_invites:create(Client, #{<<"email">> => <<"email">>, <<"role">> => <<"reader">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/invites.py#L45) · [Erlang source/spec](../src/resources/openai_admin_organization_invites.erl).
+
+### `admin.organization.invites.delete`
+
+Delete an invite.. `DELETE /organization/invites/{invite_id}`.
+
+Python: `client.admin.organization.invites.delete(invite_id: str, **options) -> InviteDeleteResponse`.
+
+Erlang: `openai_admin_organization_invites:delete(Client, ID)` / `openai_admin_organization_invites:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`invite_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_invites_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.invites.delete(invite_id='invite_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_invites:delete(Client, <<"invite_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/invites.py#L190) · [Erlang source/spec](../src/resources/openai_admin_organization_invites.erl).
+
+### `admin.organization.invites.list`
+
+Returns a list of invites in the organization.. `GET /organization/invites`.
+
+Python: `client.admin.organization.invites.list(*, after: str | Omit = omit, limit: int | Omit = omit, **options) -> SyncConversationCursorPage[Invite]`.
+
+Erlang: `openai_admin_organization_invites:list(Client, Params)` / `openai_admin_organization_invites:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (conversation_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.invites.list()
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_invites:list(Client, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/invites.py#L138) · [Erlang source/spec](../src/resources/openai_admin_organization_invites.erl).
+
+### `admin.organization.invites.retrieve`
+
+Retrieves an invite.. `GET /organization/invites/{invite_id}`.
+
+Python: `client.admin.organization.invites.retrieve(invite_id: str, **options) -> Invite`.
+
+Erlang: `openai_admin_organization_invites:retrieve(Client, ID)` / `openai_admin_organization_invites:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`invite_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_invites_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.invites.retrieve(invite_id='invite_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_invites:retrieve(Client, <<"invite_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/invites.py#L101) · [Erlang source/spec](../src/resources/openai_admin_organization_invites.erl).
+
+### `admin.organization.projects.archive`
+
+Archives a project in the organization.. `POST /organization/projects/{project_id}/archive`.
+
+Python: `client.admin.organization.projects.archive(project_id: str, **options) -> Project`.
+
+Erlang: `openai_admin_organization_projects:archive(Client, ID)` / `openai_admin_organization_projects:archive(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_archive`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.archive(project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects:archive(Client, <<"project_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/projects.py#L420) · [Erlang source/spec](../src/resources/openai_admin_organization_projects.erl).
+
+### `admin.organization.projects.create`
+
+Create a new project in the organization.. `POST /organization/projects`.
+
+Python: `client.admin.organization.projects.create(*, name: str, external_key_id: Optional[str] | Omit = omit, geography: Optional[str] | Omit = omit, residency: Optional[ProjectResidency] | Omit = omit, **options) -> Project`.
+
+Erlang: `openai_admin_organization_projects:create(Client, Params)` / `openai_admin_organization_projects:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`name`|`str`|required; `Params.name`. Exported specs give Erlang field types.|
+|`external_key_id`|`Optional[str] \| Omit`|omit; `Params.external_key_id`. Exported specs give Erlang field types.|
+|`geography`|`Optional[str] \| Omit`|omit; `Params.geography`. Exported specs give Erlang field types.|
+|`residency`|`Optional[ProjectResidency] \| Omit`|omit; `Params.residency`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.create(name='name')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects:create(Client, #{<<"name">> => <<"name">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/projects.py#L205) · [Erlang source/spec](../src/resources/openai_admin_organization_projects.erl).
+
+### `admin.organization.projects.list`
+
+Returns a list of projects.. `GET /organization/projects`.
+
+Python: `client.admin.organization.projects.list(*, after: str | Omit = omit, include_archived: bool | Omit = omit, limit: int | Omit = omit, **options) -> SyncConversationCursorPage[Project]`.
+
+Erlang: `openai_admin_organization_projects:list(Client, Params)` / `openai_admin_organization_projects:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`include_archived`|`bool \| Omit`|omit; `Params.include_archived`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (conversation_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.list()
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects:list(Client, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/projects.py#L362) · [Erlang source/spec](../src/resources/openai_admin_organization_projects.erl).
+
+### `admin.organization.projects.retrieve`
+
+Retrieves a project.. `GET /organization/projects/{project_id}`.
+
+Python: `client.admin.organization.projects.retrieve(project_id: str, **options) -> Project`.
+
+Erlang: `openai_admin_organization_projects:retrieve(Client, ID)` / `openai_admin_organization_projects:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.retrieve(project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects:retrieve(Client, <<"project_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/projects.py#L270) · [Erlang source/spec](../src/resources/openai_admin_organization_projects.erl).
+
+### `admin.organization.projects.update`
+
+Modifies a project in the organization.. `POST /organization/projects/{project_id}`.
+
+Python: `client.admin.organization.projects.update(project_id: str, *, external_key_id: Optional[str] | Omit = omit, geography: Optional[str] | Omit = omit, name: Optional[str] | Omit = omit, **options) -> Project`.
+
+Erlang: `openai_admin_organization_projects:update(Client, ID, Params)` / `openai_admin_organization_projects:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`external_key_id`|`Optional[str] \| Omit`|omit; `Params.external_key_id`. Exported specs give Erlang field types.|
+|`geography`|`Optional[str] \| Omit`|omit; `Params.geography`. Exported specs give Erlang field types.|
+|`name`|`Optional[str] \| Omit`|omit; `Params.name`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.update(project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects:update(Client, <<"project_id">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/projects.py#L307) · [Erlang source/spec](../src/resources/openai_admin_organization_projects.erl).
+
+### `admin.organization.projects.api_keys.delete`
+
+Deletes an API key from the project, including keys owned by service accounts.. `DELETE /organization/projects/{project_id}/api_keys/{api_key_id}`.
+
+Python: `client.admin.organization.projects.api_keys.delete(api_key_id: str, *, project_id: str, **options) -> APIKeyDeleteResponse`.
+
+Erlang: `openai_admin_organization_projects_api_keys:delete(Client, IDs)` / `openai_admin_organization_projects_api_keys:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`api_key_id`|`str`|required; `IDs.api_key_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_api_keys_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.api_keys.delete(api_key_id='api_key_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_api_keys:delete(Client, #{project_id => <<"project_id">>, api_key_id => <<"api_key_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/api_keys.py#L232) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_api_keys.erl).
+
+### `admin.organization.projects.api_keys.list`
+
+Returns a list of API keys in the project.. `GET /organization/projects/{project_id}/api_keys`.
+
+Python: `client.admin.organization.projects.api_keys.list(project_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, owner_project_access: Literal['active', 'inactive', 'any'] | Omit = omit, **options) -> SyncConversationCursorPage[ProjectAPIKey]`.
+
+Erlang: `openai_admin_organization_projects_api_keys:list(Client, ID, Params)` / `openai_admin_organization_projects_api_keys:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`owner_project_access`|`Literal['active', 'inactive', 'any'] \| Omit`|omit; `Params.owner_project_access`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (conversation_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.api_keys.list(project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_api_keys:list(Client, <<"project_id">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/api_keys.py#L169) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_api_keys.erl).
+
+### `admin.organization.projects.api_keys.retrieve`
+
+Retrieves an API key in the project.. `GET /organization/projects/{project_id}/api_keys/{api_key_id}`.
+
+Python: `client.admin.organization.projects.api_keys.retrieve(api_key_id: str, *, project_id: str, **options) -> ProjectAPIKey`.
+
+Erlang: `openai_admin_organization_projects_api_keys:retrieve(Client, IDs)` / `openai_admin_organization_projects_api_keys:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`api_key_id`|`str`|required; `IDs.api_key_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_api_keys_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.api_keys.retrieve(api_key_id='api_key_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_api_keys:retrieve(Client, #{project_id => <<"project_id">>, api_key_id => <<"api_key_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/api_keys.py#L44) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_api_keys.erl).
+
+### `admin.organization.projects.api_keys.update`
+
+Updates the scopes and/or expiration of an existing API key in the project,. `POST /organization/projects/{project_id}/api_keys/{api_key_id}`.
+
+Python: `client.admin.organization.projects.api_keys.update(api_key_id: str, *, project_id: str, expires_in_seconds: int | Omit = omit, scopes: SequenceNotStr[str] | Omit = omit, **options) -> ProjectAPIKey`.
+
+Erlang: `openai_admin_organization_projects_api_keys:update(Client, IDs, Params)` / `openai_admin_organization_projects_api_keys:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`api_key_id`|`str`|required; `IDs.api_key_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+|`expires_in_seconds`|`int \| Omit`|omit; `Params.expires_in_seconds`. Exported specs give Erlang field types.|
+|`scopes`|`SequenceNotStr[str] \| Omit`|omit; `Params.scopes`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_api_keys_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.api_keys.update(api_key_id='api_key_id', project_id='project_id', scopes=['api.all.read'])
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_api_keys:update(Client, #{project_id => <<"project_id">>, api_key_id => <<"api_key_id">>}, #{<<"scopes">> => [<<"api.all.read">>]}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/api_keys.py#L88) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_api_keys.erl).
+
+### `admin.organization.projects.certificates.activate`
+
+Activate certificates at the project level.. `POST /organization/projects/{project_id}/certificates/activate`.
+
+Python: `client.admin.organization.projects.certificates.activate(project_id: str, *, certificate_ids: SequenceNotStr[str], **options) -> SyncPage[CertificateActivateResponse]`.
+
+Erlang: `openai_admin_organization_projects_certificates:activate(Client, ID, Params)` / `openai_admin_organization_projects_certificates:activate(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`certificate_ids`|`SequenceNotStr[str]`|required; `Params.certificate_ids`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (single)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.certificates.activate(project_id='project_id', certificate_ids=['cert_abc'])
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_certificates:activate(Client, <<"project_id">>, #{<<"certificate_ids">> => [<<"cert_abc">>]}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/certificates.py#L109) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_certificates.erl).
+
+### `admin.organization.projects.certificates.deactivate`
+
+Deactivate certificates at the project level.. `POST /organization/projects/{project_id}/certificates/deactivate`.
+
+Python: `client.admin.organization.projects.certificates.deactivate(project_id: str, *, certificate_ids: SequenceNotStr[str], **options) -> SyncPage[CertificateDeactivateResponse]`.
+
+Erlang: `openai_admin_organization_projects_certificates:deactivate(Client, ID, Params)` / `openai_admin_organization_projects_certificates:deactivate(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`certificate_ids`|`SequenceNotStr[str]`|required; `Params.certificate_ids`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (single)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.certificates.deactivate(project_id='project_id', certificate_ids=['cert_abc'])
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_certificates:deactivate(Client, <<"project_id">>, #{<<"certificate_ids">> => [<<"cert_abc">>]}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/certificates.py#L154) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_certificates.erl).
+
+### `admin.organization.projects.certificates.list`
+
+List certificates for this project.. `GET /organization/projects/{project_id}/certificates`.
+
+Python: `client.admin.organization.projects.certificates.list(project_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncConversationCursorPage[CertificateListResponse]`.
+
+Erlang: `openai_admin_organization_projects_certificates:list(Client, ID, Params)` / `openai_admin_organization_projects_certificates:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (conversation_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.certificates.list(project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_certificates:list(Client, <<"project_id">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/certificates.py#L49) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_certificates.erl).
+
+### `admin.organization.projects.data_retention.retrieve`
+
+Retrieves project data retention controls.. `GET /organization/projects/{project_id}/data_retention`.
+
+Python: `client.admin.organization.projects.data_retention.retrieve(project_id: str, **options) -> ProjectDataRetention`.
+
+Erlang: `openai_admin_organization_projects_data_retention:retrieve(Client, ID)` / `openai_admin_organization_projects_data_retention:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_data_retention_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.data_retention.retrieve(project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_data_retention:retrieve(Client, <<"project_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/data_retention.py#L42) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_data_retention.erl).
+
+### `admin.organization.projects.data_retention.update`
+
+Updates project data retention controls.. `POST /organization/projects/{project_id}/data_retention`.
+
+Python: `client.admin.organization.projects.data_retention.update(project_id: str, *, retention_type: Literal['organization_default', 'none', 'zero_data_retention', 'modified_abuse_monitoring', 'enhanced_zero_data_retention', 'enhanced_modified_abuse_monitoring'], **options) -> ProjectDataRetention`.
+
+Erlang: `openai_admin_organization_projects_data_retention:update(Client, ID, Params)` / `openai_admin_organization_projects_data_retention:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`retention_type`|`Literal['organization_default', 'none', 'zero_data_retention', 'modified_abuse_monitoring', 'enhanced_zero_data_retention', 'enhanced_modified_abuse_monitoring']`|required; `Params.retention_type`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_data_retention_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.data_retention.update(project_id='project_id', retention_type='organization_default')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_data_retention:update(Client, <<"project_id">>, #{<<"retention_type">> => <<"organization_default">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/data_retention.py#L79) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_data_retention.erl).
+
+### `admin.organization.projects.groups.create`
+
+Grants a group access to a project.. `POST /organization/projects/{project_id}/groups`.
+
+Python: `client.admin.organization.projects.groups.create(project_id: str, *, group_id: str, role: str, **options) -> ProjectGroup`.
+
+Erlang: `openai_admin_organization_projects_groups:create(Client, ID, Params)` / `openai_admin_organization_projects_groups:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`group_id`|`str`|required; `Params.group_id`. Exported specs give Erlang field types.|
+|`role`|`str`|required; `Params.role`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_groups_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.groups.create(project_id='project_id', group_id='group_id', role='role')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_groups:create(Client, <<"project_id">>, #{<<"group_id">> => <<"group_id">>, <<"role">> => <<"role">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/groups/groups.py#L56) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_groups.erl).
+
+### `admin.organization.projects.groups.delete`
+
+Revokes a group's access to a project.. `DELETE /organization/projects/{project_id}/groups/{group_id}`.
+
+Python: `client.admin.organization.projects.groups.delete(group_id: str, *, project_id: str, **options) -> GroupDeleteResponse`.
+
+Erlang: `openai_admin_organization_projects_groups:delete(Client, IDs)` / `openai_admin_organization_projects_groups:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`group_id`|`str`|required; `IDs.group_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_groups_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.groups.delete(group_id='group_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_groups:delete(Client, #{project_id => <<"project_id">>, group_id => <<"group_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/groups/groups.py#L208) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_groups.erl).
+
+### `admin.organization.projects.groups.list`
+
+Lists the groups that have access to a project.. `GET /organization/projects/{project_id}/groups`.
+
+Python: `client.admin.organization.projects.groups.list(project_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[ProjectGroup]`.
+
+Erlang: `openai_admin_organization_projects_groups:list(Client, ID, Params)` / `openai_admin_organization_projects_groups:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (next_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.groups.list(project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_groups:list(Client, <<"project_id">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/groups/groups.py#L152) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_groups.erl).
+
+### `admin.organization.projects.groups.retrieve`
+
+Retrieves a project's group.. `GET /organization/projects/{project_id}/groups/{group_id}`.
+
+Python: `client.admin.organization.projects.groups.retrieve(group_id: str, *, project_id: str, group_type: Literal['group', 'tenant_group'] | Omit = omit, **options) -> ProjectGroup`.
+
+Erlang: `openai_admin_organization_projects_groups:retrieve(Client, IDs, Params)` / `openai_admin_organization_projects_groups:retrieve(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`group_id`|`str`|required; `IDs.group_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+|`group_type`|`Literal['group', 'tenant_group'] \| Omit`|omit; `Params.group_type`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_groups_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.groups.retrieve(group_id='group_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_groups:retrieve(Client, #{project_id => <<"project_id">>, group_id => <<"group_id">>}, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/groups/groups.py#L106) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_groups.erl).
+
+### `admin.organization.projects.groups.roles.create`
+
+Assigns a project role to a group within a project.. `POST /projects/{project_id}/groups/{group_id}/roles`.
+
+Python: `client.admin.organization.projects.groups.roles.create(group_id: str, *, project_id: str, role_id: str, **options) -> RoleCreateResponse`.
+
+Erlang: `openai_admin_organization_projects_groups_roles:create(Client, IDs, Params)` / `openai_admin_organization_projects_groups_roles:create(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`group_id`|`str`|required; `IDs.group_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+|`role_id`|`str`|required; `Params.role_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_groups_roles_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.groups.roles.create(group_id='group_id', project_id='project_id', role_id='role_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_groups_roles:create(Client, #{project_id => <<"project_id">>, group_id => <<"group_id">>}, #{<<"role_id">> => <<"role_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/groups/roles.py#L46) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_groups_roles.erl).
+
+### `admin.organization.projects.groups.roles.delete`
+
+Unassigns a project role from a group within a project.. `DELETE /projects/{project_id}/groups/{group_id}/roles/{role_id}`.
+
+Python: `client.admin.organization.projects.groups.roles.delete(role_id: str, *, project_id: str, group_id: str, **options) -> RoleDeleteResponse`.
+
+Erlang: `openai_admin_organization_projects_groups_roles:delete(Client, IDs)` / `openai_admin_organization_projects_groups_roles:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`role_id`|`str`|required; `IDs.role_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+|`group_id`|`str`|required; `IDs.group_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_groups_roles_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.groups.roles.delete(role_id='role_id', project_id='project_id', group_id='group_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_groups_roles:delete(Client, #{project_id => <<"project_id">>, group_id => <<"group_id">>, role_id => <<"role_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/groups/roles.py#L197) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_groups_roles.erl).
+
+### `admin.organization.projects.groups.roles.list`
+
+Lists the project roles assigned to a group within a project.. `GET /projects/{project_id}/groups/{group_id}/roles`.
+
+Python: `client.admin.organization.projects.groups.roles.list(group_id: str, *, project_id: str, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[RoleListResponse]`.
+
+Erlang: `openai_admin_organization_projects_groups_roles:list(Client, IDs, Params)` / `openai_admin_organization_projects_groups_roles:list(Client, IDs, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`group_id`|`str`|required; `IDs.group_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (next_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.groups.roles.list(group_id='group_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_groups_roles:list(Client, #{project_id => <<"project_id">>, group_id => <<"group_id">>}, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/groups/roles.py#L138) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_groups_roles.erl).
+
+### `admin.organization.projects.groups.roles.retrieve`
+
+Retrieves a project role assigned to a group.. `GET /projects/{project_id}/groups/{group_id}/roles/{role_id}`.
+
+Python: `client.admin.organization.projects.groups.roles.retrieve(role_id: str, *, project_id: str, group_id: str, **options) -> RoleRetrieveResponse`.
+
+Erlang: `openai_admin_organization_projects_groups_roles:retrieve(Client, IDs)` / `openai_admin_organization_projects_groups_roles:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`role_id`|`str`|required; `IDs.role_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+|`group_id`|`str`|required; `IDs.group_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_groups_roles_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.groups.roles.retrieve(role_id='role_id', project_id='project_id', group_id='group_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_groups_roles:retrieve(Client, #{project_id => <<"project_id">>, group_id => <<"group_id">>, role_id => <<"role_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/groups/roles.py#L90) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_groups_roles.erl).
+
+### `admin.organization.projects.hosted_tool_permissions.retrieve`
+
+Returns hosted tool permissions for a project.. `GET /organization/projects/{project_id}/hosted_tool_permissions`.
+
+Python: `client.admin.organization.projects.hosted_tool_permissions.retrieve(project_id: str, **options) -> ProjectHostedToolPermissions`.
+
+Erlang: `openai_admin_organization_projects_hosted_tool_permissions:retrieve(Client, ID)` / `openai_admin_organization_projects_hosted_tool_permissions:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_hosted_tool_permissions_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.hosted_tool_permissions.retrieve(project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_hosted_tool_permissions:retrieve(Client, <<"project_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/hosted_tool_permissions.py#L42) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_hosted_tool_permissions.erl).
+
+### `admin.organization.projects.hosted_tool_permissions.update`
+
+Updates hosted tool permissions for a project.. `POST /organization/projects/{project_id}/hosted_tool_permissions`.
+
+Python: `client.admin.organization.projects.hosted_tool_permissions.update(project_id: str, *, code_interpreter: Optional[hosted_tool_permission_update_params.CodeInterpreter] | Omit = omit, file_search: Optional[hosted_tool_permission_update_params.FileSearch] | Omit = omit, image_generation: Optional[hosted_tool_permission_update_params.ImageGeneration] | Omit = omit, mcp: Optional[hosted_tool_permission_update_params.Mcp] | Omit = omit, web_search: Optional[hosted_tool_permission_update_params.WebSearch] | Omit = omit, **options) -> ProjectHostedToolPermissions`.
+
+Erlang: `openai_admin_organization_projects_hosted_tool_permissions:update(Client, ID, Params)` / `openai_admin_organization_projects_hosted_tool_permissions:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`code_interpreter`|`Optional[hosted_tool_permission_update_params.CodeInterpreter] \| Omit`|omit; `Params.code_interpreter`. Exported specs give Erlang field types.|
+|`file_search`|`Optional[hosted_tool_permission_update_params.FileSearch] \| Omit`|omit; `Params.file_search`. Exported specs give Erlang field types.|
+|`image_generation`|`Optional[hosted_tool_permission_update_params.ImageGeneration] \| Omit`|omit; `Params.image_generation`. Exported specs give Erlang field types.|
+|`mcp`|`Optional[hosted_tool_permission_update_params.Mcp] \| Omit`|omit; `Params.mcp`. Exported specs give Erlang field types.|
+|`web_search`|`Optional[hosted_tool_permission_update_params.WebSearch] \| Omit`|omit; `Params.web_search`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_hosted_tool_permissions_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.hosted_tool_permissions.update(project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_hosted_tool_permissions:update(Client, <<"project_id">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/hosted_tool_permissions.py#L79) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_hosted_tool_permissions.erl).
+
+### `admin.organization.projects.model_permissions.delete`
+
+Deletes model permissions for a project.. `DELETE /organization/projects/{project_id}/model_permissions`.
+
+Python: `client.admin.organization.projects.model_permissions.delete(project_id: str, **options) -> ProjectModelPermissionsDeleted`.
+
+Erlang: `openai_admin_organization_projects_model_permissions:delete(Client, ID)` / `openai_admin_organization_projects_model_permissions:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_model_permissions_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.model_permissions.delete(project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_model_permissions:delete(Client, <<"project_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/model_permissions.py#L130) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_model_permissions.erl).
+
+### `admin.organization.projects.model_permissions.retrieve`
+
+Returns model permissions for a project.. `GET /organization/projects/{project_id}/model_permissions`.
+
+Python: `client.admin.organization.projects.model_permissions.retrieve(project_id: str, **options) -> ProjectModelPermissions`.
+
+Erlang: `openai_admin_organization_projects_model_permissions:retrieve(Client, ID)` / `openai_admin_organization_projects_model_permissions:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_model_permissions_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.model_permissions.retrieve(project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_model_permissions:retrieve(Client, <<"project_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/model_permissions.py#L43) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_model_permissions.erl).
+
+### `admin.organization.projects.model_permissions.update`
+
+Updates model permissions for a project.. `POST /organization/projects/{project_id}/model_permissions`.
+
+Python: `client.admin.organization.projects.model_permissions.update(project_id: str, *, mode: Literal['allow_list', 'deny_list'], model_ids: SequenceNotStr[str], **options) -> ProjectModelPermissions`.
+
+Erlang: `openai_admin_organization_projects_model_permissions:update(Client, ID, Params)` / `openai_admin_organization_projects_model_permissions:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`mode`|`Literal['allow_list', 'deny_list']`|required; `Params.mode`. Exported specs give Erlang field types.|
+|`model_ids`|`SequenceNotStr[str]`|required; `Params.model_ids`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_model_permissions_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.model_permissions.update(project_id='project_id', mode='allow_list', model_ids=['string'])
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_model_permissions:update(Client, <<"project_id">>, #{<<"mode">> => <<"allow_list">>, <<"model_ids">> => [<<"string">>]}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/model_permissions.py#L80) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_model_permissions.erl).
+
+### `admin.organization.projects.rate_limits.list_rate_limits`
+
+Returns the rate limits per model for a project.. `GET /organization/projects/{project_id}/rate_limits`.
+
+Python: `client.admin.organization.projects.rate_limits.list_rate_limits(project_id: str, *, after: str | Omit = omit, before: str | Omit = omit, limit: int | Omit = omit, **options) -> SyncConversationCursorPage[ProjectRateLimit]`.
+
+Erlang: `openai_admin_organization_projects_rate_limits:list_rate_limits(Client, ID, Params)` / `openai_admin_organization_projects_rate_limits:list_rate_limits(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`before`|`str \| Omit`|omit; `Params.before`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (conversation_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.rate_limits.list_rate_limits(project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_rate_limits:list_rate_limits(Client, <<"project_id">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/rate_limits.py#L44) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_rate_limits.erl).
+
+### `admin.organization.projects.rate_limits.update_rate_limit`
+
+Updates a project rate limit.. `POST /organization/projects/{project_id}/rate_limits/{rate_limit_id}`.
+
+Python: `client.admin.organization.projects.rate_limits.update_rate_limit(rate_limit_id: str, *, project_id: str, batch_1_day_max_input_tokens: int | Omit = omit, max_audio_megabytes_per_1_minute: int | Omit = omit, max_images_per_1_minute: int | Omit = omit, max_requests_per_1_day: int | Omit = omit, max_requests_per_1_minute: int | Omit = omit, max_tokens_per_1_minute: int | Omit = omit, **options) -> ProjectRateLimit`.
+
+Erlang: `openai_admin_organization_projects_rate_limits:update_rate_limit(Client, IDs, Params)` / `openai_admin_organization_projects_rate_limits:update_rate_limit(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`rate_limit_id`|`str`|required; `IDs.rate_limit_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+|`batch_1_day_max_input_tokens`|`int \| Omit`|omit; `Params.batch_1_day_max_input_tokens`. Exported specs give Erlang field types.|
+|`max_audio_megabytes_per_1_minute`|`int \| Omit`|omit; `Params.max_audio_megabytes_per_1_minute`. Exported specs give Erlang field types.|
+|`max_images_per_1_minute`|`int \| Omit`|omit; `Params.max_images_per_1_minute`. Exported specs give Erlang field types.|
+|`max_requests_per_1_day`|`int \| Omit`|omit; `Params.max_requests_per_1_day`. Exported specs give Erlang field types.|
+|`max_requests_per_1_minute`|`int \| Omit`|omit; `Params.max_requests_per_1_minute`. Exported specs give Erlang field types.|
+|`max_tokens_per_1_minute`|`int \| Omit`|omit; `Params.max_tokens_per_1_minute`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_rate_limits_update_rate_limit`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.rate_limits.update_rate_limit(rate_limit_id='rate_limit_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_rate_limits:update_rate_limit(Client, #{project_id => <<"project_id">>, rate_limit_id => <<"rate_limit_id">>}, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/rate_limits.py#L105) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_rate_limits.erl).
+
+### `admin.organization.projects.roles.create`
+
+Creates a custom role for a project.. `POST /projects/{project_id}/roles`.
+
+Python: `client.admin.organization.projects.roles.create(project_id: str, *, permissions: SequenceNotStr[str], role_name: str, description: Optional[str] | Omit = omit, **options) -> Role`.
+
+Erlang: `openai_admin_organization_projects_roles:create(Client, ID, Params)` / `openai_admin_organization_projects_roles:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`permissions`|`SequenceNotStr[str]`|required; `Params.permissions`. Exported specs give Erlang field types.|
+|`role_name`|`str`|required; `Params.role_name`. Exported specs give Erlang field types.|
+|`description`|`Optional[str] \| Omit`|omit; `Params.description`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_roles_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.roles.create(project_id='project_id', permissions=['string'], role_name='role_name')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_roles:create(Client, <<"project_id">>, #{<<"permissions">> => [<<"string">>], <<"role_name">> => <<"role_name">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/roles.py#L45) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_roles.erl).
+
+### `admin.organization.projects.roles.delete`
+
+Deletes a custom role from a project.. `DELETE /projects/{project_id}/roles/{role_id}`.
+
+Python: `client.admin.organization.projects.roles.delete(role_id: str, *, project_id: str, **options) -> RoleDeleteResponse`.
+
+Erlang: `openai_admin_organization_projects_roles:delete(Client, IDs)` / `openai_admin_organization_projects_roles:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`role_id`|`str`|required; `IDs.role_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_roles_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.roles.delete(role_id='role_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_roles:delete(Client, #{project_id => <<"project_id">>, role_id => <<"role_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/roles.py#L253) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_roles.erl).
+
+### `admin.organization.projects.roles.list`
+
+Lists the roles configured for a project.. `GET /projects/{project_id}/roles`.
+
+Python: `client.admin.organization.projects.roles.list(project_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[Role]`.
+
+Erlang: `openai_admin_organization_projects_roles:list(Client, ID, Params)` / `openai_admin_organization_projects_roles:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (next_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.roles.list(project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_roles:list(Client, <<"project_id">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/roles.py#L196) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_roles.erl).
+
+### `admin.organization.projects.roles.retrieve`
+
+Retrieves a project role.. `GET /projects/{project_id}/roles/{role_id}`.
+
+Python: `client.admin.organization.projects.roles.retrieve(role_id: str, *, project_id: str, **options) -> Role`.
+
+Erlang: `openai_admin_organization_projects_roles:retrieve(Client, IDs)` / `openai_admin_organization_projects_roles:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`role_id`|`str`|required; `IDs.role_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_roles_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.roles.retrieve(role_id='role_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_roles:retrieve(Client, #{project_id => <<"project_id">>, role_id => <<"role_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/roles.py#L99) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_roles.erl).
+
+### `admin.organization.projects.roles.update`
+
+Updates an existing project role.. `POST /projects/{project_id}/roles/{role_id}`.
+
+Python: `client.admin.organization.projects.roles.update(role_id: str, *, project_id: str, description: Optional[str] | Omit = omit, permissions: Optional[SequenceNotStr[str]] | Omit = omit, role_name: Optional[str] | Omit = omit, **options) -> Role`.
+
+Erlang: `openai_admin_organization_projects_roles:update(Client, IDs, Params)` / `openai_admin_organization_projects_roles:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`role_id`|`str`|required; `IDs.role_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+|`description`|`Optional[str] \| Omit`|omit; `Params.description`. Exported specs give Erlang field types.|
+|`permissions`|`Optional[SequenceNotStr[str]] \| Omit`|omit; `Params.permissions`. Exported specs give Erlang field types.|
+|`role_name`|`Optional[str] \| Omit`|omit; `Params.role_name`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_roles_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.roles.update(role_id='role_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_roles:update(Client, #{project_id => <<"project_id">>, role_id => <<"role_id">>}, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/roles.py#L139) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_roles.erl).
+
+### `admin.organization.projects.service_accounts.create`
+
+Creates a new service account in the project.. `POST /organization/projects/{project_id}/service_accounts`.
+
+Python: `client.admin.organization.projects.service_accounts.create(project_id: str, *, name: str, create_service_account_only: Optional[bool] | Omit = omit, expires_in_seconds: Optional[int] | Omit = omit, **options) -> ServiceAccountCreateResponse`.
+
+Erlang: `openai_admin_organization_projects_service_accounts:create(Client, ID, Params)` / `openai_admin_organization_projects_service_accounts:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`name`|`str`|required; `Params.name`. Exported specs give Erlang field types.|
+|`create_service_account_only`|`Optional[bool] \| Omit`|omit; `Params.create_service_account_only`. Exported specs give Erlang field types.|
+|`expires_in_seconds`|`Optional[int] \| Omit`|omit; `Params.expires_in_seconds`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_service_accounts_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.service_accounts.create(project_id='project_id', name='name')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_service_accounts:create(Client, <<"project_id">>, #{<<"name">> => <<"name">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/service_accounts/service_accounts.py#L62) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_service_accounts.erl).
+
+### `admin.organization.projects.service_accounts.delete`
+
+Deletes a service account from the project.. `DELETE /organization/projects/{project_id}/service_accounts/{service_account_id}`.
+
+Python: `client.admin.organization.projects.service_accounts.delete(service_account_id: str, *, project_id: str, **options) -> ServiceAccountDeleteResponse`.
+
+Erlang: `openai_admin_organization_projects_service_accounts:delete(Client, IDs)` / `openai_admin_organization_projects_service_accounts:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`service_account_id`|`str`|required; `IDs.service_account_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_service_accounts_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.service_accounts.delete(service_account_id='service_account_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_service_accounts:delete(Client, #{project_id => <<"project_id">>, service_account_id => <<"service_account_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/service_accounts/service_accounts.py#L278) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_service_accounts.erl).
+
+### `admin.organization.projects.service_accounts.list`
+
+Returns a list of service accounts in the project.. `GET /organization/projects/{project_id}/service_accounts`.
+
+Python: `client.admin.organization.projects.service_accounts.list(project_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, **options) -> SyncConversationCursorPage[ProjectServiceAccount]`.
+
+Erlang: `openai_admin_organization_projects_service_accounts:list(Client, ID, Params)` / `openai_admin_organization_projects_service_accounts:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (conversation_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.service_accounts.list(project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_service_accounts:list(Client, <<"project_id">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/service_accounts/service_accounts.py#L223) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_service_accounts.erl).
+
+### `admin.organization.projects.service_accounts.retrieve`
+
+Retrieves a service account in the project.. `GET /organization/projects/{project_id}/service_accounts/{service_account_id}`.
+
+Python: `client.admin.organization.projects.service_accounts.retrieve(service_account_id: str, *, project_id: str, **options) -> ProjectServiceAccount`.
+
+Erlang: `openai_admin_organization_projects_service_accounts:retrieve(Client, IDs)` / `openai_admin_organization_projects_service_accounts:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`service_account_id`|`str`|required; `IDs.service_account_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_service_accounts_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.service_accounts.retrieve(service_account_id='service_account_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_service_accounts:retrieve(Client, #{project_id => <<"project_id">>, service_account_id => <<"service_account_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/service_accounts/service_accounts.py#L122) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_service_accounts.erl).
+
+### `admin.organization.projects.service_accounts.update`
+
+Updates a service account in the project.. `POST /organization/projects/{project_id}/service_accounts/{service_account_id}`.
+
+Python: `client.admin.organization.projects.service_accounts.update(service_account_id: str, *, project_id: str, name: str | Omit = omit, role: Literal['member', 'owner'] | Omit = omit, **options) -> ProjectServiceAccount`.
+
+Erlang: `openai_admin_organization_projects_service_accounts:update(Client, IDs, Params)` / `openai_admin_organization_projects_service_accounts:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`service_account_id`|`str`|required; `IDs.service_account_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+|`name`|`str \| Omit`|omit; `Params.name`. Exported specs give Erlang field types.|
+|`role`|`Literal['member', 'owner'] \| Omit`|omit; `Params.role`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_service_accounts_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.service_accounts.update(service_account_id='service_account_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_service_accounts:update(Client, #{project_id => <<"project_id">>, service_account_id => <<"service_account_id">>}, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/service_accounts/service_accounts.py#L166) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_service_accounts.erl).
+
+### `admin.organization.projects.service_accounts.api_keys.create`
+
+Creates an API key for a service account in the project.. `POST /organization/projects/{project_id}/service_accounts/{service_account_id}/api_keys`.
+
+Python: `client.admin.organization.projects.service_accounts.api_keys.create(service_account_id: str, *, project_id: str, expires_in_seconds: Optional[int] | Omit = omit, name: str | Omit = omit, scopes: SequenceNotStr[str] | Omit = omit, **options) -> APIKeyCreateResponse`.
+
+Erlang: `openai_admin_organization_projects_service_accounts_api_keys:create(Client, IDs, Params)` / `openai_admin_organization_projects_service_accounts_api_keys:create(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`service_account_id`|`str`|required; `IDs.service_account_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+|`expires_in_seconds`|`Optional[int] \| Omit`|omit; `Params.expires_in_seconds`. Exported specs give Erlang field types.|
+|`name`|`str \| Omit`|omit; `Params.name`. Exported specs give Erlang field types.|
+|`scopes`|`SequenceNotStr[str] \| Omit`|omit; `Params.scopes`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_service_accounts_api_keys_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.service_accounts.api_keys.create(service_account_id='service_account_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_service_accounts_api_keys:create(Client, #{project_id => <<"project_id">>, service_account_id => <<"service_account_id">>}, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/service_accounts/api_keys.py#L42) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_service_accounts_api_keys.erl).
+
+### `admin.organization.projects.service_tier_settings.retrieve`
+
+Retrieve the configured default and enabled service tiers for a project.. `GET /organization/projects/{project_id}/service_tier_settings`.
+
+Python: `client.admin.organization.projects.service_tier_settings.retrieve(project_id: str, **options) -> ProjectServiceTierSettings`.
+
+Erlang: `openai_admin_organization_projects_service_tier_settings:retrieve(Client, ID)` / `openai_admin_organization_projects_service_tier_settings:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_service_tier_settings_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.service_tier_settings.retrieve(project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_service_tier_settings:retrieve(Client, <<"project_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/service_tier_settings.py#L44) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_service_tier_settings.erl).
+
+### `admin.organization.projects.service_tier_settings.update`
+
+Update the default or enabled service tiers atomically.. `POST /organization/projects/{project_id}/service_tier_settings`.
+
+Python: `client.admin.organization.projects.service_tier_settings.update(project_id: str, *, default: Literal['standard', 'fast', 'scale'] | Omit = omit, enabled_tiers: Union[Literal['all'], Iterable[ProjectOptionalServiceTier]] | Omit = omit, **options) -> ProjectServiceTierSettings`.
+
+Erlang: `openai_admin_organization_projects_service_tier_settings:update(Client, ID, Params)` / `openai_admin_organization_projects_service_tier_settings:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`default`|`Literal['standard', 'fast', 'scale'] \| Omit`|omit; `Params.default`. Exported specs give Erlang field types.|
+|`enabled_tiers`|`Union[Literal['all'], Iterable[ProjectOptionalServiceTier]] \| Omit`|omit; `Params.enabled_tiers`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_service_tier_settings_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.service_tier_settings.update(project_id='project_id', default='standard')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_service_tier_settings:update(Client, <<"project_id">>, #{<<"default">> => <<"standard">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/service_tier_settings.py#L83) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_service_tier_settings.erl).
+
+### `admin.organization.projects.spend_alerts.create`
+
+Creates a project spend alert.. `POST /organization/projects/{project_id}/spend_alerts`.
+
+Python: `client.admin.organization.projects.spend_alerts.create(project_id: str, *, currency: Literal['USD'], interval: Literal['month'], notification_channel: spend_alert_create_params.NotificationChannel, threshold_amount: int, **options) -> ProjectSpendAlert`.
+
+Erlang: `openai_admin_organization_projects_spend_alerts:create(Client, ID, Params)` / `openai_admin_organization_projects_spend_alerts:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`currency`|`Literal['USD']`|required; `Params.currency`. Exported specs give Erlang field types.|
+|`interval`|`Literal['month']`|required; `Params.interval`. Exported specs give Erlang field types.|
+|`notification_channel`|`spend_alert_create_params.NotificationChannel`|required; `Params.notification_channel`. Exported specs give Erlang field types.|
+|`threshold_amount`|`int`|required; `Params.threshold_amount`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_spend_alerts_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.spend_alerts.create(project_id='project_id', currency='USD', interval='month', notification_channel={'recipients': ['string'], 'type': 'email'}, threshold_amount=0)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_spend_alerts:create(Client, <<"project_id">>, #{<<"currency">> => <<"USD">>, <<"interval">> => <<"month">>, <<"notification_channel">> => #{<<"recipients">> => [<<"string">>], <<"type">> => <<"email">>}, <<"threshold_amount">> => 0}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/spend_alerts.py#L48) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_spend_alerts.erl).
+
+### `admin.organization.projects.spend_alerts.delete`
+
+Deletes a project spend alert.. `DELETE /organization/projects/{project_id}/spend_alerts/{alert_id}`.
+
+Python: `client.admin.organization.projects.spend_alerts.delete(alert_id: str, *, project_id: str, **options) -> ProjectSpendAlertDeleted`.
+
+Erlang: `openai_admin_organization_projects_spend_alerts:delete(Client, IDs)` / `openai_admin_organization_projects_spend_alerts:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`alert_id`|`str`|required; `IDs.alert_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_spend_alerts_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.spend_alerts.delete(alert_id='alert_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_spend_alerts:delete(Client, #{project_id => <<"project_id">>, alert_id => <<"alert_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/spend_alerts.py#L273) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_spend_alerts.erl).
+
+### `admin.organization.projects.spend_alerts.list`
+
+Lists project spend alerts.. `GET /organization/projects/{project_id}/spend_alerts`.
+
+Python: `client.admin.organization.projects.spend_alerts.list(project_id: str, *, after: str | Omit = omit, before: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncConversationCursorPage[ProjectSpendAlert]`.
+
+Erlang: `openai_admin_organization_projects_spend_alerts:list(Client, ID, Params)` / `openai_admin_organization_projects_spend_alerts:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`before`|`str \| Omit`|omit; `Params.before`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (conversation_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.spend_alerts.list(project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_spend_alerts:list(Client, <<"project_id">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/spend_alerts.py#L211) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_spend_alerts.erl).
+
+### `admin.organization.projects.spend_alerts.retrieve`
+
+Retrieves a project spend alert.. `GET /organization/projects/{project_id}/spend_alerts/{alert_id}`.
+
+Python: `client.admin.organization.projects.spend_alerts.retrieve(alert_id: str, *, project_id: str, **options) -> ProjectSpendAlert`.
+
+Erlang: `openai_admin_organization_projects_spend_alerts:retrieve(Client, IDs)` / `openai_admin_organization_projects_spend_alerts:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`alert_id`|`str`|required; `IDs.alert_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_spend_alerts_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.spend_alerts.retrieve(alert_id='alert_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_spend_alerts:retrieve(Client, #{project_id => <<"project_id">>, alert_id => <<"alert_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/spend_alerts.py#L106) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_spend_alerts.erl).
+
+### `admin.organization.projects.spend_alerts.update`
+
+Updates a project spend alert.. `POST /organization/projects/{project_id}/spend_alerts/{alert_id}`.
+
+Python: `client.admin.organization.projects.spend_alerts.update(alert_id: str, *, project_id: str, currency: Literal['USD'], interval: Literal['month'], notification_channel: spend_alert_update_params.NotificationChannel, threshold_amount: int, **options) -> ProjectSpendAlert`.
+
+Erlang: `openai_admin_organization_projects_spend_alerts:update(Client, IDs, Params)` / `openai_admin_organization_projects_spend_alerts:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`alert_id`|`str`|required; `IDs.alert_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+|`currency`|`Literal['USD']`|required; `Params.currency`. Exported specs give Erlang field types.|
+|`interval`|`Literal['month']`|required; `Params.interval`. Exported specs give Erlang field types.|
+|`notification_channel`|`spend_alert_update_params.NotificationChannel`|required; `Params.notification_channel`. Exported specs give Erlang field types.|
+|`threshold_amount`|`int`|required; `Params.threshold_amount`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_spend_alerts_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.spend_alerts.update(alert_id='alert_id', project_id='project_id', currency='USD', interval='month', notification_channel={'recipients': ['string'], 'type': 'email'}, threshold_amount=0)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_spend_alerts:update(Client, #{project_id => <<"project_id">>, alert_id => <<"alert_id">>}, #{<<"currency">> => <<"USD">>, <<"interval">> => <<"month">>, <<"notification_channel">> => #{<<"recipients">> => [<<"string">>], <<"type">> => <<"email">>}, <<"threshold_amount">> => 0}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/spend_alerts.py#L148) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_spend_alerts.erl).
+
+### `admin.organization.projects.spend_limit.delete`
+
+Delete a project's hard spend limit.. `DELETE /organization/projects/{project_id}/spend_limit`.
+
+Python: `client.admin.organization.projects.spend_limit.delete(project_id: str, **options) -> ProjectSpendLimitDeleted`.
+
+Erlang: `openai_admin_organization_projects_spend_limit:delete(Client, ID)` / `openai_admin_organization_projects_spend_limit:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_spend_limit_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.spend_limit.delete(project_id='proj_123')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_spend_limit:delete(Client, <<"proj_123">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/spend_limit.py#L135) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_spend_limit.erl).
+
+### `admin.organization.projects.spend_limit.retrieve`
+
+Get a project's hard spend limit.. `GET /organization/projects/{project_id}/spend_limit`.
+
+Python: `client.admin.organization.projects.spend_limit.retrieve(project_id: str, **options) -> ProjectSpendLimit`.
+
+Erlang: `openai_admin_organization_projects_spend_limit:retrieve(Client, ID)` / `openai_admin_organization_projects_spend_limit:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_spend_limit_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.spend_limit.retrieve(project_id='proj_123')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_spend_limit:retrieve(Client, <<"proj_123">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/spend_limit.py#L43) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_spend_limit.erl).
+
+### `admin.organization.projects.spend_limit.update`
+
+Create or replace a project's hard spend limit.. `POST /organization/projects/{project_id}/spend_limit`.
+
+Python: `client.admin.organization.projects.spend_limit.update(project_id: str, *, currency: Literal['USD'], interval: Literal['month'], threshold_amount: int, **options) -> ProjectSpendLimit`.
+
+Erlang: `openai_admin_organization_projects_spend_limit:update(Client, ID, Params)` / `openai_admin_organization_projects_spend_limit:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`currency`|`Literal['USD']`|required; `Params.currency`. Exported specs give Erlang field types.|
+|`interval`|`Literal['month']`|required; `Params.interval`. Exported specs give Erlang field types.|
+|`threshold_amount`|`int`|required; `Params.threshold_amount`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_spend_limit_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.spend_limit.update(project_id='proj_123', currency='USD', interval='month', threshold_amount=1)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_spend_limit:update(Client, <<"proj_123">>, #{<<"currency">> => <<"USD">>, <<"interval">> => <<"month">>, <<"threshold_amount">> => 1}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/spend_limit.py#L80) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_spend_limit.erl).
+
+### `admin.organization.projects.users.create`
+
+Adds a user to the project.. `POST /organization/projects/{project_id}/users`.
+
+Python: `client.admin.organization.projects.users.create(project_id: str, *, role: str, email: Optional[str] | Omit = omit, user_id: Optional[str] | Omit = omit, **options) -> ProjectUser`.
+
+Erlang: `openai_admin_organization_projects_users:create(Client, ID, Params)` / `openai_admin_organization_projects_users:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`role`|`str`|required; `Params.role`. Exported specs give Erlang field types.|
+|`email`|`Optional[str] \| Omit`|omit; `Params.email`. Exported specs give Erlang field types.|
+|`user_id`|`Optional[str] \| Omit`|omit; `Params.user_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_users_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.users.create(project_id='project_id', role='role')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_users:create(Client, <<"project_id">>, #{<<"role">> => <<"role">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/users/users.py#L56) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_users.erl).
+
+### `admin.organization.projects.users.delete`
+
+Deletes a user from the project.. `DELETE /organization/projects/{project_id}/users/{user_id}`.
+
+Python: `client.admin.organization.projects.users.delete(user_id: str, *, project_id: str, **options) -> UserDeleteResponse`.
+
+Erlang: `openai_admin_organization_projects_users:delete(Client, IDs)` / `openai_admin_organization_projects_users:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`user_id`|`str`|required; `IDs.user_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_users_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.users.delete(user_id='user_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_users:delete(Client, #{project_id => <<"project_id">>, user_id => <<"user_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/users/users.py#L255) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_users.erl).
+
+### `admin.organization.projects.users.list`
+
+Returns a list of users in the project.. `GET /organization/projects/{project_id}/users`.
+
+Python: `client.admin.organization.projects.users.list(project_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, **options) -> SyncConversationCursorPage[ProjectUser]`.
+
+Erlang: `openai_admin_organization_projects_users:list(Client, ID, Params)` / `openai_admin_organization_projects_users:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`project_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (conversation_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.users.list(project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_users:list(Client, <<"project_id">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/users/users.py#L200) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_users.erl).
+
+### `admin.organization.projects.users.retrieve`
+
+Retrieves a user in the project.. `GET /organization/projects/{project_id}/users/{user_id}`.
+
+Python: `client.admin.organization.projects.users.retrieve(user_id: str, *, project_id: str, **options) -> ProjectUser`.
+
+Erlang: `openai_admin_organization_projects_users:retrieve(Client, IDs)` / `openai_admin_organization_projects_users:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`user_id`|`str`|required; `IDs.user_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_users_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.users.retrieve(user_id='user_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_users:retrieve(Client, #{project_id => <<"project_id">>, user_id => <<"user_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/users/users.py#L112) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_users.erl).
+
+### `admin.organization.projects.users.update`
+
+Modifies a user's role in the project.. `POST /organization/projects/{project_id}/users/{user_id}`.
+
+Python: `client.admin.organization.projects.users.update(user_id: str, *, project_id: str, role: Optional[str] | Omit = omit, **options) -> ProjectUser`.
+
+Erlang: `openai_admin_organization_projects_users:update(Client, IDs, Params)` / `openai_admin_organization_projects_users:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`user_id`|`str`|required; `IDs.user_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+|`role`|`Optional[str] \| Omit`|omit; `Params.role`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_users_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.users.update(user_id='user_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_users:update(Client, #{project_id => <<"project_id">>, user_id => <<"user_id">>}, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/users/users.py#L154) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_users.erl).
+
+### `admin.organization.projects.users.roles.create`
+
+Assigns a project role to a user within a project.. `POST /projects/{project_id}/users/{user_id}/roles`.
+
+Python: `client.admin.organization.projects.users.roles.create(user_id: str, *, project_id: str, role_id: str, **options) -> RoleCreateResponse`.
+
+Erlang: `openai_admin_organization_projects_users_roles:create(Client, IDs, Params)` / `openai_admin_organization_projects_users_roles:create(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`user_id`|`str`|required; `IDs.user_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+|`role_id`|`str`|required; `Params.role_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_users_roles_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.users.roles.create(user_id='user_id', project_id='project_id', role_id='role_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_users_roles:create(Client, #{project_id => <<"project_id">>, user_id => <<"user_id">>}, #{<<"role_id">> => <<"role_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/users/roles.py#L46) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_users_roles.erl).
+
+### `admin.organization.projects.users.roles.delete`
+
+Unassigns a project role from a user within a project.. `DELETE /projects/{project_id}/users/{user_id}/roles/{role_id}`.
+
+Python: `client.admin.organization.projects.users.roles.delete(role_id: str, *, project_id: str, user_id: str, **options) -> RoleDeleteResponse`.
+
+Erlang: `openai_admin_organization_projects_users_roles:delete(Client, IDs)` / `openai_admin_organization_projects_users_roles:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`role_id`|`str`|required; `IDs.role_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+|`user_id`|`str`|required; `IDs.user_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_users_roles_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.users.roles.delete(role_id='role_id', project_id='project_id', user_id='user_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_users_roles:delete(Client, #{project_id => <<"project_id">>, user_id => <<"user_id">>, role_id => <<"role_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/users/roles.py#L197) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_users_roles.erl).
+
+### `admin.organization.projects.users.roles.list`
+
+Lists the project roles assigned to a user within a project.. `GET /projects/{project_id}/users/{user_id}/roles`.
+
+Python: `client.admin.organization.projects.users.roles.list(user_id: str, *, project_id: str, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[RoleListResponse]`.
+
+Erlang: `openai_admin_organization_projects_users_roles:list(Client, IDs, Params)` / `openai_admin_organization_projects_users_roles:list(Client, IDs, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`user_id`|`str`|required; `IDs.user_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (next_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.users.roles.list(user_id='user_id', project_id='project_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_users_roles:list(Client, #{project_id => <<"project_id">>, user_id => <<"user_id">>}, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/users/roles.py#L138) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_users_roles.erl).
+
+### `admin.organization.projects.users.roles.retrieve`
+
+Retrieves a project role assigned to a user.. `GET /projects/{project_id}/users/{user_id}/roles/{role_id}`.
+
+Python: `client.admin.organization.projects.users.roles.retrieve(role_id: str, *, project_id: str, user_id: str, **options) -> RoleRetrieveResponse`.
+
+Erlang: `openai_admin_organization_projects_users_roles:retrieve(Client, IDs)` / `openai_admin_organization_projects_users_roles:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`role_id`|`str`|required; `IDs.role_id`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `IDs.project_id`. Exported specs give Erlang field types.|
+|`user_id`|`str`|required; `IDs.user_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_projects_users_roles_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.projects.users.roles.retrieve(role_id='role_id', project_id='project_id', user_id='user_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_projects_users_roles:retrieve(Client, #{project_id => <<"project_id">>, user_id => <<"user_id">>, role_id => <<"role_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/projects/users/roles.py#L90) · [Erlang source/spec](../src/resources/openai_admin_organization_projects_users_roles.erl).
+
+### `admin.organization.roles.create`
+
+Creates a custom role for the organization.. `POST /organization/roles`.
+
+Python: `client.admin.organization.roles.create(*, permissions: SequenceNotStr[str], role_name: str, description: Optional[str] | Omit = omit, **options) -> Role`.
+
+Erlang: `openai_admin_organization_roles:create(Client, Params)` / `openai_admin_organization_roles:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`permissions`|`SequenceNotStr[str]`|required; `Params.permissions`. Exported specs give Erlang field types.|
+|`role_name`|`str`|required; `Params.role_name`. Exported specs give Erlang field types.|
+|`description`|`Optional[str] \| Omit`|omit; `Params.description`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_roles_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.roles.create(permissions=['string'], role_name='role_name')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_roles:create(Client, #{<<"permissions">> => [<<"string">>], <<"role_name">> => <<"role_name">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/roles.py#L45) · [Erlang source/spec](../src/resources/openai_admin_organization_roles.erl).
+
+### `admin.organization.roles.delete`
+
+Deletes a custom role from the organization.. `DELETE /organization/roles/{role_id}`.
+
+Python: `client.admin.organization.roles.delete(role_id: str, **options) -> RoleDeleteResponse`.
+
+Erlang: `openai_admin_organization_roles:delete(Client, ID)` / `openai_admin_organization_roles:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`role_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_roles_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.roles.delete(role_id='role_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_roles:delete(Client, <<"role_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/roles.py#L240) · [Erlang source/spec](../src/resources/openai_admin_organization_roles.erl).
+
+### `admin.organization.roles.list`
+
+Lists the roles configured for the organization.. `GET /organization/roles`.
+
+Python: `client.admin.organization.roles.list(*, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[Role]`.
+
+Erlang: `openai_admin_organization_roles:list(Client, Params)` / `openai_admin_organization_roles:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (next_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.roles.list()
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_roles:list(Client, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/roles.py#L187) · [Erlang source/spec](../src/resources/openai_admin_organization_roles.erl).
+
+### `admin.organization.roles.retrieve`
+
+Retrieves an organization role.. `GET /organization/roles/{role_id}`.
+
+Python: `client.admin.organization.roles.retrieve(role_id: str, **options) -> Role`.
+
+Erlang: `openai_admin_organization_roles:retrieve(Client, ID)` / `openai_admin_organization_roles:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`role_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_roles_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.roles.retrieve(role_id='role_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_roles:retrieve(Client, <<"role_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/roles.py#L96) · [Erlang source/spec](../src/resources/openai_admin_organization_roles.erl).
+
+### `admin.organization.roles.update`
+
+Updates an existing organization role.. `POST /organization/roles/{role_id}`.
+
+Python: `client.admin.organization.roles.update(role_id: str, *, description: Optional[str] | Omit = omit, permissions: Optional[SequenceNotStr[str]] | Omit = omit, role_name: Optional[str] | Omit = omit, **options) -> Role`.
+
+Erlang: `openai_admin_organization_roles:update(Client, ID, Params)` / `openai_admin_organization_roles:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`role_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`description`|`Optional[str] \| Omit`|omit; `Params.description`. Exported specs give Erlang field types.|
+|`permissions`|`Optional[SequenceNotStr[str]] \| Omit`|omit; `Params.permissions`. Exported specs give Erlang field types.|
+|`role_name`|`Optional[str] \| Omit`|omit; `Params.role_name`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_roles_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.roles.update(role_id='role_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_roles:update(Client, <<"role_id">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/roles.py#L133) · [Erlang source/spec](../src/resources/openai_admin_organization_roles.erl).
+
+### `admin.organization.spend_alerts.create`
+
+Creates an organization spend alert.. `POST /organization/spend_alerts`.
+
+Python: `client.admin.organization.spend_alerts.create(*, currency: Literal['USD'], interval: Literal['month'], notification_channel: spend_alert_create_params.NotificationChannel, threshold_amount: int, **options) -> OrganizationSpendAlert`.
+
+Erlang: `openai_admin_organization_spend_alerts:create(Client, Params)` / `openai_admin_organization_spend_alerts:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`currency`|`Literal['USD']`|required; `Params.currency`. Exported specs give Erlang field types.|
+|`interval`|`Literal['month']`|required; `Params.interval`. Exported specs give Erlang field types.|
+|`notification_channel`|`spend_alert_create_params.NotificationChannel`|required; `Params.notification_channel`. Exported specs give Erlang field types.|
+|`threshold_amount`|`int`|required; `Params.threshold_amount`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_spend_alerts_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.spend_alerts.create(currency='USD', interval='month', notification_channel={'recipients': ['string'], 'type': 'email'}, threshold_amount=0)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_spend_alerts:create(Client, #{<<"currency">> => <<"USD">>, <<"interval">> => <<"month">>, <<"notification_channel">> => #{<<"recipients">> => [<<"string">>], <<"type">> => <<"email">>}, <<"threshold_amount">> => 0}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/spend_alerts.py#L44) · [Erlang source/spec](../src/resources/openai_admin_organization_spend_alerts.erl).
+
+### `admin.organization.spend_alerts.delete`
+
+Deletes an organization spend alert.. `DELETE /organization/spend_alerts/{alert_id}`.
+
+Python: `client.admin.organization.spend_alerts.delete(alert_id: str, **options) -> OrganizationSpendAlertDeleted`.
+
+Erlang: `openai_admin_organization_spend_alerts:delete(Client, ID)` / `openai_admin_organization_spend_alerts:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`alert_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_spend_alerts_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.spend_alerts.delete(alert_id='alert_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_spend_alerts:delete(Client, <<"alert_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/spend_alerts.py#L253) · [Erlang source/spec](../src/resources/openai_admin_organization_spend_alerts.erl).
+
+### `admin.organization.spend_alerts.list`
+
+Lists organization spend alerts.. `GET /organization/spend_alerts`.
+
+Python: `client.admin.organization.spend_alerts.list(*, after: str | Omit = omit, before: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncConversationCursorPage[OrganizationSpendAlert]`.
+
+Erlang: `openai_admin_organization_spend_alerts:list(Client, Params)` / `openai_admin_organization_spend_alerts:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`before`|`str \| Omit`|omit; `Params.before`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (conversation_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.spend_alerts.list()
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_spend_alerts:list(Client, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/spend_alerts.py#L194) · [Erlang source/spec](../src/resources/openai_admin_organization_spend_alerts.erl).
+
+### `admin.organization.spend_alerts.retrieve`
+
+Retrieves an organization spend alert.. `GET /organization/spend_alerts/{alert_id}`.
+
+Python: `client.admin.organization.spend_alerts.retrieve(alert_id: str, **options) -> OrganizationSpendAlert`.
+
+Erlang: `openai_admin_organization_spend_alerts:retrieve(Client, ID)` / `openai_admin_organization_spend_alerts:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`alert_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_spend_alerts_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.spend_alerts.retrieve(alert_id='alert_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_spend_alerts:retrieve(Client, <<"alert_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/spend_alerts.py#L99) · [Erlang source/spec](../src/resources/openai_admin_organization_spend_alerts.erl).
+
+### `admin.organization.spend_alerts.update`
+
+Updates an organization spend alert.. `POST /organization/spend_alerts/{alert_id}`.
+
+Python: `client.admin.organization.spend_alerts.update(alert_id: str, *, currency: Literal['USD'], interval: Literal['month'], notification_channel: spend_alert_update_params.NotificationChannel, threshold_amount: int, **options) -> OrganizationSpendAlert`.
+
+Erlang: `openai_admin_organization_spend_alerts:update(Client, ID, Params)` / `openai_admin_organization_spend_alerts:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`alert_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`currency`|`Literal['USD']`|required; `Params.currency`. Exported specs give Erlang field types.|
+|`interval`|`Literal['month']`|required; `Params.interval`. Exported specs give Erlang field types.|
+|`notification_channel`|`spend_alert_update_params.NotificationChannel`|required; `Params.notification_channel`. Exported specs give Erlang field types.|
+|`threshold_amount`|`int`|required; `Params.threshold_amount`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_spend_alerts_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.spend_alerts.update(alert_id='alert_id', currency='USD', interval='month', notification_channel={'recipients': ['string'], 'type': 'email'}, threshold_amount=0)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_spend_alerts:update(Client, <<"alert_id">>, #{<<"currency">> => <<"USD">>, <<"interval">> => <<"month">>, <<"notification_channel">> => #{<<"recipients">> => [<<"string">>], <<"type">> => <<"email">>}, <<"threshold_amount">> => 0}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/spend_alerts.py#L136) · [Erlang source/spec](../src/resources/openai_admin_organization_spend_alerts.erl).
+
+### `admin.organization.spend_limit.delete`
+
+Delete the organization's hard spend limit.. `DELETE /organization/spend_limit`.
+
+Python: `client.admin.organization.spend_limit.delete(**options) -> OrganizationSpendLimitDeleted`.
+
+Erlang: `openai_admin_organization_spend_limit:delete(Client)` / `openai_admin_organization_spend_limit:delete(Client, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|none|—|Shared Options only.|
+
+Default result/cast: `admin_spend_limit_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.spend_limit.delete()
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_spend_limit:delete(Client).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/spend_limit.py#L118) · [Erlang source/spec](../src/resources/openai_admin_organization_spend_limit.erl).
+
+### `admin.organization.spend_limit.retrieve`
+
+Get the organization's hard spend limit.. `GET /organization/spend_limit`.
+
+Python: `client.admin.organization.spend_limit.retrieve(**options) -> OrganizationSpendLimit`.
+
+Erlang: `openai_admin_organization_spend_limit:retrieve(Client)` / `openai_admin_organization_spend_limit:retrieve(Client, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|none|—|Shared Options only.|
+
+Default result/cast: `admin_spend_limit_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.spend_limit.retrieve()
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_spend_limit:retrieve(Client).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/spend_limit.py#L43) · [Erlang source/spec](../src/resources/openai_admin_organization_spend_limit.erl).
+
+### `admin.organization.spend_limit.update`
+
+Create or replace the organization's hard spend limit.. `POST /organization/spend_limit`.
+
+Python: `client.admin.organization.spend_limit.update(*, currency: Literal['USD'], interval: Literal['month'], threshold_amount: int, **options) -> OrganizationSpendLimit`.
+
+Erlang: `openai_admin_organization_spend_limit:update(Client, Params)` / `openai_admin_organization_spend_limit:update(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`currency`|`Literal['USD']`|required; `Params.currency`. Exported specs give Erlang field types.|
+|`interval`|`Literal['month']`|required; `Params.interval`. Exported specs give Erlang field types.|
+|`threshold_amount`|`int`|required; `Params.threshold_amount`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_spend_limit_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.spend_limit.update(currency='USD', interval='month', threshold_amount=1)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_spend_limit:update(Client, #{<<"currency">> => <<"USD">>, <<"interval">> => <<"month">>, <<"threshold_amount">> => 1}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/spend_limit.py#L66) · [Erlang source/spec](../src/resources/openai_admin_organization_spend_limit.erl).
+
+### `admin.organization.usage.audio_speeches`
+
+Get audio speeches usage details for the organization.. `GET /organization/usage/audio_speeches`.
+
+Python: `client.admin.organization.usage.audio_speeches(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'api_key_id', 'model']] | Omit = omit, limit: int | Omit = omit, models: SequenceNotStr[str] | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, user_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageAudioSpeechesResponse`.
+
+Erlang: `openai_admin_organization_usage:audio_speeches(Client, Params)` / `openai_admin_organization_usage:audio_speeches(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`start_time`|`int`|required; `Params.start_time`. Exported specs give Erlang field types.|
+|`api_key_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.api_key_ids`. Exported specs give Erlang field types.|
+|`bucket_width`|`Literal['1m', '1h', '1d'] \| Omit`|omit; `Params.bucket_width`. Exported specs give Erlang field types.|
+|`end_time`|`int \| Omit`|omit; `Params.end_time`. Exported specs give Erlang field types.|
+|`group_by`|`List[Literal['project_id', 'user_id', 'api_key_id', 'model']] \| Omit`|omit; `Params.group_by`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`models`|`SequenceNotStr[str] \| Omit`|omit; `Params.models`. Exported specs give Erlang field types.|
+|`page`|`str \| Omit`|omit; `Params.page`. Exported specs give Erlang field types.|
+|`project_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.project_ids`. Exported specs give Erlang field types.|
+|`user_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.user_ids`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_usage_audio_speeches`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.usage.audio_speeches(start_time=0)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_usage:audio_speeches(Client, #{<<"start_time">> => 0}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/usage.py#L67) · [Erlang source/spec](../src/resources/openai_admin_organization_usage.erl).
+
+### `admin.organization.usage.audio_transcriptions`
+
+Get audio transcriptions usage details for the organization.. `GET /organization/usage/audio_transcriptions`.
+
+Python: `client.admin.organization.usage.audio_transcriptions(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'api_key_id', 'model']] | Omit = omit, limit: int | Omit = omit, models: SequenceNotStr[str] | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, user_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageAudioTranscriptionsResponse`.
+
+Erlang: `openai_admin_organization_usage:audio_transcriptions(Client, Params)` / `openai_admin_organization_usage:audio_transcriptions(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`start_time`|`int`|required; `Params.start_time`. Exported specs give Erlang field types.|
+|`api_key_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.api_key_ids`. Exported specs give Erlang field types.|
+|`bucket_width`|`Literal['1m', '1h', '1d'] \| Omit`|omit; `Params.bucket_width`. Exported specs give Erlang field types.|
+|`end_time`|`int \| Omit`|omit; `Params.end_time`. Exported specs give Erlang field types.|
+|`group_by`|`List[Literal['project_id', 'user_id', 'api_key_id', 'model']] \| Omit`|omit; `Params.group_by`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`models`|`SequenceNotStr[str] \| Omit`|omit; `Params.models`. Exported specs give Erlang field types.|
+|`page`|`str \| Omit`|omit; `Params.page`. Exported specs give Erlang field types.|
+|`project_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.project_ids`. Exported specs give Erlang field types.|
+|`user_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.user_ids`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_usage_audio_transcriptions`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.usage.audio_transcriptions(start_time=0)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_usage:audio_transcriptions(Client, #{<<"start_time">> => 0}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/usage.py#L153) · [Erlang source/spec](../src/resources/openai_admin_organization_usage.erl).
+
+### `admin.organization.usage.code_interpreter_sessions`
+
+Get code interpreter sessions usage details for the organization.. `GET /organization/usage/code_interpreter_sessions`.
+
+Python: `client.admin.organization.usage.code_interpreter_sessions(*, start_time: int, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id']] | Omit = omit, limit: int | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageCodeInterpreterSessionsResponse`.
+
+Erlang: `openai_admin_organization_usage:code_interpreter_sessions(Client, Params)` / `openai_admin_organization_usage:code_interpreter_sessions(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`start_time`|`int`|required; `Params.start_time`. Exported specs give Erlang field types.|
+|`bucket_width`|`Literal['1m', '1h', '1d'] \| Omit`|omit; `Params.bucket_width`. Exported specs give Erlang field types.|
+|`end_time`|`int \| Omit`|omit; `Params.end_time`. Exported specs give Erlang field types.|
+|`group_by`|`List[Literal['project_id']] \| Omit`|omit; `Params.group_by`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`page`|`str \| Omit`|omit; `Params.page`. Exported specs give Erlang field types.|
+|`project_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.project_ids`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_usage_code_interpreter_sessions`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.usage.code_interpreter_sessions(start_time=0)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_usage:code_interpreter_sessions(Client, #{<<"start_time">> => 0}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/usage.py#L239) · [Erlang source/spec](../src/resources/openai_admin_organization_usage.erl).
+
+### `admin.organization.usage.completions`
+
+Get completions usage details for the organization.. `GET /organization/usage/completions`.
+
+Python: `client.admin.organization.usage.completions(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, batch: bool | Omit = omit, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'api_key_id', 'model', 'batch', 'service_tier', 'api_source']] | Omit = omit, limit: int | Omit = omit, models: SequenceNotStr[str] | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, user_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageCompletionsResponse`.
+
+Erlang: `openai_admin_organization_usage:completions(Client, Params)` / `openai_admin_organization_usage:completions(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`start_time`|`int`|required; `Params.start_time`. Exported specs give Erlang field types.|
+|`api_key_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.api_key_ids`. Exported specs give Erlang field types.|
+|`batch`|`bool \| Omit`|omit; `Params.batch`. Exported specs give Erlang field types.|
+|`bucket_width`|`Literal['1m', '1h', '1d'] \| Omit`|omit; `Params.bucket_width`. Exported specs give Erlang field types.|
+|`end_time`|`int \| Omit`|omit; `Params.end_time`. Exported specs give Erlang field types.|
+|`group_by`|`List[Literal['project_id', 'user_id', 'api_key_id', 'model', 'batch', 'service_tier', 'api_source']] \| Omit`|omit; `Params.group_by`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`models`|`SequenceNotStr[str] \| Omit`|omit; `Params.models`. Exported specs give Erlang field types.|
+|`page`|`str \| Omit`|omit; `Params.page`. Exported specs give Erlang field types.|
+|`project_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.project_ids`. Exported specs give Erlang field types.|
+|`user_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.user_ids`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_usage_completions`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.usage.completions(start_time=0)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_usage:completions(Client, #{<<"start_time">> => 0}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/usage.py#L313) · [Erlang source/spec](../src/resources/openai_admin_organization_usage.erl).
+
+### `admin.organization.usage.costs`
+
+Get costs details for the organization.. `GET /organization/costs`.
+
+Python: `client.admin.organization.usage.costs(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, bucket_width: Literal['1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'line_item', 'api_key_id', 'api_source']] | Omit = omit, limit: int | Omit = omit, line_items: SequenceNotStr[str] | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageCostsResponse`.
+
+Erlang: `openai_admin_organization_usage:costs(Client, Params)` / `openai_admin_organization_usage:costs(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`start_time`|`int`|required; `Params.start_time`. Exported specs give Erlang field types.|
+|`api_key_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.api_key_ids`. Exported specs give Erlang field types.|
+|`bucket_width`|`Literal['1d'] \| Omit`|omit; `Params.bucket_width`. Exported specs give Erlang field types.|
+|`end_time`|`int \| Omit`|omit; `Params.end_time`. Exported specs give Erlang field types.|
+|`group_by`|`List[Literal['project_id', 'user_id', 'line_item', 'api_key_id', 'api_source']] \| Omit`|omit; `Params.group_by`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`line_items`|`SequenceNotStr[str] \| Omit`|omit; `Params.line_items`. Exported specs give Erlang field types.|
+|`page`|`str \| Omit`|omit; `Params.page`. Exported specs give Erlang field types.|
+|`project_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.project_ids`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_usage_costs`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.usage.costs(start_time=0)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_usage:costs(Client, #{<<"start_time">> => 0}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/usage.py#L408) · [Erlang source/spec](../src/resources/openai_admin_organization_usage.erl).
+
+### `admin.organization.usage.decisions`
+
+Get Decisions API usage details for the organization.. `GET /organization/usage/decisions`.
+
+Python: `client.admin.organization.usage.decisions(*, start_time: int, api_key_ids: Optional[SequenceNotStr[str]] | Omit = omit, batch: Optional[bool] | Omit = omit, bucket_width: Optional[Literal['1m', '1h', '1d']] | Omit = omit, end_time: Optional[int] | Omit = omit, group_by: Optional[List[Literal['project_id', 'user_id', 'api_key_id', 'model', 'batch', 'service_tier', 'api_source']]] | Omit = omit, limit: Optional[int] | Omit = omit, models: Optional[SequenceNotStr[str]] | Omit = omit, page: Optional[str] | Omit = omit, project_ids: Optional[SequenceNotStr[str]] | Omit = omit, user_ids: Optional[SequenceNotStr[str]] | Omit = omit, **options) -> UsageDecisionsResponse`.
+
+Erlang: `openai_admin_organization_usage:decisions(Client, Params)` / `openai_admin_organization_usage:decisions(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`start_time`|`int`|required; `Params.start_time`. Exported specs give Erlang field types.|
+|`api_key_ids`|`Optional[SequenceNotStr[str]] \| Omit`|omit; `Params.api_key_ids`. Exported specs give Erlang field types.|
+|`batch`|`Optional[bool] \| Omit`|omit; `Params.batch`. Exported specs give Erlang field types.|
+|`bucket_width`|`Optional[Literal['1m', '1h', '1d']] \| Omit`|omit; `Params.bucket_width`. Exported specs give Erlang field types.|
+|`end_time`|`Optional[int] \| Omit`|omit; `Params.end_time`. Exported specs give Erlang field types.|
+|`group_by`|`Optional[List[Literal['project_id', 'user_id', 'api_key_id', 'model', 'batch', 'service_tier', 'api_source']]] \| Omit`|omit; `Params.group_by`. Exported specs give Erlang field types.|
+|`limit`|`Optional[int] \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`models`|`Optional[SequenceNotStr[str]] \| Omit`|omit; `Params.models`. Exported specs give Erlang field types.|
+|`page`|`Optional[str] \| Omit`|omit; `Params.page`. Exported specs give Erlang field types.|
+|`project_ids`|`Optional[SequenceNotStr[str]] \| Omit`|omit; `Params.project_ids`. Exported specs give Erlang field types.|
+|`user_ids`|`Optional[SequenceNotStr[str]] \| Omit`|omit; `Params.user_ids`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_usage_decisions`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.usage.decisions(start_time=0)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_usage:decisions(Client, #{<<"start_time">> => 0}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/usage.py#L493) · [Erlang source/spec](../src/resources/openai_admin_organization_usage.erl).
+
+### `admin.organization.usage.embeddings`
+
+Get embeddings usage details for the organization.. `GET /organization/usage/embeddings`.
+
+Python: `client.admin.organization.usage.embeddings(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'api_key_id', 'model']] | Omit = omit, limit: int | Omit = omit, models: SequenceNotStr[str] | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, user_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageEmbeddingsResponse`.
+
+Erlang: `openai_admin_organization_usage:embeddings(Client, Params)` / `openai_admin_organization_usage:embeddings(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`start_time`|`int`|required; `Params.start_time`. Exported specs give Erlang field types.|
+|`api_key_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.api_key_ids`. Exported specs give Erlang field types.|
+|`bucket_width`|`Literal['1m', '1h', '1d'] \| Omit`|omit; `Params.bucket_width`. Exported specs give Erlang field types.|
+|`end_time`|`int \| Omit`|omit; `Params.end_time`. Exported specs give Erlang field types.|
+|`group_by`|`List[Literal['project_id', 'user_id', 'api_key_id', 'model']] \| Omit`|omit; `Params.group_by`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`models`|`SequenceNotStr[str] \| Omit`|omit; `Params.models`. Exported specs give Erlang field types.|
+|`page`|`str \| Omit`|omit; `Params.page`. Exported specs give Erlang field types.|
+|`project_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.project_ids`. Exported specs give Erlang field types.|
+|`user_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.user_ids`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_usage_embeddings`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.usage.embeddings(start_time=0)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_usage:embeddings(Client, #{<<"start_time">> => 0}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/usage.py#L590) · [Erlang source/spec](../src/resources/openai_admin_organization_usage.erl).
+
+### `admin.organization.usage.file_search_calls`
+
+Get file search calls usage details for the organization.. `GET /organization/usage/file_search_calls`.
+
+Python: `client.admin.organization.usage.file_search_calls(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'api_key_id', 'vector_store_id']] | Omit = omit, limit: int | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, user_ids: SequenceNotStr[str] | Omit = omit, vector_store_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageFileSearchCallsResponse`.
+
+Erlang: `openai_admin_organization_usage:file_search_calls(Client, Params)` / `openai_admin_organization_usage:file_search_calls(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`start_time`|`int`|required; `Params.start_time`. Exported specs give Erlang field types.|
+|`api_key_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.api_key_ids`. Exported specs give Erlang field types.|
+|`bucket_width`|`Literal['1m', '1h', '1d'] \| Omit`|omit; `Params.bucket_width`. Exported specs give Erlang field types.|
+|`end_time`|`int \| Omit`|omit; `Params.end_time`. Exported specs give Erlang field types.|
+|`group_by`|`List[Literal['project_id', 'user_id', 'api_key_id', 'vector_store_id']] \| Omit`|omit; `Params.group_by`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`page`|`str \| Omit`|omit; `Params.page`. Exported specs give Erlang field types.|
+|`project_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.project_ids`. Exported specs give Erlang field types.|
+|`user_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.user_ids`. Exported specs give Erlang field types.|
+|`vector_store_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.vector_store_ids`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_usage_file_search_calls`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.usage.file_search_calls(start_time=0)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_usage:file_search_calls(Client, #{<<"start_time">> => 0}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/usage.py#L676) · [Erlang source/spec](../src/resources/openai_admin_organization_usage.erl).
+
+### `admin.organization.usage.images`
+
+Get images usage details for the organization.. `GET /organization/usage/images`.
+
+Python: `client.admin.organization.usage.images(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'api_key_id', 'model', 'size', 'source']] | Omit = omit, limit: int | Omit = omit, models: SequenceNotStr[str] | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, sizes: List[Literal['256x256', '512x512', '1024x1024', '1792x1792', '1024x1792']] | Omit = omit, sources: List[Literal['image.generation', 'image.edit', 'image.variation']] | Omit = omit, user_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageImagesResponse`.
+
+Erlang: `openai_admin_organization_usage:images(Client, Params)` / `openai_admin_organization_usage:images(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`start_time`|`int`|required; `Params.start_time`. Exported specs give Erlang field types.|
+|`api_key_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.api_key_ids`. Exported specs give Erlang field types.|
+|`bucket_width`|`Literal['1m', '1h', '1d'] \| Omit`|omit; `Params.bucket_width`. Exported specs give Erlang field types.|
+|`end_time`|`int \| Omit`|omit; `Params.end_time`. Exported specs give Erlang field types.|
+|`group_by`|`List[Literal['project_id', 'user_id', 'api_key_id', 'model', 'size', 'source']] \| Omit`|omit; `Params.group_by`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`models`|`SequenceNotStr[str] \| Omit`|omit; `Params.models`. Exported specs give Erlang field types.|
+|`page`|`str \| Omit`|omit; `Params.page`. Exported specs give Erlang field types.|
+|`project_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.project_ids`. Exported specs give Erlang field types.|
+|`sizes`|`List[Literal['256x256', '512x512', '1024x1024', '1792x1792', '1024x1792']] \| Omit`|omit; `Params.sizes`. Exported specs give Erlang field types.|
+|`sources`|`List[Literal['image.generation', 'image.edit', 'image.variation']] \| Omit`|omit; `Params.sources`. Exported specs give Erlang field types.|
+|`user_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.user_ids`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_usage_images`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.usage.images(start_time=0)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_usage:images(Client, #{<<"start_time">> => 0}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/usage.py#L763) · [Erlang source/spec](../src/resources/openai_admin_organization_usage.erl).
+
+### `admin.organization.usage.moderations`
+
+Get moderations usage details for the organization.. `GET /organization/usage/moderations`.
+
+Python: `client.admin.organization.usage.moderations(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'api_key_id', 'model']] | Omit = omit, limit: int | Omit = omit, models: SequenceNotStr[str] | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, user_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageModerationsResponse`.
+
+Erlang: `openai_admin_organization_usage:moderations(Client, Params)` / `openai_admin_organization_usage:moderations(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`start_time`|`int`|required; `Params.start_time`. Exported specs give Erlang field types.|
+|`api_key_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.api_key_ids`. Exported specs give Erlang field types.|
+|`bucket_width`|`Literal['1m', '1h', '1d'] \| Omit`|omit; `Params.bucket_width`. Exported specs give Erlang field types.|
+|`end_time`|`int \| Omit`|omit; `Params.end_time`. Exported specs give Erlang field types.|
+|`group_by`|`List[Literal['project_id', 'user_id', 'api_key_id', 'model']] \| Omit`|omit; `Params.group_by`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`models`|`SequenceNotStr[str] \| Omit`|omit; `Params.models`. Exported specs give Erlang field types.|
+|`page`|`str \| Omit`|omit; `Params.page`. Exported specs give Erlang field types.|
+|`project_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.project_ids`. Exported specs give Erlang field types.|
+|`user_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.user_ids`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_usage_moderations`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.usage.moderations(start_time=0)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_usage:moderations(Client, #{<<"start_time">> => 0}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/usage.py#L860) · [Erlang source/spec](../src/resources/openai_admin_organization_usage.erl).
+
+### `admin.organization.usage.vector_stores`
+
+Get vector stores usage details for the organization.. `GET /organization/usage/vector_stores`.
+
+Python: `client.admin.organization.usage.vector_stores(*, start_time: int, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id']] | Omit = omit, limit: int | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageVectorStoresResponse`.
+
+Erlang: `openai_admin_organization_usage:vector_stores(Client, Params)` / `openai_admin_organization_usage:vector_stores(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`start_time`|`int`|required; `Params.start_time`. Exported specs give Erlang field types.|
+|`bucket_width`|`Literal['1m', '1h', '1d'] \| Omit`|omit; `Params.bucket_width`. Exported specs give Erlang field types.|
+|`end_time`|`int \| Omit`|omit; `Params.end_time`. Exported specs give Erlang field types.|
+|`group_by`|`List[Literal['project_id']] \| Omit`|omit; `Params.group_by`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`page`|`str \| Omit`|omit; `Params.page`. Exported specs give Erlang field types.|
+|`project_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.project_ids`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_usage_vector_stores`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.usage.vector_stores(start_time=0)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_usage:vector_stores(Client, #{<<"start_time">> => 0}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/usage.py#L946) · [Erlang source/spec](../src/resources/openai_admin_organization_usage.erl).
+
+### `admin.organization.usage.web_search_calls`
+
+Get web search calls usage details for the organization.. `GET /organization/usage/web_search_calls`.
+
+Python: `client.admin.organization.usage.web_search_calls(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, context_levels: List[Literal['low', 'medium', 'high']] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'api_key_id', 'model', 'context_level', 'api_source']] | Omit = omit, limit: int | Omit = omit, models: SequenceNotStr[str] | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, user_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageWebSearchCallsResponse`.
+
+Erlang: `openai_admin_organization_usage:web_search_calls(Client, Params)` / `openai_admin_organization_usage:web_search_calls(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`start_time`|`int`|required; `Params.start_time`. Exported specs give Erlang field types.|
+|`api_key_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.api_key_ids`. Exported specs give Erlang field types.|
+|`bucket_width`|`Literal['1m', '1h', '1d'] \| Omit`|omit; `Params.bucket_width`. Exported specs give Erlang field types.|
+|`context_levels`|`List[Literal['low', 'medium', 'high']] \| Omit`|omit; `Params.context_levels`. Exported specs give Erlang field types.|
+|`end_time`|`int \| Omit`|omit; `Params.end_time`. Exported specs give Erlang field types.|
+|`group_by`|`List[Literal['project_id', 'user_id', 'api_key_id', 'model', 'context_level', 'api_source']] \| Omit`|omit; `Params.group_by`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`models`|`SequenceNotStr[str] \| Omit`|omit; `Params.models`. Exported specs give Erlang field types.|
+|`page`|`str \| Omit`|omit; `Params.page`. Exported specs give Erlang field types.|
+|`project_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.project_ids`. Exported specs give Erlang field types.|
+|`user_ids`|`SequenceNotStr[str] \| Omit`|omit; `Params.user_ids`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_usage_web_search_calls`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.usage.web_search_calls(start_time=0)
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_usage:web_search_calls(Client, #{<<"start_time">> => 0}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/usage.py#L1020) · [Erlang source/spec](../src/resources/openai_admin_organization_usage.erl).
+
+### `admin.organization.users.delete`
+
+Deletes a user from the organization.. `DELETE /organization/users/{user_id}`.
+
+Python: `client.admin.organization.users.delete(user_id: str, **options) -> UserDeleteResponse`.
+
+Erlang: `openai_admin_organization_users:delete(Client, ID)` / `openai_admin_organization_users:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`user_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_users_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.users.delete(user_id='user_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_users:delete(Client, <<"user_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/users/users.py#L207) · [Erlang source/spec](../src/resources/openai_admin_organization_users.erl).
+
+### `admin.organization.users.list`
+
+Lists all of the users in the organization.. `GET /organization/users`.
+
+Python: `client.admin.organization.users.list(*, after: str | Omit = omit, emails: SequenceNotStr[str] | Omit = omit, limit: int | Omit = omit, **options) -> SyncConversationCursorPage[OrganizationUser]`.
+
+Erlang: `openai_admin_organization_users:list(Client, Params)` / `openai_admin_organization_users:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`emails`|`SequenceNotStr[str] \| Omit`|omit; `Params.emails`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (conversation_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.users.list()
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_users:list(Client, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/users/users.py#L151) · [Erlang source/spec](../src/resources/openai_admin_organization_users.erl).
+
+### `admin.organization.users.retrieve`
+
+Retrieves a user by their identifier.. `GET /organization/users/{user_id}`.
+
+Python: `client.admin.organization.users.retrieve(user_id: str, **options) -> OrganizationUser`.
+
+Erlang: `openai_admin_organization_users:retrieve(Client, ID)` / `openai_admin_organization_users:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`user_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_users_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.users.retrieve(user_id='user_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_users:retrieve(Client, <<"user_id">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/users/users.py#L56) · [Erlang source/spec](../src/resources/openai_admin_organization_users.erl).
+
+### `admin.organization.users.update`
+
+Modifies a user's role in the organization.. `POST /organization/users/{user_id}`.
+
+Python: `client.admin.organization.users.update(user_id: str, *, developer_persona: Optional[str] | Omit = omit, role: Optional[str] | Omit = omit, role_id: Optional[str] | Omit = omit, technical_level: Optional[str] | Omit = omit, **options) -> OrganizationUser`.
+
+Erlang: `openai_admin_organization_users:update(Client, ID, Params)` / `openai_admin_organization_users:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`user_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`developer_persona`|`Optional[str] \| Omit`|omit; `Params.developer_persona`. Exported specs give Erlang field types.|
+|`role`|`Optional[str] \| Omit`|omit; `Params.role`. Exported specs give Erlang field types.|
+|`role_id`|`Optional[str] \| Omit`|omit; `Params.role_id`. Exported specs give Erlang field types.|
+|`technical_level`|`Optional[str] \| Omit`|omit; `Params.technical_level`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_users_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.users.update(user_id='user_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_users:update(Client, <<"user_id">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/users/users.py#L93) · [Erlang source/spec](../src/resources/openai_admin_organization_users.erl).
+
+### `admin.organization.users.roles.create`
+
+Assigns an organization role to a user within the organization.. `POST /organization/users/{user_id}/roles`.
+
+Python: `client.admin.organization.users.roles.create(user_id: str, *, role_id: str, **options) -> RoleCreateResponse`.
+
+Erlang: `openai_admin_organization_users_roles:create(Client, ID, Params)` / `openai_admin_organization_users_roles:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`user_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`role_id`|`str`|required; `Params.role_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_users_roles_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.users.roles.create(user_id='user_id', role_id='role_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_users_roles:create(Client, <<"user_id">>, #{<<"role_id">> => <<"role_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/users/roles.py#L46) · [Erlang source/spec](../src/resources/openai_admin_organization_users_roles.erl).
+
+### `admin.organization.users.roles.delete`
+
+Unassigns an organization role from a user within the organization.. `DELETE /organization/users/{user_id}/roles/{role_id}`.
+
+Python: `client.admin.organization.users.roles.delete(role_id: str, *, user_id: str, **options) -> RoleDeleteResponse`.
+
+Erlang: `openai_admin_organization_users_roles:delete(Client, IDs)` / `openai_admin_organization_users_roles:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`role_id`|`str`|required; `IDs.role_id`. Exported specs give Erlang field types.|
+|`user_id`|`str`|required; `IDs.user_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_users_roles_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.users.roles.delete(role_id='role_id', user_id='user_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_users_roles:delete(Client, #{user_id => <<"user_id">>, role_id => <<"role_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/users/roles.py#L183) · [Erlang source/spec](../src/resources/openai_admin_organization_users_roles.erl).
+
+### `admin.organization.users.roles.list`
+
+Lists the organization roles assigned to a user within the organization.. `GET /organization/users/{user_id}/roles`.
+
+Python: `client.admin.organization.users.roles.list(user_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[RoleListResponse]`.
+
+Erlang: `openai_admin_organization_users_roles:list(Client, ID, Params)` / `openai_admin_organization_users_roles:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`user_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (next_cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.users.roles.list(user_id='user_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_users_roles:list(Client, <<"user_id">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/users/roles.py#L127) · [Erlang source/spec](../src/resources/openai_admin_organization_users_roles.erl).
+
+### `admin.organization.users.roles.retrieve`
+
+Retrieves an organization role assigned to a user.. `GET /organization/users/{user_id}/roles/{role_id}`.
+
+Python: `client.admin.organization.users.roles.retrieve(role_id: str, *, user_id: str, **options) -> RoleRetrieveResponse`.
+
+Erlang: `openai_admin_organization_users_roles:retrieve(Client, IDs)` / `openai_admin_organization_users_roles:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`role_id`|`str`|required; `IDs.role_id`. Exported specs give Erlang field types.|
+|`user_id`|`str`|required; `IDs.user_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_users_roles_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.users.roles.retrieve(role_id='role_id', user_id='user_id')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_users_roles:retrieve(Client, #{user_id => <<"user_id">>, role_id => <<"role_id">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/users/roles.py#L87) · [Erlang source/spec](../src/resources/openai_admin_organization_users_roles.erl).
+
+### `admin.organization.workload_identity_providers.create`
+
+Register an OIDC provider for keyless project service-account authentication.. `POST /organization/workload_identity_providers`.
+
+Python: `client.admin.organization.workload_identity_providers.create(*, audience: str, issuer: str, name: str, type: Literal['oidc'], attribute_transformations: Iterable[workload_identity_provider_create_params.AttributeTransformation] | Omit = omit, description: str | Omit = omit, enabled: bool | Omit = omit, verification: workload_identity_provider_create_params.Verification | Omit = omit, **options) -> WorkloadIdentityProvider`.
+
+Erlang: `openai_admin_organization_workload_identity_providers:create(Client, Params)` / `openai_admin_organization_workload_identity_providers:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`audience`|`str`|required; `Params.audience`. Exported specs give Erlang field types.|
+|`issuer`|`str`|required; `Params.issuer`. Exported specs give Erlang field types.|
+|`name`|`str`|required; `Params.name`. Exported specs give Erlang field types.|
+|`type`|`Literal['oidc']`|required; `Params.type`. Exported specs give Erlang field types.|
+|`attribute_transformations`|`Iterable[workload_identity_provider_create_params.AttributeTransformation] \| Omit`|omit; `Params.attribute_transformations`. Exported specs give Erlang field types.|
+|`description`|`str \| Omit`|omit; `Params.description`. Exported specs give Erlang field types.|
+|`enabled`|`bool \| Omit`|omit; `Params.enabled`. Exported specs give Erlang field types.|
+|`verification`|`workload_identity_provider_create_params.Verification \| Omit`|omit; `Params.verification`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_workload_identity_providers_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.workload_identity_providers.create(audience='x', issuer='x', name='x', type='oidc')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_workload_identity_providers:create(Client, #{<<"audience">> => <<"x">>, <<"issuer">> => <<"x">>, <<"name">> => <<"x">>, <<"type">> => <<"oidc">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/workload_identity_providers/workload_identity_providers.py#L61) · [Erlang source/spec](../src/resources/openai_admin_organization_workload_identity_providers.erl).
+
+### `admin.organization.workload_identity_providers.delete`
+
+Delete a provider after deleting all its federation rules.. `DELETE /organization/workload_identity_providers/{workload_identity_provider_id}`.
+
+Python: `client.admin.organization.workload_identity_providers.delete(workload_identity_provider_id: str, **options) -> WorkloadIdentityProviderDeleted`.
+
+Erlang: `openai_admin_organization_workload_identity_providers:delete(Client, ID)` / `openai_admin_organization_workload_identity_providers:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`workload_identity_provider_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_workload_identity_providers_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.workload_identity_providers.delete(workload_identity_provider_id='x')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_workload_identity_providers:delete(Client, <<"x">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/workload_identity_providers/workload_identity_providers.py#L267) · [Erlang source/spec](../src/resources/openai_admin_organization_workload_identity_providers.erl).
+
+### `admin.organization.workload_identity_providers.list`
+
+List OIDC providers in the authenticated Admin API key's organization.. `GET /organization/workload_identity_providers`.
+
+Python: `client.admin.organization.workload_identity_providers.list(*, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncCursorPage[WorkloadIdentityProvider]`.
+
+Erlang: `openai_admin_organization_workload_identity_providers:list(Client, Params)` / `openai_admin_organization_workload_identity_providers:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.workload_identity_providers.list()
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_workload_identity_providers:list(Client, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/workload_identity_providers/workload_identity_providers.py#L221) · [Erlang source/spec](../src/resources/openai_admin_organization_workload_identity_providers.erl).
+
+### `admin.organization.workload_identity_providers.retrieve`
+
+Retrieve an OIDC provider in the authenticated organization.. `GET /organization/workload_identity_providers/{workload_identity_provider_id}`.
+
+Python: `client.admin.organization.workload_identity_providers.retrieve(workload_identity_provider_id: str, **options) -> WorkloadIdentityProvider`.
+
+Erlang: `openai_admin_organization_workload_identity_providers:retrieve(Client, ID)` / `openai_admin_organization_workload_identity_providers:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`workload_identity_provider_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_workload_identity_providers_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.workload_identity_providers.retrieve(workload_identity_provider_id='x')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_workload_identity_providers:retrieve(Client, <<"x">>).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/workload_identity_providers/workload_identity_providers.py#L117) · [Erlang source/spec](../src/resources/openai_admin_organization_workload_identity_providers.erl).
+
+### `admin.organization.workload_identity_providers.update`
+
+Update supplied provider fields, preserving omitted fields.. `POST /organization/workload_identity_providers/{workload_identity_provider_id}`.
+
+Python: `client.admin.organization.workload_identity_providers.update(workload_identity_provider_id: str, *, attribute_transformations: Iterable[workload_identity_provider_update_params.AttributeTransformation] | Omit = omit, audience: str | Omit = omit, description: Optional[str] | Omit = omit, enabled: bool | Omit = omit, issuer: str | Omit = omit, name: str | Omit = omit, verification: workload_identity_provider_update_params.Verification | Omit = omit, **options) -> WorkloadIdentityProvider`.
+
+Erlang: `openai_admin_organization_workload_identity_providers:update(Client, ID, Params)` / `openai_admin_organization_workload_identity_providers:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`workload_identity_provider_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`attribute_transformations`|`Iterable[workload_identity_provider_update_params.AttributeTransformation] \| Omit`|omit; `Params.attribute_transformations`. Exported specs give Erlang field types.|
+|`audience`|`str \| Omit`|omit; `Params.audience`. Exported specs give Erlang field types.|
+|`description`|`Optional[str] \| Omit`|omit; `Params.description`. Exported specs give Erlang field types.|
+|`enabled`|`bool \| Omit`|omit; `Params.enabled`. Exported specs give Erlang field types.|
+|`issuer`|`str \| Omit`|omit; `Params.issuer`. Exported specs give Erlang field types.|
+|`name`|`str \| Omit`|omit; `Params.name`. Exported specs give Erlang field types.|
+|`verification`|`workload_identity_provider_update_params.Verification \| Omit`|omit; `Params.verification`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_workload_identity_providers_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.workload_identity_providers.update(workload_identity_provider_id='x')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_workload_identity_providers:update(Client, <<"x">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/workload_identity_providers/workload_identity_providers.py#L159) · [Erlang source/spec](../src/resources/openai_admin_organization_workload_identity_providers.erl).
+
+### `admin.organization.workload_identity_providers.federation_rules.create`
+
+Bind verified token attributes to an existing project service account.. `POST /organization/workload_identity_providers/{workload_identity_provider_id}/federation_rules`.
+
+Python: `client.admin.organization.workload_identity_providers.federation_rules.create(workload_identity_provider_id: str, *, attribute_matchers: Dict[str, Union[str, bool, Union[int, float]]], project_id: str, service_account_id: str, description: str | Omit = omit, enabled: bool | Omit = omit, name: str | Omit = omit, permissions: federation_rule_create_params.Permissions | Omit = omit, **options) -> FederationRule`.
+
+Erlang: `openai_admin_organization_workload_identity_providers_federation_rules:create(Client, ID, Params)` / `openai_admin_organization_workload_identity_providers_federation_rules:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`workload_identity_provider_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`attribute_matchers`|`Dict[str, Union[str, bool, Union[int, float]]]`|required; `Params.attribute_matchers`. Exported specs give Erlang field types.|
+|`project_id`|`str`|required; `Params.project_id`. Exported specs give Erlang field types.|
+|`service_account_id`|`str`|required; `Params.service_account_id`. Exported specs give Erlang field types.|
+|`description`|`str \| Omit`|omit; `Params.description`. Exported specs give Erlang field types.|
+|`enabled`|`bool \| Omit`|omit; `Params.enabled`. Exported specs give Erlang field types.|
+|`name`|`str \| Omit`|omit; `Params.name`. Exported specs give Erlang field types.|
+|`permissions`|`federation_rule_create_params.Permissions \| Omit`|omit; `Params.permissions`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_workload_identity_providers_federation_rules_create`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.workload_identity_providers.federation_rules.create(workload_identity_provider_id='x', attribute_matchers={'foo': 'string'}, project_id='x', service_account_id='x')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_workload_identity_providers_federation_rules:create(Client, <<"x">>, #{<<"attribute_matchers">> => #{<<"foo">> => <<"string">>}, <<"project_id">> => <<"x">>, <<"service_account_id">> => <<"x">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/workload_identity_providers/federation_rules.py#L49) · [Erlang source/spec](../src/resources/openai_admin_organization_workload_identity_providers_federation_rules.erl).
+
+### `admin.organization.workload_identity_providers.federation_rules.delete`
+
+Delete a federation rule to a project service account.. `DELETE /organization/workload_identity_providers/{workload_identity_provider_id}/federation_rules/{workload_identity_federation_rule_id}`.
+
+Python: `client.admin.organization.workload_identity_providers.federation_rules.delete(workload_identity_federation_rule_id: str, *, workload_identity_provider_id: str, **options) -> FederationRuleDeleted`.
+
+Erlang: `openai_admin_organization_workload_identity_providers_federation_rules:delete(Client, IDs)` / `openai_admin_organization_workload_identity_providers_federation_rules:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`workload_identity_federation_rule_id`|`str`|required; `IDs.workload_identity_federation_rule_id`. Exported specs give Erlang field types.|
+|`workload_identity_provider_id`|`str`|required; `IDs.workload_identity_provider_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_workload_identity_providers_federation_rules_delete`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.workload_identity_providers.federation_rules.delete(workload_identity_federation_rule_id='x', workload_identity_provider_id='x')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_workload_identity_providers_federation_rules:delete(Client, #{workload_identity_provider_id => <<"x">>, workload_identity_federation_rule_id => <<"x">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/workload_identity_providers/federation_rules.py#L277) · [Erlang source/spec](../src/resources/openai_admin_organization_workload_identity_providers_federation_rules.erl).
+
+### `admin.organization.workload_identity_providers.federation_rules.list`
+
+List the provider's federation rules to project service accounts.. `GET /organization/workload_identity_providers/{workload_identity_provider_id}/federation_rules`.
+
+Python: `client.admin.organization.workload_identity_providers.federation_rules.list(workload_identity_provider_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, service_account_id: str | Omit = omit, **options) -> SyncCursorPage[FederationRule]`.
+
+Erlang: `openai_admin_organization_workload_identity_providers_federation_rules:list(Client, ID, Params)` / `openai_admin_organization_workload_identity_providers_federation_rules:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`workload_identity_provider_id`|`str`|required; `ID`. Exported specs give Erlang field types.|
+|`after`|`str \| Omit`|omit; `Params.after`. Exported specs give Erlang field types.|
+|`limit`|`int \| Omit`|omit; `Params.limit`. Exported specs give Erlang field types.|
+|`order`|`Literal['asc', 'desc'] \| Omit`|omit; `Params.order`. Exported specs give Erlang field types.|
+|`service_account_id`|`str \| Omit`|omit; `Params.service_account_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `page (cursor)`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.workload_identity_providers.federation_rules.list(workload_identity_provider_id='x')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_workload_identity_providers_federation_rules:list(Client, <<"x">>, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/workload_identity_providers/federation_rules.py#L221) · [Erlang source/spec](../src/resources/openai_admin_organization_workload_identity_providers_federation_rules.erl).
+
+### `admin.organization.workload_identity_providers.federation_rules.retrieve`
+
+Retrieve a federation rule owned by the authenticated organization and provider.. `GET /organization/workload_identity_providers/{workload_identity_provider_id}/federation_rules/{workload_identity_federation_rule_id}`.
+
+Python: `client.admin.organization.workload_identity_providers.federation_rules.retrieve(workload_identity_federation_rule_id: str, *, workload_identity_provider_id: str, **options) -> FederationRule`.
+
+Erlang: `openai_admin_organization_workload_identity_providers_federation_rules:retrieve(Client, IDs)` / `openai_admin_organization_workload_identity_providers_federation_rules:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`workload_identity_federation_rule_id`|`str`|required; `IDs.workload_identity_federation_rule_id`. Exported specs give Erlang field types.|
+|`workload_identity_provider_id`|`str`|required; `IDs.workload_identity_provider_id`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_workload_identity_providers_federation_rules_retrieve`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.workload_identity_providers.federation_rules.retrieve(workload_identity_federation_rule_id='x', workload_identity_provider_id='x')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_workload_identity_providers_federation_rules:retrieve(Client, #{workload_identity_provider_id => <<"x">>, workload_identity_federation_rule_id => <<"x">>}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/workload_identity_providers/federation_rules.py#L110) · [Erlang source/spec](../src/resources/openai_admin_organization_workload_identity_providers_federation_rules.erl).
+
+### `admin.organization.workload_identity_providers.federation_rules.update`
+
+Update supplied matcher, permission, metadata, or enabled fields.. `POST /organization/workload_identity_providers/{workload_identity_provider_id}/federation_rules/{workload_identity_federation_rule_id}`.
+
+Python: `client.admin.organization.workload_identity_providers.federation_rules.update(workload_identity_federation_rule_id: str, *, workload_identity_provider_id: str, attribute_matchers: Dict[str, Union[str, bool, Union[int, float]]] | Omit = omit, description: Optional[str] | Omit = omit, enabled: bool | Omit = omit, name: Optional[str] | Omit = omit, permissions: federation_rule_update_params.Permissions | Omit = omit, **options) -> FederationRule`.
+
+Erlang: `openai_admin_organization_workload_identity_providers_federation_rules:update(Client, IDs, Params)` / `openai_admin_organization_workload_identity_providers_federation_rules:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+
+| Argument | Reference type | Presence/default and Erlang position |
+|---|---|---|
+|`workload_identity_federation_rule_id`|`str`|required; `IDs.workload_identity_federation_rule_id`. Exported specs give Erlang field types.|
+|`workload_identity_provider_id`|`str`|required; `IDs.workload_identity_provider_id`. Exported specs give Erlang field types.|
+|`attribute_matchers`|`Dict[str, Union[str, bool, Union[int, float]]] \| Omit`|omit; `Params.attribute_matchers`. Exported specs give Erlang field types.|
+|`description`|`Optional[str] \| Omit`|omit; `Params.description`. Exported specs give Erlang field types.|
+|`enabled`|`bool \| Omit`|omit; `Params.enabled`. Exported specs give Erlang field types.|
+|`name`|`Optional[str] \| Omit`|omit; `Params.name`. Exported specs give Erlang field types.|
+|`permissions`|`federation_rule_update_params.Permissions \| Omit`|omit; `Params.permissions`. Exported specs give Erlang field types.|
+
+Default result/cast: `admin_workload_identity_providers_federation_rules_update`. Admin-only; no implicit remote workflow. Shared lifecycle/serialization differences apply; no built-in cloud/policy validation.
+
+```python
+value = client.admin.organization.workload_identity_providers.federation_rules.update(workload_identity_federation_rule_id='x', workload_identity_provider_id='x')
+```
+
+```erlang
+{ok,Value} = openai_admin_organization_workload_identity_providers_federation_rules:update(Client, #{workload_identity_provider_id => <<"x">>, workload_identity_federation_rule_id => <<"x">>}, #{}).
+```
+
+[Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/workload_identity_providers/federation_rules.py#L158) · [Erlang source/spec](../src/resources/openai_admin_organization_workload_identity_providers_federation_rules.erl).
+
 ## Public helpers
 
 ### Resource helpers (16 of the 160 groups)
@@ -8248,41 +12064,6 @@ remain separate. HTTP SDP signaling is implemented; no WebRTC media engine is.
 
 Pinned resource methods absent from this Erlang resource inventory:
 
-- `admin.organization.admin_api_keys`: `create`, `delete`, `list`, `retrieve`.
-- `admin.organization.audit_logs`: `list`.
-- `admin.organization.certificates`: `activate`, `create`, `deactivate`, `delete`, `list`, `retrieve`, `update`.
-- `admin.organization.data_retention`: `retrieve`, `update`.
-- `admin.organization.external_keys`: `create`, `delete`, `list`, `retrieve`, `validate`.
-- `admin.organization.external_storage`: `create`, `delete`, `list`, `retrieve`, `validate`.
-- `admin.organization.groups`: `create`, `delete`, `list`, `retrieve`, `update`.
-- `admin.organization.groups.roles`: `create`, `delete`, `list`, `retrieve`.
-- `admin.organization.groups.users`: `create`, `delete`, `list`, `retrieve`.
-- `admin.organization.invites`: `create`, `delete`, `list`, `retrieve`.
-- `admin.organization.projects`: `archive`, `create`, `list`, `retrieve`, `update`.
-- `admin.organization.projects.api_keys`: `delete`, `list`, `retrieve`, `update`.
-- `admin.organization.projects.certificates`: `activate`, `deactivate`, `list`.
-- `admin.organization.projects.data_retention`: `retrieve`, `update`.
-- `admin.organization.projects.groups`: `create`, `delete`, `list`, `retrieve`.
-- `admin.organization.projects.groups.roles`: `create`, `delete`, `list`, `retrieve`.
-- `admin.organization.projects.hosted_tool_permissions`: `retrieve`, `update`.
-- `admin.organization.projects.model_permissions`: `delete`, `retrieve`, `update`.
-- `admin.organization.projects.rate_limits`: `list_rate_limits`, `update_rate_limit`.
-- `admin.organization.projects.roles`: `create`, `delete`, `list`, `retrieve`, `update`.
-- `admin.organization.projects.service_accounts`: `create`, `delete`, `list`, `retrieve`, `update`.
-- `admin.organization.projects.service_accounts.api_keys`: `create`.
-- `admin.organization.projects.service_tier_settings`: `retrieve`, `update`.
-- `admin.organization.projects.spend_alerts`: `create`, `delete`, `list`, `retrieve`, `update`.
-- `admin.organization.projects.spend_limit`: `delete`, `retrieve`, `update`.
-- `admin.organization.projects.users`: `create`, `delete`, `list`, `retrieve`, `update`.
-- `admin.organization.projects.users.roles`: `create`, `delete`, `list`, `retrieve`.
-- `admin.organization.roles`: `create`, `delete`, `list`, `retrieve`, `update`.
-- `admin.organization.spend_alerts`: `create`, `delete`, `list`, `retrieve`, `update`.
-- `admin.organization.spend_limit`: `delete`, `retrieve`, `update`.
-- `admin.organization.usage`: `audio_speeches`, `audio_transcriptions`, `code_interpreter_sessions`, `completions`, `costs`, `decisions`, `embeddings`, `file_search_calls`, `images`, `moderations`, `vector_stores`, `web_search_calls`.
-- `admin.organization.users`: `delete`, `list`, `retrieve`, `update`.
-- `admin.organization.users.roles`: `create`, `delete`, `list`, `retrieve`.
-- `admin.organization.workload_identity_providers`: `create`, `delete`, `list`, `retrieve`, `update`.
-- `admin.organization.workload_identity_providers.federation_rules`: `create`, `delete`, `list`, `retrieve`, `update`.
 - `beta.agents`: `create`, `delete`, `list`, `retrieve`, `update`.
 - `beta.agents.automations`: `create`, `delete`, `list`, `pause`, `resume`, `retrieve`, `update`.
 - `beta.agents.automations.invocations`: `create`, `list`, `retrieve`.

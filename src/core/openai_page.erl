@@ -91,7 +91,150 @@
     | skill
     | deleted_skill
     | skill_version
-    | deleted_skill_version.
+    | deleted_skill_version
+    | admin_admin_api_keys_create
+    | admin_admin_api_keys_delete
+    | admin_admin_api_keys_list
+    | admin_admin_api_keys_retrieve
+    | admin_audit_logs_list
+    | admin_certificates_activate
+    | admin_certificates_create
+    | admin_certificates_deactivate
+    | admin_certificates_delete
+    | admin_certificates_list
+    | admin_certificates_retrieve
+    | admin_certificates_update
+    | admin_data_retention_retrieve
+    | admin_data_retention_update
+    | admin_external_keys_create
+    | admin_external_keys_delete
+    | admin_external_keys_list
+    | admin_external_keys_retrieve
+    | admin_external_keys_validate
+    | admin_external_storage_create
+    | admin_external_storage_delete
+    | admin_external_storage_list
+    | admin_external_storage_retrieve
+    | admin_external_storage_validate
+    | admin_groups_create
+    | admin_groups_delete
+    | admin_groups_list
+    | admin_groups_retrieve
+    | admin_groups_update
+    | admin_groups_roles_create
+    | admin_groups_roles_delete
+    | admin_groups_roles_list
+    | admin_groups_roles_retrieve
+    | admin_groups_users_create
+    | admin_groups_users_delete
+    | admin_groups_users_list
+    | admin_groups_users_retrieve
+    | admin_invites_create
+    | admin_invites_delete
+    | admin_invites_list
+    | admin_invites_retrieve
+    | admin_projects_archive
+    | admin_projects_create
+    | admin_projects_list
+    | admin_projects_retrieve
+    | admin_projects_update
+    | admin_projects_api_keys_delete
+    | admin_projects_api_keys_list
+    | admin_projects_api_keys_retrieve
+    | admin_projects_api_keys_update
+    | admin_projects_certificates_activate
+    | admin_projects_certificates_deactivate
+    | admin_projects_certificates_list
+    | admin_projects_data_retention_retrieve
+    | admin_projects_data_retention_update
+    | admin_projects_groups_create
+    | admin_projects_groups_delete
+    | admin_projects_groups_list
+    | admin_projects_groups_retrieve
+    | admin_projects_groups_roles_create
+    | admin_projects_groups_roles_delete
+    | admin_projects_groups_roles_list
+    | admin_projects_groups_roles_retrieve
+    | admin_projects_hosted_tool_permissions_retrieve
+    | admin_projects_hosted_tool_permissions_update
+    | admin_projects_model_permissions_delete
+    | admin_projects_model_permissions_retrieve
+    | admin_projects_model_permissions_update
+    | admin_projects_rate_limits_list_rate_limits
+    | admin_projects_rate_limits_update_rate_limit
+    | admin_projects_roles_create
+    | admin_projects_roles_delete
+    | admin_projects_roles_list
+    | admin_projects_roles_retrieve
+    | admin_projects_roles_update
+    | admin_projects_service_accounts_create
+    | admin_projects_service_accounts_delete
+    | admin_projects_service_accounts_list
+    | admin_projects_service_accounts_retrieve
+    | admin_projects_service_accounts_update
+    | admin_projects_service_accounts_api_keys_create
+    | admin_projects_service_tier_settings_retrieve
+    | admin_projects_service_tier_settings_update
+    | admin_projects_spend_alerts_create
+    | admin_projects_spend_alerts_delete
+    | admin_projects_spend_alerts_list
+    | admin_projects_spend_alerts_retrieve
+    | admin_projects_spend_alerts_update
+    | admin_projects_spend_limit_delete
+    | admin_projects_spend_limit_retrieve
+    | admin_projects_spend_limit_update
+    | admin_projects_users_create
+    | admin_projects_users_delete
+    | admin_projects_users_list
+    | admin_projects_users_retrieve
+    | admin_projects_users_update
+    | admin_projects_users_roles_create
+    | admin_projects_users_roles_delete
+    | admin_projects_users_roles_list
+    | admin_projects_users_roles_retrieve
+    | admin_roles_create
+    | admin_roles_delete
+    | admin_roles_list
+    | admin_roles_retrieve
+    | admin_roles_update
+    | admin_spend_alerts_create
+    | admin_spend_alerts_delete
+    | admin_spend_alerts_list
+    | admin_spend_alerts_retrieve
+    | admin_spend_alerts_update
+    | admin_spend_limit_delete
+    | admin_spend_limit_retrieve
+    | admin_spend_limit_update
+    | admin_usage_audio_speeches
+    | admin_usage_audio_transcriptions
+    | admin_usage_code_interpreter_sessions
+    | admin_usage_completions
+    | admin_usage_costs
+    | admin_usage_decisions
+    | admin_usage_embeddings
+    | admin_usage_file_search_calls
+    | admin_usage_images
+    | admin_usage_moderations
+    | admin_usage_vector_stores
+    | admin_usage_web_search_calls
+    | admin_users_delete
+    | admin_users_list
+    | admin_users_retrieve
+    | admin_users_update
+    | admin_users_roles_create
+    | admin_users_roles_delete
+    | admin_users_roles_list
+    | admin_users_roles_retrieve
+    | admin_workload_identity_providers_create
+    | admin_workload_identity_providers_delete
+    | admin_workload_identity_providers_list
+    | admin_workload_identity_providers_retrieve
+    | admin_workload_identity_providers_update
+    | admin_workload_identity_providers_federation_rules_create
+    | admin_workload_identity_providers_federation_rules_delete
+    | admin_workload_identity_providers_federation_rules_list
+    | admin_workload_identity_providers_federation_rules_retrieve
+    | admin_workload_identity_providers_federation_rules_update.
 -type info() :: null | {params, openai_request:query()} | {url, binary()} | {json, map()}.
 -type options() :: #{
     page_kind := kind(),
@@ -196,7 +339,150 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
             skill,
             deleted_skill,
             skill_version,
-            deleted_skill_version
+            deleted_skill_version,
+            admin_admin_api_keys_create,
+            admin_admin_api_keys_delete,
+            admin_admin_api_keys_list,
+            admin_admin_api_keys_retrieve,
+            admin_audit_logs_list,
+            admin_certificates_activate,
+            admin_certificates_create,
+            admin_certificates_deactivate,
+            admin_certificates_delete,
+            admin_certificates_list,
+            admin_certificates_retrieve,
+            admin_certificates_update,
+            admin_data_retention_retrieve,
+            admin_data_retention_update,
+            admin_external_keys_create,
+            admin_external_keys_delete,
+            admin_external_keys_list,
+            admin_external_keys_retrieve,
+            admin_external_keys_validate,
+            admin_external_storage_create,
+            admin_external_storage_delete,
+            admin_external_storage_list,
+            admin_external_storage_retrieve,
+            admin_external_storage_validate,
+            admin_groups_create,
+            admin_groups_delete,
+            admin_groups_list,
+            admin_groups_retrieve,
+            admin_groups_update,
+            admin_groups_roles_create,
+            admin_groups_roles_delete,
+            admin_groups_roles_list,
+            admin_groups_roles_retrieve,
+            admin_groups_users_create,
+            admin_groups_users_delete,
+            admin_groups_users_list,
+            admin_groups_users_retrieve,
+            admin_invites_create,
+            admin_invites_delete,
+            admin_invites_list,
+            admin_invites_retrieve,
+            admin_projects_archive,
+            admin_projects_create,
+            admin_projects_list,
+            admin_projects_retrieve,
+            admin_projects_update,
+            admin_projects_api_keys_delete,
+            admin_projects_api_keys_list,
+            admin_projects_api_keys_retrieve,
+            admin_projects_api_keys_update,
+            admin_projects_certificates_activate,
+            admin_projects_certificates_deactivate,
+            admin_projects_certificates_list,
+            admin_projects_data_retention_retrieve,
+            admin_projects_data_retention_update,
+            admin_projects_groups_create,
+            admin_projects_groups_delete,
+            admin_projects_groups_list,
+            admin_projects_groups_retrieve,
+            admin_projects_groups_roles_create,
+            admin_projects_groups_roles_delete,
+            admin_projects_groups_roles_list,
+            admin_projects_groups_roles_retrieve,
+            admin_projects_hosted_tool_permissions_retrieve,
+            admin_projects_hosted_tool_permissions_update,
+            admin_projects_model_permissions_delete,
+            admin_projects_model_permissions_retrieve,
+            admin_projects_model_permissions_update,
+            admin_projects_rate_limits_list_rate_limits,
+            admin_projects_rate_limits_update_rate_limit,
+            admin_projects_roles_create,
+            admin_projects_roles_delete,
+            admin_projects_roles_list,
+            admin_projects_roles_retrieve,
+            admin_projects_roles_update,
+            admin_projects_service_accounts_create,
+            admin_projects_service_accounts_delete,
+            admin_projects_service_accounts_list,
+            admin_projects_service_accounts_retrieve,
+            admin_projects_service_accounts_update,
+            admin_projects_service_accounts_api_keys_create,
+            admin_projects_service_tier_settings_retrieve,
+            admin_projects_service_tier_settings_update,
+            admin_projects_spend_alerts_create,
+            admin_projects_spend_alerts_delete,
+            admin_projects_spend_alerts_list,
+            admin_projects_spend_alerts_retrieve,
+            admin_projects_spend_alerts_update,
+            admin_projects_spend_limit_delete,
+            admin_projects_spend_limit_retrieve,
+            admin_projects_spend_limit_update,
+            admin_projects_users_create,
+            admin_projects_users_delete,
+            admin_projects_users_list,
+            admin_projects_users_retrieve,
+            admin_projects_users_update,
+            admin_projects_users_roles_create,
+            admin_projects_users_roles_delete,
+            admin_projects_users_roles_list,
+            admin_projects_users_roles_retrieve,
+            admin_roles_create,
+            admin_roles_delete,
+            admin_roles_list,
+            admin_roles_retrieve,
+            admin_roles_update,
+            admin_spend_alerts_create,
+            admin_spend_alerts_delete,
+            admin_spend_alerts_list,
+            admin_spend_alerts_retrieve,
+            admin_spend_alerts_update,
+            admin_spend_limit_delete,
+            admin_spend_limit_retrieve,
+            admin_spend_limit_update,
+            admin_usage_audio_speeches,
+            admin_usage_audio_transcriptions,
+            admin_usage_code_interpreter_sessions,
+            admin_usage_completions,
+            admin_usage_costs,
+            admin_usage_decisions,
+            admin_usage_embeddings,
+            admin_usage_file_search_calls,
+            admin_usage_images,
+            admin_usage_moderations,
+            admin_usage_vector_stores,
+            admin_usage_web_search_calls,
+            admin_users_delete,
+            admin_users_list,
+            admin_users_retrieve,
+            admin_users_update,
+            admin_users_roles_create,
+            admin_users_roles_delete,
+            admin_users_roles_list,
+            admin_users_roles_retrieve,
+            admin_workload_identity_providers_create,
+            admin_workload_identity_providers_delete,
+            admin_workload_identity_providers_list,
+            admin_workload_identity_providers_retrieve,
+            admin_workload_identity_providers_update,
+            admin_workload_identity_providers_federation_rules_create,
+            admin_workload_identity_providers_federation_rules_delete,
+            admin_workload_identity_providers_federation_rules_list,
+            admin_workload_identity_providers_federation_rules_retrieve,
+            admin_workload_identity_providers_federation_rules_update
         ]),
         Allowed = [
             page_kind,

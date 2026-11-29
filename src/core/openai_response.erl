@@ -122,7 +122,150 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     | skill
     | deleted_skill
     | skill_version
-    | deleted_skill_version.
+    | deleted_skill_version
+    | admin_admin_api_keys_create
+    | admin_admin_api_keys_delete
+    | admin_admin_api_keys_list
+    | admin_admin_api_keys_retrieve
+    | admin_audit_logs_list
+    | admin_certificates_activate
+    | admin_certificates_create
+    | admin_certificates_deactivate
+    | admin_certificates_delete
+    | admin_certificates_list
+    | admin_certificates_retrieve
+    | admin_certificates_update
+    | admin_data_retention_retrieve
+    | admin_data_retention_update
+    | admin_external_keys_create
+    | admin_external_keys_delete
+    | admin_external_keys_list
+    | admin_external_keys_retrieve
+    | admin_external_keys_validate
+    | admin_external_storage_create
+    | admin_external_storage_delete
+    | admin_external_storage_list
+    | admin_external_storage_retrieve
+    | admin_external_storage_validate
+    | admin_groups_create
+    | admin_groups_delete
+    | admin_groups_list
+    | admin_groups_retrieve
+    | admin_groups_update
+    | admin_groups_roles_create
+    | admin_groups_roles_delete
+    | admin_groups_roles_list
+    | admin_groups_roles_retrieve
+    | admin_groups_users_create
+    | admin_groups_users_delete
+    | admin_groups_users_list
+    | admin_groups_users_retrieve
+    | admin_invites_create
+    | admin_invites_delete
+    | admin_invites_list
+    | admin_invites_retrieve
+    | admin_projects_archive
+    | admin_projects_create
+    | admin_projects_list
+    | admin_projects_retrieve
+    | admin_projects_update
+    | admin_projects_api_keys_delete
+    | admin_projects_api_keys_list
+    | admin_projects_api_keys_retrieve
+    | admin_projects_api_keys_update
+    | admin_projects_certificates_activate
+    | admin_projects_certificates_deactivate
+    | admin_projects_certificates_list
+    | admin_projects_data_retention_retrieve
+    | admin_projects_data_retention_update
+    | admin_projects_groups_create
+    | admin_projects_groups_delete
+    | admin_projects_groups_list
+    | admin_projects_groups_retrieve
+    | admin_projects_groups_roles_create
+    | admin_projects_groups_roles_delete
+    | admin_projects_groups_roles_list
+    | admin_projects_groups_roles_retrieve
+    | admin_projects_hosted_tool_permissions_retrieve
+    | admin_projects_hosted_tool_permissions_update
+    | admin_projects_model_permissions_delete
+    | admin_projects_model_permissions_retrieve
+    | admin_projects_model_permissions_update
+    | admin_projects_rate_limits_list_rate_limits
+    | admin_projects_rate_limits_update_rate_limit
+    | admin_projects_roles_create
+    | admin_projects_roles_delete
+    | admin_projects_roles_list
+    | admin_projects_roles_retrieve
+    | admin_projects_roles_update
+    | admin_projects_service_accounts_create
+    | admin_projects_service_accounts_delete
+    | admin_projects_service_accounts_list
+    | admin_projects_service_accounts_retrieve
+    | admin_projects_service_accounts_update
+    | admin_projects_service_accounts_api_keys_create
+    | admin_projects_service_tier_settings_retrieve
+    | admin_projects_service_tier_settings_update
+    | admin_projects_spend_alerts_create
+    | admin_projects_spend_alerts_delete
+    | admin_projects_spend_alerts_list
+    | admin_projects_spend_alerts_retrieve
+    | admin_projects_spend_alerts_update
+    | admin_projects_spend_limit_delete
+    | admin_projects_spend_limit_retrieve
+    | admin_projects_spend_limit_update
+    | admin_projects_users_create
+    | admin_projects_users_delete
+    | admin_projects_users_list
+    | admin_projects_users_retrieve
+    | admin_projects_users_update
+    | admin_projects_users_roles_create
+    | admin_projects_users_roles_delete
+    | admin_projects_users_roles_list
+    | admin_projects_users_roles_retrieve
+    | admin_roles_create
+    | admin_roles_delete
+    | admin_roles_list
+    | admin_roles_retrieve
+    | admin_roles_update
+    | admin_spend_alerts_create
+    | admin_spend_alerts_delete
+    | admin_spend_alerts_list
+    | admin_spend_alerts_retrieve
+    | admin_spend_alerts_update
+    | admin_spend_limit_delete
+    | admin_spend_limit_retrieve
+    | admin_spend_limit_update
+    | admin_usage_audio_speeches
+    | admin_usage_audio_transcriptions
+    | admin_usage_code_interpreter_sessions
+    | admin_usage_completions
+    | admin_usage_costs
+    | admin_usage_decisions
+    | admin_usage_embeddings
+    | admin_usage_file_search_calls
+    | admin_usage_images
+    | admin_usage_moderations
+    | admin_usage_vector_stores
+    | admin_usage_web_search_calls
+    | admin_users_delete
+    | admin_users_list
+    | admin_users_retrieve
+    | admin_users_update
+    | admin_users_roles_create
+    | admin_users_roles_delete
+    | admin_users_roles_list
+    | admin_users_roles_retrieve
+    | admin_workload_identity_providers_create
+    | admin_workload_identity_providers_delete
+    | admin_workload_identity_providers_list
+    | admin_workload_identity_providers_retrieve
+    | admin_workload_identity_providers_update
+    | admin_workload_identity_providers_federation_rules_create
+    | admin_workload_identity_providers_federation_rules_delete
+    | admin_workload_identity_providers_federation_rules_list
+    | admin_workload_identity_providers_federation_rules_retrieve
+    | admin_workload_identity_providers_federation_rules_update.
 
 %% Pinned GraderInputs array variants differ from singular score/label items.
 -define(GRADER_ARRAY_TYPES, [
@@ -167,7 +310,93 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
         (M) =:= client_secret_create_response orelse
         (M) =:= realtime_translation_client_secret_create_response orelse (M) =:= safety_alert orelse
         (M) =:= safety_case orelse (M) =:= skill orelse (M) =:= deleted_skill orelse
-        (M) =:= skill_version orelse (M) =:= deleted_skill_version)
+        (M) =:= skill_version orelse (M) =:= deleted_skill_version orelse
+        (M) =:= admin_admin_api_keys_create orelse (M) =:= admin_admin_api_keys_delete orelse
+        (M) =:= admin_admin_api_keys_list orelse (M) =:= admin_admin_api_keys_retrieve orelse
+        (M) =:= admin_audit_logs_list orelse (M) =:= admin_certificates_activate orelse
+        (M) =:= admin_certificates_create orelse (M) =:= admin_certificates_deactivate orelse
+        (M) =:= admin_certificates_delete orelse (M) =:= admin_certificates_list orelse
+        (M) =:= admin_certificates_retrieve orelse (M) =:= admin_certificates_update orelse
+        (M) =:= admin_data_retention_retrieve orelse (M) =:= admin_data_retention_update orelse
+        (M) =:= admin_external_keys_create orelse (M) =:= admin_external_keys_delete orelse
+        (M) =:= admin_external_keys_list orelse (M) =:= admin_external_keys_retrieve orelse
+        (M) =:= admin_external_keys_validate orelse (M) =:= admin_external_storage_create orelse
+        (M) =:= admin_external_storage_delete orelse (M) =:= admin_external_storage_list orelse
+        (M) =:= admin_external_storage_retrieve orelse (M) =:= admin_external_storage_validate orelse
+        (M) =:= admin_groups_create orelse (M) =:= admin_groups_delete orelse
+        (M) =:= admin_groups_list orelse (M) =:= admin_groups_retrieve orelse
+        (M) =:= admin_groups_update orelse (M) =:= admin_groups_roles_create orelse
+        (M) =:= admin_groups_roles_delete orelse (M) =:= admin_groups_roles_list orelse
+        (M) =:= admin_groups_roles_retrieve orelse (M) =:= admin_groups_users_create orelse
+        (M) =:= admin_groups_users_delete orelse (M) =:= admin_groups_users_list orelse
+        (M) =:= admin_groups_users_retrieve orelse (M) =:= admin_invites_create orelse
+        (M) =:= admin_invites_delete orelse (M) =:= admin_invites_list orelse
+        (M) =:= admin_invites_retrieve orelse (M) =:= admin_projects_archive orelse
+        (M) =:= admin_projects_create orelse (M) =:= admin_projects_list orelse
+        (M) =:= admin_projects_retrieve orelse (M) =:= admin_projects_update orelse
+        (M) =:= admin_projects_api_keys_delete orelse (M) =:= admin_projects_api_keys_list orelse
+        (M) =:= admin_projects_api_keys_retrieve orelse (M) =:= admin_projects_api_keys_update orelse
+        (M) =:= admin_projects_certificates_activate orelse
+        (M) =:= admin_projects_certificates_deactivate orelse
+        (M) =:= admin_projects_certificates_list orelse
+        (M) =:= admin_projects_data_retention_retrieve orelse
+        (M) =:= admin_projects_data_retention_update orelse (M) =:= admin_projects_groups_create orelse
+        (M) =:= admin_projects_groups_delete orelse (M) =:= admin_projects_groups_list orelse
+        (M) =:= admin_projects_groups_retrieve orelse (M) =:= admin_projects_groups_roles_create orelse
+        (M) =:= admin_projects_groups_roles_delete orelse (M) =:= admin_projects_groups_roles_list orelse
+        (M) =:= admin_projects_groups_roles_retrieve orelse
+        (M) =:= admin_projects_hosted_tool_permissions_retrieve orelse
+        (M) =:= admin_projects_hosted_tool_permissions_update orelse
+        (M) =:= admin_projects_model_permissions_delete orelse
+        (M) =:= admin_projects_model_permissions_retrieve orelse
+        (M) =:= admin_projects_model_permissions_update orelse
+        (M) =:= admin_projects_rate_limits_list_rate_limits orelse
+        (M) =:= admin_projects_rate_limits_update_rate_limit orelse
+        (M) =:= admin_projects_roles_create orelse (M) =:= admin_projects_roles_delete orelse
+        (M) =:= admin_projects_roles_list orelse (M) =:= admin_projects_roles_retrieve orelse
+        (M) =:= admin_projects_roles_update orelse (M) =:= admin_projects_service_accounts_create orelse
+        (M) =:= admin_projects_service_accounts_delete orelse
+        (M) =:= admin_projects_service_accounts_list orelse
+        (M) =:= admin_projects_service_accounts_retrieve orelse
+        (M) =:= admin_projects_service_accounts_update orelse
+        (M) =:= admin_projects_service_accounts_api_keys_create orelse
+        (M) =:= admin_projects_service_tier_settings_retrieve orelse
+        (M) =:= admin_projects_service_tier_settings_update orelse
+        (M) =:= admin_projects_spend_alerts_create orelse (M) =:= admin_projects_spend_alerts_delete orelse
+        (M) =:= admin_projects_spend_alerts_list orelse (M) =:= admin_projects_spend_alerts_retrieve orelse
+        (M) =:= admin_projects_spend_alerts_update orelse (M) =:= admin_projects_spend_limit_delete orelse
+        (M) =:= admin_projects_spend_limit_retrieve orelse (M) =:= admin_projects_spend_limit_update orelse
+        (M) =:= admin_projects_users_create orelse (M) =:= admin_projects_users_delete orelse
+        (M) =:= admin_projects_users_list orelse (M) =:= admin_projects_users_retrieve orelse
+        (M) =:= admin_projects_users_update orelse (M) =:= admin_projects_users_roles_create orelse
+        (M) =:= admin_projects_users_roles_delete orelse (M) =:= admin_projects_users_roles_list orelse
+        (M) =:= admin_projects_users_roles_retrieve orelse (M) =:= admin_roles_create orelse
+        (M) =:= admin_roles_delete orelse (M) =:= admin_roles_list orelse
+        (M) =:= admin_roles_retrieve orelse (M) =:= admin_roles_update orelse
+        (M) =:= admin_spend_alerts_create orelse (M) =:= admin_spend_alerts_delete orelse
+        (M) =:= admin_spend_alerts_list orelse (M) =:= admin_spend_alerts_retrieve orelse
+        (M) =:= admin_spend_alerts_update orelse (M) =:= admin_spend_limit_delete orelse
+        (M) =:= admin_spend_limit_retrieve orelse (M) =:= admin_spend_limit_update orelse
+        (M) =:= admin_usage_audio_speeches orelse (M) =:= admin_usage_audio_transcriptions orelse
+        (M) =:= admin_usage_code_interpreter_sessions orelse (M) =:= admin_usage_completions orelse
+        (M) =:= admin_usage_costs orelse (M) =:= admin_usage_decisions orelse
+        (M) =:= admin_usage_embeddings orelse (M) =:= admin_usage_file_search_calls orelse
+        (M) =:= admin_usage_images orelse (M) =:= admin_usage_moderations orelse
+        (M) =:= admin_usage_vector_stores orelse (M) =:= admin_usage_web_search_calls orelse
+        (M) =:= admin_users_delete orelse (M) =:= admin_users_list orelse
+        (M) =:= admin_users_retrieve orelse (M) =:= admin_users_update orelse
+        (M) =:= admin_users_roles_create orelse (M) =:= admin_users_roles_delete orelse
+        (M) =:= admin_users_roles_list orelse (M) =:= admin_users_roles_retrieve orelse
+        (M) =:= admin_workload_identity_providers_create orelse
+        (M) =:= admin_workload_identity_providers_delete orelse
+        (M) =:= admin_workload_identity_providers_list orelse
+        (M) =:= admin_workload_identity_providers_retrieve orelse
+        (M) =:= admin_workload_identity_providers_update orelse
+        (M) =:= admin_workload_identity_providers_federation_rules_create orelse
+        (M) =:= admin_workload_identity_providers_federation_rules_delete orelse
+        (M) =:= admin_workload_identity_providers_federation_rules_list orelse
+        (M) =:= admin_workload_identity_providers_federation_rules_retrieve orelse
+        (M) =:= admin_workload_identity_providers_federation_rules_update)
 ).
 
 -type mode() ::
@@ -1184,6 +1413,362 @@ media_type(skill_version) ->
     {chat, <<"resource:types.skills.skill_version:SkillVersion">>};
 media_type(deleted_skill_version) ->
     {chat, <<"resource:types.skills.deleted_skill_version:DeletedSkillVersion">>};
+media_type(admin_admin_api_keys_create) ->
+    {chat,
+        <<"resource:types.admin.organization.admin_api_key_create_response:AdminAPIKeyCreateResponse">>};
+media_type(admin_admin_api_keys_delete) ->
+    {chat,
+        <<"resource:types.admin.organization.admin_api_key_delete_response:AdminAPIKeyDeleteResponse">>};
+media_type(admin_admin_api_keys_list) ->
+    {chat, <<"resource:types.admin.organization.admin_api_key:AdminAPIKey">>};
+media_type(admin_admin_api_keys_retrieve) ->
+    {chat, <<"resource:types.admin.organization.admin_api_key:AdminAPIKey">>};
+media_type(admin_audit_logs_list) ->
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:AuditLogListResponse">>};
+media_type(admin_certificates_activate) ->
+    {chat,
+        <<"resource:types.admin.organization.certificate_activate_response:CertificateActivateResponse">>};
+media_type(admin_certificates_create) ->
+    {chat, <<"resource:types.admin.organization.certificate:Certificate">>};
+media_type(admin_certificates_deactivate) ->
+    {chat,
+        <<"resource:types.admin.organization.certificate_deactivate_response:CertificateDeactivateResponse">>};
+media_type(admin_certificates_delete) ->
+    {chat,
+        <<"resource:types.admin.organization.certificate_delete_response:CertificateDeleteResponse">>};
+media_type(admin_certificates_list) ->
+    {chat,
+        <<"resource:types.admin.organization.certificate_list_response:CertificateListResponse">>};
+media_type(admin_certificates_retrieve) ->
+    {chat, <<"resource:types.admin.organization.certificate:Certificate">>};
+media_type(admin_certificates_update) ->
+    {chat, <<"resource:types.admin.organization.certificate:Certificate">>};
+media_type(admin_data_retention_retrieve) ->
+    {chat,
+        <<"resource:types.admin.organization.organization_data_retention:OrganizationDataRetention">>};
+media_type(admin_data_retention_update) ->
+    {chat,
+        <<"resource:types.admin.organization.organization_data_retention:OrganizationDataRetention">>};
+media_type(admin_external_keys_create) ->
+    {chat, <<"resource:types.admin.organization.external_key:ExternalKey">>};
+media_type(admin_external_keys_delete) ->
+    {chat, <<"resource:types.admin.organization.external_key:ExternalKey">>};
+media_type(admin_external_keys_list) ->
+    {chat, <<"resource:types.admin.organization.external_key:ExternalKey">>};
+media_type(admin_external_keys_retrieve) ->
+    {chat, <<"resource:types.admin.organization.external_key:ExternalKey">>};
+media_type(admin_external_keys_validate) ->
+    {chat,
+        <<"resource:types.admin.organization.external_key_validate_response:ExternalKeyValidateResponse">>};
+media_type(admin_external_storage_create) ->
+    {chat,
+        <<"resource:types.admin.organization.external_storage_configuration:ExternalStorageConfiguration">>};
+media_type(admin_external_storage_delete) ->
+    {chat, <<"resource:types.admin.organization.external_storage_deleted:ExternalStorageDeleted">>};
+media_type(admin_external_storage_list) ->
+    {chat,
+        <<"resource:types.admin.organization.external_storage_configuration:ExternalStorageConfiguration">>};
+media_type(admin_external_storage_retrieve) ->
+    {chat,
+        <<"resource:types.admin.organization.external_storage_configuration:ExternalStorageConfiguration">>};
+media_type(admin_external_storage_validate) ->
+    {chat,
+        <<"resource:types.admin.organization.external_storage_configuration:ExternalStorageConfiguration">>};
+media_type(admin_groups_create) ->
+    {chat, <<"resource:types.admin.organization.group:Group">>};
+media_type(admin_groups_delete) ->
+    {chat, <<"resource:types.admin.organization.group_delete_response:GroupDeleteResponse">>};
+media_type(admin_groups_list) ->
+    {chat, <<"resource:types.admin.organization.group:Group">>};
+media_type(admin_groups_retrieve) ->
+    {chat, <<"resource:types.admin.organization.group:Group">>};
+media_type(admin_groups_update) ->
+    {chat, <<"resource:types.admin.organization.group_update_response:GroupUpdateResponse">>};
+media_type(admin_groups_roles_create) ->
+    {chat, <<"resource:types.admin.organization.groups.role_create_response:RoleCreateResponse">>};
+media_type(admin_groups_roles_delete) ->
+    {chat, <<"resource:types.admin.organization.groups.role_delete_response:RoleDeleteResponse">>};
+media_type(admin_groups_roles_list) ->
+    {chat, <<"resource:types.admin.organization.groups.role_list_response:RoleListResponse">>};
+media_type(admin_groups_roles_retrieve) ->
+    {chat,
+        <<"resource:types.admin.organization.groups.role_retrieve_response:RoleRetrieveResponse">>};
+media_type(admin_groups_users_create) ->
+    {chat, <<"resource:types.admin.organization.groups.user_create_response:UserCreateResponse">>};
+media_type(admin_groups_users_delete) ->
+    {chat, <<"resource:types.admin.organization.groups.user_delete_response:UserDeleteResponse">>};
+media_type(admin_groups_users_list) ->
+    {chat,
+        <<"resource:types.admin.organization.groups.organization_group_user:OrganizationGroupUser">>};
+media_type(admin_groups_users_retrieve) ->
+    {chat,
+        <<"resource:types.admin.organization.groups.user_retrieve_response:UserRetrieveResponse">>};
+media_type(admin_invites_create) ->
+    {chat, <<"resource:types.admin.organization.invite:Invite">>};
+media_type(admin_invites_delete) ->
+    {chat, <<"resource:types.admin.organization.invite_delete_response:InviteDeleteResponse">>};
+media_type(admin_invites_list) ->
+    {chat, <<"resource:types.admin.organization.invite:Invite">>};
+media_type(admin_invites_retrieve) ->
+    {chat, <<"resource:types.admin.organization.invite:Invite">>};
+media_type(admin_projects_archive) ->
+    {chat, <<"resource:types.admin.organization.project:Project">>};
+media_type(admin_projects_create) ->
+    {chat, <<"resource:types.admin.organization.project:Project">>};
+media_type(admin_projects_list) ->
+    {chat, <<"resource:types.admin.organization.project:Project">>};
+media_type(admin_projects_retrieve) ->
+    {chat, <<"resource:types.admin.organization.project:Project">>};
+media_type(admin_projects_update) ->
+    {chat, <<"resource:types.admin.organization.project:Project">>};
+media_type(admin_projects_api_keys_delete) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.api_key_delete_response:APIKeyDeleteResponse">>};
+media_type(admin_projects_api_keys_list) ->
+    {chat, <<"resource:types.admin.organization.projects.project_api_key:ProjectAPIKey">>};
+media_type(admin_projects_api_keys_retrieve) ->
+    {chat, <<"resource:types.admin.organization.projects.project_api_key:ProjectAPIKey">>};
+media_type(admin_projects_api_keys_update) ->
+    {chat, <<"resource:types.admin.organization.projects.project_api_key:ProjectAPIKey">>};
+media_type(admin_projects_certificates_activate) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.certificate_activate_response:CertificateActivateResponse">>};
+media_type(admin_projects_certificates_deactivate) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.certificate_deactivate_response:CertificateDeactivateResponse">>};
+media_type(admin_projects_certificates_list) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.certificate_list_response:CertificateListResponse">>};
+media_type(admin_projects_data_retention_retrieve) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.project_data_retention:ProjectDataRetention">>};
+media_type(admin_projects_data_retention_update) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.project_data_retention:ProjectDataRetention">>};
+media_type(admin_projects_groups_create) ->
+    {chat, <<"resource:types.admin.organization.projects.project_group:ProjectGroup">>};
+media_type(admin_projects_groups_delete) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.group_delete_response:GroupDeleteResponse">>};
+media_type(admin_projects_groups_list) ->
+    {chat, <<"resource:types.admin.organization.projects.project_group:ProjectGroup">>};
+media_type(admin_projects_groups_retrieve) ->
+    {chat, <<"resource:types.admin.organization.projects.project_group:ProjectGroup">>};
+media_type(admin_projects_groups_roles_create) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.groups.role_create_response:RoleCreateResponse">>};
+media_type(admin_projects_groups_roles_delete) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.groups.role_delete_response:RoleDeleteResponse">>};
+media_type(admin_projects_groups_roles_list) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.groups.role_list_response:RoleListResponse">>};
+media_type(admin_projects_groups_roles_retrieve) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.groups.role_retrieve_response:RoleRetrieveResponse">>};
+media_type(admin_projects_hosted_tool_permissions_retrieve) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:ProjectHostedToolPermissions">>};
+media_type(admin_projects_hosted_tool_permissions_update) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:ProjectHostedToolPermissions">>};
+media_type(admin_projects_model_permissions_delete) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.project_model_permissions_deleted:ProjectModelPermissionsDeleted">>};
+media_type(admin_projects_model_permissions_retrieve) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.project_model_permissions:ProjectModelPermissions">>};
+media_type(admin_projects_model_permissions_update) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.project_model_permissions:ProjectModelPermissions">>};
+media_type(admin_projects_rate_limits_list_rate_limits) ->
+    {chat, <<"resource:types.admin.organization.projects.project_rate_limit:ProjectRateLimit">>};
+media_type(admin_projects_rate_limits_update_rate_limit) ->
+    {chat, <<"resource:types.admin.organization.projects.project_rate_limit:ProjectRateLimit">>};
+media_type(admin_projects_roles_create) ->
+    {chat, <<"resource:types.admin.organization.role:Role">>};
+media_type(admin_projects_roles_delete) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.role_delete_response:RoleDeleteResponse">>};
+media_type(admin_projects_roles_list) ->
+    {chat, <<"resource:types.admin.organization.role:Role">>};
+media_type(admin_projects_roles_retrieve) ->
+    {chat, <<"resource:types.admin.organization.role:Role">>};
+media_type(admin_projects_roles_update) ->
+    {chat, <<"resource:types.admin.organization.role:Role">>};
+media_type(admin_projects_service_accounts_create) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.service_account_create_response:ServiceAccountCreateResponse">>};
+media_type(admin_projects_service_accounts_delete) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.service_account_delete_response:ServiceAccountDeleteResponse">>};
+media_type(admin_projects_service_accounts_list) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.project_service_account:ProjectServiceAccount">>};
+media_type(admin_projects_service_accounts_retrieve) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.project_service_account:ProjectServiceAccount">>};
+media_type(admin_projects_service_accounts_update) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.project_service_account:ProjectServiceAccount">>};
+media_type(admin_projects_service_accounts_api_keys_create) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.service_accounts.api_key_create_response:APIKeyCreateResponse">>};
+media_type(admin_projects_service_tier_settings_retrieve) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.project_service_tier_settings:ProjectServiceTierSettings">>};
+media_type(admin_projects_service_tier_settings_update) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.project_service_tier_settings:ProjectServiceTierSettings">>};
+media_type(admin_projects_spend_alerts_create) ->
+    {chat, <<"resource:types.admin.organization.projects.project_spend_alert:ProjectSpendAlert">>};
+media_type(admin_projects_spend_alerts_delete) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.project_spend_alert_deleted:ProjectSpendAlertDeleted">>};
+media_type(admin_projects_spend_alerts_list) ->
+    {chat, <<"resource:types.admin.organization.projects.project_spend_alert:ProjectSpendAlert">>};
+media_type(admin_projects_spend_alerts_retrieve) ->
+    {chat, <<"resource:types.admin.organization.projects.project_spend_alert:ProjectSpendAlert">>};
+media_type(admin_projects_spend_alerts_update) ->
+    {chat, <<"resource:types.admin.organization.projects.project_spend_alert:ProjectSpendAlert">>};
+media_type(admin_projects_spend_limit_delete) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.project_spend_limit_deleted:ProjectSpendLimitDeleted">>};
+media_type(admin_projects_spend_limit_retrieve) ->
+    {chat, <<"resource:types.admin.organization.projects.project_spend_limit:ProjectSpendLimit">>};
+media_type(admin_projects_spend_limit_update) ->
+    {chat, <<"resource:types.admin.organization.projects.project_spend_limit:ProjectSpendLimit">>};
+media_type(admin_projects_users_create) ->
+    {chat, <<"resource:types.admin.organization.projects.project_user:ProjectUser">>};
+media_type(admin_projects_users_delete) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.user_delete_response:UserDeleteResponse">>};
+media_type(admin_projects_users_list) ->
+    {chat, <<"resource:types.admin.organization.projects.project_user:ProjectUser">>};
+media_type(admin_projects_users_retrieve) ->
+    {chat, <<"resource:types.admin.organization.projects.project_user:ProjectUser">>};
+media_type(admin_projects_users_update) ->
+    {chat, <<"resource:types.admin.organization.projects.project_user:ProjectUser">>};
+media_type(admin_projects_users_roles_create) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.users.role_create_response:RoleCreateResponse">>};
+media_type(admin_projects_users_roles_delete) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.users.role_delete_response:RoleDeleteResponse">>};
+media_type(admin_projects_users_roles_list) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.users.role_list_response:RoleListResponse">>};
+media_type(admin_projects_users_roles_retrieve) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.users.role_retrieve_response:RoleRetrieveResponse">>};
+media_type(admin_roles_create) ->
+    {chat, <<"resource:types.admin.organization.role:Role">>};
+media_type(admin_roles_delete) ->
+    {chat, <<"resource:types.admin.organization.role_delete_response:RoleDeleteResponse">>};
+media_type(admin_roles_list) ->
+    {chat, <<"resource:types.admin.organization.role:Role">>};
+media_type(admin_roles_retrieve) ->
+    {chat, <<"resource:types.admin.organization.role:Role">>};
+media_type(admin_roles_update) ->
+    {chat, <<"resource:types.admin.organization.role:Role">>};
+media_type(admin_spend_alerts_create) ->
+    {chat, <<"resource:types.admin.organization.organization_spend_alert:OrganizationSpendAlert">>};
+media_type(admin_spend_alerts_delete) ->
+    {chat,
+        <<"resource:types.admin.organization.organization_spend_alert_deleted:OrganizationSpendAlertDeleted">>};
+media_type(admin_spend_alerts_list) ->
+    {chat, <<"resource:types.admin.organization.organization_spend_alert:OrganizationSpendAlert">>};
+media_type(admin_spend_alerts_retrieve) ->
+    {chat, <<"resource:types.admin.organization.organization_spend_alert:OrganizationSpendAlert">>};
+media_type(admin_spend_alerts_update) ->
+    {chat, <<"resource:types.admin.organization.organization_spend_alert:OrganizationSpendAlert">>};
+media_type(admin_spend_limit_delete) ->
+    {chat,
+        <<"resource:types.admin.organization.organization_spend_limit_deleted:OrganizationSpendLimitDeleted">>};
+media_type(admin_spend_limit_retrieve) ->
+    {chat, <<"resource:types.admin.organization.organization_spend_limit:OrganizationSpendLimit">>};
+media_type(admin_spend_limit_update) ->
+    {chat, <<"resource:types.admin.organization.organization_spend_limit:OrganizationSpendLimit">>};
+media_type(admin_usage_audio_speeches) ->
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:UsageAudioSpeechesResponse">>};
+media_type(admin_usage_audio_transcriptions) ->
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:UsageAudioTranscriptionsResponse">>};
+media_type(admin_usage_code_interpreter_sessions) ->
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:UsageCodeInterpreterSessionsResponse">>};
+media_type(admin_usage_completions) ->
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:UsageCompletionsResponse">>};
+media_type(admin_usage_costs) ->
+    {chat, <<"resource:types.admin.organization.usage_costs_response:UsageCostsResponse">>};
+media_type(admin_usage_decisions) ->
+    {chat, <<"resource:types.admin.organization.usage_decisions_response:UsageDecisionsResponse">>};
+media_type(admin_usage_embeddings) ->
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:UsageEmbeddingsResponse">>};
+media_type(admin_usage_file_search_calls) ->
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:UsageFileSearchCallsResponse">>};
+media_type(admin_usage_images) ->
+    {chat, <<"resource:types.admin.organization.usage_images_response:UsageImagesResponse">>};
+media_type(admin_usage_moderations) ->
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:UsageModerationsResponse">>};
+media_type(admin_usage_vector_stores) ->
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:UsageVectorStoresResponse">>};
+media_type(admin_usage_web_search_calls) ->
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:UsageWebSearchCallsResponse">>};
+media_type(admin_users_delete) ->
+    {chat, <<"resource:types.admin.organization.user_delete_response:UserDeleteResponse">>};
+media_type(admin_users_list) ->
+    {chat, <<"resource:types.admin.organization.organization_user:OrganizationUser">>};
+media_type(admin_users_retrieve) ->
+    {chat, <<"resource:types.admin.organization.organization_user:OrganizationUser">>};
+media_type(admin_users_update) ->
+    {chat, <<"resource:types.admin.organization.organization_user:OrganizationUser">>};
+media_type(admin_users_roles_create) ->
+    {chat, <<"resource:types.admin.organization.users.role_create_response:RoleCreateResponse">>};
+media_type(admin_users_roles_delete) ->
+    {chat, <<"resource:types.admin.organization.users.role_delete_response:RoleDeleteResponse">>};
+media_type(admin_users_roles_list) ->
+    {chat, <<"resource:types.admin.organization.users.role_list_response:RoleListResponse">>};
+media_type(admin_users_roles_retrieve) ->
+    {chat,
+        <<"resource:types.admin.organization.users.role_retrieve_response:RoleRetrieveResponse">>};
+media_type(admin_workload_identity_providers_create) ->
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_provider:WorkloadIdentityProvider">>};
+media_type(admin_workload_identity_providers_delete) ->
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_provider_deleted:WorkloadIdentityProviderDeleted">>};
+media_type(admin_workload_identity_providers_list) ->
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_provider:WorkloadIdentityProvider">>};
+media_type(admin_workload_identity_providers_retrieve) ->
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_provider:WorkloadIdentityProvider">>};
+media_type(admin_workload_identity_providers_update) ->
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_provider:WorkloadIdentityProvider">>};
+media_type(admin_workload_identity_providers_federation_rules_create) ->
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_providers.federation_rule:FederationRule">>};
+media_type(admin_workload_identity_providers_federation_rules_delete) ->
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_providers.federation_rule_deleted:FederationRuleDeleted">>};
+media_type(admin_workload_identity_providers_federation_rules_list) ->
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_providers.federation_rule:FederationRule">>};
+media_type(admin_workload_identity_providers_federation_rules_retrieve) ->
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_providers.federation_rule:FederationRule">>};
+media_type(admin_workload_identity_providers_federation_rules_update) ->
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_providers.federation_rule:FederationRule">>};
 media_type(batch) ->
     {chat, <<"types.batch:Batch">>};
 media_type(grader_run_response) ->
@@ -14243,6 +14828,5024 @@ checks({chat, <<"resource:types.skills.skill_version:SkillVersion">>}) ->
         {<<"skill_id">>, string},
         {<<"version">>, string}
     ];
+checks({chat, <<"resource:types.admin.organization.admin_api_key:AdminAPIKey">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"expires_at">>, {one_of, [integer, null]}},
+        {<<"object">>, {enum, [<<"organization.admin_api_key">>]}},
+        {<<"owner">>, {model, <<"resource:types.admin.organization.admin_api_key:Owner">>}},
+        {<<"redacted_value">>, string},
+        {<<"last_used_at">>, {one_of, [integer, null]}},
+        {<<"name">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.admin_api_key:Owner">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"created_at">>, {one_of, [integer, null]}},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"object">>, {one_of, [string, null]}},
+        {<<"role">>, {one_of, [string, null]}},
+        {<<"type">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.admin_api_key_create_response:AdminAPIKeyCreateResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"expires_at">>, {one_of, [integer, null]}},
+        {<<"object">>, {enum, [<<"organization.admin_api_key">>]}},
+        {<<"owner">>, {model, <<"resource:types.admin.organization.admin_api_key:Owner">>}},
+        {<<"redacted_value">>, string},
+        {<<"last_used_at">>, {one_of, [integer, null]}},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"value">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.admin_api_key_delete_response:AdminAPIKeyDeleteResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"organization.admin_api_key.deleted">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:APIKeyCreated">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"data">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:APIKeyCreatedData">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:APIKeyCreatedData">>}) ->
+    [{<<"scopes">>, {one_of, [{array, string}, null]}}];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:APIKeyDeleted">>}) ->
+    [{<<"id">>, {one_of, [string, null]}}];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:APIKeyUpdated">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"changes_requested">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:APIKeyUpdatedChangesRequested">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:APIKeyUpdatedChangesRequested">>}
+) ->
+    [
+        {<<"expires_in_seconds">>, {one_of, [integer, null]}},
+        {<<"scopes">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:Actor">>}) ->
+    [
+        {<<"api_key">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ActorAPIKey">>},
+                null
+            ]}},
+        {<<"session">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ActorSession">>},
+                null
+            ]}},
+        {<<"type">>, {one_of, [{enum, [<<"session">>, <<"api_key">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:ActorAPIKey">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"service_account">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ActorAPIKeyServiceAccount">>},
+                null
+            ]}},
+        {<<"type">>, {one_of, [{enum, [<<"user">>, <<"service_account">>]}, null]}},
+        {<<"user">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ActorAPIKeyUser">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:ActorAPIKeyServiceAccount">>}
+) ->
+    [{<<"id">>, {one_of, [string, null]}}];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:ActorAPIKeyUser">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"email">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:ActorSession">>}) ->
+    [
+        {<<"ip_address">>, {one_of, [string, null]}},
+        {<<"user">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ActorSessionUser">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:ActorSessionUser">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"email">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:AuditLogListResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"effective_at">>, integer},
+        {<<"type">>,
+            {enum, [
+                <<"api_key.created">>,
+                <<"api_key.updated">>,
+                <<"api_key.deleted">>,
+                <<"certificate.created">>,
+                <<"certificate.updated">>,
+                <<"certificate.deleted">>,
+                <<"certificates.activated">>,
+                <<"certificates.deactivated">>,
+                <<"checkpoint.permission.created">>,
+                <<"checkpoint.permission.deleted">>,
+                <<"external_key.registered">>,
+                <<"external_key.removed">>,
+                <<"external_storage.registered">>,
+                <<"external_storage.removed">>,
+                <<"group.created">>,
+                <<"group.updated">>,
+                <<"group.deleted">>,
+                <<"invite.sent">>,
+                <<"invite.accepted">>,
+                <<"invite.deleted">>,
+                <<"ip_allowlist.created">>,
+                <<"ip_allowlist.updated">>,
+                <<"ip_allowlist.deleted">>,
+                <<"ip_allowlist.config.activated">>,
+                <<"ip_allowlist.config.deactivated">>,
+                <<"login.succeeded">>,
+                <<"login.failed">>,
+                <<"logout.succeeded">>,
+                <<"logout.failed">>,
+                <<"organization.updated">>,
+                <<"project.created">>,
+                <<"project.updated">>,
+                <<"project.archived">>,
+                <<"project.deleted">>,
+                <<"rate_limit.updated">>,
+                <<"rate_limit.deleted">>,
+                <<"resource.deleted">>,
+                <<"tunnel.created">>,
+                <<"tunnel.updated">>,
+                <<"tunnel.deleted">>,
+                <<"workload_identity_provider.created">>,
+                <<"workload_identity_provider.updated">>,
+                <<"workload_identity_provider.deleted">>,
+                <<"workload_identity_provider_mapping.created">>,
+                <<"workload_identity_provider_mapping.updated">>,
+                <<"workload_identity_provider_mapping.deleted">>,
+                <<"role.created">>,
+                <<"role.updated">>,
+                <<"role.deleted">>,
+                <<"role.assignment.created">>,
+                <<"role.assignment.deleted">>,
+                <<"role.bound_to_resource">>,
+                <<"role.unbound_from_resource">>,
+                <<"scim.enabled">>,
+                <<"scim.disabled">>,
+                <<"service_account.created">>,
+                <<"service_account.updated">>,
+                <<"service_account.deleted">>,
+                <<"user.added">>,
+                <<"user.updated">>,
+                <<"user.deleted">>,
+                <<"tenant.metadata.updated">>,
+                <<"tenant.microsoft_entra_mapping.upserted">>,
+                <<"tenant.microsoft_entra_mapping.deleted">>,
+                <<"tenant.workload_identity.provider.created">>,
+                <<"tenant.workload_identity.provider.updated">>,
+                <<"tenant.workload_identity.provider.archived">>,
+                <<"tenant.workload_identity.mapping.created">>,
+                <<"tenant.workload_identity.mapping.updated">>,
+                <<"tenant.workload_identity.mapping.archived">>,
+                <<"tenant.workload_identity.binding.created">>,
+                <<"tenant.workload_identity.principal.provisioned">>,
+                <<"tenant.workload_identity.access_token.issued">>,
+                <<"tenant.admin_api_key.created">>,
+                <<"tenant.admin_api_key.updated">>,
+                <<"tenant.admin_api_key.deleted">>,
+                <<"tenant.project_api_key.created">>,
+                <<"tenant.trusted_access.business_verification.started">>,
+                <<"tenant.trusted_access.application.submitted">>,
+                <<"tenant.chatgpt_access_token.revoked">>,
+                <<"tenant.migration.completed">>,
+                <<"tenant.sso.migrated">>,
+                <<"tenant.domains.migrated">>,
+                <<"tenant.sso_connection.created">>,
+                <<"tenant.sso_connection.updated">>,
+                <<"tenant.sso_connection.deleted">>,
+                <<"tenant.sso_connection.setup.started">>,
+                <<"tenant.policy.created">>,
+                <<"tenant.policy.updated">>,
+                <<"tenant.policy.deleted">>,
+                <<"tenant.policy.attached">>,
+                <<"tenant.policy.detached">>,
+                <<"tenant.principal_authentication_policy.resolved">>,
+                <<"tenant.scim.setup.started">>,
+                <<"tenant.scim.deletion.requested">>,
+                <<"tenant.scim.directory.created">>,
+                <<"tenant.product_access_policy.updated">>,
+                <<"tenant.resource_share_grant.created">>,
+                <<"tenant.resource_share_grant.updated">>,
+                <<"tenant.resource_share_grant.accepted">>,
+                <<"tenant.resource_share_grant.declined">>,
+                <<"tenant.resource_share_grant.revoked">>,
+                <<"tenant.resource_share_grant.deleted">>,
+                <<"tenant.service_account.updated">>,
+                <<"tenant.service_account.deleted">>,
+                <<"tenant.service_account.token.revoked">>,
+                <<"tenant.billing.overage_limit.updated">>,
+                <<"tenant.billing.alerts.updated">>,
+                <<"tenant.billing.info.updated">>,
+                <<"tenant.usage_limit.workspace.updated">>,
+                <<"tenant.usage_limit.group.updated">>,
+                <<"tenant.usage_limit.user.updated">>,
+                <<"tenant.usage_limit.increase_request.updated">>,
+                <<"tenant.usage_limit.increase_request.resolved">>,
+                <<"tenant.group.created">>,
+                <<"tenant.group.updated">>,
+                <<"tenant.group.deleted">>,
+                <<"tenant.group.member.added">>,
+                <<"tenant.group.member.removed">>,
+                <<"tenant.migration_rollout.status.updated">>,
+                <<"tenant.migration_rollout.tier.updated">>,
+                <<"tenant.role.metadata.updated">>,
+                <<"tenant.custom_role.created">>,
+                <<"tenant.custom_role.updated">>,
+                <<"tenant.custom_role.deleted">>,
+                <<"tenant.role_assignment.created">>,
+                <<"tenant.role_assignment.deleted">>,
+                <<"tenant.resource_role_assignment.created">>,
+                <<"tenant.resource_role_assignment.deleted">>,
+                <<"tenant.resource_access.updated">>,
+                <<"tenant.resource_access.deleted">>,
+                <<"tenant.ads_account.onboarding.redemption">>,
+                <<"tenant.session_policy.created">>,
+                <<"tenant.session_policy.updated">>,
+                <<"tenant.session_policy.deleted">>,
+                <<"tenant.session_revocation.started">>,
+                <<"tenant.third_party_app_policy.updated">>,
+                <<"tenant.user.added">>,
+                <<"tenant.user.updated">>,
+                <<"tenant.user.removed">>,
+                <<"tenant.user.looked_up">>,
+                <<"tenant.user.invited">>,
+                <<"tenant.membership.revoked">>,
+                <<"tenant.api_organization_invite.upserted">>,
+                <<"tenant.api_organization_invite.deleted">>,
+                <<"tenant.chatgpt_workspace_invite.upserted">>,
+                <<"tenant.membership.accepted">>,
+                <<"tenant.membership.declined">>,
+                <<"tenant.workspace_invite_email_settings.updated">>
+            ]}},
+        {<<"actor">>,
+            {one_of, [
+                {model, <<"resource:types.admin.organization.audit_log_list_response:Actor">>}, null
+            ]}},
+        {<<"api_key.created">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:APIKeyCreated">>},
+                null
+            ]}},
+        {<<"api_key.deleted">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:APIKeyDeleted">>},
+                null
+            ]}},
+        {<<"api_key.updated">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:APIKeyUpdated">>},
+                null
+            ]}},
+        {<<"certificate.created">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:CertificateCreated">>},
+                null
+            ]}},
+        {<<"certificate.deleted">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:CertificateDeleted">>},
+                null
+            ]}},
+        {<<"certificate.updated">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:CertificateUpdated">>},
+                null
+            ]}},
+        {<<"certificates.activated">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:CertificatesActivated">>},
+                null
+            ]}},
+        {<<"certificates.deactivated">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:CertificatesDeactivated">>},
+                null
+            ]}},
+        {<<"checkpoint.permission.created">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:CheckpointPermissionCreated">>},
+                null
+            ]}},
+        {<<"checkpoint.permission.deleted">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:CheckpointPermissionDeleted">>},
+                null
+            ]}},
+        {<<"external_key.registered">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ExternalKeyRegistered">>},
+                null
+            ]}},
+        {<<"external_key.removed">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ExternalKeyRemoved">>},
+                null
+            ]}},
+        {<<"external_storage.registered">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ExternalStorageRegistered">>},
+                null
+            ]}},
+        {<<"external_storage.removed">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ExternalStorageRemoved">>},
+                null
+            ]}},
+        {<<"group.created">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:GroupCreated">>},
+                null
+            ]}},
+        {<<"group.deleted">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:GroupDeleted">>},
+                null
+            ]}},
+        {<<"group.updated">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:GroupUpdated">>},
+                null
+            ]}},
+        {<<"invite.accepted">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:InviteAccepted">>},
+                null
+            ]}},
+        {<<"invite.deleted">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:InviteDeleted">>},
+                null
+            ]}},
+        {<<"invite.sent">>,
+            {one_of, [
+                {model, <<"resource:types.admin.organization.audit_log_list_response:InviteSent">>},
+                null
+            ]}},
+        {<<"ip_allowlist.config.activated">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistConfigActivated">>},
+                null
+            ]}},
+        {<<"ip_allowlist.config.deactivated">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistConfigDeactivated">>},
+                null
+            ]}},
+        {<<"ip_allowlist.created">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistCreated">>},
+                null
+            ]}},
+        {<<"ip_allowlist.deleted">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistDeleted">>},
+                null
+            ]}},
+        {<<"ip_allowlist.updated">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistUpdated">>},
+                null
+            ]}},
+        {<<"login.failed">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:LoginFailed">>},
+                null
+            ]}},
+        {<<"login.succeeded">>, {one_of, [any, null]}},
+        {<<"logout.failed">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:LogoutFailed">>},
+                null
+            ]}},
+        {<<"logout.succeeded">>, {one_of, [any, null]}},
+        {<<"organization.updated">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:OrganizationUpdated">>},
+                null
+            ]}},
+        {<<"project">>,
+            {one_of, [
+                {model, <<"resource:types.admin.organization.audit_log_list_response:Project">>},
+                null
+            ]}},
+        {<<"project.archived">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ProjectArchived">>},
+                null
+            ]}},
+        {<<"project.created">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ProjectCreated">>},
+                null
+            ]}},
+        {<<"project.deleted">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ProjectDeleted">>},
+                null
+            ]}},
+        {<<"project.updated">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ProjectUpdated">>},
+                null
+            ]}},
+        {<<"rate_limit.deleted">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:RateLimitDeleted">>},
+                null
+            ]}},
+        {<<"rate_limit.updated">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:RateLimitUpdated">>},
+                null
+            ]}},
+        {<<"role.assignment.created">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:RoleAssignmentCreated">>},
+                null
+            ]}},
+        {<<"role.assignment.deleted">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:RoleAssignmentDeleted">>},
+                null
+            ]}},
+        {<<"role.bound_to_resource">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:RoleBoundToResource">>},
+                null
+            ]}},
+        {<<"role.created">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:RoleCreated">>},
+                null
+            ]}},
+        {<<"role.deleted">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:RoleDeleted">>},
+                null
+            ]}},
+        {<<"role.unbound_from_resource">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:RoleUnboundFromResource">>},
+                null
+            ]}},
+        {<<"role.updated">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:RoleUpdated">>},
+                null
+            ]}},
+        {<<"scim.disabled">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ScimDisabled">>},
+                null
+            ]}},
+        {<<"scim.enabled">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ScimEnabled">>},
+                null
+            ]}},
+        {<<"service_account.created">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountCreated">>},
+                null
+            ]}},
+        {<<"service_account.deleted">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountDeleted">>},
+                null
+            ]}},
+        {<<"service_account.updated">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountUpdated">>},
+                null
+            ]}},
+        {<<"user.added">>,
+            {one_of, [
+                {model, <<"resource:types.admin.organization.audit_log_list_response:UserAdded">>},
+                null
+            ]}},
+        {<<"user.deleted">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:UserDeleted">>},
+                null
+            ]}},
+        {<<"user.updated">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:UserUpdated">>},
+                null
+            ]}},
+        {<<"workload_identity_provider_mapping.created">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderMappingCreated">>},
+                null
+            ]}},
+        {<<"workload_identity_provider_mapping.deleted">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderMappingDeleted">>},
+                null
+            ]}},
+        {<<"workload_identity_provider_mapping.updated">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderMappingUpdated">>},
+                null
+            ]}},
+        {<<"workload_identity_provider.created">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderCreated">>},
+                null
+            ]}},
+        {<<"workload_identity_provider.deleted">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderDeleted">>},
+                null
+            ]}},
+        {<<"workload_identity_provider.updated">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderUpdated">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:CertificateCreated">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"name">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:CertificateDeleted">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"certificate">>, {one_of, [string, null]}},
+        {<<"name">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:CertificateUpdated">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"name">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:CertificatesActivated">>}
+) ->
+    [
+        {<<"certificates">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.admin.organization.audit_log_list_response:CertificatesActivatedCertificate">>}},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:CertificatesActivatedCertificate">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"name">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:CertificatesDeactivated">>}
+) ->
+    [
+        {<<"certificates">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.admin.organization.audit_log_list_response:CertificatesDeactivatedCertificate">>}},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:CertificatesDeactivatedCertificate">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"name">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:CheckpointPermissionCreated">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"data">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:CheckpointPermissionCreatedData">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:CheckpointPermissionCreatedData">>}
+) ->
+    [
+        {<<"fine_tuned_model_checkpoint">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:CheckpointPermissionDeleted">>}
+) ->
+    [{<<"id">>, {one_of, [string, null]}}];
+checks(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:ExternalKeyRegistered">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"data">>, {one_of, [any, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:ExternalKeyRemoved">>}) ->
+    [{<<"id">>, {one_of, [string, null]}}];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:ExternalStorageRegistered">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"data">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ExternalStorageRegisteredData">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:ExternalStorageRegisteredData">>}
+) ->
+    [
+        {<<"geography">>, {one_of, [string, null]}},
+        {<<"provider">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"resource:types.admin.organization.aws_external_storage_provider:AwsExternalStorageProvider">>},
+                    {model,
+                        <<"resource:types.admin.organization.azure_external_storage_provider:AzureExternalStorageProvider">>},
+                    {model,
+                        <<"resource:types.admin.organization.gcp_external_storage_provider:GcpExternalStorageProvider">>},
+                    {model,
+                        <<"resource:types.admin.organization.oci_external_storage_provider:OciExternalStorageProvider">>}
+                ]},
+                null
+            ]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:ExternalStorageRemoved">>}
+) ->
+    [{<<"id">>, {one_of, [string, null]}}];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:GroupCreated">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"data">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:GroupCreatedData">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:GroupCreatedData">>}) ->
+    [{<<"group_name">>, {one_of, [string, null]}}];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:GroupDeleted">>}) ->
+    [{<<"id">>, {one_of, [string, null]}}];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:GroupUpdated">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"changes_requested">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:GroupUpdatedChangesRequested">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:GroupUpdatedChangesRequested">>}
+) ->
+    [{<<"group_name">>, {one_of, [string, null]}}];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistConfigActivated">>}
+) ->
+    [
+        {<<"configs">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistConfigActivatedConfig">>}},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistConfigActivatedConfig">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"name">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistConfigDeactivated">>}
+) ->
+    [
+        {<<"configs">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistConfigDeactivatedConfig">>}},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistConfigDeactivatedConfig">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"name">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistCreated">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"allowed_ips">>, {one_of, [{array, string}, null]}},
+        {<<"name">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistDeleted">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"allowed_ips">>, {one_of, [{array, string}, null]}},
+        {<<"name">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistUpdated">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"allowed_ips">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:InviteAccepted">>}) ->
+    [{<<"id">>, {one_of, [string, null]}}];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:InviteDeleted">>}) ->
+    [{<<"id">>, {one_of, [string, null]}}];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:InviteSent">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"data">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:InviteSentData">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:InviteSentData">>}) ->
+    [
+        {<<"email">>, {one_of, [string, null]}},
+        {<<"role">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:LoginFailed">>}) ->
+    [
+        {<<"error_code">>, {one_of, [string, null]}},
+        {<<"error_message">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:LogoutFailed">>}) ->
+    [
+        {<<"error_code">>, {one_of, [string, null]}},
+        {<<"error_message">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:OrganizationUpdated">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"changes_requested">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:OrganizationUpdatedChangesRequested">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:OrganizationUpdatedChangesRequested">>}
+) ->
+    [
+        {<<"api_call_logging">>, {one_of, [string, null]}},
+        {<<"api_call_logging_project_ids">>, {one_of, [string, null]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"threads_ui_visibility">>, {one_of, [string, null]}},
+        {<<"title">>, {one_of, [string, null]}},
+        {<<"usage_dashboard_visibility">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:Project">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"name">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:ProjectArchived">>}) ->
+    [{<<"id">>, {one_of, [string, null]}}];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:ProjectCreated">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"data">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ProjectCreatedData">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:ProjectCreatedData">>}) ->
+    [
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"title">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:ProjectDeleted">>}) ->
+    [{<<"id">>, {one_of, [string, null]}}];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:ProjectUpdated">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"changes_requested">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ProjectUpdatedChangesRequested">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:ProjectUpdatedChangesRequested">>}
+) ->
+    [{<<"title">>, {one_of, [string, null]}}];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:RateLimitDeleted">>}) ->
+    [{<<"id">>, {one_of, [string, null]}}];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:RateLimitUpdated">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"changes_requested">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:RateLimitUpdatedChangesRequested">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:RateLimitUpdatedChangesRequested">>}
+) ->
+    [
+        {<<"batch_1_day_max_input_tokens">>, {one_of, [integer, null]}},
+        {<<"max_audio_megabytes_per_1_minute">>, {one_of, [integer, null]}},
+        {<<"max_images_per_1_minute">>, {one_of, [integer, null]}},
+        {<<"max_requests_per_1_day">>, {one_of, [integer, null]}},
+        {<<"max_requests_per_1_minute">>, {one_of, [integer, null]}},
+        {<<"max_tokens_per_1_minute">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:RoleAssignmentCreated">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"principal_id">>, {one_of, [string, null]}},
+        {<<"principal_type">>, {one_of, [string, null]}},
+        {<<"resource_id">>, {one_of, [string, null]}},
+        {<<"resource_type">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:RoleAssignmentDeleted">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"principal_id">>, {one_of, [string, null]}},
+        {<<"principal_type">>, {one_of, [string, null]}},
+        {<<"resource_id">>, {one_of, [string, null]}},
+        {<<"resource_type">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:RoleBoundToResource">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"connector_id">>, {one_of, [string, null]}},
+        {<<"connector_name">>, {one_of, [string, null]}},
+        {<<"enabled">>, {one_of, [boolean, null]}},
+        {<<"permissions">>, {one_of, [{array, string}, null]}},
+        {<<"resource_id">>, {one_of, [string, null]}},
+        {<<"resource_type">>, {one_of, [string, null]}},
+        {<<"role_id">>, {one_of, [string, null]}},
+        {<<"source">>,
+            {one_of, [
+                {enum, [
+                    <<"role_toggle">>,
+                    <<"role_connector_update">>,
+                    <<"role_delete">>,
+                    <<"workspace_permissions">>,
+                    <<"connector_publish">>
+                ]},
+                null
+            ]}},
+        {<<"workspace_id">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:RoleCreated">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"permissions">>, {one_of, [{array, string}, null]}},
+        {<<"resource_id">>, {one_of, [string, null]}},
+        {<<"resource_type">>, {one_of, [string, null]}},
+        {<<"role_name">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:RoleDeleted">>}) ->
+    [{<<"id">>, {one_of, [string, null]}}];
+checks(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:RoleUnboundFromResource">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"connector_id">>, {one_of, [string, null]}},
+        {<<"connector_name">>, {one_of, [string, null]}},
+        {<<"enabled">>, {one_of, [boolean, null]}},
+        {<<"permissions">>, {one_of, [{array, string}, null]}},
+        {<<"resource_id">>, {one_of, [string, null]}},
+        {<<"resource_type">>, {one_of, [string, null]}},
+        {<<"role_id">>, {one_of, [string, null]}},
+        {<<"source">>,
+            {one_of, [
+                {enum, [
+                    <<"role_toggle">>,
+                    <<"role_connector_update">>,
+                    <<"role_delete">>,
+                    <<"workspace_permissions">>,
+                    <<"connector_publish">>
+                ]},
+                null
+            ]}},
+        {<<"workspace_id">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:RoleUpdated">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"changes_requested">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:RoleUpdatedChangesRequested">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:RoleUpdatedChangesRequested">>}
+) ->
+    [
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"metadata">>, {one_of, [any, null]}},
+        {<<"permissions_added">>, {one_of, [{array, string}, null]}},
+        {<<"permissions_removed">>, {one_of, [{array, string}, null]}},
+        {<<"resource_id">>, {one_of, [string, null]}},
+        {<<"resource_type">>, {one_of, [string, null]}},
+        {<<"role_name">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:ScimDisabled">>}) ->
+    [{<<"id">>, {one_of, [string, null]}}];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:ScimEnabled">>}) ->
+    [{<<"id">>, {one_of, [string, null]}}];
+checks(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountCreated">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"data">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountCreatedData">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountCreatedData">>}
+) ->
+    [{<<"role">>, {one_of, [string, null]}}];
+checks(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountDeleted">>}
+) ->
+    [{<<"id">>, {one_of, [string, null]}}];
+checks(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountUpdated">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"changes_requested">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountUpdatedChangesRequested">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountUpdatedChangesRequested">>}
+) ->
+    [{<<"role">>, {one_of, [string, null]}}];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:UserAdded">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"data">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:UserAddedData">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:UserAddedData">>}) ->
+    [{<<"role">>, {one_of, [string, null]}}];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:UserDeleted">>}) ->
+    [{<<"id">>, {one_of, [string, null]}}];
+checks({chat, <<"resource:types.admin.organization.audit_log_list_response:UserUpdated">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"changes_requested">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.audit_log_list_response:UserUpdatedChangesRequested">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:UserUpdatedChangesRequested">>}
+) ->
+    [{<<"role">>, {one_of, [string, null]}}];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderCreated">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"data">>, {one_of, [any, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderDeleted">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"name">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderMappingCreated">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"data">>, {one_of, [any, null]}},
+        {<<"identity_provider_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderMappingDeleted">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"identity_provider_id">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"service_account_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderMappingUpdated">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"changes_requested">>, {one_of, [any, null]}},
+        {<<"identity_provider_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderUpdated">>}
+) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"changes_requested">>, {one_of, [any, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.aws_external_storage_provider:AwsExternalStorageProvider">>}
+) ->
+    [
+        {<<"account_id">>, string},
+        {<<"bucket">>, string},
+        {<<"external_id">>, string},
+        {<<"region">>, string},
+        {<<"role_arn">>, string},
+        {<<"type">>, {enum, [<<"aws">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.azure_external_storage_provider:AzureExternalStorageProvider">>}
+) ->
+    [
+        {<<"account_name">>, string},
+        {<<"container">>, string},
+        {<<"region">>, string},
+        {<<"resource_group">>, string},
+        {<<"subscription_id">>, string},
+        {<<"tenant_id">>, string},
+        {<<"type">>, {enum, [<<"azure">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.certificate:Certificate">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"certificate_details">>,
+            {model, <<"resource:types.admin.organization.certificate:CertificateDetails">>}},
+        {<<"created_at">>, integer},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"object">>,
+            {enum, [
+                <<"certificate">>,
+                <<"organization.certificate">>,
+                <<"organization.project.certificate">>
+            ]}},
+        {<<"active">>, {one_of, [boolean, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.certificate:CertificateDetails">>}) ->
+    [
+        {<<"content">>, {one_of, [string, null]}},
+        {<<"expires_at">>, {one_of, [integer, null]}},
+        {<<"valid_at">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.certificate_activate_response:CertificateActivateResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"active">>, boolean},
+        {<<"certificate_details">>,
+            {model,
+                <<"resource:types.admin.organization.certificate_activate_response:CertificateDetails">>}},
+        {<<"created_at">>, integer},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"organization.certificate">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.certificate_activate_response:CertificateDetails">>}
+) ->
+    [
+        {<<"expires_at">>, {one_of, [integer, null]}},
+        {<<"valid_at">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.certificate_deactivate_response:CertificateDeactivateResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"active">>, boolean},
+        {<<"certificate_details">>,
+            {model,
+                <<"resource:types.admin.organization.certificate_deactivate_response:CertificateDetails">>}},
+        {<<"created_at">>, integer},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"organization.certificate">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.certificate_deactivate_response:CertificateDetails">>}
+) ->
+    [
+        {<<"expires_at">>, {one_of, [integer, null]}},
+        {<<"valid_at">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.certificate_delete_response:CertificateDeleteResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"object">>, {enum, [<<"certificate.deleted">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.certificate_list_response:CertificateDetails">>}
+) ->
+    [
+        {<<"expires_at">>, {one_of, [integer, null]}},
+        {<<"valid_at">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.certificate_list_response:CertificateListResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"active">>, boolean},
+        {<<"certificate_details">>,
+            {model,
+                <<"resource:types.admin.organization.certificate_list_response:CertificateDetails">>}},
+        {<<"created_at">>, integer},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"organization.certificate">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.external_key:ExternalKey">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"api_project_ids">>, {array, string}},
+        {<<"created_at">>, integer},
+        {<<"name">>, string},
+        {<<"object">>, string},
+        {<<"type">>, string},
+        {<<"workspace_id">>, string},
+        {<<"audience">>, {one_of, [string, null]}},
+        {<<"external_id">>, {one_of, [string, null]}},
+        {<<"key_name">>, {one_of, [string, null]}},
+        {<<"key_ocid">>, {one_of, [string, null]}},
+        {<<"key_version">>, {one_of, [string, null]}},
+        {<<"key_version_ocid">>, {one_of, [string, null]}},
+        {<<"kms_arn">>, {one_of, [string, null]}},
+        {<<"kms_key_location">>, {one_of, [string, null]}},
+        {<<"kms_key_name">>, {one_of, [string, null]}},
+        {<<"kms_key_ring_name">>, {one_of, [string, null]}},
+        {<<"kms_key_version">>, {one_of, [string, null]}},
+        {<<"kms_project_id">>, {one_of, [string, null]}},
+        {<<"purpose">>, {one_of, [{enum, [<<"ekm">>, <<"psp_decryption">>]}, null]}},
+        {<<"region">>, {one_of, [string, null]}},
+        {<<"role_arn">>, {one_of, [string, null]}},
+        {<<"tenant_id">>, {one_of, [string, null]}},
+        {<<"vault_ocid">>, {one_of, [string, null]}},
+        {<<"vault_uri">>, {one_of, [string, null]}},
+        {<<"workload_identity_pool_id">>, {one_of, [string, null]}},
+        {<<"workload_identity_project_number">>, {one_of, [string, null]}},
+        {<<"workload_identity_provider_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.external_key_validate_response:ExternalKeyValidateResponse">>}
+) ->
+    [{<<"status">>, string}];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.external_storage_configuration:ExternalStorageConfiguration">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"geography">>, string},
+        {<<"object">>, {enum, [<<"organization.external_storage">>]}},
+        {<<"project_id">>, string},
+        {<<"provider">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.aws_external_storage_provider:AwsExternalStorageProvider">>},
+                {model,
+                    <<"resource:types.admin.organization.azure_external_storage_provider:AzureExternalStorageProvider">>},
+                {model,
+                    <<"resource:types.admin.organization.gcp_external_storage_provider:GcpExternalStorageProvider">>},
+                {model,
+                    <<"resource:types.admin.organization.oci_external_storage_provider:OciExternalStorageProvider">>}
+            ]}},
+        {<<"status">>, {enum, [<<"pending">>, <<"validated">>, <<"degraded">>, <<"unhealthy">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.external_storage_deleted:ExternalStorageDeleted">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"organization.external_storage.deleted">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.gcp_external_storage_provider:GcpExternalStorageProvider">>}
+) ->
+    [
+        {<<"audience">>, string},
+        {<<"bucket">>, string},
+        {<<"region">>, string},
+        {<<"type">>, {enum, [<<"gcp">>]}},
+        {<<"workload_identity_pool_id">>, string},
+        {<<"workload_identity_project_number">>, string},
+        {<<"workload_identity_provider_id">>, string}
+    ];
+checks({chat, <<"resource:types.admin.organization.group:Group">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"group_type">>, {enum, [<<"group">>, <<"tenant_group">>]}},
+        {<<"is_scim_managed">>, boolean},
+        {<<"name">>, string}
+    ];
+checks({chat, <<"resource:types.admin.organization.group_delete_response:GroupDeleteResponse">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"group.deleted">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.group_update_response:GroupUpdateResponse">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"is_scim_managed">>, boolean},
+        {<<"name">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.groups.organization_group_user:OrganizationGroupUser">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"email">>, {one_of, [string, null]}},
+        {<<"name">>, string}
+    ];
+checks({chat, <<"resource:types.admin.organization.groups.role_create_response:Group">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"group">>]}},
+        {<<"scim_managed">>, boolean}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.groups.role_create_response:RoleCreateResponse">>}
+) ->
+    [
+        {<<"group">>,
+            {model, <<"resource:types.admin.organization.groups.role_create_response:Group">>}},
+        {<<"object">>, {enum, [<<"group.role">>]}},
+        {<<"role">>, {model, <<"resource:types.admin.organization.role:Role">>}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.groups.role_delete_response:RoleDeleteResponse">>}
+) ->
+    [
+        {<<"deleted">>, boolean},
+        {<<"object">>, string}
+    ];
+checks({chat, <<"resource:types.admin.organization.groups.role_list_response:AssignmentSource">>}) ->
+    [
+        {<<"principal_id">>, string},
+        {<<"principal_type">>, string}
+    ];
+checks({chat, <<"resource:types.admin.organization.groups.role_list_response:RoleListResponse">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"assignment_sources">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.admin.organization.groups.role_list_response:AssignmentSource">>}},
+                null
+            ]}},
+        {<<"created_at">>, {one_of, [integer, null]}},
+        {<<"created_by">>, {one_of, [string, null]}},
+        {<<"created_by_user_obj">>, {one_of, [{object, any}, null]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"metadata">>, {one_of, [{object, any}, null]}},
+        {<<"name">>, string},
+        {<<"permissions">>, {array, string}},
+        {<<"predefined_role">>, boolean},
+        {<<"resource_type">>, string},
+        {<<"updated_at">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.groups.role_retrieve_response:AssignmentSource">>}
+) ->
+    [
+        {<<"principal_id">>, string},
+        {<<"principal_type">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.groups.role_retrieve_response:RoleRetrieveResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"assignment_sources">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.admin.organization.groups.role_retrieve_response:AssignmentSource">>}},
+                null
+            ]}},
+        {<<"created_at">>, {one_of, [integer, null]}},
+        {<<"created_by">>, {one_of, [string, null]}},
+        {<<"created_by_user_obj">>, {one_of, [{object, any}, null]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"metadata">>, {one_of, [{object, any}, null]}},
+        {<<"name">>, string},
+        {<<"permissions">>, {array, string}},
+        {<<"predefined_role">>, boolean},
+        {<<"resource_type">>, string},
+        {<<"updated_at">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.groups.user_create_response:UserCreateResponse">>}
+) ->
+    [
+        {<<"group_id">>, string},
+        {<<"object">>, {enum, [<<"group.user">>]}},
+        {<<"user_id">>, string}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.groups.user_delete_response:UserDeleteResponse">>}
+) ->
+    [
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"group.user.deleted">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.groups.user_retrieve_response:UserRetrieveResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"email">>, {one_of, [string, null]}},
+        {<<"is_service_account">>, {one_of, [boolean, null]}},
+        {<<"name">>, string},
+        {<<"picture">>, {one_of, [string, null]}},
+        {<<"user_type">>, {enum, [<<"user">>, <<"tenant_user">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.invite:Invite">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"email">>, string},
+        {<<"object">>, {enum, [<<"organization.invite">>]}},
+        {<<"projects">>, {array, {model, <<"resource:types.admin.organization.invite:Project">>}}},
+        {<<"role">>, {enum, [<<"owner">>, <<"reader">>]}},
+        {<<"status">>, {enum, [<<"accepted">>, <<"expired">>, <<"pending">>]}},
+        {<<"accepted_at">>, {one_of, [integer, null]}},
+        {<<"expires_at">>, {one_of, [integer, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.invite:Project">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"role">>, {enum, [<<"member">>, <<"owner">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.invite_delete_response:InviteDeleteResponse">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"organization.invite.deleted">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.oci_external_storage_provider:OciExternalStorageProvider">>}
+) ->
+    [
+        {<<"bucket">>, string},
+        {<<"region">>, string},
+        {<<"tenancy_ocid">>, string},
+        {<<"type">>, {enum, [<<"oci">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.organization_data_retention:OrganizationDataRetention">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.data_retention">>]}},
+        {<<"type">>,
+            {enum, [
+                <<"zero_data_retention">>,
+                <<"modified_abuse_monitoring">>,
+                <<"enhanced_zero_data_retention">>,
+                <<"enhanced_modified_abuse_monitoring">>
+            ]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.organization_spend_alert:NotificationChannel">>}
+) ->
+    [
+        {<<"recipients">>, {array, string}},
+        {<<"type">>, {enum, [<<"email">>]}},
+        {<<"subject_prefix">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.organization_spend_alert:OrganizationSpendAlert">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"currency">>, {enum, [<<"USD">>]}},
+        {<<"interval">>, {enum, [<<"month">>]}},
+        {<<"notification_channel">>,
+            {model,
+                <<"resource:types.admin.organization.organization_spend_alert:NotificationChannel">>}},
+        {<<"object">>, {enum, [<<"organization.spend_alert">>]}},
+        {<<"threshold_amount">>, integer}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.organization_spend_alert_deleted:OrganizationSpendAlertDeleted">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"organization.spend_alert.deleted">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.organization_spend_limit:Enforcement">>}) ->
+    [{<<"status">>, {one_of, [string, {enum, [<<"inactive">>, <<"enforcing">>]}]}}];
+checks(
+    {chat, <<"resource:types.admin.organization.organization_spend_limit:OrganizationSpendLimit">>}
+) ->
+    [
+        {<<"currency">>, {one_of, [string, {enum, [<<"USD">>]}]}},
+        {<<"enforcement">>,
+            {model, <<"resource:types.admin.organization.organization_spend_limit:Enforcement">>}},
+        {<<"interval">>, {one_of, [string, {enum, [<<"month">>]}]}},
+        {<<"object">>, {enum, [<<"organization.spend_limit">>]}},
+        {<<"threshold_amount">>, integer}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.organization_spend_limit_deleted:OrganizationSpendLimitDeleted">>}
+) ->
+    [
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"organization.spend_limit.deleted">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.organization_user:OrganizationUser">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"added_at">>, integer},
+        {<<"object">>, {enum, [<<"organization.user">>]}},
+        {<<"api_key_last_used_at">>, {one_of, [integer, null]}},
+        {<<"created">>, {one_of, [integer, null]}},
+        {<<"developer_persona">>, {one_of, [string, null]}},
+        {<<"email">>, {one_of, [string, null]}},
+        {<<"is_default">>, {one_of, [boolean, null]}},
+        {<<"is_scale_tier_authorized_purchaser">>, {one_of, [boolean, null]}},
+        {<<"is_scim_managed">>, {one_of, [boolean, null]}},
+        {<<"is_service_account">>, {one_of, [boolean, null]}},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"projects">>,
+            {one_of, [
+                {model, <<"resource:types.admin.organization.organization_user:Projects">>}, null
+            ]}},
+        {<<"role">>, {one_of, [string, null]}},
+        {<<"technical_level">>, {one_of, [string, null]}},
+        {<<"user">>,
+            {one_of, [
+                {model, <<"resource:types.admin.organization.organization_user:User">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.organization_user:Projects">>}) ->
+    [
+        {<<"data">>,
+            {array,
+                {model, <<"resource:types.admin.organization.organization_user:ProjectsData">>}}},
+        {<<"object">>, {enum, [<<"list">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.organization_user:ProjectsData">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"role">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.organization_user:User">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"object">>, {enum, [<<"user">>]}},
+        {<<"banned">>, {one_of, [boolean, null]}},
+        {<<"banned_at">>, {one_of, [integer, null]}},
+        {<<"email">>, {one_of, [string, null]}},
+        {<<"enabled">>, {one_of, [boolean, null]}},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"picture">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.project:Project">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"object">>, {enum, [<<"organization.project">>]}},
+        {<<"archived_at">>, {one_of, [integer, null]}},
+        {<<"external_key_id">>, {one_of, [string, null]}},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"residency">>,
+            {one_of, [
+                {enum, [
+                    <<"GLOBAL">>,
+                    <<"US_STORAGE_PROCESSING">>,
+                    <<"EU_STORAGE_PROCESSING">>,
+                    <<"JP_STORAGE">>,
+                    <<"JP_STORAGE_PROCESSING">>,
+                    <<"KR_STORAGE">>,
+                    <<"CA_STORAGE">>,
+                    <<"SG_STORAGE">>,
+                    <<"IN_STORAGE">>,
+                    <<"IN_STORAGE_PROCESSING">>,
+                    <<"AU_STORAGE">>,
+                    <<"AU_STORAGE_PROCESSING">>,
+                    <<"GB_STORAGE">>,
+                    <<"AE_STORAGE">>,
+                    <<"AE_STORAGE_PROCESSING">>
+                ]},
+                null
+            ]}},
+        {<<"status">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.api_key_delete_response:APIKeyDeleteResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"organization.project.api_key.deleted">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.certificate_activate_response:CertificateActivateResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"active">>, boolean},
+        {<<"certificate_details">>,
+            {model,
+                <<"resource:types.admin.organization.projects.certificate_activate_response:CertificateDetails">>}},
+        {<<"created_at">>, integer},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"organization.project.certificate">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.certificate_activate_response:CertificateDetails">>}
+) ->
+    [
+        {<<"expires_at">>, {one_of, [integer, null]}},
+        {<<"valid_at">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.certificate_deactivate_response:CertificateDeactivateResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"active">>, boolean},
+        {<<"certificate_details">>,
+            {model,
+                <<"resource:types.admin.organization.projects.certificate_deactivate_response:CertificateDetails">>}},
+        {<<"created_at">>, integer},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"organization.project.certificate">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.certificate_deactivate_response:CertificateDetails">>}
+) ->
+    [
+        {<<"expires_at">>, {one_of, [integer, null]}},
+        {<<"valid_at">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.certificate_list_response:CertificateDetails">>}
+) ->
+    [
+        {<<"expires_at">>, {one_of, [integer, null]}},
+        {<<"valid_at">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.certificate_list_response:CertificateListResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"active">>, boolean},
+        {<<"certificate_details">>,
+            {model,
+                <<"resource:types.admin.organization.projects.certificate_list_response:CertificateDetails">>}},
+        {<<"created_at">>, integer},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"organization.project.certificate">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.group_delete_response:GroupDeleteResponse">>}
+) ->
+    [
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"project.group.deleted">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.projects.groups.role_create_response:Group">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"group">>]}},
+        {<<"scim_managed">>, boolean}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.groups.role_create_response:RoleCreateResponse">>}
+) ->
+    [
+        {<<"group">>,
+            {model,
+                <<"resource:types.admin.organization.projects.groups.role_create_response:Group">>}},
+        {<<"object">>, {enum, [<<"group.role">>]}},
+        {<<"role">>, {model, <<"resource:types.admin.organization.role:Role">>}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.groups.role_delete_response:RoleDeleteResponse">>}
+) ->
+    [
+        {<<"deleted">>, boolean},
+        {<<"object">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.groups.role_list_response:AssignmentSource">>}
+) ->
+    [
+        {<<"principal_id">>, string},
+        {<<"principal_type">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.groups.role_list_response:RoleListResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"assignment_sources">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.admin.organization.projects.groups.role_list_response:AssignmentSource">>}},
+                null
+            ]}},
+        {<<"created_at">>, {one_of, [integer, null]}},
+        {<<"created_by">>, {one_of, [string, null]}},
+        {<<"created_by_user_obj">>, {one_of, [{object, any}, null]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"metadata">>, {one_of, [{object, any}, null]}},
+        {<<"name">>, string},
+        {<<"permissions">>, {array, string}},
+        {<<"predefined_role">>, boolean},
+        {<<"resource_type">>, string},
+        {<<"updated_at">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.groups.role_retrieve_response:AssignmentSource">>}
+) ->
+    [
+        {<<"principal_id">>, string},
+        {<<"principal_type">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.groups.role_retrieve_response:RoleRetrieveResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"assignment_sources">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.admin.organization.projects.groups.role_retrieve_response:AssignmentSource">>}},
+                null
+            ]}},
+        {<<"created_at">>, {one_of, [integer, null]}},
+        {<<"created_by">>, {one_of, [string, null]}},
+        {<<"created_by_user_obj">>, {one_of, [{object, any}, null]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"metadata">>, {one_of, [{object, any}, null]}},
+        {<<"name">>, string},
+        {<<"permissions">>, {array, string}},
+        {<<"predefined_role">>, boolean},
+        {<<"resource_type">>, string},
+        {<<"updated_at">>, {one_of, [integer, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.projects.project_api_key:Owner">>}) ->
+    [
+        {<<"service_account">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.projects.project_api_key:OwnerServiceAccount">>},
+                null
+            ]}},
+        {<<"type">>, {one_of, [{enum, [<<"user">>, <<"service_account">>]}, null]}},
+        {<<"user">>,
+            {one_of, [
+                {model, <<"resource:types.admin.organization.projects.project_api_key:OwnerUser">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.projects.project_api_key:OwnerServiceAccount">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"name">>, string},
+        {<<"role">>, string}
+    ];
+checks({chat, <<"resource:types.admin.organization.projects.project_api_key:OwnerUser">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"email">>, string},
+        {<<"name">>, string},
+        {<<"role">>, string}
+    ];
+checks({chat, <<"resource:types.admin.organization.projects.project_api_key:ProjectAPIKey">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"last_used_at">>, {one_of, [integer, null]}},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"organization.project.api_key">>]}},
+        {<<"owner">>,
+            {model, <<"resource:types.admin.organization.projects.project_api_key:Owner">>}},
+        {<<"owner_project_access">>, {enum, [<<"active">>, <<"inactive">>]}},
+        {<<"redacted_value">>, string},
+        {<<"expires_at">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_data_retention:ProjectDataRetention">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"project.data_retention">>]}},
+        {<<"type">>,
+            {enum, [
+                <<"organization_default">>,
+                <<"none">>,
+                <<"zero_data_retention">>,
+                <<"modified_abuse_monitoring">>,
+                <<"enhanced_zero_data_retention">>,
+                <<"enhanced_modified_abuse_monitoring">>
+            ]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.projects.project_group:ProjectGroup">>}) ->
+    [
+        {<<"created_at">>, integer},
+        {<<"group_id">>, string},
+        {<<"group_name">>, string},
+        {<<"group_type">>, {enum, [<<"group">>, <<"tenant_group">>]}},
+        {<<"object">>, {enum, [<<"project.group">>]}},
+        {<<"project_id">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:CodeInterpreter">>}
+) ->
+    [{<<"enabled">>, boolean}];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:FileSearch">>}
+) ->
+    [{<<"enabled">>, boolean}];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:ImageGeneration">>}
+) ->
+    [{<<"enabled">>, boolean}];
+checks(
+    {chat, <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:Mcp">>}
+) ->
+    [{<<"enabled">>, boolean}];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:ProjectHostedToolPermissions">>}
+) ->
+    [
+        {<<"code_interpreter">>,
+            {model,
+                <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:CodeInterpreter">>}},
+        {<<"file_search">>,
+            {model,
+                <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:FileSearch">>}},
+        {<<"image_generation">>,
+            {model,
+                <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:ImageGeneration">>}},
+        {<<"mcp">>,
+            {model,
+                <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:Mcp">>}},
+        {<<"web_search">>,
+            {model,
+                <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:WebSearch">>}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:WebSearch">>}
+) ->
+    [{<<"enabled">>, boolean}];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_model_permissions:ProjectModelPermissions">>}
+) ->
+    [
+        {<<"mode">>, {enum, [<<"allow_list">>, <<"deny_list">>]}},
+        {<<"model_ids">>, {array, string}},
+        {<<"object">>, {enum, [<<"project.model_permissions">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_model_permissions_deleted:ProjectModelPermissionsDeleted">>}
+) ->
+    [
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"project.model_permissions.deleted">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.projects.project_rate_limit:ProjectRateLimit">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"max_requests_per_1_minute">>, integer},
+        {<<"max_tokens_per_1_minute">>, integer},
+        {<<"model">>, string},
+        {<<"object">>, {enum, [<<"project.rate_limit">>]}},
+        {<<"batch_1_day_max_input_tokens">>, {one_of, [integer, null]}},
+        {<<"max_audio_megabytes_per_1_minute">>, {one_of, [integer, null]}},
+        {<<"max_images_per_1_minute">>, {one_of, [integer, null]}},
+        {<<"max_requests_per_1_day">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_service_account:ProjectServiceAccount">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"organization.project.service_account">>]}},
+        {<<"role">>, {enum, [<<"owner">>, <<"member">>, <<"none">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_service_tier_settings:ProjectServiceTierSettings">>}
+) ->
+    [
+        {<<"default">>, {enum, [<<"standard">>, <<"fast">>, <<"scale">>]}},
+        {<<"enabled_tiers">>,
+            {one_of, [
+                {enum, [<<"all">>]}, {array, {enum, [<<"flex">>, <<"fast">>, <<"ultrafast">>]}}
+            ]}},
+        {<<"object">>, {enum, [<<"project.service_tier_settings">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.projects.project_spend_alert:NotificationChannel">>}
+) ->
+    [
+        {<<"recipients">>, {array, string}},
+        {<<"type">>, {enum, [<<"email">>]}},
+        {<<"subject_prefix">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.projects.project_spend_alert:ProjectSpendAlert">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"currency">>, {enum, [<<"USD">>]}},
+        {<<"interval">>, {enum, [<<"month">>]}},
+        {<<"notification_channel">>,
+            {model,
+                <<"resource:types.admin.organization.projects.project_spend_alert:NotificationChannel">>}},
+        {<<"object">>, {enum, [<<"project.spend_alert">>]}},
+        {<<"threshold_amount">>, integer}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_spend_alert_deleted:ProjectSpendAlertDeleted">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"project.spend_alert.deleted">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.projects.project_spend_limit:Enforcement">>}) ->
+    [{<<"status">>, {one_of, [string, {enum, [<<"inactive">>, <<"enforcing">>]}]}}];
+checks(
+    {chat, <<"resource:types.admin.organization.projects.project_spend_limit:ProjectSpendLimit">>}
+) ->
+    [
+        {<<"currency">>, {one_of, [string, {enum, [<<"USD">>]}]}},
+        {<<"enforcement">>,
+            {model,
+                <<"resource:types.admin.organization.projects.project_spend_limit:Enforcement">>}},
+        {<<"interval">>, {one_of, [string, {enum, [<<"month">>]}]}},
+        {<<"object">>, {enum, [<<"project.spend_limit">>]}},
+        {<<"threshold_amount">>, integer}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_spend_limit_deleted:ProjectSpendLimitDeleted">>}
+) ->
+    [
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"project.spend_limit.deleted">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.projects.project_user:ProjectUser">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"added_at">>, integer},
+        {<<"object">>, {enum, [<<"organization.project.user">>]}},
+        {<<"role">>, string},
+        {<<"email">>, {one_of, [string, null]}},
+        {<<"name">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.projects.role_delete_response:RoleDeleteResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"role.deleted">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.projects.service_account_create_response:APIKey">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"organization.project.service_account.api_key">>]}},
+        {<<"value">>, string},
+        {<<"expires_at">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.service_account_create_response:ServiceAccountCreateResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"api_key">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.projects.service_account_create_response:APIKey">>},
+                null
+            ]}},
+        {<<"created_at">>, integer},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"organization.project.service_account">>]}},
+        {<<"role">>, {enum, [<<"member">>, <<"none">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.service_account_delete_response:ServiceAccountDeleteResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"organization.project.service_account.deleted">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.service_accounts.api_key_create_response:APIKeyCreateResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"organization.project.service_account.api_key">>]}},
+        {<<"value">>, string},
+        {<<"expires_at">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.projects.user_delete_response:UserDeleteResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"organization.project.user.deleted">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.users.role_create_response:RoleCreateResponse">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"user.role">>]}},
+        {<<"role">>, {model, <<"resource:types.admin.organization.role:Role">>}},
+        {<<"user">>,
+            {model, <<"resource:types.admin.organization.organization_user:OrganizationUser">>}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.users.role_delete_response:RoleDeleteResponse">>}
+) ->
+    [
+        {<<"deleted">>, boolean},
+        {<<"object">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.users.role_list_response:AssignmentSource">>}
+) ->
+    [
+        {<<"principal_id">>, string},
+        {<<"principal_type">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.users.role_list_response:RoleListResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"assignment_sources">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.admin.organization.projects.users.role_list_response:AssignmentSource">>}},
+                null
+            ]}},
+        {<<"created_at">>, {one_of, [integer, null]}},
+        {<<"created_by">>, {one_of, [string, null]}},
+        {<<"created_by_user_obj">>, {one_of, [{object, any}, null]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"metadata">>, {one_of, [{object, any}, null]}},
+        {<<"name">>, string},
+        {<<"permissions">>, {array, string}},
+        {<<"predefined_role">>, boolean},
+        {<<"resource_type">>, string},
+        {<<"updated_at">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.users.role_retrieve_response:AssignmentSource">>}
+) ->
+    [
+        {<<"principal_id">>, string},
+        {<<"principal_type">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.users.role_retrieve_response:RoleRetrieveResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"assignment_sources">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.admin.organization.projects.users.role_retrieve_response:AssignmentSource">>}},
+                null
+            ]}},
+        {<<"created_at">>, {one_of, [integer, null]}},
+        {<<"created_by">>, {one_of, [string, null]}},
+        {<<"created_by_user_obj">>, {one_of, [{object, any}, null]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"metadata">>, {one_of, [{object, any}, null]}},
+        {<<"name">>, string},
+        {<<"permissions">>, {array, string}},
+        {<<"predefined_role">>, boolean},
+        {<<"resource_type">>, string},
+        {<<"updated_at">>, {one_of, [integer, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.role:Role">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"role">>]}},
+        {<<"permissions">>, {array, string}},
+        {<<"predefined_role">>, boolean},
+        {<<"resource_type">>, string}
+    ];
+checks({chat, <<"resource:types.admin.organization.role_delete_response:RoleDeleteResponse">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"role.deleted">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.usage_audio_speeches_response:Data">>}) ->
+    [
+        {<<"end_time">>, integer},
+        {<<"object">>, {enum, [<<"bucket">>]}},
+        {<<"results">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageCompletionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageEmbeddingsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageModerationsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageImagesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageAudioSpeechesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageAudioTranscriptionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageVectorStoresResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageFileSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageWebSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationCostsResult">>}
+                ]}}},
+        {<<"start_time">>, integer}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.costs.result">>]}},
+        {<<"amount">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationCostsResultAmount">>},
+                null
+            ]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"line_item">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"quantity">>, {one_of, [number, null]}},
+        {<<"quantity_unit">>,
+            {one_of, [
+                string,
+                {enum, [
+                    <<"tokens">>,
+                    <<"1000_tokens">>,
+                    <<"duration_seconds">>,
+                    <<"duration_minutes">>,
+                    <<"duration_hours">>,
+                    <<"gibibyte_hours">>,
+                    <<"images">>,
+                    <<"characters">>
+                ]},
+                null
+            ]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, {one_of, [string, null]}},
+        {<<"value">>, {one_of, [number, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_speeches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_transcriptions.result">>]}},
+        {<<"seconds">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.code_interpreter_sessions.result">>]}},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
+        {<<"output_tokens">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"batch">>, {one_of, [boolean, null]}},
+        {<<"input_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_12h_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_30m_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_tokens">>, {one_of, [integer, null]}},
+        {<<"input_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_uncached_tokens">>, {one_of, [integer, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"output_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"output_image_tokens">>, {one_of, [integer, null]}},
+        {<<"output_text_tokens">>, {one_of, [integer, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"service_tier">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.embeddings.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.file_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}},
+        {<<"vector_store_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.images.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"size">>, {one_of, [string, null]}},
+        {<<"source">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.moderations.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.usage.vector_stores.result">>]}},
+        {<<"usage_bytes">>, integer},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.web_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"context_level">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:UsageAudioSpeechesResponse">>}
+) ->
+    [
+        {<<"data">>,
+            {array,
+                {model, <<"resource:types.admin.organization.usage_audio_speeches_response:Data">>}}},
+        {<<"has_more">>, boolean},
+        {<<"next_page">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"page">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.usage_audio_transcriptions_response:Data">>}) ->
+    [
+        {<<"end_time">>, integer},
+        {<<"object">>, {enum, [<<"bucket">>]}},
+        {<<"results">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageCompletionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageEmbeddingsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageModerationsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageImagesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageAudioSpeechesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageAudioTranscriptionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageVectorStoresResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageFileSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageWebSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationCostsResult">>}
+                ]}}},
+        {<<"start_time">>, integer}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.costs.result">>]}},
+        {<<"amount">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationCostsResultAmount">>},
+                null
+            ]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"line_item">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"quantity">>, {one_of, [number, null]}},
+        {<<"quantity_unit">>,
+            {one_of, [
+                string,
+                {enum, [
+                    <<"tokens">>,
+                    <<"1000_tokens">>,
+                    <<"duration_seconds">>,
+                    <<"duration_minutes">>,
+                    <<"duration_hours">>,
+                    <<"gibibyte_hours">>,
+                    <<"images">>,
+                    <<"characters">>
+                ]},
+                null
+            ]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, {one_of, [string, null]}},
+        {<<"value">>, {one_of, [number, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_speeches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_transcriptions.result">>]}},
+        {<<"seconds">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.code_interpreter_sessions.result">>]}},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
+        {<<"output_tokens">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"batch">>, {one_of, [boolean, null]}},
+        {<<"input_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_12h_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_30m_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_tokens">>, {one_of, [integer, null]}},
+        {<<"input_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_uncached_tokens">>, {one_of, [integer, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"output_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"output_image_tokens">>, {one_of, [integer, null]}},
+        {<<"output_text_tokens">>, {one_of, [integer, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"service_tier">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.embeddings.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.file_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}},
+        {<<"vector_store_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.images.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"size">>, {one_of, [string, null]}},
+        {<<"source">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.moderations.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.usage.vector_stores.result">>]}},
+        {<<"usage_bytes">>, integer},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.web_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"context_level">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:UsageAudioTranscriptionsResponse">>}
+) ->
+    [
+        {<<"data">>,
+            {array,
+                {model,
+                    <<"resource:types.admin.organization.usage_audio_transcriptions_response:Data">>}}},
+        {<<"has_more">>, boolean},
+        {<<"next_page">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"page">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:Data">>}
+) ->
+    [
+        {<<"end_time">>, integer},
+        {<<"object">>, {enum, [<<"bucket">>]}},
+        {<<"results">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageCompletionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageEmbeddingsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageModerationsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageImagesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageAudioSpeechesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageAudioTranscriptionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageVectorStoresResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageFileSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageWebSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationCostsResult">>}
+                ]}}},
+        {<<"start_time">>, integer}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.costs.result">>]}},
+        {<<"amount">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationCostsResultAmount">>},
+                null
+            ]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"line_item">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"quantity">>, {one_of, [number, null]}},
+        {<<"quantity_unit">>,
+            {one_of, [
+                string,
+                {enum, [
+                    <<"tokens">>,
+                    <<"1000_tokens">>,
+                    <<"duration_seconds">>,
+                    <<"duration_minutes">>,
+                    <<"duration_hours">>,
+                    <<"gibibyte_hours">>,
+                    <<"images">>,
+                    <<"characters">>
+                ]},
+                null
+            ]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, {one_of, [string, null]}},
+        {<<"value">>, {one_of, [number, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_speeches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_transcriptions.result">>]}},
+        {<<"seconds">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.code_interpreter_sessions.result">>]}},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
+        {<<"output_tokens">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"batch">>, {one_of, [boolean, null]}},
+        {<<"input_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_12h_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_30m_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_tokens">>, {one_of, [integer, null]}},
+        {<<"input_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_uncached_tokens">>, {one_of, [integer, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"output_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"output_image_tokens">>, {one_of, [integer, null]}},
+        {<<"output_text_tokens">>, {one_of, [integer, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"service_tier">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.embeddings.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.file_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}},
+        {<<"vector_store_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.images.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"size">>, {one_of, [string, null]}},
+        {<<"source">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.moderations.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.usage.vector_stores.result">>]}},
+        {<<"usage_bytes">>, integer},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.web_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"context_level">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:UsageCodeInterpreterSessionsResponse">>}
+) ->
+    [
+        {<<"data">>,
+            {array,
+                {model,
+                    <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:Data">>}}},
+        {<<"has_more">>, boolean},
+        {<<"next_page">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"page">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.usage_completions_response:Data">>}) ->
+    [
+        {<<"end_time">>, integer},
+        {<<"object">>, {enum, [<<"bucket">>]}},
+        {<<"results">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageCompletionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageEmbeddingsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageModerationsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageImagesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageAudioSpeechesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageAudioTranscriptionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageVectorStoresResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageFileSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageWebSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationCostsResult">>}
+                ]}}},
+        {<<"start_time">>, integer}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.costs.result">>]}},
+        {<<"amount">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationCostsResultAmount">>},
+                null
+            ]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"line_item">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"quantity">>, {one_of, [number, null]}},
+        {<<"quantity_unit">>,
+            {one_of, [
+                string,
+                {enum, [
+                    <<"tokens">>,
+                    <<"1000_tokens">>,
+                    <<"duration_seconds">>,
+                    <<"duration_minutes">>,
+                    <<"duration_hours">>,
+                    <<"gibibyte_hours">>,
+                    <<"images">>,
+                    <<"characters">>
+                ]},
+                null
+            ]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, {one_of, [string, null]}},
+        {<<"value">>, {one_of, [number, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_speeches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_transcriptions.result">>]}},
+        {<<"seconds">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.code_interpreter_sessions.result">>]}},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
+        {<<"output_tokens">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"batch">>, {one_of, [boolean, null]}},
+        {<<"input_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_12h_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_30m_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_tokens">>, {one_of, [integer, null]}},
+        {<<"input_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_uncached_tokens">>, {one_of, [integer, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"output_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"output_image_tokens">>, {one_of, [integer, null]}},
+        {<<"output_text_tokens">>, {one_of, [integer, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"service_tier">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.embeddings.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.file_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}},
+        {<<"vector_store_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.images.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"size">>, {one_of, [string, null]}},
+        {<<"source">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.moderations.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.usage.vector_stores.result">>]}},
+        {<<"usage_bytes">>, integer},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.web_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"context_level">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:UsageCompletionsResponse">>}
+) ->
+    [
+        {<<"data">>,
+            {array,
+                {model, <<"resource:types.admin.organization.usage_completions_response:Data">>}}},
+        {<<"has_more">>, boolean},
+        {<<"next_page">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"page">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.usage_costs_response:Data">>}) ->
+    [
+        {<<"end_time">>, integer},
+        {<<"object">>, {enum, [<<"bucket">>]}},
+        {<<"results">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageCompletionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageEmbeddingsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageModerationsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageImagesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageAudioSpeechesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageAudioTranscriptionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageVectorStoresResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageFileSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageWebSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationCostsResult">>}
+                ]}}},
+        {<<"start_time">>, integer}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.costs.result">>]}},
+        {<<"amount">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationCostsResultAmount">>},
+                null
+            ]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"line_item">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"quantity">>, {one_of, [number, null]}},
+        {<<"quantity_unit">>,
+            {one_of, [
+                string,
+                {enum, [
+                    <<"tokens">>,
+                    <<"1000_tokens">>,
+                    <<"duration_seconds">>,
+                    <<"duration_minutes">>,
+                    <<"duration_hours">>,
+                    <<"gibibyte_hours">>,
+                    <<"images">>,
+                    <<"characters">>
+                ]},
+                null
+            ]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, {one_of, [string, null]}},
+        {<<"value">>, {one_of, [number, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_speeches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_transcriptions.result">>]}},
+        {<<"seconds">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.code_interpreter_sessions.result">>]}},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
+        {<<"output_tokens">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"batch">>, {one_of, [boolean, null]}},
+        {<<"input_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_12h_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_30m_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_tokens">>, {one_of, [integer, null]}},
+        {<<"input_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_uncached_tokens">>, {one_of, [integer, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"output_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"output_image_tokens">>, {one_of, [integer, null]}},
+        {<<"output_text_tokens">>, {one_of, [integer, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"service_tier">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.embeddings.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.file_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}},
+        {<<"vector_store_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.images.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"size">>, {one_of, [string, null]}},
+        {<<"source">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.moderations.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.usage.vector_stores.result">>]}},
+        {<<"usage_bytes">>, integer},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.web_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"context_level">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.usage_costs_response:UsageCostsResponse">>}) ->
+    [
+        {<<"data">>,
+            {array, {model, <<"resource:types.admin.organization.usage_costs_response:Data">>}}},
+        {<<"has_more">>, boolean},
+        {<<"next_page">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"page">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.usage_decisions_response:Data">>}) ->
+    [
+        {<<"end_time">>, integer},
+        {<<"object">>, {enum, [<<"bucket">>]}},
+        {<<"results">>,
+            {array,
+                {model,
+                    <<"resource:types.admin.organization.usage_decisions_response:DataResult">>}}},
+        {<<"start_time">>, integer}
+    ];
+checks({chat, <<"resource:types.admin.organization.usage_decisions_response:DataResult">>}) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.decisions.result">>]}},
+        {<<"output_tokens">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"batch">>, {one_of, [boolean, null]}},
+        {<<"input_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_12h_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_30m_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_tokens">>, {one_of, [integer, null]}},
+        {<<"input_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_uncached_tokens">>, {one_of, [integer, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"output_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"output_image_tokens">>, {one_of, [integer, null]}},
+        {<<"output_text_tokens">>, {one_of, [integer, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"service_tier">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.usage_decisions_response:UsageDecisionsResponse">>}
+) ->
+    [
+        {<<"data">>,
+            {array, {model, <<"resource:types.admin.organization.usage_decisions_response:Data">>}}},
+        {<<"has_more">>, boolean},
+        {<<"next_page">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"page">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.usage_embeddings_response:Data">>}) ->
+    [
+        {<<"end_time">>, integer},
+        {<<"object">>, {enum, [<<"bucket">>]}},
+        {<<"results">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageCompletionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageEmbeddingsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageModerationsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageImagesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageAudioSpeechesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageAudioTranscriptionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageVectorStoresResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageFileSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageWebSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationCostsResult">>}
+                ]}}},
+        {<<"start_time">>, integer}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.costs.result">>]}},
+        {<<"amount">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationCostsResultAmount">>},
+                null
+            ]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"line_item">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"quantity">>, {one_of, [number, null]}},
+        {<<"quantity_unit">>,
+            {one_of, [
+                string,
+                {enum, [
+                    <<"tokens">>,
+                    <<"1000_tokens">>,
+                    <<"duration_seconds">>,
+                    <<"duration_minutes">>,
+                    <<"duration_hours">>,
+                    <<"gibibyte_hours">>,
+                    <<"images">>,
+                    <<"characters">>
+                ]},
+                null
+            ]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, {one_of, [string, null]}},
+        {<<"value">>, {one_of, [number, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_speeches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_transcriptions.result">>]}},
+        {<<"seconds">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.code_interpreter_sessions.result">>]}},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
+        {<<"output_tokens">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"batch">>, {one_of, [boolean, null]}},
+        {<<"input_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_12h_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_30m_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_tokens">>, {one_of, [integer, null]}},
+        {<<"input_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_uncached_tokens">>, {one_of, [integer, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"output_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"output_image_tokens">>, {one_of, [integer, null]}},
+        {<<"output_text_tokens">>, {one_of, [integer, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"service_tier">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.embeddings.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.file_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}},
+        {<<"vector_store_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.images.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"size">>, {one_of, [string, null]}},
+        {<<"source">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.moderations.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.usage.vector_stores.result">>]}},
+        {<<"usage_bytes">>, integer},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.web_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"context_level">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:UsageEmbeddingsResponse">>}
+) ->
+    [
+        {<<"data">>,
+            {array,
+                {model, <<"resource:types.admin.organization.usage_embeddings_response:Data">>}}},
+        {<<"has_more">>, boolean},
+        {<<"next_page">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"page">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.usage_file_search_calls_response:Data">>}) ->
+    [
+        {<<"end_time">>, integer},
+        {<<"object">>, {enum, [<<"bucket">>]}},
+        {<<"results">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageCompletionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageEmbeddingsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageModerationsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageImagesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageAudioSpeechesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageAudioTranscriptionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageVectorStoresResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageFileSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageWebSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationCostsResult">>}
+                ]}}},
+        {<<"start_time">>, integer}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.costs.result">>]}},
+        {<<"amount">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationCostsResultAmount">>},
+                null
+            ]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"line_item">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"quantity">>, {one_of, [number, null]}},
+        {<<"quantity_unit">>,
+            {one_of, [
+                string,
+                {enum, [
+                    <<"tokens">>,
+                    <<"1000_tokens">>,
+                    <<"duration_seconds">>,
+                    <<"duration_minutes">>,
+                    <<"duration_hours">>,
+                    <<"gibibyte_hours">>,
+                    <<"images">>,
+                    <<"characters">>
+                ]},
+                null
+            ]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, {one_of, [string, null]}},
+        {<<"value">>, {one_of, [number, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_speeches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_transcriptions.result">>]}},
+        {<<"seconds">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.code_interpreter_sessions.result">>]}},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
+        {<<"output_tokens">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"batch">>, {one_of, [boolean, null]}},
+        {<<"input_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_12h_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_30m_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_tokens">>, {one_of, [integer, null]}},
+        {<<"input_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_uncached_tokens">>, {one_of, [integer, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"output_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"output_image_tokens">>, {one_of, [integer, null]}},
+        {<<"output_text_tokens">>, {one_of, [integer, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"service_tier">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.embeddings.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.file_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}},
+        {<<"vector_store_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.images.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"size">>, {one_of, [string, null]}},
+        {<<"source">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.moderations.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.usage.vector_stores.result">>]}},
+        {<<"usage_bytes">>, integer},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.web_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"context_level">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:UsageFileSearchCallsResponse">>}
+) ->
+    [
+        {<<"data">>,
+            {array,
+                {model,
+                    <<"resource:types.admin.organization.usage_file_search_calls_response:Data">>}}},
+        {<<"has_more">>, boolean},
+        {<<"next_page">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"page">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.usage_images_response:Data">>}) ->
+    [
+        {<<"end_time">>, integer},
+        {<<"object">>, {enum, [<<"bucket">>]}},
+        {<<"results">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageCompletionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageEmbeddingsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageModerationsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageImagesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageAudioSpeechesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageAudioTranscriptionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageVectorStoresResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageFileSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageWebSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationCostsResult">>}
+                ]}}},
+        {<<"start_time">>, integer}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.costs.result">>]}},
+        {<<"amount">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationCostsResultAmount">>},
+                null
+            ]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"line_item">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"quantity">>, {one_of, [number, null]}},
+        {<<"quantity_unit">>,
+            {one_of, [
+                string,
+                {enum, [
+                    <<"tokens">>,
+                    <<"1000_tokens">>,
+                    <<"duration_seconds">>,
+                    <<"duration_minutes">>,
+                    <<"duration_hours">>,
+                    <<"gibibyte_hours">>,
+                    <<"images">>,
+                    <<"characters">>
+                ]},
+                null
+            ]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, {one_of, [string, null]}},
+        {<<"value">>, {one_of, [number, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_speeches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_transcriptions.result">>]}},
+        {<<"seconds">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.code_interpreter_sessions.result">>]}},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
+        {<<"output_tokens">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"batch">>, {one_of, [boolean, null]}},
+        {<<"input_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_12h_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_30m_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_tokens">>, {one_of, [integer, null]}},
+        {<<"input_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_uncached_tokens">>, {one_of, [integer, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"output_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"output_image_tokens">>, {one_of, [integer, null]}},
+        {<<"output_text_tokens">>, {one_of, [integer, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"service_tier">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.embeddings.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.file_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}},
+        {<<"vector_store_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.images.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"size">>, {one_of, [string, null]}},
+        {<<"source">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.moderations.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.usage.vector_stores.result">>]}},
+        {<<"usage_bytes">>, integer},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.web_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"context_level">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.usage_images_response:UsageImagesResponse">>}) ->
+    [
+        {<<"data">>,
+            {array, {model, <<"resource:types.admin.organization.usage_images_response:Data">>}}},
+        {<<"has_more">>, boolean},
+        {<<"next_page">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"page">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.usage_moderations_response:Data">>}) ->
+    [
+        {<<"end_time">>, integer},
+        {<<"object">>, {enum, [<<"bucket">>]}},
+        {<<"results">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageCompletionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageEmbeddingsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageModerationsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageImagesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageAudioSpeechesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageAudioTranscriptionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageVectorStoresResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageFileSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageWebSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationCostsResult">>}
+                ]}}},
+        {<<"start_time">>, integer}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.costs.result">>]}},
+        {<<"amount">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationCostsResultAmount">>},
+                null
+            ]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"line_item">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"quantity">>, {one_of, [number, null]}},
+        {<<"quantity_unit">>,
+            {one_of, [
+                string,
+                {enum, [
+                    <<"tokens">>,
+                    <<"1000_tokens">>,
+                    <<"duration_seconds">>,
+                    <<"duration_minutes">>,
+                    <<"duration_hours">>,
+                    <<"gibibyte_hours">>,
+                    <<"images">>,
+                    <<"characters">>
+                ]},
+                null
+            ]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, {one_of, [string, null]}},
+        {<<"value">>, {one_of, [number, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_speeches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_transcriptions.result">>]}},
+        {<<"seconds">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.code_interpreter_sessions.result">>]}},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
+        {<<"output_tokens">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"batch">>, {one_of, [boolean, null]}},
+        {<<"input_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_12h_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_30m_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_tokens">>, {one_of, [integer, null]}},
+        {<<"input_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_uncached_tokens">>, {one_of, [integer, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"output_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"output_image_tokens">>, {one_of, [integer, null]}},
+        {<<"output_text_tokens">>, {one_of, [integer, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"service_tier">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.embeddings.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.file_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}},
+        {<<"vector_store_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.images.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"size">>, {one_of, [string, null]}},
+        {<<"source">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.moderations.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.usage.vector_stores.result">>]}},
+        {<<"usage_bytes">>, integer},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.web_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"context_level">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:UsageModerationsResponse">>}
+) ->
+    [
+        {<<"data">>,
+            {array,
+                {model, <<"resource:types.admin.organization.usage_moderations_response:Data">>}}},
+        {<<"has_more">>, boolean},
+        {<<"next_page">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"page">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.usage_vector_stores_response:Data">>}) ->
+    [
+        {<<"end_time">>, integer},
+        {<<"object">>, {enum, [<<"bucket">>]}},
+        {<<"results">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageCompletionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageEmbeddingsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageModerationsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageImagesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageAudioSpeechesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageAudioTranscriptionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageVectorStoresResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageFileSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageWebSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationCostsResult">>}
+                ]}}},
+        {<<"start_time">>, integer}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.costs.result">>]}},
+        {<<"amount">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationCostsResultAmount">>},
+                null
+            ]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"line_item">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"quantity">>, {one_of, [number, null]}},
+        {<<"quantity_unit">>,
+            {one_of, [
+                string,
+                {enum, [
+                    <<"tokens">>,
+                    <<"1000_tokens">>,
+                    <<"duration_seconds">>,
+                    <<"duration_minutes">>,
+                    <<"duration_hours">>,
+                    <<"gibibyte_hours">>,
+                    <<"images">>,
+                    <<"characters">>
+                ]},
+                null
+            ]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, {one_of, [string, null]}},
+        {<<"value">>, {one_of, [number, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_speeches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_transcriptions.result">>]}},
+        {<<"seconds">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.code_interpreter_sessions.result">>]}},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
+        {<<"output_tokens">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"batch">>, {one_of, [boolean, null]}},
+        {<<"input_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_12h_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_30m_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_tokens">>, {one_of, [integer, null]}},
+        {<<"input_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_uncached_tokens">>, {one_of, [integer, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"output_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"output_image_tokens">>, {one_of, [integer, null]}},
+        {<<"output_text_tokens">>, {one_of, [integer, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"service_tier">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.embeddings.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.file_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}},
+        {<<"vector_store_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.images.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"size">>, {one_of, [string, null]}},
+        {<<"source">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.moderations.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.usage.vector_stores.result">>]}},
+        {<<"usage_bytes">>, integer},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.web_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"context_level">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:UsageVectorStoresResponse">>}
+) ->
+    [
+        {<<"data">>,
+            {array,
+                {model, <<"resource:types.admin.organization.usage_vector_stores_response:Data">>}}},
+        {<<"has_more">>, boolean},
+        {<<"next_page">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"page">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.usage_web_search_calls_response:Data">>}) ->
+    [
+        {<<"end_time">>, integer},
+        {<<"object">>, {enum, [<<"bucket">>]}},
+        {<<"results">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageCompletionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageEmbeddingsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageModerationsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageImagesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageAudioSpeechesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageAudioTranscriptionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageVectorStoresResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageFileSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageWebSearchesResult">>},
+                    {model,
+                        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationCostsResult">>}
+                ]}}},
+        {<<"start_time">>, integer}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.costs.result">>]}},
+        {<<"amount">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationCostsResultAmount">>},
+                null
+            ]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"line_item">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"quantity">>, {one_of, [number, null]}},
+        {<<"quantity_unit">>,
+            {one_of, [
+                string,
+                {enum, [
+                    <<"tokens">>,
+                    <<"1000_tokens">>,
+                    <<"duration_seconds">>,
+                    <<"duration_minutes">>,
+                    <<"duration_hours">>,
+                    <<"gibibyte_hours">>,
+                    <<"images">>,
+                    <<"characters">>
+                ]},
+                null
+            ]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, {one_of, [string, null]}},
+        {<<"value">>, {one_of, [number, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_speeches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.audio_transcriptions.result">>]}},
+        {<<"seconds">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.code_interpreter_sessions.result">>]}},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
+        {<<"output_tokens">>, integer},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"batch">>, {one_of, [boolean, null]}},
+        {<<"input_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_12h_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_30m_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cache_write_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_cached_tokens">>, {one_of, [integer, null]}},
+        {<<"input_image_tokens">>, {one_of, [integer, null]}},
+        {<<"input_text_tokens">>, {one_of, [integer, null]}},
+        {<<"input_uncached_tokens">>, {one_of, [integer, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"output_audio_tokens">>, {one_of, [integer, null]}},
+        {<<"output_image_tokens">>, {one_of, [integer, null]}},
+        {<<"output_text_tokens">>, {one_of, [integer, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"service_tier">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.embeddings.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.file_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}},
+        {<<"vector_store_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.images.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"size">>, {one_of, [string, null]}},
+        {<<"source">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"num_model_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.moderations.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"organization.usage.vector_stores.result">>]}},
+        {<<"usage_bytes">>, integer},
+        {<<"project_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, integer},
+        {<<"num_requests">>, integer},
+        {<<"object">>, {enum, [<<"organization.usage.web_searches.result">>]}},
+        {<<"api_key_id">>, {one_of, [string, null]}},
+        {<<"api_source">>, {one_of, [{enum, [<<"agents_api">>, <<"unlabeled">>]}, null]}},
+        {<<"context_level">>, {one_of, [string, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"user_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:UsageWebSearchCallsResponse">>}
+) ->
+    [
+        {<<"data">>,
+            {array,
+                {model,
+                    <<"resource:types.admin.organization.usage_web_search_calls_response:Data">>}}},
+        {<<"has_more">>, boolean},
+        {<<"next_page">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"page">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.user_delete_response:UserDeleteResponse">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"organization.user.deleted">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.users.role_create_response:RoleCreateResponse">>}
+) ->
+    [
+        {<<"object">>, {enum, [<<"user.role">>]}},
+        {<<"role">>, {model, <<"resource:types.admin.organization.role:Role">>}},
+        {<<"user">>,
+            {model, <<"resource:types.admin.organization.organization_user:OrganizationUser">>}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.users.role_delete_response:RoleDeleteResponse">>}
+) ->
+    [
+        {<<"deleted">>, boolean},
+        {<<"object">>, string}
+    ];
+checks({chat, <<"resource:types.admin.organization.users.role_list_response:AssignmentSource">>}) ->
+    [
+        {<<"principal_id">>, string},
+        {<<"principal_type">>, string}
+    ];
+checks({chat, <<"resource:types.admin.organization.users.role_list_response:RoleListResponse">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"assignment_sources">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.admin.organization.users.role_list_response:AssignmentSource">>}},
+                null
+            ]}},
+        {<<"created_at">>, {one_of, [integer, null]}},
+        {<<"created_by">>, {one_of, [string, null]}},
+        {<<"created_by_user_obj">>, {one_of, [{object, any}, null]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"metadata">>, {one_of, [{object, any}, null]}},
+        {<<"name">>, string},
+        {<<"permissions">>, {array, string}},
+        {<<"predefined_role">>, boolean},
+        {<<"resource_type">>, string},
+        {<<"updated_at">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.users.role_retrieve_response:AssignmentSource">>}
+) ->
+    [
+        {<<"principal_id">>, string},
+        {<<"principal_type">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.users.role_retrieve_response:RoleRetrieveResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"assignment_sources">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.admin.organization.users.role_retrieve_response:AssignmentSource">>}},
+                null
+            ]}},
+        {<<"created_at">>, {one_of, [integer, null]}},
+        {<<"created_by">>, {one_of, [string, null]}},
+        {<<"created_by_user_obj">>, {one_of, [{object, any}, null]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"metadata">>, {one_of, [{object, any}, null]}},
+        {<<"name">>, string},
+        {<<"permissions">>, {array, string}},
+        {<<"predefined_role">>, boolean},
+        {<<"resource_type">>, string},
+        {<<"updated_at">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_provider:AttributeTransformation">>}
+) ->
+    [
+        {<<"attribute">>, string},
+        {<<"expression">>, string}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.workload_identity_provider:VerificationDiscovery">>}
+) ->
+    [
+        {<<"discovery_url">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"discovery">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_provider:VerificationUploadedJwks">>}
+) ->
+    [
+        {<<"jwks">>, {object, any}},
+        {<<"type">>, {enum, [<<"uploaded_jwks">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_provider:WorkloadIdentityProvider">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"attribute_transformations">>,
+            {array,
+                {model,
+                    <<"resource:types.admin.organization.workload_identity_provider:AttributeTransformation">>}}},
+        {<<"audience">>, string},
+        {<<"created_at">>, integer},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"enabled">>, boolean},
+        {<<"issuer">>, string},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"organization.workload_identity_provider">>]}},
+        {<<"type">>, {enum, [<<"oidc">>]}},
+        {<<"updated_at">>, integer},
+        {<<"verification">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.workload_identity_provider:VerificationDiscovery">>},
+                {model,
+                    <<"resource:types.admin.organization.workload_identity_provider:VerificationUploadedJwks">>}
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_provider_deleted:WorkloadIdentityProviderDeleted">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"organization.workload_identity_provider.deleted">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_providers.federation_rule:FederationRule">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"attribute_matchers">>, {object, {one_of, [string, boolean, integer, number]}}},
+        {<<"created_at">>, integer},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"enabled">>, boolean},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"organization.workload_identity_federation_rule">>]}},
+        {<<"permissions">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.workload_identity_providers.federation_rule:PermissionsServiceAccountDefault">>},
+                {model,
+                    <<"resource:types.admin.organization.workload_identity_providers.federation_rule:PermissionsRestricted">>}
+            ]}},
+        {<<"project_id">>, string},
+        {<<"service_account_id">>, string},
+        {<<"updated_at">>, integer},
+        {<<"workload_identity_provider_id">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_providers.federation_rule:PermissionsRestricted">>}
+) ->
+    [
+        {<<"scopes">>, {array, string}},
+        {<<"type">>, {enum, [<<"restricted">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_providers.federation_rule:PermissionsServiceAccountDefault">>}
+) ->
+    [{<<"type">>, {enum, [<<"service_account_default">>]}}];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_providers.federation_rule_deleted:FederationRuleDeleted">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"organization.workload_identity_federation_rule.deleted">>]}}
+    ];
 checks(_) ->
     [].
 
@@ -26737,6 +32340,4454 @@ fields({chat, <<"resource:types.skills.skill_version:SkillVersion">>}) ->
         {<<"object">>, <<"object">>, required, raw},
         {<<"skill_id">>, <<"skill_id">>, required, raw},
         {<<"version">>, <<"version">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.admin_api_key:AdminAPIKey">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"expires_at">>, <<"expires_at">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"owner">>, <<"owner">>, required,
+            {chat, <<"resource:types.admin.organization.admin_api_key:Owner">>}},
+        {<<"redacted_value">>, <<"redacted_value">>, required, raw},
+        {<<"last_used_at">>, <<"last_used_at">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.admin_api_key:Owner">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"created_at">>, <<"created_at">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"object">>, <<"object">>, null, raw},
+        {<<"role">>, <<"role">>, null, raw},
+        {<<"type">>, <<"type">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.admin_api_key_create_response:AdminAPIKeyCreateResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"expires_at">>, <<"expires_at">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"owner">>, <<"owner">>, required,
+            {chat, <<"resource:types.admin.organization.admin_api_key:Owner">>}},
+        {<<"redacted_value">>, <<"redacted_value">>, required, raw},
+        {<<"last_used_at">>, <<"last_used_at">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"value">>, <<"value">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.admin_api_key_delete_response:AdminAPIKeyDeleteResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:APIKeyCreated">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"data">>, <<"data">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:APIKeyCreatedData">>}}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:APIKeyCreatedData">>}) ->
+    [{<<"scopes">>, <<"scopes">>, null, {list, raw}}];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:APIKeyDeleted">>}) ->
+    [{<<"id">>, <<"id">>, null, raw}];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:APIKeyUpdated">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"changes_requested">>, <<"changes_requested">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:APIKeyUpdatedChangesRequested">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:APIKeyUpdatedChangesRequested">>}
+) ->
+    [
+        {<<"expires_in_seconds">>, <<"expires_in_seconds">>, null, raw},
+        {<<"scopes">>, <<"scopes">>, null, {list, raw}}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:Actor">>}) ->
+    [
+        {<<"api_key">>, <<"api_key">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:ActorAPIKey">>}},
+        {<<"session">>, <<"session">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:ActorSession">>}},
+        {<<"type">>, <<"type">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:ActorAPIKey">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"service_account">>, <<"service_account">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:ActorAPIKeyServiceAccount">>}},
+        {<<"type">>, <<"type">>, null, raw},
+        {<<"user">>, <<"user">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:ActorAPIKeyUser">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:ActorAPIKeyServiceAccount">>}
+) ->
+    [{<<"id">>, <<"id">>, null, raw}];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:ActorAPIKeyUser">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"email">>, <<"email">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:ActorSession">>}) ->
+    [
+        {<<"ip_address">>, <<"ip_address">>, null, raw},
+        {<<"user">>, <<"user">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:ActorSessionUser">>}}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:ActorSessionUser">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"email">>, <<"email">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:AuditLogListResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"effective_at">>, <<"effective_at">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"actor">>, <<"actor">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:Actor">>}},
+        {<<"api_key.created">>, <<"api_key_created">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:APIKeyCreated">>}},
+        {<<"api_key.deleted">>, <<"api_key_deleted">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:APIKeyDeleted">>}},
+        {<<"api_key.updated">>, <<"api_key_updated">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:APIKeyUpdated">>}},
+        {<<"certificate.created">>, <<"certificate_created">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:CertificateCreated">>}},
+        {<<"certificate.deleted">>, <<"certificate_deleted">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:CertificateDeleted">>}},
+        {<<"certificate.updated">>, <<"certificate_updated">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:CertificateUpdated">>}},
+        {<<"certificates.activated">>, <<"certificates_activated">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:CertificatesActivated">>}},
+        {<<"certificates.deactivated">>, <<"certificates_deactivated">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:CertificatesDeactivated">>}},
+        {<<"checkpoint.permission.created">>, <<"checkpoint_permission_created">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:CheckpointPermissionCreated">>}},
+        {<<"checkpoint.permission.deleted">>, <<"checkpoint_permission_deleted">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:CheckpointPermissionDeleted">>}},
+        {<<"external_key.registered">>, <<"external_key_registered">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:ExternalKeyRegistered">>}},
+        {<<"external_key.removed">>, <<"external_key_removed">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:ExternalKeyRemoved">>}},
+        {<<"external_storage.registered">>, <<"external_storage_registered">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:ExternalStorageRegistered">>}},
+        {<<"external_storage.removed">>, <<"external_storage_removed">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:ExternalStorageRemoved">>}},
+        {<<"group.created">>, <<"group_created">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:GroupCreated">>}},
+        {<<"group.deleted">>, <<"group_deleted">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:GroupDeleted">>}},
+        {<<"group.updated">>, <<"group_updated">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:GroupUpdated">>}},
+        {<<"invite.accepted">>, <<"invite_accepted">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:InviteAccepted">>}},
+        {<<"invite.deleted">>, <<"invite_deleted">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:InviteDeleted">>}},
+        {<<"invite.sent">>, <<"invite_sent">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:InviteSent">>}},
+        {<<"ip_allowlist.config.activated">>, <<"ip_allowlist_config_activated">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistConfigActivated">>}},
+        {<<"ip_allowlist.config.deactivated">>, <<"ip_allowlist_config_deactivated">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistConfigDeactivated">>}},
+        {<<"ip_allowlist.created">>, <<"ip_allowlist_created">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistCreated">>}},
+        {<<"ip_allowlist.deleted">>, <<"ip_allowlist_deleted">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistDeleted">>}},
+        {<<"ip_allowlist.updated">>, <<"ip_allowlist_updated">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistUpdated">>}},
+        {<<"login.failed">>, <<"login_failed">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:LoginFailed">>}},
+        {<<"login.succeeded">>, <<"login_succeeded">>, null, raw},
+        {<<"logout.failed">>, <<"logout_failed">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:LogoutFailed">>}},
+        {<<"logout.succeeded">>, <<"logout_succeeded">>, null, raw},
+        {<<"organization.updated">>, <<"organization_updated">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:OrganizationUpdated">>}},
+        {<<"project">>, <<"project">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:Project">>}},
+        {<<"project.archived">>, <<"project_archived">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:ProjectArchived">>}},
+        {<<"project.created">>, <<"project_created">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:ProjectCreated">>}},
+        {<<"project.deleted">>, <<"project_deleted">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:ProjectDeleted">>}},
+        {<<"project.updated">>, <<"project_updated">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:ProjectUpdated">>}},
+        {<<"rate_limit.deleted">>, <<"rate_limit_deleted">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:RateLimitDeleted">>}},
+        {<<"rate_limit.updated">>, <<"rate_limit_updated">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:RateLimitUpdated">>}},
+        {<<"role.assignment.created">>, <<"role_assignment_created">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:RoleAssignmentCreated">>}},
+        {<<"role.assignment.deleted">>, <<"role_assignment_deleted">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:RoleAssignmentDeleted">>}},
+        {<<"role.bound_to_resource">>, <<"role_bound_to_resource">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:RoleBoundToResource">>}},
+        {<<"role.created">>, <<"role_created">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:RoleCreated">>}},
+        {<<"role.deleted">>, <<"role_deleted">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:RoleDeleted">>}},
+        {<<"role.unbound_from_resource">>, <<"role_unbound_from_resource">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:RoleUnboundFromResource">>}},
+        {<<"role.updated">>, <<"role_updated">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:RoleUpdated">>}},
+        {<<"scim.disabled">>, <<"scim_disabled">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:ScimDisabled">>}},
+        {<<"scim.enabled">>, <<"scim_enabled">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:ScimEnabled">>}},
+        {<<"service_account.created">>, <<"service_account_created">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountCreated">>}},
+        {<<"service_account.deleted">>, <<"service_account_deleted">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountDeleted">>}},
+        {<<"service_account.updated">>, <<"service_account_updated">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountUpdated">>}},
+        {<<"user.added">>, <<"user_added">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:UserAdded">>}},
+        {<<"user.deleted">>, <<"user_deleted">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:UserDeleted">>}},
+        {<<"user.updated">>, <<"user_updated">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:UserUpdated">>}},
+        {<<"workload_identity_provider_mapping.created">>,
+            <<"workload_identity_provider_mapping_created">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderMappingCreated">>}},
+        {<<"workload_identity_provider_mapping.deleted">>,
+            <<"workload_identity_provider_mapping_deleted">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderMappingDeleted">>}},
+        {<<"workload_identity_provider_mapping.updated">>,
+            <<"workload_identity_provider_mapping_updated">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderMappingUpdated">>}},
+        {<<"workload_identity_provider.created">>, <<"workload_identity_provider_created">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderCreated">>}},
+        {<<"workload_identity_provider.deleted">>, <<"workload_identity_provider_deleted">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderDeleted">>}},
+        {<<"workload_identity_provider.updated">>, <<"workload_identity_provider_updated">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderUpdated">>}}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:CertificateCreated">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:CertificateDeleted">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"certificate">>, <<"certificate">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:CertificateUpdated">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:CertificatesActivated">>}
+) ->
+    [
+        {<<"certificates">>, <<"certificates">>, null,
+            {list,
+                {chat,
+                    <<"resource:types.admin.organization.audit_log_list_response:CertificatesActivatedCertificate">>}}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:CertificatesActivatedCertificate">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:CertificatesDeactivated">>}
+) ->
+    [
+        {<<"certificates">>, <<"certificates">>, null,
+            {list,
+                {chat,
+                    <<"resource:types.admin.organization.audit_log_list_response:CertificatesDeactivatedCertificate">>}}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:CertificatesDeactivatedCertificate">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:CheckpointPermissionCreated">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"data">>, <<"data">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:CheckpointPermissionCreatedData">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:CheckpointPermissionCreatedData">>}
+) ->
+    [
+        {<<"fine_tuned_model_checkpoint">>, <<"fine_tuned_model_checkpoint">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:CheckpointPermissionDeleted">>}
+) ->
+    [{<<"id">>, <<"id">>, null, raw}];
+fields(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:ExternalKeyRegistered">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"data">>, <<"data">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:ExternalKeyRemoved">>}) ->
+    [{<<"id">>, <<"id">>, null, raw}];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:ExternalStorageRegistered">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"data">>, <<"data">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:ExternalStorageRegisteredData">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:ExternalStorageRegisteredData">>}
+) ->
+    [
+        {<<"geography">>, <<"geography">>, null, raw},
+        {<<"provider">>, <<"provider">>, null,
+            {resource_union, [
+                {<<"aws">>,
+                    {chat,
+                        <<"resource:types.admin.organization.aws_external_storage_provider:AwsExternalStorageProvider">>}},
+                {<<"azure">>,
+                    {chat,
+                        <<"resource:types.admin.organization.azure_external_storage_provider:AzureExternalStorageProvider">>}},
+                {<<"gcp">>,
+                    {chat,
+                        <<"resource:types.admin.organization.gcp_external_storage_provider:GcpExternalStorageProvider">>}},
+                {<<"oci">>,
+                    {chat,
+                        <<"resource:types.admin.organization.oci_external_storage_provider:OciExternalStorageProvider">>}}
+            ]}}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:ExternalStorageRemoved">>}
+) ->
+    [{<<"id">>, <<"id">>, null, raw}];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:GroupCreated">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"data">>, <<"data">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:GroupCreatedData">>}}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:GroupCreatedData">>}) ->
+    [{<<"group_name">>, <<"group_name">>, null, raw}];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:GroupDeleted">>}) ->
+    [{<<"id">>, <<"id">>, null, raw}];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:GroupUpdated">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"changes_requested">>, <<"changes_requested">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:GroupUpdatedChangesRequested">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:GroupUpdatedChangesRequested">>}
+) ->
+    [{<<"group_name">>, <<"group_name">>, null, raw}];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistConfigActivated">>}
+) ->
+    [
+        {<<"configs">>, <<"configs">>, null,
+            {list,
+                {chat,
+                    <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistConfigActivatedConfig">>}}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistConfigActivatedConfig">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistConfigDeactivated">>}
+) ->
+    [
+        {<<"configs">>, <<"configs">>, null,
+            {list,
+                {chat,
+                    <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistConfigDeactivatedConfig">>}}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistConfigDeactivatedConfig">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistCreated">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"allowed_ips">>, <<"allowed_ips">>, null, {list, raw}},
+        {<<"name">>, <<"name">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistDeleted">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"allowed_ips">>, <<"allowed_ips">>, null, {list, raw}},
+        {<<"name">>, <<"name">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:IPAllowlistUpdated">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"allowed_ips">>, <<"allowed_ips">>, null, {list, raw}}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:InviteAccepted">>}) ->
+    [{<<"id">>, <<"id">>, null, raw}];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:InviteDeleted">>}) ->
+    [{<<"id">>, <<"id">>, null, raw}];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:InviteSent">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"data">>, <<"data">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:InviteSentData">>}}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:InviteSentData">>}) ->
+    [
+        {<<"email">>, <<"email">>, null, raw},
+        {<<"role">>, <<"role">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:LoginFailed">>}) ->
+    [
+        {<<"error_code">>, <<"error_code">>, null, raw},
+        {<<"error_message">>, <<"error_message">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:LogoutFailed">>}) ->
+    [
+        {<<"error_code">>, <<"error_code">>, null, raw},
+        {<<"error_message">>, <<"error_message">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:OrganizationUpdated">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"changes_requested">>, <<"changes_requested">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:OrganizationUpdatedChangesRequested">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:OrganizationUpdatedChangesRequested">>}
+) ->
+    [
+        {<<"api_call_logging">>, <<"api_call_logging">>, null, raw},
+        {<<"api_call_logging_project_ids">>, <<"api_call_logging_project_ids">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"threads_ui_visibility">>, <<"threads_ui_visibility">>, null, raw},
+        {<<"title">>, <<"title">>, null, raw},
+        {<<"usage_dashboard_visibility">>, <<"usage_dashboard_visibility">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:Project">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:ProjectArchived">>}) ->
+    [{<<"id">>, <<"id">>, null, raw}];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:ProjectCreated">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"data">>, <<"data">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:ProjectCreatedData">>}}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:ProjectCreatedData">>}) ->
+    [
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"title">>, <<"title">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:ProjectDeleted">>}) ->
+    [{<<"id">>, <<"id">>, null, raw}];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:ProjectUpdated">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"changes_requested">>, <<"changes_requested">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:ProjectUpdatedChangesRequested">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:ProjectUpdatedChangesRequested">>}
+) ->
+    [{<<"title">>, <<"title">>, null, raw}];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:RateLimitDeleted">>}) ->
+    [{<<"id">>, <<"id">>, null, raw}];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:RateLimitUpdated">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"changes_requested">>, <<"changes_requested">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:RateLimitUpdatedChangesRequested">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:RateLimitUpdatedChangesRequested">>}
+) ->
+    [
+        {<<"batch_1_day_max_input_tokens">>, <<"batch_1_day_max_input_tokens">>, null, raw},
+        {<<"max_audio_megabytes_per_1_minute">>, <<"max_audio_megabytes_per_1_minute">>, null, raw},
+        {<<"max_images_per_1_minute">>, <<"max_images_per_1_minute">>, null, raw},
+        {<<"max_requests_per_1_day">>, <<"max_requests_per_1_day">>, null, raw},
+        {<<"max_requests_per_1_minute">>, <<"max_requests_per_1_minute">>, null, raw},
+        {<<"max_tokens_per_1_minute">>, <<"max_tokens_per_1_minute">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:RoleAssignmentCreated">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"principal_id">>, <<"principal_id">>, null, raw},
+        {<<"principal_type">>, <<"principal_type">>, null, raw},
+        {<<"resource_id">>, <<"resource_id">>, null, raw},
+        {<<"resource_type">>, <<"resource_type">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:RoleAssignmentDeleted">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"principal_id">>, <<"principal_id">>, null, raw},
+        {<<"principal_type">>, <<"principal_type">>, null, raw},
+        {<<"resource_id">>, <<"resource_id">>, null, raw},
+        {<<"resource_type">>, <<"resource_type">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:RoleBoundToResource">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"connector_id">>, <<"connector_id">>, null, raw},
+        {<<"connector_name">>, <<"connector_name">>, null, raw},
+        {<<"enabled">>, <<"enabled">>, null, raw},
+        {<<"permissions">>, <<"permissions">>, null, {list, raw}},
+        {<<"resource_id">>, <<"resource_id">>, null, raw},
+        {<<"resource_type">>, <<"resource_type">>, null, raw},
+        {<<"role_id">>, <<"role_id">>, null, raw},
+        {<<"source">>, <<"source">>, null, raw},
+        {<<"workspace_id">>, <<"workspace_id">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:RoleCreated">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"permissions">>, <<"permissions">>, null, {list, raw}},
+        {<<"resource_id">>, <<"resource_id">>, null, raw},
+        {<<"resource_type">>, <<"resource_type">>, null, raw},
+        {<<"role_name">>, <<"role_name">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:RoleDeleted">>}) ->
+    [{<<"id">>, <<"id">>, null, raw}];
+fields(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:RoleUnboundFromResource">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"connector_id">>, <<"connector_id">>, null, raw},
+        {<<"connector_name">>, <<"connector_name">>, null, raw},
+        {<<"enabled">>, <<"enabled">>, null, raw},
+        {<<"permissions">>, <<"permissions">>, null, {list, raw}},
+        {<<"resource_id">>, <<"resource_id">>, null, raw},
+        {<<"resource_type">>, <<"resource_type">>, null, raw},
+        {<<"role_id">>, <<"role_id">>, null, raw},
+        {<<"source">>, <<"source">>, null, raw},
+        {<<"workspace_id">>, <<"workspace_id">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:RoleUpdated">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"changes_requested">>, <<"changes_requested">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:RoleUpdatedChangesRequested">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:RoleUpdatedChangesRequested">>}
+) ->
+    [
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"metadata">>, <<"metadata">>, null, raw},
+        {<<"permissions_added">>, <<"permissions_added">>, null, {list, raw}},
+        {<<"permissions_removed">>, <<"permissions_removed">>, null, {list, raw}},
+        {<<"resource_id">>, <<"resource_id">>, null, raw},
+        {<<"resource_type">>, <<"resource_type">>, null, raw},
+        {<<"role_name">>, <<"role_name">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:ScimDisabled">>}) ->
+    [{<<"id">>, <<"id">>, null, raw}];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:ScimEnabled">>}) ->
+    [{<<"id">>, <<"id">>, null, raw}];
+fields(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountCreated">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"data">>, <<"data">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountCreatedData">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountCreatedData">>}
+) ->
+    [{<<"role">>, <<"role">>, null, raw}];
+fields(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountDeleted">>}
+) ->
+    [{<<"id">>, <<"id">>, null, raw}];
+fields(
+    {chat, <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountUpdated">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"changes_requested">>, <<"changes_requested">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountUpdatedChangesRequested">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:ServiceAccountUpdatedChangesRequested">>}
+) ->
+    [{<<"role">>, <<"role">>, null, raw}];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:UserAdded">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"data">>, <<"data">>, null,
+            {chat, <<"resource:types.admin.organization.audit_log_list_response:UserAddedData">>}}
+    ];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:UserAddedData">>}) ->
+    [{<<"role">>, <<"role">>, null, raw}];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:UserDeleted">>}) ->
+    [{<<"id">>, <<"id">>, null, raw}];
+fields({chat, <<"resource:types.admin.organization.audit_log_list_response:UserUpdated">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"changes_requested">>, <<"changes_requested">>, null,
+            {chat,
+                <<"resource:types.admin.organization.audit_log_list_response:UserUpdatedChangesRequested">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:UserUpdatedChangesRequested">>}
+) ->
+    [{<<"role">>, <<"role">>, null, raw}];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderCreated">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"data">>, <<"data">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderDeleted">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderMappingCreated">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"data">>, <<"data">>, null, raw},
+        {<<"identity_provider_id">>, <<"identity_provider_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderMappingDeleted">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"identity_provider_id">>, <<"identity_provider_id">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"service_account_id">>, <<"service_account_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderMappingUpdated">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"changes_requested">>, <<"changes_requested">>, null, raw},
+        {<<"identity_provider_id">>, <<"identity_provider_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:WorkloadIdentityProviderUpdated">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"changes_requested">>, <<"changes_requested">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.aws_external_storage_provider:AwsExternalStorageProvider">>}
+) ->
+    [
+        {<<"account_id">>, <<"account_id">>, required, raw},
+        {<<"bucket">>, <<"bucket">>, required, raw},
+        {<<"external_id">>, <<"external_id">>, required, raw},
+        {<<"region">>, <<"region">>, required, raw},
+        {<<"role_arn">>, <<"role_arn">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.azure_external_storage_provider:AzureExternalStorageProvider">>}
+) ->
+    [
+        {<<"account_name">>, <<"account_name">>, required, raw},
+        {<<"container">>, <<"container">>, required, raw},
+        {<<"region">>, <<"region">>, required, raw},
+        {<<"resource_group">>, <<"resource_group">>, required, raw},
+        {<<"subscription_id">>, <<"subscription_id">>, required, raw},
+        {<<"tenant_id">>, <<"tenant_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.certificate:Certificate">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"certificate_details">>, <<"certificate_details">>, required,
+            {chat, <<"resource:types.admin.organization.certificate:CertificateDetails">>}},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"active">>, <<"active">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.certificate:CertificateDetails">>}) ->
+    [
+        {<<"content">>, <<"content">>, null, raw},
+        {<<"expires_at">>, <<"expires_at">>, null, raw},
+        {<<"valid_at">>, <<"valid_at">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.certificate_activate_response:CertificateActivateResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"active">>, <<"active">>, required, raw},
+        {<<"certificate_details">>, <<"certificate_details">>, required,
+            {chat,
+                <<"resource:types.admin.organization.certificate_activate_response:CertificateDetails">>}},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.certificate_activate_response:CertificateDetails">>}
+) ->
+    [
+        {<<"expires_at">>, <<"expires_at">>, null, raw},
+        {<<"valid_at">>, <<"valid_at">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.certificate_deactivate_response:CertificateDeactivateResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"active">>, <<"active">>, required, raw},
+        {<<"certificate_details">>, <<"certificate_details">>, required,
+            {chat,
+                <<"resource:types.admin.organization.certificate_deactivate_response:CertificateDetails">>}},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.certificate_deactivate_response:CertificateDetails">>}
+) ->
+    [
+        {<<"expires_at">>, <<"expires_at">>, null, raw},
+        {<<"valid_at">>, <<"valid_at">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.certificate_delete_response:CertificateDeleteResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.certificate_list_response:CertificateDetails">>}
+) ->
+    [
+        {<<"expires_at">>, <<"expires_at">>, null, raw},
+        {<<"valid_at">>, <<"valid_at">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.certificate_list_response:CertificateListResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"active">>, <<"active">>, required, raw},
+        {<<"certificate_details">>, <<"certificate_details">>, required,
+            {chat,
+                <<"resource:types.admin.organization.certificate_list_response:CertificateDetails">>}},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.external_key:ExternalKey">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"api_project_ids">>, <<"api_project_ids">>, required, {list, raw}},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"workspace_id">>, <<"workspace_id">>, required, raw},
+        {<<"audience">>, <<"audience">>, null, raw},
+        {<<"external_id">>, <<"external_id">>, null, raw},
+        {<<"key_name">>, <<"key_name">>, null, raw},
+        {<<"key_ocid">>, <<"key_ocid">>, null, raw},
+        {<<"key_version">>, <<"key_version">>, null, raw},
+        {<<"key_version_ocid">>, <<"key_version_ocid">>, null, raw},
+        {<<"kms_arn">>, <<"kms_arn">>, null, raw},
+        {<<"kms_key_location">>, <<"kms_key_location">>, null, raw},
+        {<<"kms_key_name">>, <<"kms_key_name">>, null, raw},
+        {<<"kms_key_ring_name">>, <<"kms_key_ring_name">>, null, raw},
+        {<<"kms_key_version">>, <<"kms_key_version">>, null, raw},
+        {<<"kms_project_id">>, <<"kms_project_id">>, null, raw},
+        {<<"purpose">>, <<"purpose">>, null, raw},
+        {<<"region">>, <<"region">>, null, raw},
+        {<<"role_arn">>, <<"role_arn">>, null, raw},
+        {<<"tenant_id">>, <<"tenant_id">>, null, raw},
+        {<<"vault_ocid">>, <<"vault_ocid">>, null, raw},
+        {<<"vault_uri">>, <<"vault_uri">>, null, raw},
+        {<<"workload_identity_pool_id">>, <<"workload_identity_pool_id">>, null, raw},
+        {<<"workload_identity_project_number">>, <<"workload_identity_project_number">>, null, raw},
+        {<<"workload_identity_provider_id">>, <<"workload_identity_provider_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.external_key_validate_response:ExternalKeyValidateResponse">>}
+) ->
+    [{<<"status">>, <<"status">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.external_storage_configuration:ExternalStorageConfiguration">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"geography">>, <<"geography">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, required, raw},
+        {<<"provider">>, <<"provider">>, required,
+            {resource_union, [
+                {<<"aws">>,
+                    {chat,
+                        <<"resource:types.admin.organization.aws_external_storage_provider:AwsExternalStorageProvider">>}},
+                {<<"azure">>,
+                    {chat,
+                        <<"resource:types.admin.organization.azure_external_storage_provider:AzureExternalStorageProvider">>}},
+                {<<"gcp">>,
+                    {chat,
+                        <<"resource:types.admin.organization.gcp_external_storage_provider:GcpExternalStorageProvider">>}},
+                {<<"oci">>,
+                    {chat,
+                        <<"resource:types.admin.organization.oci_external_storage_provider:OciExternalStorageProvider">>}}
+            ]}},
+        {<<"status">>, <<"status">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.external_storage_deleted:ExternalStorageDeleted">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.gcp_external_storage_provider:GcpExternalStorageProvider">>}
+) ->
+    [
+        {<<"audience">>, <<"audience">>, required, raw},
+        {<<"bucket">>, <<"bucket">>, required, raw},
+        {<<"region">>, <<"region">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"workload_identity_pool_id">>, <<"workload_identity_pool_id">>, required, raw},
+        {<<"workload_identity_project_number">>, <<"workload_identity_project_number">>, required,
+            raw},
+        {<<"workload_identity_provider_id">>, <<"workload_identity_provider_id">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.group:Group">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"group_type">>, <<"group_type">>, required, raw},
+        {<<"is_scim_managed">>, <<"is_scim_managed">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.group_delete_response:GroupDeleteResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.group_update_response:GroupUpdateResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"is_scim_managed">>, <<"is_scim_managed">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.groups.organization_group_user:OrganizationGroupUser">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"email">>, <<"email">>, null, raw},
+        {<<"name">>, <<"name">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.groups.role_create_response:Group">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"scim_managed">>, <<"scim_managed">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.groups.role_create_response:RoleCreateResponse">>}
+) ->
+    [
+        {<<"group">>, <<"group">>, required,
+            {chat, <<"resource:types.admin.organization.groups.role_create_response:Group">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"role">>, <<"role">>, required,
+            {chat, <<"resource:types.admin.organization.role:Role">>}}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.groups.role_delete_response:RoleDeleteResponse">>}
+) ->
+    [
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.groups.role_list_response:AssignmentSource">>}) ->
+    [
+        {<<"principal_id">>, <<"principal_id">>, required, raw},
+        {<<"principal_type">>, <<"principal_type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.groups.role_list_response:RoleListResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"assignment_sources">>, <<"assignment_sources">>, null,
+            {list,
+                {chat,
+                    <<"resource:types.admin.organization.groups.role_list_response:AssignmentSource">>}}},
+        {<<"created_at">>, <<"created_at">>, null, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw},
+        {<<"created_by_user_obj">>, <<"created_by_user_obj">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"metadata">>, <<"metadata">>, null, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"permissions">>, <<"permissions">>, required, {list, raw}},
+        {<<"predefined_role">>, <<"predefined_role">>, required, raw},
+        {<<"resource_type">>, <<"resource_type">>, required, raw},
+        {<<"updated_at">>, <<"updated_at">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.groups.role_retrieve_response:AssignmentSource">>}
+) ->
+    [
+        {<<"principal_id">>, <<"principal_id">>, required, raw},
+        {<<"principal_type">>, <<"principal_type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.groups.role_retrieve_response:RoleRetrieveResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"assignment_sources">>, <<"assignment_sources">>, null,
+            {list,
+                {chat,
+                    <<"resource:types.admin.organization.groups.role_retrieve_response:AssignmentSource">>}}},
+        {<<"created_at">>, <<"created_at">>, null, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw},
+        {<<"created_by_user_obj">>, <<"created_by_user_obj">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"metadata">>, <<"metadata">>, null, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"permissions">>, <<"permissions">>, required, {list, raw}},
+        {<<"predefined_role">>, <<"predefined_role">>, required, raw},
+        {<<"resource_type">>, <<"resource_type">>, required, raw},
+        {<<"updated_at">>, <<"updated_at">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.groups.user_create_response:UserCreateResponse">>}
+) ->
+    [
+        {<<"group_id">>, <<"group_id">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"user_id">>, <<"user_id">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.groups.user_delete_response:UserDeleteResponse">>}
+) ->
+    [
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.groups.user_retrieve_response:UserRetrieveResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"email">>, <<"email">>, null, raw},
+        {<<"is_service_account">>, <<"is_service_account">>, null, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"picture">>, <<"picture">>, null, raw},
+        {<<"user_type">>, <<"user_type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.invite:Invite">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"email">>, <<"email">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"projects">>, <<"projects">>, required,
+            {list, {chat, <<"resource:types.admin.organization.invite:Project">>}}},
+        {<<"role">>, <<"role">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"accepted_at">>, <<"accepted_at">>, null, raw},
+        {<<"expires_at">>, <<"expires_at">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.invite:Project">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"role">>, <<"role">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.invite_delete_response:InviteDeleteResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.oci_external_storage_provider:OciExternalStorageProvider">>}
+) ->
+    [
+        {<<"bucket">>, <<"bucket">>, required, raw},
+        {<<"region">>, <<"region">>, required, raw},
+        {<<"tenancy_ocid">>, <<"tenancy_ocid">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.organization_data_retention:OrganizationDataRetention">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.organization_spend_alert:NotificationChannel">>}
+) ->
+    [
+        {<<"recipients">>, <<"recipients">>, required, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"subject_prefix">>, <<"subject_prefix">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.organization_spend_alert:OrganizationSpendAlert">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"currency">>, <<"currency">>, required, raw},
+        {<<"interval">>, <<"interval">>, required, raw},
+        {<<"notification_channel">>, <<"notification_channel">>, required,
+            {chat,
+                <<"resource:types.admin.organization.organization_spend_alert:NotificationChannel">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"threshold_amount">>, <<"threshold_amount">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.organization_spend_alert_deleted:OrganizationSpendAlertDeleted">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.organization_spend_limit:Enforcement">>}) ->
+    [{<<"status">>, <<"status">>, required, raw}];
+fields(
+    {chat, <<"resource:types.admin.organization.organization_spend_limit:OrganizationSpendLimit">>}
+) ->
+    [
+        {<<"currency">>, <<"currency">>, required, raw},
+        {<<"enforcement">>, <<"enforcement">>, required,
+            {chat, <<"resource:types.admin.organization.organization_spend_limit:Enforcement">>}},
+        {<<"interval">>, <<"interval">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"threshold_amount">>, <<"threshold_amount">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.organization_spend_limit_deleted:OrganizationSpendLimitDeleted">>}
+) ->
+    [
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.organization_user:OrganizationUser">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"added_at">>, <<"added_at">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_last_used_at">>, <<"api_key_last_used_at">>, null, raw},
+        {<<"created">>, <<"created">>, null, raw},
+        {<<"developer_persona">>, <<"developer_persona">>, null, raw},
+        {<<"email">>, <<"email">>, null, raw},
+        {<<"is_default">>, <<"is_default">>, null, raw},
+        {<<"is_scale_tier_authorized_purchaser">>, <<"is_scale_tier_authorized_purchaser">>, null,
+            raw},
+        {<<"is_scim_managed">>, <<"is_scim_managed">>, null, raw},
+        {<<"is_service_account">>, <<"is_service_account">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"projects">>, <<"projects">>, null,
+            {chat, <<"resource:types.admin.organization.organization_user:Projects">>}},
+        {<<"role">>, <<"role">>, null, raw},
+        {<<"technical_level">>, <<"technical_level">>, null, raw},
+        {<<"user">>, <<"user">>, null,
+            {chat, <<"resource:types.admin.organization.organization_user:User">>}}
+    ];
+fields({chat, <<"resource:types.admin.organization.organization_user:Projects">>}) ->
+    [
+        {<<"data">>, <<"data">>, required,
+            {list, {chat, <<"resource:types.admin.organization.organization_user:ProjectsData">>}}},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.organization_user:ProjectsData">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"role">>, <<"role">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.organization_user:User">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"banned">>, <<"banned">>, null, raw},
+        {<<"banned_at">>, <<"banned_at">>, null, raw},
+        {<<"email">>, <<"email">>, null, raw},
+        {<<"enabled">>, <<"enabled">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"picture">>, <<"picture">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.project:Project">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"archived_at">>, <<"archived_at">>, null, raw},
+        {<<"external_key_id">>, <<"external_key_id">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"residency">>, <<"residency">>, null, raw},
+        {<<"status">>, <<"status">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.api_key_delete_response:APIKeyDeleteResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.certificate_activate_response:CertificateActivateResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"active">>, <<"active">>, required, raw},
+        {<<"certificate_details">>, <<"certificate_details">>, required,
+            {chat,
+                <<"resource:types.admin.organization.projects.certificate_activate_response:CertificateDetails">>}},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.certificate_activate_response:CertificateDetails">>}
+) ->
+    [
+        {<<"expires_at">>, <<"expires_at">>, null, raw},
+        {<<"valid_at">>, <<"valid_at">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.certificate_deactivate_response:CertificateDeactivateResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"active">>, <<"active">>, required, raw},
+        {<<"certificate_details">>, <<"certificate_details">>, required,
+            {chat,
+                <<"resource:types.admin.organization.projects.certificate_deactivate_response:CertificateDetails">>}},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.certificate_deactivate_response:CertificateDetails">>}
+) ->
+    [
+        {<<"expires_at">>, <<"expires_at">>, null, raw},
+        {<<"valid_at">>, <<"valid_at">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.certificate_list_response:CertificateDetails">>}
+) ->
+    [
+        {<<"expires_at">>, <<"expires_at">>, null, raw},
+        {<<"valid_at">>, <<"valid_at">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.certificate_list_response:CertificateListResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"active">>, <<"active">>, required, raw},
+        {<<"certificate_details">>, <<"certificate_details">>, required,
+            {chat,
+                <<"resource:types.admin.organization.projects.certificate_list_response:CertificateDetails">>}},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.group_delete_response:GroupDeleteResponse">>}
+) ->
+    [
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.projects.groups.role_create_response:Group">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"scim_managed">>, <<"scim_managed">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.groups.role_create_response:RoleCreateResponse">>}
+) ->
+    [
+        {<<"group">>, <<"group">>, required,
+            {chat,
+                <<"resource:types.admin.organization.projects.groups.role_create_response:Group">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"role">>, <<"role">>, required,
+            {chat, <<"resource:types.admin.organization.role:Role">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.groups.role_delete_response:RoleDeleteResponse">>}
+) ->
+    [
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.groups.role_list_response:AssignmentSource">>}
+) ->
+    [
+        {<<"principal_id">>, <<"principal_id">>, required, raw},
+        {<<"principal_type">>, <<"principal_type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.groups.role_list_response:RoleListResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"assignment_sources">>, <<"assignment_sources">>, null,
+            {list,
+                {chat,
+                    <<"resource:types.admin.organization.projects.groups.role_list_response:AssignmentSource">>}}},
+        {<<"created_at">>, <<"created_at">>, null, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw},
+        {<<"created_by_user_obj">>, <<"created_by_user_obj">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"metadata">>, <<"metadata">>, null, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"permissions">>, <<"permissions">>, required, {list, raw}},
+        {<<"predefined_role">>, <<"predefined_role">>, required, raw},
+        {<<"resource_type">>, <<"resource_type">>, required, raw},
+        {<<"updated_at">>, <<"updated_at">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.groups.role_retrieve_response:AssignmentSource">>}
+) ->
+    [
+        {<<"principal_id">>, <<"principal_id">>, required, raw},
+        {<<"principal_type">>, <<"principal_type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.groups.role_retrieve_response:RoleRetrieveResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"assignment_sources">>, <<"assignment_sources">>, null,
+            {list,
+                {chat,
+                    <<"resource:types.admin.organization.projects.groups.role_retrieve_response:AssignmentSource">>}}},
+        {<<"created_at">>, <<"created_at">>, null, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw},
+        {<<"created_by_user_obj">>, <<"created_by_user_obj">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"metadata">>, <<"metadata">>, null, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"permissions">>, <<"permissions">>, required, {list, raw}},
+        {<<"predefined_role">>, <<"predefined_role">>, required, raw},
+        {<<"resource_type">>, <<"resource_type">>, required, raw},
+        {<<"updated_at">>, <<"updated_at">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.projects.project_api_key:Owner">>}) ->
+    [
+        {<<"service_account">>, <<"service_account">>, null,
+            {chat,
+                <<"resource:types.admin.organization.projects.project_api_key:OwnerServiceAccount">>}},
+        {<<"type">>, <<"type">>, null, raw},
+        {<<"user">>, <<"user">>, null,
+            {chat, <<"resource:types.admin.organization.projects.project_api_key:OwnerUser">>}}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.projects.project_api_key:OwnerServiceAccount">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"role">>, <<"role">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.projects.project_api_key:OwnerUser">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"email">>, <<"email">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"role">>, <<"role">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.projects.project_api_key:ProjectAPIKey">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"last_used_at">>, <<"last_used_at">>, null, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"owner">>, <<"owner">>, required,
+            {chat, <<"resource:types.admin.organization.projects.project_api_key:Owner">>}},
+        {<<"owner_project_access">>, <<"owner_project_access">>, required, raw},
+        {<<"redacted_value">>, <<"redacted_value">>, required, raw},
+        {<<"expires_at">>, <<"expires_at">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_data_retention:ProjectDataRetention">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.projects.project_group:ProjectGroup">>}) ->
+    [
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"group_id">>, <<"group_id">>, required, raw},
+        {<<"group_name">>, <<"group_name">>, required, raw},
+        {<<"group_type">>, <<"group_type">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:CodeInterpreter">>}
+) ->
+    [{<<"enabled">>, <<"enabled">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:FileSearch">>}
+) ->
+    [{<<"enabled">>, <<"enabled">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:ImageGeneration">>}
+) ->
+    [{<<"enabled">>, <<"enabled">>, required, raw}];
+fields(
+    {chat, <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:Mcp">>}
+) ->
+    [{<<"enabled">>, <<"enabled">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:ProjectHostedToolPermissions">>}
+) ->
+    [
+        {<<"code_interpreter">>, <<"code_interpreter">>, required,
+            {chat,
+                <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:CodeInterpreter">>}},
+        {<<"file_search">>, <<"file_search">>, required,
+            {chat,
+                <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:FileSearch">>}},
+        {<<"image_generation">>, <<"image_generation">>, required,
+            {chat,
+                <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:ImageGeneration">>}},
+        {<<"mcp">>, <<"mcp">>, required,
+            {chat,
+                <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:Mcp">>}},
+        {<<"web_search">>, <<"web_search">>, required,
+            {chat,
+                <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:WebSearch">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_hosted_tool_permissions:WebSearch">>}
+) ->
+    [{<<"enabled">>, <<"enabled">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_model_permissions:ProjectModelPermissions">>}
+) ->
+    [
+        {<<"mode">>, <<"mode">>, required, raw},
+        {<<"model_ids">>, <<"api_model_ids">>, required, {list, raw}},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_model_permissions_deleted:ProjectModelPermissionsDeleted">>}
+) ->
+    [
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.projects.project_rate_limit:ProjectRateLimit">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"max_requests_per_1_minute">>, <<"max_requests_per_1_minute">>, required, raw},
+        {<<"max_tokens_per_1_minute">>, <<"max_tokens_per_1_minute">>, required, raw},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"batch_1_day_max_input_tokens">>, <<"batch_1_day_max_input_tokens">>, null, raw},
+        {<<"max_audio_megabytes_per_1_minute">>, <<"max_audio_megabytes_per_1_minute">>, null, raw},
+        {<<"max_images_per_1_minute">>, <<"max_images_per_1_minute">>, null, raw},
+        {<<"max_requests_per_1_day">>, <<"max_requests_per_1_day">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_service_account:ProjectServiceAccount">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"role">>, <<"role">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_service_tier_settings:ProjectServiceTierSettings">>}
+) ->
+    [
+        {<<"default">>, <<"default">>, required, raw},
+        {<<"enabled_tiers">>, <<"enabled_tiers">>, required, {json_union, [raw, {list, raw}]}},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.projects.project_spend_alert:NotificationChannel">>}
+) ->
+    [
+        {<<"recipients">>, <<"recipients">>, required, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"subject_prefix">>, <<"subject_prefix">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.projects.project_spend_alert:ProjectSpendAlert">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"currency">>, <<"currency">>, required, raw},
+        {<<"interval">>, <<"interval">>, required, raw},
+        {<<"notification_channel">>, <<"notification_channel">>, required,
+            {chat,
+                <<"resource:types.admin.organization.projects.project_spend_alert:NotificationChannel">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"threshold_amount">>, <<"threshold_amount">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_spend_alert_deleted:ProjectSpendAlertDeleted">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.projects.project_spend_limit:Enforcement">>}) ->
+    [{<<"status">>, <<"status">>, required, raw}];
+fields(
+    {chat, <<"resource:types.admin.organization.projects.project_spend_limit:ProjectSpendLimit">>}
+) ->
+    [
+        {<<"currency">>, <<"currency">>, required, raw},
+        {<<"enforcement">>, <<"enforcement">>, required,
+            {chat,
+                <<"resource:types.admin.organization.projects.project_spend_limit:Enforcement">>}},
+        {<<"interval">>, <<"interval">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"threshold_amount">>, <<"threshold_amount">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_spend_limit_deleted:ProjectSpendLimitDeleted">>}
+) ->
+    [
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.projects.project_user:ProjectUser">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"added_at">>, <<"added_at">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"role">>, <<"role">>, required, raw},
+        {<<"email">>, <<"email">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.projects.role_delete_response:RoleDeleteResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.projects.service_account_create_response:APIKey">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"value">>, <<"value">>, required, raw},
+        {<<"expires_at">>, <<"expires_at">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.service_account_create_response:ServiceAccountCreateResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"api_key">>, <<"api_key">>, null,
+            {chat,
+                <<"resource:types.admin.organization.projects.service_account_create_response:APIKey">>}},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"role">>, <<"role">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.service_account_delete_response:ServiceAccountDeleteResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.service_accounts.api_key_create_response:APIKeyCreateResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"value">>, <<"value">>, required, raw},
+        {<<"expires_at">>, <<"expires_at">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.projects.user_delete_response:UserDeleteResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.users.role_create_response:RoleCreateResponse">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"role">>, <<"role">>, required,
+            {chat, <<"resource:types.admin.organization.role:Role">>}},
+        {<<"user">>, <<"user">>, required,
+            {chat, <<"resource:types.admin.organization.organization_user:OrganizationUser">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.users.role_delete_response:RoleDeleteResponse">>}
+) ->
+    [
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.users.role_list_response:AssignmentSource">>}
+) ->
+    [
+        {<<"principal_id">>, <<"principal_id">>, required, raw},
+        {<<"principal_type">>, <<"principal_type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.users.role_list_response:RoleListResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"assignment_sources">>, <<"assignment_sources">>, null,
+            {list,
+                {chat,
+                    <<"resource:types.admin.organization.projects.users.role_list_response:AssignmentSource">>}}},
+        {<<"created_at">>, <<"created_at">>, null, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw},
+        {<<"created_by_user_obj">>, <<"created_by_user_obj">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"metadata">>, <<"metadata">>, null, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"permissions">>, <<"permissions">>, required, {list, raw}},
+        {<<"predefined_role">>, <<"predefined_role">>, required, raw},
+        {<<"resource_type">>, <<"resource_type">>, required, raw},
+        {<<"updated_at">>, <<"updated_at">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.users.role_retrieve_response:AssignmentSource">>}
+) ->
+    [
+        {<<"principal_id">>, <<"principal_id">>, required, raw},
+        {<<"principal_type">>, <<"principal_type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.users.role_retrieve_response:RoleRetrieveResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"assignment_sources">>, <<"assignment_sources">>, null,
+            {list,
+                {chat,
+                    <<"resource:types.admin.organization.projects.users.role_retrieve_response:AssignmentSource">>}}},
+        {<<"created_at">>, <<"created_at">>, null, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw},
+        {<<"created_by_user_obj">>, <<"created_by_user_obj">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"metadata">>, <<"metadata">>, null, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"permissions">>, <<"permissions">>, required, {list, raw}},
+        {<<"predefined_role">>, <<"predefined_role">>, required, raw},
+        {<<"resource_type">>, <<"resource_type">>, required, raw},
+        {<<"updated_at">>, <<"updated_at">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.role:Role">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"permissions">>, <<"permissions">>, required, {list, raw}},
+        {<<"predefined_role">>, <<"predefined_role">>, required, raw},
+        {<<"resource_type">>, <<"resource_type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.role_delete_response:RoleDeleteResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.usage_audio_speeches_response:Data">>}) ->
+    [
+        {<<"end_time">>, <<"end_time">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"results">>, <<"results">>, required,
+            {list,
+                {resource_union, [
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageCompletionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageEmbeddingsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageModerationsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageImagesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageAudioSpeechesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageVectorStoresResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageFileSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageWebSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationCostsResult">>}}
+                ]}}},
+        {<<"start_time">>, <<"start_time">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"amount">>, <<"amount">>, null,
+            {chat,
+                <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationCostsResultAmount">>}},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"line_item">>, <<"line_item">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"quantity">>, <<"quantity">>, null, chat_float},
+        {<<"quantity_unit">>, <<"quantity_unit">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, <<"currency">>, null, raw},
+        {<<"value">>, <<"value">>, null, chat_float}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, <<"characters">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"seconds">>, <<"seconds">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, <<"num_sessions">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"batch">>, <<"batch">>, null, raw},
+        {<<"input_audio_tokens">>, <<"input_audio_tokens">>, null, raw},
+        {<<"input_cache_write_12h_tokens">>, <<"input_cache_write_12h_tokens">>, null, raw},
+        {<<"input_cache_write_30m_tokens">>, <<"input_cache_write_30m_tokens">>, null, raw},
+        {<<"input_cache_write_tokens">>, <<"input_cache_write_tokens">>, null, raw},
+        {<<"input_cached_audio_tokens">>, <<"input_cached_audio_tokens">>, null, raw},
+        {<<"input_cached_image_tokens">>, <<"input_cached_image_tokens">>, null, raw},
+        {<<"input_cached_text_tokens">>, <<"input_cached_text_tokens">>, null, raw},
+        {<<"input_cached_tokens">>, <<"input_cached_tokens">>, null, raw},
+        {<<"input_image_tokens">>, <<"input_image_tokens">>, null, raw},
+        {<<"input_text_tokens">>, <<"input_text_tokens">>, null, raw},
+        {<<"input_uncached_tokens">>, <<"input_uncached_tokens">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"output_audio_tokens">>, <<"output_audio_tokens">>, null, raw},
+        {<<"output_image_tokens">>, <<"output_image_tokens">>, null, raw},
+        {<<"output_text_tokens">>, <<"output_text_tokens">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"service_tier">>, <<"service_tier">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw},
+        {<<"vector_store_id">>, <<"vector_store_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, <<"images">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw},
+        {<<"source">>, <<"source">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"usage_bytes">>, <<"usage_bytes">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"context_level">>, <<"context_level">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_speeches_response:UsageAudioSpeechesResponse">>}
+) ->
+    [
+        {<<"data">>, <<"data">>, required,
+            {list,
+                {chat, <<"resource:types.admin.organization.usage_audio_speeches_response:Data">>}}},
+        {<<"has_more">>, <<"has_more">>, required, raw},
+        {<<"next_page">>, <<"next_page">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.usage_audio_transcriptions_response:Data">>}) ->
+    [
+        {<<"end_time">>, <<"end_time">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"results">>, <<"results">>, required,
+            {list,
+                {resource_union, [
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageCompletionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageEmbeddingsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageModerationsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageImagesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageAudioSpeechesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageVectorStoresResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageFileSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageWebSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationCostsResult">>}}
+                ]}}},
+        {<<"start_time">>, <<"start_time">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"amount">>, <<"amount">>, null,
+            {chat,
+                <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationCostsResultAmount">>}},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"line_item">>, <<"line_item">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"quantity">>, <<"quantity">>, null, chat_float},
+        {<<"quantity_unit">>, <<"quantity_unit">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, <<"currency">>, null, raw},
+        {<<"value">>, <<"value">>, null, chat_float}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, <<"characters">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"seconds">>, <<"seconds">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, <<"num_sessions">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"batch">>, <<"batch">>, null, raw},
+        {<<"input_audio_tokens">>, <<"input_audio_tokens">>, null, raw},
+        {<<"input_cache_write_12h_tokens">>, <<"input_cache_write_12h_tokens">>, null, raw},
+        {<<"input_cache_write_30m_tokens">>, <<"input_cache_write_30m_tokens">>, null, raw},
+        {<<"input_cache_write_tokens">>, <<"input_cache_write_tokens">>, null, raw},
+        {<<"input_cached_audio_tokens">>, <<"input_cached_audio_tokens">>, null, raw},
+        {<<"input_cached_image_tokens">>, <<"input_cached_image_tokens">>, null, raw},
+        {<<"input_cached_text_tokens">>, <<"input_cached_text_tokens">>, null, raw},
+        {<<"input_cached_tokens">>, <<"input_cached_tokens">>, null, raw},
+        {<<"input_image_tokens">>, <<"input_image_tokens">>, null, raw},
+        {<<"input_text_tokens">>, <<"input_text_tokens">>, null, raw},
+        {<<"input_uncached_tokens">>, <<"input_uncached_tokens">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"output_audio_tokens">>, <<"output_audio_tokens">>, null, raw},
+        {<<"output_image_tokens">>, <<"output_image_tokens">>, null, raw},
+        {<<"output_text_tokens">>, <<"output_text_tokens">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"service_tier">>, <<"service_tier">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw},
+        {<<"vector_store_id">>, <<"vector_store_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, <<"images">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw},
+        {<<"source">>, <<"source">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"usage_bytes">>, <<"usage_bytes">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"context_level">>, <<"context_level">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_audio_transcriptions_response:UsageAudioTranscriptionsResponse">>}
+) ->
+    [
+        {<<"data">>, <<"data">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.admin.organization.usage_audio_transcriptions_response:Data">>}}},
+        {<<"has_more">>, <<"has_more">>, required, raw},
+        {<<"next_page">>, <<"next_page">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:Data">>}
+) ->
+    [
+        {<<"end_time">>, <<"end_time">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"results">>, <<"results">>, required,
+            {list,
+                {resource_union, [
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageCompletionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageEmbeddingsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageModerationsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageImagesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageAudioSpeechesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageVectorStoresResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageFileSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageWebSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationCostsResult">>}}
+                ]}}},
+        {<<"start_time">>, <<"start_time">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"amount">>, <<"amount">>, null,
+            {chat,
+                <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationCostsResultAmount">>}},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"line_item">>, <<"line_item">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"quantity">>, <<"quantity">>, null, chat_float},
+        {<<"quantity_unit">>, <<"quantity_unit">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, <<"currency">>, null, raw},
+        {<<"value">>, <<"value">>, null, chat_float}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, <<"characters">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"seconds">>, <<"seconds">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, <<"num_sessions">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"batch">>, <<"batch">>, null, raw},
+        {<<"input_audio_tokens">>, <<"input_audio_tokens">>, null, raw},
+        {<<"input_cache_write_12h_tokens">>, <<"input_cache_write_12h_tokens">>, null, raw},
+        {<<"input_cache_write_30m_tokens">>, <<"input_cache_write_30m_tokens">>, null, raw},
+        {<<"input_cache_write_tokens">>, <<"input_cache_write_tokens">>, null, raw},
+        {<<"input_cached_audio_tokens">>, <<"input_cached_audio_tokens">>, null, raw},
+        {<<"input_cached_image_tokens">>, <<"input_cached_image_tokens">>, null, raw},
+        {<<"input_cached_text_tokens">>, <<"input_cached_text_tokens">>, null, raw},
+        {<<"input_cached_tokens">>, <<"input_cached_tokens">>, null, raw},
+        {<<"input_image_tokens">>, <<"input_image_tokens">>, null, raw},
+        {<<"input_text_tokens">>, <<"input_text_tokens">>, null, raw},
+        {<<"input_uncached_tokens">>, <<"input_uncached_tokens">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"output_audio_tokens">>, <<"output_audio_tokens">>, null, raw},
+        {<<"output_image_tokens">>, <<"output_image_tokens">>, null, raw},
+        {<<"output_text_tokens">>, <<"output_text_tokens">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"service_tier">>, <<"service_tier">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw},
+        {<<"vector_store_id">>, <<"vector_store_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, <<"images">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw},
+        {<<"source">>, <<"source">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"usage_bytes">>, <<"usage_bytes">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"context_level">>, <<"context_level">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:UsageCodeInterpreterSessionsResponse">>}
+) ->
+    [
+        {<<"data">>, <<"data">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:Data">>}}},
+        {<<"has_more">>, <<"has_more">>, required, raw},
+        {<<"next_page">>, <<"next_page">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.usage_completions_response:Data">>}) ->
+    [
+        {<<"end_time">>, <<"end_time">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"results">>, <<"results">>, required,
+            {list,
+                {resource_union, [
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageCompletionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageEmbeddingsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageModerationsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageImagesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageAudioSpeechesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageVectorStoresResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageFileSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageWebSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationCostsResult">>}}
+                ]}}},
+        {<<"start_time">>, <<"start_time">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"amount">>, <<"amount">>, null,
+            {chat,
+                <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationCostsResultAmount">>}},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"line_item">>, <<"line_item">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"quantity">>, <<"quantity">>, null, chat_float},
+        {<<"quantity_unit">>, <<"quantity_unit">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, <<"currency">>, null, raw},
+        {<<"value">>, <<"value">>, null, chat_float}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, <<"characters">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"seconds">>, <<"seconds">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, <<"num_sessions">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"batch">>, <<"batch">>, null, raw},
+        {<<"input_audio_tokens">>, <<"input_audio_tokens">>, null, raw},
+        {<<"input_cache_write_12h_tokens">>, <<"input_cache_write_12h_tokens">>, null, raw},
+        {<<"input_cache_write_30m_tokens">>, <<"input_cache_write_30m_tokens">>, null, raw},
+        {<<"input_cache_write_tokens">>, <<"input_cache_write_tokens">>, null, raw},
+        {<<"input_cached_audio_tokens">>, <<"input_cached_audio_tokens">>, null, raw},
+        {<<"input_cached_image_tokens">>, <<"input_cached_image_tokens">>, null, raw},
+        {<<"input_cached_text_tokens">>, <<"input_cached_text_tokens">>, null, raw},
+        {<<"input_cached_tokens">>, <<"input_cached_tokens">>, null, raw},
+        {<<"input_image_tokens">>, <<"input_image_tokens">>, null, raw},
+        {<<"input_text_tokens">>, <<"input_text_tokens">>, null, raw},
+        {<<"input_uncached_tokens">>, <<"input_uncached_tokens">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"output_audio_tokens">>, <<"output_audio_tokens">>, null, raw},
+        {<<"output_image_tokens">>, <<"output_image_tokens">>, null, raw},
+        {<<"output_text_tokens">>, <<"output_text_tokens">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"service_tier">>, <<"service_tier">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw},
+        {<<"vector_store_id">>, <<"vector_store_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, <<"images">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw},
+        {<<"source">>, <<"source">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"usage_bytes">>, <<"usage_bytes">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"context_level">>, <<"context_level">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_completions_response:UsageCompletionsResponse">>}
+) ->
+    [
+        {<<"data">>, <<"data">>, required,
+            {list, {chat, <<"resource:types.admin.organization.usage_completions_response:Data">>}}},
+        {<<"has_more">>, <<"has_more">>, required, raw},
+        {<<"next_page">>, <<"next_page">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.usage_costs_response:Data">>}) ->
+    [
+        {<<"end_time">>, <<"end_time">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"results">>, <<"results">>, required,
+            {list,
+                {resource_union, [
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageCompletionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageEmbeddingsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageModerationsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageImagesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageAudioSpeechesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageVectorStoresResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageFileSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageWebSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationCostsResult">>}}
+                ]}}},
+        {<<"start_time">>, <<"start_time">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"amount">>, <<"amount">>, null,
+            {chat,
+                <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationCostsResultAmount">>}},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"line_item">>, <<"line_item">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"quantity">>, <<"quantity">>, null, chat_float},
+        {<<"quantity_unit">>, <<"quantity_unit">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, <<"currency">>, null, raw},
+        {<<"value">>, <<"value">>, null, chat_float}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, <<"characters">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"seconds">>, <<"seconds">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, <<"num_sessions">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"batch">>, <<"batch">>, null, raw},
+        {<<"input_audio_tokens">>, <<"input_audio_tokens">>, null, raw},
+        {<<"input_cache_write_12h_tokens">>, <<"input_cache_write_12h_tokens">>, null, raw},
+        {<<"input_cache_write_30m_tokens">>, <<"input_cache_write_30m_tokens">>, null, raw},
+        {<<"input_cache_write_tokens">>, <<"input_cache_write_tokens">>, null, raw},
+        {<<"input_cached_audio_tokens">>, <<"input_cached_audio_tokens">>, null, raw},
+        {<<"input_cached_image_tokens">>, <<"input_cached_image_tokens">>, null, raw},
+        {<<"input_cached_text_tokens">>, <<"input_cached_text_tokens">>, null, raw},
+        {<<"input_cached_tokens">>, <<"input_cached_tokens">>, null, raw},
+        {<<"input_image_tokens">>, <<"input_image_tokens">>, null, raw},
+        {<<"input_text_tokens">>, <<"input_text_tokens">>, null, raw},
+        {<<"input_uncached_tokens">>, <<"input_uncached_tokens">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"output_audio_tokens">>, <<"output_audio_tokens">>, null, raw},
+        {<<"output_image_tokens">>, <<"output_image_tokens">>, null, raw},
+        {<<"output_text_tokens">>, <<"output_text_tokens">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"service_tier">>, <<"service_tier">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw},
+        {<<"vector_store_id">>, <<"vector_store_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, <<"images">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw},
+        {<<"source">>, <<"source">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"usage_bytes">>, <<"usage_bytes">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"context_level">>, <<"context_level">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.usage_costs_response:UsageCostsResponse">>}) ->
+    [
+        {<<"data">>, <<"data">>, required,
+            {list, {chat, <<"resource:types.admin.organization.usage_costs_response:Data">>}}},
+        {<<"has_more">>, <<"has_more">>, required, raw},
+        {<<"next_page">>, <<"next_page">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.usage_decisions_response:Data">>}) ->
+    [
+        {<<"end_time">>, <<"end_time">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"results">>, <<"results">>, required,
+            {list,
+                {chat, <<"resource:types.admin.organization.usage_decisions_response:DataResult">>}}},
+        {<<"start_time">>, <<"start_time">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.usage_decisions_response:DataResult">>}) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"batch">>, <<"batch">>, null, raw},
+        {<<"input_audio_tokens">>, <<"input_audio_tokens">>, null, raw},
+        {<<"input_cache_write_12h_tokens">>, <<"input_cache_write_12h_tokens">>, null, raw},
+        {<<"input_cache_write_30m_tokens">>, <<"input_cache_write_30m_tokens">>, null, raw},
+        {<<"input_cache_write_tokens">>, <<"input_cache_write_tokens">>, null, raw},
+        {<<"input_cached_audio_tokens">>, <<"input_cached_audio_tokens">>, null, raw},
+        {<<"input_cached_image_tokens">>, <<"input_cached_image_tokens">>, null, raw},
+        {<<"input_cached_text_tokens">>, <<"input_cached_text_tokens">>, null, raw},
+        {<<"input_cached_tokens">>, <<"input_cached_tokens">>, null, raw},
+        {<<"input_image_tokens">>, <<"input_image_tokens">>, null, raw},
+        {<<"input_text_tokens">>, <<"input_text_tokens">>, null, raw},
+        {<<"input_uncached_tokens">>, <<"input_uncached_tokens">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"output_audio_tokens">>, <<"output_audio_tokens">>, null, raw},
+        {<<"output_image_tokens">>, <<"output_image_tokens">>, null, raw},
+        {<<"output_text_tokens">>, <<"output_text_tokens">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"service_tier">>, <<"service_tier">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.usage_decisions_response:UsageDecisionsResponse">>}
+) ->
+    [
+        {<<"data">>, <<"data">>, required,
+            {list, {chat, <<"resource:types.admin.organization.usage_decisions_response:Data">>}}},
+        {<<"has_more">>, <<"has_more">>, required, raw},
+        {<<"next_page">>, <<"next_page">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.usage_embeddings_response:Data">>}) ->
+    [
+        {<<"end_time">>, <<"end_time">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"results">>, <<"results">>, required,
+            {list,
+                {resource_union, [
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageCompletionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageEmbeddingsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageModerationsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageImagesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageAudioSpeechesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageVectorStoresResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageFileSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageWebSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationCostsResult">>}}
+                ]}}},
+        {<<"start_time">>, <<"start_time">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"amount">>, <<"amount">>, null,
+            {chat,
+                <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationCostsResultAmount">>}},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"line_item">>, <<"line_item">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"quantity">>, <<"quantity">>, null, chat_float},
+        {<<"quantity_unit">>, <<"quantity_unit">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, <<"currency">>, null, raw},
+        {<<"value">>, <<"value">>, null, chat_float}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, <<"characters">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"seconds">>, <<"seconds">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, <<"num_sessions">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"batch">>, <<"batch">>, null, raw},
+        {<<"input_audio_tokens">>, <<"input_audio_tokens">>, null, raw},
+        {<<"input_cache_write_12h_tokens">>, <<"input_cache_write_12h_tokens">>, null, raw},
+        {<<"input_cache_write_30m_tokens">>, <<"input_cache_write_30m_tokens">>, null, raw},
+        {<<"input_cache_write_tokens">>, <<"input_cache_write_tokens">>, null, raw},
+        {<<"input_cached_audio_tokens">>, <<"input_cached_audio_tokens">>, null, raw},
+        {<<"input_cached_image_tokens">>, <<"input_cached_image_tokens">>, null, raw},
+        {<<"input_cached_text_tokens">>, <<"input_cached_text_tokens">>, null, raw},
+        {<<"input_cached_tokens">>, <<"input_cached_tokens">>, null, raw},
+        {<<"input_image_tokens">>, <<"input_image_tokens">>, null, raw},
+        {<<"input_text_tokens">>, <<"input_text_tokens">>, null, raw},
+        {<<"input_uncached_tokens">>, <<"input_uncached_tokens">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"output_audio_tokens">>, <<"output_audio_tokens">>, null, raw},
+        {<<"output_image_tokens">>, <<"output_image_tokens">>, null, raw},
+        {<<"output_text_tokens">>, <<"output_text_tokens">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"service_tier">>, <<"service_tier">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw},
+        {<<"vector_store_id">>, <<"vector_store_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, <<"images">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw},
+        {<<"source">>, <<"source">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"usage_bytes">>, <<"usage_bytes">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"context_level">>, <<"context_level">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_embeddings_response:UsageEmbeddingsResponse">>}
+) ->
+    [
+        {<<"data">>, <<"data">>, required,
+            {list, {chat, <<"resource:types.admin.organization.usage_embeddings_response:Data">>}}},
+        {<<"has_more">>, <<"has_more">>, required, raw},
+        {<<"next_page">>, <<"next_page">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.usage_file_search_calls_response:Data">>}) ->
+    [
+        {<<"end_time">>, <<"end_time">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"results">>, <<"results">>, required,
+            {list,
+                {resource_union, [
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageCompletionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageEmbeddingsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageModerationsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageImagesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageAudioSpeechesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageVectorStoresResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageFileSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageWebSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationCostsResult">>}}
+                ]}}},
+        {<<"start_time">>, <<"start_time">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"amount">>, <<"amount">>, null,
+            {chat,
+                <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationCostsResultAmount">>}},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"line_item">>, <<"line_item">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"quantity">>, <<"quantity">>, null, chat_float},
+        {<<"quantity_unit">>, <<"quantity_unit">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, <<"currency">>, null, raw},
+        {<<"value">>, <<"value">>, null, chat_float}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, <<"characters">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"seconds">>, <<"seconds">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, <<"num_sessions">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"batch">>, <<"batch">>, null, raw},
+        {<<"input_audio_tokens">>, <<"input_audio_tokens">>, null, raw},
+        {<<"input_cache_write_12h_tokens">>, <<"input_cache_write_12h_tokens">>, null, raw},
+        {<<"input_cache_write_30m_tokens">>, <<"input_cache_write_30m_tokens">>, null, raw},
+        {<<"input_cache_write_tokens">>, <<"input_cache_write_tokens">>, null, raw},
+        {<<"input_cached_audio_tokens">>, <<"input_cached_audio_tokens">>, null, raw},
+        {<<"input_cached_image_tokens">>, <<"input_cached_image_tokens">>, null, raw},
+        {<<"input_cached_text_tokens">>, <<"input_cached_text_tokens">>, null, raw},
+        {<<"input_cached_tokens">>, <<"input_cached_tokens">>, null, raw},
+        {<<"input_image_tokens">>, <<"input_image_tokens">>, null, raw},
+        {<<"input_text_tokens">>, <<"input_text_tokens">>, null, raw},
+        {<<"input_uncached_tokens">>, <<"input_uncached_tokens">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"output_audio_tokens">>, <<"output_audio_tokens">>, null, raw},
+        {<<"output_image_tokens">>, <<"output_image_tokens">>, null, raw},
+        {<<"output_text_tokens">>, <<"output_text_tokens">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"service_tier">>, <<"service_tier">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw},
+        {<<"vector_store_id">>, <<"vector_store_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, <<"images">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw},
+        {<<"source">>, <<"source">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"usage_bytes">>, <<"usage_bytes">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"context_level">>, <<"context_level">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_file_search_calls_response:UsageFileSearchCallsResponse">>}
+) ->
+    [
+        {<<"data">>, <<"data">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.admin.organization.usage_file_search_calls_response:Data">>}}},
+        {<<"has_more">>, <<"has_more">>, required, raw},
+        {<<"next_page">>, <<"next_page">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.usage_images_response:Data">>}) ->
+    [
+        {<<"end_time">>, <<"end_time">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"results">>, <<"results">>, required,
+            {list,
+                {resource_union, [
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageCompletionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageEmbeddingsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageModerationsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageImagesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageAudioSpeechesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageVectorStoresResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageFileSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageWebSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationCostsResult">>}}
+                ]}}},
+        {<<"start_time">>, <<"start_time">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"amount">>, <<"amount">>, null,
+            {chat,
+                <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationCostsResultAmount">>}},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"line_item">>, <<"line_item">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"quantity">>, <<"quantity">>, null, chat_float},
+        {<<"quantity_unit">>, <<"quantity_unit">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, <<"currency">>, null, raw},
+        {<<"value">>, <<"value">>, null, chat_float}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, <<"characters">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"seconds">>, <<"seconds">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, <<"num_sessions">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"batch">>, <<"batch">>, null, raw},
+        {<<"input_audio_tokens">>, <<"input_audio_tokens">>, null, raw},
+        {<<"input_cache_write_12h_tokens">>, <<"input_cache_write_12h_tokens">>, null, raw},
+        {<<"input_cache_write_30m_tokens">>, <<"input_cache_write_30m_tokens">>, null, raw},
+        {<<"input_cache_write_tokens">>, <<"input_cache_write_tokens">>, null, raw},
+        {<<"input_cached_audio_tokens">>, <<"input_cached_audio_tokens">>, null, raw},
+        {<<"input_cached_image_tokens">>, <<"input_cached_image_tokens">>, null, raw},
+        {<<"input_cached_text_tokens">>, <<"input_cached_text_tokens">>, null, raw},
+        {<<"input_cached_tokens">>, <<"input_cached_tokens">>, null, raw},
+        {<<"input_image_tokens">>, <<"input_image_tokens">>, null, raw},
+        {<<"input_text_tokens">>, <<"input_text_tokens">>, null, raw},
+        {<<"input_uncached_tokens">>, <<"input_uncached_tokens">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"output_audio_tokens">>, <<"output_audio_tokens">>, null, raw},
+        {<<"output_image_tokens">>, <<"output_image_tokens">>, null, raw},
+        {<<"output_text_tokens">>, <<"output_text_tokens">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"service_tier">>, <<"service_tier">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw},
+        {<<"vector_store_id">>, <<"vector_store_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, <<"images">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw},
+        {<<"source">>, <<"source">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"usage_bytes">>, <<"usage_bytes">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"context_level">>, <<"context_level">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.usage_images_response:UsageImagesResponse">>}) ->
+    [
+        {<<"data">>, <<"data">>, required,
+            {list, {chat, <<"resource:types.admin.organization.usage_images_response:Data">>}}},
+        {<<"has_more">>, <<"has_more">>, required, raw},
+        {<<"next_page">>, <<"next_page">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.usage_moderations_response:Data">>}) ->
+    [
+        {<<"end_time">>, <<"end_time">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"results">>, <<"results">>, required,
+            {list,
+                {resource_union, [
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageCompletionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageEmbeddingsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageModerationsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageImagesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageAudioSpeechesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageVectorStoresResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageFileSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageWebSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationCostsResult">>}}
+                ]}}},
+        {<<"start_time">>, <<"start_time">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"amount">>, <<"amount">>, null,
+            {chat,
+                <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationCostsResultAmount">>}},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"line_item">>, <<"line_item">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"quantity">>, <<"quantity">>, null, chat_float},
+        {<<"quantity_unit">>, <<"quantity_unit">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, <<"currency">>, null, raw},
+        {<<"value">>, <<"value">>, null, chat_float}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, <<"characters">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"seconds">>, <<"seconds">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, <<"num_sessions">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"batch">>, <<"batch">>, null, raw},
+        {<<"input_audio_tokens">>, <<"input_audio_tokens">>, null, raw},
+        {<<"input_cache_write_12h_tokens">>, <<"input_cache_write_12h_tokens">>, null, raw},
+        {<<"input_cache_write_30m_tokens">>, <<"input_cache_write_30m_tokens">>, null, raw},
+        {<<"input_cache_write_tokens">>, <<"input_cache_write_tokens">>, null, raw},
+        {<<"input_cached_audio_tokens">>, <<"input_cached_audio_tokens">>, null, raw},
+        {<<"input_cached_image_tokens">>, <<"input_cached_image_tokens">>, null, raw},
+        {<<"input_cached_text_tokens">>, <<"input_cached_text_tokens">>, null, raw},
+        {<<"input_cached_tokens">>, <<"input_cached_tokens">>, null, raw},
+        {<<"input_image_tokens">>, <<"input_image_tokens">>, null, raw},
+        {<<"input_text_tokens">>, <<"input_text_tokens">>, null, raw},
+        {<<"input_uncached_tokens">>, <<"input_uncached_tokens">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"output_audio_tokens">>, <<"output_audio_tokens">>, null, raw},
+        {<<"output_image_tokens">>, <<"output_image_tokens">>, null, raw},
+        {<<"output_text_tokens">>, <<"output_text_tokens">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"service_tier">>, <<"service_tier">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw},
+        {<<"vector_store_id">>, <<"vector_store_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, <<"images">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw},
+        {<<"source">>, <<"source">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"usage_bytes">>, <<"usage_bytes">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"context_level">>, <<"context_level">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_moderations_response:UsageModerationsResponse">>}
+) ->
+    [
+        {<<"data">>, <<"data">>, required,
+            {list, {chat, <<"resource:types.admin.organization.usage_moderations_response:Data">>}}},
+        {<<"has_more">>, <<"has_more">>, required, raw},
+        {<<"next_page">>, <<"next_page">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.usage_vector_stores_response:Data">>}) ->
+    [
+        {<<"end_time">>, <<"end_time">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"results">>, <<"results">>, required,
+            {list,
+                {resource_union, [
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageCompletionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageEmbeddingsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageModerationsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageImagesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageAudioSpeechesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageVectorStoresResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageFileSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageWebSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationCostsResult">>}}
+                ]}}},
+        {<<"start_time">>, <<"start_time">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"amount">>, <<"amount">>, null,
+            {chat,
+                <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationCostsResultAmount">>}},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"line_item">>, <<"line_item">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"quantity">>, <<"quantity">>, null, chat_float},
+        {<<"quantity_unit">>, <<"quantity_unit">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, <<"currency">>, null, raw},
+        {<<"value">>, <<"value">>, null, chat_float}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, <<"characters">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"seconds">>, <<"seconds">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, <<"num_sessions">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"batch">>, <<"batch">>, null, raw},
+        {<<"input_audio_tokens">>, <<"input_audio_tokens">>, null, raw},
+        {<<"input_cache_write_12h_tokens">>, <<"input_cache_write_12h_tokens">>, null, raw},
+        {<<"input_cache_write_30m_tokens">>, <<"input_cache_write_30m_tokens">>, null, raw},
+        {<<"input_cache_write_tokens">>, <<"input_cache_write_tokens">>, null, raw},
+        {<<"input_cached_audio_tokens">>, <<"input_cached_audio_tokens">>, null, raw},
+        {<<"input_cached_image_tokens">>, <<"input_cached_image_tokens">>, null, raw},
+        {<<"input_cached_text_tokens">>, <<"input_cached_text_tokens">>, null, raw},
+        {<<"input_cached_tokens">>, <<"input_cached_tokens">>, null, raw},
+        {<<"input_image_tokens">>, <<"input_image_tokens">>, null, raw},
+        {<<"input_text_tokens">>, <<"input_text_tokens">>, null, raw},
+        {<<"input_uncached_tokens">>, <<"input_uncached_tokens">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"output_audio_tokens">>, <<"output_audio_tokens">>, null, raw},
+        {<<"output_image_tokens">>, <<"output_image_tokens">>, null, raw},
+        {<<"output_text_tokens">>, <<"output_text_tokens">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"service_tier">>, <<"service_tier">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw},
+        {<<"vector_store_id">>, <<"vector_store_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, <<"images">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw},
+        {<<"source">>, <<"source">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"usage_bytes">>, <<"usage_bytes">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"context_level">>, <<"context_level">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_vector_stores_response:UsageVectorStoresResponse">>}
+) ->
+    [
+        {<<"data">>, <<"data">>, required,
+            {list,
+                {chat, <<"resource:types.admin.organization.usage_vector_stores_response:Data">>}}},
+        {<<"has_more">>, <<"has_more">>, required, raw},
+        {<<"next_page">>, <<"next_page">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.usage_web_search_calls_response:Data">>}) ->
+    [
+        {<<"end_time">>, <<"end_time">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"results">>, <<"results">>, required,
+            {list,
+                {resource_union, [
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageCompletionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageEmbeddingsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageModerationsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageImagesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageAudioSpeechesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageVectorStoresResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageFileSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageWebSearchesResult">>}},
+                    {<<"">>,
+                        {chat,
+                            <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationCostsResult">>}}
+                ]}}},
+        {<<"start_time">>, <<"start_time">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationCostsResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"amount">>, <<"amount">>, null,
+            {chat,
+                <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationCostsResultAmount">>}},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"line_item">>, <<"line_item">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"quantity">>, <<"quantity">>, null, chat_float},
+        {<<"quantity_unit">>, <<"quantity_unit">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationCostsResultAmount">>}
+) ->
+    [
+        {<<"currency">>, <<"currency">>, null, raw},
+        {<<"value">>, <<"value">>, null, chat_float}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageAudioSpeechesResult">>}
+) ->
+    [
+        {<<"characters">>, <<"characters">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageAudioTranscriptionsResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"seconds">>, <<"seconds">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageCodeInterpreterSessionsResult">>}
+) ->
+    [
+        {<<"num_sessions">>, <<"num_sessions">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageCompletionsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"batch">>, <<"batch">>, null, raw},
+        {<<"input_audio_tokens">>, <<"input_audio_tokens">>, null, raw},
+        {<<"input_cache_write_12h_tokens">>, <<"input_cache_write_12h_tokens">>, null, raw},
+        {<<"input_cache_write_30m_tokens">>, <<"input_cache_write_30m_tokens">>, null, raw},
+        {<<"input_cache_write_tokens">>, <<"input_cache_write_tokens">>, null, raw},
+        {<<"input_cached_audio_tokens">>, <<"input_cached_audio_tokens">>, null, raw},
+        {<<"input_cached_image_tokens">>, <<"input_cached_image_tokens">>, null, raw},
+        {<<"input_cached_text_tokens">>, <<"input_cached_text_tokens">>, null, raw},
+        {<<"input_cached_tokens">>, <<"input_cached_tokens">>, null, raw},
+        {<<"input_image_tokens">>, <<"input_image_tokens">>, null, raw},
+        {<<"input_text_tokens">>, <<"input_text_tokens">>, null, raw},
+        {<<"input_uncached_tokens">>, <<"input_uncached_tokens">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"output_audio_tokens">>, <<"output_audio_tokens">>, null, raw},
+        {<<"output_image_tokens">>, <<"output_image_tokens">>, null, raw},
+        {<<"output_text_tokens">>, <<"output_text_tokens">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"service_tier">>, <<"service_tier">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageEmbeddingsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageFileSearchesResult">>}
+) ->
+    [
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw},
+        {<<"vector_store_id">>, <<"vector_store_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageImagesResult">>}
+) ->
+    [
+        {<<"images">>, <<"images">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw},
+        {<<"source">>, <<"source">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageModerationsResult">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageVectorStoresResult">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"usage_bytes">>, <<"usage_bytes">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageWebSearchesResult">>}
+) ->
+    [
+        {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
+        {<<"num_requests">>, <<"num_requests">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"api_key_id">>, <<"api_key_id">>, null, raw},
+        {<<"api_source">>, <<"api_source">>, null, raw},
+        {<<"context_level">>, <<"context_level">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"project_id">>, <<"project_id">>, null, raw},
+        {<<"user_id">>, <<"user_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.usage_web_search_calls_response:UsageWebSearchCallsResponse">>}
+) ->
+    [
+        {<<"data">>, <<"data">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.admin.organization.usage_web_search_calls_response:Data">>}}},
+        {<<"has_more">>, <<"has_more">>, required, raw},
+        {<<"next_page">>, <<"next_page">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.user_delete_response:UserDeleteResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.users.role_create_response:RoleCreateResponse">>}
+) ->
+    [
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"role">>, <<"role">>, required,
+            {chat, <<"resource:types.admin.organization.role:Role">>}},
+        {<<"user">>, <<"user">>, required,
+            {chat, <<"resource:types.admin.organization.organization_user:OrganizationUser">>}}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.users.role_delete_response:RoleDeleteResponse">>}
+) ->
+    [
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.users.role_list_response:AssignmentSource">>}) ->
+    [
+        {<<"principal_id">>, <<"principal_id">>, required, raw},
+        {<<"principal_type">>, <<"principal_type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.users.role_list_response:RoleListResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"assignment_sources">>, <<"assignment_sources">>, null,
+            {list,
+                {chat,
+                    <<"resource:types.admin.organization.users.role_list_response:AssignmentSource">>}}},
+        {<<"created_at">>, <<"created_at">>, null, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw},
+        {<<"created_by_user_obj">>, <<"created_by_user_obj">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"metadata">>, <<"metadata">>, null, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"permissions">>, <<"permissions">>, required, {list, raw}},
+        {<<"predefined_role">>, <<"predefined_role">>, required, raw},
+        {<<"resource_type">>, <<"resource_type">>, required, raw},
+        {<<"updated_at">>, <<"updated_at">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.users.role_retrieve_response:AssignmentSource">>}
+) ->
+    [
+        {<<"principal_id">>, <<"principal_id">>, required, raw},
+        {<<"principal_type">>, <<"principal_type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.users.role_retrieve_response:RoleRetrieveResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"assignment_sources">>, <<"assignment_sources">>, null,
+            {list,
+                {chat,
+                    <<"resource:types.admin.organization.users.role_retrieve_response:AssignmentSource">>}}},
+        {<<"created_at">>, <<"created_at">>, null, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw},
+        {<<"created_by_user_obj">>, <<"created_by_user_obj">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"metadata">>, <<"metadata">>, null, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"permissions">>, <<"permissions">>, required, {list, raw}},
+        {<<"predefined_role">>, <<"predefined_role">>, required, raw},
+        {<<"resource_type">>, <<"resource_type">>, required, raw},
+        {<<"updated_at">>, <<"updated_at">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_provider:AttributeTransformation">>}
+) ->
+    [
+        {<<"attribute">>, <<"attribute">>, required, raw},
+        {<<"expression">>, <<"expression">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.workload_identity_provider:VerificationDiscovery">>}
+) ->
+    [
+        {<<"discovery_url">>, <<"discovery_url">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_provider:VerificationUploadedJwks">>}
+) ->
+    [
+        {<<"jwks">>, <<"jwks">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_provider:WorkloadIdentityProvider">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"attribute_transformations">>, <<"attribute_transformations">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.admin.organization.workload_identity_provider:AttributeTransformation">>}}},
+        {<<"audience">>, <<"audience">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"enabled">>, <<"enabled">>, required, raw},
+        {<<"issuer">>, <<"issuer">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"updated_at">>, <<"updated_at">>, required, raw},
+        {<<"verification">>, <<"verification">>, required,
+            {resource_union, [
+                {<<"discovery">>,
+                    {chat,
+                        <<"resource:types.admin.organization.workload_identity_provider:VerificationDiscovery">>}},
+                {<<"uploaded_jwks">>,
+                    {chat,
+                        <<"resource:types.admin.organization.workload_identity_provider:VerificationUploadedJwks">>}}
+            ]}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_provider_deleted:WorkloadIdentityProviderDeleted">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_providers.federation_rule:FederationRule">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"attribute_matchers">>, <<"attribute_matchers">>, required,
+            {json_object, {json_union, [raw, chat_float]}}},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"enabled">>, <<"enabled">>, required, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"permissions">>, <<"permissions">>, required,
+            {resource_union, [
+                {<<"service_account_default">>,
+                    {chat,
+                        <<"resource:types.admin.organization.workload_identity_providers.federation_rule:PermissionsServiceAccountDefault">>}},
+                {<<"restricted">>,
+                    {chat,
+                        <<"resource:types.admin.organization.workload_identity_providers.federation_rule:PermissionsRestricted">>}}
+            ]}},
+        {<<"project_id">>, <<"project_id">>, required, raw},
+        {<<"service_account_id">>, <<"service_account_id">>, required, raw},
+        {<<"updated_at">>, <<"updated_at">>, required, raw},
+        {<<"workload_identity_provider_id">>, <<"workload_identity_provider_id">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_providers.federation_rule:PermissionsRestricted">>}
+) ->
+    [
+        {<<"scopes">>, <<"scopes">>, required, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_providers.federation_rule:PermissionsServiceAccountDefault">>}
+) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.workload_identity_providers.federation_rule_deleted:FederationRuleDeleted">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
     ];
 fields(compaction) ->
     required([<<"id">>, <<"created_at">>, <<"object">>]) ++

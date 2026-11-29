@@ -29,7 +29,9 @@ support normal/raw/Body results through the same pipeline, including finite
 schemas and vector-store poll/upload helpers with explicit remote ownership.
 [Platform resources](docs/API.md#platform-resources) include Completions,
 Containers, Conversations, Decisions, Evals, Live/Realtime HTTP signaling,
-Skills, Safety and provenance checks. Typed Realtime events, reconnect and the
+Skills, Safety and provenance checks. [Organization administration](docs/API.md#organization-administration)
+adds143 admin-only methods through the same Client/Response/Page/Body.
+Typed Realtime events, reconnect and the
 remaining resource namespaces are not implemented; client creation does not
 open network connections.
 

@@ -75,7 +75,9 @@
     required := [atom()],
     schema := openai_resource_schema:shape(),
     mode := openai_response:resource_mode() | none | media_bytes,
-    page_kind := none | single | cursor | conversation_cursor,
+    page_kind := none | single | cursor | conversation_cursor | next_cursor,
+    security => security(),
+    required_param_sets => [[atom()]],
     beta := boolean(),
     query_keys => [atom()],
     encoding => json | {multipart, [atom()]} | sdp,
@@ -109,13 +111,7 @@ resource_call(
         try
             true = openai_body:valid_limits(maps:get(body_limits, Options, #{})),
             {ok, Named} = resource_params(Params, Keys),
-            true = lists:all(
-                fun(Key) ->
-                    V = maps:get(atom_to_binary(Key), Named, undefined),
-                    V =/= undefined andalso V =/= omit
-                end,
-                Required
-            ),
+            true = required_group(Named, maps:get(required_param_sets, Endpoint, [Required])),
             Path = iolist_to_binary([resource_segment(Piece) || Piece <- Pieces]),
             Encoding = maps:get(encoding, Endpoint, json),
             FileKeys =
@@ -208,7 +204,7 @@ resource_call(
                 end,
             {ok, Wire, (maps:merge(maps:without([headers, query, json], O0), EffectiveStream))#{
                 response_mode => Selected,
-                security => #{bearer_auth => true}
+                security => maps:get(security, Endpoint, #{bearer_auth => true})
             }}
         catch
             _:_ -> invalid()
@@ -228,6 +224,23 @@ resource_call(
         Error ->
             Error
     end.
+
+%% OR between required groups, AND within each group. Null is supplied;
+%% omission/undefined is absent. This is presence validation, not server policy.
+-spec required_group(#{binary() => media_value()}, [[atom()]]) -> boolean().
+required_group(Named, Groups) ->
+    lists:any(
+        fun(Group) ->
+            lists:all(
+                fun(Key) ->
+                    Value = maps:get(atom_to_binary(Key), Named, undefined),
+                    Value =/= undefined andalso Value =/= omit
+                end,
+                Group
+            )
+        end,
+        Groups
+    ).
 
 %% Endpoint defaults remain before caller headers, including omission markers.
 -spec resource_accept(resource_endpoint(), headers()) -> headers().
@@ -1330,18 +1343,7 @@ prepare_media_request(
     try
         true = openai_body:valid_limits(maps:get(body_limits, O, #{})),
         {ok, Named} = openai_request:resource_params(P, Names),
-        true = lists:any(
-            fun(Group) ->
-                lists:all(
-                    fun(K) ->
-                        Value = maps:get(atom_to_binary(K), Named, undefined),
-                        Value =/= undefined andalso Value =/= omit
-                    end,
-                    Group
-                )
-            end,
-            RequiredSets
-        ),
+        true = required_group(Named, RequiredSets),
         Path = path(Path0, ID),
         {Mode, Streaming} = response_type(Mode0, Named),
         BaseOptions = maps:remove(stream_limits, O),

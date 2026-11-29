@@ -1,5 +1,20 @@
 # Client examples
 
+## Organization administration
+
+[admin_organization.erl](admin_organization.erl) uses fake credentials and controlled
+local Cowboy: own Group create/rename/readback/delete/404, next-cursor Pages,
+preexisting read-only composite binding and a usage Body parsed after Client.close
+and finally released. It reads no admin key and makes no real grants/org changes.
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/admin-example
+erlc -Werror -o _checkout/tmp/admin-example examples/admin_organization.erl
+erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
+  _checkout/tmp/admin-example -eval 'ok=admin_organization:run_local(),halt().'
+```
+
 ## Platform resources
 
 [platform_resources.erl](platform_resources.erl) uses public Conversation/Page,

@@ -5097,6 +5097,884 @@ fields(<<"openai.types.skills.version_list_params:VersionListParams">>) ->
         <<"limit">> => raw,
         <<"order">> => raw
     };
+fields(<<"openai.types.admin.organization.admin_api_key_create_params:AdminAPIKeyCreateParams">>) ->
+    #{
+        <<"name">> => raw,
+        <<"expires_in_seconds">> => raw
+    };
+fields(<<"openai.types.admin.organization.admin_api_key_list_params:AdminAPIKeyListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(<<"openai.types.admin.organization.audit_log_list_params:AuditLogListParams">>) ->
+    #{
+        <<"actor_emails">> => {list, raw},
+        <<"actor_ids">> => {list, raw},
+        <<"after">> => raw,
+        <<"before">> => raw,
+        <<"effective_at">> =>
+            <<"openai.types.admin.organization.audit_log_list_params:EffectiveAt">>,
+        <<"event_types">> => {list, raw},
+        <<"limit">> => raw,
+        <<"project_ids">> => {list, raw},
+        <<"resource_ids">> => {list, raw},
+        <<"tenant_only">> => raw
+    };
+fields(<<"openai.types.admin.organization.audit_log_list_params:EffectiveAt">>) ->
+    #{
+        <<"gt">> => raw,
+        <<"gte">> => raw,
+        <<"lt">> => raw,
+        <<"lte">> => raw
+    };
+fields(<<"openai.types.admin.organization.certificate_activate_params:CertificateActivateParams">>) ->
+    #{<<"certificate_ids">> => {list, raw}};
+fields(<<"openai.types.admin.organization.certificate_create_params:CertificateCreateParams">>) ->
+    #{
+        <<"certificate">> => raw,
+        <<"name">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.certificate_deactivate_params:CertificateDeactivateParams">>
+) ->
+    #{<<"certificate_ids">> => {list, raw}};
+fields(<<"openai.types.admin.organization.certificate_list_params:CertificateListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(<<"openai.types.admin.organization.certificate_retrieve_params:CertificateRetrieveParams">>) ->
+    #{<<"include">> => {list, raw}};
+fields(<<"openai.types.admin.organization.certificate_update_params:CertificateUpdateParams">>) ->
+    #{<<"name">> => raw};
+fields(
+    <<"openai.types.admin.organization.data_retention_update_params:DataRetentionUpdateParams">>
+) ->
+    #{<<"retention_type">> => raw};
+fields(
+    <<"openai.types.admin.organization.external_key_create_params:V1OrganizationExternalKeysPostRequestAws">>
+) ->
+    #{
+        <<"external_id">> => raw,
+        <<"kms_arn">> => raw,
+        <<"name">> => raw,
+        <<"role_arn">> => raw,
+        <<"type">> => raw,
+        <<"purpose">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.external_key_create_params:V1OrganizationExternalKeysPostRequestAzure">>
+) ->
+    #{
+        <<"key_name">> => raw,
+        <<"name">> => raw,
+        <<"tenant_id">> => raw,
+        <<"type">> => raw,
+        <<"vault_uri">> => raw,
+        <<"key_version">> => raw,
+        <<"purpose">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.external_key_create_params:V1OrganizationExternalKeysPostRequestGcp">>
+) ->
+    #{
+        <<"audience">> => raw,
+        <<"kms_key_location">> => raw,
+        <<"kms_key_name">> => raw,
+        <<"kms_key_ring_name">> => raw,
+        <<"kms_project_id">> => raw,
+        <<"name">> => raw,
+        <<"type">> => raw,
+        <<"workload_identity_pool_id">> => raw,
+        <<"workload_identity_project_number">> => raw,
+        <<"workload_identity_provider_id">> => raw,
+        <<"kms_key_version">> => raw,
+        <<"purpose">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.external_key_create_params:V1OrganizationExternalKeysPostRequestOci">>
+) ->
+    #{
+        <<"key_ocid">> => raw,
+        <<"name">> => raw,
+        <<"region">> => raw,
+        <<"type">> => raw,
+        <<"vault_ocid">> => raw,
+        <<"key_version_ocid">> => raw,
+        <<"purpose">> => raw
+    };
+fields(<<"openai.types.admin.organization.external_key_list_params:ExternalKeyListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw,
+        <<"purpose">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.external_storage_create_params:ExternalStorageCreateParams">>
+) ->
+    #{
+        <<"project_id">> => raw,
+        <<"provider">> =>
+            {union, [
+                <<"openai.types.admin.organization.external_storage_create_params:ProviderAws">>,
+                <<"openai.types.admin.organization.external_storage_create_params:ProviderAzure">>,
+                <<"openai.types.admin.organization.external_storage_create_params:ProviderGcp">>,
+                <<"openai.types.admin.organization.external_storage_create_params:ProviderOci">>
+            ]}
+    };
+fields(<<"openai.types.admin.organization.external_storage_create_params:ProviderAws">>) ->
+    #{
+        <<"bucket">> => raw,
+        <<"role_arn">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.admin.organization.external_storage_create_params:ProviderAzure">>) ->
+    #{
+        <<"account_name">> => raw,
+        <<"container">> => raw,
+        <<"resource_group">> => raw,
+        <<"subscription_id">> => raw,
+        <<"tenant_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.admin.organization.external_storage_create_params:ProviderGcp">>) ->
+    #{
+        <<"bucket">> => raw,
+        <<"type">> => raw,
+        <<"workload_identity_pool_id">> => raw,
+        <<"workload_identity_project_number">> => raw,
+        <<"workload_identity_provider_id">> => raw
+    };
+fields(<<"openai.types.admin.organization.external_storage_create_params:ProviderOci">>) ->
+    #{
+        <<"bucket">> => raw,
+        <<"region">> => raw,
+        <<"tenancy_ocid">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.external_storage_list_params:ExternalStorageListParams">>
+) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw,
+        <<"project_id">> => raw
+    };
+fields(<<"openai.types.admin.organization.group_create_params:GroupCreateParams">>) ->
+    #{<<"name">> => raw};
+fields(<<"openai.types.admin.organization.group_list_params:GroupListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(<<"openai.types.admin.organization.group_update_params:GroupUpdateParams">>) ->
+    #{<<"name">> => raw};
+fields(<<"openai.types.admin.organization.groups.role_create_params:RoleCreateParams">>) ->
+    #{<<"role_id">> => raw};
+fields(<<"openai.types.admin.organization.groups.role_list_params:RoleListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(<<"openai.types.admin.organization.groups.user_create_params:UserCreateParams">>) ->
+    #{<<"user_id">> => raw};
+fields(<<"openai.types.admin.organization.groups.user_list_params:UserListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(<<"openai.types.admin.organization.invite_create_params:InviteCreateParams">>) ->
+    #{
+        <<"email">> => raw,
+        <<"role">> => raw,
+        <<"projects">> => {list, <<"openai.types.admin.organization.invite_create_params:Project">>}
+    };
+fields(<<"openai.types.admin.organization.invite_create_params:Project">>) ->
+    #{
+        <<"id">> => raw,
+        <<"role">> => raw
+    };
+fields(<<"openai.types.admin.organization.invite_list_params:InviteListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw
+    };
+fields(<<"openai.types.admin.organization.project_create_params:ProjectCreateParams">>) ->
+    #{
+        <<"name">> => raw,
+        <<"external_key_id">> => raw,
+        <<"geography">> => raw,
+        <<"residency">> => raw
+    };
+fields(<<"openai.types.admin.organization.project_list_params:ProjectListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"include_archived">> => raw,
+        <<"limit">> => raw
+    };
+fields(<<"openai.types.admin.organization.project_update_params:ProjectUpdateParams">>) ->
+    #{
+        <<"external_key_id">> => raw,
+        <<"geography">> => raw,
+        <<"name">> => raw
+    };
+fields(<<"openai.types.admin.organization.projects.api_key_list_params:APIKeyListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"owner_project_access">> => raw
+    };
+fields(<<"openai.types.admin.organization.projects.api_key_update_params:APIKeyUpdateParams">>) ->
+    #{
+        <<"project_id">> => raw,
+        <<"expires_in_seconds">> => raw,
+        <<"scopes">> => {list, raw}
+    };
+fields(
+    <<"openai.types.admin.organization.projects.certificate_activate_params:CertificateActivateParams">>
+) ->
+    #{<<"certificate_ids">> => {list, raw}};
+fields(
+    <<"openai.types.admin.organization.projects.certificate_deactivate_params:CertificateDeactivateParams">>
+) ->
+    #{<<"certificate_ids">> => {list, raw}};
+fields(
+    <<"openai.types.admin.organization.projects.certificate_list_params:CertificateListParams">>
+) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.projects.data_retention_update_params:DataRetentionUpdateParams">>
+) ->
+    #{<<"retention_type">> => raw};
+fields(<<"openai.types.admin.organization.projects.group_create_params:GroupCreateParams">>) ->
+    #{
+        <<"group_id">> => raw,
+        <<"role">> => raw
+    };
+fields(<<"openai.types.admin.organization.projects.group_list_params:GroupListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(<<"openai.types.admin.organization.projects.group_retrieve_params:GroupRetrieveParams">>) ->
+    #{
+        <<"project_id">> => raw,
+        <<"group_type">> => raw
+    };
+fields(<<"openai.types.admin.organization.projects.groups.role_create_params:RoleCreateParams">>) ->
+    #{
+        <<"project_id">> => raw,
+        <<"role_id">> => raw
+    };
+fields(<<"openai.types.admin.organization.projects.groups.role_list_params:RoleListParams">>) ->
+    #{
+        <<"project_id">> => raw,
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.projects.hosted_tool_permission_update_params:CodeInterpreter">>
+) ->
+    #{<<"enabled">> => raw};
+fields(
+    <<"openai.types.admin.organization.projects.hosted_tool_permission_update_params:FileSearch">>
+) ->
+    #{<<"enabled">> => raw};
+fields(
+    <<"openai.types.admin.organization.projects.hosted_tool_permission_update_params:HostedToolPermissionUpdateParams">>
+) ->
+    #{
+        <<"code_interpreter">> =>
+            <<"openai.types.admin.organization.projects.hosted_tool_permission_update_params:CodeInterpreter">>,
+        <<"file_search">> =>
+            <<"openai.types.admin.organization.projects.hosted_tool_permission_update_params:FileSearch">>,
+        <<"image_generation">> =>
+            <<"openai.types.admin.organization.projects.hosted_tool_permission_update_params:ImageGeneration">>,
+        <<"mcp">> =>
+            <<"openai.types.admin.organization.projects.hosted_tool_permission_update_params:Mcp">>,
+        <<"web_search">> =>
+            <<"openai.types.admin.organization.projects.hosted_tool_permission_update_params:WebSearch">>
+    };
+fields(
+    <<"openai.types.admin.organization.projects.hosted_tool_permission_update_params:ImageGeneration">>
+) ->
+    #{<<"enabled">> => raw};
+fields(<<"openai.types.admin.organization.projects.hosted_tool_permission_update_params:Mcp">>) ->
+    #{<<"enabled">> => raw};
+fields(
+    <<"openai.types.admin.organization.projects.hosted_tool_permission_update_params:WebSearch">>
+) ->
+    #{<<"enabled">> => raw};
+fields(
+    <<"openai.types.admin.organization.projects.model_permission_update_params:ModelPermissionUpdateParams">>
+) ->
+    #{
+        <<"mode">> => raw,
+        <<"model_ids">> => {list, raw}
+    };
+fields(
+    <<"openai.types.admin.organization.projects.rate_limit_list_rate_limits_params:RateLimitListRateLimitsParams">>
+) ->
+    #{
+        <<"after">> => raw,
+        <<"before">> => raw,
+        <<"limit">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.projects.rate_limit_update_rate_limit_params:RateLimitUpdateRateLimitParams">>
+) ->
+    #{
+        <<"project_id">> => raw,
+        <<"batch_1_day_max_input_tokens">> => raw,
+        <<"max_audio_megabytes_per_1_minute">> => raw,
+        <<"max_images_per_1_minute">> => raw,
+        <<"max_requests_per_1_day">> => raw,
+        <<"max_requests_per_1_minute">> => raw,
+        <<"max_tokens_per_1_minute">> => raw
+    };
+fields(<<"openai.types.admin.organization.projects.role_create_params:RoleCreateParams">>) ->
+    #{
+        <<"permissions">> => {list, raw},
+        <<"role_name">> => raw,
+        <<"description">> => raw
+    };
+fields(<<"openai.types.admin.organization.projects.role_list_params:RoleListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(<<"openai.types.admin.organization.projects.role_update_params:RoleUpdateParams">>) ->
+    #{
+        <<"project_id">> => raw,
+        <<"description">> => raw,
+        <<"permissions">> => {list, raw},
+        <<"role_name">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.projects.service_account_create_params:ServiceAccountCreateParams">>
+) ->
+    #{
+        <<"name">> => raw,
+        <<"create_service_account_only">> => raw,
+        <<"expires_in_seconds">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.projects.service_account_list_params:ServiceAccountListParams">>
+) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.projects.service_account_update_params:ServiceAccountUpdateParams">>
+) ->
+    #{
+        <<"project_id">> => raw,
+        <<"name">> => raw,
+        <<"role">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.projects.service_accounts.api_key_create_params:APIKeyCreateParams">>
+) ->
+    #{
+        <<"project_id">> => raw,
+        <<"expires_in_seconds">> => raw,
+        <<"name">> => raw,
+        <<"scopes">> => {list, raw}
+    };
+fields(
+    <<"openai.types.admin.organization.projects.service_tier_setting_update_params:ServiceTierSettingUpdateParams">>
+) ->
+    #{
+        <<"default">> => raw,
+        <<"enabled_tiers">> => {union, [raw, {list, raw}]}
+    };
+fields(
+    <<"openai.types.admin.organization.projects.spend_alert_create_params:NotificationChannel">>
+) ->
+    #{
+        <<"recipients">> => {list, raw},
+        <<"type">> => raw,
+        <<"subject_prefix">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.projects.spend_alert_create_params:SpendAlertCreateParams">>
+) ->
+    #{
+        <<"currency">> => raw,
+        <<"interval">> => raw,
+        <<"notification_channel">> =>
+            <<"openai.types.admin.organization.projects.spend_alert_create_params:NotificationChannel">>,
+        <<"threshold_amount">> => raw
+    };
+fields(<<"openai.types.admin.organization.projects.spend_alert_list_params:SpendAlertListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"before">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.projects.spend_alert_update_params:NotificationChannel">>
+) ->
+    #{
+        <<"recipients">> => {list, raw},
+        <<"type">> => raw,
+        <<"subject_prefix">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.projects.spend_alert_update_params:SpendAlertUpdateParams">>
+) ->
+    #{
+        <<"project_id">> => raw,
+        <<"currency">> => raw,
+        <<"interval">> => raw,
+        <<"notification_channel">> =>
+            <<"openai.types.admin.organization.projects.spend_alert_update_params:NotificationChannel">>,
+        <<"threshold_amount">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.projects.spend_limit_update_params:SpendLimitUpdateParams">>
+) ->
+    #{
+        <<"currency">> => raw,
+        <<"interval">> => raw,
+        <<"threshold_amount">> => raw
+    };
+fields(<<"openai.types.admin.organization.projects.user_create_params:UserCreateParams">>) ->
+    #{
+        <<"role">> => raw,
+        <<"email">> => raw,
+        <<"user_id">> => raw
+    };
+fields(<<"openai.types.admin.organization.projects.user_list_params:UserListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw
+    };
+fields(<<"openai.types.admin.organization.projects.user_update_params:UserUpdateParams">>) ->
+    #{
+        <<"project_id">> => raw,
+        <<"role">> => raw
+    };
+fields(<<"openai.types.admin.organization.projects.users.role_create_params:RoleCreateParams">>) ->
+    #{
+        <<"project_id">> => raw,
+        <<"role_id">> => raw
+    };
+fields(<<"openai.types.admin.organization.projects.users.role_list_params:RoleListParams">>) ->
+    #{
+        <<"project_id">> => raw,
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(<<"openai.types.admin.organization.role_create_params:RoleCreateParams">>) ->
+    #{
+        <<"permissions">> => {list, raw},
+        <<"role_name">> => raw,
+        <<"description">> => raw
+    };
+fields(<<"openai.types.admin.organization.role_list_params:RoleListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(<<"openai.types.admin.organization.role_update_params:RoleUpdateParams">>) ->
+    #{
+        <<"description">> => raw,
+        <<"permissions">> => {list, raw},
+        <<"role_name">> => raw
+    };
+fields(<<"openai.types.admin.organization.spend_alert_create_params:NotificationChannel">>) ->
+    #{
+        <<"recipients">> => {list, raw},
+        <<"type">> => raw,
+        <<"subject_prefix">> => raw
+    };
+fields(<<"openai.types.admin.organization.spend_alert_create_params:SpendAlertCreateParams">>) ->
+    #{
+        <<"currency">> => raw,
+        <<"interval">> => raw,
+        <<"notification_channel">> =>
+            <<"openai.types.admin.organization.spend_alert_create_params:NotificationChannel">>,
+        <<"threshold_amount">> => raw
+    };
+fields(<<"openai.types.admin.organization.spend_alert_list_params:SpendAlertListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"before">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(<<"openai.types.admin.organization.spend_alert_update_params:NotificationChannel">>) ->
+    #{
+        <<"recipients">> => {list, raw},
+        <<"type">> => raw,
+        <<"subject_prefix">> => raw
+    };
+fields(<<"openai.types.admin.organization.spend_alert_update_params:SpendAlertUpdateParams">>) ->
+    #{
+        <<"currency">> => raw,
+        <<"interval">> => raw,
+        <<"notification_channel">> =>
+            <<"openai.types.admin.organization.spend_alert_update_params:NotificationChannel">>,
+        <<"threshold_amount">> => raw
+    };
+fields(<<"openai.types.admin.organization.spend_limit_update_params:SpendLimitUpdateParams">>) ->
+    #{
+        <<"currency">> => raw,
+        <<"interval">> => raw,
+        <<"threshold_amount">> => raw
+    };
+fields(<<"openai.types.admin.organization.usage_audio_speeches_params:UsageAudioSpeechesParams">>) ->
+    #{
+        <<"start_time">> => raw,
+        <<"api_key_ids">> => {list, raw},
+        <<"bucket_width">> => raw,
+        <<"end_time">> => raw,
+        <<"group_by">> => {list, raw},
+        <<"limit">> => raw,
+        <<"models">> => {list, raw},
+        <<"page">> => raw,
+        <<"project_ids">> => {list, raw},
+        <<"user_ids">> => {list, raw}
+    };
+fields(
+    <<"openai.types.admin.organization.usage_audio_transcriptions_params:UsageAudioTranscriptionsParams">>
+) ->
+    #{
+        <<"start_time">> => raw,
+        <<"api_key_ids">> => {list, raw},
+        <<"bucket_width">> => raw,
+        <<"end_time">> => raw,
+        <<"group_by">> => {list, raw},
+        <<"limit">> => raw,
+        <<"models">> => {list, raw},
+        <<"page">> => raw,
+        <<"project_ids">> => {list, raw},
+        <<"user_ids">> => {list, raw}
+    };
+fields(
+    <<"openai.types.admin.organization.usage_code_interpreter_sessions_params:UsageCodeInterpreterSessionsParams">>
+) ->
+    #{
+        <<"start_time">> => raw,
+        <<"bucket_width">> => raw,
+        <<"end_time">> => raw,
+        <<"group_by">> => {list, raw},
+        <<"limit">> => raw,
+        <<"page">> => raw,
+        <<"project_ids">> => {list, raw}
+    };
+fields(<<"openai.types.admin.organization.usage_completions_params:UsageCompletionsParams">>) ->
+    #{
+        <<"start_time">> => raw,
+        <<"api_key_ids">> => {list, raw},
+        <<"batch">> => raw,
+        <<"bucket_width">> => raw,
+        <<"end_time">> => raw,
+        <<"group_by">> => {list, raw},
+        <<"limit">> => raw,
+        <<"models">> => {list, raw},
+        <<"page">> => raw,
+        <<"project_ids">> => {list, raw},
+        <<"user_ids">> => {list, raw}
+    };
+fields(<<"openai.types.admin.organization.usage_costs_params:UsageCostsParams">>) ->
+    #{
+        <<"start_time">> => raw,
+        <<"api_key_ids">> => {list, raw},
+        <<"bucket_width">> => raw,
+        <<"end_time">> => raw,
+        <<"group_by">> => {list, raw},
+        <<"limit">> => raw,
+        <<"line_items">> => {list, raw},
+        <<"page">> => raw,
+        <<"project_ids">> => {list, raw}
+    };
+fields(<<"openai.types.admin.organization.usage_decisions_params:UsageDecisionsParams">>) ->
+    #{
+        <<"start_time">> => raw,
+        <<"api_key_ids">> => {list, raw},
+        <<"batch">> => raw,
+        <<"bucket_width">> => raw,
+        <<"end_time">> => raw,
+        <<"group_by">> => {list, raw},
+        <<"limit">> => raw,
+        <<"models">> => {list, raw},
+        <<"page">> => raw,
+        <<"project_ids">> => {list, raw},
+        <<"user_ids">> => {list, raw}
+    };
+fields(<<"openai.types.admin.organization.usage_embeddings_params:UsageEmbeddingsParams">>) ->
+    #{
+        <<"start_time">> => raw,
+        <<"api_key_ids">> => {list, raw},
+        <<"bucket_width">> => raw,
+        <<"end_time">> => raw,
+        <<"group_by">> => {list, raw},
+        <<"limit">> => raw,
+        <<"models">> => {list, raw},
+        <<"page">> => raw,
+        <<"project_ids">> => {list, raw},
+        <<"user_ids">> => {list, raw}
+    };
+fields(
+    <<"openai.types.admin.organization.usage_file_search_calls_params:UsageFileSearchCallsParams">>
+) ->
+    #{
+        <<"start_time">> => raw,
+        <<"api_key_ids">> => {list, raw},
+        <<"bucket_width">> => raw,
+        <<"end_time">> => raw,
+        <<"group_by">> => {list, raw},
+        <<"limit">> => raw,
+        <<"page">> => raw,
+        <<"project_ids">> => {list, raw},
+        <<"user_ids">> => {list, raw},
+        <<"vector_store_ids">> => {list, raw}
+    };
+fields(<<"openai.types.admin.organization.usage_images_params:UsageImagesParams">>) ->
+    #{
+        <<"start_time">> => raw,
+        <<"api_key_ids">> => {list, raw},
+        <<"bucket_width">> => raw,
+        <<"end_time">> => raw,
+        <<"group_by">> => {list, raw},
+        <<"limit">> => raw,
+        <<"models">> => {list, raw},
+        <<"page">> => raw,
+        <<"project_ids">> => {list, raw},
+        <<"sizes">> => {list, raw},
+        <<"sources">> => {list, raw},
+        <<"user_ids">> => {list, raw}
+    };
+fields(<<"openai.types.admin.organization.usage_moderations_params:UsageModerationsParams">>) ->
+    #{
+        <<"start_time">> => raw,
+        <<"api_key_ids">> => {list, raw},
+        <<"bucket_width">> => raw,
+        <<"end_time">> => raw,
+        <<"group_by">> => {list, raw},
+        <<"limit">> => raw,
+        <<"models">> => {list, raw},
+        <<"page">> => raw,
+        <<"project_ids">> => {list, raw},
+        <<"user_ids">> => {list, raw}
+    };
+fields(<<"openai.types.admin.organization.usage_vector_stores_params:UsageVectorStoresParams">>) ->
+    #{
+        <<"start_time">> => raw,
+        <<"bucket_width">> => raw,
+        <<"end_time">> => raw,
+        <<"group_by">> => {list, raw},
+        <<"limit">> => raw,
+        <<"page">> => raw,
+        <<"project_ids">> => {list, raw}
+    };
+fields(
+    <<"openai.types.admin.organization.usage_web_search_calls_params:UsageWebSearchCallsParams">>
+) ->
+    #{
+        <<"start_time">> => raw,
+        <<"api_key_ids">> => {list, raw},
+        <<"bucket_width">> => raw,
+        <<"context_levels">> => {list, raw},
+        <<"end_time">> => raw,
+        <<"group_by">> => {list, raw},
+        <<"limit">> => raw,
+        <<"models">> => {list, raw},
+        <<"page">> => raw,
+        <<"project_ids">> => {list, raw},
+        <<"user_ids">> => {list, raw}
+    };
+fields(<<"openai.types.admin.organization.user_list_params:UserListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"emails">> => {list, raw},
+        <<"limit">> => raw
+    };
+fields(<<"openai.types.admin.organization.user_update_params:UserUpdateParams">>) ->
+    #{
+        <<"developer_persona">> => raw,
+        <<"role">> => raw,
+        <<"role_id">> => raw,
+        <<"technical_level">> => raw
+    };
+fields(<<"openai.types.admin.organization.users.role_create_params:RoleCreateParams">>) ->
+    #{<<"role_id">> => raw};
+fields(<<"openai.types.admin.organization.users.role_list_params:RoleListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.workload_identity_provider_create_params:AttributeTransformation">>
+) ->
+    #{
+        <<"attribute">> => raw,
+        <<"expression">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.workload_identity_provider_create_params:VerificationDiscovery">>
+) ->
+    #{
+        <<"discovery_url">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.workload_identity_provider_create_params:VerificationUploadedJwks">>
+) ->
+    #{
+        <<"jwks">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.workload_identity_provider_create_params:WorkloadIdentityProviderCreateParams">>
+) ->
+    #{
+        <<"audience">> => raw,
+        <<"issuer">> => raw,
+        <<"name">> => raw,
+        <<"type">> => raw,
+        <<"attribute_transformations">> =>
+            {list,
+                <<"openai.types.admin.organization.workload_identity_provider_create_params:AttributeTransformation">>},
+        <<"description">> => raw,
+        <<"enabled">> => raw,
+        <<"verification">> =>
+            {union, [
+                <<"openai.types.admin.organization.workload_identity_provider_create_params:VerificationDiscovery">>,
+                <<"openai.types.admin.organization.workload_identity_provider_create_params:VerificationUploadedJwks">>
+            ]}
+    };
+fields(
+    <<"openai.types.admin.organization.workload_identity_provider_list_params:WorkloadIdentityProviderListParams">>
+) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.workload_identity_provider_update_params:AttributeTransformation">>
+) ->
+    #{
+        <<"attribute">> => raw,
+        <<"expression">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.workload_identity_provider_update_params:VerificationDiscoveryVerificationParam">>
+) ->
+    #{
+        <<"discovery_url">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.workload_identity_provider_update_params:VerificationUploadedJwksVerificationParam">>
+) ->
+    #{
+        <<"jwks">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.workload_identity_provider_update_params:WorkloadIdentityProviderUpdateParams">>
+) ->
+    #{
+        <<"attribute_transformations">> =>
+            {list,
+                <<"openai.types.admin.organization.workload_identity_provider_update_params:AttributeTransformation">>},
+        <<"audience">> => raw,
+        <<"description">> => raw,
+        <<"enabled">> => raw,
+        <<"issuer">> => raw,
+        <<"name">> => raw,
+        <<"verification">> =>
+            {union, [
+                <<"openai.types.admin.organization.workload_identity_provider_update_params:VerificationDiscoveryVerificationParam">>,
+                <<"openai.types.admin.organization.workload_identity_provider_update_params:VerificationUploadedJwksVerificationParam">>
+            ]}
+    };
+fields(
+    <<"openai.types.admin.organization.workload_identity_providers.federation_rule_create_params:FederationRuleCreateParams">>
+) ->
+    #{
+        <<"attribute_matchers">> => raw,
+        <<"project_id">> => raw,
+        <<"service_account_id">> => raw,
+        <<"description">> => raw,
+        <<"enabled">> => raw,
+        <<"name">> => raw,
+        <<"permissions">> =>
+            {union, [
+                <<"openai.types.admin.organization.workload_identity_providers.federation_rule_create_params:PermissionsServiceAccountDefault">>,
+                <<"openai.types.admin.organization.workload_identity_providers.federation_rule_create_params:PermissionsRestricted">>
+            ]}
+    };
+fields(
+    <<"openai.types.admin.organization.workload_identity_providers.federation_rule_create_params:PermissionsRestricted">>
+) ->
+    #{
+        <<"scopes">> => {list, raw},
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.workload_identity_providers.federation_rule_create_params:PermissionsServiceAccountDefault">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.admin.organization.workload_identity_providers.federation_rule_list_params:FederationRuleListParams">>
+) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw,
+        <<"order">> => raw,
+        <<"service_account_id">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.workload_identity_providers.federation_rule_update_params:FederationRuleUpdateParams">>
+) ->
+    #{
+        <<"workload_identity_provider_id">> => raw,
+        <<"attribute_matchers">> => raw,
+        <<"description">> => raw,
+        <<"enabled">> => raw,
+        <<"name">> => raw,
+        <<"permissions">> =>
+            {union, [
+                <<"openai.types.admin.organization.workload_identity_providers.federation_rule_update_params:PermissionsDefaultPermissionsParam">>,
+                <<"openai.types.admin.organization.workload_identity_providers.federation_rule_update_params:PermissionsRestrictedPermissionsParam">>
+            ]}
+    };
+fields(
+    <<"openai.types.admin.organization.workload_identity_providers.federation_rule_update_params:PermissionsDefaultPermissionsParam">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.admin.organization.workload_identity_providers.federation_rule_update_params:PermissionsRestrictedPermissionsParam">>
+) ->
+    #{
+        <<"scopes">> => {list, raw},
+        <<"type">> => raw
+    };
 fields(_) ->
     #{}.
 
@@ -5156,5 +6034,148 @@ materializes(Mode) ->
         skill,
         deleted_skill,
         skill_version,
-        deleted_skill_version
+        deleted_skill_version,
+        admin_admin_api_keys_create,
+        admin_admin_api_keys_delete,
+        admin_admin_api_keys_list,
+        admin_admin_api_keys_retrieve,
+        admin_audit_logs_list,
+        admin_certificates_activate,
+        admin_certificates_create,
+        admin_certificates_deactivate,
+        admin_certificates_delete,
+        admin_certificates_list,
+        admin_certificates_retrieve,
+        admin_certificates_update,
+        admin_data_retention_retrieve,
+        admin_data_retention_update,
+        admin_external_keys_create,
+        admin_external_keys_delete,
+        admin_external_keys_list,
+        admin_external_keys_retrieve,
+        admin_external_keys_validate,
+        admin_external_storage_create,
+        admin_external_storage_delete,
+        admin_external_storage_list,
+        admin_external_storage_retrieve,
+        admin_external_storage_validate,
+        admin_groups_create,
+        admin_groups_delete,
+        admin_groups_list,
+        admin_groups_retrieve,
+        admin_groups_update,
+        admin_groups_roles_create,
+        admin_groups_roles_delete,
+        admin_groups_roles_list,
+        admin_groups_roles_retrieve,
+        admin_groups_users_create,
+        admin_groups_users_delete,
+        admin_groups_users_list,
+        admin_groups_users_retrieve,
+        admin_invites_create,
+        admin_invites_delete,
+        admin_invites_list,
+        admin_invites_retrieve,
+        admin_projects_archive,
+        admin_projects_create,
+        admin_projects_list,
+        admin_projects_retrieve,
+        admin_projects_update,
+        admin_projects_api_keys_delete,
+        admin_projects_api_keys_list,
+        admin_projects_api_keys_retrieve,
+        admin_projects_api_keys_update,
+        admin_projects_certificates_activate,
+        admin_projects_certificates_deactivate,
+        admin_projects_certificates_list,
+        admin_projects_data_retention_retrieve,
+        admin_projects_data_retention_update,
+        admin_projects_groups_create,
+        admin_projects_groups_delete,
+        admin_projects_groups_list,
+        admin_projects_groups_retrieve,
+        admin_projects_groups_roles_create,
+        admin_projects_groups_roles_delete,
+        admin_projects_groups_roles_list,
+        admin_projects_groups_roles_retrieve,
+        admin_projects_hosted_tool_permissions_retrieve,
+        admin_projects_hosted_tool_permissions_update,
+        admin_projects_model_permissions_delete,
+        admin_projects_model_permissions_retrieve,
+        admin_projects_model_permissions_update,
+        admin_projects_rate_limits_list_rate_limits,
+        admin_projects_rate_limits_update_rate_limit,
+        admin_projects_roles_create,
+        admin_projects_roles_delete,
+        admin_projects_roles_list,
+        admin_projects_roles_retrieve,
+        admin_projects_roles_update,
+        admin_projects_service_accounts_create,
+        admin_projects_service_accounts_delete,
+        admin_projects_service_accounts_list,
+        admin_projects_service_accounts_retrieve,
+        admin_projects_service_accounts_update,
+        admin_projects_service_accounts_api_keys_create,
+        admin_projects_service_tier_settings_retrieve,
+        admin_projects_service_tier_settings_update,
+        admin_projects_spend_alerts_create,
+        admin_projects_spend_alerts_delete,
+        admin_projects_spend_alerts_list,
+        admin_projects_spend_alerts_retrieve,
+        admin_projects_spend_alerts_update,
+        admin_projects_spend_limit_delete,
+        admin_projects_spend_limit_retrieve,
+        admin_projects_spend_limit_update,
+        admin_projects_users_create,
+        admin_projects_users_delete,
+        admin_projects_users_list,
+        admin_projects_users_retrieve,
+        admin_projects_users_update,
+        admin_projects_users_roles_create,
+        admin_projects_users_roles_delete,
+        admin_projects_users_roles_list,
+        admin_projects_users_roles_retrieve,
+        admin_roles_create,
+        admin_roles_delete,
+        admin_roles_list,
+        admin_roles_retrieve,
+        admin_roles_update,
+        admin_spend_alerts_create,
+        admin_spend_alerts_delete,
+        admin_spend_alerts_list,
+        admin_spend_alerts_retrieve,
+        admin_spend_alerts_update,
+        admin_spend_limit_delete,
+        admin_spend_limit_retrieve,
+        admin_spend_limit_update,
+        admin_usage_audio_speeches,
+        admin_usage_audio_transcriptions,
+        admin_usage_code_interpreter_sessions,
+        admin_usage_completions,
+        admin_usage_costs,
+        admin_usage_decisions,
+        admin_usage_embeddings,
+        admin_usage_file_search_calls,
+        admin_usage_images,
+        admin_usage_moderations,
+        admin_usage_vector_stores,
+        admin_usage_web_search_calls,
+        admin_users_delete,
+        admin_users_list,
+        admin_users_retrieve,
+        admin_users_update,
+        admin_users_roles_create,
+        admin_users_roles_delete,
+        admin_users_roles_list,
+        admin_users_roles_retrieve,
+        admin_workload_identity_providers_create,
+        admin_workload_identity_providers_delete,
+        admin_workload_identity_providers_list,
+        admin_workload_identity_providers_retrieve,
+        admin_workload_identity_providers_update,
+        admin_workload_identity_providers_federation_rules_create,
+        admin_workload_identity_providers_federation_rules_delete,
+        admin_workload_identity_providers_federation_rules_list,
+        admin_workload_identity_providers_federation_rules_retrieve,
+        admin_workload_identity_providers_federation_rules_update
     ]).

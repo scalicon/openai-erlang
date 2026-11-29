@@ -2548,3 +2548,31 @@ permissions use bearer selection from the pinned resource; no automatic admin-ke
 fallback. Helpers do not create training/Batch inference jobs or execute graders
 locally. Positive cloud availability/account permissions are separate from local
 method/reference coverage.
+
+## Organization administration
+
+All143 administrative methods explicitly select admin_api_key_auth through the
+shared Client/builder/Response/Page/Body. URL does not select credentials; some
+project-role paths intentionally omit /organization. Admin-only does not evaluate
+ordinary bearer/provider callbacks, including retries. Existing constructor/env/
+copy/header override/omit and generic request defaults are unchanged.
+
+external_keys.create validates the four pinned required argument alternatives
+before credentials/HTTP. Required groups share media's existing OR/AND presence
+semantics: null is supplied, omit/undefined absent. This is not server policy or
+cloud entitlement validation. No security framework, process type or dependency.
+
+Thirty Page methods include9 next-cursor lists and4 single Pages via certificate
+POST. Continuation preserves effective method/body/query/options/security and
+requires an explicit operation; usage/costs arrays remain Response models.
+Finite schemas preserve omission/defaults and existing checked/loose construction,
+JSON-native extras/Error.code, scalar coercion and named-view limitations.
+Non-page models retain successful text fallback; raw bytes remain separate.
+Body limits/cache/close/release and materialized-value lifetimes are unchanged.
+
+Client.close releases local resources, not remote Groups/credentials/assignments.
+No implicit grants, policy restore, archive or rollback. Pinned projects can be
+archived but cannot be deleted. Real service access, persistence and remote cleanup
+remain separate from local CT/reference coverage. Issued secrets are private
+response data and must not enter ordinary diagnostics. See the
+[complete admin mapping](PYTHON-ERLANG-API-MAPPING.md#organization-administration).
