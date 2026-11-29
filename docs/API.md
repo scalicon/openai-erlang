@@ -69,7 +69,7 @@ The tables here are usage summaries; they do not claim complete SDK parity.
 
 ## Organization administration
 
-The35 `openai_admin_organization_*` modules implement143 direct HTTP methods.
+The 35 `openai_admin_organization_*` modules implement 143 direct HTTP methods.
 See the [complete signatures, arguments and paired calls](PYTHON-ERLANG-API-MAPPING.md#organization-administration).
 They reuse Client/Response/Page/Body; no call polls, grants access or rolls back
 remote resources implicitly. Service permissions/availability remain separate.
@@ -83,7 +83,7 @@ try
 after ok = openai:close(C) end.
 ```
 
-All143 select admin authentication explicitly; an ordinary credential/provider is
+All 143 select admin authentication explicitly; an ordinary credential/provider is
 not fallback and its callback is not invoked. AdminKey may instead come from
 OPENAI_ADMIN_KEY. Existing constructor/copy/env and header override/omission
 semantics remain unchanged; security is never inferred from URL.

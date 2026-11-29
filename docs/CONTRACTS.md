@@ -2551,7 +2551,7 @@ method/reference coverage.
 
 ## Organization administration
 
-All143 administrative methods explicitly select admin_api_key_auth through the
+All 143 administrative methods explicitly select admin_api_key_auth through the
 shared Client/builder/Response/Page/Body. URL does not select credentials; some
 project-role paths intentionally omit /organization. Admin-only does not evaluate
 ordinary bearer/provider callbacks, including retries. Existing constructor/env/
@@ -2562,7 +2562,7 @@ before credentials/HTTP. Required groups share media's existing OR/AND presence
 semantics: null is supplied, omit/undefined absent. This is not server policy or
 cloud entitlement validation. No security framework, process type or dependency.
 
-Thirty Page methods include9 next-cursor lists and4 single Pages via certificate
+Thirty Page methods include 9 next-cursor lists and 4 single Pages via certificate
 POST. Continuation preserves effective method/body/query/options/security and
 requires an explicit operation; usage/costs arrays remain Response models.
 Finite schemas preserve omission/defaults and existing checked/loose construction,
