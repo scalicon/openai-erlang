@@ -9,7 +9,7 @@
 -spec run(binary(), binary()) -> ok.
 run(BaseURL, CAFile) ->
     {ok, _} = application:ensure_all_started(openai),
-    {ok, C} = openai:new(#{
+    {ok, Client} = openai:new(#{
         api_key => <<"fake-example-key">>,
         base_url => BaseURL,
         trust_env => false,
@@ -18,7 +18,7 @@ run(BaseURL, CAFile) ->
         total_timeout_ms => 5000
     }),
     try
-        P = #{
+        CreateParams = #{
             model => <<"gpt-6-luna">>,
             messages => [
                 #{
@@ -30,31 +30,31 @@ run(BaseURL, CAFile) ->
             reasoning_effort => <<"none">>,
             max_completion_tokens => 64
         },
-        case openai_chat_completions:create(C, P) of
-            {ok, B} when is_binary(B) ->
-                io:format("Text fallback: ~ts~n", [B]);
-            {ok, V} ->
-                #{<<"id">> := ID} = openai_response:to_map(V),
+        case openai_chat_completions:create(Client, CreateParams) of
+            {ok, Text} when is_binary(Text) ->
+                io:format("Text fallback: ~ts~n", [Text]);
+            {ok, Completion} ->
+                #{<<"id">> := CompletionID} = openai_response:to_map(Completion),
                 try
-                    show(openai_chat_completions:retrieve(C, ID)),
+                    show(openai_chat_completions:retrieve(Client, CompletionID)),
                     show(
-                        openai_chat_completions:update(C, ID, #{
+                        openai_chat_completions:update(Client, CompletionID, #{
                             metadata => #{<<"example">> => <<"local">>}
                         })
                     )
                 after
-                    show(openai_chat_completions:delete(C, ID))
+                    show(openai_chat_completions:delete(Client, CompletionID))
                 end;
-            {error, E} ->
-                io:format("Create error: ~p~n", [maps:get(kind, E)])
+            {error, Error} ->
+                io:format("Create error: ~p~n", [maps:get(kind, Error)])
         end
     after
-        ok = openai:close(C)
+        ok = openai:close(Client)
     end.
 
-show({ok, B}) when is_binary(B) ->
-    io:format("Text fallback: ~ts~n", [B]);
-show({ok, V}) ->
-    io:format("Object: ~ts~n", [maps:get(<<"object">>, openai_response:to_map(V))]);
-show({error, E}) ->
-    io:format("Request error: ~p~n", [maps:get(kind, E)]).
+show({ok, Text}) when is_binary(Text) ->
+    io:format("Text fallback: ~ts~n", [Text]);
+show({ok, Completion}) ->
+    io:format("Object: ~ts~n", [maps:get(<<"object">>, openai_response:to_map(Completion))]);
+show({error, Error}) ->
+    io:format("Request error: ~p~n", [maps:get(kind, Error)]).

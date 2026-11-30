@@ -16,7 +16,7 @@ run_native_aws(BaseURL, CAFile, Profile) ->
         api_key => null,
         profile => Profile
     }),
-    {ok, C} = openai:new(#{
+    {ok, Client} = openai:new(#{
         provider => Provider,
         tls => #{cacertfile => CAFile},
         trust_env => false,
@@ -24,10 +24,10 @@ run_native_aws(BaseURL, CAFile, Profile) ->
         total_timeout_ms => 5000
     }),
     try
-        {ok, #{}} = openai:get(C, <<"/models">>, #{response_mode => json}),
+        {ok, #{}} = openai:get(Client, <<"/models">>, #{response_mode => json}),
         io:format("Local native AWS profile signed GET: ok~n")
     after
-        ok = openai:close(C)
+        ok = openai:close(Client)
     end.
 
 -doc "Send three local GETs using Vertex bearer, Bedrock bearer and Bedrock SigV4.".
@@ -51,7 +51,7 @@ run(BaseURL, CAFile) ->
     }),
     lists:foreach(
         fun(Provider) ->
-            {ok, C} = openai:new(#{
+            {ok, Client} = openai:new(#{
                 provider => Provider,
                 webhook_secret => <<>>,
                 tls => #{cacertfile => CAFile},
@@ -60,10 +60,12 @@ run(BaseURL, CAFile) ->
                 total_timeout_ms => 5000
             }),
             try
-                {ok, #{<<"data">> := []}} = openai:get(C, <<"/models">>, #{response_mode => json}),
+                {ok, #{<<"data">> := []}} = openai:get(Client, <<"/models">>, #{
+                    response_mode => json
+                }),
                 io:format("Local provider GET: ok~n")
             after
-                ok = openai:close(C)
+                ok = openai:close(Client)
             end
         end,
         [Vertex, Bedrock, Signed]
@@ -76,7 +78,7 @@ run_google(BaseURL, CAFile, Info) ->
         base_url => BaseURL,
         credentials => #{info => Info, tls => #{cacertfile => CAFile}, trust_env => false}
     }),
-    {ok, C} = openai:new(#{
+    {ok, Client} = openai:new(#{
         provider => Provider,
         tls => #{cacertfile => CAFile},
         trust_env => false,
@@ -84,10 +86,10 @@ run_google(BaseURL, CAFile, Info) ->
         total_timeout_ms => 5000
     }),
     try
-        {ok, #{}} = openai:get(C, <<"/models">>, #{response_mode => json}),
+        {ok, #{}} = openai:get(Client, <<"/models">>, #{response_mode => json}),
         io:format("Local Google service-account exchange/API: ok~n")
     after
-        ok = openai:close(C)
+        ok = openai:close(Client)
     end.
 
 -doc "Reuse an explicitly owned Google Auth across two independently closed HTTP Clients.".
@@ -104,7 +106,7 @@ run_shared_google(BaseURL, CAFile, Info) ->
         {ok, Provider} = openai_providers:vertex(#{base_url => BaseURL, credentials => Auth}),
         lists:foreach(
             fun(_) ->
-                {ok, C} = openai:new(#{
+                {ok, Client} = openai:new(#{
                     provider => Provider,
                     tls => #{cacertfile => CAFile},
                     trust_env => false,
@@ -112,9 +114,9 @@ run_shared_google(BaseURL, CAFile, Info) ->
                     total_timeout_ms => 5000
                 }),
                 try
-                    {ok, #{}} = openai:get(C, <<"/models">>, #{response_mode => json})
+                    {ok, #{}} = openai:get(Client, <<"/models">>, #{response_mode => json})
                 after
-                    ok = openai:close(C)
+                    ok = openai:close(Client)
                 end
             end,
             [1, 2]

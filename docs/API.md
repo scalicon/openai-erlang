@@ -1,6 +1,7 @@
 # Public API reference
 
 - [Pinned Python → Erlang API mapping](PYTHON-ERLANG-API-MAPPING.md)
+- [Public helpers](HELPERS.md)
 - [openai:new/1](#openainew1)
 - [openai:with_options/2](#openaiwith_options2)
 - [openai:copy/2](#openaicopy2)
@@ -54,10 +55,11 @@
 - [OpenAI and AsyncOpenAI](#openai-and-asyncopenai)
 - [Error values](#error-values)
 
-The implemented public API includes the Client lifecycle, buffered request/verb
-functions, Responses and Chat Completions resources, direct raw Realtime WSS, local webhook signature verification
-and model helpers below. Start the `openai`
-application before Client operations. Client creation and
+This reference covers direct resource operations and common SDK APIs.
+[Public helpers](HELPERS.md) documents composed parsing, polling, uploads,
+accumulation, traversal and lifetime workflows. Classification follows behavior,
+not function names. Local signature verification and model accessors remain here.
+Start the `openai` application before Client operations. Client creation and
 option derivation do not open network connections.
 
 See [CONTRACTS](CONTRACTS.md) for shared lifecycle, cleanup guarantees and
@@ -75,12 +77,19 @@ They reuse Client/Response/Page/Body; no call polls, grants access or rolls back
 remote resources implicitly. Service permissions/availability remain separate.
 
 ```erlang
-{ok, C} = openai:new(#{api_key => <<>>, admin_api_key => AdminKey,
-    organization => OrgID, max_retries => 0, follow_redirects => false}),
+{ok, Client} = openai:new(#{
+    api_key => <<>>,
+    admin_api_key => AdminKey,
+    organization => OrgID,
+    max_retries => 0,
+    follow_redirects => false
+}),
 try
-    {ok, Page} = openai_admin_organization_groups:list(C, #{limit => 20}),
+    {ok, Page} = openai_admin_organization_groups:list(Client, #{limit => 20}),
     io:format("Groups: ~p~n", [length(openai_page:items(Page))])
-after ok = openai:close(C) end.
+after
+    ok = openai:close(Client)
+end.
 ```
 
 All 143 select admin authentication explicitly; an ordinary credential/provider is
@@ -133,13 +142,18 @@ pinned AWS/GCP/Azure/OCI required groups; presence validation does not verify cl
 configuration or add server policy rules. Exported specs describe nested maps.
 
 ```erlang
-{ok, Raw} = openai_admin_organization_groups:retrieve(C, GroupID,
-    #{response_mode => {raw, admin_groups_retrieve}}),
-{ok, Group} = openai_response:parse(Raw),
-{ok, Group} = openai_response:parse(Raw),
-Metadata = openai_response:metadata(Raw),
-{ok, Binding} = openai_admin_organization_projects_groups_roles:retrieve(C,
-    #{project_id => ProjectID, group_id => ExistingGroupID, role_id => RoleID}).
+{ok, RawResponse} = openai_admin_organization_groups:retrieve(
+    Client,
+    GroupID,
+    #{response_mode => {raw, admin_groups_retrieve}}
+),
+{ok, Group} = openai_response:parse(RawResponse),
+{ok, Group} = openai_response:parse(RawResponse),
+Metadata = openai_response:metadata(RawResponse),
+{ok, Binding} = openai_admin_organization_projects_groups_roles:retrieve(
+    Client,
+    #{project_id => ProjectID, group_id => ExistingGroupID, role_id => RoleID}
+).
 ```
 
 Groups/role lists use next-cursor Page: `next` becomes `after` only on explicit
@@ -150,20 +164,24 @@ costs return Response models, not Pages despite data arrays. Page wrappers use
 use milliseconds, without new polling/deadline defaults.
 
 ```erlang
-{ok, Body} = openai_admin_organization_usage:completions(C,
+{ok, Body} = openai_admin_organization_usage:completions(
+    Client,
     #{start_time => StartSeconds, end_time => EndSeconds, limit => 1},
-    #{response_mode => {body, admin_usage_completions}}),
+    #{response_mode => {body, admin_usage_completions}}
+),
 try
     {ok, Usage} = openai_body:parse(Body),
     {ok, Usage} = openai_body:parse(Body),
     io:format("Usage: ~p~n", [openai_response:to_map(Usage)])
-after ok = openai_body:release(Body) end.
+after
+    ok = openai_body:release(Body)
+end.
 ```
 
 Non-page models retain the non-strict successful text fallback: handle `{ok,Text}`
 when `is_binary(Text)` before model helpers. Metadata/raw bytes, Body cache/
 close/release and materialized values follow [common contracts](CONTRACTS.md#organization-administration).
-Client.close only cleans local resources; remote deletion is explicit. The
+`openai:close/1` only cleans local resources; remote deletion is explicit. The
 [runnable local example](../examples/README.md#organization-administration) uses
 fake credentials and no real organization changes.
 
@@ -242,25 +260,33 @@ body bytes, with original entity bytes retained by raw/Body.
 | `openai_skills_versions_content:retrieve(Client, IDs, Options); IDs: skill_id, version` | none | binary / `binary` |
 
 ```erlang
-{ok, Raw} = openai_conversations:retrieve(Client, ConversationID,
-    #{response_mode => {raw, conversation}}),
-{ok, Value} = openai_response:parse(Raw),
-{ok, Value} = openai_response:parse(Raw),
+{ok, RawResponse} = openai_conversations:retrieve(
+    Client,
+    ConversationID,
+    #{response_mode => {raw, conversation}}
+),
+{ok, Value} = openai_response:parse(RawResponse),
+{ok, Value} = openai_response:parse(RawResponse),
 Data = openai_response:to_map(Value),
-Metadata = openai_response:metadata(Raw).
+Metadata = openai_response:metadata(RawResponse),
 
-{ok, Body} = openai_containers_files_content:retrieve(Client,
+{ok, Body} = openai_containers_files_content:retrieve(
+    Client,
     #{container_id => ContainerID, file_id => FileID},
-    #{response_mode => {body, binary}}),
+    #{response_mode => {body, binary}}
+),
 try
     {ok, Bytes} = openai_body:parse(Body),
     {ok, Bytes} = openai_body:parse(Body)
 after
     ok = openai_body:release(Body)
-end.
+end,
 
-{ok, Items} = openai_conversations_items:list(Client, ConversationID,
-    #{limit => 10}),
+{ok, Items} = openai_conversations_items:list(
+    Client,
+    ConversationID,
+    #{limit => 10}
+),
 FirstItems = openai_page:items(Items),
 Continuation = openai_page:next_page_info(Items).
 ```
@@ -282,79 +308,7 @@ schema coverage and cleanup responsibilities.
 
 ## Buffered structured parsing
 
-| Public function | Counterpart / result |
-|---|---|
-| `openai_chat_completions:parse/2,3` | `chat.completions.parse`; normal immutable Response |
-| `openai_beta_chat_completions:parse/2,3` | Beta alias of the same implementation |
-| `openai_responses:parse/2,3` | `responses.parse`; normal immutable Response |
-| `openai_response:parsed/1` | `{ok, #{values := [{Path, Value}]}}` or safe error; separate derived values |
-
-Each resource exports `parse(Client, Params)` and `parse(Client, Params, Options)`.
-Client has type `openai:client()`; Params/Options use the module's exported
-`parse_params()`/`parse_options()` types (beta reuses Chat's types). Both return
-`{ok, openai_response:response() | openai_body:body()} | {error, openai:error()}`.
-Chat Params reuse create fields except `stream`; Responses adds `text_format`
-and local `output_parser`. Options reuse request extras, retry/timeout and Body
-limits. Default modes are `parsed_chat_completion` and `parsed_responses`.
-
-A descriptor is `#{name := binary(), schema := map(), parse := Validator}`.
-Validator receives original text/arguments bytes and returns `{ok, Value}` or
-`{error, Reason}`. The application owns validation; no schema validator, class
-inference or hidden JSON-type conversion is installed.
-
-```erlang
-Schema = #{<<"type">> => <<"object">>,
-    <<"properties">> => #{<<"ok">> => #{<<"type">> => <<"boolean">>}},
-    <<"required">> => [<<"ok">>], <<"additionalProperties">> => false},
-Validate = fun(Bytes) -> case json:decode(Bytes) of
-    #{<<"ok">> := true} = V -> {ok, V}; _ -> {error, invalid}
-end end,
-D = #{name => <<"flag">>, schema => Schema, parse => Validate},
-{ok, R} = openai_responses:parse(Client,
-    #{model => <<"gpt-6-luna">>, input => <<"Return ok=true.">>, text_format => D}),
-{ok, #{values := Values}} = openai_response:parsed(R).
-%% Example Values: [{[<<"output">>,0,<<"content">>,0,<<"text">>],
-%%                   #{<<"ok">> => true}}]. Indices follow actual wire order.
-```
-
-Chat uses `response_format => {typed, D}`. Responses `output_parser => Fun`
-overrides only local parsing; `null` disables it, `undefined` inherits D.parse.
-It is never sent. A plain JSON format map does not imply typed parsing.
-Strict function tools may carry a root `parse => Validator`, stripped from the
-wire; without it, matching strict arguments use JSON decoding. Tools never execute.
-Validator failures return safe `validator_failed`, without their private reason.
-Successful validator strings and object keys must be valid UTF-8, recursively;
-invalid or truncated sequences also return `validator_failed` and are not cached.
-Paths use binary keys/zero-based array positions identifying original text or
-arguments. Derived false/0/empty/null values are retained. `to_map`/`to_json`
-retain original server extras, not injected parsed members.
-
-**New parsed-raw differs from older raw methods:** `{raw, parsed_responses}` or
-`{raw, parsed_chat_completion}` returns Body with fully buffered bytes and lazy
-validation. Chat also has `{body, parsed_chat_completion}` for lazy HTTP reading.
-There is no Responses.parse Body wrapper or typed SSE parse helper.
-
-```erlang
-{ok, Raw} = openai_responses:parse(Client, Params,
-    #{response_mode => {raw, parsed_responses}}),
-try
-    {ok, R1} = openai_body:parse(Raw),
-    {ok, R1} = openai_body:parse(Raw), % cached success; no HTTP/validator repeat
-    {ok, Bytes} = openai_body:content(Raw),
-    Meta = openai_body:metadata(Raw)
-after
-    ok = openai_body:release(Raw)
-end.
-```
-
-Body.close and Client.close preserve complete cache/success until release;
-materialized Response values survive release. Failed validation is not cached;
-explicit parse retries validation only. Partial reading never enables replay.
-Request `body_limits.raw_bytes`/`decoded_bytes` apply both to explicit parsed-raw
-and to parsed-raw selected by the exact `true` raw header, including gzip bodies.
-Invalid limits return `invalid_argument` before credential callbacks or HTTP.
-See [contracts](CONTRACTS.md#buffered-structured-parsing) and the
-[runnable example](../examples/structured_parse.erl).
+See [public parsing helpers](HELPERS.md#buffered-structured-parsing).
 
 ## openai:new/1
 
@@ -528,10 +482,13 @@ works if the marker is absent.
 
 ```erlang
 {ok, Models} = openai:get(Client, <<"/models">>, #{response_mode => json}),
-{ok, Raw} = openai:request(Client, #{method => get, path => <<"/models">>},
-    #{response_mode => {raw, json}}),
-#{status := 200} = openai_response:metadata(Raw),
-{ok, Models} = openai_response:parse(Raw).
+{ok, RawResponse} = openai:request(
+    Client,
+    #{method => get, path => <<"/models">>},
+    #{response_mode => {raw, json}}
+),
+#{status := 200} = openai_response:metadata(RawResponse),
+{ok, Models} = openai_response:parse(RawResponse).
 ```
 
 Paths can be relative to the API base URL or absolute HTTPS URLs under the
@@ -611,12 +568,17 @@ override/omission and missing-auth errors still apply. See the
 [detailed security contract](CONTRACTS.md#admin-credentials-and-request-security).
 
 ```erlang
-{ok, Client} = openai:new(#{admin_api_key => <<"fake-admin-key">>,
-    base_url => LocalBaseURL, tls => #{cacertfile => LocalCAFile}}),
+{ok, Client} = openai:new(#{
+    admin_api_key => <<"fake-admin-key">>,
+    base_url => LocalBaseURL,
+    tls => #{cacertfile => LocalCAFile}
+}),
 try
     openai:get(Client, <<"/organization/projects">>, #{
         security => #{admin_api_key_auth => true},
-        query => #{<<"limit">> => 1}, response_mode => json})
+        query => #{<<"limit">> => 1},
+        response_mode => json
+    })
 after
     ok = openai:close(Client)
 end.
@@ -654,9 +616,15 @@ Modes: `embedding_response` (default), `{raw,embedding_response}`,
 `{body,embedding_response}`.
 
 ```erlang
-case openai_embeddings:create(Client, #{model => <<"text-embedding-3-small">>,
-        input => <<"SDK smoke">>, dimensions => 8}) of
-    {ok, Value} -> {ok, Value}; % Model or admitted non-strict fallback
+case
+    openai_embeddings:create(Client, #{
+        model => <<"text-embedding-3-small">>,
+        input => <<"SDK smoke">>,
+        dimensions => 8
+    })
+of
+    % Model or admitted non-strict fallback
+    {ok, Value} -> {ok, Value};
     {error, Error} -> {error, maps:get(kind, Error)}
 end.
 ```
@@ -685,10 +653,13 @@ preserved by default; `use_api_names => false` selects field names under the
 [serialization contract](#response-values).
 
 ```erlang
-{ok, Raw} = openai_models:retrieve(Client, <<"text-embedding-3-small">>,
-    #{response_mode => {raw, model}}),
-{ok, Model} = openai_response:parse(Raw),
-{ok, Model} = openai_response:parse(Raw),
+{ok, RawResponse} = openai_models:retrieve(
+    Client,
+    <<"text-embedding-3-small">>,
+    #{response_mode => {raw, model}}
+),
+{ok, Model} = openai_response:parse(RawResponse),
+{ok, Model} = openai_response:parse(RawResponse),
 ModelData = openai_response:to_map(Model, #{mode => native}).
 ```
 
@@ -705,7 +676,6 @@ Counterparts: pinned [Models](https://github.com/openai/openai-python/blob/31192
 | `openai_files:list(Client, Params)` / `list(Client, Params, Options)` | after/limit/order/purpose; CursorPage<FileObject>, `page` and raw/Body variants |
 | `openai_files:content(Client, ID)` / `content(Client, ID, Options)` | **Decoded binary bytes**; `binary`, `{raw,binary}`, `{body,binary}` |
 | `openai_files:retrieve_content(Client, ID)` / `retrieve_content(Client, ID, Options)` | Deprecated text counterpart; UTF-8 binary, `text` and raw/Body variants |
-| `openai_files:wait_for_processing(Client, ID)` / `wait_for_processing(Client, ID, PollOptions)` | FileObject at terminal processed/error/deleted status; safe error on retrieval failure or wait exhaustion |
 
 `file` uses the [source/part descriptors](#multipart-and-upload-sources), for example
 `#{file => {<<"smoke.jsonl">>, {file, Path}, <<"application/jsonl">>}, purpose => <<"batch">>}`.
@@ -721,18 +691,15 @@ to upload a purpose does not guarantee permission to download it.
 
 ```erlang
 {ok, Body} = openai_files:content(Client, FileID, #{response_mode => {body, binary}}),
-try openai_body:stream_to_file(Body, DownloadPath, #{})
-after ok = openai_body:release(Body)
+try
+    openai_body:stream_to_file(Body, DownloadPath, #{})
+after
+    ok = openai_body:release(Body)
 end.
 ```
 
-Poll options: `poll_interval_ms => non_neg_integer()` (5000 default),
-`max_wait_ms => non_neg_integer()` (1800000 default). The initial terminal result
-returns immediately. Otherwise the helper waits, retrieves, then checks elapsed
-time; this is not an added HTTP deadline. Exhaustion returns `timeout` with
-`phase => file_processing`. Client close interrupts waiting. See
-[polling and binary details](CONTRACTS.md#basic-resource-contracts).
-Counterpart: pinned [Files](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/files.py).
+See [Files processing helper](HELPERS.md#files-processing) for polling options,
+terminal statuses and timeout ordering.
 
 ## Responses
 
@@ -758,9 +725,14 @@ for the full parameter list and [schema boundaries](CONTRACTS.md#buffered-respon
 for supported conversions and opaque unions.
 
 ```erlang
-Params = #{model => <<"gpt-6-luna">>, input => <<"Reply with exactly OK.">>,
-           max_output_tokens => 32, reasoning => #{<<"effort">> => <<"none">>},
-           store => false, stream => false},
+Params = #{
+    model => <<"gpt-6-luna">>,
+    input => <<"Reply with exactly OK.">>,
+    max_output_tokens => 32,
+    reasoning => #{<<"effort">> => <<"none">>},
+    store => false,
+    stream => false
+},
 case openai_responses:create(Client, Params) of
     {ok, Text} when is_binary(Text) -> {non_json_success, Text};
     {ok, Response} -> openai_response:output_text(Response);
@@ -773,24 +745,38 @@ map/ordered-pair query type), and `extra_body` (binary-key map). Extra body fiel
 shallowly override named fields; headers/query have request precedence over Client
 defaults. Whole-extra `null`/`undefined` means no extra override. Existing `timeout`,
 `max_retries`, `total_timeout_ms` and `follow_redirects` request overrides apply.
+`body_limits` supplies optional raw/decoded/line byte limits for the applicable
+Body path. The legacy buffered normal/raw `openai_responses:create/2,3` path retains its
+internal 1 MiB accumulated-body limit and does not enforce explicit `body_limits`
+in the same way as Body. Explicit Body mode has no default aggregate byte cap;
+`stream_limits` separately supplies optional SSE limits. This buffered limitation
+remains under CAP-0042; see [transport limits](CONTRACTS.md#transport-status).
+Do not generalize it to media or structured parsing, which can materialize
+normal/raw results through Body internally.
 Timeout units are milliseconds; the latter two and per-request retries reuse the
 documented Erlang extensions rather than adding generated Python kwargs.
 
-`response_mode` defaults to `responses`; `{raw, responses}` is the only other
-supported mode here. Raw success returns the same opaque value type with original
-buffered bytes and metadata, deferring model parsing:
+`response_mode` defaults to `responses`; `{raw, responses}` and
+`{body, responses}` are also supported. Body success returns
+`{ok, openai_body:body()}` and follows the [Body lifecycle](#lazy-http-bodies).
+Raw success returns the same opaque Response type with original buffered bytes
+and metadata, deferring model parsing:
 
 ```erlang
-{ok, Raw} = openai_responses:create(Client, Params,
-    #{response_mode => {raw, responses}, max_retries => 0}),
-Meta = openai_response:metadata(Raw),
-Bytes = openai_response:body(Raw),
-{ok, Parsed} = openai_response:parse(Raw).
+{ok, RawResponse} = openai_responses:create(
+    Client,
+    Params,
+    #{response_mode => {raw, responses}, max_retries => 0}
+),
+Metadata = openai_response:metadata(RawResponse),
+Bytes = openai_response:body(RawResponse),
+{ok, Parsed} = openai_response:parse(RawResponse).
 ```
 
 Parsing is repeatable and does not send another request. Values remain usable after
-Client close. Both modes return normalized errors for non-2xx status after retries;
-`Error.body` and `Error.raw_body` remain separate. A successful HTTP response whose
+Client close. Non-2xx statuses are classified after retries, subject to the
+selected path's limits described above; the limits are not uniform across modes.
+The `body` and `raw_body` keys in the error map remain separate. A successful HTTP response whose
 Response status is `failed` or `incomplete` remains `{ok, Response}`. Handle errors
 with `case` as in the [runnable local example](../examples/responses_create.erl).
 
@@ -806,124 +792,47 @@ Python counterparts: [Responses.create / with_raw_response](https://github.com/o
 
 ### Responses SSE streams
 
-`openai_responses:stream(Client, Params)` and `stream(Client, Params, Options)`
-return `{ok, openai_stream:stream()} | {error, openai:error()}`. This call opens
-the request immediately; Python's manager defers opening until context entry.
-No separate Erlang manager process is needed. The helper requires
-`model` and `input` for a new response. Alternatively supply `response_id` to
-retrieve a stored stream, with optional `include`, `include_obfuscation`,
-`starting_after`, `tools` and `text_format`. Do not mix new-response parameters
-with `response_id`. The helper filters its cursor locally after accumulation;
-ordinary streaming `retrieve` sends `starting_after` to the server. Neither reconnects.
-
-```erlang
-{ok, Stream} = openai_responses:stream(Client,
-    #{model => <<"gpt-6-luna">>, input => <<"Reply briefly.">>, store => false}),
-try
-    case openai_responses_stream:get_final_response(Stream) of
-        {ok, Response} -> openai_response:output_text(Response);
-        {error, Error} -> maps:get(kind, Error)
-    end
-after
-    ok = openai_stream:close(Stream)
-end.
-```
-
-| Operation | Result |
-|---|---|
-| `openai_stream:next(Stream)` | `{ok, EventMap} \| eos \| {error, Error}`; owner-only single pull |
-| `openai_stream:metadata(Stream)` | Opening HTTP metadata or error; does not consume |
-| `openai_stream:close(Stream)` | `ok \| {error, Error}` after bounded cleanup; any holder |
-| `openai_stream:fold(Stream, Fun, Acc)` | `{ok, Acc} \| {error, Error}`; `Fun(Event, Acc)` in caller, `{halt, Acc}` stops early; always closes |
-| `openai_stream:consume(Stream, Fun)` | `ok \| {error, Error}`; optional event callback, `stop` ends early; always closes |
-| `openai_responses_stream:until_done(Stream)` | `ok \| {error, Error}`; drains the same cursor |
-| `openai_responses_stream:get_final_response(Stream)` | `{ok, Response} \| {error, Error}`; requires completed |
-
-Events use binary JSON keys. Text/function delta wrappers add `snapshot`, text
-done adds `parsed`, and completed carries the parsed response map. Locally use
-`openai_response:construct(EventMap, stream_event)` with existing `to_map/1,2`
-and `to_json/1,2`; this maps event model helpers without an HTTP request.
-Its metadata status is `undefined`, not an invented server status. Streaming
-final values carry real opening metadata but `body/1` rejects them: an event
-value is not a buffered copy of the original SSE HTTP body.
-
-Optional `text_format` is `#{name => Name, schema => StrictSchema, parse => Validator}`.
-The application supplies the supported strict schema and
-`fun((UTF8Bytes) -> {ok, JSONValue} | {error, Reason})` implementing validation,
-coercion and defaults. SDK does not validate arbitrary JSON Schema. Only schema
-is sent; `text.format` conflicts are rejected. Callback failures become safe
-`validator_failed`, without reason/text. Final-answer/null/missing phase is
-parsed; commentary is not. Strict function arguments use JSON decoding; a local
-`parse` callback on a typed tool supplies application validation, independently
-of its wire `strict` flag. Tools are never executed.
-
-The high-level helper skips only the confirmed service keepalive; raw preserves
-it. This is an explicit [difference from pinned Python](CONTRACTS.md#cleanup-and-terminal-outcomes),
-not a generic unknown-event filter.
-
-Options reuse phase timeout, optional total deadline, retries and extras;
-`stream_limits` optionally sets nonnegative `line_bytes`, `event_bytes`,
-`snapshot_bytes` or `null`, with no default byte cap. See
-[stream contracts](CONTRACTS.md#responses-sse) for limits, errors and lifecycle.
-Python counterparts: [raw Stream](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_streaming.py),
-[Responses stream/state](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/streaming/responses/_responses.py).
+Direct `create`/`retrieve` with `stream => true` return a pull-based Stream
+(or raw/Body wrapper according to Options). `openai_stream:next/1` returns
+`{ok, Event}`, `eos` or `{error, Error}`; metadata/1 reads opening metadata,
+close/1 confirms bounded cleanup. Reads belong to the creating process; close
+may be called by another holder. Read metadata before closing. No replay or
+reconnect occurs. A raw parse returns the same cursor even after it is closed.
+Semantic media streams use their finite event cast, not a Responses accumulator.
+See [stream contracts](CONTRACTS.md#responses-sse) and the
+[high-level Responses helper](HELPERS.md#responses-sse-streams).
 
 #### Raw streaming
 
 Repeated parse returns the same cursor, including after reads; it does not rewind.
 
 ```erlang
-{ok, Raw} = openai_responses:create(Client,
+{ok, RawResponse} = openai_responses:create(
+    Client,
     #{model => <<"gpt-6-luna">>, input => <<"Hi.">>, stream => true, store => false},
-    #{response_mode => {raw, responses}}),
-{ok, S} = openai_response:parse(Raw),
+    #{response_mode => {raw, responses}}
+),
+{ok, Stream} = openai_response:parse(RawResponse),
 try
-    {ok, S} = openai_response:parse(Raw),
-    Event = openai_stream:next(S),
-    {ok, S} = openai_response:parse(Raw),
-    {openai_response:metadata(Raw), Event}
-after ok = openai_stream:close(S) end.
+    {ok, Stream} = openai_response:parse(RawResponse),
+    Event = openai_stream:next(Stream),
+    {ok, Stream} = openai_response:parse(RawResponse),
+    {openai_response:metadata(RawResponse), Event}
+after
+    ok = openai_stream:close(Stream)
+end.
 ```
 
 #### Typed text format
 
-The application validates the decoded value; supplying a schema alone does not
-install a validator.
-
-```erlang
-Format = #{name => <<"Answer">>,
-    schema => #{<<"type">> => <<"object">>,
-        <<"properties">> => #{<<"value">> => #{<<"type">> => <<"string">>}},
-        <<"required">> => [<<"value">>], <<"additionalProperties">> => false},
-    parse => fun(Bytes) ->
-        case json:decode(Bytes) of
-            #{<<"value">> := Value} = Data when map_size(Data) =:= 1, is_binary(Value) -> {ok, Data};
-            _ -> {error, invalid_answer}
-        end
-    end},
-{ok, S} = openai_responses:stream(Client,
-    #{model => <<"gpt-6-luna">>, input => <<"Return value OK.">>,
-      text_format => Format, store => false}),
-try openai_responses_stream:get_final_response(S)
-after ok = openai_stream:close(S) end.
-```
+See [typed streaming helpers](HELPERS.md#typed-text-format).
 
 #### Streaming retrieve
 
-Use an accessible stored Response ID. This helper accumulates first, then
-filters events locally; it still needs the original lifecycle events.
-
-```erlang
-{ok, S} = openai_responses:stream(Client,
-    #{response_id => StoredID, starting_after => 5}),
-try
-    NextEvent = openai_stream:next(S),
-    {NextEvent, openai_responses_stream:get_final_response(S)}
-after ok = openai_stream:close(S) end.
-```
-
-The [runnable local example](../examples/README.md#responses-sse) demonstrates
-all three with fake credentials and saved captures.
+Direct `openai_responses:retrieve(Client, ID, #{stream => true,
+starting_after => SequenceNumber}, Options)` sends the cursor to the server. The
+[high-level retrieve helper](HELPERS.md#streaming-retrieve) instead accumulates
+lifecycle events before filtering locally. These are different operations.
 
 ### openai_responses:retrieve/2,3,4
 
@@ -938,7 +847,8 @@ list), `include_obfuscation` (boolean), `starting_after` (integer) and `stream`
 (boolean/null/absent). There are no inserted query defaults. `undefined`/`omit`
 omit a named parameter; query `null` removes an inherited value at encoding.
 Options use `openai_responses:create_options()`: `responses` default or
-`{raw,responses}`, extra headers/query/body and existing timing/retry overrides.
+`{raw,responses}` or `{body,responses}`, optional `body_limits`/`stream_limits`,
+extra headers/query/body and existing timing/retry overrides.
 Extra query overrides named query before Client merge; arrays use brackets,
 ordered pairs retain explicit repetitions. GET sends no JSON body/Content-Type,
 including when valid JSON `extra_body` is supplied. `stream=true` supports SSE;
@@ -947,17 +857,23 @@ create IDs must not be assumed retrievable.
 
 ```erlang
 {ok, Response} = openai_responses:retrieve(Client, StoredID),
-{ok, Raw} = openai_responses:retrieve(Client, StoredID, #{},
-    #{response_mode => {raw, responses}}),
-{ok, Parsed} = openai_response:parse(Raw).
+{ok, RawResponse} = openai_responses:retrieve(
+    Client,
+    StoredID,
+    #{},
+    #{response_mode => {raw, responses}}
+),
+{ok, Parsed} = openai_response:parse(RawResponse).
 ```
 
 ### openai_responses:delete/2,3
 
 `delete(Client, ID) -> {ok, null} | {error, openai:error()}`.
-`delete(Client, ID, Options) -> {ok, null | openai_response:response()}
+`delete(Client, ID, Options) -> {ok, null | openai_response:response() | openai_body:body()}
 | {error, openai:error()}`. Options are `openai_responses:delete_options()`:
-the same extras/timing/retry fields, with `none` default or `{raw,none}`.
+the same extras/timing/retry fields and `body_limits`, with `none` default,
+`{raw,none}` or `{body,none}`. Body parse returns `{ok, null}`; release it after
+use. Body/raw wrappers expose metadata independently of that null value.
 
 Python `cast_to=NoneType` determines the success value, irrespective of empty,
 JSON or non-JSON server acknowledgement. It does not decode a `deleted` field.
@@ -967,11 +883,14 @@ Loaded values survive Client close. Generated `Accept: */*` and the DELETE
 backend fallback follow the [detailed contracts](CONTRACTS.md#stored-response-retrieve-and-delete).
 
 ```erlang
-{ok, RawDelete} = openai_responses:delete(Client, StoredID,
-    #{response_mode => {raw, none}}),
-Bytes = openai_response:body(RawDelete),
-Meta = openai_response:metadata(RawDelete),
-{ok, null} = openai_response:parse(RawDelete).
+{ok, RawDeleteResponse} = openai_responses:delete(
+    Client,
+    StoredID,
+    #{response_mode => {raw, none}}
+),
+Bytes = openai_response:body(RawDeleteResponse),
+Metadata = openai_response:metadata(RawDeleteResponse),
+{ok, null} = openai_response:parse(RawDeleteResponse).
 ```
 
 Server deletion is distinct from `openai:close/1`, which closes local HTTP
@@ -985,7 +904,9 @@ Python counterparts: [retrieve/delete and raw wrappers](https://github.com/opena
 `cancel(Client, ID)` and `cancel(Client, ID, Options)` return
 `openai_responses:result()`. ID is a nonempty raw
 UTF-8 binary escaped once. Options are `openai_responses:create_options()`:
-`responses` (default) or `{raw,responses}`, plus existing extras/timing/retries.
+`responses` (default), `{raw,responses}` or `{body,responses}`, plus optional
+`body_limits`/`stream_limits` and existing extras/timing/retries. Body success
+is `{ok, Body}`; parse/release it using the shared Body lifecycle.
 There are no named body parameters; `extra_body` can supply JSON properties.
 
 This is server-side cancellation of a background Response, not cancellation of
@@ -1010,16 +931,20 @@ optional `image`, `input`, `instructions`, `previous_response_id`,
 No local requirement for input and no invented server defaults.
 
 Options are `openai_responses:compact_options()` with `compaction` default or
-`{raw,compaction}`, and the existing extras/timing/retry fields. The model has
+`{raw,compaction}` or `{body,compaction}`, optional `body_limits`/`stream_limits`,
+and the existing extras/timing/retry fields. Body success is `{ok, Body}` and
+must be released. The model has
 `id/created_at/object/output/usage` and optional `image`; it is not ordinary
 Response. Preserve opaque encrypted output; `output_text` is unsupported.
 Standalone compaction does not create an ordinary stored Response to delete.
 
 ```erlang
-{ok, Raw} = openai_responses:compact(Client,
+{ok, RawResponse} = openai_responses:compact(
+    Client,
     #{model => <<"gpt-6-luna">>, input => <<"Hi.">>},
-    #{response_mode => {raw, compaction}}),
-{ok, Compacted} = openai_response:parse(Raw),
+    #{response_mode => {raw, compaction}}
+),
+{ok, Compacted} = openai_response:parse(RawResponse),
 Window = maps:get(<<"output">>, openai_response:to_map(Compacted)).
 ```
 
@@ -1036,13 +961,17 @@ optional: `conversation`, `input`, `instructions`, `model`, `parallel_tool_calls
 `truncation`. `#{}` matches the pinned SDK no-argument call; the server can reject it.
 
 Options are `openai_responses_input_tokens:count_options()`: `input_token_count`
-default or `{raw,input_token_count}`, plus existing extras/timing/retry fields.
+default, `{raw,input_token_count}` or `{body,input_token_count}`, plus optional
+`body_limits`/`stream_limits` and existing extras/timing/retry fields. Body success
+is `{ok, Body}`; repeated parse returns the count model until release.
 The model has `input_tokens` and `object`; it does not generate an answer or
 return a stored Response ID. `output_text` is unsupported.
 
 ```erlang
-{ok, Count} = openai_responses_input_tokens:count(Client,
-    #{model => <<"gpt-6-luna">>, input => <<"Hi.">>}),
+{ok, Count} = openai_responses_input_tokens:count(
+    Client,
+    #{model => <<"gpt-6-luna">>, input => <<"Hi.">>}
+),
 Tokens = maps:get(<<"input_tokens">>, openai_response:to_map(Count)).
 ```
 
@@ -1061,7 +990,7 @@ and [local runnable examples](../examples/README.md#chat-completions).
 
 ### Buffered Chat methods
 
-| Signature | Parameters | Successful result |
+| Signature | Parameters | Default successful result |
 | --- | --- | --- |
 | `openai_chat_completions:create(Client, Params[, Options])` | Map with `model` and `messages`; optional named Chat parameters | `{ok, Response}`; non-strict fallback can return `{ok, Binary}` |
 | `openai_chat_completions:retrieve(Client, ID[, Options])` | Nonempty binary, unescaped stored ID | Same buffered result |
@@ -1076,17 +1005,27 @@ not validated against a model. No model, token cap, storage or reasoning default
 are invented by these methods.
 
 `Options` defaults to `#{}`: `extra_headers`, `extra_query`, `extra_body`,
-`timeout`, `total_timeout_ms`, `max_retries`, `follow_redirects` and `response_mode`.
+`timeout`, `total_timeout_ms`, `max_retries`, `follow_redirects`, `body_limits`,
+`stream_limits` and `response_mode`.
 Body extras override named wire fields; see CONTRACTS for position-specific
 omission. Default mode is `chat_completion`, or `chat_completion_deleted` for
 delete. `{raw, Mode}` returns an immutable raw Response with original bytes,
 metadata and repeatable `openai_response:parse/1`; HTTP errors are classified
-before parsing. Lazy body modes and arbitrary casts are unsupported.
+before parsing. `{body, Mode}` returns `{ok, openai_body:body()}` for the method's
+`chat_completion` or `chat_completion_deleted` cast. Parse can return the model
+or the non-strict binary/JSON fallback; release the Body after use. Create with
+`stream => true` yields a Stream (raw/Body parse returns the same cursor).
+Arbitrary casts remain unsupported. These direct resource modes do not widen
+the narrower [parse/stream helper contracts](HELPERS.md).
 
 ```erlang
-Params = #{model => <<"gpt-6-luna">>,
+Params = #{
+    model => <<"gpt-6-luna">>,
     messages => [#{<<"role">> => <<"user">>, <<"content">> => <<"Reply OK.">>}],
-    store => false, reasoning_effort => <<"none">>, max_completion_tokens => 64},
+    store => false,
+    reasoning_effort => <<"none">>,
+    max_completion_tokens => 64
+},
 case openai_chat_completions:create(Client, Params) of
     {ok, Bytes} when is_binary(Bytes) -> {text_fallback, Bytes};
     {ok, Completion} -> openai_response:to_map(Completion);
@@ -1103,11 +1042,14 @@ Chunks are JSON maps, with an optional usage-only chunk and `[DONE]` terminator.
 Optional `stream_limits` is the same explicit setting used by Responses streams.
 
 ```erlang
-{ok, Raw} = openai_chat_completions:create(Client, Params#{stream => true},
-    #{response_mode => {raw, chat_completion}}),
-{ok, Cursor} = openai_response:parse(Raw),
+{ok, RawResponse} = openai_chat_completions:create(
+    Client,
+    Params#{stream => true},
+    #{response_mode => {raw, chat_completion}}
+),
+{ok, Cursor} = openai_response:parse(RawResponse),
 try
-    {ok, Cursor} = openai_response:parse(Raw),
+    {ok, Cursor} = openai_response:parse(RawResponse),
     openai_stream:consume(Cursor, fun(Chunk) ->
         io:format("Choices: ~p~n", [maps:get(<<"choices">>, Chunk)])
     end)
@@ -1118,49 +1060,7 @@ end.
 
 ### Chat streaming helpers
 
-`openai_chat_completions:stream(Client, Params[, Options])` opens a high-level
-Chat event cursor. Omit the `stream` parameter: this helper sets it itself.
-`openai_stream:next/1` returns `{ok, EventMap}`, `eos`, or a safe error tuple.
-`openai_chat_completions_stream:until_done/1` drains and returns `{ok, Cursor}`;
-`get_final_completion/1` drains and returns `{ok, Response}` or an error.
-`current_completion_snapshot/1` reads the current immutable snapshot without
-draining. `close/1` aliases `openai_stream:close/1`. Close cursors in `try/after`.
-
-Typed `response_format` is `{typed, #{name := binary(), schema := map(),
-parse := fun((binary()) -> {ok, JSONValue} | {error, term()})}}`. The schema is
-sent with `strict=true`; the application callback validates final content and
-returns its parsed value. Partial JSON snapshots do not invoke this callback
-and do not claim schema validity. No Pydantic or JSON Schema validator is built in.
-
-```erlang
-Format = {typed, #{name => <<"Flag">>, schema => #{
-    <<"type">> => <<"object">>, <<"properties">> => #{<<"ok">> => #{<<"type">> => <<"boolean">>}},
-    <<"required">> => [<<"ok">>], <<"additionalProperties">> => false},
-    parse => fun(Bytes) ->
-        case json:decode(Bytes) of
-            #{<<"ok">> := V} = Value when is_boolean(V), map_size(Value) =:= 1 -> {ok, Value};
-            _ -> {error, invalid_answer}
-        end
-    end}},
-{ok, Stream} = openai_chat_completions:stream(Client, Params#{response_format => Format}),
-try
-    openai_chat_completions_stream:get_final_completion(Stream)
-after
-    ok = openai_stream:close(Stream)
-end.
-```
-
-Strict function tools are parsed as JSON; an optional atom `parse` callback on
-a binary-keyed strict function tool supplies application validation and is never
-sent over HTTP. Tools are not executed. Invalid validators produce
-`validator_failed`; typed `length`/`content_filter` finishes produce
-`length_finish_reason`/`content_filter_finish_reason`, with an optional immutable
-`completion` on the Error. EOF alone does not assert model completion.
-
-For offline accumulation, `new(Format, Tools) -> {ok, State}`, then
-`handle_chunk(State, Chunk) -> {ok, NewState, Events}` on
-`openai_chat_completions_stream`; snapshot/final helpers also accept this state.
-This pure API does not create HTTP metadata or establish transport completion.
+See [Chat accumulation and typed streaming](HELPERS.md#chat-streaming-helpers).
 
 ## Pagination and list resources
 
@@ -1177,27 +1077,27 @@ IDs are nonempty, unescaped binaries. Params are maps with atom or binary keys;
 two spellings of the same name are invalid. Values use the common JSON/query
 mapping, including omission/null; no server defaults are inserted. Options have
 type `openai_page:resource_options()`: `extra_headers`, `extra_query`,
-`extra_body`, `timeout`, `total_timeout_ms`, `max_retries`, `follow_redirects`,
-and `response_mode => page | {raw,page}` (default `page`). Extras override named
+`extra_body`, `body_limits`, `timeout`, `total_timeout_ms`, `max_retries`, `follow_redirects`,
+and `response_mode => page | {raw,page} | {body,page}` (default `page`). Extras override named
 query parameters. Resource requests use Bearer security through the Client.
-The result is `{ok, Page | Raw}` or `{error, Error}`; status errors are classified
+The result is `{ok, Page | RawResponse | Body}` or `{error, Error}`; status errors are classified
 before Page parsing. Legacy raw-response headers can also select Raw.
 
 ```erlang
-{ok, Raw} = openai_chat_completions:list(Client, #{limit => 1},
-    #{response_mode => {raw,page}}),
-{ok, Page} = openai_response:parse(Raw),
-{ok, Page} = openai_response:parse(Raw),  % same value, no HTTP
-Items = openai_page:items(Page),
-{ok, FirstOnly} = openai_page:fold(Page,
-    fun(Item, _Acc) -> {halt, Item} end, none).
+{ok, RawResponse} = openai_chat_completions:list(
+    Client,
+    #{limit => 1},
+    #{response_mode => {raw, page}}
+),
+{ok, Page} = openai_response:parse(RawResponse),
+% same value, no HTTP
+{ok, Page} = openai_response:parse(RawResponse),
+Items = openai_page:items(Page).
 ```
 
 Use `has_next_page/1` before ordinary traversal and `get_next_page/1` to fetch
-explicitly. `fold/3` visits items, `fold_pages/3` visits pages; callbacks return
-an accumulator, `{cont, Acc}` or `{halt, Acc}`. Early halt performs no next
-request. Callback exceptions propagate to the caller. A Page can be traversed
-again; repeated next calls can repeat HTTP requests.
+explicitly. [Page folds](HELPERS.md#iteration-and-lifetime-helpers) compose lazy
+traversal and early stopping; repeated traversals may repeat HTTP requests.
 
 | Page function | Result |
 |---|---|
@@ -1205,8 +1105,7 @@ again; repeated next calls can repeat HTTP requests.
 | `metadata(Page)` | This page's HTTP metadata |
 | `has_next_page(Page)` | `boolean() | {error, Error}` |
 | `next_page_info(Page)` | `null | {params, Query} | {url, Binary} | {json, Map} | {error, Error}` |
-| `get_next_page(Page)` | `{ok, Page | Raw} | {error, Error}` |
-| `fold(Page, Fun, Acc)`, `fold_pages(Page, Fun, Acc)` | `{ok, Acc} | {error, Error}` |
+| `get_next_page(Page)` | `{ok, Page | RawResponse | Body} | {error, Error}`; parse/release wrappers according to their mode |
 | `to_map(Page[, Options])`, `to_json(Page[, Options])` | API data map/JSON binary or safe error; common model serialization options |
 
 Loaded items, serialization, metadata and raw parse survive Client close.
@@ -1216,8 +1115,10 @@ also apply to later requests; see the [pagination contract](CONTRACTS.md#paginat
 
 `openai:get_api_list(Client, Path, Options) -> openai_page:result()` maps Python
 `get_api_list` with required `page_kind => single | cursor | conversation_cursor |
-next_cursor | token` and `item_mode => json | chat_completion |
-chat_completion_store_message | response_item`. The `openai_page:options()` type
+next_cursor | token` and `item_mode => openai_page:item_mode()`, including
+`json`, `chat_completion`, `chat_completion_store_message` and `response_item`.
+The exported finite type also lists the implemented Files/media/platform/admin
+item casts. The `openai_page:options()` type
 also accepts `method` (default `get`), `query`, `headers`, `json`, `body`,
 `security` and request timeout/retry/redirect options. It reuses Client URL and
 credential policies; it does not instantiate arbitrary Python classes.
@@ -1228,6 +1129,9 @@ Pinned sources: [pagination.py](https://github.com/openai/openai-python/blob/311
 See the [runnable local example](../examples/README.md#pagination).
 
 ## Lazy HTTP bodies
+
+[Body lifetime, fold and file helpers](HELPERS.md#iteration-and-lifetime-helpers)
+compose these primitives; `read`, `parse` and iterator pulls remain core APIs.
 
 All implemented Chat Completions and Responses resource methods accept
 `response_mode => {body, Mode}` in their existing Options argument. For list
@@ -1240,8 +1144,11 @@ See the [pinned wrapper](https://github.com/openai/openai-python/blob/311924f055
 and [detailed contract](CONTRACTS.md#lazy-http-body-lifecycle).
 
 ```erlang
-{ok, Body} = openai_chat_completions:retrieve(Client, ID,
-    #{response_mode => {body, chat_completion}}),
+{ok, Body} = openai_chat_completions:retrieve(
+    Client,
+    ID,
+    #{response_mode => {body, chat_completion}}
+),
 try
     {ok, Bytes} = openai_body:read(Body),
     {ok, Completion} = openai_body:parse(Body),
@@ -1259,14 +1166,11 @@ end.
 | `json(Body)` | `{ok,JSONValue}`; JSON byte encoding is independent of Content-Type charset |
 | `parse(Body)`, `parse(Body,Mode)` | `{ok,Response|Page|JSONValue|binary()|null|Stream}` according to the finite resource cast; non-strict model fallback retained |
 | `metadata(Body)`, `is_closed(Body)` | metadata map / boolean |
-| `iter_bytes(Body[,Options])`, `iter_raw(Body[,Options])` | `{ok,Reader}` decoded/original entity bytes |
-| `iter_text(Body[,Options])`, `iter_lines(Body)` | `{ok,Reader}` UTF-8 text/lines without delimiters |
+| `iter_bytes(Body[, Options])`, `iter_raw(Body[, Options])` | `{ok,Reader}` decoded/original entity bytes |
+| `iter_text(Body[, Options])`, `iter_lines(Body)` | `{ok,Reader}` UTF-8 text/lines without delimiters |
 | `next(Reader)` | `{ok,Chunk,NextReader}` / `eos`; use NextReader for continuation |
-| `fold(Reader,Fun,Acc)` | `{ok,Acc}` with optional `{halt,Acc}`; finally releases |
 | `close(Body)` | `ok`; confirms network cleanup, retains full cache/parser buffers |
 | `release(Body)` | `ok`; finally closes I/O/cursors, frees cache, confirms owner DOWN |
-| `with(Body,Fun)` | Fun's result; finally release even on exception |
-| `write_to_file(Body,Path)`, `stream_to_file(Body,Path,Options)` | `ok`; decoded bytes, truncate/write, finally release; no parent creation |
 
 All operations can return `{error,openai:error()}`. Iterator Options support
 `chunk_size => positive_integer() | null | undefined`; bytes count bytes, text
@@ -1274,7 +1178,7 @@ counts Unicode characters. Partial iteration does not create full cache: later
 read/parse returns `stream_consumed`. Always continue with NextReader: reusing
 an older streaming Reader returns `stream_consumed`. Full read permits repeated cached access
 after Body/Client close, until release. `stream=>true` resource parse returns
-the same raw SSE Stream cursor on every parse, including after Stream.close;
+the same raw SSE Stream cursor on every parse, including after `openai_stream:close/1`;
 it never rewinds or issues another HTTP request.
 
 As in HTTPX, `iter_raw` does not replay a completed read cache: its next pull
@@ -1290,7 +1194,7 @@ effective exact `true` returns the existing raw wrapper, an empty marker the
 ordinary result; other nonempty markers give a fully read Body for non-SSE.
 The ordinary helper sets canonical `X-Stainless-Raw-Response: stream`.
 
-Request-only `body_limits => #{raw_bytes=>N, decoded_bytes=>N,line_bytes=>N}` is
+Request-only `body_limits => #{raw_bytes=>ByteLimit, decoded_bytes=>ByteLimit,line_bytes=>ByteLimit}` is
 optional; each field defaults to unbounded (`null`/`undefined`), zero permits
 zero bytes. No new timeout defaults. Full read/text/json/parse intentionally
 materialize data; iterators pull gradually. See [runnable local example](../examples/http_body.erl).
@@ -1317,14 +1221,16 @@ elapsed time, callback and network opening; it is not a session lifetime limit.
 Supervisor queue waiting still has no hard caller deadline.
 
 ```erlang
-{ok, Connection} = openai_realtime:connect(Client,
-    #{model => <<"your-compatible-model">>, total_timeout_ms => 15000}).
+{ok, Connection} = openai_realtime:connect(
+    Client,
+    #{model => <<"your-compatible-model">>, total_timeout_ms => 15000}
+).
 ```
 
 This subset is **direct WSS only**. Configured proxy or client-certificate TLS
 settings fail explicitly before callback/network; CA/hostname verification remains
 mandatory. A live HTTP Client is needed for opening; an opened Connection survives
-Client.close. Opening owner death cancels a pending connect; no separate connect
+`openai:close/1`. Opening owner death cancels a pending connect; no separate connect
 cancel API is provided. An API-key callback runs once before networking, including
 Authorization override/removal. Admin key is never an automatic fallback; as in
 Python Realtime, an admin-only Client or empty callback may send no Authorization
@@ -1398,9 +1304,13 @@ Invalid/stale/future timestamps and signature mismatches return
 
 ```erlang
 %% OriginalBody and IncomingHeaders come from your HTTP receiver.
-openai_webhooks:verify_signature(Client, OriginalBody, IncomingHeaders).
-openai_webhooks:verify_signature(Client, OriginalBody, IncomingHeaders,
-    #{secret => <<"whsec_c3ludGhldGlj">>, tolerance => 300}).
+openai_webhooks:verify_signature(Client, OriginalBody, IncomingHeaders),
+openai_webhooks:verify_signature(
+    Client,
+    OriginalBody,
+    IncomingHeaders,
+    #{secret => <<"whsec_c3ludGhldGlj">>, tolerance => 300}
+).
 ```
 
 See the [runnable synthetic example](../examples/webhook_signature.erl) and
@@ -1410,6 +1320,16 @@ Python counterparts: synchronous `client.webhooks.verify_signature(...)` on both
 `unwrap` and webhook event models are not implemented.
 
 ## Response values
+
+`openai_response:parsed(Response)` returns `{ok, #{values := [{Path, Value}]}}`
+or a safe error for supported parsed values. It only reads already-derived
+values; [resource parsing helpers](HELPERS.md#buffered-structured-parsing)
+perform schema/validator workflows.
+
+`openai_response:construct(Data, Mode)` returns `{ok, Response}` or a safe
+error for the finite supported model modes, without HTTP. It adds no server
+metadata: for example `construct(EventMap, stream_event)` wraps an already
+decoded event; it does not open or accumulate a stream.
 
 `openai_response:response()` is an opaque immutable value, without a process.
 Public Client requests and buffered Responses create/retrieve produce these values.
@@ -1425,7 +1345,7 @@ Response obtained through that pipeline. Values remain usable after Client close
 | `openai_response:metadata(Response)` | `openai_response:metadata() \| {error, openai:error()}` | `#{status => 200, headers => [], request_id => undefined}` |
 | `openai_response:request_id(Response)` | `binary() \| undefined \| {error, openai:error()}` | `<<"req_example">>` or `undefined` |
 | `openai_response:body(Response)` | `binary() \| {error, openai:error()}` | Original buffered bytes, including for a model value |
-| `openai_response:parse(Raw)` | `{ok, Parsed} \| {error, openai:error()}` | A model/binary wrapper, JSON-native value or decoded UTF-8 binary text, according to the stored mode and non-strict rules |
+| `openai_response:parse(RawResponse)` | `{ok, Parsed} \| {error, openai:error()}` | A model/binary wrapper, JSON-native value or decoded UTF-8 binary text, according to the stored mode and non-strict rules |
 | `openai_response:output_text(Response)` | `binary() \| {error, openai:error()}` | `<<"hello">>` or `<<>>` when no output text exists |
 
 The model-based helpers accept the audited ordinary Responses subset.
@@ -1663,9 +1583,11 @@ A binary is a ready key value; a callback provides the value later:
 
 ```erlang
 BinaryOptions = #{api_key => <<"fake-example-key">>},
-CallbackOptions = #{api_key => fun() ->
-    <<"fake-example-provider-key">>
-end}.
+CallbackOptions = #{
+    api_key => fun() ->
+        <<"fake-example-provider-key">>
+    end
+}.
 ```
 
 Pass either map to `openai:new/1` or `openai:with_options/2`.
@@ -1722,7 +1644,8 @@ only; no native executable cleanup helper is included.
 
 ```erlang
 {ok, Provider} = openai_providers:vertex(#{
-    project => <<"example-project">>, location => <<"global">>,
+    project => <<"example-project">>,
+    location => <<"global">>,
     token_provider => fun() -> <<"supplied-bearer-token">> end
 }),
 {ok, Client} = openai:new(#{provider => Provider}).
@@ -1752,9 +1675,11 @@ It does not evaluate the subject or change the original Client.
 For explicit sharing and a separate lifetime:
 
 ```erlang
-Identity = #{identity_provider_id => <<"idp_example">>,
+Identity = #{
+    identity_provider_id => <<"idp_example">>,
     service_account_id => <<"sa_example">>,
-    provider => #{token_type => jwt, get_token => fun() -> <<"subject-token">> end}},
+    provider => #{token_type => jwt, get_token => fun() -> <<"subject-token">> end}
+},
 {ok, Auth} = openai_auth:new(Identity),
 {ok, Client} = openai:new(#{workload_identity => Auth}).
 ```
@@ -1768,7 +1693,7 @@ confirm cleanup. It does not change the ordinary Client close budget.
 | Function | Result / parameters |
 |---|---|
 | `openai_auth:new(Identity)` / `new(Identity, Options)` | `{ok, auth()} | {error, openai:error()}`; options: HTTPS `token_exchange_url`, separate `tls`, `trust_env` and HTTPS `proxy`; default exchange is `https://auth.openai.com/oauth/token` |
-| `openai_auth:get_token(Auth)` / `get_token(Auth, #{total_timeout_ms => N})` | `{ok, binary()} | {error, openai:error()}`; `N` is nonnegative milliseconds or `null`; default `null`; source HTTP phases retain their separate 10-second budget |
+| `openai_auth:get_token(Auth)` / `get_token(Auth, #{total_timeout_ms => TimeoutMilliseconds})` | `{ok, binary()} | {error, openai:error()}`; `TimeoutMilliseconds` is nonnegative milliseconds or `null`; default `null`; source HTTP phases retain their separate 10-second budget |
 | `openai_auth:invalidate_token(Auth)` / `invalidate_token(Auth, Expected)` | `ok | {error, openai:error()}`; binary invalidates only that cached token, `null` always invalidates; no exchange |
 | `openai_auth:close(Auth)` | `ok | {error, openai:error()}`; confirmed owned-resource cleanup for an active context, safe dead-context no-op with the same historical-cleanup limit as Client close |
 | `openai_auth:k8s_service_account_token_provider()` / `...(Path)` | `{ok, subject_provider()} | {error, openai:error()}`; UTF-8 binary path, default `/var/run/secrets/kubernetes.io/serviceaccount/token`; refresh reads and strips the file, not construction or each cached use |
@@ -1785,10 +1710,15 @@ Sync/async callers use this same Erlang mechanism in separate calling processes.
 ### X.509 workload authentication
 
 ```erlang
-Identity = #{type => x509, identity_provider_id => <<"idp_example">>,
-    service_account_id => <<"sa_example">>},
-{ok, Client} = openai:new(#{workload_identity => Identity,
-    tls => #{certfile => <<"client.pem">>, keyfile => <<"client-key.pem">>}}).
+Identity = #{
+    type => x509,
+    identity_provider_id => <<"idp_example">>,
+    service_account_id => <<"sa_example">>
+},
+{ok, Client} = openai:new(#{
+    workload_identity => Identity,
+    tls => #{certfile => <<"client.pem">>, keyfile => <<"client-key.pem">>}
+}).
 ```
 
 Use `try/after` to close Client. The default API endpoint is
@@ -1813,8 +1743,10 @@ try
     {ok, Derived} = openai:with_options(Client, #{
         follow_redirects => false,
         max_redirects => 3,
-        proxy => #{url => <<"https://localhost:8443">>,
-                   auth => {<<"fake-user">>, <<"fake-password">>}}
+        proxy => #{
+            url => <<"https://localhost:8443">>,
+            auth => {<<"fake-user">>, <<"fake-password">>}
+        }
     }),
     ok = openai:close(Derived)
 after
@@ -1836,10 +1768,20 @@ construction or explicit TLS replacement; malformed/unreadable material returns
 be disabled. For example, with existing PEM files:
 
 ```erlang
-{ok, Client} = openai:new(#{api_key => <<"fake-key">>, trust_env => false,
-    tls => #{cacertfile => <<"local-ca.pem">>,
-             certfile => <<"client-cert.pem">>, keyfile => <<"client-key.pem">>}}),
-try ok after ok = openai:close(Client) end.
+{ok, Client} = openai:new(#{
+    api_key => <<"fake-key">>,
+    trust_env => false,
+    tls => #{
+        cacertfile => <<"local-ca.pem">>,
+        certfile => <<"client-cert.pem">>,
+        keyfile => <<"client-key.pem">>
+    }
+}),
+try
+    ok
+after
+    ok = openai:close(Client)
+end.
 ```
 
 Explicit CA settings take precedence over `SSL_CERT_FILE`, then `SSL_CERT_DIR`,
@@ -1886,8 +1828,8 @@ layer used by the public Client request functions.
 
 Available HTTP error fields are `status`, `request_id`, `headers`, selected API
 `body`, `type`, `code` and `param`. Optional `raw_body` is an Erlang extension
-retaining the original HTTP body bytes independently of `Error.body`.
-`Error.body` may be the value extracted from the decoded response's `error` field.
+retaining the original HTTP body bytes independently of the error map’s `body` key.
+The `body` key in the error map may be the value extracted from the decoded response's `error` field.
 Missing fields are omitted; explicit API null stays `null`.
 `code` preserves its JSON type: string → binary, number → integer/float,
 boolean → boolean, array → list, object → map. For example,
@@ -1908,8 +1850,8 @@ end.
 ## Media resources
 
 All methods return `{ok, Value} | {error, openai:error()}` and reuse the Client's
-credentials, retry, timeout and TLS settings. `C` is `openai:client()`, IDs are
-unescaped nonempty binaries, `P` is the module's exported `params()` map, and `O`
+credentials, retry, timeout and TLS settings. `Client` is `openai:client()`, IDs are
+unescaped nonempty binaries, `Params` is the module's exported `params()` map, and `Options`
 is its `options()` type. Named parameters accept atom/binary keys; conflicting
 spellings are rejected. Extra body/query/headers use existing resource precedence.
 No model, voice, size or other server default is inserted for omitted parameters.
@@ -1932,16 +1874,16 @@ bytes; raw stores the original entity bytes separately.
 
 | Public signature (default-options form) | Required / optional named parameters | Default result / mode |
 |---|---|---|
-| `openai_audio_speech:create(C,P,O)` (`/2`) | input, model, voice; instructions, response_format, speed, stream_format | decoded `binary()`; `binary` |
-| `openai_audio_transcriptions:create(C,P,O)` (`/2`) | file, model; chunking_strategy, include, keywords, known_speaker_names, known_speaker_references, language, languages, prompt, response_format, stream, temperature, timestamp_granularities | Transcription / Verbose / Diarized Response; text or semantic Stream according to format |
-| `openai_audio_translations:create(C,P,O)` (`/2`) | file, model; prompt, response_format, temperature | Translation / Verbose Response or UTF-8 binary |
-| `openai_audio_voice_consents:create(C,P,O)` (`/2`) | language, name, recording | VoiceConsent Response; `voice_consent` |
-| `openai_audio_voice_consents:retrieve(C,ID,O)` (`/2`) | ID | VoiceConsent Response |
-| `openai_audio_voice_consents:update(C,ID,P,O)` (`/3`) | name | VoiceConsent Response |
-| `openai_audio_voice_consents:delete(C,ID,O)` (`/2`) | ID | VoiceConsentDeleted Response; `voice_consent_deleted` |
-| `openai_audio_voice_consents:list(C,P,O)` (`/2`) | optional after, limit | cursor Page; `page` |
-| `openai_audio_voices:create(C,P,O)` (`/2`) | name + audio_sample + consent **or** name + prompt + type; optional model, script_hint | Voice Response; `voice` |
-| `openai_audio_voices:delete(C,ID,O)` (`/2`) | ID | VoiceDeleted Response; `voice_deleted` |
+| `openai_audio_speech:create(Client, Params, Options)` (`/2`) | input, model, voice; instructions, response_format, speed, stream_format | decoded `binary()`; `binary` |
+| `openai_audio_transcriptions:create(Client, Params, Options)` (`/2`) | file, model; chunking_strategy, include, keywords, known_speaker_names, known_speaker_references, language, languages, prompt, response_format, stream, temperature, timestamp_granularities | Transcription / Verbose / Diarized Response; text or semantic Stream according to format |
+| `openai_audio_translations:create(Client, Params, Options)` (`/2`) | file, model; prompt, response_format, temperature | Translation / Verbose Response or UTF-8 binary |
+| `openai_audio_voice_consents:create(Client, Params, Options)` (`/2`) | language, name, recording | VoiceConsent Response; `voice_consent` |
+| `openai_audio_voice_consents:retrieve(Client, ID, Options)` (`/2`) | ID | VoiceConsent Response |
+| `openai_audio_voice_consents:update(Client, ID, Params, Options)` (`/3`) | name | VoiceConsent Response |
+| `openai_audio_voice_consents:delete(Client, ID, Options)` (`/2`) | ID | VoiceConsentDeleted Response; `voice_consent_deleted` |
+| `openai_audio_voice_consents:list(Client, Params, Options)` (`/2`) | optional after, limit | cursor Page; `page` |
+| `openai_audio_voices:create(Client, Params, Options)` (`/2`) | name + audio_sample + consent **or** name + prompt + type; optional model, script_hint | Voice Response; `voice` |
+| `openai_audio_voices:delete(Client, ID, Options)` (`/2`) | ID | VoiceDeleted Response; `voice_deleted` |
 
 Counterparts are the identically named methods under Python `client.audio`.
 Files/recordings use [finite upload sources](#multipart-and-upload-sources), not
@@ -1961,12 +1903,14 @@ Voice creation checks the alternative required groups before credentials or HTTP
 enum values and other server policy remain the server's responsibility.
 
 ```erlang
-{ok,Raw}=openai_audio_speech:create(C,
-    #{model=><<"gpt-4o-mini-tts">>,input=><<"Hello.">>,voice=><<"coral">>},
-    #{response_mode=>{raw,binary}}),
-{ok,Audio}=openai_response:parse(Raw),
-{ok,Audio}=openai_response:parse(Raw),
-Meta=openai_response:metadata(Raw).
+{ok, RawResponse} = openai_audio_speech:create(
+    Client,
+    #{model => <<"gpt-4o-mini-tts">>, input => <<"Hello.">>, voice => <<"coral">>},
+    #{response_mode => {raw, binary}}
+),
+{ok, Audio} = openai_response:parse(RawResponse),
+{ok, Audio} = openai_response:parse(RawResponse),
+Metadata = openai_response:metadata(RawResponse).
 ```
 
 Speech/translation model availability and deprecations must be checked before
@@ -1974,7 +1918,7 @@ real use; the SDK does not silently substitute a Realtime workflow.
 
 ### Images
 
-`openai_images:generate(C,P,O)`, `edit(C,P,O)`, `create_variation(C,P,O)` each
+`openai_images:generate(Client, Params, Options)`, `edit(Client, Params, Options)`, `create_variation(Client, Params, Options)` each
 have `/2` forms. Generate requires prompt; edit requires image and prompt;
 variation requires image. File arrays preserve repeated image fields. All named
 options in the module's function docs are supported, including model, n, quality,
@@ -1989,12 +1933,18 @@ returns event Response values, `eos`, or a safe error; non-model scalar events
 retain the reference non-strict JSON fallback. No Chat/Responses accumulator is used.
 
 ```erlang
-{ok,Raw}=openai_images:generate(C,
-    #{prompt=><<"A blue square on white.">>,model=><<"gpt-image-2.6-flare">>,stream=>true},
-    #{response_mode=>{raw,image_gen_event}}),
-{ok,S}=openai_response:parse(Raw),
-{ok,S}=openai_response:parse(Raw),
-try openai_stream:next(S) after openai_stream:close(S) end.
+{ok, RawResponse} = openai_images:generate(
+    Client,
+    #{prompt => <<"A blue square on white.">>, model => <<"gpt-image-2.6-flare">>, stream => true},
+    #{response_mode => {raw, image_gen_event}}
+),
+{ok, Stream} = openai_response:parse(RawResponse),
+{ok, Stream} = openai_response:parse(RawResponse),
+try
+    openai_stream:next(Stream)
+after
+    openai_stream:close(Stream)
+end.
 ```
 
 Partial images may be absent even when requested. Preserve the actual terminal
@@ -2004,20 +1954,14 @@ event/usage; a heartbeat or partial image is not completion.
 
 | Signature (default-options form) | Parameters | Result |
 |---|---|---|
-| `openai_uploads:create(C,P,O)` (`/2`) | bytes, filename, mime_type, purpose; optional expires_after | Upload Response; `upload` |
-| `openai_uploads_parts:create(C,ID,P,O)` (`/3`) | data (finite upload part) | UploadPart Response; `upload_part` |
-| `openai_uploads:complete(C,ID,P,O)` (`/3`) | ordered part_ids; optional md5 | Upload Response |
-| `openai_uploads:cancel(C,ID,O)` (`/2`) | ID | Upload Response |
-| `openai_uploads:upload_file_chunked(C,P,O)` (`/2`) | file, mime_type, purpose; filename, bytes, part_size, md5 | Upload Response |
+| `openai_uploads:create(Client, Params, Options)` (`/2`) | bytes, filename, mime_type, purpose; optional expires_after | Upload Response; `upload` |
+| `openai_uploads_parts:create(Client, ID, Params, Options)` (`/3`) | data (finite upload part) | UploadPart Response; `upload_part` |
+| `openai_uploads:complete(Client, ID, Params, Options)` (`/3`) | ordered part_ids; optional md5 | Upload Response |
+| `openai_uploads:cancel(Client, ID, Options)` (`/2`) | ID | Upload Response |
 
-Counterparts: `client.uploads.create/complete/cancel/upload_file_chunked` and
-`client.uploads.parts.create`. The helper sends parts sequentially (default
-67108864 bytes), closes local file I/O on error, and completes with ordered part IDs.
-Binary source requires filename and bytes; `{file,Path}` infers basename/stat size,
-explicit metadata wins. The helper does not retry the whole workflow or automatically
-cancel a remote Upload. For explicit finally cleanup of IDs, use the low-level
-methods as in [uploads_chunked.erl](../examples/uploads_chunked.erl).
-Completed Upload contains a File; delete that File separately when no longer needed.
+See [chunked upload helper](HELPERS.md#chunked-uploads) for sequential parts,
+source handling, request overrides and remote ownership. Completed Uploads
+contain a File that must be deleted separately when no longer needed.
 
 ### Videos
 
@@ -2026,26 +1970,22 @@ local/reference tests do not prove positive service availability.
 
 | Signature (default-options form) | Named parameters / result |
 |---|---|
-| `openai_videos:create(C,P,O)` (`/2`) | prompt; input_reference, model, seconds, size → Video Response |
-| `retrieve(C,ID,O)` (`/2`) | ID → Video Response |
-| `list(C,P,O)` (`/2`) | after, limit, order → conversation-cursor Page |
-| `delete(C,ID,O)` (`/2`) | ID → VideoDeleteResponse |
-| `download_content(C,ID,O)` (`/2`) | `download_options()` includes variant (video/thumbnail/spritesheet) → decoded binary; raw/Body available |
-| `create_character(C,P,O)` (`/2`) | name, video → VideoCreateCharacterResponse |
-| `get_character(C,ID,O)` (`/2`) | ID → VideoGetCharacterResponse |
-| `edit(C,P,O)` (`/2`) | prompt, video (file or ID reference) → Video Response |
-| `extend(C,P,O)` (`/2`) | prompt, seconds, video → Video Response |
-| `remix(C,ID,P,O)` (`/3`) | prompt → Video Response |
-| `create_and_poll(C,P,O)` (`/2`) | create fields plus poll_interval_ms → final Video Response |
-| `poll(C,ID,PollOptions)` (`/2`) | `#{poll_interval_ms => non_neg_integer()}` → Video Response |
+| `openai_videos:create(Client, Params, Options)` (`/2`) | prompt; input_reference, model, seconds, size → Video Response |
+| `retrieve(Client, ID, Options)` (`/2`) | ID → Video Response |
+| `list(Client, Params, Options)` (`/2`) | after, limit, order → conversation-cursor Page |
+| `delete(Client, ID, Options)` (`/2`) | ID → VideoDeleteResponse |
+| `download_content(Client, ID, Options)` (`/2`) | `download_options()` includes variant (video/thumbnail/spritesheet) → decoded binary; raw/Body available |
+| `create_character(Client, Params, Options)` (`/2`) | name, video → VideoCreateCharacterResponse |
+| `get_character(Client, ID, Options)` (`/2`) | ID → VideoGetCharacterResponse |
+| `edit(Client, Params, Options)` (`/2`) | prompt, video (file or ID reference) → Video Response |
+| `extend(Client, Params, Options)` (`/2`) | prompt, seconds, video → Video Response |
+| `remix(Client, ID, Params, Options)` (`/3`) | prompt → Video Response |
 
 Counterparts are `client.videos` methods of the same names. Modes are `video`,
 `video_delete_response`, `video_create_character_response`,
-`video_get_character_response`, `binary` and `page`, as appropriate. Poll performs
-an immediate retrieve; queued/in_progress wait, completed/failed/unknown status
-returns the value. Interval is milliseconds: explicit value, first server poll
-hint, then 1000. No hidden workflow deadline; Client close interrupts waits.
-Creation-only request overrides are not copied into polling requests.
+`video_get_character_response`, `binary` and `page`, as appropriate.
+See [video polling helpers](HELPERS.md#video-polling) for composed create/poll,
+intervals, stop conditions and ownership.
 
 See [media contracts](CONTRACTS.md#media-resource-contracts) and
 [runnable local examples](../examples/README.md#media-resources).
@@ -2053,7 +1993,7 @@ See [media contracts](CONTRACTS.md#media-resource-contracts) and
 ## Batches, fine-tuning and vector stores
 
 All methods below use the existing Client pipeline, errors, retries and timeouts.
-`C` is `openai:client()`, each ID is a nonempty binary, `Params` is the module's
+`Client` is `openai:client()`, each ID is a nonempty binary, `Params` is the module's
 finite `METHOD_params()` map, and `Options` is `openai_request:resource_options()`.
 The final Options argument may be omitted. Atom or binary parameter spellings
 are accepted; conflicting spellings are rejected. Required fields are listed
@@ -2070,91 +2010,62 @@ contract. There is no new wrapper or transport.
 
 | Pinned resource.method | Erlang signature (with Options) | Result / Mode |
 | --- | --- | --- |
-| `batches.create` | `openai_batches:create(C, Params, Options)` | Response / `batch` |
-| `batches.retrieve` | `openai_batches:retrieve(C, ID, Options)` | Response / `batch` |
-| `batches.list` | `openai_batches:list(C, Params, Options)` | Page / `page` |
-| `batches.cancel` | `openai_batches:cancel(C, ID, Options)` | Response / `batch` |
-| `fine_tuning.alpha.graders.run` | `openai_fine_tuning_alpha_graders:run(C, Params, Options)` | Response / `grader_run_response` |
-| `fine_tuning.alpha.graders.validate` | `openai_fine_tuning_alpha_graders:validate(C, Params, Options)` | Response / `grader_validate_response` |
-| `fine_tuning.checkpoints.permissions.create` | `openai_fine_tuning_checkpoints_permissions:create(C, ID, Params, Options)` | Page / `page` |
-| `fine_tuning.checkpoints.permissions.retrieve` | `openai_fine_tuning_checkpoints_permissions:retrieve(C, ID, Params, Options)` | Response / `permission_retrieve_response` |
-| `fine_tuning.checkpoints.permissions.list` | `openai_fine_tuning_checkpoints_permissions:list(C, ID, Params, Options)` | Page / `page` |
-| `fine_tuning.checkpoints.permissions.delete` | `openai_fine_tuning_checkpoints_permissions:delete(C, IDs, Options)` | Response / `permission_delete_response` |
-| `fine_tuning.jobs.create` | `openai_fine_tuning_jobs:create(C, Params, Options)` | Response / `fine_tuning_job` |
-| `fine_tuning.jobs.retrieve` | `openai_fine_tuning_jobs:retrieve(C, ID, Options)` | Response / `fine_tuning_job` |
-| `fine_tuning.jobs.list` | `openai_fine_tuning_jobs:list(C, Params, Options)` | Page / `page` |
-| `fine_tuning.jobs.cancel` | `openai_fine_tuning_jobs:cancel(C, ID, Options)` | Response / `fine_tuning_job` |
-| `fine_tuning.jobs.list_events` | `openai_fine_tuning_jobs:list_events(C, ID, Params, Options)` | Page / `page` |
-| `fine_tuning.jobs.pause` | `openai_fine_tuning_jobs:pause(C, ID, Options)` | Response / `fine_tuning_job` |
-| `fine_tuning.jobs.resume` | `openai_fine_tuning_jobs:resume(C, ID, Options)` | Response / `fine_tuning_job` |
-| `fine_tuning.jobs.checkpoints.list` | `openai_fine_tuning_jobs_checkpoints:list(C, ID, Params, Options)` | Page / `page` |
-| `vector_stores.create` | `openai_vector_stores:create(C, Params, Options)` | Response / `vector_store` |
-| `vector_stores.retrieve` | `openai_vector_stores:retrieve(C, ID, Options)` | Response / `vector_store` |
-| `vector_stores.update` | `openai_vector_stores:update(C, ID, Params, Options)` | Response / `vector_store` |
-| `vector_stores.list` | `openai_vector_stores:list(C, Params, Options)` | Page / `page` |
-| `vector_stores.delete` | `openai_vector_stores:delete(C, ID, Options)` | Response / `vector_store_deleted` |
-| `vector_stores.search` | `openai_vector_stores:search(C, ID, Params, Options)` | Page / `page` |
-| `vector_stores.files.create` | `openai_vector_stores_files:create(C, ID, Params, Options)` | Response / `vector_store_file` |
-| `vector_stores.files.retrieve` | `openai_vector_stores_files:retrieve(C, IDs, Options)` | Response / `vector_store_file` |
-| `vector_stores.files.update` | `openai_vector_stores_files:update(C, IDs, Params, Options)` | Response / `vector_store_file` |
-| `vector_stores.files.list` | `openai_vector_stores_files:list(C, ID, Params, Options)` | Page / `page` |
-| `vector_stores.files.delete` | `openai_vector_stores_files:delete(C, IDs, Options)` | Response / `vector_store_file_deleted` |
-| `vector_stores.files.content` | `openai_vector_stores_files:content(C, IDs, Options)` | Page / `page` |
-| `vector_stores.file_batches.create` | `openai_vector_stores_file_batches:create(C, ID, Params, Options)` | Response / `vector_store_file_batch` |
-| `vector_stores.file_batches.retrieve` | `openai_vector_stores_file_batches:retrieve(C, IDs, Options)` | Response / `vector_store_file_batch` |
-| `vector_stores.file_batches.cancel` | `openai_vector_stores_file_batches:cancel(C, IDs, Options)` | Response / `vector_store_file_batch` |
-| `vector_stores.file_batches.list_files` | `openai_vector_stores_file_batches:list_files(C, IDs, Params, Options)` | Page / `page` |
+| `batches.create` | `openai_batches:create(Client, Params, Options)` | Response / `batch` |
+| `batches.retrieve` | `openai_batches:retrieve(Client, ID, Options)` | Response / `batch` |
+| `batches.list` | `openai_batches:list(Client, Params, Options)` | Page / `page` |
+| `batches.cancel` | `openai_batches:cancel(Client, ID, Options)` | Response / `batch` |
+| `fine_tuning.alpha.graders.run` | `openai_fine_tuning_alpha_graders:run(Client, Params, Options)` | Response / `grader_run_response` |
+| `fine_tuning.alpha.graders.validate` | `openai_fine_tuning_alpha_graders:validate(Client, Params, Options)` | Response / `grader_validate_response` |
+| `fine_tuning.checkpoints.permissions.create` | `openai_fine_tuning_checkpoints_permissions:create(Client, ID, Params, Options)` | Page / `page` |
+| `fine_tuning.checkpoints.permissions.retrieve` | `openai_fine_tuning_checkpoints_permissions:retrieve(Client, ID, Params, Options)` | Response / `permission_retrieve_response` |
+| `fine_tuning.checkpoints.permissions.list` | `openai_fine_tuning_checkpoints_permissions:list(Client, ID, Params, Options)` | Page / `page` |
+| `fine_tuning.checkpoints.permissions.delete` | `openai_fine_tuning_checkpoints_permissions:delete(Client, IDs, Options)` | Response / `permission_delete_response` |
+| `fine_tuning.jobs.create` | `openai_fine_tuning_jobs:create(Client, Params, Options)` | Response / `fine_tuning_job` |
+| `fine_tuning.jobs.retrieve` | `openai_fine_tuning_jobs:retrieve(Client, ID, Options)` | Response / `fine_tuning_job` |
+| `fine_tuning.jobs.list` | `openai_fine_tuning_jobs:list(Client, Params, Options)` | Page / `page` |
+| `fine_tuning.jobs.cancel` | `openai_fine_tuning_jobs:cancel(Client, ID, Options)` | Response / `fine_tuning_job` |
+| `fine_tuning.jobs.list_events` | `openai_fine_tuning_jobs:list_events(Client, ID, Params, Options)` | Page / `page` |
+| `fine_tuning.jobs.pause` | `openai_fine_tuning_jobs:pause(Client, ID, Options)` | Response / `fine_tuning_job` |
+| `fine_tuning.jobs.resume` | `openai_fine_tuning_jobs:resume(Client, ID, Options)` | Response / `fine_tuning_job` |
+| `fine_tuning.jobs.checkpoints.list` | `openai_fine_tuning_jobs_checkpoints:list(Client, ID, Params, Options)` | Page / `page` |
+| `vector_stores.create` | `openai_vector_stores:create(Client, Params, Options)` | Response / `vector_store` |
+| `vector_stores.retrieve` | `openai_vector_stores:retrieve(Client, ID, Options)` | Response / `vector_store` |
+| `vector_stores.update` | `openai_vector_stores:update(Client, ID, Params, Options)` | Response / `vector_store` |
+| `vector_stores.list` | `openai_vector_stores:list(Client, Params, Options)` | Page / `page` |
+| `vector_stores.delete` | `openai_vector_stores:delete(Client, ID, Options)` | Response / `vector_store_deleted` |
+| `vector_stores.search` | `openai_vector_stores:search(Client, ID, Params, Options)` | Page / `page` |
+| `vector_stores.files.create` | `openai_vector_stores_files:create(Client, ID, Params, Options)` | Response / `vector_store_file` |
+| `vector_stores.files.retrieve` | `openai_vector_stores_files:retrieve(Client, IDs, Options)` | Response / `vector_store_file` |
+| `vector_stores.files.update` | `openai_vector_stores_files:update(Client, IDs, Params, Options)` | Response / `vector_store_file` |
+| `vector_stores.files.list` | `openai_vector_stores_files:list(Client, ID, Params, Options)` | Page / `page` |
+| `vector_stores.files.delete` | `openai_vector_stores_files:delete(Client, IDs, Options)` | Response / `vector_store_file_deleted` |
+| `vector_stores.files.content` | `openai_vector_stores_files:content(Client, IDs, Options)` | Page / `page` |
+| `vector_stores.file_batches.create` | `openai_vector_stores_file_batches:create(Client, ID, Params, Options)` | Response / `vector_store_file_batch` |
+| `vector_stores.file_batches.retrieve` | `openai_vector_stores_file_batches:retrieve(Client, IDs, Options)` | Response / `vector_store_file_batch` |
+| `vector_stores.file_batches.cancel` | `openai_vector_stores_file_batches:cancel(Client, IDs, Options)` | Response / `vector_store_file_batch` |
+| `vector_stores.file_batches.list_files` | `openai_vector_stores_file_batches:list_files(Client, IDs, Params, Options)` | Page / `page` |
 
 Composite IDs are typed maps, not positional tuples:
 
 ```erlang
 FileIDs = #{vector_store_id => <<"vs_example">>, file_id => <<"file_example">>},
 BatchIDs = #{vector_store_id => <<"vs_example">>, batch_id => <<"vsfb_example">>},
-PermissionIDs = #{fine_tuned_model_checkpoint => <<"ft_checkpoint">>,
-                  permission_id => <<"perm_example">>},
-{ok, Raw} = openai_vector_stores_files:retrieve(C, FileIDs,
-    #{response_mode => {raw, vector_store_file}}),
-{ok, File} = openai_response:parse(Raw),
-{ok, File} = openai_response:parse(Raw),
-#{request_id := RequestID} = openai_response:metadata(Raw).
+PermissionIDs = #{
+    fine_tuned_model_checkpoint => <<"ft_checkpoint">>,
+    permission_id => <<"perm_example">>
+},
+{ok, RawResponse} = openai_vector_stores_files:retrieve(
+    Client,
+    FileIDs,
+    #{response_mode => {raw, vector_store_file}}
+),
+{ok, File} = openai_response:parse(RawResponse),
+{ok, File} = openai_response:parse(RawResponse),
+#{request_id := RequestID} = openai_response:metadata(RawResponse).
 ```
 
-`openai_vector_stores_files:poll(C, FileIDs, PollOptions)` and
-`openai_vector_stores_file_batches:poll(C, BatchIDs, PollOptions)` return terminal
-Response values, including failed/cancelled status. `poll_interval_ms` is an
-optional nonnegative integer; absent uses the first `openai-poll-after-ms` hint,
-then 1000ms default. Only an explicit interval sends the custom poll header.
-`max_wait_ms` is optional, defaults unbounded; zero performs no poll GET.
-It limits the loop/sleep, not the HTTP request's own timeout/retry policy.
-The batch maximum is an Erlang extension.
-
-File helpers (each final Options may be omitted):
-
-```erlang
-{ok, Attached} = openai_vector_stores_files:create_and_poll(C, FileIDs,
-    #{attributes => #{<<"checked">> => true}}, #{poll_interval_ms => 100}),
-{ok, Uploaded} = openai_vector_stores_files:upload(C, <<"vs_example">>,
-    #{file => {<<"notes.txt">>, {file, <<"/tmp/notes.txt">>}, <<"text/plain">>}}),
-{ok, Indexed} = openai_vector_stores_files:upload_and_poll(C, <<"vs_example">>,
-    #{file => {<<"notes.txt">>, <<"notes">>}}, #{max_wait_ms => 5000}),
-{ok, Batch} = openai_vector_stores_file_batches:create_and_poll(C, <<"vs_example">>,
-    #{file_ids => [<<"file_example">>]}, #{max_wait_ms => 5000}),
-Result = openai_vector_stores_file_batches:upload_and_poll(C, <<"vs_example">>,
-    #{files => [{<<"a.txt">>, <<"a">>}, {<<"b.txt">>, <<"b">>}],
-      file_ids => [<<"already_uploaded">>]},
-    #{max_concurrency => 5, max_wait_ms => 5000}).
-```
-
-Uploads use purpose `assistants`; the caller owns every created remote File.
-Invalid parent/path IDs fail before opening sources, credentials or HTTP; caller
-mailbox messages and unrelated monitor notifications are preserved.
-No automatic rollback occurs. Errors may contain `upload_summary` with original
-error, acknowledged `uploaded_files` (input index/File ID/request ID),
-`unknown_inputs`, `not_started_inputs` and `local_cleanup => confirmed | unconfirmed`.
-Keep those IDs for manual cleanup. Ordinary upload failure drains the queue;
-Client close/cancellation stops admission and cancels active work. No batch is
-created when uploads fail. Unconfirmed local cleanup is an error, not success.
-Poll time starts after creation/upload/attachment; no hidden helper HTTP deadline.
+See [vector-store upload and polling workflows](HELPERS.md#vector-store-workflows)
+for create_and_poll, upload, upload_and_poll, poll and upload_summary.
 
 Checkpoint permission requests use bearer selection; provide an appropriately
 authorized bearer credential. The SDK does not switch to the admin credential.
@@ -2162,14 +2073,26 @@ Grader content may be a string, one text/image/audio item, or an array. For exam
 with a caller-authorized grader model (placeholder below):
 
 ```erlang
-Grader = #{type => <<"score_model">>, name => <<"score">>,
-    model => <<"authorized-grader-model">>, range => [0.0, 1.0],
-    input => [#{role => <<"user">>, content =>
-        [#{type => <<"output_text">>, text => <<"hello">>}]}]},
-{ok, Raw} = openai_fine_tuning_alpha_graders:validate(C, #{grader => Grader},
-    #{response_mode => {raw, grader_validate_response}}),
-{ok, Value} = openai_response:parse(Raw),
-{ok, Value} = openai_response:parse(Raw),
+Grader = #{
+    type => <<"score_model">>,
+    name => <<"score">>,
+    model => <<"authorized-grader-model">>,
+    range => [0.0, 1.0],
+    input => [
+        #{
+            role => <<"user">>,
+            content =>
+                [#{type => <<"output_text">>, text => <<"hello">>}]
+        }
+    ]
+},
+{ok, RawResponse} = openai_fine_tuning_alpha_graders:validate(
+    Client,
+    #{grader => Grader},
+    #{response_mode => {raw, grader_validate_response}}
+),
+{ok, Value} = openai_response:parse(RawResponse),
+{ok, Value} = openai_response:parse(RawResponse),
 Data = openai_response:to_map(Value, #{mode => native, exclude_unset => false}).
 ```
 

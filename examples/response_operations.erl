@@ -29,7 +29,7 @@ run(BaseURL, CAFile) ->
         io:format("Input tokens: ~p~n", [
             maps:get(<<"input_tokens">>, object(Count))
         ]),
-        {ok, Raw} = openai_responses:compact(
+        {ok, RawResponse} = openai_responses:compact(
             Client,
             #{
                 model => <<"gpt-6-luna">>,
@@ -38,8 +38,8 @@ run(BaseURL, CAFile) ->
             },
             #{response_mode => {raw, compaction}}
         ),
-        {ok, Compacted} = openai_response:parse(Raw),
-        {ok, Compacted} = openai_response:parse(Raw),
+        {ok, Compacted} = openai_response:parse(RawResponse),
+        {ok, Compacted} = openai_response:parse(RawResponse),
         io:format("Compacted object: ~s~n", [
             maps:get(<<"object">>, object(Compacted))
         ]),
@@ -62,7 +62,7 @@ run(BaseURL, CAFile) ->
                     io:format("Cancel failed: ~p; still attempting deletion~n", [Kind])
             end
         after
-            %% Client.close only releases local resources, not the server object.
+            %% `openai:close/1` only releases local resources, not the server object.
             case openai_responses:delete(Client, ID) of
                 {ok, null} ->
                     io:format("Deletion acknowledged~n");

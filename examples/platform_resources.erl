@@ -18,15 +18,15 @@ run(BaseURL, CAFile) ->
         follow_redirects => false
     }),
     try
-        {ok, Raw} = openai_conversations:retrieve(
+        {ok, RawResponse} = openai_conversations:retrieve(
             Client,
             <<"conv-local">>,
             #{response_mode => {raw, conversation}}
         ),
-        {ok, Conversation} = openai_response:parse(Raw),
-        {ok, Conversation} = openai_response:parse(Raw),
+        {ok, Conversation} = openai_response:parse(RawResponse),
+        {ok, Conversation} = openai_response:parse(RawResponse),
         io:format("Conversation: ~p; metadata: ~p~n", [
-            openai_response:to_map(Conversation), openai_response:metadata(Raw)
+            openai_response:to_map(Conversation), openai_response:metadata(RawResponse)
         ]),
         {ok, Items} = openai_conversations_items:list(Client, <<"conv-local">>, #{limit => 1}),
         io:format("Items: ~p; continuation: ~p~n", [

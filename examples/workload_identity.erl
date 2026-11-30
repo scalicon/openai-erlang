@@ -29,7 +29,7 @@ run(BaseURL, ExchangeURL, CAFile) ->
         trust_env => false
     }),
     try
-        {ok, C} = openai:new(#{
+        {ok, Client} = openai:new(#{
             workload_identity => Auth,
             base_url => BaseURL,
             admin_api_key => <<>>,
@@ -43,21 +43,21 @@ run(BaseURL, ExchangeURL, CAFile) ->
         }),
         try
             no_callback(),
-            {ok, _} = openai:get(C, <<"/models">>, #{response_mode => json}),
+            {ok, _} = openai:get(Client, <<"/models">>, #{response_mode => json}),
             called(),
-            {ok, D} = openai:copy(C, #{}),
-            {ok, _} = openai:get(D, <<"/models">>, #{response_mode => json}),
+            {ok, CopiedClient} = openai:copy(Client, #{}),
+            {ok, _} = openai:get(CopiedClient, <<"/models">>, #{response_mode => json}),
             no_callback(),
             ok = openai_auth:invalidate_token(Auth),
-            {ok, _} = openai:get(D, <<"/models">>, #{response_mode => json}),
+            {ok, _} = openai:get(CopiedClient, <<"/models">>, #{response_mode => json}),
             called(),
-            ok = openai:close(D),
-            true = openai:is_closed(C),
+            ok = openai:close(CopiedClient),
+            true = openai:is_closed(Client),
             {ok, _} = openai_auth:get_token(Auth),
             no_callback(),
             io:format("Local exchange/cache/invalidation and borrowed Auth lifetime: ok~n")
         after
-            ok = openai:close(C)
+            ok = openai:close(Client)
         end
     after
         ok = openai_auth:close(Auth)
@@ -71,31 +71,33 @@ called() ->
 
 -doc "One public local X.509 GET, with supplied fake certificate settings and controlled HTTPS proxy.".
 -spec run_x509(binary(), openai_tls:settings(), openai_client:proxy()) -> ok.
-run_x509(BaseURL, TLS, Proxy) ->
-    {ok, C} = openai:new(#{
+run_x509(BaseURL, TLSOptions, ProxyOptions) ->
+    {ok, Client} = openai:new(#{
         workload_identity => #{
             type => x509,
             identity_provider_id => <<"idp_fake">>,
             service_account_id => <<"sa_fake">>
         },
         base_url => BaseURL,
-        tls => TLS,
-        proxy => Proxy,
+        tls => TLSOptions,
+        proxy => ProxyOptions,
         trust_env => false,
         max_retries => 0,
         total_timeout_ms => 5000
     }),
     try
-        {ok, #{}} = openai:get(C, <<"/models">>, #{response_mode => json}),
+        {ok, #{}} = openai:get(Client, <<"/models">>, #{response_mode => json}),
         io:format("Local protected X.509 exchange/API: ok~n")
     after
-        ok = openai:close(C)
+        ok = openai:close(Client)
     end.
 
 -doc "Create lazy metadata descriptors only; no request to instance metadata or OpenAI.".
 -spec metadata_descriptors() -> ok.
 metadata_descriptors() ->
-    {ok, _GCP} = openai_auth:gcp_id_token_provider(#{audience => <<"https://example.invalid/">>}),
+    {ok, _GCPProvider} = openai_auth:gcp_id_token_provider(#{
+        audience => <<"https://example.invalid/">>
+    }),
     {ok, _Azure} = openai_auth:azure_managed_identity_token_provider(#{
         client_id => <<"fake-client">>
     }),

@@ -638,7 +638,7 @@ consume_entry(
             State#{active := Active#{Pid := Updated}}
     end.
 
-%% Client.close's terminal monitor reason is emitted only after its resource
+%% The terminal monitor reason for openai:close/1 is emitted only after its resource
 %% registry is drained. A port/driver DOWN alone is deliberately insufficient.
 -spec cleanup_barrier(work(), reference(), non_neg_integer()) ->
     {ok | {error, openai:error()}, boolean()}.

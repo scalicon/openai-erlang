@@ -6,34 +6,34 @@
 
 -doc "Retired service: runnable only against controlled local fixtures; demonstrates pinned request/poll contract.".
 -spec run(binary(), file:filename_all()) -> ok.
-run(Base, CA) ->
+run(Base, CAFile) ->
     {ok, _} = application:ensure_all_started(openai),
-    {ok, C} = openai:new(#{
+    {ok, Client} = openai:new(#{
         api_key => <<"fake-capture-key">>,
         base_url => Base,
-        tls => #{cacertfile => unicode:characters_to_binary(CA)},
+        tls => #{cacertfile => unicode:characters_to_binary(CAFile)},
         trust_env => false,
         max_retries => 0
     }),
     try
-        {ok, R} = openai_videos:create_and_poll(C, #{
+        {ok, VideoResponse} = openai_videos:create_and_poll(Client, #{
             prompt => <<"A blue square">>, poll_interval_ms => 0
         }),
-        #{<<"id">> := ID} = Data = openai_response:to_map(R),
+        #{<<"id">> := VideoID} = VideoData = openai_response:to_map(VideoResponse),
         try
-            io:format("Video status ~p~n", [maps:get(<<"status">>, Data)]),
-            {ok, B} = openai_videos:download_content(C, ID, #{
+            io:format("Video status ~p~n", [maps:get(<<"status">>, VideoData)]),
+            {ok, VideoBody} = openai_videos:download_content(Client, VideoID, #{
                 variant => <<"thumbnail">>, response_mode => {body, binary}
             }),
             try
-                {ok, Bytes} = openai_body:parse(B),
+                {ok, Bytes} = openai_body:parse(VideoBody),
                 io:format("Thumbnail bytes ~p~n", [byte_size(Bytes)])
             after
-                ok = openai_body:release(B)
+                ok = openai_body:release(VideoBody)
             end
         after
-            {ok, _} = openai_videos:delete(C, ID)
+            {ok, _} = openai_videos:delete(Client, VideoID)
         end
     after
-        ok = openai:close(C)
+        ok = openai:close(Client)
     end.

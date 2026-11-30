@@ -49,7 +49,8 @@ calling, file uploads, audio, images and organization administration.
 ## Documentation
 
 - [Official OpenAI REST API reference](https://platform.openai.com/docs/api-reference).
-- [Full Erlang API](docs/API.md): signatures, options, defaults and results.
+- [Erlang API](docs/API.md): direct resource operations and common SDK APIs.
+- [Public helpers](docs/HELPERS.md): parsing, polling, upload and iteration workflows.
 - [Detailed contracts](docs/CONTRACTS.md): authentication, transport,
   serialization, lifecycle and limitations.
 - [Python → Erlang API mapping](docs/PYTHON-ERLANG-API-MAPPING.md): resource
@@ -188,7 +189,7 @@ other outcomes. Additional SDK-specific examples use the same Client:
 | More implemented resources | Examples / API |
 |---|---|
 | Audio, Images, Uploads, Videos | [Media examples](examples/README.md#media-resources), [API](docs/API.md#media-resources) |
-| Batches, fine-tuning, Vector Stores | [Upload/poll workflows](examples/vector_stores.erl), [API](docs/API.md#batches-fine-tuning-and-vector-stores) |
+| Batches, fine-tuning, Vector Stores | [Upload/poll workflows](docs/HELPERS.md#vector-store-workflows), [example](examples/vector_stores.erl), [API](docs/API.md#batches-fine-tuning-and-vector-stores) |
 | Containers, Conversations, Decisions, Evals, Skills, Safety, signaling and provenance | [Platform examples](examples/platform_resources.erl), [API](docs/API.md#platform-resources) |
 | Organization administration | [Admin example](examples/admin_organization.erl), [API](docs/API.md#organization-administration) |
 
@@ -337,19 +338,19 @@ key. Set `OPENAI_IDENTITY_PROVIDER_ID`, `OPENAI_SERVICE_ACCOUNT_ID`,
 values are read by this application example, not additional automatic SDK options.
 
 ```erlang
-TLS0 = #{
+CertificateTLSOptions = #{
     certfile => unicode:characters_to_binary(os:getenv("OPENAI_MTLS_CERTIFICATE_CHAIN")),
     keyfile => unicode:characters_to_binary(os:getenv("OPENAI_MTLS_PRIVATE_KEY"))
 },
-TLS1 =
+TrustedTLSOptions =
     case os:getenv("OPENAI_MTLS_CA_BUNDLE") of
-        false -> TLS0;
-        CAFile -> TLS0#{cacertfile => unicode:characters_to_binary(CAFile)}
+        false -> CertificateTLSOptions;
+        CAFile -> CertificateTLSOptions#{cacertfile => unicode:characters_to_binary(CAFile)}
     end,
-TLS =
+TLSOptions =
     case os:getenv("OPENAI_MTLS_PRIVATE_KEY_PASSWORD") of
-        false -> TLS1;
-        Password -> TLS1#{password => unicode:characters_to_binary(Password)}
+        false -> TrustedTLSOptions;
+        Password -> TrustedTLSOptions#{password => unicode:characters_to_binary(Password)}
     end,
 {ok, X509Client} = openai:new(#{
     workload_identity => #{
@@ -361,7 +362,7 @@ TLS =
             os:getenv("OPENAI_SERVICE_ACCOUNT_ID")
         )
     },
-    tls => TLS,
+    tls => TLSOptions,
     follow_redirects => false
 }),
 ok = openai:close(X509Client).
@@ -631,7 +632,7 @@ not perform arbitrary JSON Schema validation or automatic class conversion.
 `Values` contains `{Path, Value}` pairs, retaining false/0/empty/null without
 overwriting server extras. Chat uses `response_format => {typed, Format}` with
 `openai_chat_completions:parse/2,3`. Validator failures return safe errors.
-See [structured parsing](docs/API.md#buffered-structured-parsing).
+See [structured parsing](docs/HELPERS.md#buffered-structured-parsing).
 
 ## Pagination
 
@@ -898,7 +899,7 @@ Prerequisites: an open `Client` and Chat model access. Raw methods expose bytes,
 headers and repeatable parsing. This preserves the reference's raw Chat payload:
 
 ```erlang
-{ok, Raw} = openai_chat_completions:create(
+{ok, RawResponse} = openai_chat_completions:create(
     Client,
     #{
         messages => [
@@ -908,22 +909,22 @@ headers and repeatable parsing. This preserves the reference's raw Chat payload:
     },
     #{response_mode => {raw, chat_completion}}
 ),
-Bytes = openai_response:body(Raw),
-Metadata = openai_response:metadata(Raw),
+Bytes = openai_response:body(RawResponse),
+Metadata = openai_response:metadata(RawResponse),
 Header = proplists:get_value(<<"x-my-header">>, [
     {string:lowercase(Name), Value}
  || {Name, Value} <- maps:get(headers, Metadata)
 ]),
 io:format("X-My-Header: ~p~n", [Header]),
-{ok, Completion} = openai_response:parse(Raw),
-{ok, Completion} = openai_response:parse(Raw),
+{ok, Completion} = openai_response:parse(RawResponse),
+{ok, Completion} = openai_response:parse(RawResponse),
 io:format("~p~n", [openai_response:to_map(Completion)]).
 ```
 
 Parse sends no new HTTP request. Raw SSE parse returns the same cursor without
 rewind. **Parsed-raw** methods instead return a Body handle with
 buffered bytes, lazy validation and cached successful parse; errors are not
-cached. See [structured parsing](docs/API.md#buffered-structured-parsing).
+cached. See [structured parsing](docs/HELPERS.md#buffered-structured-parsing).
 
 ### Streaming HTTP bodies
 
@@ -978,12 +979,12 @@ response objects are intentionally not exposed. Prerequisites: a server at your
 configured base URL implementing `/foo`, and an open `Client`:
 
 ```erlang
-{ok, Raw} = openai:post(Client, <<"/foo">>, #{
+{ok, RawResponse} = openai:post(Client, <<"/foo">>, #{
     response_mode => {raw, json},
     security => #{bearer_auth => true},
     json => #{<<"my_param">> => true}
 }),
-#{headers := Headers} = openai_response:metadata(Raw),
+#{headers := Headers} = openai_response:metadata(RawResponse),
 FooHeader = proplists:get_value(<<"x-foo">>, Headers).
 ```
 
@@ -1044,19 +1045,19 @@ variables listed in the X.509 section. This is a separate, complete setup; it
 does **not** configure workload identity:
 
 ```erlang
-TLS0 = #{
+CertificateTLSOptions = #{
     certfile => unicode:characters_to_binary(os:getenv("OPENAI_MTLS_CERTIFICATE_CHAIN")),
     keyfile => unicode:characters_to_binary(os:getenv("OPENAI_MTLS_PRIVATE_KEY"))
 },
-TLS1 =
+TrustedTLSOptions =
     case os:getenv("OPENAI_MTLS_CA_BUNDLE") of
-        false -> TLS0;
-        CAFile -> TLS0#{cacertfile => unicode:characters_to_binary(CAFile)}
+        false -> CertificateTLSOptions;
+        CAFile -> CertificateTLSOptions#{cacertfile => unicode:characters_to_binary(CAFile)}
     end,
-TLS =
+TLSOptions =
     case os:getenv("OPENAI_MTLS_PRIVATE_KEY_PASSWORD") of
-        false -> TLS1;
-        Password -> TLS1#{password => unicode:characters_to_binary(Password)}
+        false -> TrustedTLSOptions;
+        Password -> TrustedTLSOptions#{password => unicode:characters_to_binary(Password)}
     end,
 {ok, TLSClient} = openai:new(#{
     api_key => unicode:characters_to_binary(os:getenv("OPENAI_API_KEY")),
@@ -1065,7 +1066,7 @@ TLS =
             "OPENAI_BASE_URL", "https://mtls.api.openai.com/v1"
         )
     ),
-    tls => TLS,
+    tls => TLSOptions,
     follow_redirects => false
 }),
 ok = openai:close(TLSClient).
@@ -1184,7 +1185,7 @@ infrastructure or available services. Local tests and constructor
 checks are recorded separately from live end-to-end results.
 
 See the [API mapping](docs/PYTHON-ERLANG-API-MAPPING.md),
-[API reference](docs/API.md) and [contracts](docs/CONTRACTS.md)
+[API reference](docs/API.md), [public helpers](docs/HELPERS.md) and [contracts](docs/CONTRACTS.md)
 for supported behavior, intentional differences and known limitations.
 
 ## Versioning

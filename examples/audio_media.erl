@@ -6,37 +6,39 @@
 
 -doc "Local fixture example; uses a fake key and never creates a custom voice.".
 -spec run(binary(), file:filename_all()) -> ok.
-run(Base, CA) ->
+run(Base, CAFile) ->
     {ok, _} = application:ensure_all_started(openai),
-    {ok, C} = openai:new(#{
+    {ok, Client} = openai:new(#{
         api_key => <<"fake-capture-key">>,
         base_url => Base,
-        tls => #{cacertfile => unicode:characters_to_binary(CA)},
+        tls => #{cacertfile => unicode:characters_to_binary(CAFile)},
         trust_env => false,
         max_retries => 0
     }),
     try
-        {ok, Raw} = openai_audio_speech:create(
-            C, #{model => <<"fixture">>, input => <<"Hello">>, voice => <<"coral">>}, #{
+        {ok, RawResponse} = openai_audio_speech:create(
+            Client, #{model => <<"fixture">>, input => <<"Hello">>, voice => <<"coral">>}, #{
                 response_mode => {raw, binary}
             }
         ),
-        {ok, Audio} = openai_response:parse(Raw),
-        {ok, Audio} = openai_response:parse(Raw),
+        {ok, AudioBytes} = openai_response:parse(RawResponse),
+        {ok, AudioBytes} = openai_response:parse(RawResponse),
         io:format("Speech bytes ~p; metadata ~p~n", [
-            byte_size(Audio), openai_response:metadata(Raw)
+            byte_size(AudioBytes), openai_response:metadata(RawResponse)
         ]),
-        {ok, B} = openai_audio_transcriptions:create(
-            C, #{file => {<<"hello.wav">>, Audio, <<"audio/wav">>}, model => <<"fixture">>}, #{
+        {ok, TranscriptionBody} = openai_audio_transcriptions:create(
+            Client,
+            #{file => {<<"hello.wav">>, AudioBytes, <<"audio/wav">>}, model => <<"fixture">>},
+            #{
                 response_mode => {body, transcription}
             }
         ),
         try
-            {ok, R} = openai_body:parse(B),
-            io:format("Transcript ~p~n", [openai_response:to_map(R)])
+            {ok, TranscriptionResponse} = openai_body:parse(TranscriptionBody),
+            io:format("Transcript ~p~n", [openai_response:to_map(TranscriptionResponse)])
         after
-            ok = openai_body:release(B)
+            ok = openai_body:release(TranscriptionBody)
         end
     after
-        ok = openai:close(C)
+        ok = openai:close(Client)
     end.

@@ -68,7 +68,7 @@ explicit schema/application-validator mapping. No tool execution or file convers
 parse(Client, Params) ->
     parse(Client, Params, #{}).
 
--doc "Derived values use openai_response:parsed/1. New parsed raw returns Body; no lazy Responses.parse wrapper.".
+-doc "Derived values use openai_response:parsed/1. New parsed raw returns Body; no lazy `openai_responses:parse/2,3` wrapper.".
 -spec parse(openai:client(), parse_params(), parse_options()) -> openai_parsing:result().
 parse(Client, Params, Options) ->
     openai_parsing:request(Client, responses, Params, Options).

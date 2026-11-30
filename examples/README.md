@@ -1,10 +1,14 @@
 # Client examples
 
+[API.md](../docs/API.md) covers direct resource operations and common SDK
+primitives. [Public helpers](../docs/HELPERS.md) covers structured parsing,
+stream accumulation, Page folds, Body file/lifetime adapters, polling and uploads.
+
 ## Organization administration
 
 [admin_organization.erl](admin_organization.erl) uses fake credentials and controlled
 local Cowboy: own Group create/rename/readback/delete/404, next-cursor Pages,
-preexisting read-only composite binding and a usage Body parsed after Client.close
+preexisting read-only composite binding and a usage Body parsed after `openai:close/1`
 and finally released. It reads no admin key and makes no real grants/org changes.
 
 ```sh
@@ -12,7 +16,10 @@ and finally released. It reads no admin key and makes no real grants/org changes
 mkdir -p _checkout/tmp/admin-example
 erlc -Werror -o _checkout/tmp/admin-example examples/admin_organization.erl
 erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
-  _checkout/tmp/admin-example -eval 'ok=admin_organization:run_local(),halt().'
+  _checkout/tmp/admin-example -eval '
+ok = admin_organization:run_local(),
+halt().
+'
 ```
 
 ## Platform resources
@@ -27,22 +34,54 @@ mkdir -p _checkout/tmp/platform-example
 erlc -Werror -o _checkout/tmp/platform-example examples/platform_resources.erl
 erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
   _checkout/tmp/platform-example -eval '
-{ok,_}=application:ensure_all_started(cowboy),
-S=fun(B)->#{response=>#{status=>200,headers=>#{<<"content-type">>=><<"application/json">>,<<"x-request-id">>=><<"req_example">>},body=>B}} end,
-F=openai_https_fixture:start(#{routes=>#{
- <<"/v1/conversations/conv-local">>=>[S(<<"{\"id\":\"conv-local\",\"metadata\":{}}">>)],
- <<"/v1/conversations/conv-local/items">>=>[S(<<"{\"data\":[],\"has_more\":false}">>)],
- <<"/v1/containers/cntr-local/files/file-local/content">>=>[S(<<"downloaded bytes">>)]}}),
-CA="_checkout/tmp/platform-example/ca.pem",
-ok=file:write_file(CA,public_key:pem_encode([{list_to_existing_atom("Certificate"),B,not_encrypted}||B<-maps:get(cacerts,F)])),
-try ok=platform_resources:run(<<(maps:get(url,F))/binary,"v1">>,CA),ok=openai_https_fixture:assert_complete(F)
-after ok=openai_https_fixture:stop(F) end,halt().'
+{ok, _} = application:ensure_all_started(cowboy),
+MakeResponseStep = fun(ResponseBody) ->
+    #{
+        response => #{
+            status => 200,
+            headers => #{
+                <<"content-type">> => <<"application/json">>,
+                <<"x-request-id">> => <<"req_example">>
+            },
+            body => ResponseBody
+        }
+    }
+end,
+Fixture = openai_https_fixture:start(#{
+    routes => #{
+        <<"/v1/conversations/conv-local">> => [
+            MakeResponseStep(<<"{\"id\":\"conv-local\",\"metadata\":{}}">>)
+        ],
+        <<"/v1/conversations/conv-local/items">> => [
+            MakeResponseStep(<<"{\"data\":[],\"has_more\":false}">>)
+        ],
+        <<"/v1/containers/cntr-local/files/file-local/content">> => [
+            MakeResponseStep(<<"downloaded bytes">>)
+        ]
+    }
+}),
+CAFile = "_checkout/tmp/platform-example/ca.pem",
+ok = file:write_file(
+    CAFile,
+    public_key:pem_encode([
+        {list_to_existing_atom("Certificate"), Certificate, not_encrypted}
+     || Certificate <- maps:get(cacerts, Fixture)
+    ])
+),
+try
+    ok = platform_resources:run(<<(maps:get(url, Fixture))/binary, "v1">>, CAFile),
+    ok = openai_https_fixture:assert_complete(Fixture)
+after
+    ok = openai_https_fixture:stop(Fixture)
+end,
+halt().
+'
 ```
 
 ## Vector stores
 
 [vector_stores.erl](vector_stores.erl) demonstrates a Page, repeated raw parse,
-metadata and a search Body retained after Client.close and released in `after`.
+metadata and a search Body retained after `openai:close/1` and released in `after`.
 Upload helpers validate parent IDs before opening the source and preserve the
 calling process's application messages/monitors. Keep acknowledged File IDs from
 upload_summary for manual cleanup after a post-upload error; no rollback is implied.
@@ -54,16 +93,43 @@ mkdir -p _checkout/tmp/vector-example
 erlc -Werror -o _checkout/tmp/vector-example examples/vector_stores.erl
 erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
   _checkout/tmp/vector-example -eval '
-{ok,_}=application:ensure_all_started(cowboy),
-S=fun(B)->#{response=>#{status=>200,headers=>#{<<"content-type">>=><<"application/json">>},body=>B}} end,
-F=openai_https_fixture:start(#{routes=>#{
- <<"/v1/vector_stores">>=>[S(<<"{\"data\":[],\"has_more\":false}">>)],
- <<"/v1/vector_stores/vs-fixture">>=>[S(<<"{\"id\":\"vs-fixture\"}">>)],
- <<"/v1/vector_stores/vs-fixture/search">>=>[S(<<"{\"data\":[{\"file_id\":\"file-fixture\",\"score\":1.0,\"content\":[{\"type\":\"text\",\"text\":\"violet-17\"}]}]}">>)]}}),
-CA="_checkout/tmp/vector-example/ca.pem",
-ok=file:write_file(CA,public_key:pem_encode([{list_to_existing_atom("Certificate"),B,not_encrypted}||B<-maps:get(cacerts,F)])),
-try ok=vector_stores:run(<<(maps:get(url,F))/binary,"v1">>,CA),ok=openai_https_fixture:assert_complete(F)
-after ok=openai_https_fixture:stop(F) end,halt().'
+{ok, _} = application:ensure_all_started(cowboy),
+MakeResponseStep = fun(ResponseBody) ->
+    #{
+        response => #{
+            status => 200,
+            headers => #{<<"content-type">> => <<"application/json">>},
+            body => ResponseBody
+        }
+    }
+end,
+Fixture = openai_https_fixture:start(#{
+    routes => #{
+        <<"/v1/vector_stores">> => [MakeResponseStep(<<"{\"data\":[],\"has_more\":false}">>)],
+        <<"/v1/vector_stores/vs-fixture">> => [MakeResponseStep(<<"{\"id\":\"vs-fixture\"}">>)],
+        <<"/v1/vector_stores/vs-fixture/search">> => [
+            MakeResponseStep(
+                <<"{\"data\":[{\"file_id\":\"file-fixture\",\"score\":1.0,\"content\":[{\"type\":\"text\",\"text\":\"violet-17\"}]}]}">>
+            )
+        ]
+    }
+}),
+CAFile = "_checkout/tmp/vector-example/ca.pem",
+ok = file:write_file(
+    CAFile,
+    public_key:pem_encode([
+        {list_to_existing_atom("Certificate"), Certificate, not_encrypted}
+     || Certificate <- maps:get(cacerts, Fixture)
+    ])
+),
+try
+    ok = vector_stores:run(<<(maps:get(url, Fixture))/binary, "v1">>, CAFile),
+    ok = openai_https_fixture:assert_complete(Fixture)
+after
+    ok = openai_https_fixture:stop(Fixture)
+end,
+halt().
+'
 ```
 
 ## Media resources
@@ -84,33 +150,77 @@ mkdir -p _checkout/tmp/media-examples
 erlc -Werror -o _checkout/tmp/media-examples examples/audio_media.erl examples/images_stream.erl examples/uploads_chunked.erl examples/videos.erl
 erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
   _checkout/tmp/media-examples -eval '
-{ok,_}=application:ensure_all_started(cowboy),
-Read=fun(N)->{ok,B}=file:read_file(filename:join("test/openai_media_SUITE_data",N)),B end,
-JSON=fun(V)->iolist_to_binary(json:encode(V)) end,
-Step=fun(Method,B,Type)->#{expect=>#{method=>Method},response=>#{status=>200,headers=>#{<<"content-type">>=>Type},body=>B}} end,
-J=fun(Method,V)->Step(Method,JSON(V),<<"application/json">>) end,
-Events=json:decode(Read("07-image-sse.json")),
-SSE=iolist_to_binary([[<<"data: ">>,JSON(E),<<"\n\n">>]||E<-Events]),
-F=openai_https_fixture:start(#{routes=>#{
-  <<"/v1/audio/speech">>=>[Step(<<"POST">>,Read("speech.wav"),<<"audio/wav">>)],
-  <<"/v1/audio/transcriptions">>=>[Step(<<"POST">>,Read("03-transcription.json"),<<"application/json">>)],
-  <<"/v1/images/generations">>=>[Step(<<"POST">>,SSE,<<"text/event-stream">>)],
-  <<"/v1/uploads">>=>[J(<<"POST">>,#{id=><<"upload_local">>})],
-  <<"/v1/uploads/upload_local/parts">>=>[J(<<"POST">>,#{id=><<"part_local">>})],
-  <<"/v1/uploads/upload_local/complete">>=>[J(<<"POST">>,#{id=><<"upload_local">>,file=>#{id=><<"file_local">>}})],
-  <<"/v1/files/file_local">>=>[J(<<"DELETE">>,#{id=><<"file_local">>,deleted=>true})],
-  <<"/v1/videos">>=>[J(<<"POST">>,#{id=><<"video_local">>})],
-  <<"/v1/videos/video_local">>=>[J(<<"GET">>,#{id=><<"video_local">>,status=><<"completed">>}),J(<<"DELETE">>,#{id=><<"video_local">>,deleted=>true})],
-  <<"/v1/videos/video_local/content">>=>[Step(<<"GET">>,<<"thumbnail">>,<<"image/jpeg">>)]}}),
-CA="_checkout/tmp/media-examples/fixture-ca.pem",
+{ok, _} = application:ensure_all_started(cowboy),
+ReadFixture = fun(FixtureName) ->
+    {ok, FixtureBytes} = file:read_file(filename:join("test/openai_media_SUITE_data", FixtureName)),
+    FixtureBytes
+end,
+EncodeJSON = fun(JSONValue) -> iolist_to_binary(json:encode(JSONValue)) end,
+MakeResponseStep = fun(Method, ResponseBody, Type) ->
+    #{
+        expect => #{method => Method},
+        response => #{status => 200, headers => #{<<"content-type">> => Type}, body => ResponseBody}
+    }
+end,
+MakeJSONStep = fun(Method, JSONValue) ->
+    MakeResponseStep(Method, EncodeJSON(JSONValue), <<"application/json">>)
+end,
+Events = json:decode(ReadFixture("07-image-sse.json")),
+SSEBytes = iolist_to_binary([[<<"data: ">>, EncodeJSON(Event), <<"\n\n">>] || Event <- Events]),
+Fixture = openai_https_fixture:start(#{
+    routes => #{
+        <<"/v1/audio/speech">> => [
+            MakeResponseStep(<<"POST">>, ReadFixture("speech.wav"), <<"audio/wav">>)
+        ],
+        <<"/v1/audio/transcriptions">> => [
+            MakeResponseStep(
+                <<"POST">>, ReadFixture("03-transcription.json"), <<"application/json">>
+            )
+        ],
+        <<"/v1/images/generations">> => [
+            MakeResponseStep(<<"POST">>, SSEBytes, <<"text/event-stream">>)
+        ],
+        <<"/v1/uploads">> => [MakeJSONStep(<<"POST">>, #{id => <<"upload_local">>})],
+        <<"/v1/uploads/upload_local/parts">> => [
+            MakeJSONStep(<<"POST">>, #{id => <<"part_local">>})
+        ],
+        <<"/v1/uploads/upload_local/complete">> => [
+            MakeJSONStep(<<"POST">>, #{id => <<"upload_local">>, file => #{id => <<"file_local">>}})
+        ],
+        <<"/v1/files/file_local">> => [
+            MakeJSONStep(<<"DELETE">>, #{id => <<"file_local">>, deleted => true})
+        ],
+        <<"/v1/videos">> => [MakeJSONStep(<<"POST">>, #{id => <<"video_local">>})],
+        <<"/v1/videos/video_local">> => [
+            MakeJSONStep(<<"GET">>, #{id => <<"video_local">>, status => <<"completed">>}),
+            MakeJSONStep(<<"DELETE">>, #{id => <<"video_local">>, deleted => true})
+        ],
+        <<"/v1/videos/video_local/content">> => [
+            MakeResponseStep(<<"GET">>, <<"thumbnail">>, <<"image/jpeg">>)
+        ]
+    }
+}),
+CAFile = "_checkout/tmp/media-examples/fixture-ca.pem",
 try
-  ok=file:write_file(CA,public_key:pem_encode([{list_to_atom("Certificate"),D,not_encrypted}||D<-maps:get(cacerts,F)])),
-  Base= <<(maps:get(url,F))/binary,"v1">>,
-  ok=audio_media:run(Base,CA),ok=images_stream:run(Base,CA),
-  ok=uploads_chunked:run(Base,CA),ok=videos:run(Base,CA),
-  ok=openai_https_fixture:assert_complete(F)
-after ok=openai_https_fixture:stop(F),file:delete(CA) end,
-halt().'
+    ok = file:write_file(
+        CAFile,
+        public_key:pem_encode([
+            {list_to_atom("Certificate"), Certificate, not_encrypted}
+         || Certificate <- maps:get(cacerts, Fixture)
+        ])
+    ),
+    BaseURL = <<(maps:get(url, Fixture))/binary, "v1">>,
+    ok = audio_media:run(BaseURL, CAFile),
+    ok = images_stream:run(BaseURL, CAFile),
+    ok = uploads_chunked:run(BaseURL, CAFile),
+    ok = videos:run(BaseURL, CAFile),
+    ok = openai_https_fixture:assert_complete(Fixture)
+after
+    ok = openai_https_fixture:stop(Fixture),
+    file:delete(CAFile)
+end,
+halt().
+'
 ```
 
 See [API](../docs/API.md#media-resources) and
@@ -131,22 +241,51 @@ mkdir -p _checkout/tmp/client-examples
 erlc -Werror -o _checkout/tmp/client-examples examples/structured_parse.erl
 erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
   _checkout/tmp/client-examples -eval '
-{ok,_}=application:ensure_all_started(cowboy),
-Read=fun(N)->{ok,B}=file:read_file(filename:join("test/openai_parsing_SUITE_data",N)),B end,
-Step=fun(B)->#{response=>#{status=>200,headers=>#{<<"content-type">>=><<"application/json">>},body=>B}} end,
-F=openai_https_fixture:start(#{routes=>#{
-  <<"/v1/chat/completions">>=>[Step(Read("chat-text.json")),Step(Read("chat-text.json"))],
-  <<"/v1/responses">>=>[Step(Read("responses-tool.json"))]}}),
-CA= <<"_checkout/tmp/structured-example-ca.pem">>,
+{ok, _} = application:ensure_all_started(cowboy),
+ReadFixture = fun(FixtureName) ->
+    {ok, FixtureBytes} = file:read_file(
+        filename:join("test/openai_parsing_SUITE_data", FixtureName)
+    ),
+    FixtureBytes
+end,
+MakeResponseStep = fun(ResponseBody) ->
+    #{
+        response => #{
+            status => 200,
+            headers => #{<<"content-type">> => <<"application/json">>},
+            body => ResponseBody
+        }
+    }
+end,
+Fixture = openai_https_fixture:start(#{
+    routes => #{
+        <<"/v1/chat/completions">> => [
+            MakeResponseStep(ReadFixture("chat-text.json")),
+            MakeResponseStep(ReadFixture("chat-text.json"))
+        ],
+        <<"/v1/responses">> => [MakeResponseStep(ReadFixture("responses-tool.json"))]
+    }
+}),
+CAFile = <<"_checkout/tmp/structured-example-ca.pem">>,
 try
-  ok=file:write_file(CA,public_key:pem_encode([{list_to_atom("Certificate"),D,not_encrypted}||D<-maps:get(cacerts,F)])),
-  ok=structured_parse:run(<<(maps:get(url,F))/binary,"v1">>,CA),
-  ok=openai_https_fixture:assert_complete(F)
-after ok=openai_https_fixture:stop(F),file:delete(CA) end,
-halt().'
+    ok = file:write_file(
+        CAFile,
+        public_key:pem_encode([
+            {list_to_atom("Certificate"), Certificate, not_encrypted}
+         || Certificate <- maps:get(cacerts, Fixture)
+        ])
+    ),
+    ok = structured_parse:run(<<(maps:get(url, Fixture))/binary, "v1">>, CAFile),
+    ok = openai_https_fixture:assert_complete(Fixture)
+after
+    ok = openai_https_fixture:stop(Fixture),
+    file:delete(CAFile)
+end,
+halt().
+'
 ```
 
-See [API](../docs/API.md#buffered-structured-parsing) and
+See [parsing helpers](../docs/HELPERS.md#buffered-structured-parsing) and
 [cache/validation contracts](../docs/CONTRACTS.md#buffered-structured-parsing).
 
 ## Basic resources
@@ -163,29 +302,68 @@ mkdir -p _checkout/tmp/client-examples
 erlc -Werror -o _checkout/tmp/client-examples examples/basic_resources.erl
 OPENAI_CUSTOM_HEADERS='' ERL_CRASH_DUMP_SECONDS=0 erl -noshell -pa _build/test/lib/*/ebin \
   -pa _build/test/lib/openai/test _checkout/tmp/client-examples -eval '
-{ok,_} = application:ensure_all_started(cowboy),
-Read = fun(Name) -> {ok,B}=file:read_file(filename:join("test/openai_basic_resources_SUITE_data",Name)),B end,
-Step = fun(Status,Body) -> #{response=>#{status=>Status,
-    headers=>#{<<"content-type">>=><<"application/json">>,<<"x-request-id">>=><<"req_example">>},body=>iolist_to_binary(Body)}} end,
+{ok, _} = application:ensure_all_started(cowboy),
+ReadFixture = fun(Name) ->
+    {ok, FixtureBytes} = file:read_file(
+        filename:join("test/openai_basic_resources_SUITE_data", Name)
+    ),
+    FixtureBytes
+end,
+MakeResponseStep = fun(Status, Body) ->
+    #{
+        response => #{
+            status => Status,
+            headers => #{
+                <<"content-type">> => <<"application/json">>,
+                <<"x-request-id">> => <<"req_example">>
+            },
+            body => iolist_to_binary(Body)
+        }
+    }
+end,
 FileID = <<"file_fixture">>,
-Input = <<"{\"custom_id\":\"sdk-smoke\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"SDK smoke\"}}\n">>,
-F = openai_https_fixture:start(#{routes=>#{
-    <<"/v1/models">>=>[Step(200,Read("models.json"))],
-    <<"/v1/models/text-embedding-3-small">>=>[Step(200,Read("model.json"))],
-    <<"/v1/embeddings">>=>[Step(200,Read("embedding.json"))],
-    <<"/v1/moderations">>=>[Step(200,Read("moderation.json"))],
-    <<"/v1/files">>=>[Step(200,Read("file.json"))],
-    <<"/v1/files/",FileID/binary>>=>[Step(200,Read("file.json")),
-        Step(200,json:encode(#{id=>FileID,object=><<"file">>,deleted=>true})),Step(404,<<"{\"error\":{\"message\":\"missing\"}}">>)],
-    <<"/v1/files/",FileID/binary,"/content">>=>[Step(200,Input)]}}),
-CA = <<"_checkout/tmp/basic-example-ca.pem">>,Path = <<"_checkout/tmp/basic-example.jsonl">>,
+Input =
+    <<"{\"custom_id\":\"sdk-smoke\",\"method\":\"POST\",\"url\":\"/v1/embeddings\",\"body\":{\"model\":\"text-embedding-3-small\",\"input\":\"SDK smoke\"}}\n">>,
+Fixture = openai_https_fixture:start(#{
+    routes => #{
+        <<"/v1/models">> => [MakeResponseStep(200, ReadFixture("models.json"))],
+        <<"/v1/models/text-embedding-3-small">> => [
+            MakeResponseStep(200, ReadFixture("model.json"))
+        ],
+        <<"/v1/embeddings">> => [MakeResponseStep(200, ReadFixture("embedding.json"))],
+        <<"/v1/moderations">> => [MakeResponseStep(200, ReadFixture("moderation.json"))],
+        <<"/v1/files">> => [MakeResponseStep(200, ReadFixture("file.json"))],
+        <<"/v1/files/", FileID/binary>> => [
+            MakeResponseStep(200, ReadFixture("file.json")),
+            MakeResponseStep(
+                200, json:encode(#{id => FileID, object => <<"file">>, deleted => true})
+            ),
+            MakeResponseStep(404, <<"{\"error\":{\"message\":\"missing\"}}">>)
+        ],
+        <<"/v1/files/", FileID/binary, "/content">> => [MakeResponseStep(200, Input)]
+    }
+}),
+CAFile = <<"_checkout/tmp/basic-example-ca.pem">>,
+UploadPath = <<"_checkout/tmp/basic-example.jsonl">>,
 try
-    ok=file:write_file(CA,public_key:pem_encode([{list_to_atom("Certificate"),D,not_encrypted}||D<-maps:get(cacerts,F)])),
-    ok=file:write_file(Path,Input),
-    ok=basic_resources:run(<<(maps:get(url,F))/binary,"v1">>,CA,Path),
-    ok=openai_https_fixture:assert_complete(F)
-after ok=openai_https_fixture:stop(F),file:delete(CA),file:delete(Path),file:delete("_checkout/tmp/basic-download.bin") end,
-halt().'
+    ok = file:write_file(
+        CAFile,
+        public_key:pem_encode([
+            {list_to_atom("Certificate"), Certificate, not_encrypted}
+         || Certificate <- maps:get(cacerts, Fixture)
+        ])
+    ),
+    ok = file:write_file(UploadPath, Input),
+    ok = basic_resources:run(<<(maps:get(url, Fixture))/binary, "v1">>, CAFile, UploadPath),
+    ok = openai_https_fixture:assert_complete(Fixture)
+after
+    ok = openai_https_fixture:stop(Fixture),
+    file:delete(CAFile),
+    file:delete(UploadPath),
+    file:delete("_checkout/tmp/basic-download.bin")
+end,
+halt().
+'
 ```
 
 ## Multipart upload
@@ -204,27 +382,48 @@ mkdir -p _checkout/tmp/client-examples
 erlc -Werror -o _checkout/tmp/client-examples examples/multipart_upload.erl
 OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
   -pa _build/test/lib/openai/test _checkout/tmp/client-examples -eval '
-{ok,_} = application:ensure_all_started(cowboy),
-Step = fun(Status,Body) -> #{response => #{status => Status,
-    headers => #{<<"content-type">> => <<"application/json">>,
-        <<"x-request-id">> => <<"req_example">>},body => Body}} end,
-F = openai_https_fixture:start(#{routes => #{
-    <<"/v1/files">> => [Step(200,<<"{\"id\":\"file_fixture\",\"bytes\":20}">>)],
-    <<"/v1/files/file_fixture">> => [Step(200,<<"{\"id\":\"file_fixture\",\"deleted\":true}">>),
-        Step(404,<<"{\"error\":{\"message\":\"missing\"}}">>)]}}),
-CA = <<"_checkout/tmp/multipart-example-ca.pem">>,
-Input = <<"_checkout/tmp/multipart-example.txt">>,
-try
-    ok = file:write_file(CA,public_key:pem_encode([
-        {list_to_atom("Certificate"),D,not_encrypted} || D <- maps:get(cacerts,F)])),
-    ok = file:write_file(Input,<<"SDK multipart smoke\n">>),
-    ok = multipart_upload:run(<<(maps:get(url,F))/binary,"v1">>,CA,Input),
-    ok = openai_https_fixture:assert_complete(F)
-after
-    ok = openai_https_fixture:stop(F),
-    file:delete(CA), file:delete(Input)
+{ok, _} = application:ensure_all_started(cowboy),
+MakeResponseStep = fun(Status, Body) ->
+    #{
+        response => #{
+            status => Status,
+            headers => #{
+                <<"content-type">> => <<"application/json">>,
+                <<"x-request-id">> => <<"req_example">>
+            },
+            body => Body
+        }
+    }
 end,
-halt().'
+Fixture = openai_https_fixture:start(#{
+    routes => #{
+        <<"/v1/files">> => [MakeResponseStep(200, <<"{\"id\":\"file_fixture\",\"bytes\":20}">>)],
+        <<"/v1/files/file_fixture">> => [
+            MakeResponseStep(200, <<"{\"id\":\"file_fixture\",\"deleted\":true}">>),
+            MakeResponseStep(404, <<"{\"error\":{\"message\":\"missing\"}}">>)
+        ]
+    }
+}),
+CAFile = <<"_checkout/tmp/multipart-example-ca.pem">>,
+InputPath = <<"_checkout/tmp/multipart-example.txt">>,
+try
+    ok = file:write_file(
+        CAFile,
+        public_key:pem_encode([
+            {list_to_atom("Certificate"), Certificate, not_encrypted}
+         || Certificate <- maps:get(cacerts, Fixture)
+        ])
+    ),
+    ok = file:write_file(InputPath, <<"SDK multipart smoke\n">>),
+    ok = multipart_upload:run(<<(maps:get(url, Fixture))/binary, "v1">>, CAFile, InputPath),
+    ok = openai_https_fixture:assert_complete(Fixture)
+after
+    ok = openai_https_fixture:stop(Fixture),
+    file:delete(CAFile),
+    file:delete(InputPath)
+end,
+halt().
+'
 ```
 
 ## Pagination
@@ -243,24 +442,46 @@ erlc -Werror -o _checkout/tmp/client-examples examples/pagination.erl test/opena
 OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
   -pa _checkout/tmp/client-examples -eval '
 {ok, _} = application:ensure_all_started(cowboy),
-Step = fun(ID, More) -> #{response => #{status => 200,
-    headers => #{<<"content-type">> => <<"application/json">>},
-    body => iolist_to_binary(json:encode(#{<<"object">> => <<"list">>,
-        <<"data">> => [#{<<"id">> => ID}], <<"has_more">> => More}))}} end,
-F = openai_https_fixture:start(#{routes => #{
-    <<"/v1/chat/completions">> => [Step(<<"first">>, true), Step(<<"last">>, false)]}}),
-CA = <<"_checkout/tmp/page-example-ca.pem">>,
-try
-    ok = file:write_file(CA, public_key:pem_encode([
-        {list_to_existing_atom("Certificate"), DER, not_encrypted} || DER <- maps:get(cacerts, F)])),
-    ok = pagination:run(<<(maps:get(url, F))/binary, "v1">>, CA),
-    ok = openai_https_fixture:assert_complete(F)
-after
-    ok = openai_https_fixture:stop(F),
-    _ = application:stop(openai),
-    ok = file:delete(CA)
+MakePageStep = fun(CompletionID, HasMore) ->
+    #{
+        response => #{
+            status => 200,
+            headers => #{<<"content-type">> => <<"application/json">>},
+            body => iolist_to_binary(
+                json:encode(#{
+                    <<"object">> => <<"list">>,
+                    <<"data">> => [#{<<"id">> => CompletionID}],
+                    <<"has_more">> => HasMore
+                })
+            )
+        }
+    }
 end,
-halt().'
+Fixture = openai_https_fixture:start(#{
+    routes => #{
+        <<"/v1/chat/completions">> => [
+            MakePageStep(<<"first">>, true), MakePageStep(<<"last">>, false)
+        ]
+    }
+}),
+CAFile = <<"_checkout/tmp/page-example-ca.pem">>,
+try
+    ok = file:write_file(
+        CAFile,
+        public_key:pem_encode([
+            {list_to_existing_atom("Certificate"), Certificate, not_encrypted}
+         || Certificate <- maps:get(cacerts, Fixture)
+        ])
+    ),
+    ok = pagination:run(<<(maps:get(url, Fixture))/binary, "v1">>, CAFile),
+    ok = openai_https_fixture:assert_complete(Fixture)
+after
+    ok = openai_https_fixture:stop(Fixture),
+    _ = application:stop(openai),
+    ok = file:delete(CAFile)
+end,
+halt().
+'
 ```
 
 See [Page API](../docs/API.md#pagination-and-list-resources) and
@@ -279,24 +500,47 @@ erlc -Werror -o _checkout/tmp/client-examples examples/http_body.erl test/openai
 OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
   -pa _checkout/tmp/client-examples -eval '
 {ok, _} = application:ensure_all_started(cowboy),
-Step = fun(Bytes) -> #{response => #{status => 200,
-    headers => #{<<"content-type">> => <<"application/json">>}, body => Bytes}} end,
-F = openai_https_fixture:start(#{routes => #{
-    <<"/v1/models">> => [Step(<<"{\"data\":[]}">>), Step(<<"{\"data\":[]}">>)],
-    <<"/v1/chat/completions">> => [Step(<<"{\"data\":[],\"has_more\":false}">>)]}}),
-CA = "_checkout/tmp/client-examples/body-ca.pem",
-ok = file:write_file(CA, public_key:pem_encode(
-    [{list_to_existing_atom("Certificate"), D, not_encrypted} || D <- maps:get(cacerts,F)])),
-try
-    ok = http_body:run(<<(maps:get(url,F))/binary,"v1">>, list_to_binary(CA),
-        "_checkout/tmp/client-examples/body-output.json"),
-    ok = openai_https_fixture:assert_complete(F)
-after
-    ok = openai_https_fixture:stop(F),
-    _ = application:stop(openai),
-    ok = file:delete(CA)
+MakeResponseStep = fun(Bytes) ->
+    #{
+        response => #{
+            status => 200,
+            headers => #{<<"content-type">> => <<"application/json">>},
+            body => Bytes
+        }
+    }
 end,
-halt().'
+Fixture = openai_https_fixture:start(#{
+    routes => #{
+        <<"/v1/models">> => [
+            MakeResponseStep(<<"{\"data\":[]}">>), MakeResponseStep(<<"{\"data\":[]}">>)
+        ],
+        <<"/v1/chat/completions">> => [MakeResponseStep(<<"{\"data\":[],\"has_more\":false}">>)]
+    }
+}),
+CAFile = "_checkout/tmp/client-examples/body-ca.pem",
+ok = file:write_file(
+    CAFile,
+    public_key:pem_encode(
+        [
+            {list_to_existing_atom("Certificate"), Certificate, not_encrypted}
+         || Certificate <- maps:get(cacerts, Fixture)
+        ]
+    )
+),
+try
+    ok = http_body:run(
+        <<(maps:get(url, Fixture))/binary, "v1">>,
+        list_to_binary(CAFile),
+        "_checkout/tmp/client-examples/body-output.json"
+    ),
+    ok = openai_https_fixture:assert_complete(Fixture)
+after
+    ok = openai_https_fixture:stop(Fixture),
+    _ = application:stop(openai),
+    ok = file:delete(CAFile)
+end,
+halt().
+'
 ```
 
 See [Body API](../docs/API.md#lazy-http-bodies) and
@@ -325,35 +569,68 @@ erlc -Werror -o _checkout/tmp/client-examples test/openai_https_fixture.erl
 erl -noshell -pa _build/test/lib/*/ebin -pa _build/test/lib/openai/test \
   -pa _checkout/tmp/client-examples -eval '
 {ok, _} = application:ensure_all_started(cowboy),
-Read = fun(Name) ->
+ReadFixture = fun(Name) ->
     {ok, Bytes} = file:read_file(filename:join("test/openai_chat_SUITE_data", Name)),
     Bytes
 end,
-Buffered = Read("buffered.json"),
-ID = maps:get(<<"id">>, json:decode(Buffered)),
-JSON = fun(Body) -> #{response => #{status => 200, body => iolist_to_binary(Body),
-    headers => #{<<"content-type">> => <<"application/json">>}}} end,
-SSE = fun(Body) -> #{response => #{status => 200, body => Body,
-    headers => #{<<"content-type">> => <<"text/event-stream">>}}} end,
-Deleted = json:encode(#{<<"id">> => ID, <<"object">> => <<"chat.completion.deleted">>, <<"deleted">> => true}),
-F = openai_https_fixture:start(#{routes => #{
-    <<"/v1/chat/completions">> => [JSON(Buffered), SSE(Read("text.sse")),
-        SSE(Read("structured.sse")), SSE(Read("function.sse"))],
-    <<"/v1/chat/completions/", ID/binary>> => [JSON(Buffered), JSON(Buffered), JSON(Deleted)]}}),
-CA = <<"_checkout/tmp/chat-example-ca.pem">>,
-try
-    ok = file:write_file(CA, public_key:pem_encode([
-        {list_to_existing_atom("Certificate"), DER, not_encrypted} || DER <- maps:get(cacerts, F)])),
-    URL = <<(maps:get(url, F))/binary, "v1">>,
-    ok = chat_completions:run(URL, CA),
-    ok = chat_completions_stream:run(URL, CA),
-    ok = openai_https_fixture:assert_complete(F)
-after
-    ok = openai_https_fixture:stop(F),
-    _ = application:stop(openai),
-    ok = file:delete(CA)
+BufferedResponseBytes = ReadFixture("buffered.json"),
+CompletionID = maps:get(<<"id">>, json:decode(BufferedResponseBytes)),
+MakeJSONStep = fun(Body) ->
+    #{
+        response => #{
+            status => 200,
+            body => iolist_to_binary(Body),
+            headers => #{<<"content-type">> => <<"application/json">>}
+        }
+    }
 end,
-halt().'
+MakeSSEStep = fun(Body) ->
+    #{
+        response => #{
+            status => 200,
+            body => Body,
+            headers => #{<<"content-type">> => <<"text/event-stream">>}
+        }
+    }
+end,
+DeletedResponseBytes = json:encode(#{
+    <<"id">> => CompletionID, <<"object">> => <<"chat.completion.deleted">>, <<"deleted">> => true
+}),
+Fixture = openai_https_fixture:start(#{
+    routes => #{
+        <<"/v1/chat/completions">> => [
+            MakeJSONStep(BufferedResponseBytes),
+            MakeSSEStep(ReadFixture("text.sse")),
+            MakeSSEStep(ReadFixture("structured.sse")),
+            MakeSSEStep(ReadFixture("function.sse"))
+        ],
+        <<"/v1/chat/completions/", CompletionID/binary>> => [
+            MakeJSONStep(BufferedResponseBytes),
+            MakeJSONStep(BufferedResponseBytes),
+            MakeJSONStep(DeletedResponseBytes)
+        ]
+    }
+}),
+CAFile = <<"_checkout/tmp/chat-example-ca.pem">>,
+try
+    ok = file:write_file(
+        CAFile,
+        public_key:pem_encode([
+            {list_to_existing_atom("Certificate"), Certificate, not_encrypted}
+         || Certificate <- maps:get(cacerts, Fixture)
+        ])
+    ),
+    BaseURL = <<(maps:get(url, Fixture))/binary, "v1">>,
+    ok = chat_completions:run(BaseURL, CAFile),
+    ok = chat_completions_stream:run(BaseURL, CAFile),
+    ok = openai_https_fixture:assert_complete(Fixture)
+after
+    ok = openai_https_fixture:stop(Fixture),
+    _ = application:stop(openai),
+    ok = file:delete(CAFile)
+end,
+halt().
+'
 ```
 
 See [Chat API](../docs/API.md#chat-completions) for signatures and result handling,
@@ -376,32 +653,56 @@ erlc -Werror -o _checkout/tmp/client-examples examples/responses_stream.erl
 erl -noshell -pa _build/test/lib/*/ebin -pa _build/test/lib/openai/test \
   -pa _checkout/tmp/client-examples -eval '
 {ok, _} = application:ensure_all_started(cowboy),
-{ok, Bytes} = file:read_file("test/openai_sse_SUITE_data/text.sse"),
-{ok, Typed} = file:read_file("test/openai_sse_SUITE_data/structured.sse"),
-{ok, Keepalive} = file:read_file("test/openai_sse_SUITE_data/keepalive.sse"),
-Step = fun(Body) ->
-    #{expect => #{method => <<"POST">>},
-      response => #{status => 200, body => Body,
-        headers => #{<<"content-type">> => <<"text/event-stream">>}}}
+{ok, TextSSEBytes} = file:read_file("test/openai_sse_SUITE_data/text.sse"),
+{ok, TypedSSEBytes} = file:read_file("test/openai_sse_SUITE_data/structured.sse"),
+{ok, KeepaliveSSEBytes} = file:read_file("test/openai_sse_SUITE_data/keepalive.sse"),
+MakeResponseStep = fun(Body) ->
+    #{
+        expect => #{method => <<"POST">>},
+        response => #{
+            status => 200,
+            body => Body,
+            headers => #{<<"content-type">> => <<"text/event-stream">>}
+        }
+    }
 end,
-F = openai_https_fixture:start(#{routes => #{
-    <<"/v1/responses">> => [Step(Bytes), Step(Bytes), Step(Typed)],
-    <<"/v1/responses/fixture-response">> => [
-        #{expect => #{method => <<"GET">>, query => <<"stream=true">>},
-          response => #{status => 200, body => <<Keepalive/binary, Bytes/binary>>,
-            headers => #{<<"content-type">> => <<"text/event-stream">>}}}]}}),
-CA = <<"_checkout/tmp/sse-example-ca.pem">>,
+Fixture = openai_https_fixture:start(#{
+    routes => #{
+        <<"/v1/responses">> => [
+            MakeResponseStep(TextSSEBytes),
+            MakeResponseStep(TextSSEBytes),
+            MakeResponseStep(TypedSSEBytes)
+        ],
+        <<"/v1/responses/fixture-response">> => [
+            #{
+                expect => #{method => <<"GET">>, query => <<"stream=true">>},
+                response => #{
+                    status => 200,
+                    body => <<KeepaliveSSEBytes/binary, TextSSEBytes/binary>>,
+                    headers => #{<<"content-type">> => <<"text/event-stream">>}
+                }
+            }
+        ]
+    }
+}),
+CAFile = <<"_checkout/tmp/sse-example-ca.pem">>,
 try
-    ok = file:write_file(CA, public_key:pem_encode([
-        {list_to_existing_atom("Certificate"), DER, not_encrypted} || DER <- maps:get(cacerts, F)])),
-    ok = responses_stream:run(<<(maps:get(url, F))/binary, "v1">>, CA),
-    ok = openai_https_fixture:assert_complete(F)
+    ok = file:write_file(
+        CAFile,
+        public_key:pem_encode([
+            {list_to_existing_atom("Certificate"), Certificate, not_encrypted}
+         || Certificate <- maps:get(cacerts, Fixture)
+        ])
+    ),
+    ok = responses_stream:run(<<(maps:get(url, Fixture))/binary, "v1">>, CAFile),
+    ok = openai_https_fixture:assert_complete(Fixture)
 after
-    ok = openai_https_fixture:stop(F),
+    ok = openai_https_fixture:stop(Fixture),
     _ = application:stop(openai),
-    ok = file:delete(CA)
+    ok = file:delete(CAFile)
 end,
-halt().'
+halt().
+'
 ```
 
 Run from the repository root with Erlang/OTP 27+ and rebar3. These examples use
@@ -443,8 +744,8 @@ Fixture = openai_https_fixture:start(),
 CAFile = <<"_checkout/tmp/realtime-example-ca.pem">>,
 try
     PEM = public_key:pem_encode([
-        {list_to_existing_atom("Certificate"), DER, not_encrypted}
-        || DER <- maps:get(cacerts, Fixture)
+        {list_to_existing_atom("Certificate"), Certificate, not_encrypted}
+     || Certificate <- maps:get(cacerts, Fixture)
     ]),
     ok = file:write_file(CAFile, PEM),
     ok = realtime_raw:run(<<(maps:get(url, Fixture))/binary, "v1">>, CAFile)
@@ -453,7 +754,8 @@ after
     _ = application:stop(openai),
     ok = file:delete(CAFile)
 end,
-halt().'
+halt().
+'
 ```
 
 ## Local provider and subject authentication
@@ -474,31 +776,45 @@ OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
   -pa _checkout/tmp/client-examples -pa _build/test/lib/openai/test -eval '
 {ok, _} = application:ensure_all_started(openai),
 {ok, _} = application:ensure_all_started(cowboy),
-Step = #{response => #{status => 200,
-    headers => #{<<"content-type">> => <<"application/json">>}, body => <<"{\"data\":[]}">>}},
-Token = #{response => #{status => 200,
-    headers => #{<<"content-type">> => <<"application/json">>},
-    body => <<"{\"access_token\":\"fake-openai-token\",\"expires_in\":3600}">>}},
-Fixture = openai_https_fixture:start(#{routes => #{
-    <<"/v1/models">> => lists:duplicate(6, Step),
-    <<"/oauth/token">> => lists:duplicate(2, Token)}}),
+ModelsStep = #{
+    response => #{
+        status => 200,
+        headers => #{<<"content-type">> => <<"application/json">>},
+        body => <<"{\"data\":[]}">>
+    }
+},
+TokenStep = #{
+    response => #{
+        status => 200,
+        headers => #{<<"content-type">> => <<"application/json">>},
+        body => <<"{\"access_token\":\"fake-openai-token\",\"expires_in\":3600}">>
+    }
+},
+Fixture = openai_https_fixture:start(#{
+    routes => #{
+        <<"/v1/models">> => lists:duplicate(6, ModelsStep),
+        <<"/oauth/token">> => lists:duplicate(2, TokenStep)
+    }
+}),
 CAFile = <<"_checkout/tmp/client-examples/auth-example-ca.pem">>,
 try
     PEM = public_key:pem_encode([
-        {list_to_existing_atom("Certificate"), DER, not_encrypted}
-        || DER <- maps:get(cacerts, Fixture)]),
+        {list_to_existing_atom("Certificate"), Certificate, not_encrypted}
+     || Certificate <- maps:get(cacerts, Fixture)
+    ]),
     ok = file:write_file(CAFile, PEM),
-    Base = <<(maps:get(url, Fixture))/binary, "v1">>,
-    Exchange = <<(maps:get(url, Fixture))/binary, "oauth/token">>,
-    ok = providers:run(Base, CAFile),
-    ok = workload_identity:run(Base, Exchange, CAFile),
+    BaseURL = <<(maps:get(url, Fixture))/binary, "v1">>,
+    ExchangeURL = <<(maps:get(url, Fixture))/binary, "oauth/token">>,
+    ok = providers:run(BaseURL, CAFile),
+    ok = workload_identity:run(BaseURL, ExchangeURL, CAFile),
     ok = openai_https_fixture:assert_complete(Fixture)
 after
     ok = openai_https_fixture:stop(Fixture),
     _ = application:stop(openai),
     ok = file:delete(CAFile)
 end,
-halt().'
+halt().
+'
 ```
 
 ## Local protected X.509 and Google file flow
@@ -521,66 +837,147 @@ OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
   -pa _checkout/tmp/client-examples -pa _build/test/lib/openai/test -eval '
 {ok, _} = application:ensure_all_started(openai),
 {ok, _} = application:ensure_all_started(cowboy),
-Dir = filename:join("_checkout/tmp/client-examples", "auth-" ++ integer_to_list(erlang:system_time(microsecond))),
-ok = filelib:ensure_dir(filename:join(Dir, "placeholder")),
-Step = fun(Body) -> #{response => #{status => 200, body => Body,
-    headers => #{<<"content-type">> => <<"application/json">>}}} end,
-Token = Step(<<"{\"access_token\":\"fake-access\",\"expires_in\":3600}">>),
-X = openai_https_fixture:start(#{client_auth => true,
-    dns_names => ["localhost", "mtls.auth.openai.com"], routes => #{
-    <<"/oauth/token">> => [Token], <<"/v1/models">> => [Step(<<"{}">>)]}}),
+FixtureDir = filename:join(
+    "_checkout/tmp/client-examples", "auth-" ++ integer_to_list(erlang:system_time(microsecond))
+),
+ok = filelib:ensure_dir(filename:join(FixtureDir, "placeholder")),
+MakeResponseStep = fun(Body) ->
+    #{
+        response => #{
+            status => 200,
+            body => Body,
+            headers => #{<<"content-type">> => <<"application/json">>}
+        }
+    }
+end,
+TokenStep = MakeResponseStep(<<"{\"access_token\":\"fake-access\",\"expires_in\":3600}">>),
+X509Fixture = openai_https_fixture:start(#{
+    client_auth => true,
+    dns_names => ["localhost", "mtls.auth.openai.com"],
+    routes => #{
+        <<"/oauth/token">> => [TokenStep], <<"/v1/models">> => [MakeResponseStep(<<"{}">>)]
+    }
+}),
 try
-    G = openai_https_fixture:start(#{routes => #{
-        <<"/google/token">> => [Token, Token],
-        <<"/v1/models">> => lists:duplicate(4, Step(<<"{}">>))}}),
+    GoogleFixture = openai_https_fixture:start(#{
+        routes => #{
+            <<"/google/token">> => [TokenStep, TokenStep],
+            <<"/v1/models">> => lists:duplicate(4, MakeResponseStep(<<"{}">>))
+        }
+    }),
     try
-        #{port := XP} = uri_string:parse(maps:get(url, X)),
-        Proxy = openai_https_fixture:start(#{proxy => #{target => maps:get(url, X),
-            authorities => [<<"mtls.auth.openai.com:443">>, <<"localhost:", (integer_to_binary(XP))/binary>>]}}),
+        #{port := X509Port} = uri_string:parse(maps:get(url, X509Fixture)),
+        ProxyFixture = openai_https_fixture:start(#{
+            proxy => #{
+                target => maps:get(url, X509Fixture),
+                authorities => [
+                    <<"mtls.auth.openai.com:443">>,
+                    <<"localhost:", (integer_to_binary(X509Port))/binary>>
+                ]
+            }
+        }),
         try
-            TLS = maps:get(tls, X), {KeyType, KeyDER} = proplists:get_value(key, TLS),
-            Cert = filename:join(Dir, "client.pem"), Key = filename:join(Dir, "client-key.pem"),
-            ok = file:write_file(Cert, public_key:pem_encode([
-                {list_to_existing_atom("Certificate"), proplists:get_value(cert, TLS), not_encrypted}])),
-            ok = file:write_file(Key, public_key:pem_encode([{KeyType, KeyDER, not_encrypted}])),
-            ok = workload_identity:run_x509(<<(maps:get(url, X))/binary, "v1">>,
-                #{cacerts => maps:get(cacerts, X), certfile => list_to_binary(Cert), keyfile => list_to_binary(Key)},
-                #{url => maps:get(url, Proxy), tls => #{cacerts => maps:get(cacerts, Proxy)}}),
-            CA = filename:join(Dir, "google-ca.pem"),
-            ok = file:write_file(CA, public_key:pem_encode([
-                {list_to_existing_atom("Certificate"), D, not_encrypted} || D <- maps:get(cacerts, G)])),
-            RSA = public_key:generate_key({rsa, 2048, 65537}),
-            PEM = public_key:pem_encode([public_key:pem_entry_encode(element(1, RSA), RSA)]),
-            Info = #{<<"type">> => <<"service_account">>, <<"client_email">> => <<"fake@example.invalid">>,
-                <<"private_key">> => PEM, <<"token_uri">> => <<(maps:get(url, G))/binary, "google/token">>},
-            ok = providers:run_google(<<(maps:get(url, G))/binary, "v1">>, list_to_binary(CA), Info),
-            ok = providers:run_shared_google(<<(maps:get(url, G))/binary, "v1">>, list_to_binary(CA), Info),
-            Previous = [{N, os:getenv(N)} || N <- ["AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE"]],
+            TLSOptions = maps:get(tls, X509Fixture),
+            {KeyType, KeyDER} = proplists:get_value(key, TLSOptions),
+            ClientCertFile = filename:join(FixtureDir, "client.pem"),
+            ClientKeyFile = filename:join(FixtureDir, "client-key.pem"),
+            ok = file:write_file(
+                ClientCertFile,
+                public_key:pem_encode([
+                    {
+                        list_to_existing_atom("Certificate"),
+                        proplists:get_value(cert, TLSOptions),
+                        not_encrypted
+                    }
+                ])
+            ),
+            ok = file:write_file(
+                ClientKeyFile, public_key:pem_encode([{KeyType, KeyDER, not_encrypted}])
+            ),
+            ok = workload_identity:run_x509(
+                <<(maps:get(url, X509Fixture))/binary, "v1">>,
+                #{
+                    cacerts => maps:get(cacerts, X509Fixture),
+                    certfile => list_to_binary(ClientCertFile),
+                    keyfile => list_to_binary(ClientKeyFile)
+                },
+                #{
+                    url => maps:get(url, ProxyFixture),
+                    tls => #{cacerts => maps:get(cacerts, ProxyFixture)}
+                }
+            ),
+            CAFile = filename:join(FixtureDir, "google-ca.pem"),
+            ok = file:write_file(
+                CAFile,
+                public_key:pem_encode([
+                    {list_to_existing_atom("Certificate"), Certificate, not_encrypted}
+                 || Certificate <- maps:get(cacerts, GoogleFixture)
+                ])
+            ),
+            RSAKey = public_key:generate_key({rsa, 2048, 65537}),
+            PrivateKeyPEM = public_key:pem_encode([
+                public_key:pem_entry_encode(element(1, RSAKey), RSAKey)
+            ]),
+            ServiceAccountInfo = #{
+                <<"type">> => <<"service_account">>,
+                <<"client_email">> => <<"fake@example.invalid">>,
+                <<"private_key">> => PrivateKeyPEM,
+                <<"token_uri">> => <<(maps:get(url, GoogleFixture))/binary, "google/token">>
+            },
+            ok = providers:run_google(
+                <<(maps:get(url, GoogleFixture))/binary, "v1">>,
+                list_to_binary(CAFile),
+                ServiceAccountInfo
+            ),
+            ok = providers:run_shared_google(
+                <<(maps:get(url, GoogleFixture))/binary, "v1">>,
+                list_to_binary(CAFile),
+                ServiceAccountInfo
+            ),
+            PreviousEnvironment = [
+                {EnvName, os:getenv(EnvName)}
+             || EnvName <- ["AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE"]
+            ],
             try
-                ConfigFile = filename:join(Dir, "aws-config"),
-                SharedFile = filename:join(Dir, "aws-credentials"),
+                ConfigFile = filename:join(FixtureDir, "aws-config"),
+                SharedFile = filename:join(FixtureDir, "aws-credentials"),
                 ok = file:write_file(ConfigFile, <<>>),
-                ok = file:write_file(SharedFile, <<"[example]\naws_access_key_id=FAKEACCESS\naws_secret_access_key=fake-secret\n">>),
+                ok = file:write_file(
+                    SharedFile,
+                    <<"[example]\naws_access_key_id=FAKEACCESS\naws_secret_access_key=fake-secret\n">>
+                ),
                 true = os:putenv("AWS_CONFIG_FILE", ConfigFile),
                 true = os:putenv("AWS_SHARED_CREDENTIALS_FILE", SharedFile),
-                ok = providers:run_native_aws(<<(maps:get(url, G))/binary, "v1">>, list_to_binary(CA), <<"example">>)
+                ok = providers:run_native_aws(
+                    <<(maps:get(url, GoogleFixture))/binary, "v1">>,
+                    list_to_binary(CAFile),
+                    <<"example">>
+                )
             after
-                lists:foreach(fun
-                    ({N, false}) -> true = os:unsetenv(N);
-                    ({N, V}) -> true = os:putenv(N, V)
-                end, Previous)
+                lists:foreach(
+                    fun
+                        ({EnvName, false}) -> true = os:unsetenv(EnvName);
+                        ({EnvName, EnvValue}) -> true = os:putenv(EnvName, EnvValue)
+                    end,
+                    PreviousEnvironment
+                )
             end,
             ok = workload_identity:metadata_descriptors(),
-            ok = openai_https_fixture:assert_complete(X),
-            ok = openai_https_fixture:assert_complete(G)
-        after ok = openai_https_fixture:stop(Proxy) end
-    after ok = openai_https_fixture:stop(G) end
+            ok = openai_https_fixture:assert_complete(X509Fixture),
+            ok = openai_https_fixture:assert_complete(GoogleFixture)
+        after
+            ok = openai_https_fixture:stop(ProxyFixture)
+        end
+    after
+        ok = openai_https_fixture:stop(GoogleFixture)
+    end
 after
-    ok = openai_https_fixture:stop(X),
+    ok = openai_https_fixture:stop(X509Fixture),
     _ = application:stop(openai),
-    ok = file:del_dir_r(Dir)
+    ok = file:del_dir_r(FixtureDir)
 end,
-halt().'
+halt().
+'
 ```
 
 ## Client lifecycle
@@ -588,7 +985,7 @@ halt().'
 See also [local provider and subject authentication](#local-provider-and-subject-authentication).
 
 ```sh
-rebar3 compile
+./rebar3 compile
 mkdir -p _checkout/tmp/client-examples
 erlc -Werror -o _checkout/tmp/client-examples examples/api_key.erl examples/api_key_provider.erl
 erl -noshell -pa _build/default/lib/*/ebin -pa _checkout/tmp/client-examples -s api_key run -s init stop
@@ -644,7 +1041,8 @@ Fixture = openai_https_fixture:start(),
 CAFile = <<"_checkout/tmp/public-example-ca.pem">>,
 try
     PEM = public_key:pem_encode([
-        {list_to_existing_atom("Certificate"), DER, not_encrypted} || DER <- maps:get(cacerts, Fixture)
+        {list_to_existing_atom("Certificate"), Certificate, not_encrypted}
+     || Certificate <- maps:get(cacerts, Fixture)
     ]),
     ok = file:write_file(CAFile, PEM),
     ok = public_requests:run(<<(maps:get(url, Fixture))/binary, "v1">>, CAFile)
@@ -653,7 +1051,8 @@ after
     _ = application:stop(openai),
     ok = file:delete(CAFile)
 end,
-halt().'
+halt().
+'
 ```
 
 See the [API reference](../docs/API.md) and [contracts](../docs/CONTRACTS.md).
@@ -679,18 +1078,34 @@ OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
 {ok, _} = application:ensure_all_started(cowboy),
 {ok, Body} = file:read_file("test/openai_responses_SUITE_data/retrieve.body.json"),
 {ok, Ack} = file:read_file("test/openai_responses_SUITE_data/delete.body.json"),
-Step = #{response => #{status => 200, body => Body,
-    headers => #{<<"content-type">> => <<"application/json">>,
-                 <<"x-request-id">> => <<"local-example-id">>}}},
-Deleted = #{response => #{status => 200, body => Ack,
-    headers => #{<<"content-type">> => <<"application/json">>}}},
-Fixture = openai_https_fixture:start(#{routes => #{
-    <<"/v1/responses">> => [Step],
-    <<"/v1/responses/resp_fixture">> => [Step, Step, Deleted]}}),
+MakeResponseStep = #{
+    response => #{
+        status => 200,
+        body => Body,
+        headers => #{
+            <<"content-type">> => <<"application/json">>,
+            <<"x-request-id">> => <<"local-example-id">>
+        }
+    }
+},
+Deleted = #{
+    response => #{
+        status => 200,
+        body => Ack,
+        headers => #{<<"content-type">> => <<"application/json">>}
+    }
+},
+Fixture = openai_https_fixture:start(#{
+    routes => #{
+        <<"/v1/responses">> => [MakeResponseStep],
+        <<"/v1/responses/resp_fixture">> => [MakeResponseStep, MakeResponseStep, Deleted]
+    }
+}),
 CAFile = <<"_checkout/tmp/responses-example-ca.pem">>,
 try
     PEM = public_key:pem_encode([
-        {list_to_existing_atom("Certificate"), DER, not_encrypted} || DER <- maps:get(cacerts, Fixture)
+        {list_to_existing_atom("Certificate"), Certificate, not_encrypted}
+     || Certificate <- maps:get(cacerts, Fixture)
     ]),
     ok = file:write_file(CAFile, PEM),
     ok = responses_create:run(<<(maps:get(url, Fixture))/binary, "v1">>, CAFile),
@@ -700,7 +1115,8 @@ after
     _ = application:stop(openai),
     ok = file:delete(CAFile)
 end,
-halt().'
+halt().
+'
 ```
 
 This command sends nothing to OpenAI. A real store=true POST can be billed and
@@ -712,9 +1128,13 @@ To exercise the same public TLS options with your existing local PEM files, set
 
 ```sh
 erl -noshell -pa _build/default/lib/*/ebin -pa _checkout/tmp/client-examples -eval '
-ok = api_key:run_tls(list_to_binary(os:getenv("LOCAL_CA_FILE")),
-                     list_to_binary(os:getenv("LOCAL_CLIENT_CERT")),
-                     list_to_binary(os:getenv("LOCAL_CLIENT_KEY"))), halt().'
+ok = api_key:run_tls(
+    list_to_binary(os:getenv("LOCAL_CA_FILE")),
+    list_to_binary(os:getenv("LOCAL_CLIENT_CERT")),
+    list_to_binary(os:getenv("LOCAL_CLIENT_KEY"))
+),
+halt().
+'
 ```
 
 This loads and validates material and closes the Client. It makes no request;
@@ -735,16 +1155,29 @@ OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
   -pa _checkout/tmp/client-examples -pa _build/test/lib/openai/test -eval '
 {ok, _} = application:ensure_all_started(openai),
 {ok, _} = application:ensure_all_started(cowboy),
-Fixture = openai_https_fixture:start(#{routes => #{
-    <<"/v1/organization/projects">> => [#{
-        expect => #{method => <<"GET">>, query => <<"limit=1">>,
-            headers => #{<<"authorization">> => <<"Bearer fake-admin-key">>}},
-        response => #{status => 200,headers => #{<<"content-type">> => <<"application/json">>},
-            body => <<"{\"ok\":true}">>}}]}}),
+Fixture = openai_https_fixture:start(#{
+    routes => #{
+        <<"/v1/organization/projects">> => [
+            #{
+                expect => #{
+                    method => <<"GET">>,
+                    query => <<"limit=1">>,
+                    headers => #{<<"authorization">> => <<"Bearer fake-admin-key">>}
+                },
+                response => #{
+                    status => 200,
+                    headers => #{<<"content-type">> => <<"application/json">>},
+                    body => <<"{\"ok\":true}">>
+                }
+            }
+        ]
+    }
+}),
 CAFile = <<"_checkout/tmp/admin-example-ca.pem">>,
 try
     PEM = public_key:pem_encode([
-        {list_to_existing_atom("Certificate"), DER, not_encrypted} || DER <- maps:get(cacerts, Fixture)
+        {list_to_existing_atom("Certificate"), Certificate, not_encrypted}
+     || Certificate <- maps:get(cacerts, Fixture)
     ]),
     ok = file:write_file(CAFile, PEM),
     ok = api_key:run(),
@@ -755,7 +1188,8 @@ after
     _ = application:stop(openai),
     ok = file:delete(CAFile)
 end,
-halt().'
+halt().
+'
 ```
 
 ## Count, compaction and background cancellation
@@ -777,20 +1211,29 @@ OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
 {ok, Count} = file:read_file("test/openai_response_operations_SUITE_data/count.body.json"),
 {ok, Compact} = file:read_file("test/openai_response_operations_SUITE_data/compact.body.json"),
 {ok, Cancel} = file:read_file("test/openai_response_operations_SUITE_data/cancel.body.json"),
-Step = fun(Body) ->
-    #{response => #{status => 200, body => Body,
-        headers => #{<<"content-type">> => <<"application/json">>}}}
+MakeResponseStep = fun(Body) ->
+    #{
+        response => #{
+            status => 200,
+            body => Body,
+            headers => #{<<"content-type">> => <<"application/json">>}
+        }
+    }
 end,
-Fixture = openai_https_fixture:start(#{routes => #{
-    <<"/v1/responses/input_tokens">> => [Step(Count)],
-    <<"/v1/responses/compact">> => [Step(Compact)],
-    <<"/v1/responses">> => [Step(Cancel)],
-    <<"/v1/responses/resp_fixture/cancel">> => [Step(Cancel)],
-    <<"/v1/responses/resp_fixture">> => [Step(<<"ack">>)]}}),
+Fixture = openai_https_fixture:start(#{
+    routes => #{
+        <<"/v1/responses/input_tokens">> => [MakeResponseStep(Count)],
+        <<"/v1/responses/compact">> => [MakeResponseStep(Compact)],
+        <<"/v1/responses">> => [MakeResponseStep(Cancel)],
+        <<"/v1/responses/resp_fixture/cancel">> => [MakeResponseStep(Cancel)],
+        <<"/v1/responses/resp_fixture">> => [MakeResponseStep(<<"ack">>)]
+    }
+}),
 CAFile = <<"_checkout/tmp/operations-example-ca.pem">>,
 try
     PEM = public_key:pem_encode([
-        {list_to_existing_atom("Certificate"), DER, not_encrypted} || DER <- maps:get(cacerts, Fixture)
+        {list_to_existing_atom("Certificate"), Certificate, not_encrypted}
+     || Certificate <- maps:get(cacerts, Fixture)
     ]),
     ok = file:write_file(CAFile, PEM),
     ok = response_operations:run(<<(maps:get(url, Fixture))/binary, "v1">>, CAFile),
@@ -800,5 +1243,6 @@ after
     _ = application:stop(openai),
     ok = file:delete(CAFile)
 end,
-halt().'
+halt().
+'
 ```

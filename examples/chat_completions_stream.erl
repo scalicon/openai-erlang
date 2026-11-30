@@ -9,7 +9,7 @@
 -spec run(binary(), binary()) -> ok.
 run(BaseURL, CAFile) ->
     {ok, _} = application:ensure_all_started(openai),
-    {ok, C} = openai:new(#{
+    {ok, Client} = openai:new(#{
         api_key => <<"fake-example-key">>,
         base_url => BaseURL,
         trust_env => false,
@@ -18,7 +18,7 @@ run(BaseURL, CAFile) ->
         total_timeout_ms => 5000
     }),
     try
-        P = #{
+        CompletionParams = #{
             model => <<"gpt-6-luna">>,
             messages => [
                 #{
@@ -30,22 +30,22 @@ run(BaseURL, CAFile) ->
             reasoning_effort => <<"none">>,
             max_completion_tokens => 64
         },
-        raw(C, P),
+        raw(Client, CompletionParams),
         Schema = #{
             <<"type">> => <<"object">>,
             <<"properties">> => #{<<"ok">> => #{<<"type">> => <<"boolean">>}},
             <<"required">> => [<<"ok">>],
             <<"additionalProperties">> => false
         },
-        Validator = fun(B) ->
-            case json:decode(B) of
-                #{<<"ok">> := V} = Value when is_boolean(V), map_size(Value) =:= 1 ->
+        Validator = fun(ContentBytes) ->
+            case json:decode(ContentBytes) of
+                #{<<"ok">> := Flag} = Value when is_boolean(Flag), map_size(Value) =:= 1 ->
                     {ok, Value};
                 _ ->
                     {error, invalid_answer}
             end
         end,
-        high(C, P#{
+        high(Client, CompletionParams#{
             response_format => {typed, #{name => <<"Flag">>, schema => Schema, parse => Validator}}
         }),
         Tool = #{
@@ -57,7 +57,7 @@ run(BaseURL, CAFile) ->
             },
             parse => Validator
         },
-        high(C, P#{
+        high(Client, CompletionParams#{
             tools => [Tool],
             tool_choice => #{
                 <<"type">> => <<"function">>,
@@ -66,47 +66,51 @@ run(BaseURL, CAFile) ->
             parallel_tool_calls => false
         })
     after
-        ok = openai:close(C)
+        ok = openai:close(Client)
     end.
 
-raw(C, P) ->
-    {ok, Raw} = openai_chat_completions:create(C, P#{stream => true}, #{
-        response_mode => {raw, chat_completion}
-    }),
-    {ok, S} = openai_response:parse(Raw),
+raw(Client, CompletionParams) ->
+    {ok, RawResponse} = openai_chat_completions:create(
+        Client, CompletionParams#{stream => true}, #{
+            response_mode => {raw, chat_completion}
+        }
+    ),
+    {ok, Stream} = openai_response:parse(RawResponse),
     try
-        {ok, S} = openai_response:parse(Raw),
-        ok = openai_stream:consume(S, fun(E) ->
-            io:format("Raw chunk: ~p~n", [E])
+        {ok, Stream} = openai_response:parse(RawResponse),
+        ok = openai_stream:consume(Stream, fun(Chunk) ->
+            io:format("Raw chunk: ~p~n", [Chunk])
         end),
-        {ok, S} = openai_response:parse(Raw)
+        {ok, Stream} = openai_response:parse(RawResponse)
     after
-        ok = openai_stream:close(S)
+        ok = openai_stream:close(Stream)
     end.
 
-high(C, P) ->
-    {ok, S} = openai_chat_completions:stream(C, P),
+high(Client, CompletionParams) ->
+    {ok, Stream} = openai_chat_completions:stream(Client, CompletionParams),
     try
-        show(S),
-        case openai_chat_completions_stream:get_final_completion(S) of
-            {ok, V} ->
-                io:format("Final completion: ~p~n", [openai_response:to_map(V, #{mode => native})]);
-            {error, E} ->
-                io:format("Final error: ~p~n", [maps:get(kind, E)])
+        show(Stream),
+        case openai_chat_completions_stream:get_final_completion(Stream) of
+            {ok, FinalCompletion} ->
+                io:format("Final completion: ~p~n", [
+                    openai_response:to_map(FinalCompletion, #{mode => native})
+                ]);
+            {error, Error} ->
+                io:format("Final error: ~p~n", [maps:get(kind, Error)])
         end
     after
-        ok = openai_stream:close(S)
+        ok = openai_stream:close(Stream)
     end.
 
-show(S) ->
-    case openai_stream:next(S) of
-        {ok, E} ->
-            show_event(E),
-            show(S);
+show(Stream) ->
+    case openai_stream:next(Stream) of
+        {ok, Event} ->
+            show_event(Event),
+            show(Stream);
         eos ->
             ok;
-        {error, E} ->
-            io:format("Stream error: ~p~n", [maps:get(kind, E)])
+        {error, Error} ->
+            io:format("Stream error: ~p~n", [maps:get(kind, Error)])
     end.
 
 show_event(#{<<"type">> := <<"content.delta">>, <<"delta">> := Delta, <<"parsed">> := Parsed}) ->

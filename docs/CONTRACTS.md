@@ -5,6 +5,10 @@ canonical method/signature/parameter cross-reference. Tables here explain shared
 contracts and intentional differences; implemented methods and explicit gaps are
 reconciled in that reference. Neither table implies complete pinned SDK parity.
 
+Usage references: [direct resource and common SDK APIs](API.md) and
+[public helpers](HELPERS.md) for composed parsing, polling, uploads, traversal
+and lifetime workflows. These do not imply positive live coverage of every mode.
+
 Client lifecycle, Client/Responses/Chat requests and streaming helpers, Response/error values,
 local webhook verification and direct/raw Realtime WSS are implemented in the
 subsets below. Immutable Pages and explicit lazy pagination are implemented;
@@ -88,7 +92,7 @@ input callback owns validation. No automatic scalar coercion for Pydantic.
 
 Params/extras/header/query retain existing builder semantics. Generated
 Chat's X-Stainless-Helper-Method can be overridden/omitted by request headers;
-Responses.parse generates no such header, following pinned source/probes. Parser
+`openai_responses:parse/2,3` generates no such header, following pinned source/probes. Parser
 context uses original Params, independently from shallow extra_body wire overrides.
 Chat sends stream=false and accepts strict function input tools only (strict must
 be exactly true). Optional root tool `parse` callbacks are stripped from the wire;
@@ -137,7 +141,7 @@ The owner stays responsive while callbacks run. close invalidates in-flight cach
 commit; release closes remaining I/O and confirms cache-owner DOWN. Reentrant
 parse returns concurrent_read; foreign parse retains Body's existing not_owner.
 No new callback timer or forced termination of arbitrary caller code. Full cache
-and successful results survive Body.close/Client.close until release; materialized
+and successful results survive `openai_body:close/1`/`openai:close/1` until release; materialized
 Response/derived values survive release. Partial consumption never enables replay.
 Owner/application death frees resources. Always release in try/after. Older raw
 and Body contracts stay unchanged; these differences apply only to new helpers.
@@ -150,7 +154,7 @@ and decoded_bytes limits before publishing a cache, including Content-Encoding
 decoding. Header selection uses the already buffered legacy HTTP result; explicit
 parsed-raw can reject during network consumption. Limits are not a VM-memory cap.
 No validator runs on overflow, no truncated body is presented as complete, and
-no additional default cap is introduced. Body.text racing release returns text
+no additional default cap is introduced. `openai_body:text/1` racing release returns text
 from already obtained bytes/metadata or a safe closed error, never badmap.
 
 ## Lazy HTTP body lifecycle
@@ -168,19 +172,19 @@ metadata/raw data. Page parse retains the accepted continuation setup/options.
 
 | Python | Erlang |
 |---|---|
-| `APIResponse.read/text/json/parse` | `openai_body:read/text/json/parse` safe result tuples; finite SDK casts only |
+| `APIResponse.read/text/json/parse` | `openai_body:read/1`, `openai_body:text/1`, `openai_body:json/1`, `openai_body:parse/1,2` return safe result tuples; finite SDK casts only |
 | `iter_bytes/iter_text/iter_lines`, underlying `iter_raw` | explicit Reader and `next/1`, no iterator process or prefetch queue |
-| Response context exit / `close` | `Body.close` confirms network-driver cleanup, preserves complete cache and parser buffers |
-| Generator/Stream close | `openai_stream:close` conclusively closes cursor; next is closed even with buffered events |
-| Python object lifetime/GC | explicit `Body.release`, owner/application death; temporary cache owner, no registry/eviction |
+| Response context exit / `close` | `openai_body:close/1` confirms network-driver cleanup, preserves complete cache and parser buffers |
+| Generator/Stream close | `openai_stream:close/1` conclusively closes cursor; next is closed even with buffered events |
+| Python object lifetime/GC | explicit `openai_body:release/1`, owner/application death; temporary cache owner, no registry/eviction |
 | `stream_to_file` | decoded bytes, write/truncate, no missing-parent creation; partial file remains on error |
 
 Full read caches decoded bytes separately from original entity bytes (after
 HTTP transfer framing, before Content-Encoding). Repeated read/text/json/parse
-and cache iteration work after Body.close and Client.close, until release.
+and cache iteration work after `openai_body:close/1` and `openai:close/1`, until release.
 Partial byte/text/raw iteration does not cache all data or enable replay.
 Streaming Readers carry a continuation generation: use the returned NextReader;
-an older Reader cannot replay buffered bytes. After Body.close an active Reader
+an older Reader cannot replay buffered bytes. After `openai_body:close/1` an active Reader
 may drain its already received buffers, but cannot perform another network read.
 Raw iteration is consumed after a full read even though decoded bytes/text/lines
 can replay the cache, matching HTTPX. Original bytes remain stored separately;
@@ -194,18 +198,18 @@ Calling full read/ordinary parse after streamed consumption returns
 `stream_consumed`; closing unread I/O returns `closed`. None/model/Page parse
 uses existing descriptors, non-strict fallbacks and metadata separation.
 
-Semantic SSE parse is lazy and caches one cursor. Body.close permits only
+Semantic SSE parse is lazy and caches one cursor. `openai_body:close/1` permits only
 already received parser buffers to drain: packed next events can still yield;
 a split next transport read cannot perform new I/O and fails. An unread closed
-body fails closed. Stream.close explicitly discards cursor availability and
-confirms its process DOWN; repeated Body.parse retains that same closed cursor.
+body fails closed. `openai_stream:close/1` explicitly discards cursor availability and
+confirms its process DOWN; repeated `openai_body:parse/1` retains that same closed cursor.
 A cursor actor is needed only for semantic SSE so its DOWN is independent of
-cache lifetime; byte/text/line iterators have no actor. Body.release closes any
+cache lifetime; byte/text/line iterators have no actor. `openai_body:release/1` closes any
 remaining I/O/cursor, frees cache and confirms cache-owner DOWN. Materialized
 immutable Response/Page values survive release. Owner/application shutdown
-cleans associated actors; Client.close closes its network context, not completed
+cleans associated actors; `openai:close/1` closes its network context, not completed
 cache. Existing finite cleanup budgets remain separate from request timeouts;
-a cleanup timeout is never proof of cleanup. In particular Client.close can
+a cleanup timeout is never proof of cleanup. In particular `openai:close/1` can
 report pending termination at its existing budget boundary; monitor-confirmed
 completion is separate evidence.
 
@@ -214,6 +218,9 @@ early halt or consumer exceptions. A Python break alone does not exit an outer
 response context; the Erlang finally-release helpers make final ownership
 explicit. Use try/after release when handling a Body manually. No implicit
 TTL, cache eviction or global registry replaces explicit ownership.
+The current Body helper implementation matches `ok = release(Body)` in `after`:
+a returned cleanup error raises a `badmatch` that can replace the result or
+original exception. See [helper cleanup failures](HELPERS.md#iteration-and-lifetime-helpers).
 
 Optional request body_limits has raw_bytes/decoded_bytes/line_bytes. Missing,
 undefined or null is unbounded; zero permits zero bytes. Raw/decoded counts are
@@ -1110,7 +1117,7 @@ follows the raw-preservation and structured-merge rules described above.
 
 ### Buffered Responses create
 
-`openai_responses:create/2,3` binds the pinned generated `Responses.create`
+`openai_responses:create/2,3` binds the pinned Python generated `Responses.create`
 signature to the existing public POST pipeline. It adds no transport or process.
 The two supported modes are ordinary `responses` (default) and `{raw, responses}`.
 The complete named body-parameter list is in `openai_responses:create_params()`;
@@ -1159,9 +1166,9 @@ complete union audit. Each uncovered branch above is allowed only as JSON; its
 model-specific omission/coercion/advanced serialization remains unsupported.
 
 Both modes classify final non-2xx results after retries; raw mode does not suppress
-HTTP errors. Successful HTTP with Response.status failed/incomplete stays a
+HTTP errors. Successful HTTP with the response’s `<<"status">>` field failed/incomplete stays a
 successful Response value, preserving its error/incomplete_details fields.
-Original raw_body and selected Error.body remain distinct. Retryable POST does
+Original raw_body and the selected body key in the error map remain distinct. Retryable POST does
 not imply exactly-once generation; a lost response can hide a completed action.
 
 The raw value is already fully buffered: metadata/status/headers/request_id/body
@@ -1244,7 +1251,8 @@ raw HTTP data is explicit untrusted data and is not appended to diagnostics.
 
 ## Public handles and operations
 
-Only the implemented functions listed in [API](API.md) are available.
+Implemented primitives/resource operations are listed in [API](API.md), and
+composed public workflows in [HELPERS](HELPERS.md).
 Typed Connection operations below remain target contracts; the current
 Realtime subset exposes connect/send_raw/recv_bytes/close, not typed recv/send.
 
@@ -1350,7 +1358,7 @@ parallel lifecycle, arbitrary cast/iterator emulation or runtime dependency is a
 Public [signatures and examples](API.md#basic-resources) use one Erlang Client for
 the reference's synchronous/asynchronous resource APIs.
 
-| Pinned resource behavior | Erlang mapping |
+| Pinned Python resource behavior | Erlang mapping |
 |---|---|
 | Embeddings.create → CreateEmbeddingResponse | openai_embeddings:create/2,3; embedding_response and raw/Body modes |
 | Models.retrieve/delete → Model/ModelDeleted | openai_models:retrieve/2,3 and delete/2,3; model/model_deleted modes |
@@ -1383,7 +1391,7 @@ they do not select a union's checked validation branch. Unmatched scalar/contain
 values retain reference non-strict behavior; finite nested model lists are
 constructed where the reference does so. This is not application/Pydantic schema
 validation. New model descriptors do not support output_text. FileChunkingStrategy
-belongs to Vector Stores bindings, not a Files.create option.
+belongs to Vector Stores bindings, not a `openai_files:create/2,3` option.
 
 ### Embedding post-parsing
 
@@ -1410,15 +1418,15 @@ change. Decoder failures never append encoded data to diagnostics.
 
 ### File content and processing wait
 
-Files.create extracts the named file source before merging extra_body into form
+`openai_files:create/2,3` extracts the named file source before merging extra_body into form
 data. An extra_body.file field can therefore coexist with the extracted file part;
 it does not replace that source. Structured expires_after becomes bracketed form
 fields; no retention default is injected. The multipart Content-Type marker is
 overridden by extra_headers before the existing merge/encoder. Source ownership,
 replay/reset and cleanup follow [multipart](#multipart-uploads).
 
-Files.content defaults Accept to application/binary, then applies user overrides.
-Files.retrieve_content keeps the ordinary Accept default and its text cast.
+`openai_files:content/2,3` defaults Accept to application/binary, then applies user overrides.
+`openai_files:retrieve_content/2,3` keeps the ordinary Accept default and its text cast.
 Content returns bytes after Content-Encoding decoding. The existing raw container
 keeps original entity bytes separately and parse returns decoded bytes; Body read
 and byte/text/line/file helpers use the existing incremental decoder/cache rules.
@@ -1498,7 +1506,7 @@ revive a default. Not every nullable Python option permits clearing an inherited
 | Top-level request ID | `openai_response:request_id(Response) -> binary() \| undefined \| {error, Error}` | Also accepts generic buffered binary and raw response wrappers (including raw text); direct text binaries have no metadata accessor. Missing header returns `undefined`. | Implemented subset |
 | Response metadata | `openai_response:metadata(Response) -> map() \| {error, Error}` | Available HTTP `status`, `headers`, and `request_id` (binary or `undefined`); separate from API data. | Implemented subset |
 | Buffered body | `openai_response:body(Response) -> binary() \| {error, Error}` | Bytes retained by a Response/raw wrapper; no implicit JSON encoding or streaming-body consumption. Direct text/resource-binary results are already binaries. | Implemented subset |
-| Raw parsing | `openai_response:parse(Raw) -> {ok, Parsed} \| {error, Error}` | Parsed type follows the endpoint; preserve originating metadata when the result is a response wrapper. No new request. | Implemented subset |
+| Raw parsing | `openai_response:parse(RawResponse) -> {ok, Parsed} \| {error, Error}` | Parsed type follows the endpoint; preserve originating metadata when the result is a response wrapper. No new request. | Implemented subset |
 | Page metadata | `openai_page:metadata(Page) -> map() \| {error, Error}` | Metadata of this page's HTTP response, separate from API data; no network access. | Implemented |
 | Stream metadata | `openai_stream:metadata(Stream) -> map() \| {error, Error}` | Non-consuming HTTP metadata query by any holder; remains available after natural completion while the stream handle lives, even after the network request/lease is released. Return a closed error after explicit close or owner/client cleanup. | Implemented subset |
 
@@ -1555,7 +1563,7 @@ extras-retention difference from the pinned model projection. Existing wire-fiel
 construction, scalar coercion, defaults and explicit exclusions are unchanged.
 `use_api_names=false` remains a potentially **lossy** projection: collisions can
 overwrite distinct input values, and the checked/loose branches can omit extras.
-For example, `{schema:S,schema_:E}` can become only `{schema_:E}`; an unknown-status
+For example, `{schema:SchemaValue,schema_:ExtraSchemaValue}` can become only `{schema_:ExtraSchemaValue}`; an unknown-status
 function call can replace an extra `async_` value with the projected `async` value.
 Those named-view rules are unchanged here; raw bytes and metadata stay separate.
 Other nested model branches (including tools, annotations, logprobs and misalignment)
@@ -1635,7 +1643,7 @@ RequestId = openai_response:request_id(Response).
 **Direct raw Realtime WS lifecycle.** Closing an original or derived
 Client closes their shared HTTP lifecycle but does not close an already-open
 Realtime Connection. That Connection remains usable until separately closed or
-terminated. `Connection.close` closes only that Connection, leaving the Client
+terminated. `openai_realtime_connection:close/1,2` closes only that Connection, leaving the Client
 HTTP lifecycle unchanged. This follows the confirmed sync Realtime reference
 behavior; other WS namespaces require their own verification.
 
@@ -1845,7 +1853,7 @@ not reuse the Responses accumulator, sequence filtering or completed-only final
 rule. Valid EOF may yield the available Chat snapshot; empty input and malformed
 JSON/UTF-8 produce safe errors. EOF and a returned snapshot do not assert a
 server finish reason. Length/content-filter error behavior follows the pinned
-typed/plain distinctions; Error.completion, when present, is an immutable value.
+typed/plain distinctions; the error map’s `completion` key, when present, is an immutable value.
 
 Partial JSON parsing is pure Erlang and tested against identical prefixes with
 the pinned jiter version. Automatically parsed NaN/Infinity/-Infinity map to
@@ -2040,7 +2048,7 @@ An independent temporary root driver owns the session, bounded queues and waiter
 The existing dedicated connection worker owns Gun and monitors the driver; HTTP
 coordinator supplies config only and neither stores WS leases nor handles payload.
 After admission, HTTP Client close/coordinator death does not close the Connection.
-Connection.close does not close HTTP or neighboring sessions. Opening caller owns
+`openai_realtime_connection:close/1,2` does not close HTTP or neighboring sessions. Opening caller owns
 reads/lifecycle; other holders may send/close. Owner death cancels opening/active
 resources; application shutdown covers WS root children even after HTTP close.
 Before a handle is returned, cancel means terminating the opening owner process.
@@ -2075,7 +2083,7 @@ and caller-observed marked driver DOWN. Unexpected unmarked failure is not succe
 already-dead close is a safe no-op without historical cleanup proof. Timeout does
 not prove cleanup; the resource stays closing and unavailable. A bounded caller
 close acceptance timeout reports unconfirmed state. Peer code/reason remain separate
-untrusted fields in Error.ws_close, never automatically included in diagnostic message.
+untrusted fields in the error map’s `ws_close` key, never automatically included in diagnostic message.
 
 Temporary fixed limits (not Python/VM limits): one application message1MiB;
 incoming queue16 messages/1MiB; admitted outgoing queue8 messages/1MiB, including
@@ -2516,7 +2524,7 @@ an implicit server hint/default is not promoted to an explicit option. No hidden
 HTTP total deadline or automatic remote cancellation is introduced.
 
 Ordinary bulk upload failures finish the pending queue under the synchronous
-mapping. Cancellation/Client.close stops new uploads, requests cancellation of
+mapping. Cancellation/`openai:close/1` stops new uploads, requests cancellation of
 active drivers and waits for cleanup. Owner death uses existing driver ownership.
 Acknowledged remote File IDs are retained before subsequent failures. Requests
 without acknowledged IDs can have unknown outcomes, never assumed rolled back.
@@ -2543,7 +2551,7 @@ detail is unset by default (shown as null with exclude_unset=false), not an
 invented client-side auto value. Native/json/default/alias/exclusion serialization
 uses the finite graph; it does not perform application/Pydantic validation.
 
-Vector-store content is a JSON Page, unlike Files.content binary bytes. Checkpoint
+Vector-store content is a JSON Page, unlike `openai_files:content/2,3` binary bytes. Checkpoint
 permissions use bearer selection from the pinned resource; no automatic admin-key
 fallback. Helpers do not create training/Batch inference jobs or execute graders
 locally. Positive cloud availability/account permissions are separate from local
@@ -2566,11 +2574,11 @@ Thirty Page methods include 9 next-cursor lists and 4 single Pages via certifica
 POST. Continuation preserves effective method/body/query/options/security and
 requires an explicit operation; usage/costs arrays remain Response models.
 Finite schemas preserve omission/defaults and existing checked/loose construction,
-JSON-native extras/Error.code, scalar coercion and named-view limitations.
+JSON-native extras and `code` values in the error map, scalar coercion and named-view limitations.
 Non-page models retain successful text fallback; raw bytes remain separate.
 Body limits/cache/close/release and materialized-value lifetimes are unchanged.
 
-Client.close releases local resources, not remote Groups/credentials/assignments.
+`openai:close/1` releases local resources, not remote Groups/credentials/assignments.
 No implicit grants, policy restore, archive or rollback. Pinned projects can be
 archived but cannot be deleted. Real service access, persistence and remote cleanup
 remain separate from local CT/reference coverage. Issued secrets are private

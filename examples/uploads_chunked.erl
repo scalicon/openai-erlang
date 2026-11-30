@@ -6,38 +6,40 @@
 
 -doc "Local fixture only. Explicit IDs allow finally cleanup; the convenience helper never automatically cancels remote uploads.".
 -spec run(binary(), file:filename_all()) -> ok.
-run(Base, CA) ->
+run(Base, CAFile) ->
     {ok, _} = application:ensure_all_started(openai),
-    {ok, C} = openai:new(#{
+    {ok, Client} = openai:new(#{
         api_key => <<"fake-capture-key">>,
         base_url => Base,
-        tls => #{cacertfile => unicode:characters_to_binary(CA)},
+        tls => #{cacertfile => unicode:characters_to_binary(CAFile)},
         trust_env => false,
         max_retries => 0
     }),
     try
-        {ok, Created} = openai_uploads:create(C, #{
+        {ok, UploadResponse} = openai_uploads:create(Client, #{
             bytes => 3,
             filename => <<"example.txt">>,
             mime_type => <<"text/plain">>,
             purpose => <<"batch">>
         }),
-        #{<<"id">> := ID} = openai_response:to_map(Created),
+        #{<<"id">> := UploadID} = openai_response:to_map(UploadResponse),
         try
-            {ok, Part} = openai_uploads_parts:create(C, ID, #{data => <<"abc">>}),
-            #{<<"id">> := PartID} = openai_response:to_map(Part),
-            {ok, Complete} = openai_uploads:complete(C, ID, #{part_ids => [PartID]}),
-            #{<<"file">> := #{<<"id">> := FileID}} = openai_response:to_map(Complete),
+            {ok, UploadPart} = openai_uploads_parts:create(Client, UploadID, #{data => <<"abc">>}),
+            #{<<"id">> := PartID} = openai_response:to_map(UploadPart),
+            {ok, CompletedUpload} = openai_uploads:complete(Client, UploadID, #{
+                part_ids => [PartID]
+            }),
+            #{<<"file">> := #{<<"id">> := FileID}} = openai_response:to_map(CompletedUpload),
             try
                 io:format("Upload completed~n", [])
             after
-                {ok, _} = openai_files:delete(C, FileID)
+                {ok, _} = openai_files:delete(Client, FileID)
             end
         catch
             Class:Reason:Stack ->
-                _ = openai_uploads:cancel(C, ID),
+                _ = openai_uploads:cancel(Client, UploadID),
                 erlang:raise(Class, Reason, Stack)
         end
     after
-        ok = openai:close(C)
+        ok = openai:close(Client)
     end.

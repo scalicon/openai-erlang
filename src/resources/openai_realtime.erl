@@ -19,7 +19,7 @@ model/call_id are optional binaries; extra_query/extra_headers override defaults
 websocket_connection_options must be empty and on_reconnecting null. Unsupported
 proxy/mTLS/native/reconnect options fail before credentials or networking.
 total_timeout_ms is an optional Erlang opening deadline, inherited from Client.
-The caller owns reads/lifecycle. An opened Connection survives HTTP Client.close.
+The caller owns reads/lifecycle. An opened Connection survives HTTP `openai:close/1`.
 """.
 -spec connect(openai:client(), connect_options()) ->
     {ok, openai_realtime_connection:connection()} | {error, openai:error()}.

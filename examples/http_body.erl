@@ -39,18 +39,18 @@ run(BaseURL, CAFile, Destination) ->
         }),
         Page =
             try
-                {ok, P} = openai_body:parse(PageBody),
-                P
+                {ok, ParsedPage} = openai_body:parse(PageBody),
+                ParsedPage
             after
                 ok = openai_body:release(PageBody)
             end,
         io:format("Page after Body release: ~p~n", [openai_page:to_map(Page)]),
-        {ok, Partial} = openai:get(Client, <<"/models">>, #{
+        {ok, PartialBody} = openai:get(Client, <<"/models">>, #{
             response_mode => {body, json},
             security => #{bearer_auth => true}
         }),
         try
-            {ok, Reader} = openai_body:iter_bytes(Partial, #{chunk_size => 4}),
+            {ok, Reader} = openai_body:iter_bytes(PartialBody, #{chunk_size => 4}),
             {ok, _} = openai_body:fold(
                 Reader,
                 fun(Chunk, _) ->
@@ -60,7 +60,7 @@ run(BaseURL, CAFile, Destination) ->
                 start
             )
         after
-            ok = openai_body:release(Partial)
+            ok = openai_body:release(PartialBody)
         end,
         ok
     after
@@ -69,9 +69,9 @@ run(BaseURL, CAFile, Destination) ->
 
 show_lines(Reader) ->
     case openai_body:next(Reader) of
-        {ok, Line, Next} ->
+        {ok, Line, NextReader} ->
             io:format("Line: ~ts~n", [Line]),
-            show_lines(Next);
+            show_lines(NextReader);
         eos ->
             ok;
         {error, Error} ->

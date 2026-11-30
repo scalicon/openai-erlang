@@ -39,10 +39,10 @@ run(BaseURL, CAFile) ->
                 #{response_mode => {raw, json}}
             )
         of
-            {ok, Raw} ->
-                #{status := Status} = openai_response:metadata(Raw),
+            {ok, RawResponse} ->
+                #{status := Status} = openai_response:metadata(RawResponse),
                 io:format("Raw status: ~p~n", [Status]),
-                print(parsed, openai_response:parse(Raw));
+                print(parsed, openai_response:parse(RawResponse));
             {error, _} = Error ->
                 print(raw, Error)
         end,

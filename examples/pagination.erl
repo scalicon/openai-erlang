@@ -18,11 +18,11 @@ run(BaseURL, CAFile) ->
         total_timeout_ms => 5000
     }),
     try
-        {ok, Raw} = openai_chat_completions:list(Client, #{limit => 1}, #{
+        {ok, RawResponse} = openai_chat_completions:list(Client, #{limit => 1}, #{
             response_mode => {raw, page}
         }),
-        {ok, First} = openai_response:parse(Raw),
-        {ok, First} = openai_response:parse(Raw),
+        {ok, First} = openai_response:parse(RawResponse),
+        {ok, First} = openai_response:parse(RawResponse),
         show(First),
         case openai_page:has_next_page(First) of
             true ->
@@ -38,9 +38,9 @@ run(BaseURL, CAFile) ->
         %% The immutable first page can be traversed again; this halt never fetches.
         {ok, Count} = openai_page:fold(
             First,
-            fun(Item, N) ->
+            fun(Item, ItemCount) ->
                 io:format("First item: ~p~n", [openai_response:to_map(Item)]),
-                {halt, N + 1}
+                {halt, ItemCount + 1}
             end,
             0
         ),

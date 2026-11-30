@@ -16,7 +16,7 @@ run_local() ->
         <<"created_at">> => 1
     },
     Updated = Group#{<<"name">> => <<"local-admin-renamed">>},
-    Step = fun(Data) ->
+    MakeResponseStep = fun(Data) ->
         #{
             response => #{
                 status => 200,
@@ -39,16 +39,18 @@ run_local() ->
     },
     Fixture = openai_https_fixture:start(#{
         routes => #{
-            <<"/v1/organization/groups">> => [Step(Group), Step(Page), Step(Empty)],
+            <<"/v1/organization/groups">> => [
+                MakeResponseStep(Group), MakeResponseStep(Page), MakeResponseStep(Empty)
+            ],
             <<"/v1/organization/groups/group-owned">> => [
-                Step(Updated),
-                Step(Updated),
-                Step(#{<<"id">> => <<"group-owned">>, <<"deleted">> => true}),
+                MakeResponseStep(Updated),
+                MakeResponseStep(Updated),
+                MakeResponseStep(#{<<"id">> => <<"group-owned">>, <<"deleted">> => true}),
                 Missing
             ],
             <<"/v1/projects/proj-readonly/groups/group-readonly/roles/role-readonly">> =>
                 [
-                    Step(#{
+                    MakeResponseStep(#{
                         <<"id">> => <<"role-readonly">>,
                         <<"name">> => <<"reader">>,
                         <<"permissions">> => []
@@ -56,7 +58,7 @@ run_local() ->
                 ],
             <<"/v1/organization/usage/completions">> =>
                 [
-                    Step(#{
+                    MakeResponseStep(#{
                         <<"object">> => <<"page">>,
                         <<"data">> => [],
                         <<"has_more">> => false,
@@ -70,7 +72,10 @@ run_local() ->
     ok = file:write_file(
         CAFile,
         public_key:pem_encode(
-            [{'Certificate', D, not_encrypted} || D <- maps:get(cacerts, Fixture)]
+            [
+                {'Certificate', Certificate, not_encrypted}
+             || Certificate <- maps:get(cacerts, Fixture)
+            ]
         )
     ),
     try
@@ -93,23 +98,23 @@ run(BaseURL, CAFile) ->
         follow_redirects => false
     }),
     try
-        {ok, Raw} = openai_admin_organization_groups:create(
+        {ok, RawResponse} = openai_admin_organization_groups:create(
             Client,
             #{name => <<"local-admin-group">>},
             #{response_mode => {raw, admin_groups_create}}
         ),
         %% Obtain the acknowledged new ID before subsequent model assertions.
-        #{<<"id">> := ID} = json:decode(openai_response:body(Raw)),
+        #{<<"id">> := GroupID} = json:decode(openai_response:body(RawResponse)),
         try
-            {ok, Created} = openai_response:parse(Raw),
-            {ok, Created} = openai_response:parse(Raw),
+            {ok, Created} = openai_response:parse(RawResponse),
+            {ok, Created} = openai_response:parse(RawResponse),
             {ok, Page} = openai_admin_organization_groups:list(Client, #{limit => 1}),
             io:format("First groups page: ~p~n", [openai_page:to_map(Page)]),
             {ok, Next} = openai_page:get_next_page(Page),
             io:format("Next groups page: ~p~n", [openai_page:to_map(Next)]),
             {ok, UpdateBody} = openai_admin_organization_groups:update(
                 Client,
-                ID,
+                GroupID,
                 #{name => <<"local-admin-renamed">>},
                 #{response_mode => {body, admin_groups_update}}
             ),
@@ -120,7 +125,7 @@ run(BaseURL, CAFile) ->
             after
                 ok = openai_body:release(UpdateBody)
             end,
-            {ok, _} = openai_admin_organization_groups:retrieve(Client, ID),
+            {ok, _} = openai_admin_organization_groups:retrieve(Client, GroupID),
             %% This binding already exists in the local fixture. No grant/attach
             %% call is made, and it is separate from our newly created Group.
             {ok, Binding} = openai_admin_organization_projects_groups_roles:retrieve(
@@ -136,13 +141,13 @@ run(BaseURL, CAFile) ->
         after
             {ok, DeletedRaw} = openai_admin_organization_groups:delete(
                 Client,
-                ID,
+                GroupID,
                 #{response_mode => {raw, admin_groups_delete}}
             ),
             {ok, Deleted} = openai_response:parse(DeletedRaw),
             {ok, Deleted} = openai_response:parse(DeletedRaw),
-            #{<<"deleted">> := true, <<"id">> := ID} = openai_response:to_map(Deleted),
-            {error, #{status := 404}} = openai_admin_organization_groups:retrieve(Client, ID)
+            #{<<"deleted">> := true, <<"id">> := GroupID} = openai_response:to_map(Deleted),
+            {error, #{status := 404}} = openai_admin_organization_groups:retrieve(Client, GroupID)
         end,
         usage_after_close(Client)
     after

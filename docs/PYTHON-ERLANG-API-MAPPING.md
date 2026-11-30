@@ -25,6 +25,11 @@ one implementation, with tagged results and explicit lifecycle operations.
 
 ## Reading the mappings
 
+Dotted positions such as `Params.model` or `Options.extra_headers` in argument
+tables identify map keys, not callable Erlang APIs. For example, a supplied
+`extra_headers` value can be read with `maps:get(extra_headers, Options)`.
+Method references on the Erlang side use `module:function/arity`.
+
 Each resource entry has its own HTTP operation, exact pinned Python declaration,
 actual Erlang signatures, parameter placement and paired invocation. The Python
 annotations and defaults are reference declarations, not Erlang validation rules.
@@ -131,7 +136,7 @@ rules are in [request serialization](CONTRACTS.md#request-serialization).
 
 All network methods use `{ok, Value} | {error, openai:error()}` rather than Python
 exceptions. Error includes the available HTTP kind/status/headers/request ID,
-body and raw_body. `Error.code` preserves JSON-native values (including arrays
+body and raw_body. The `code` key in the error map preserves JSON-native values (including arrays
 and objects); this deliberately differs from Python's string projection.
 An absent code stays absent. HTTP classification is independent of code shape.
 
@@ -156,11 +161,11 @@ their non-strict fallback. Check the result before using Response accessors.
 Explicit raw mode works independently of the exact-true raw header selection;
 do not assume arbitrary header marker values provide a modern wrapper.
 
-Body.close confirms network-driver cleanup while retaining a complete cache and
-already received parser buffers. Cached read/parse survives Client.close until
-Body.release. Partial consumption permits no replay, rewind or repeat HTTP.
-Body.release closes cursors, frees cache and confirms cache-owner termination;
-materialized Response/Page values survive. Stream.close permanently closes its
+`openai_body:close/1` confirms network-driver cleanup while retaining a complete cache and
+already received parser buffers. Cached read/parse survives `openai:close/1` until
+`openai_body:release/1`. Partial consumption permits no replay, rewind or repeat HTTP.
+`openai_body:release/1` closes cursors, frees cache and confirms cache-owner termination;
+materialized Response/Page values survive. `openai_stream:close/1` permanently closes its
 cursor, including buffered events. Repeated parse never replaces a closed SSE
 cursor. Owner death and application shutdown clean up owned local resources.
 Use try/after or `openai_body:with/2`; early halt/consumer exceptions still need
@@ -173,10 +178,10 @@ again = raw.parse()
 ```
 
 ```erlang
-{ok, Raw} = openai_models:retrieve(Client, ModelID, #{response_mode => {raw, model}}),
-{ok, Model} = openai_response:parse(Raw),
-{ok, Model} = openai_response:parse(Raw),
-Metadata = openai_response:metadata(Raw).
+{ok, RawResponse} = openai_models:retrieve(Client, ModelID, #{response_mode => {raw, model}}),
+{ok, Model} = openai_response:parse(RawResponse),
+{ok, Model} = openai_response:parse(RawResponse),
+Metadata = openai_response:metadata(RawResponse).
 ```
 
 ### Value and iterator operations
@@ -202,7 +207,7 @@ modules; [API](API.md) has runnable usage patterns.
 | Binary response file helpers | `openai_body:write_to_file/2`, `stream_to_file/3` | File ownership and partial-write errors remain explicit |
 | Page data/metadata | `openai_page:items/1`, `metadata/1`, `to_map/1,2`, `to_json/1,2` | Items use the same Response descriptors; raw parse produces Page |
 | Page continuation | `openai_page:has_next_page/1`, `next_page_info/1`, `get_next_page/1` | Single/cursor/conversation pagination; preserves request query/options, fetches only when requested |
-| Iterating items/pages | `openai_page:fold/3`, `fold_pages/3` | Callback continuation/early halt; no prefetch; advancing after Client.close fails safely |
+| Iterating items/pages | `openai_page:fold/3`, `fold_pages/3` | Callback continuation/early halt; no prefetch; advancing after `openai:close/1` fails safely |
 | Raw Stream iteration/context close | `openai_stream:next/1`, `fold/3`, `consume/2`, `metadata/1`, `close/1` | Owner-only reads, safe concurrent-read refusal and confirmed cleanup |
 
 Native is the public Erlang mode name; Python's external `mode="python"` remains
@@ -218,7 +223,7 @@ has its own established null mapping. Request markers are rejected.
 Typed schema descriptors contain a strict wire schema and an application
 validator; no built-in JSON Schema/Pydantic validation is implied. Validators
 return JSON-native UTF-8 values or safe `validator_failed` errors. The exact
-descriptor examples are in [structured parsing](API.md#buffered-structured-parsing).
+descriptor examples are in [structured parsing](HELPERS.md#buffered-structured-parsing).
 Confirmed service keepalive is preserved raw and skipped only by the high-level
 Responses helper without changing state; this is an intentional pinned deviation.
 
@@ -231,11 +236,11 @@ Responses helper without changing state; this is an intentional pinned deviation
 | WorkloadIdentityAuth / X509WorkloadIdentity descriptor | `openai_auth:new/1,2` | Explicit shared Auth handle from typed descriptors; lazy exchange, creator owns lifetime; no invented Python X509 Auth class |
 | Auth token / invalidation | `openai_auth:get_token/1,2`, `invalidate_token/1,2`, `close/1` | Explicit owned auth lifetime; not every native Google descriptor exposes standalone token operations |
 | Subject token provider helpers | `openai_auth:k8s_service_account_token_provider/0,1`, `gcp_id_token_provider/0,1`, `azure_managed_identity_token_provider/0,1` | Typed lazy subject sources, no Python runtime dependency |
-| `client.webhooks.verify_signature(payload, headers, secret=..., tolerance=300)` | `openai_webhooks:verify_signature(Client, Payload, Headers)` / `verify_signature(Client, Payload, Headers, Options)` | `ok` or safe error; original signing bytes, seconds tolerance, no HTTP; secret snapshot works after Client.close |
+| `client.webhooks.verify_signature(payload, headers, secret=..., tolerance=300)` | `openai_webhooks:verify_signature(Client, Payload, Headers)` / `verify_signature(Client, Payload, Headers, Options)` | `ok` or safe error; original signing bytes, seconds tolerance, no HTTP; secret snapshot works after `openai:close/1` |
 | `client.realtime.connect(...)` context entry | `openai_realtime:connect(Client, Options)` | `{ok, Connection}` after verified WSS upgrade; raw subset, eager opening |
 | Realtime raw send | `openai_realtime_connection:send_raw(Connection, {text, UTF8Binary})` / `{binary, Bytes}` | `ok` confirms transport send, not peer receipt |
 | Realtime raw receive | `openai_realtime_connection:recv_bytes/1,2` | Tagged raw messages, owner-only; timeout milliseconds, zero poll/null unlimited |
-| Connection close | `openai_realtime_connection:close/1,2` | Open Connection survives Client.close; closing Connection does not close HTTP Client |
+| Connection close | `openai_realtime_connection:close/1,2` | Open Connection survives `openai:close/1`; closing Connection does not close HTTP Client |
 
 Sources: [providers](../src/core/openai_providers.erl),
 [auth](../src/core/openai_auth.erl), [webhooks](../src/resources/openai_webhooks.erl),
@@ -276,14 +281,14 @@ memory. Owner death/application shutdown terminates Connection.
 | Kubernetes subject | token_file_path defaults `/var/run/secrets/kubernetes.io/serviceaccount/token` | `k8s_service_account_token_provider()` or `/1` with binary path; lazy file descriptor, not hidden closure |
 | GCP subject | audience defaults `https://api.openai.com/v1`, timeout=10.0 seconds, optional http_client=None | `gcp_id_token_provider(#{audience => Audience, timeout => Milliseconds})`; defaults audience above/10000 ms; no arbitrary injected HTTP client |
 | Azure subject | resource defaults `https://management.azure.com/`, object_id/client_id/msi_res_id=None, api_version=`2018-02-01`, timeout=10.0 seconds, http_client=None | Same keys in typed options map, timeout milliseconds default 10000; no arbitrary injected HTTP client |
-| Webhook verification | payload original str, headers, optional secret=None, tolerance=300 seconds | Original UTF-8 binary and ordered binary header pairs; Options.secret null/undefined inherits; tolerance integer seconds, negative rejects every timestamp |
+| Webhook verification | payload original str, headers, optional secret=None, tolerance=300 seconds | Original UTF-8 binary and ordered binary header pairs; the secret option as null/undefined inherits; tolerance integer seconds, negative rejects every timestamp |
 | Realtime connect | model/call_id omitted; extra_query/extra_headers; websocket_connection_options; on_reconnecting | Same connect map fields; model/call_id binary or omitted; websocket_connection_options must be empty, on_reconnecting must be null; optional total_timeout_ms inherits Client |
 | Raw WSS send/receive/close | `connection.send_raw(str_or_bytes)`, `connection.recv_bytes()`, `connection.close()` | `send_raw(Connection, {text, UTF8Binary} \| {binary, Bytes})`; `recv_bytes/1,2`, `close/1,2`, exact specs below; no typed event transform |
 
 Python Auth's private backend selector is not an Erlang public option. Factory
 maps reject unsupported keys rather than accepting arbitrary SDK dependency
 objects. Descriptor creation has no network or callback evaluation; token
-acquisition is lazy. Creator owns standalone Auth.close; borrowing Clients do not
+acquisition is lazy. Creator owns standalone `openai_auth:close/1`; borrowing Clients do not
 silently acquire that ownership. The shared transport context owns ordinary
 per-copy caches until context close, without eviction/view-release API.
 
@@ -314,18 +319,18 @@ are not the same objects, even when they produce the same authorization bytes.
 
 ### SDK operations that can advance I/O
 
-Serialization, Response accessors and loaded Page.items/metadata do not issue
-HTTP. Response.parse on an ordinary raw response performs no HTTP; Body.parse
+Serialization, Response accessors and loaded `openai_page:items/1` and `openai_page:metadata/1` do not issue
+HTTP. `openai_response:parse/1` on an ordinary raw response performs no HTTP; `openai_body:parse/1`
 may finish the original body, but never starts a second request. Successful
 parsed-raw validation is cached; validation failure is not cached.
 
 | Operation | Base work / possible repetition | Stop / ownership and cleanup |
 |---|---|---|
-| Body read/text/json/parse and byte/text/line iteration | Pull bytes from the original request, or full cache; no continuation request or replay | EOF, iterator halt/error, limits, timeout or cancellation; Body.close closes I/O while retaining cache, release closes associated cursors and frees cache |
-| Body.fold/with and file helpers | Consume original Body incrementally or from cache; write_to_file/stream_to_file do not create remote files | EOF or callback/file error; with guarantees release; callers using the other helpers still own final release and local destination files |
-| Stream.next/fold/consume | Pull/parse the original response; no new HTTP or reconnect | eos, early halt/error/cancellation; close in try/after; consumer exceptions follow confirmed cursor cleanup |
-| Page.get_next_page/fold/fold_pages | Explicit continuation request for each fetched page, preserving query/options; no prefetch | No continuation, callback halt/error or closed Client; loaded values remain immutable; no remote resource deletion |
-| Auth.get_token | Configured discovery/exchange/refresh only when cache needs it; not an API resource endpoint | Acquisition success/error, configured phase/total deadline or lifecycle cancellation; creator closes explicit Auth, ordinary per-copy caches belong to shared HTTP context |
+| `openai_body:read/1`, `openai_body:text/1`, `openai_body:json/1`, `openai_body:parse/1,2` and byte/text/line iteration | Pull bytes from the original request, or full cache; no continuation request or replay | EOF, iterator halt/error, limits, timeout or cancellation; `openai_body:close/1` closes I/O while retaining cache, release closes associated cursors and frees cache |
+| `openai_body:fold/3`, `openai_body:with/2` and file helpers | Consume original Body incrementally or from cache; write_to_file/stream_to_file do not create remote files | EOF, early halt or callback/file error; fold, with and file helpers finally release; caller owns the local destination, including partial files |
+| `openai_stream:next/1`, `openai_stream:fold/3`, `openai_stream:consume/2` | Pull/parse the original response; no new HTTP or reconnect | eos, early halt/error/cancellation; fold/consume always close, including callback exceptions; manual next requires close in try/after |
+| `openai_page:get_next_page/1`, `openai_page:fold/3`, `openai_page:fold_pages/3` | Explicit continuation request for each fetched page, preserving query/options; no prefetch | No continuation, callback halt/error or closed Client; loaded values remain immutable; no remote resource deletion |
+| `openai_auth:get_token/1,2` | Configured discovery/exchange/refresh only when cache needs it; not an API resource endpoint | Acquisition success/error, configured phase/total deadline or lifecycle cancellation; creator closes explicit Auth, ordinary per-copy caches belong to shared HTTP context |
 
 Low-level next/fold return shapes and release obligations are those in the exact
 specs and lifecycle sections above. Reading response bytes is not another HTTP
@@ -361,12 +366,15 @@ with raw as body:
 ```
 
 ```erlang
-{ok, Body} = openai_models:retrieve(Client, ModelID,
-    #{response_mode => {body, model}}),
+{ok, Body} = openai_models:retrieve(
+    Client,
+    ModelID,
+    #{response_mode => {body, model}}
+),
 try
     {ok, Bytes} = openai_body:read(Body),
     {ok, Value} = openai_body:parse(Body),
-    Meta = openai_body:metadata(Body)
+    Metadata = openai_body:metadata(Body)
 after
     ok = openai_body:release(Body)
 end.
@@ -684,7 +692,7 @@ end.
 Single Page has no continuation. Cursor and conversation-cursor Pages retain
 their originating query/options and compute the next request lazily. Direct
 get_next_page has its own no-continuation result; do not replace its rule with
-has_next_page truthiness. Loaded items/metadata survive Client.close; a new HTTP
+has_next_page truthiness. Loaded items/metadata survive `openai:close/1`; a new HTTP
 fetch requires the context to remain open. Page URLs/JSON continuation and
 nonstandard data follow the finite Page contract, not arbitrary object repr.
 
@@ -833,7 +841,7 @@ client.audio.speech.create(*, input: str, model: Union[str, SpeechModel], voice:
 
 **Result:** `{ok, Value} | {error, Error}`. Binary payload (text modes decode to UTF-8); raw/Body retain metadata and original bytes. Python result: `_legacy_response.HttpxBinaryResponseContent`.
 
-**Modes:** `Options.response_mode`: `binary` (default), `{raw, binary}` or `{body, binary}`.
+**Modes:** the `response_mode` option: `binary` (default), `{raw, binary}` or `{body, binary}`.
 
 **Mapping / differences:** Direct decoded bytes deliberately replace the Python binary wrapper; metadata/file helpers use raw/Body.
 
@@ -891,7 +899,7 @@ client.audio.transcriptions.create(*, file: FileTypes, model: Union[str, AudioMo
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `transcription`, subject to non-strict native/text fallback. Python result: `Transcription \| TranscriptionVerbose \| TranscriptionDiarized \| str \| Stream[TranscriptionStreamEvent]`.
 
-**Modes:** `Options.response_mode`: `transcription` (default), `{raw, transcription}` or `{body, transcription}`.
+**Modes:** the `response_mode` option: `transcription` (default), `{raw, transcription}` or `{body, transcription}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -938,7 +946,7 @@ client.audio.translations.create(*, file: FileTypes, model: Union[str, AudioMode
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `translation`, subject to non-strict native/text fallback. Python result: `Translation \| TranslationVerbose \| str`.
 
-**Modes:** `Options.response_mode`: `translation` (default), `{raw, translation}` or `{body, translation}`.
+**Modes:** the `response_mode` option: `translation` (default), `{raw, translation}` or `{body, translation}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -983,7 +991,7 @@ client.audio.voice_consents.create(*, language: str, name: str, recording: FileT
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `voice_consent`, subject to non-strict native/text fallback. Python result: `VoiceConsent`.
 
-**Modes:** `Options.response_mode`: `voice_consent` (default), `{raw, voice_consent}` or `{body, voice_consent}`.
+**Modes:** the `response_mode` option: `voice_consent` (default), `{raw, voice_consent}` or `{body, voice_consent}`.
 
 **Mapping / differences:** Required argument groups do not imply consent/access policy validation; real consent/sample prerequisites remain external.
 
@@ -1024,7 +1032,7 @@ client.audio.voice_consents.retrieve(consent_id: str, *, extra_headers: Headers 
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `voice_consent`, subject to non-strict native/text fallback. Python result: `VoiceConsent`.
 
-**Modes:** `Options.response_mode`: `voice_consent` (default), `{raw, voice_consent}` or `{body, voice_consent}`.
+**Modes:** the `response_mode` option: `voice_consent` (default), `{raw, voice_consent}` or `{body, voice_consent}`.
 
 **Mapping / differences:** Required argument groups do not imply consent/access policy validation; real consent/sample prerequisites remain external.
 
@@ -1067,7 +1075,7 @@ client.audio.voice_consents.update(consent_id: str, *, name: str, extra_headers:
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `voice_consent`, subject to non-strict native/text fallback. Python result: `VoiceConsent`.
 
-**Modes:** `Options.response_mode`: `voice_consent` (default), `{raw, voice_consent}` or `{body, voice_consent}`.
+**Modes:** the `response_mode` option: `voice_consent` (default), `{raw, voice_consent}` or `{body, voice_consent}`.
 
 **Mapping / differences:** Required argument groups do not imply consent/access policy validation; real consent/sample prerequisites remain external.
 
@@ -1107,7 +1115,7 @@ client.audio.voice_consents.list(*, after: str | Omit = omit, limit: int | Omit 
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `voice_consent`, pagination `cursor`. Python result: `SyncCursorPage[VoiceConsent]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Required argument groups do not imply consent/access policy validation; real consent/sample prerequisites remain external.
 
@@ -1148,7 +1156,7 @@ client.audio.voice_consents.delete(consent_id: str, *, extra_headers: Headers | 
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `voice_consent_deleted`, subject to non-strict native/text fallback. Python result: `VoiceConsentDeleted`.
 
-**Modes:** `Options.response_mode`: `voice_consent_deleted` (default), `{raw, voice_consent_deleted}` or `{body, voice_consent_deleted}`.
+**Modes:** the `response_mode` option: `voice_consent_deleted` (default), `{raw, voice_consent_deleted}` or `{body, voice_consent_deleted}`.
 
 **Mapping / differences:** Required argument groups do not imply consent/access policy validation; real consent/sample prerequisites remain external.
 
@@ -1199,7 +1207,7 @@ client.audio.voices.create(*, audio_sample: FileTypes | Omit = omit, consent: st
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `voice`, subject to non-strict native/text fallback. Python result: `Voice`.
 
-**Modes:** `Options.response_mode`: `voice` (default), `{raw, voice}` or `{body, voice}`.
+**Modes:** the `response_mode` option: `voice` (default), `{raw, voice}` or `{body, voice}`.
 
 **Mapping / differences:** Required argument groups do not imply consent/access policy validation; real consent/sample prerequisites remain external.
 
@@ -1240,7 +1248,7 @@ client.audio.voices.delete(voice_id: str, *, extra_headers: Headers | None = Non
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `voice_deleted`, subject to non-strict native/text fallback. Python result: `VoiceDeleted`.
 
-**Modes:** `Options.response_mode`: `voice_deleted` (default), `{raw, voice_deleted}` or `{body, voice_deleted}`.
+**Modes:** the `response_mode` option: `voice_deleted` (default), `{raw, voice_deleted}` or `{body, voice_deleted}`.
 
 **Mapping / differences:** Required argument groups do not imply consent/access policy validation; real consent/sample prerequisites remain external.
 
@@ -1286,7 +1294,7 @@ client.batches.create(*, completion_window: Literal['24h'], endpoint: Literal['/
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `batch`, subject to non-strict native/text fallback. Python result: `Batch`.
 
-**Modes:** `Options.response_mode`: `batch` (default), `{raw, batch}` or `{body, batch}`.
+**Modes:** the `response_mode` option: `batch` (default), `{raw, batch}` or `{body, batch}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -1325,7 +1333,7 @@ client.batches.retrieve(batch_id: str, *, extra_headers: Headers | None = None, 
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `batch`, subject to non-strict native/text fallback. Python result: `Batch`.
 
-**Modes:** `Options.response_mode`: `batch` (default), `{raw, batch}` or `{body, batch}`.
+**Modes:** the `response_mode` option: `batch` (default), `{raw, batch}` or `{body, batch}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -1366,7 +1374,7 @@ client.batches.list(*, after: str | Omit = omit, limit: int | Omit = omit, extra
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `batch`, pagination `cursor`. Python result: `SyncCursorPage[Batch]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -1405,7 +1413,7 @@ client.batches.cancel(batch_id: str, *, extra_headers: Headers | None = None, ex
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `batch`, subject to non-strict native/text fallback. Python result: `Batch`.
 
-**Modes:** `Options.response_mode`: `batch` (default), `{raw, batch}` or `{body, batch}`.
+**Modes:** the `response_mode` option: `batch` (default), `{raw, batch}` or `{body, batch}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -1484,7 +1492,7 @@ client.chat.completions.create(*, messages: Iterable[ChatCompletionMessageParam]
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `chat_completion`, subject to non-strict native/text fallback. Python result: `ChatCompletion \| Stream[ChatCompletionChunk]`.
 
-**Modes:** `Options.response_mode`: `chat_completion` (default), `{raw, chat_completion}` or `{body, chat_completion}`. Named `stream => true` selects the semantic SSE cursor; raw parse shares that cursor.
+**Modes:** the `response_mode` option: `chat_completion` (default), `{raw, chat_completion}` or `{body, chat_completion}`. Named `stream => true` selects the semantic SSE cursor; raw parse shares that cursor.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -1528,7 +1536,7 @@ client.chat.completions.list(*, after: str | Omit = omit, limit: int | Omit = om
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `chat_completion`, pagination `cursor`. Python result: `SyncCursorPage[ChatCompletion]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -1567,7 +1575,7 @@ client.chat.completions.retrieve(completion_id: str, *, extra_headers: Headers |
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `chat_completion`, subject to non-strict native/text fallback. Python result: `ChatCompletion`.
 
-**Modes:** `Options.response_mode`: `chat_completion` (default), `{raw, chat_completion}` or `{body, chat_completion}`.
+**Modes:** the `response_mode` option: `chat_completion` (default), `{raw, chat_completion}` or `{body, chat_completion}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -1612,7 +1620,7 @@ client.chat.completions.update(completion_id: str, *, metadata: Optional[Metadat
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `chat_completion`, subject to non-strict native/text fallback. Python result: `ChatCompletion`.
 
-**Modes:** `Options.response_mode`: `chat_completion` (default), `{raw, chat_completion}` or `{body, chat_completion}`.
+**Modes:** the `response_mode` option: `chat_completion` (default), `{raw, chat_completion}` or `{body, chat_completion}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -1651,7 +1659,7 @@ client.chat.completions.delete(completion_id: str, *, extra_headers: Headers | N
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `chat_completion_deleted`, subject to non-strict native/text fallback. Python result: `ChatCompletionDeleted`.
 
-**Modes:** `Options.response_mode`: `chat_completion_deleted` (default), `{raw, chat_completion_deleted}` or `{body, chat_completion_deleted}`.
+**Modes:** the `response_mode` option: `chat_completion_deleted` (default), `{raw, chat_completion_deleted}` or `{body, chat_completion_deleted}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -1699,7 +1707,7 @@ client.chat.completions.messages.list(completion_id: str, *, after: str | Omit =
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `chat_completion_store_message`, pagination `cursor`. Python result: `SyncCursorPage[ChatCompletionStoreMessage]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -1760,7 +1768,7 @@ client.completions.create(*, model: Union[str, Literal['gpt-3.5-turbo-instruct',
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `completion`, subject to non-strict native/text fallback. Python result: `Completion \| Stream[Completion]`.
 
-**Modes:** `Options.response_mode`: `completion` (default), `{raw, completion}` or `{body, completion}`.
+**Modes:** the `response_mode` option: `completion` (default), `{raw, completion}` or `{body, completion}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -1807,7 +1815,7 @@ client.containers.create(*, name: str, expires_after: container_create_params.Ex
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `container_create_response`, subject to non-strict native/text fallback. Python result: `ContainerCreateResponse`.
 
-**Modes:** `Options.response_mode`: `container_create_response` (default), `{raw, container_create_response}` or `{body, container_create_response}`.
+**Modes:** the `response_mode` option: `container_create_response` (default), `{raw, container_create_response}` or `{body, container_create_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -1846,7 +1854,7 @@ client.containers.delete(container_id: str, *, extra_headers: Headers | None = N
 
 **Result:** `{ok, Value} | {error, Error}`. `null`; raw/Body parse also returns null without discarding their bytes/metadata. Python result: `None`.
 
-**Modes:** `Options.response_mode`: `none` (default), `{raw, none}` or `{body, none}`.
+**Modes:** the `response_mode` option: `none` (default), `{raw, none}` or `{body, none}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -1889,7 +1897,7 @@ client.containers.list(*, after: str | Omit = omit, limit: int | Omit = omit, na
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `container_list_response`, pagination `cursor`. Python result: `SyncCursorPage[ContainerListResponse]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -1928,7 +1936,7 @@ client.containers.retrieve(container_id: str, *, extra_headers: Headers | None =
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `container_retrieve_response`, subject to non-strict native/text fallback. Python result: `ContainerRetrieveResponse`.
 
-**Modes:** `Options.response_mode`: `container_retrieve_response` (default), `{raw, container_retrieve_response}` or `{body, container_retrieve_response}`.
+**Modes:** the `response_mode` option: `container_retrieve_response` (default), `{raw, container_retrieve_response}` or `{body, container_retrieve_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -1973,7 +1981,7 @@ client.containers.files.create(container_id: str, *, file: FileTypes | Omit = om
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `file_create_response`, subject to non-strict native/text fallback. Python result: `FileCreateResponse`.
 
-**Modes:** `Options.response_mode`: `file_create_response` (default), `{raw, file_create_response}` or `{body, file_create_response}`.
+**Modes:** the `response_mode` option: `file_create_response` (default), `{raw, file_create_response}` or `{body, file_create_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2016,7 +2024,7 @@ client.containers.files.delete(file_id: str, *, container_id: str, extra_headers
 
 **Result:** `{ok, Value} | {error, Error}`. `null`; raw/Body parse also returns null without discarding their bytes/metadata. Python result: `None`.
 
-**Modes:** `Options.response_mode`: `none` (default), `{raw, none}` or `{body, none}`.
+**Modes:** the `response_mode` option: `none` (default), `{raw, none}` or `{body, none}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2060,7 +2068,7 @@ client.containers.files.list(container_id: str, *, after: str | Omit = omit, lim
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `file_list_response`, pagination `cursor`. Python result: `SyncCursorPage[FileListResponse]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2103,7 +2111,7 @@ client.containers.files.retrieve(file_id: str, *, container_id: str, extra_heade
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `file_retrieve_response`, subject to non-strict native/text fallback. Python result: `FileRetrieveResponse`.
 
-**Modes:** `Options.response_mode`: `file_retrieve_response` (default), `{raw, file_retrieve_response}` or `{body, file_retrieve_response}`.
+**Modes:** the `response_mode` option: `file_retrieve_response` (default), `{raw, file_retrieve_response}` or `{body, file_retrieve_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2148,7 +2156,7 @@ client.containers.files.content.retrieve(file_id: str, *, container_id: str, ext
 
 **Result:** `{ok, Value} | {error, Error}`. Binary payload (text modes decode to UTF-8); raw/Body retain metadata and original bytes. Python result: `_legacy_response.HttpxBinaryResponseContent`.
 
-**Modes:** `Options.response_mode`: `binary` (default), `{raw, binary}` or `{body, binary}`.
+**Modes:** the `response_mode` option: `binary` (default), `{raw, binary}` or `{body, binary}`.
 
 **Mapping / differences:** Direct decoded bytes deliberately replace the Python binary wrapper; metadata/file helpers use raw/Body.
 
@@ -2190,7 +2198,7 @@ client.content_provenance_checks.create(*, file: FileTypes, extra_headers: Heade
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `content_provenance_check`, subject to non-strict native/text fallback. Python result: `ContentProvenanceCheck`.
 
-**Modes:** `Options.response_mode`: `content_provenance_check` (default), `{raw, content_provenance_check}` or `{body, content_provenance_check}`.
+**Modes:** the `response_mode` option: `content_provenance_check` (default), `{raw, content_provenance_check}` or `{body, content_provenance_check}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2233,7 +2241,7 @@ client.conversations.create(*, items: Optional[Iterable[ResponseInputItemParam]]
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `conversation`, subject to non-strict native/text fallback. Python result: `Conversation`.
 
-**Modes:** `Options.response_mode`: `conversation` (default), `{raw, conversation}` or `{body, conversation}`.
+**Modes:** the `response_mode` option: `conversation` (default), `{raw, conversation}` or `{body, conversation}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2272,7 +2280,7 @@ client.conversations.delete(conversation_id: str, *, extra_headers: Headers | No
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `conversation_deleted_resource`, subject to non-strict native/text fallback. Python result: `ConversationDeletedResource`.
 
-**Modes:** `Options.response_mode`: `conversation_deleted_resource` (default), `{raw, conversation_deleted_resource}` or `{body, conversation_deleted_resource}`.
+**Modes:** the `response_mode` option: `conversation_deleted_resource` (default), `{raw, conversation_deleted_resource}` or `{body, conversation_deleted_resource}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2311,7 +2319,7 @@ client.conversations.retrieve(conversation_id: str, *, extra_headers: Headers | 
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `conversation`, subject to non-strict native/text fallback. Python result: `Conversation`.
 
-**Modes:** `Options.response_mode`: `conversation` (default), `{raw, conversation}` or `{body, conversation}`.
+**Modes:** the `response_mode` option: `conversation` (default), `{raw, conversation}` or `{body, conversation}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2353,7 +2361,7 @@ client.conversations.update(conversation_id: str, *, metadata: Optional[Metadata
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `conversation`, subject to non-strict native/text fallback. Python result: `Conversation`.
 
-**Modes:** `Options.response_mode`: `conversation` (default), `{raw, conversation}` or `{body, conversation}`.
+**Modes:** the `response_mode` option: `conversation` (default), `{raw, conversation}` or `{body, conversation}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2398,7 +2406,7 @@ client.conversations.items.create(conversation_id: str, *, items: Iterable[Respo
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `conversation_item_list`, subject to non-strict native/text fallback. Python result: `ConversationItemList`.
 
-**Modes:** `Options.response_mode`: `conversation_item_list` (default), `{raw, conversation_item_list}` or `{body, conversation_item_list}`.
+**Modes:** the `response_mode` option: `conversation_item_list` (default), `{raw, conversation_item_list}` or `{body, conversation_item_list}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2441,7 +2449,7 @@ client.conversations.items.delete(item_id: str, *, conversation_id: str, extra_h
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `conversation`, subject to non-strict native/text fallback. Python result: `Conversation`.
 
-**Modes:** `Options.response_mode`: `conversation` (default), `{raw, conversation}` or `{body, conversation}`.
+**Modes:** the `response_mode` option: `conversation` (default), `{raw, conversation}` or `{body, conversation}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2486,7 +2494,7 @@ client.conversations.items.list(conversation_id: str, *, after: str | Omit = omi
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `conversation_item`, pagination `conversation_cursor`. Python result: `SyncConversationCursorPage[ConversationItem]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2534,7 +2542,7 @@ client.conversations.items.retrieve(item_id: str, *, conversation_id: str, inclu
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `conversation_item`, subject to non-strict native/text fallback. Python result: `ConversationItem`.
 
-**Modes:** `Options.response_mode`: `conversation_item` (default), `{raw, conversation_item}` or `{body, conversation_item}`.
+**Modes:** the `response_mode` option: `conversation_item` (default), `{raw, conversation_item}` or `{body, conversation_item}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2581,7 +2589,7 @@ client.decisions.create(*, input: Union[str, Iterable[decision_create_params.Inp
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `decision`, subject to non-strict native/text fallback. Python result: `Decision`.
 
-**Modes:** `Options.response_mode`: `decision` (default), `{raw, decision}` or `{body, decision}`.
+**Modes:** the `response_mode` option: `decision` (default), `{raw, decision}` or `{body, decision}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2626,7 +2634,7 @@ client.embeddings.create(*, input: Union[str, SequenceNotStr[str], Iterable[int]
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `embedding_response`, subject to non-strict native/text fallback. Python result: `CreateEmbeddingResponse`.
 
-**Modes:** `Options.response_mode`: `embedding_response` (default), `{raw, embedding_response}` or `{body, embedding_response}`.
+**Modes:** the `response_mode` option: `embedding_response` (default), `{raw, embedding_response}` or `{body, embedding_response}`.
 
 **Mapping / differences:** Omitted encoding_format selects automatic base64 float32 decoding; explicit encoding_format does not. Nonfinite markers have the serialization rules above.
 
@@ -2671,7 +2679,7 @@ client.evals.create(*, data_source_config: eval_create_params.DataSourceConfig, 
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `eval_create_response`, subject to non-strict native/text fallback. Python result: `EvalCreateResponse`.
 
-**Modes:** `Options.response_mode`: `eval_create_response` (default), `{raw, eval_create_response}` or `{body, eval_create_response}`.
+**Modes:** the `response_mode` option: `eval_create_response` (default), `{raw, eval_create_response}` or `{body, eval_create_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2710,7 +2718,7 @@ client.evals.delete(eval_id: str, *, extra_headers: Headers | None = None, extra
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `eval_delete_response`, subject to non-strict native/text fallback. Python result: `EvalDeleteResponse`.
 
-**Modes:** `Options.response_mode`: `eval_delete_response` (default), `{raw, eval_delete_response}` or `{body, eval_delete_response}`.
+**Modes:** the `response_mode` option: `eval_delete_response` (default), `{raw, eval_delete_response}` or `{body, eval_delete_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2753,7 +2761,7 @@ client.evals.list(*, after: str | Omit = omit, limit: int | Omit = omit, order: 
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `eval_list_response`, pagination `cursor`. Python result: `SyncCursorPage[EvalListResponse]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2792,7 +2800,7 @@ client.evals.retrieve(eval_id: str, *, extra_headers: Headers | None = None, ext
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `eval_retrieve_response`, subject to non-strict native/text fallback. Python result: `EvalRetrieveResponse`.
 
-**Modes:** `Options.response_mode`: `eval_retrieve_response` (default), `{raw, eval_retrieve_response}` or `{body, eval_retrieve_response}`.
+**Modes:** the `response_mode` option: `eval_retrieve_response` (default), `{raw, eval_retrieve_response}` or `{body, eval_retrieve_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2835,7 +2843,7 @@ client.evals.update(eval_id: str, *, metadata: Optional[Metadata] | Omit = omit,
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `eval_update_response`, subject to non-strict native/text fallback. Python result: `EvalUpdateResponse`.
 
-**Modes:** `Options.response_mode`: `eval_update_response` (default), `{raw, eval_update_response}` or `{body, eval_update_response}`.
+**Modes:** the `response_mode` option: `eval_update_response` (default), `{raw, eval_update_response}` or `{body, eval_update_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2880,7 +2888,7 @@ client.evals.runs.cancel(run_id: str, *, eval_id: str, extra_headers: Headers | 
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `run_cancel_response`, subject to non-strict native/text fallback. Python result: `RunCancelResponse`.
 
-**Modes:** `Options.response_mode`: `run_cancel_response` (default), `{raw, run_cancel_response}` or `{body, run_cancel_response}`.
+**Modes:** the `response_mode` option: `run_cancel_response` (default), `{raw, run_cancel_response}` or `{body, run_cancel_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2924,7 +2932,7 @@ client.evals.runs.create(eval_id: str, *, data_source: run_create_params.DataSou
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `run_create_response`, subject to non-strict native/text fallback. Python result: `RunCreateResponse`.
 
-**Modes:** `Options.response_mode`: `run_create_response` (default), `{raw, run_create_response}` or `{body, run_create_response}`.
+**Modes:** the `response_mode` option: `run_create_response` (default), `{raw, run_create_response}` or `{body, run_create_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -2967,7 +2975,7 @@ client.evals.runs.delete(run_id: str, *, eval_id: str, extra_headers: Headers | 
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `run_delete_response`, subject to non-strict native/text fallback. Python result: `RunDeleteResponse`.
 
-**Modes:** `Options.response_mode`: `run_delete_response` (default), `{raw, run_delete_response}` or `{body, run_delete_response}`.
+**Modes:** the `response_mode` option: `run_delete_response` (default), `{raw, run_delete_response}` or `{body, run_delete_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3012,7 +3020,7 @@ client.evals.runs.list(eval_id: str, *, after: str | Omit = omit, limit: int | O
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `run_list_response`, pagination `cursor`. Python result: `SyncCursorPage[RunListResponse]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3055,7 +3063,7 @@ client.evals.runs.retrieve(run_id: str, *, eval_id: str, extra_headers: Headers 
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `run_retrieve_response`, subject to non-strict native/text fallback. Python result: `RunRetrieveResponse`.
 
-**Modes:** `Options.response_mode`: `run_retrieve_response` (default), `{raw, run_retrieve_response}` or `{body, run_retrieve_response}`.
+**Modes:** the `response_mode` option: `run_retrieve_response` (default), `{raw, run_retrieve_response}` or `{body, run_retrieve_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3105,7 +3113,7 @@ client.evals.runs.output_items.list(run_id: str, *, eval_id: str, after: str | O
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `output_item_list_response`, pagination `cursor`. Python result: `SyncCursorPage[OutputItemListResponse]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3149,7 +3157,7 @@ client.evals.runs.output_items.retrieve(output_item_id: str, *, eval_id: str, ru
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `output_item_retrieve_response`, subject to non-strict native/text fallback. Python result: `OutputItemRetrieveResponse`.
 
-**Modes:** `Options.response_mode`: `output_item_retrieve_response` (default), `{raw, output_item_retrieve_response}` or `{body, output_item_retrieve_response}`.
+**Modes:** the `response_mode` option: `output_item_retrieve_response` (default), `{raw, output_item_retrieve_response}` or `{body, output_item_retrieve_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3193,7 +3201,7 @@ client.files.create(*, file: FileTypes, purpose: FilePurpose, expires_after: fil
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `file_object`, subject to non-strict native/text fallback. Python result: `FileObject`.
 
-**Modes:** `Options.response_mode`: `file_object` (default), `{raw, file_object}` or `{body, file_object}`.
+**Modes:** the `response_mode` option: `file_object` (default), `{raw, file_object}` or `{body, file_object}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3232,7 +3240,7 @@ client.files.retrieve(file_id: str, *, extra_headers: Headers | None = None, ext
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `file_object`, subject to non-strict native/text fallback. Python result: `FileObject`.
 
-**Modes:** `Options.response_mode`: `file_object` (default), `{raw, file_object}` or `{body, file_object}`.
+**Modes:** the `response_mode` option: `file_object` (default), `{raw, file_object}` or `{body, file_object}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3271,7 +3279,7 @@ client.files.delete(file_id: str, *, extra_headers: Headers | None = None, extra
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `file_deleted`, subject to non-strict native/text fallback. Python result: `FileDeleted`.
 
-**Modes:** `Options.response_mode`: `file_deleted` (default), `{raw, file_deleted}` or `{body, file_deleted}`.
+**Modes:** the `response_mode` option: `file_deleted` (default), `{raw, file_deleted}` or `{body, file_deleted}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3313,7 +3321,7 @@ client.files.list(*, after: str | Omit = omit, limit: int | Omit = omit, order: 
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `file_object`, pagination `cursor`. Python result: `SyncCursorPage[FileObject]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3352,7 +3360,7 @@ client.files.content(file_id: str, *, extra_headers: Headers | None = None, extr
 
 **Result:** `{ok, Value} | {error, Error}`. Binary payload (text modes decode to UTF-8); raw/Body retain metadata and original bytes. Python result: `_legacy_response.HttpxBinaryResponseContent`.
 
-**Modes:** `Options.response_mode`: `binary` (default), `{raw, binary}` or `{body, binary}`.
+**Modes:** the `response_mode` option: `binary` (default), `{raw, binary}` or `{body, binary}`.
 
 **Mapping / differences:** Direct decoded bytes deliberately replace the Python binary wrapper; metadata/file helpers use raw/Body.
 
@@ -3392,7 +3400,7 @@ client.files.retrieve_content(file_id: str, *, extra_headers: Headers | None = N
 
 **Result:** `{ok, Value} | {error, Error}`. Binary payload (text modes decode to UTF-8); raw/Body retain metadata and original bytes. Python result: `str`.
 
-**Modes:** `Options.response_mode`: `text` (default), `{raw, text}` or `{body, text}`.
+**Modes:** the `response_mode` option: `text` (default), `{raw, text}` or `{body, text}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3435,7 +3443,7 @@ client.fine_tuning.alpha.graders.run(*, grader: grader_run_params.Grader, model_
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `grader_run_response`, subject to non-strict native/text fallback. Python result: `GraderRunResponse`.
 
-**Modes:** `Options.response_mode`: `grader_run_response` (default), `{raw, grader_run_response}` or `{body, grader_run_response}`.
+**Modes:** the `response_mode` option: `grader_run_response` (default), `{raw, grader_run_response}` or `{body, grader_run_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3475,7 +3483,7 @@ client.fine_tuning.alpha.graders.validate(*, grader: grader_validate_params.Grad
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `grader_validate_response`, subject to non-strict native/text fallback. Python result: `GraderValidateResponse`.
 
-**Modes:** `Options.response_mode`: `grader_validate_response` (default), `{raw, grader_validate_response}` or `{body, grader_validate_response}`.
+**Modes:** the `response_mode` option: `grader_validate_response` (default), `{raw, grader_validate_response}` or `{body, grader_validate_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3519,7 +3527,7 @@ client.fine_tuning.checkpoints.permissions.create(fine_tuned_model_checkpoint: s
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `permission_create_response`, pagination `single`. Python result: `SyncPage[PermissionCreateResponse]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3564,7 +3572,7 @@ client.fine_tuning.checkpoints.permissions.retrieve(fine_tuned_model_checkpoint:
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `permission_retrieve_response`, subject to non-strict native/text fallback. Python result: `PermissionRetrieveResponse`.
 
-**Modes:** `Options.response_mode`: `permission_retrieve_response` (default), `{raw, permission_retrieve_response}` or `{body, permission_retrieve_response}`.
+**Modes:** the `response_mode` option: `permission_retrieve_response` (default), `{raw, permission_retrieve_response}` or `{body, permission_retrieve_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3609,7 +3617,7 @@ client.fine_tuning.checkpoints.permissions.list(fine_tuned_model_checkpoint: str
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `permission_list_response`, pagination `conversation_cursor`. Python result: `SyncConversationCursorPage[PermissionListResponse]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3651,7 +3659,7 @@ client.fine_tuning.checkpoints.permissions.delete(permission_id: str, *, fine_tu
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `permission_delete_response`, subject to non-strict native/text fallback. Python result: `PermissionDeleteResponse`.
 
-**Modes:** `Options.response_mode`: `permission_delete_response` (default), `{raw, permission_delete_response}` or `{body, permission_delete_response}`.
+**Modes:** the `response_mode` option: `permission_delete_response` (default), `{raw, permission_delete_response}` or `{body, permission_delete_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3701,7 +3709,7 @@ client.fine_tuning.jobs.create(*, model: Union[str, Literal['babbage-002', 'davi
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `fine_tuning_job`, subject to non-strict native/text fallback. Python result: `FineTuningJob`.
 
-**Modes:** `Options.response_mode`: `fine_tuning_job` (default), `{raw, fine_tuning_job}` or `{body, fine_tuning_job}`.
+**Modes:** the `response_mode` option: `fine_tuning_job` (default), `{raw, fine_tuning_job}` or `{body, fine_tuning_job}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3740,7 +3748,7 @@ client.fine_tuning.jobs.retrieve(fine_tuning_job_id: str, *, extra_headers: Head
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `fine_tuning_job`, subject to non-strict native/text fallback. Python result: `FineTuningJob`.
 
-**Modes:** `Options.response_mode`: `fine_tuning_job` (default), `{raw, fine_tuning_job}` or `{body, fine_tuning_job}`.
+**Modes:** the `response_mode` option: `fine_tuning_job` (default), `{raw, fine_tuning_job}` or `{body, fine_tuning_job}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3782,7 +3790,7 @@ client.fine_tuning.jobs.list(*, after: str | Omit = omit, limit: int | Omit = om
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `fine_tuning_job`, pagination `cursor`. Python result: `SyncCursorPage[FineTuningJob]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3821,7 +3829,7 @@ client.fine_tuning.jobs.cancel(fine_tuning_job_id: str, *, extra_headers: Header
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `fine_tuning_job`, subject to non-strict native/text fallback. Python result: `FineTuningJob`.
 
-**Modes:** `Options.response_mode`: `fine_tuning_job` (default), `{raw, fine_tuning_job}` or `{body, fine_tuning_job}`.
+**Modes:** the `response_mode` option: `fine_tuning_job` (default), `{raw, fine_tuning_job}` or `{body, fine_tuning_job}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3867,7 +3875,7 @@ client.fine_tuning.jobs.list_events(fine_tuning_job_id: str, *, after: str | Omi
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `fine_tuning_job_event`, pagination `cursor`. Python result: `SyncCursorPage[FineTuningJobEvent]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3906,7 +3914,7 @@ client.fine_tuning.jobs.pause(fine_tuning_job_id: str, *, extra_headers: Headers
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `fine_tuning_job`, subject to non-strict native/text fallback. Python result: `FineTuningJob`.
 
-**Modes:** `Options.response_mode`: `fine_tuning_job` (default), `{raw, fine_tuning_job}` or `{body, fine_tuning_job}`.
+**Modes:** the `response_mode` option: `fine_tuning_job` (default), `{raw, fine_tuning_job}` or `{body, fine_tuning_job}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3945,7 +3953,7 @@ client.fine_tuning.jobs.resume(fine_tuning_job_id: str, *, extra_headers: Header
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `fine_tuning_job`, subject to non-strict native/text fallback. Python result: `FineTuningJob`.
 
-**Modes:** `Options.response_mode`: `fine_tuning_job` (default), `{raw, fine_tuning_job}` or `{body, fine_tuning_job}`.
+**Modes:** the `response_mode` option: `fine_tuning_job` (default), `{raw, fine_tuning_job}` or `{body, fine_tuning_job}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -3990,7 +3998,7 @@ client.fine_tuning.jobs.checkpoints.list(fine_tuning_job_id: str, *, after: str 
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `fine_tuning_job_checkpoint`, pagination `cursor`. Python result: `SyncCursorPage[FineTuningJobCheckpoint]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4042,7 +4050,7 @@ client.images.create_variation(*, image: FileTypes, model: Union[str, ImageModel
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `images_response`, subject to non-strict native/text fallback. Python result: `ImagesResponse`.
 
-**Modes:** `Options.response_mode`: `images_response` (default), `{raw, images_response}` or `{body, images_response}`.
+**Modes:** the `response_mode` option: `images_response` (default), `{raw, images_response}` or `{body, images_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4105,7 +4113,7 @@ client.images.edit(*, image: Union[FileTypes, SequenceNotStr[FileTypes]], prompt
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `image_edit`, subject to non-strict native/text fallback. Python result: `ImagesResponse \| Stream[ImageEditStreamEvent]`.
 
-**Modes:** `Options.response_mode`: `image_edit` (default), `{raw, image_edit}` or `{body, image_edit}`.
+**Modes:** the `response_mode` option: `image_edit` (default), `{raw, image_edit}` or `{body, image_edit}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4167,7 +4175,7 @@ client.images.generate(*, prompt: str, background: Optional[Literal['transparent
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `images_response`, subject to non-strict native/text fallback. Python result: `ImagesResponse \| Stream[ImageGenStreamEvent]`.
 
-**Modes:** `Options.response_mode`: `images_response` (default), `{raw, images_response}` or `{body, images_response}`.
+**Modes:** the `response_mode` option: `images_response` (default), `{raw, images_response}` or `{body, images_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4210,7 +4218,7 @@ client.live.create(*, session: MediaSessionConfigParam, transport: live_create_p
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `live_create_response`, subject to non-strict native/text fallback. Python result: `LiveCreateResponse`.
 
-**Modes:** `Options.response_mode`: `live_create_response` (default), `{raw, live_create_response}` or `{body, live_create_response}`.
+**Modes:** the `response_mode` option: `live_create_response` (default), `{raw, live_create_response}` or `{body, live_create_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4254,7 +4262,7 @@ client.live.sessions.accept(session_id: str, *, session: session_accept_params.S
 
 **Result:** `{ok, Value} | {error, Error}`. `null`; raw/Body parse also returns null without discarding their bytes/metadata. Python result: `None`.
 
-**Modes:** `Options.response_mode`: `none` (default), `{raw, none}` or `{body, none}`.
+**Modes:** the `response_mode` option: `none` (default), `{raw, none}` or `{body, none}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4294,7 +4302,7 @@ client.live.sessions.download_recording(session_id: str, *, extra_headers: Heade
 
 **Result:** `{ok, Value} | {error, Error}`. Binary payload (text modes decode to UTF-8); raw/Body retain metadata and original bytes. Python result: `_legacy_response.HttpxBinaryResponseContent`.
 
-**Modes:** `Options.response_mode`: `binary` (default), `{raw, binary}` or `{body, binary}`.
+**Modes:** the `response_mode` option: `binary` (default), `{raw, binary}` or `{body, binary}`.
 
 **Mapping / differences:** Direct decoded bytes deliberately replace the Python binary wrapper; metadata/file helpers use raw/Body.
 
@@ -4336,7 +4344,7 @@ client.live.sessions.fork(session_id: str, *, transport: session_fork_params.Tra
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `session_fork_response`, subject to non-strict native/text fallback. Python result: `SessionForkResponse`.
 
-**Modes:** `Options.response_mode`: `session_fork_response` (default), `{raw, session_fork_response}` or `{body, session_fork_response}`.
+**Modes:** the `response_mode` option: `session_fork_response` (default), `{raw, session_fork_response}` or `{body, session_fork_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4375,7 +4383,7 @@ client.live.sessions.hangup(session_id: str, *, extra_headers: Headers | None = 
 
 **Result:** `{ok, Value} | {error, Error}`. `null`; raw/Body parse also returns null without discarding their bytes/metadata. Python result: `None`.
 
-**Modes:** `Options.response_mode`: `none` (default), `{raw, none}` or `{body, none}`.
+**Modes:** the `response_mode` option: `none` (default), `{raw, none}` or `{body, none}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4417,7 +4425,7 @@ client.live.sessions.refer(session_id: str, *, target_uri: str, extra_headers: H
 
 **Result:** `{ok, Value} | {error, Error}`. `null`; raw/Body parse also returns null without discarding their bytes/metadata. Python result: `None`.
 
-**Modes:** `Options.response_mode`: `none` (default), `{raw, none}` or `{body, none}`.
+**Modes:** the `response_mode` option: `none` (default), `{raw, none}` or `{body, none}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4459,7 +4467,7 @@ client.live.sessions.reject(session_id: str, *, status_code: int, extra_headers:
 
 **Result:** `{ok, Value} | {error, Error}`. `null`; raw/Body parse also returns null without discarding their bytes/metadata. Python result: `None`.
 
-**Modes:** `Options.response_mode`: `none` (default), `{raw, none}` or `{body, none}`.
+**Modes:** the `response_mode` option: `none` (default), `{raw, none}` or `{body, none}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4499,7 +4507,7 @@ client.models.list(*, extra_headers: Headers | None = None, extra_query: Query |
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `model`, pagination `single`. Python result: `SyncPage[Model]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4538,7 +4546,7 @@ client.models.retrieve(model: str, *, extra_headers: Headers | None = None, extr
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `model`, subject to non-strict native/text fallback. Python result: `Model`.
 
-**Modes:** `Options.response_mode`: `model` (default), `{raw, model}` or `{body, model}`.
+**Modes:** the `response_mode` option: `model` (default), `{raw, model}` or `{body, model}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4577,7 +4585,7 @@ client.models.delete(model: str, *, extra_headers: Headers | None = None, extra_
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `model_deleted`, subject to non-strict native/text fallback. Python result: `ModelDeleted`.
 
-**Modes:** `Options.response_mode`: `model_deleted` (default), `{raw, model_deleted}` or `{body, model_deleted}`.
+**Modes:** the `response_mode` option: `model_deleted` (default), `{raw, model_deleted}` or `{body, model_deleted}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4619,7 +4627,7 @@ client.moderations.create(*, input: Union[str, SequenceNotStr[str], Iterable[Mod
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `moderation_response`, subject to non-strict native/text fallback. Python result: `ModerationCreateResponse`.
 
-**Modes:** `Options.response_mode`: `moderation_response` (default), `{raw, moderation_response}` or `{body, moderation_response}`.
+**Modes:** the `response_mode` option: `moderation_response` (default), `{raw, moderation_response}` or `{body, moderation_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4676,7 +4684,7 @@ client.realtime.calls.accept(call_id: str, *, type: Literal['realtime'], audio: 
 
 **Result:** `{ok, Value} | {error, Error}`. `null`; raw/Body parse also returns null without discarding their bytes/metadata. Python result: `None`.
 
-**Modes:** `Options.response_mode`: `none` (default), `{raw, none}` or `{body, none}`.
+**Modes:** the `response_mode` option: `none` (default), `{raw, none}` or `{body, none}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4717,7 +4725,7 @@ client.realtime.calls.create(*, sdp: str, session: RealtimeSessionCreateRequestP
 
 **Result:** `{ok, Value} | {error, Error}`. Binary payload (text modes decode to UTF-8); raw/Body retain metadata and original bytes. Python result: `_legacy_response.HttpxBinaryResponseContent`.
 
-**Modes:** `Options.response_mode`: `binary` (default), `{raw, binary}` or `{body, binary}`.
+**Modes:** the `response_mode` option: `binary` (default), `{raw, binary}` or `{body, binary}`.
 
 **Mapping / differences:** Direct decoded bytes deliberately replace the Python binary wrapper; metadata/file helpers use raw/Body.
 
@@ -4756,7 +4764,7 @@ client.realtime.calls.hangup(call_id: str, *, extra_headers: Headers | None = No
 
 **Result:** `{ok, Value} | {error, Error}`. `null`; raw/Body parse also returns null without discarding their bytes/metadata. Python result: `None`.
 
-**Modes:** `Options.response_mode`: `none` (default), `{raw, none}` or `{body, none}`.
+**Modes:** the `response_mode` option: `none` (default), `{raw, none}` or `{body, none}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4798,7 +4806,7 @@ client.realtime.calls.refer(call_id: str, *, target_uri: str, extra_headers: Hea
 
 **Result:** `{ok, Value} | {error, Error}`. `null`; raw/Body parse also returns null without discarding their bytes/metadata. Python result: `None`.
 
-**Modes:** `Options.response_mode`: `none` (default), `{raw, none}` or `{body, none}`.
+**Modes:** the `response_mode` option: `none` (default), `{raw, none}` or `{body, none}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4840,7 +4848,7 @@ client.realtime.calls.reject(call_id: str, *, status_code: int | Omit = omit, ex
 
 **Result:** `{ok, Value} | {error, Error}`. `null`; raw/Body parse also returns null without discarding their bytes/metadata. Python result: `None`.
 
-**Modes:** `Options.response_mode`: `none` (default), `{raw, none}` or `{body, none}`.
+**Modes:** the `response_mode` option: `none` (default), `{raw, none}` or `{body, none}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4883,7 +4891,7 @@ client.realtime.client_secrets.create(*, expires_after: client_secret_create_par
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `client_secret_create_response`, subject to non-strict native/text fallback. Python result: `ClientSecretCreateResponse`.
 
-**Modes:** `Options.response_mode`: `client_secret_create_response` (default), `{raw, client_secret_create_response}` or `{body, client_secret_create_response}`.
+**Modes:** the `response_mode` option: `client_secret_create_response` (default), `{raw, client_secret_create_response}` or `{body, client_secret_create_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -4926,7 +4934,7 @@ client.realtime.translations.client_secrets.create(*, session: RealtimeTranslati
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `realtime_translation_client_secret_create_response`, subject to non-strict native/text fallback. Python result: `RealtimeTranslationClientSecretCreateResponse`.
 
-**Modes:** `Options.response_mode`: `realtime_translation_client_secret_create_response` (default), `{raw, realtime_translation_client_secret_create_response}` or `{body, realtime_translation_client_secret_create_response}`.
+**Modes:** the `response_mode` option: `realtime_translation_client_secret_create_response` (default), `{raw, realtime_translation_client_secret_create_response}` or `{body, realtime_translation_client_secret_create_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5000,7 +5008,7 @@ client.responses.create(*, access_programs: response_create_params.AccessProgram
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `responses`, subject to non-strict native/text fallback. Python result: `Response \| Stream[ResponseStreamEvent]`.
 
-**Modes:** `Options.response_mode`: `responses` (default), `{raw, responses}` or `{body, responses}`. Named `stream => true` selects the semantic SSE cursor; raw parse shares that cursor.
+**Modes:** the `response_mode` option: `responses` (default), `{raw, responses}` or `{body, responses}`. Named `stream => true` selects the semantic SSE cursor; raw parse shares that cursor.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5048,7 +5056,7 @@ client.responses.retrieve(response_id: str, *, include: List[ResponseIncludable]
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `responses`, subject to non-strict native/text fallback. Python result: `Response \| Stream[ResponseStreamEvent]`.
 
-**Modes:** `Options.response_mode`: `responses` (default), `{raw, responses}` or `{body, responses}`. Named `stream => true` selects the semantic SSE cursor; raw parse shares that cursor.
+**Modes:** the `response_mode` option: `responses` (default), `{raw, responses}` or `{body, responses}`. Named `stream => true` selects the semantic SSE cursor; raw parse shares that cursor.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5088,7 +5096,7 @@ client.responses.delete(response_id: str, *, extra_headers: Headers | None = Non
 
 **Result:** `{ok, Value} | {error, Error}`. `null`; raw/Body parse also returns null without discarding their bytes/metadata. Python result: `None`.
 
-**Modes:** `Options.response_mode`: `none` (default), `{raw, none}` or `{body, none}`.
+**Modes:** the `response_mode` option: `none` (default), `{raw, none}` or `{body, none}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5127,7 +5135,7 @@ client.responses.cancel(response_id: str, *, extra_headers: Headers | None = Non
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `responses`, subject to non-strict native/text fallback. Python result: `Response`.
 
-**Modes:** `Options.response_mode`: `responses` (default), `{raw, responses}` or `{body, responses}`.
+**Modes:** the `response_mode` option: `responses` (default), `{raw, responses}` or `{body, responses}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5175,7 +5183,7 @@ client.responses.compact(*, model: Union[Literal['gpt-6-astra', 'gpt-6.1-sol', '
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `compaction`, subject to non-strict native/text fallback. Python result: `CompactedResponse`.
 
-**Modes:** `Options.response_mode`: `compaction` (default), `{raw, compaction}` or `{body, compaction}`.
+**Modes:** the `response_mode` option: `compaction` (default), `{raw, compaction}` or `{body, compaction}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5224,7 +5232,7 @@ client.responses.input_items.list(response_id: str, *, after: str | Omit = omit,
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `response_item`, pagination `cursor`. Python result: `SyncCursorPage[ResponseItem]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5278,7 +5286,7 @@ client.responses.input_tokens.count(*, conversation: Optional[input_token_count_
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `input_token_count`, subject to non-strict native/text fallback. Python result: `InputTokenCountResponse`.
 
-**Modes:** `Options.response_mode`: `input_token_count` (default), `{raw, input_token_count}` or `{body, input_token_count}`.
+**Modes:** the `response_mode` option: `input_token_count` (default), `{raw, input_token_count}` or `{body, input_token_count}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5319,7 +5327,7 @@ client.safety.alerts.retrieve(id: str, *, extra_headers: Headers | None = None, 
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `safety_alert`, subject to non-strict native/text fallback. Python result: `SafetyAlert`.
 
-**Modes:** `Options.response_mode`: `safety_alert` (default), `{raw, safety_alert}` or `{body, safety_alert}`.
+**Modes:** the `response_mode` option: `safety_alert` (default), `{raw, safety_alert}` or `{body, safety_alert}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5360,7 +5368,7 @@ client.safety.cases.retrieve(id: str, *, extra_headers: Headers | None = None, e
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `safety_case`, subject to non-strict native/text fallback. Python result: `SafetyCase`.
 
-**Modes:** `Options.response_mode`: `safety_case` (default), `{raw, safety_case}` or `{body, safety_case}`.
+**Modes:** the `response_mode` option: `safety_case` (default), `{raw, safety_case}` or `{body, safety_case}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5402,7 +5410,7 @@ client.skills.create(*, files: Union[SequenceNotStr[FileTypes], FileTypes] | Omi
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `skill`, subject to non-strict native/text fallback. Python result: `Skill`.
 
-**Modes:** `Options.response_mode`: `skill` (default), `{raw, skill}` or `{body, skill}`.
+**Modes:** the `response_mode` option: `skill` (default), `{raw, skill}` or `{body, skill}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5441,7 +5449,7 @@ client.skills.delete(skill_id: str, *, extra_headers: Headers | None = None, ext
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `deleted_skill`, subject to non-strict native/text fallback. Python result: `DeletedSkill`.
 
-**Modes:** `Options.response_mode`: `deleted_skill` (default), `{raw, deleted_skill}` or `{body, deleted_skill}`.
+**Modes:** the `response_mode` option: `deleted_skill` (default), `{raw, deleted_skill}` or `{body, deleted_skill}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5483,7 +5491,7 @@ client.skills.list(*, after: str | Omit = omit, limit: int | Omit = omit, order:
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `skill`, pagination `cursor`. Python result: `SyncCursorPage[Skill]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5522,7 +5530,7 @@ client.skills.retrieve(skill_id: str, *, extra_headers: Headers | None = None, e
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `skill`, subject to non-strict native/text fallback. Python result: `Skill`.
 
-**Modes:** `Options.response_mode`: `skill` (default), `{raw, skill}` or `{body, skill}`.
+**Modes:** the `response_mode` option: `skill` (default), `{raw, skill}` or `{body, skill}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5564,7 +5572,7 @@ client.skills.update(skill_id: str, *, default_version: str, extra_headers: Head
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `skill`, subject to non-strict native/text fallback. Python result: `Skill`.
 
-**Modes:** `Options.response_mode`: `skill` (default), `{raw, skill}` or `{body, skill}`.
+**Modes:** the `response_mode` option: `skill` (default), `{raw, skill}` or `{body, skill}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5605,7 +5613,7 @@ client.skills.content.retrieve(skill_id: str, *, extra_headers: Headers | None =
 
 **Result:** `{ok, Value} | {error, Error}`. Binary payload (text modes decode to UTF-8); raw/Body retain metadata and original bytes. Python result: `_legacy_response.HttpxBinaryResponseContent`.
 
-**Modes:** `Options.response_mode`: `binary` (default), `{raw, binary}` or `{body, binary}`.
+**Modes:** the `response_mode` option: `binary` (default), `{raw, binary}` or `{body, binary}`.
 
 **Mapping / differences:** Direct decoded bytes deliberately replace the Python binary wrapper; metadata/file helpers use raw/Body.
 
@@ -5650,7 +5658,7 @@ client.skills.versions.create(skill_id: str, *, default: bool | Omit = omit, fil
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `skill_version`, subject to non-strict native/text fallback. Python result: `SkillVersion`.
 
-**Modes:** `Options.response_mode`: `skill_version` (default), `{raw, skill_version}` or `{body, skill_version}`.
+**Modes:** the `response_mode` option: `skill_version` (default), `{raw, skill_version}` or `{body, skill_version}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5693,7 +5701,7 @@ client.skills.versions.delete(version: str, *, skill_id: str, extra_headers: Hea
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `deleted_skill_version`, subject to non-strict native/text fallback. Python result: `DeletedSkillVersion`.
 
-**Modes:** `Options.response_mode`: `deleted_skill_version` (default), `{raw, deleted_skill_version}` or `{body, deleted_skill_version}`.
+**Modes:** the `response_mode` option: `deleted_skill_version` (default), `{raw, deleted_skill_version}` or `{body, deleted_skill_version}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5737,7 +5745,7 @@ client.skills.versions.list(skill_id: str, *, after: str | Omit = omit, limit: i
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `skill_version`, pagination `cursor`. Python result: `SyncCursorPage[SkillVersion]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5780,7 +5788,7 @@ client.skills.versions.retrieve(version: str, *, skill_id: str, extra_headers: H
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `skill_version`, subject to non-strict native/text fallback. Python result: `SkillVersion`.
 
-**Modes:** `Options.response_mode`: `skill_version` (default), `{raw, skill_version}` or `{body, skill_version}`.
+**Modes:** the `response_mode` option: `skill_version` (default), `{raw, skill_version}` or `{body, skill_version}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5825,7 +5833,7 @@ client.skills.versions.content.retrieve(version: str, *, skill_id: str, extra_he
 
 **Result:** `{ok, Value} | {error, Error}`. Binary payload (text modes decode to UTF-8); raw/Body retain metadata and original bytes. Python result: `_legacy_response.HttpxBinaryResponseContent`.
 
-**Modes:** `Options.response_mode`: `binary` (default), `{raw, binary}` or `{body, binary}`.
+**Modes:** the `response_mode` option: `binary` (default), `{raw, binary}` or `{body, binary}`.
 
 **Mapping / differences:** Direct decoded bytes deliberately replace the Python binary wrapper; metadata/file helpers use raw/Body.
 
@@ -5872,7 +5880,7 @@ client.uploads.create(*, bytes: int, filename: str, mime_type: str, purpose: Fil
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `upload`, subject to non-strict native/text fallback. Python result: `Upload`.
 
-**Modes:** `Options.response_mode`: `upload` (default), `{raw, upload}` or `{body, upload}`.
+**Modes:** the `response_mode` option: `upload` (default), `{raw, upload}` or `{body, upload}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5913,7 +5921,7 @@ client.uploads.cancel(upload_id: str, *, extra_headers: Headers | None = None, e
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `upload`, subject to non-strict native/text fallback. Python result: `Upload`.
 
-**Modes:** `Options.response_mode`: `upload` (default), `{raw, upload}` or `{body, upload}`.
+**Modes:** the `response_mode` option: `upload` (default), `{raw, upload}` or `{body, upload}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -5957,7 +5965,7 @@ client.uploads.complete(upload_id: str, *, part_ids: SequenceNotStr[str], md5: s
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `upload`, subject to non-strict native/text fallback. Python result: `Upload`.
 
-**Modes:** `Options.response_mode`: `upload` (default), `{raw, upload}` or `{body, upload}`.
+**Modes:** the `response_mode` option: `upload` (default), `{raw, upload}` or `{body, upload}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6002,7 +6010,7 @@ client.uploads.parts.create(upload_id: str, *, data: FileTypes, extra_headers: H
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `upload_part`, subject to non-strict native/text fallback. Python result: `UploadPart`.
 
-**Modes:** `Options.response_mode`: `upload_part` (default), `{raw, upload_part}` or `{body, upload_part}`.
+**Modes:** the `response_mode` option: `upload_part` (default), `{raw, upload_part}` or `{body, upload_part}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6049,7 +6057,7 @@ client.vector_stores.create(*, chunking_strategy: FileChunkingStrategyParam | Om
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `vector_store`, subject to non-strict native/text fallback. Python result: `VectorStore`.
 
-**Modes:** `Options.response_mode`: `vector_store` (default), `{raw, vector_store}` or `{body, vector_store}`.
+**Modes:** the `response_mode` option: `vector_store` (default), `{raw, vector_store}` or `{body, vector_store}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6088,7 +6096,7 @@ client.vector_stores.retrieve(vector_store_id: str, *, extra_headers: Headers | 
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `vector_store`, subject to non-strict native/text fallback. Python result: `VectorStore`.
 
-**Modes:** `Options.response_mode`: `vector_store` (default), `{raw, vector_store}` or `{body, vector_store}`.
+**Modes:** the `response_mode` option: `vector_store` (default), `{raw, vector_store}` or `{body, vector_store}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6132,7 +6140,7 @@ client.vector_stores.update(vector_store_id: str, *, expires_after: Optional[vec
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `vector_store`, subject to non-strict native/text fallback. Python result: `VectorStore`.
 
-**Modes:** `Options.response_mode`: `vector_store` (default), `{raw, vector_store}` or `{body, vector_store}`.
+**Modes:** the `response_mode` option: `vector_store` (default), `{raw, vector_store}` or `{body, vector_store}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6175,7 +6183,7 @@ client.vector_stores.list(*, after: str | Omit = omit, before: str | Omit = omit
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `vector_store`, pagination `cursor`. Python result: `SyncCursorPage[VectorStore]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6214,7 +6222,7 @@ client.vector_stores.delete(vector_store_id: str, *, extra_headers: Headers | No
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `vector_store_deleted`, subject to non-strict native/text fallback. Python result: `VectorStoreDeleted`.
 
-**Modes:** `Options.response_mode`: `vector_store_deleted` (default), `{raw, vector_store_deleted}` or `{body, vector_store_deleted}`.
+**Modes:** the `response_mode` option: `vector_store_deleted` (default), `{raw, vector_store_deleted}` or `{body, vector_store_deleted}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6260,7 +6268,7 @@ client.vector_stores.search(vector_store_id: str, *, query: Union[str, SequenceN
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `vector_store_search_response`, pagination `single`. Python result: `SyncPage[VectorStoreSearchResponse]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6307,7 +6315,7 @@ client.vector_stores.file_batches.create(vector_store_id: str, *, attributes: Op
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `vector_store_file_batch`, subject to non-strict native/text fallback. Python result: `VectorStoreFileBatch`.
 
-**Modes:** `Options.response_mode`: `vector_store_file_batch` (default), `{raw, vector_store_file_batch}` or `{body, vector_store_file_batch}`.
+**Modes:** the `response_mode` option: `vector_store_file_batch` (default), `{raw, vector_store_file_batch}` or `{body, vector_store_file_batch}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6349,7 +6357,7 @@ client.vector_stores.file_batches.retrieve(batch_id: str, *, vector_store_id: st
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `vector_store_file_batch`, subject to non-strict native/text fallback. Python result: `VectorStoreFileBatch`.
 
-**Modes:** `Options.response_mode`: `vector_store_file_batch` (default), `{raw, vector_store_file_batch}` or `{body, vector_store_file_batch}`.
+**Modes:** the `response_mode` option: `vector_store_file_batch` (default), `{raw, vector_store_file_batch}` or `{body, vector_store_file_batch}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6391,7 +6399,7 @@ client.vector_stores.file_batches.cancel(batch_id: str, *, vector_store_id: str,
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `vector_store_file_batch`, subject to non-strict native/text fallback. Python result: `VectorStoreFileBatch`.
 
-**Modes:** `Options.response_mode`: `vector_store_file_batch` (default), `{raw, vector_store_file_batch}` or `{body, vector_store_file_batch}`.
+**Modes:** the `response_mode` option: `vector_store_file_batch` (default), `{raw, vector_store_file_batch}` or `{body, vector_store_file_batch}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6440,7 +6448,7 @@ client.vector_stores.file_batches.list_files(batch_id: str, *, vector_store_id: 
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `vector_store_file`, pagination `cursor`. Python result: `SyncCursorPage[VectorStoreFile]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6486,7 +6494,7 @@ client.vector_stores.files.create(vector_store_id: str, *, file_id: str, attribu
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `vector_store_file`, subject to non-strict native/text fallback. Python result: `VectorStoreFile`.
 
-**Modes:** `Options.response_mode`: `vector_store_file` (default), `{raw, vector_store_file}` or `{body, vector_store_file}`.
+**Modes:** the `response_mode` option: `vector_store_file` (default), `{raw, vector_store_file}` or `{body, vector_store_file}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6528,7 +6536,7 @@ client.vector_stores.files.retrieve(file_id: str, *, vector_store_id: str, extra
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `vector_store_file`, subject to non-strict native/text fallback. Python result: `VectorStoreFile`.
 
-**Modes:** `Options.response_mode`: `vector_store_file` (default), `{raw, vector_store_file}` or `{body, vector_store_file}`.
+**Modes:** the `response_mode` option: `vector_store_file` (default), `{raw, vector_store_file}` or `{body, vector_store_file}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6572,7 +6580,7 @@ client.vector_stores.files.update(file_id: str, *, vector_store_id: str, attribu
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `vector_store_file`, subject to non-strict native/text fallback. Python result: `VectorStoreFile`.
 
-**Modes:** `Options.response_mode`: `vector_store_file` (default), `{raw, vector_store_file}` or `{body, vector_store_file}`.
+**Modes:** the `response_mode` option: `vector_store_file` (default), `{raw, vector_store_file}` or `{body, vector_store_file}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6618,7 +6626,7 @@ client.vector_stores.files.list(vector_store_id: str, *, after: str | Omit = omi
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `vector_store_file`, pagination `cursor`. Python result: `SyncCursorPage[VectorStoreFile]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6660,7 +6668,7 @@ client.vector_stores.files.delete(file_id: str, *, vector_store_id: str, extra_h
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `vector_store_file_deleted`, subject to non-strict native/text fallback. Python result: `VectorStoreFileDeleted`.
 
-**Modes:** `Options.response_mode`: `vector_store_file_deleted` (default), `{raw, vector_store_file_deleted}` or `{body, vector_store_file_deleted}`.
+**Modes:** the `response_mode` option: `vector_store_file_deleted` (default), `{raw, vector_store_file_deleted}` or `{body, vector_store_file_deleted}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6702,7 +6710,7 @@ client.vector_stores.files.content(file_id: str, *, vector_store_id: str, extra_
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `file_content_response`, pagination `single`. Python result: `SyncPage[FileContentResponse]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6749,7 +6757,7 @@ client.videos.create(*, prompt: str, input_reference: video_create_params.InputR
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `video`, subject to non-strict native/text fallback. Python result: `Video`.
 
-**Modes:** `Options.response_mode`: `video` (default), `{raw, video}` or `{body, video}`.
+**Modes:** the `response_mode` option: `video` (default), `{raw, video}` or `{body, video}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6790,7 +6798,7 @@ client.videos.retrieve(video_id: str, *, extra_headers: Headers | None = None, e
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `video`, subject to non-strict native/text fallback. Python result: `Video`.
 
-**Modes:** `Options.response_mode`: `video` (default), `{raw, video}` or `{body, video}`.
+**Modes:** the `response_mode` option: `video` (default), `{raw, video}` or `{body, video}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6831,7 +6839,7 @@ client.videos.list(*, after: str | Omit = omit, limit: int | Omit = omit, order:
 
 **Result:** `{ok, Value} | {error, Error}`. Page; item cast `video`, pagination `conversation_cursor`. Python result: `SyncConversationCursorPage[Video]`.
 
-**Modes:** `Options.response_mode`: `page` (default), `{raw, page}` or `{body, page}`.
+**Modes:** the `response_mode` option: `page` (default), `{raw, page}` or `{body, page}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6872,7 +6880,7 @@ client.videos.delete(video_id: str, *, extra_headers: Headers | None = None, ext
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `video_delete_response`, subject to non-strict native/text fallback. Python result: `VideoDeleteResponse`.
 
-**Modes:** `Options.response_mode`: `video_delete_response` (default), `{raw, video_delete_response}` or `{body, video_delete_response}`.
+**Modes:** the `response_mode` option: `video_delete_response` (default), `{raw, video_delete_response}` or `{body, video_delete_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6918,7 +6926,7 @@ client.videos.create_character(*, name: str, video: FileTypes, extra_headers: He
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `video_create_character_response`, subject to non-strict native/text fallback. Python result: `VideoCreateCharacterResponse`.
 
-**Modes:** `Options.response_mode`: `video_create_character_response` (default), `{raw, video_create_character_response}` or `{body, video_create_character_response}`.
+**Modes:** the `response_mode` option: `video_create_character_response` (default), `{raw, video_create_character_response}` or `{body, video_create_character_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -6961,7 +6969,7 @@ client.videos.download_content(video_id: str, *, variant: Literal['video', 'thum
 
 **Result:** `{ok, Value} | {error, Error}`. Binary payload (text modes decode to UTF-8); raw/Body retain metadata and original bytes. Python result: `_legacy_response.HttpxBinaryResponseContent`.
 
-**Modes:** `Options.response_mode`: `binary` (default), `{raw, binary}` or `{body, binary}`.
+**Modes:** the `response_mode` option: `binary` (default), `{raw, binary}` or `{body, binary}`.
 
 **Mapping / differences:** Direct decoded bytes deliberately replace the Python binary wrapper; metadata/file helpers use raw/Body.
 
@@ -7003,7 +7011,7 @@ client.videos.edit(*, prompt: str, video: video_edit_params.Video, extra_headers
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `video`, subject to non-strict native/text fallback. Python result: `Video`.
 
-**Modes:** `Options.response_mode`: `video` (default), `{raw, video}` or `{body, video}`.
+**Modes:** the `response_mode` option: `video` (default), `{raw, video}` or `{body, video}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -7046,7 +7054,7 @@ client.videos.extend(*, prompt: str, seconds: VideoSeconds, video: video_extend_
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `video`, subject to non-strict native/text fallback. Python result: `Video`.
 
-**Modes:** `Options.response_mode`: `video` (default), `{raw, video}` or `{body, video}`.
+**Modes:** the `response_mode` option: `video` (default), `{raw, video}` or `{body, video}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -7087,7 +7095,7 @@ client.videos.get_character(character_id: str, *, extra_headers: Headers | None 
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `video_get_character_response`, subject to non-strict native/text fallback. Python result: `VideoGetCharacterResponse`.
 
-**Modes:** `Options.response_mode`: `video_get_character_response` (default), `{raw, video_get_character_response}` or `{body, video_get_character_response}`.
+**Modes:** the `response_mode` option: `video_get_character_response` (default), `{raw, video_get_character_response}` or `{body, video_get_character_response}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -7130,7 +7138,7 @@ client.videos.remix(video_id: str, *, prompt: str, extra_headers: Headers | None
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `video`, subject to non-strict native/text fallback. Python result: `Video`.
 
-**Modes:** `Options.response_mode`: `video` (default), `{raw, video}` or `{body, video}`.
+**Modes:** the `response_mode` option: `video` (default), `{raw, video}` or `{body, video}`.
 
 **Mapping / differences:** Common tagged results, finite descriptors, omission/null and serialization differences above apply; no extra endpoint-specific conversion is implied.
 
@@ -7172,7 +7180,7 @@ Create an organization admin API key. `POST /organization/admin_api_keys`.
 
 Python: `client.admin.organization.admin_api_keys.create(*, name: str, expires_in_seconds: int | Omit = omit, **options) -> AdminAPIKeyCreateResponse`.
 
-Erlang: `openai_admin_organization_admin_api_keys:create(Client, Params)` / `openai_admin_organization_admin_api_keys:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_admin_api_keys:create(Client, Params)` / `openai_admin_organization_admin_api_keys:create(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7197,7 +7205,7 @@ Delete an organization admin API key. `DELETE /organization/admin_api_keys/{key_
 
 Python: `client.admin.organization.admin_api_keys.delete(key_id: str, **options) -> AdminAPIKeyDeleteResponse`.
 
-Erlang: `openai_admin_organization_admin_api_keys:delete(Client, ID)` / `openai_admin_organization_admin_api_keys:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_admin_api_keys:delete(Client, ID)` / `openai_admin_organization_admin_api_keys:delete(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7221,7 +7229,7 @@ List organization API keys. `GET /organization/admin_api_keys`.
 
 Python: `client.admin.organization.admin_api_keys.list(*, after: Optional[str] | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncCursorPage[AdminAPIKey]`.
 
-Erlang: `openai_admin_organization_admin_api_keys:list(Client, Params)` / `openai_admin_organization_admin_api_keys:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_admin_api_keys:list(Client, Params)` / `openai_admin_organization_admin_api_keys:list(Client, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7247,7 +7255,7 @@ Retrieve a single organization API key. `GET /organization/admin_api_keys/{key_i
 
 Python: `client.admin.organization.admin_api_keys.retrieve(key_id: str, **options) -> AdminAPIKey`.
 
-Erlang: `openai_admin_organization_admin_api_keys:retrieve(Client, ID)` / `openai_admin_organization_admin_api_keys:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_admin_api_keys:retrieve(Client, ID)` / `openai_admin_organization_admin_api_keys:retrieve(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7271,7 +7279,7 @@ List user actions and configuration changes within this organization.. `GET /org
 
 Python: `client.admin.organization.audit_logs.list(*, actor_emails: SequenceNotStr[str] | Omit = omit, actor_ids: SequenceNotStr[str] | Omit = omit, after: str | Omit = omit, before: str | Omit = omit, effective_at: audit_log_list_params.EffectiveAt | Omit = omit, event_types: List[Literal['api_key.created', 'api_key.updated', 'api_key.deleted', 'certificate.created', 'certificate.updated', 'certificate.deleted', 'certificates.activated', 'certificates.deactivated', 'checkpoint.permission.created', 'checkpoint.permission.deleted', 'external_key.registered', 'external_key.removed', 'external_storage.registered', 'external_storage.removed', 'group.created', 'group.updated', 'group.deleted', 'invite.sent', 'invite.accepted', 'invite.deleted', 'ip_allowlist.created', 'ip_allowlist.updated', 'ip_allowlist.deleted', 'ip_allowlist.config.activated', 'ip_allowlist.config.deactivated', 'login.succeeded', 'login.failed', 'logout.succeeded', 'logout.failed', 'organization.updated', 'project.created', 'project.updated', 'project.archived', 'project.deleted', 'rate_limit.updated', 'rate_limit.deleted', 'resource.deleted', 'tunnel.created', 'tunnel.updated', 'tunnel.deleted', 'workload_identity_provider.created', 'workload_identity_provider.updated', 'workload_identity_provider.deleted', 'workload_identity_provider_mapping.created', 'workload_identity_provider_mapping.updated', 'workload_identity_provider_mapping.deleted', 'role.created', 'role.updated', 'role.deleted', 'role.assignment.created', 'role.assignment.deleted', 'role.bound_to_resource', 'role.unbound_from_resource', 'scim.enabled', 'scim.disabled', 'service_account.created', 'service_account.updated', 'service_account.deleted', 'user.added', 'user.updated', 'user.deleted', 'tenant.metadata.updated', 'tenant.microsoft_entra_mapping.upserted', 'tenant.microsoft_entra_mapping.deleted', 'tenant.workload_identity.provider.created', 'tenant.workload_identity.provider.updated', 'tenant.workload_identity.provider.archived', 'tenant.workload_identity.mapping.created', 'tenant.workload_identity.mapping.updated', 'tenant.workload_identity.mapping.archived', 'tenant.workload_identity.binding.created', 'tenant.workload_identity.principal.provisioned', 'tenant.workload_identity.access_token.issued', 'tenant.admin_api_key.created', 'tenant.admin_api_key.updated', 'tenant.admin_api_key.deleted', 'tenant.project_api_key.created', 'tenant.trusted_access.business_verification.started', 'tenant.trusted_access.application.submitted', 'tenant.chatgpt_access_token.revoked', 'tenant.migration.completed', 'tenant.sso.migrated', 'tenant.domains.migrated', 'tenant.sso_connection.created', 'tenant.sso_connection.updated', 'tenant.sso_connection.deleted', 'tenant.sso_connection.setup.started', 'tenant.policy.created', 'tenant.policy.updated', 'tenant.policy.deleted', 'tenant.policy.attached', 'tenant.policy.detached', 'tenant.principal_authentication_policy.resolved', 'tenant.scim.setup.started', 'tenant.scim.deletion.requested', 'tenant.scim.directory.created', 'tenant.product_access_policy.updated', 'tenant.resource_share_grant.created', 'tenant.resource_share_grant.updated', 'tenant.resource_share_grant.accepted', 'tenant.resource_share_grant.declined', 'tenant.resource_share_grant.revoked', 'tenant.resource_share_grant.deleted', 'tenant.service_account.updated', 'tenant.service_account.deleted', 'tenant.service_account.token.revoked', 'tenant.billing.overage_limit.updated', 'tenant.billing.alerts.updated', 'tenant.billing.info.updated', 'tenant.usage_limit.workspace.updated', 'tenant.usage_limit.group.updated', 'tenant.usage_limit.user.updated', 'tenant.usage_limit.increase_request.updated', 'tenant.usage_limit.increase_request.resolved', 'tenant.group.created', 'tenant.group.updated', 'tenant.group.deleted', 'tenant.group.member.added', 'tenant.group.member.removed', 'tenant.migration_rollout.status.updated', 'tenant.migration_rollout.tier.updated', 'tenant.role.metadata.updated', 'tenant.custom_role.created', 'tenant.custom_role.updated', 'tenant.custom_role.deleted', 'tenant.role_assignment.created', 'tenant.role_assignment.deleted', 'tenant.resource_role_assignment.created', 'tenant.resource_role_assignment.deleted', 'tenant.resource_access.updated', 'tenant.resource_access.deleted', 'tenant.ads_account.onboarding.redemption', 'tenant.session_policy.created', 'tenant.session_policy.updated', 'tenant.session_policy.deleted', 'tenant.session_revocation.started', 'tenant.third_party_app_policy.updated', 'tenant.user.added', 'tenant.user.updated', 'tenant.user.removed', 'tenant.user.looked_up', 'tenant.user.invited', 'tenant.membership.revoked', 'tenant.api_organization_invite.upserted', 'tenant.api_organization_invite.deleted', 'tenant.chatgpt_workspace_invite.upserted', 'tenant.membership.accepted', 'tenant.membership.declined', 'tenant.workspace_invite_email_settings.updated']] | Omit = omit, limit: int | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, resource_ids: SequenceNotStr[str] | Omit = omit, tenant_only: bool | Omit = omit, **options) -> SyncConversationCursorPage[AuditLogListResponse]`.
 
-Erlang: `openai_admin_organization_audit_logs:list(Client, Params)` / `openai_admin_organization_audit_logs:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_audit_logs:list(Client, Params)` / `openai_admin_organization_audit_logs:list(Client, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7304,7 +7312,7 @@ Activate certificates at the organization level.. `POST /organization/certificat
 
 Python: `client.admin.organization.certificates.activate(*, certificate_ids: SequenceNotStr[str], **options) -> SyncPage[CertificateActivateResponse]`.
 
-Erlang: `openai_admin_organization_certificates:activate(Client, Params)` / `openai_admin_organization_certificates:activate(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_certificates:activate(Client, Params)` / `openai_admin_organization_certificates:activate(Client, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7328,7 +7336,7 @@ Upload a certificate to the organization.. `POST /organization/certificates`.
 
 Python: `client.admin.organization.certificates.create(*, certificate: str, name: str | Omit = omit, **options) -> Certificate`.
 
-Erlang: `openai_admin_organization_certificates:create(Client, Params)` / `openai_admin_organization_certificates:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_certificates:create(Client, Params)` / `openai_admin_organization_certificates:create(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7353,7 +7361,7 @@ Deactivate certificates at the organization level.. `POST /organization/certific
 
 Python: `client.admin.organization.certificates.deactivate(*, certificate_ids: SequenceNotStr[str], **options) -> SyncPage[CertificateDeactivateResponse]`.
 
-Erlang: `openai_admin_organization_certificates:deactivate(Client, Params)` / `openai_admin_organization_certificates:deactivate(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_certificates:deactivate(Client, Params)` / `openai_admin_organization_certificates:deactivate(Client, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7377,7 +7385,7 @@ Delete a certificate from the organization.. `DELETE /organization/certificates/
 
 Python: `client.admin.organization.certificates.delete(certificate_id: str, **options) -> CertificateDeleteResponse`.
 
-Erlang: `openai_admin_organization_certificates:delete(Client, ID)` / `openai_admin_organization_certificates:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_certificates:delete(Client, ID)` / `openai_admin_organization_certificates:delete(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7401,7 +7409,7 @@ List uploaded certificates for this organization.. `GET /organization/certificat
 
 Python: `client.admin.organization.certificates.list(*, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncConversationCursorPage[CertificateListResponse]`.
 
-Erlang: `openai_admin_organization_certificates:list(Client, Params)` / `openai_admin_organization_certificates:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_certificates:list(Client, Params)` / `openai_admin_organization_certificates:list(Client, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7427,7 +7435,7 @@ Get a certificate that has been uploaded to the organization.. `GET /organizatio
 
 Python: `client.admin.organization.certificates.retrieve(certificate_id: str, *, include: List[Literal['content']] | Omit = omit, **options) -> Certificate`.
 
-Erlang: `openai_admin_organization_certificates:retrieve(Client, ID, Params)` / `openai_admin_organization_certificates:retrieve(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_certificates:retrieve(Client, ID, Params)` / `openai_admin_organization_certificates:retrieve(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7452,7 +7460,7 @@ Modify a certificate.. `POST /organization/certificates/{certificate_id}`.
 
 Python: `client.admin.organization.certificates.update(certificate_id: str, *, name: str | Omit = omit, **options) -> Certificate`.
 
-Erlang: `openai_admin_organization_certificates:update(Client, ID, Params)` / `openai_admin_organization_certificates:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_certificates:update(Client, ID, Params)` / `openai_admin_organization_certificates:update(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7477,7 +7485,7 @@ Retrieves organization data retention controls.. `GET /organization/data_retenti
 
 Python: `client.admin.organization.data_retention.retrieve(**options) -> OrganizationDataRetention`.
 
-Erlang: `openai_admin_organization_data_retention:retrieve(Client)` / `openai_admin_organization_data_retention:retrieve(Client, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_data_retention:retrieve(Client)` / `openai_admin_organization_data_retention:retrieve(Client, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7501,7 +7509,7 @@ Updates organization data retention controls.. `POST /organization/data_retentio
 
 Python: `client.admin.organization.data_retention.update(*, retention_type: Literal['zero_data_retention', 'modified_abuse_monitoring', 'enhanced_zero_data_retention', 'enhanced_modified_abuse_monitoring'], **options) -> OrganizationDataRetention`.
 
-Erlang: `openai_admin_organization_data_retention:update(Client, Params)` / `openai_admin_organization_data_retention:update(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_data_retention:update(Client, Params)` / `openai_admin_organization_data_retention:update(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7525,7 +7533,7 @@ value = client.admin.organization.data_retention.update(retention_type='zero_dat
 
 Python: `client.admin.organization.external_keys.create(*, external_id: str | Omit = omit, kms_arn: str | Omit = omit, name: str, role_arn: str | Omit = omit, type: Literal['aws'] | Literal['gcp'] | Literal['azure'] | Literal['oci'], purpose: Union[Literal['ekm'], Literal['psp_decryption']] | Omit = omit, audience: str | Omit = omit, kms_key_location: str | Omit = omit, kms_key_name: str | Omit = omit, kms_key_ring_name: str | Omit = omit, kms_project_id: str | Omit = omit, workload_identity_pool_id: str | Omit = omit, workload_identity_project_number: str | Omit = omit, workload_identity_provider_id: str | Omit = omit, kms_key_version: str | Omit = omit, key_name: str | Omit = omit, tenant_id: str | Omit = omit, vault_uri: str | Omit = omit, key_version: str | Omit = omit, key_ocid: str | Omit = omit, region: str | Omit = omit, vault_ocid: str | Omit = omit, key_version_ocid: str | Omit = omit, **options) -> ExternalKey`.
 
-Erlang: `openai_admin_organization_external_keys:create(Client, Params)` / `openai_admin_organization_external_keys:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_external_keys:create(Client, Params)` / `openai_admin_organization_external_keys:create(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7571,7 +7579,7 @@ Delete an external key config for the user's organization. `DELETE /organization
 
 Python: `client.admin.organization.external_keys.delete(external_key_id: str, **options) -> ExternalKey`.
 
-Erlang: `openai_admin_organization_external_keys:delete(Client, ID)` / `openai_admin_organization_external_keys:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_external_keys:delete(Client, ID)` / `openai_admin_organization_external_keys:delete(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7595,7 +7603,7 @@ List the external key configs registered on the user's organization. `GET /organ
 
 Python: `client.admin.organization.external_keys.list(*, after: Optional[str] | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, purpose: Literal['ekm', 'psp_decryption'] | Omit = omit, **options) -> SyncCursorPage[ExternalKey]`.
 
-Erlang: `openai_admin_organization_external_keys:list(Client, Params)` / `openai_admin_organization_external_keys:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_external_keys:list(Client, Params)` / `openai_admin_organization_external_keys:list(Client, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7622,7 +7630,7 @@ Retrieve a stored external key registration for the user's organization.. `GET /
 
 Python: `client.admin.organization.external_keys.retrieve(external_key_id: str, **options) -> ExternalKey`.
 
-Erlang: `openai_admin_organization_external_keys:retrieve(Client, ID)` / `openai_admin_organization_external_keys:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_external_keys:retrieve(Client, ID)` / `openai_admin_organization_external_keys:retrieve(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7646,7 +7654,7 @@ Validate an external key config for the user's organization. `POST /organization
 
 Python: `client.admin.organization.external_keys.validate(external_key_id: str, **options) -> ExternalKeyValidateResponse`.
 
-Erlang: `openai_admin_organization_external_keys:validate(Client, ID)` / `openai_admin_organization_external_keys:validate(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_external_keys:validate(Client, ID)` / `openai_admin_organization_external_keys:validate(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7670,7 +7678,7 @@ Register one customer-managed external storage configuration.. `POST /organizati
 
 Python: `client.admin.organization.external_storage.create(*, project_id: str, provider: external_storage_create_params.Provider, **options) -> ExternalStorageConfiguration`.
 
-Erlang: `openai_admin_organization_external_storage:create(Client, Params)` / `openai_admin_organization_external_storage:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_external_storage:create(Client, Params)` / `openai_admin_organization_external_storage:create(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7695,7 +7703,7 @@ Disconnect a customer-managed external storage configuration.. `DELETE /organiza
 
 Python: `client.admin.organization.external_storage.delete(external_storage_id: str, **options) -> ExternalStorageDeleted`.
 
-Erlang: `openai_admin_organization_external_storage:delete(Client, ID)` / `openai_admin_organization_external_storage:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_external_storage:delete(Client, ID)` / `openai_admin_organization_external_storage:delete(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7719,7 +7727,7 @@ List the organization's customer-managed external storage configurations.. `GET 
 
 Python: `client.admin.organization.external_storage.list(*, after: Optional[str] | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, project_id: Optional[str] | Omit = omit, **options) -> SyncCursorPage[ExternalStorageConfiguration]`.
 
-Erlang: `openai_admin_organization_external_storage:list(Client, Params)` / `openai_admin_organization_external_storage:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_external_storage:list(Client, Params)` / `openai_admin_organization_external_storage:list(Client, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7746,7 +7754,7 @@ Get one customer-managed external storage configuration.. `GET /organization/ext
 
 Python: `client.admin.organization.external_storage.retrieve(external_storage_id: str, **options) -> ExternalStorageConfiguration`.
 
-Erlang: `openai_admin_organization_external_storage:retrieve(Client, ID)` / `openai_admin_organization_external_storage:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_external_storage:retrieve(Client, ID)` / `openai_admin_organization_external_storage:retrieve(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7770,7 +7778,7 @@ Validate one customer-managed external storage configuration.. `POST /organizati
 
 Python: `client.admin.organization.external_storage.validate(external_storage_id: str, **options) -> ExternalStorageConfiguration`.
 
-Erlang: `openai_admin_organization_external_storage:validate(Client, ID)` / `openai_admin_organization_external_storage:validate(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_external_storage:validate(Client, ID)` / `openai_admin_organization_external_storage:validate(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7794,7 +7802,7 @@ Creates a new group in the organization.. `POST /organization/groups`.
 
 Python: `client.admin.organization.groups.create(*, name: str, **options) -> Group`.
 
-Erlang: `openai_admin_organization_groups:create(Client, Params)` / `openai_admin_organization_groups:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_groups:create(Client, Params)` / `openai_admin_organization_groups:create(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7818,7 +7826,7 @@ Deletes a group from the organization.. `DELETE /organization/groups/{group_id}`
 
 Python: `client.admin.organization.groups.delete(group_id: str, **options) -> GroupDeleteResponse`.
 
-Erlang: `openai_admin_organization_groups:delete(Client, ID)` / `openai_admin_organization_groups:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_groups:delete(Client, ID)` / `openai_admin_organization_groups:delete(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7842,7 +7850,7 @@ Lists all groups in the organization.. `GET /organization/groups`.
 
 Python: `client.admin.organization.groups.list(*, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[Group]`.
 
-Erlang: `openai_admin_organization_groups:list(Client, Params)` / `openai_admin_organization_groups:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_groups:list(Client, Params)` / `openai_admin_organization_groups:list(Client, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7868,7 +7876,7 @@ Retrieves a group.. `GET /organization/groups/{group_id}`.
 
 Python: `client.admin.organization.groups.retrieve(group_id: str, **options) -> Group`.
 
-Erlang: `openai_admin_organization_groups:retrieve(Client, ID)` / `openai_admin_organization_groups:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_groups:retrieve(Client, ID)` / `openai_admin_organization_groups:retrieve(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7892,7 +7900,7 @@ Updates a group's information.. `POST /organization/groups/{group_id}`.
 
 Python: `client.admin.organization.groups.update(group_id: str, *, name: str, **options) -> GroupUpdateResponse`.
 
-Erlang: `openai_admin_organization_groups:update(Client, ID, Params)` / `openai_admin_organization_groups:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_groups:update(Client, ID, Params)` / `openai_admin_organization_groups:update(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7917,7 +7925,7 @@ Assigns an organization role to a group within the organization.. `POST /organiz
 
 Python: `client.admin.organization.groups.roles.create(group_id: str, *, role_id: str, **options) -> RoleCreateResponse`.
 
-Erlang: `openai_admin_organization_groups_roles:create(Client, ID, Params)` / `openai_admin_organization_groups_roles:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_groups_roles:create(Client, ID, Params)` / `openai_admin_organization_groups_roles:create(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7942,7 +7950,7 @@ Unassigns an organization role from a group within the organization.. `DELETE /o
 
 Python: `client.admin.organization.groups.roles.delete(role_id: str, *, group_id: str, **options) -> RoleDeleteResponse`.
 
-Erlang: `openai_admin_organization_groups_roles:delete(Client, IDs)` / `openai_admin_organization_groups_roles:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_groups_roles:delete(Client, IDs)` / `openai_admin_organization_groups_roles:delete(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7967,7 +7975,7 @@ Lists the organization roles assigned to a group within the organization.. `GET 
 
 Python: `client.admin.organization.groups.roles.list(group_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[RoleListResponse]`.
 
-Erlang: `openai_admin_organization_groups_roles:list(Client, ID, Params)` / `openai_admin_organization_groups_roles:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_groups_roles:list(Client, ID, Params)` / `openai_admin_organization_groups_roles:list(Client, ID, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -7994,7 +8002,7 @@ Retrieves an organization role assigned to a group.. `GET /organization/groups/{
 
 Python: `client.admin.organization.groups.roles.retrieve(role_id: str, *, group_id: str, **options) -> RoleRetrieveResponse`.
 
-Erlang: `openai_admin_organization_groups_roles:retrieve(Client, IDs)` / `openai_admin_organization_groups_roles:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_groups_roles:retrieve(Client, IDs)` / `openai_admin_organization_groups_roles:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8019,7 +8027,7 @@ Adds a user to a group.. `POST /organization/groups/{group_id}/users`.
 
 Python: `client.admin.organization.groups.users.create(group_id: str, *, user_id: str, **options) -> UserCreateResponse`.
 
-Erlang: `openai_admin_organization_groups_users:create(Client, ID, Params)` / `openai_admin_organization_groups_users:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_groups_users:create(Client, ID, Params)` / `openai_admin_organization_groups_users:create(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8044,7 +8052,7 @@ Removes a user from a group.. `DELETE /organization/groups/{group_id}/users/{use
 
 Python: `client.admin.organization.groups.users.delete(user_id: str, *, group_id: str, **options) -> UserDeleteResponse`.
 
-Erlang: `openai_admin_organization_groups_users:delete(Client, IDs)` / `openai_admin_organization_groups_users:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_groups_users:delete(Client, IDs)` / `openai_admin_organization_groups_users:delete(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8069,7 +8077,7 @@ Lists the users assigned to a group.. `GET /organization/groups/{group_id}/users
 
 Python: `client.admin.organization.groups.users.list(group_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[OrganizationGroupUser]`.
 
-Erlang: `openai_admin_organization_groups_users:list(Client, ID, Params)` / `openai_admin_organization_groups_users:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_groups_users:list(Client, ID, Params)` / `openai_admin_organization_groups_users:list(Client, ID, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8096,7 +8104,7 @@ Retrieves a user in a group.. `GET /organization/groups/{group_id}/users/{user_i
 
 Python: `client.admin.organization.groups.users.retrieve(user_id: str, *, group_id: str, **options) -> UserRetrieveResponse`.
 
-Erlang: `openai_admin_organization_groups_users:retrieve(Client, IDs)` / `openai_admin_organization_groups_users:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_groups_users:retrieve(Client, IDs)` / `openai_admin_organization_groups_users:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8121,7 +8129,7 @@ Create an invite for a user to the organization.. `POST /organization/invites`.
 
 Python: `client.admin.organization.invites.create(*, email: str, role: Literal['reader', 'owner'], projects: Iterable[invite_create_params.Project] | Omit = omit, **options) -> Invite`.
 
-Erlang: `openai_admin_organization_invites:create(Client, Params)` / `openai_admin_organization_invites:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_invites:create(Client, Params)` / `openai_admin_organization_invites:create(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8147,7 +8155,7 @@ Delete an invite.. `DELETE /organization/invites/{invite_id}`.
 
 Python: `client.admin.organization.invites.delete(invite_id: str, **options) -> InviteDeleteResponse`.
 
-Erlang: `openai_admin_organization_invites:delete(Client, ID)` / `openai_admin_organization_invites:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_invites:delete(Client, ID)` / `openai_admin_organization_invites:delete(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8171,7 +8179,7 @@ Returns a list of invites in the organization.. `GET /organization/invites`.
 
 Python: `client.admin.organization.invites.list(*, after: str | Omit = omit, limit: int | Omit = omit, **options) -> SyncConversationCursorPage[Invite]`.
 
-Erlang: `openai_admin_organization_invites:list(Client, Params)` / `openai_admin_organization_invites:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_invites:list(Client, Params)` / `openai_admin_organization_invites:list(Client, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8196,7 +8204,7 @@ Retrieves an invite.. `GET /organization/invites/{invite_id}`.
 
 Python: `client.admin.organization.invites.retrieve(invite_id: str, **options) -> Invite`.
 
-Erlang: `openai_admin_organization_invites:retrieve(Client, ID)` / `openai_admin_organization_invites:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_invites:retrieve(Client, ID)` / `openai_admin_organization_invites:retrieve(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8220,7 +8228,7 @@ Archives a project in the organization.. `POST /organization/projects/{project_i
 
 Python: `client.admin.organization.projects.archive(project_id: str, **options) -> Project`.
 
-Erlang: `openai_admin_organization_projects:archive(Client, ID)` / `openai_admin_organization_projects:archive(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects:archive(Client, ID)` / `openai_admin_organization_projects:archive(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8244,7 +8252,7 @@ Create a new project in the organization.. `POST /organization/projects`.
 
 Python: `client.admin.organization.projects.create(*, name: str, external_key_id: Optional[str] | Omit = omit, geography: Optional[str] | Omit = omit, residency: Optional[ProjectResidency] | Omit = omit, **options) -> Project`.
 
-Erlang: `openai_admin_organization_projects:create(Client, Params)` / `openai_admin_organization_projects:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects:create(Client, Params)` / `openai_admin_organization_projects:create(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8271,7 +8279,7 @@ Returns a list of projects.. `GET /organization/projects`.
 
 Python: `client.admin.organization.projects.list(*, after: str | Omit = omit, include_archived: bool | Omit = omit, limit: int | Omit = omit, **options) -> SyncConversationCursorPage[Project]`.
 
-Erlang: `openai_admin_organization_projects:list(Client, Params)` / `openai_admin_organization_projects:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects:list(Client, Params)` / `openai_admin_organization_projects:list(Client, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8297,7 +8305,7 @@ Retrieves a project.. `GET /organization/projects/{project_id}`.
 
 Python: `client.admin.organization.projects.retrieve(project_id: str, **options) -> Project`.
 
-Erlang: `openai_admin_organization_projects:retrieve(Client, ID)` / `openai_admin_organization_projects:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects:retrieve(Client, ID)` / `openai_admin_organization_projects:retrieve(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8321,7 +8329,7 @@ Modifies a project in the organization.. `POST /organization/projects/{project_i
 
 Python: `client.admin.organization.projects.update(project_id: str, *, external_key_id: Optional[str] | Omit = omit, geography: Optional[str] | Omit = omit, name: Optional[str] | Omit = omit, **options) -> Project`.
 
-Erlang: `openai_admin_organization_projects:update(Client, ID, Params)` / `openai_admin_organization_projects:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects:update(Client, ID, Params)` / `openai_admin_organization_projects:update(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8348,7 +8356,7 @@ Deletes an API key from the project, including keys owned by service accounts.. 
 
 Python: `client.admin.organization.projects.api_keys.delete(api_key_id: str, *, project_id: str, **options) -> APIKeyDeleteResponse`.
 
-Erlang: `openai_admin_organization_projects_api_keys:delete(Client, IDs)` / `openai_admin_organization_projects_api_keys:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_api_keys:delete(Client, IDs)` / `openai_admin_organization_projects_api_keys:delete(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8373,7 +8381,7 @@ Returns a list of API keys in the project.. `GET /organization/projects/{project
 
 Python: `client.admin.organization.projects.api_keys.list(project_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, owner_project_access: Literal['active', 'inactive', 'any'] | Omit = omit, **options) -> SyncConversationCursorPage[ProjectAPIKey]`.
 
-Erlang: `openai_admin_organization_projects_api_keys:list(Client, ID, Params)` / `openai_admin_organization_projects_api_keys:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_api_keys:list(Client, ID, Params)` / `openai_admin_organization_projects_api_keys:list(Client, ID, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8400,7 +8408,7 @@ Retrieves an API key in the project.. `GET /organization/projects/{project_id}/a
 
 Python: `client.admin.organization.projects.api_keys.retrieve(api_key_id: str, *, project_id: str, **options) -> ProjectAPIKey`.
 
-Erlang: `openai_admin_organization_projects_api_keys:retrieve(Client, IDs)` / `openai_admin_organization_projects_api_keys:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_api_keys:retrieve(Client, IDs)` / `openai_admin_organization_projects_api_keys:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8425,7 +8433,7 @@ Updates the scopes and/or expiration of an existing API key in the project,. `PO
 
 Python: `client.admin.organization.projects.api_keys.update(api_key_id: str, *, project_id: str, expires_in_seconds: int | Omit = omit, scopes: SequenceNotStr[str] | Omit = omit, **options) -> ProjectAPIKey`.
 
-Erlang: `openai_admin_organization_projects_api_keys:update(Client, IDs, Params)` / `openai_admin_organization_projects_api_keys:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_api_keys:update(Client, IDs, Params)` / `openai_admin_organization_projects_api_keys:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8452,7 +8460,7 @@ Activate certificates at the project level.. `POST /organization/projects/{proje
 
 Python: `client.admin.organization.projects.certificates.activate(project_id: str, *, certificate_ids: SequenceNotStr[str], **options) -> SyncPage[CertificateActivateResponse]`.
 
-Erlang: `openai_admin_organization_projects_certificates:activate(Client, ID, Params)` / `openai_admin_organization_projects_certificates:activate(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_certificates:activate(Client, ID, Params)` / `openai_admin_organization_projects_certificates:activate(Client, ID, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8477,7 +8485,7 @@ Deactivate certificates at the project level.. `POST /organization/projects/{pro
 
 Python: `client.admin.organization.projects.certificates.deactivate(project_id: str, *, certificate_ids: SequenceNotStr[str], **options) -> SyncPage[CertificateDeactivateResponse]`.
 
-Erlang: `openai_admin_organization_projects_certificates:deactivate(Client, ID, Params)` / `openai_admin_organization_projects_certificates:deactivate(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_certificates:deactivate(Client, ID, Params)` / `openai_admin_organization_projects_certificates:deactivate(Client, ID, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8502,7 +8510,7 @@ List certificates for this project.. `GET /organization/projects/{project_id}/ce
 
 Python: `client.admin.organization.projects.certificates.list(project_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncConversationCursorPage[CertificateListResponse]`.
 
-Erlang: `openai_admin_organization_projects_certificates:list(Client, ID, Params)` / `openai_admin_organization_projects_certificates:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_certificates:list(Client, ID, Params)` / `openai_admin_organization_projects_certificates:list(Client, ID, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8529,7 +8537,7 @@ Retrieves project data retention controls.. `GET /organization/projects/{project
 
 Python: `client.admin.organization.projects.data_retention.retrieve(project_id: str, **options) -> ProjectDataRetention`.
 
-Erlang: `openai_admin_organization_projects_data_retention:retrieve(Client, ID)` / `openai_admin_organization_projects_data_retention:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_data_retention:retrieve(Client, ID)` / `openai_admin_organization_projects_data_retention:retrieve(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8553,7 +8561,7 @@ Updates project data retention controls.. `POST /organization/projects/{project_
 
 Python: `client.admin.organization.projects.data_retention.update(project_id: str, *, retention_type: Literal['organization_default', 'none', 'zero_data_retention', 'modified_abuse_monitoring', 'enhanced_zero_data_retention', 'enhanced_modified_abuse_monitoring'], **options) -> ProjectDataRetention`.
 
-Erlang: `openai_admin_organization_projects_data_retention:update(Client, ID, Params)` / `openai_admin_organization_projects_data_retention:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_data_retention:update(Client, ID, Params)` / `openai_admin_organization_projects_data_retention:update(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8578,7 +8586,7 @@ Grants a group access to a project.. `POST /organization/projects/{project_id}/g
 
 Python: `client.admin.organization.projects.groups.create(project_id: str, *, group_id: str, role: str, **options) -> ProjectGroup`.
 
-Erlang: `openai_admin_organization_projects_groups:create(Client, ID, Params)` / `openai_admin_organization_projects_groups:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_groups:create(Client, ID, Params)` / `openai_admin_organization_projects_groups:create(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8604,7 +8612,7 @@ Revokes a group's access to a project.. `DELETE /organization/projects/{project_
 
 Python: `client.admin.organization.projects.groups.delete(group_id: str, *, project_id: str, **options) -> GroupDeleteResponse`.
 
-Erlang: `openai_admin_organization_projects_groups:delete(Client, IDs)` / `openai_admin_organization_projects_groups:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_groups:delete(Client, IDs)` / `openai_admin_organization_projects_groups:delete(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8629,7 +8637,7 @@ Lists the groups that have access to a project.. `GET /organization/projects/{pr
 
 Python: `client.admin.organization.projects.groups.list(project_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[ProjectGroup]`.
 
-Erlang: `openai_admin_organization_projects_groups:list(Client, ID, Params)` / `openai_admin_organization_projects_groups:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_groups:list(Client, ID, Params)` / `openai_admin_organization_projects_groups:list(Client, ID, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8656,7 +8664,7 @@ Retrieves a project's group.. `GET /organization/projects/{project_id}/groups/{g
 
 Python: `client.admin.organization.projects.groups.retrieve(group_id: str, *, project_id: str, group_type: Literal['group', 'tenant_group'] | Omit = omit, **options) -> ProjectGroup`.
 
-Erlang: `openai_admin_organization_projects_groups:retrieve(Client, IDs, Params)` / `openai_admin_organization_projects_groups:retrieve(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_groups:retrieve(Client, IDs, Params)` / `openai_admin_organization_projects_groups:retrieve(Client, IDs, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8682,7 +8690,7 @@ Assigns a project role to a group within a project.. `POST /projects/{project_id
 
 Python: `client.admin.organization.projects.groups.roles.create(group_id: str, *, project_id: str, role_id: str, **options) -> RoleCreateResponse`.
 
-Erlang: `openai_admin_organization_projects_groups_roles:create(Client, IDs, Params)` / `openai_admin_organization_projects_groups_roles:create(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_groups_roles:create(Client, IDs, Params)` / `openai_admin_organization_projects_groups_roles:create(Client, IDs, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8708,7 +8716,7 @@ Unassigns a project role from a group within a project.. `DELETE /projects/{proj
 
 Python: `client.admin.organization.projects.groups.roles.delete(role_id: str, *, project_id: str, group_id: str, **options) -> RoleDeleteResponse`.
 
-Erlang: `openai_admin_organization_projects_groups_roles:delete(Client, IDs)` / `openai_admin_organization_projects_groups_roles:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_groups_roles:delete(Client, IDs)` / `openai_admin_organization_projects_groups_roles:delete(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8734,7 +8742,7 @@ Lists the project roles assigned to a group within a project.. `GET /projects/{p
 
 Python: `client.admin.organization.projects.groups.roles.list(group_id: str, *, project_id: str, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[RoleListResponse]`.
 
-Erlang: `openai_admin_organization_projects_groups_roles:list(Client, IDs, Params)` / `openai_admin_organization_projects_groups_roles:list(Client, IDs, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_groups_roles:list(Client, IDs, Params)` / `openai_admin_organization_projects_groups_roles:list(Client, IDs, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8762,7 +8770,7 @@ Retrieves a project role assigned to a group.. `GET /projects/{project_id}/group
 
 Python: `client.admin.organization.projects.groups.roles.retrieve(role_id: str, *, project_id: str, group_id: str, **options) -> RoleRetrieveResponse`.
 
-Erlang: `openai_admin_organization_projects_groups_roles:retrieve(Client, IDs)` / `openai_admin_organization_projects_groups_roles:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_groups_roles:retrieve(Client, IDs)` / `openai_admin_organization_projects_groups_roles:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8788,7 +8796,7 @@ Returns hosted tool permissions for a project.. `GET /organization/projects/{pro
 
 Python: `client.admin.organization.projects.hosted_tool_permissions.retrieve(project_id: str, **options) -> ProjectHostedToolPermissions`.
 
-Erlang: `openai_admin_organization_projects_hosted_tool_permissions:retrieve(Client, ID)` / `openai_admin_organization_projects_hosted_tool_permissions:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_hosted_tool_permissions:retrieve(Client, ID)` / `openai_admin_organization_projects_hosted_tool_permissions:retrieve(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8812,7 +8820,7 @@ Updates hosted tool permissions for a project.. `POST /organization/projects/{pr
 
 Python: `client.admin.organization.projects.hosted_tool_permissions.update(project_id: str, *, code_interpreter: Optional[hosted_tool_permission_update_params.CodeInterpreter] | Omit = omit, file_search: Optional[hosted_tool_permission_update_params.FileSearch] | Omit = omit, image_generation: Optional[hosted_tool_permission_update_params.ImageGeneration] | Omit = omit, mcp: Optional[hosted_tool_permission_update_params.Mcp] | Omit = omit, web_search: Optional[hosted_tool_permission_update_params.WebSearch] | Omit = omit, **options) -> ProjectHostedToolPermissions`.
 
-Erlang: `openai_admin_organization_projects_hosted_tool_permissions:update(Client, ID, Params)` / `openai_admin_organization_projects_hosted_tool_permissions:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_hosted_tool_permissions:update(Client, ID, Params)` / `openai_admin_organization_projects_hosted_tool_permissions:update(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8841,7 +8849,7 @@ Deletes model permissions for a project.. `DELETE /organization/projects/{projec
 
 Python: `client.admin.organization.projects.model_permissions.delete(project_id: str, **options) -> ProjectModelPermissionsDeleted`.
 
-Erlang: `openai_admin_organization_projects_model_permissions:delete(Client, ID)` / `openai_admin_organization_projects_model_permissions:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_model_permissions:delete(Client, ID)` / `openai_admin_organization_projects_model_permissions:delete(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8865,7 +8873,7 @@ Returns model permissions for a project.. `GET /organization/projects/{project_i
 
 Python: `client.admin.organization.projects.model_permissions.retrieve(project_id: str, **options) -> ProjectModelPermissions`.
 
-Erlang: `openai_admin_organization_projects_model_permissions:retrieve(Client, ID)` / `openai_admin_organization_projects_model_permissions:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_model_permissions:retrieve(Client, ID)` / `openai_admin_organization_projects_model_permissions:retrieve(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8889,7 +8897,7 @@ Updates model permissions for a project.. `POST /organization/projects/{project_
 
 Python: `client.admin.organization.projects.model_permissions.update(project_id: str, *, mode: Literal['allow_list', 'deny_list'], model_ids: SequenceNotStr[str], **options) -> ProjectModelPermissions`.
 
-Erlang: `openai_admin_organization_projects_model_permissions:update(Client, ID, Params)` / `openai_admin_organization_projects_model_permissions:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_model_permissions:update(Client, ID, Params)` / `openai_admin_organization_projects_model_permissions:update(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8915,7 +8923,7 @@ Returns the rate limits per model for a project.. `GET /organization/projects/{p
 
 Python: `client.admin.organization.projects.rate_limits.list_rate_limits(project_id: str, *, after: str | Omit = omit, before: str | Omit = omit, limit: int | Omit = omit, **options) -> SyncConversationCursorPage[ProjectRateLimit]`.
 
-Erlang: `openai_admin_organization_projects_rate_limits:list_rate_limits(Client, ID, Params)` / `openai_admin_organization_projects_rate_limits:list_rate_limits(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_rate_limits:list_rate_limits(Client, ID, Params)` / `openai_admin_organization_projects_rate_limits:list_rate_limits(Client, ID, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8942,7 +8950,7 @@ Updates a project rate limit.. `POST /organization/projects/{project_id}/rate_li
 
 Python: `client.admin.organization.projects.rate_limits.update_rate_limit(rate_limit_id: str, *, project_id: str, batch_1_day_max_input_tokens: int | Omit = omit, max_audio_megabytes_per_1_minute: int | Omit = omit, max_images_per_1_minute: int | Omit = omit, max_requests_per_1_day: int | Omit = omit, max_requests_per_1_minute: int | Omit = omit, max_tokens_per_1_minute: int | Omit = omit, **options) -> ProjectRateLimit`.
 
-Erlang: `openai_admin_organization_projects_rate_limits:update_rate_limit(Client, IDs, Params)` / `openai_admin_organization_projects_rate_limits:update_rate_limit(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_rate_limits:update_rate_limit(Client, IDs, Params)` / `openai_admin_organization_projects_rate_limits:update_rate_limit(Client, IDs, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -8973,7 +8981,7 @@ Creates a custom role for a project.. `POST /projects/{project_id}/roles`.
 
 Python: `client.admin.organization.projects.roles.create(project_id: str, *, permissions: SequenceNotStr[str], role_name: str, description: Optional[str] | Omit = omit, **options) -> Role`.
 
-Erlang: `openai_admin_organization_projects_roles:create(Client, ID, Params)` / `openai_admin_organization_projects_roles:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_roles:create(Client, ID, Params)` / `openai_admin_organization_projects_roles:create(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9000,7 +9008,7 @@ Deletes a custom role from a project.. `DELETE /projects/{project_id}/roles/{rol
 
 Python: `client.admin.organization.projects.roles.delete(role_id: str, *, project_id: str, **options) -> RoleDeleteResponse`.
 
-Erlang: `openai_admin_organization_projects_roles:delete(Client, IDs)` / `openai_admin_organization_projects_roles:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_roles:delete(Client, IDs)` / `openai_admin_organization_projects_roles:delete(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9025,7 +9033,7 @@ Lists the roles configured for a project.. `GET /projects/{project_id}/roles`.
 
 Python: `client.admin.organization.projects.roles.list(project_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[Role]`.
 
-Erlang: `openai_admin_organization_projects_roles:list(Client, ID, Params)` / `openai_admin_organization_projects_roles:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_roles:list(Client, ID, Params)` / `openai_admin_organization_projects_roles:list(Client, ID, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9052,7 +9060,7 @@ Retrieves a project role.. `GET /projects/{project_id}/roles/{role_id}`.
 
 Python: `client.admin.organization.projects.roles.retrieve(role_id: str, *, project_id: str, **options) -> Role`.
 
-Erlang: `openai_admin_organization_projects_roles:retrieve(Client, IDs)` / `openai_admin_organization_projects_roles:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_roles:retrieve(Client, IDs)` / `openai_admin_organization_projects_roles:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9077,7 +9085,7 @@ Updates an existing project role.. `POST /projects/{project_id}/roles/{role_id}`
 
 Python: `client.admin.organization.projects.roles.update(role_id: str, *, project_id: str, description: Optional[str] | Omit = omit, permissions: Optional[SequenceNotStr[str]] | Omit = omit, role_name: Optional[str] | Omit = omit, **options) -> Role`.
 
-Erlang: `openai_admin_organization_projects_roles:update(Client, IDs, Params)` / `openai_admin_organization_projects_roles:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_roles:update(Client, IDs, Params)` / `openai_admin_organization_projects_roles:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9105,7 +9113,7 @@ Creates a new service account in the project.. `POST /organization/projects/{pro
 
 Python: `client.admin.organization.projects.service_accounts.create(project_id: str, *, name: str, create_service_account_only: Optional[bool] | Omit = omit, expires_in_seconds: Optional[int] | Omit = omit, **options) -> ServiceAccountCreateResponse`.
 
-Erlang: `openai_admin_organization_projects_service_accounts:create(Client, ID, Params)` / `openai_admin_organization_projects_service_accounts:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_service_accounts:create(Client, ID, Params)` / `openai_admin_organization_projects_service_accounts:create(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9132,7 +9140,7 @@ Deletes a service account from the project.. `DELETE /organization/projects/{pro
 
 Python: `client.admin.organization.projects.service_accounts.delete(service_account_id: str, *, project_id: str, **options) -> ServiceAccountDeleteResponse`.
 
-Erlang: `openai_admin_organization_projects_service_accounts:delete(Client, IDs)` / `openai_admin_organization_projects_service_accounts:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_service_accounts:delete(Client, IDs)` / `openai_admin_organization_projects_service_accounts:delete(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9157,7 +9165,7 @@ Returns a list of service accounts in the project.. `GET /organization/projects/
 
 Python: `client.admin.organization.projects.service_accounts.list(project_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, **options) -> SyncConversationCursorPage[ProjectServiceAccount]`.
 
-Erlang: `openai_admin_organization_projects_service_accounts:list(Client, ID, Params)` / `openai_admin_organization_projects_service_accounts:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_service_accounts:list(Client, ID, Params)` / `openai_admin_organization_projects_service_accounts:list(Client, ID, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9183,7 +9191,7 @@ Retrieves a service account in the project.. `GET /organization/projects/{projec
 
 Python: `client.admin.organization.projects.service_accounts.retrieve(service_account_id: str, *, project_id: str, **options) -> ProjectServiceAccount`.
 
-Erlang: `openai_admin_organization_projects_service_accounts:retrieve(Client, IDs)` / `openai_admin_organization_projects_service_accounts:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_service_accounts:retrieve(Client, IDs)` / `openai_admin_organization_projects_service_accounts:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9208,7 +9216,7 @@ Updates a service account in the project.. `POST /organization/projects/{project
 
 Python: `client.admin.organization.projects.service_accounts.update(service_account_id: str, *, project_id: str, name: str | Omit = omit, role: Literal['member', 'owner'] | Omit = omit, **options) -> ProjectServiceAccount`.
 
-Erlang: `openai_admin_organization_projects_service_accounts:update(Client, IDs, Params)` / `openai_admin_organization_projects_service_accounts:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_service_accounts:update(Client, IDs, Params)` / `openai_admin_organization_projects_service_accounts:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9235,7 +9243,7 @@ Creates an API key for a service account in the project.. `POST /organization/pr
 
 Python: `client.admin.organization.projects.service_accounts.api_keys.create(service_account_id: str, *, project_id: str, expires_in_seconds: Optional[int] | Omit = omit, name: str | Omit = omit, scopes: SequenceNotStr[str] | Omit = omit, **options) -> APIKeyCreateResponse`.
 
-Erlang: `openai_admin_organization_projects_service_accounts_api_keys:create(Client, IDs, Params)` / `openai_admin_organization_projects_service_accounts_api_keys:create(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_service_accounts_api_keys:create(Client, IDs, Params)` / `openai_admin_organization_projects_service_accounts_api_keys:create(Client, IDs, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9263,7 +9271,7 @@ Retrieve the configured default and enabled service tiers for a project.. `GET /
 
 Python: `client.admin.organization.projects.service_tier_settings.retrieve(project_id: str, **options) -> ProjectServiceTierSettings`.
 
-Erlang: `openai_admin_organization_projects_service_tier_settings:retrieve(Client, ID)` / `openai_admin_organization_projects_service_tier_settings:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_service_tier_settings:retrieve(Client, ID)` / `openai_admin_organization_projects_service_tier_settings:retrieve(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9287,7 +9295,7 @@ Update the default or enabled service tiers atomically.. `POST /organization/pro
 
 Python: `client.admin.organization.projects.service_tier_settings.update(project_id: str, *, default: Literal['standard', 'fast', 'scale'] | Omit = omit, enabled_tiers: Union[Literal['all'], Iterable[ProjectOptionalServiceTier]] | Omit = omit, **options) -> ProjectServiceTierSettings`.
 
-Erlang: `openai_admin_organization_projects_service_tier_settings:update(Client, ID, Params)` / `openai_admin_organization_projects_service_tier_settings:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_service_tier_settings:update(Client, ID, Params)` / `openai_admin_organization_projects_service_tier_settings:update(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9313,7 +9321,7 @@ Creates a project spend alert.. `POST /organization/projects/{project_id}/spend_
 
 Python: `client.admin.organization.projects.spend_alerts.create(project_id: str, *, currency: Literal['USD'], interval: Literal['month'], notification_channel: spend_alert_create_params.NotificationChannel, threshold_amount: int, **options) -> ProjectSpendAlert`.
 
-Erlang: `openai_admin_organization_projects_spend_alerts:create(Client, ID, Params)` / `openai_admin_organization_projects_spend_alerts:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_spend_alerts:create(Client, ID, Params)` / `openai_admin_organization_projects_spend_alerts:create(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9341,7 +9349,7 @@ Deletes a project spend alert.. `DELETE /organization/projects/{project_id}/spen
 
 Python: `client.admin.organization.projects.spend_alerts.delete(alert_id: str, *, project_id: str, **options) -> ProjectSpendAlertDeleted`.
 
-Erlang: `openai_admin_organization_projects_spend_alerts:delete(Client, IDs)` / `openai_admin_organization_projects_spend_alerts:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_spend_alerts:delete(Client, IDs)` / `openai_admin_organization_projects_spend_alerts:delete(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9366,7 +9374,7 @@ Lists project spend alerts.. `GET /organization/projects/{project_id}/spend_aler
 
 Python: `client.admin.organization.projects.spend_alerts.list(project_id: str, *, after: str | Omit = omit, before: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncConversationCursorPage[ProjectSpendAlert]`.
 
-Erlang: `openai_admin_organization_projects_spend_alerts:list(Client, ID, Params)` / `openai_admin_organization_projects_spend_alerts:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_spend_alerts:list(Client, ID, Params)` / `openai_admin_organization_projects_spend_alerts:list(Client, ID, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9394,7 +9402,7 @@ Retrieves a project spend alert.. `GET /organization/projects/{project_id}/spend
 
 Python: `client.admin.organization.projects.spend_alerts.retrieve(alert_id: str, *, project_id: str, **options) -> ProjectSpendAlert`.
 
-Erlang: `openai_admin_organization_projects_spend_alerts:retrieve(Client, IDs)` / `openai_admin_organization_projects_spend_alerts:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_spend_alerts:retrieve(Client, IDs)` / `openai_admin_organization_projects_spend_alerts:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9419,7 +9427,7 @@ Updates a project spend alert.. `POST /organization/projects/{project_id}/spend_
 
 Python: `client.admin.organization.projects.spend_alerts.update(alert_id: str, *, project_id: str, currency: Literal['USD'], interval: Literal['month'], notification_channel: spend_alert_update_params.NotificationChannel, threshold_amount: int, **options) -> ProjectSpendAlert`.
 
-Erlang: `openai_admin_organization_projects_spend_alerts:update(Client, IDs, Params)` / `openai_admin_organization_projects_spend_alerts:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_spend_alerts:update(Client, IDs, Params)` / `openai_admin_organization_projects_spend_alerts:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9448,7 +9456,7 @@ Delete a project's hard spend limit.. `DELETE /organization/projects/{project_id
 
 Python: `client.admin.organization.projects.spend_limit.delete(project_id: str, **options) -> ProjectSpendLimitDeleted`.
 
-Erlang: `openai_admin_organization_projects_spend_limit:delete(Client, ID)` / `openai_admin_organization_projects_spend_limit:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_spend_limit:delete(Client, ID)` / `openai_admin_organization_projects_spend_limit:delete(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9472,7 +9480,7 @@ Get a project's hard spend limit.. `GET /organization/projects/{project_id}/spen
 
 Python: `client.admin.organization.projects.spend_limit.retrieve(project_id: str, **options) -> ProjectSpendLimit`.
 
-Erlang: `openai_admin_organization_projects_spend_limit:retrieve(Client, ID)` / `openai_admin_organization_projects_spend_limit:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_spend_limit:retrieve(Client, ID)` / `openai_admin_organization_projects_spend_limit:retrieve(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9496,7 +9504,7 @@ Create or replace a project's hard spend limit.. `POST /organization/projects/{p
 
 Python: `client.admin.organization.projects.spend_limit.update(project_id: str, *, currency: Literal['USD'], interval: Literal['month'], threshold_amount: int, **options) -> ProjectSpendLimit`.
 
-Erlang: `openai_admin_organization_projects_spend_limit:update(Client, ID, Params)` / `openai_admin_organization_projects_spend_limit:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_spend_limit:update(Client, ID, Params)` / `openai_admin_organization_projects_spend_limit:update(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9523,7 +9531,7 @@ Adds a user to the project.. `POST /organization/projects/{project_id}/users`.
 
 Python: `client.admin.organization.projects.users.create(project_id: str, *, role: str, email: Optional[str] | Omit = omit, user_id: Optional[str] | Omit = omit, **options) -> ProjectUser`.
 
-Erlang: `openai_admin_organization_projects_users:create(Client, ID, Params)` / `openai_admin_organization_projects_users:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_users:create(Client, ID, Params)` / `openai_admin_organization_projects_users:create(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9550,7 +9558,7 @@ Deletes a user from the project.. `DELETE /organization/projects/{project_id}/us
 
 Python: `client.admin.organization.projects.users.delete(user_id: str, *, project_id: str, **options) -> UserDeleteResponse`.
 
-Erlang: `openai_admin_organization_projects_users:delete(Client, IDs)` / `openai_admin_organization_projects_users:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_users:delete(Client, IDs)` / `openai_admin_organization_projects_users:delete(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9575,7 +9583,7 @@ Returns a list of users in the project.. `GET /organization/projects/{project_id
 
 Python: `client.admin.organization.projects.users.list(project_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, **options) -> SyncConversationCursorPage[ProjectUser]`.
 
-Erlang: `openai_admin_organization_projects_users:list(Client, ID, Params)` / `openai_admin_organization_projects_users:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_users:list(Client, ID, Params)` / `openai_admin_organization_projects_users:list(Client, ID, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9601,7 +9609,7 @@ Retrieves a user in the project.. `GET /organization/projects/{project_id}/users
 
 Python: `client.admin.organization.projects.users.retrieve(user_id: str, *, project_id: str, **options) -> ProjectUser`.
 
-Erlang: `openai_admin_organization_projects_users:retrieve(Client, IDs)` / `openai_admin_organization_projects_users:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_users:retrieve(Client, IDs)` / `openai_admin_organization_projects_users:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9626,7 +9634,7 @@ Modifies a user's role in the project.. `POST /organization/projects/{project_id
 
 Python: `client.admin.organization.projects.users.update(user_id: str, *, project_id: str, role: Optional[str] | Omit = omit, **options) -> ProjectUser`.
 
-Erlang: `openai_admin_organization_projects_users:update(Client, IDs, Params)` / `openai_admin_organization_projects_users:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_users:update(Client, IDs, Params)` / `openai_admin_organization_projects_users:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9652,7 +9660,7 @@ Assigns a project role to a user within a project.. `POST /projects/{project_id}
 
 Python: `client.admin.organization.projects.users.roles.create(user_id: str, *, project_id: str, role_id: str, **options) -> RoleCreateResponse`.
 
-Erlang: `openai_admin_organization_projects_users_roles:create(Client, IDs, Params)` / `openai_admin_organization_projects_users_roles:create(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_users_roles:create(Client, IDs, Params)` / `openai_admin_organization_projects_users_roles:create(Client, IDs, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9678,7 +9686,7 @@ Unassigns a project role from a user within a project.. `DELETE /projects/{proje
 
 Python: `client.admin.organization.projects.users.roles.delete(role_id: str, *, project_id: str, user_id: str, **options) -> RoleDeleteResponse`.
 
-Erlang: `openai_admin_organization_projects_users_roles:delete(Client, IDs)` / `openai_admin_organization_projects_users_roles:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_users_roles:delete(Client, IDs)` / `openai_admin_organization_projects_users_roles:delete(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9704,7 +9712,7 @@ Lists the project roles assigned to a user within a project.. `GET /projects/{pr
 
 Python: `client.admin.organization.projects.users.roles.list(user_id: str, *, project_id: str, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[RoleListResponse]`.
 
-Erlang: `openai_admin_organization_projects_users_roles:list(Client, IDs, Params)` / `openai_admin_organization_projects_users_roles:list(Client, IDs, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_users_roles:list(Client, IDs, Params)` / `openai_admin_organization_projects_users_roles:list(Client, IDs, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9732,7 +9740,7 @@ Retrieves a project role assigned to a user.. `GET /projects/{project_id}/users/
 
 Python: `client.admin.organization.projects.users.roles.retrieve(role_id: str, *, project_id: str, user_id: str, **options) -> RoleRetrieveResponse`.
 
-Erlang: `openai_admin_organization_projects_users_roles:retrieve(Client, IDs)` / `openai_admin_organization_projects_users_roles:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_projects_users_roles:retrieve(Client, IDs)` / `openai_admin_organization_projects_users_roles:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9758,7 +9766,7 @@ Creates a custom role for the organization.. `POST /organization/roles`.
 
 Python: `client.admin.organization.roles.create(*, permissions: SequenceNotStr[str], role_name: str, description: Optional[str] | Omit = omit, **options) -> Role`.
 
-Erlang: `openai_admin_organization_roles:create(Client, Params)` / `openai_admin_organization_roles:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_roles:create(Client, Params)` / `openai_admin_organization_roles:create(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9784,7 +9792,7 @@ Deletes a custom role from the organization.. `DELETE /organization/roles/{role_
 
 Python: `client.admin.organization.roles.delete(role_id: str, **options) -> RoleDeleteResponse`.
 
-Erlang: `openai_admin_organization_roles:delete(Client, ID)` / `openai_admin_organization_roles:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_roles:delete(Client, ID)` / `openai_admin_organization_roles:delete(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9808,7 +9816,7 @@ Lists the roles configured for the organization.. `GET /organization/roles`.
 
 Python: `client.admin.organization.roles.list(*, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[Role]`.
 
-Erlang: `openai_admin_organization_roles:list(Client, Params)` / `openai_admin_organization_roles:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_roles:list(Client, Params)` / `openai_admin_organization_roles:list(Client, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9834,7 +9842,7 @@ Retrieves an organization role.. `GET /organization/roles/{role_id}`.
 
 Python: `client.admin.organization.roles.retrieve(role_id: str, **options) -> Role`.
 
-Erlang: `openai_admin_organization_roles:retrieve(Client, ID)` / `openai_admin_organization_roles:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_roles:retrieve(Client, ID)` / `openai_admin_organization_roles:retrieve(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9858,7 +9866,7 @@ Updates an existing organization role.. `POST /organization/roles/{role_id}`.
 
 Python: `client.admin.organization.roles.update(role_id: str, *, description: Optional[str] | Omit = omit, permissions: Optional[SequenceNotStr[str]] | Omit = omit, role_name: Optional[str] | Omit = omit, **options) -> Role`.
 
-Erlang: `openai_admin_organization_roles:update(Client, ID, Params)` / `openai_admin_organization_roles:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_roles:update(Client, ID, Params)` / `openai_admin_organization_roles:update(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9885,7 +9893,7 @@ Creates an organization spend alert.. `POST /organization/spend_alerts`.
 
 Python: `client.admin.organization.spend_alerts.create(*, currency: Literal['USD'], interval: Literal['month'], notification_channel: spend_alert_create_params.NotificationChannel, threshold_amount: int, **options) -> OrganizationSpendAlert`.
 
-Erlang: `openai_admin_organization_spend_alerts:create(Client, Params)` / `openai_admin_organization_spend_alerts:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_spend_alerts:create(Client, Params)` / `openai_admin_organization_spend_alerts:create(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9912,7 +9920,7 @@ Deletes an organization spend alert.. `DELETE /organization/spend_alerts/{alert_
 
 Python: `client.admin.organization.spend_alerts.delete(alert_id: str, **options) -> OrganizationSpendAlertDeleted`.
 
-Erlang: `openai_admin_organization_spend_alerts:delete(Client, ID)` / `openai_admin_organization_spend_alerts:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_spend_alerts:delete(Client, ID)` / `openai_admin_organization_spend_alerts:delete(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9936,7 +9944,7 @@ Lists organization spend alerts.. `GET /organization/spend_alerts`.
 
 Python: `client.admin.organization.spend_alerts.list(*, after: str | Omit = omit, before: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncConversationCursorPage[OrganizationSpendAlert]`.
 
-Erlang: `openai_admin_organization_spend_alerts:list(Client, Params)` / `openai_admin_organization_spend_alerts:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_spend_alerts:list(Client, Params)` / `openai_admin_organization_spend_alerts:list(Client, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9963,7 +9971,7 @@ Retrieves an organization spend alert.. `GET /organization/spend_alerts/{alert_i
 
 Python: `client.admin.organization.spend_alerts.retrieve(alert_id: str, **options) -> OrganizationSpendAlert`.
 
-Erlang: `openai_admin_organization_spend_alerts:retrieve(Client, ID)` / `openai_admin_organization_spend_alerts:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_spend_alerts:retrieve(Client, ID)` / `openai_admin_organization_spend_alerts:retrieve(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -9987,7 +9995,7 @@ Updates an organization spend alert.. `POST /organization/spend_alerts/{alert_id
 
 Python: `client.admin.organization.spend_alerts.update(alert_id: str, *, currency: Literal['USD'], interval: Literal['month'], notification_channel: spend_alert_update_params.NotificationChannel, threshold_amount: int, **options) -> OrganizationSpendAlert`.
 
-Erlang: `openai_admin_organization_spend_alerts:update(Client, ID, Params)` / `openai_admin_organization_spend_alerts:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_spend_alerts:update(Client, ID, Params)` / `openai_admin_organization_spend_alerts:update(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10015,7 +10023,7 @@ Delete the organization's hard spend limit.. `DELETE /organization/spend_limit`.
 
 Python: `client.admin.organization.spend_limit.delete(**options) -> OrganizationSpendLimitDeleted`.
 
-Erlang: `openai_admin_organization_spend_limit:delete(Client)` / `openai_admin_organization_spend_limit:delete(Client, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_spend_limit:delete(Client)` / `openai_admin_organization_spend_limit:delete(Client, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10039,7 +10047,7 @@ Get the organization's hard spend limit.. `GET /organization/spend_limit`.
 
 Python: `client.admin.organization.spend_limit.retrieve(**options) -> OrganizationSpendLimit`.
 
-Erlang: `openai_admin_organization_spend_limit:retrieve(Client)` / `openai_admin_organization_spend_limit:retrieve(Client, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_spend_limit:retrieve(Client)` / `openai_admin_organization_spend_limit:retrieve(Client, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10063,7 +10071,7 @@ Create or replace the organization's hard spend limit.. `POST /organization/spen
 
 Python: `client.admin.organization.spend_limit.update(*, currency: Literal['USD'], interval: Literal['month'], threshold_amount: int, **options) -> OrganizationSpendLimit`.
 
-Erlang: `openai_admin_organization_spend_limit:update(Client, Params)` / `openai_admin_organization_spend_limit:update(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_spend_limit:update(Client, Params)` / `openai_admin_organization_spend_limit:update(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10089,7 +10097,7 @@ Get audio speeches usage details for the organization.. `GET /organization/usage
 
 Python: `client.admin.organization.usage.audio_speeches(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'api_key_id', 'model']] | Omit = omit, limit: int | Omit = omit, models: SequenceNotStr[str] | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, user_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageAudioSpeechesResponse`.
 
-Erlang: `openai_admin_organization_usage:audio_speeches(Client, Params)` / `openai_admin_organization_usage:audio_speeches(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_usage:audio_speeches(Client, Params)` / `openai_admin_organization_usage:audio_speeches(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10122,7 +10130,7 @@ Get audio transcriptions usage details for the organization.. `GET /organization
 
 Python: `client.admin.organization.usage.audio_transcriptions(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'api_key_id', 'model']] | Omit = omit, limit: int | Omit = omit, models: SequenceNotStr[str] | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, user_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageAudioTranscriptionsResponse`.
 
-Erlang: `openai_admin_organization_usage:audio_transcriptions(Client, Params)` / `openai_admin_organization_usage:audio_transcriptions(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_usage:audio_transcriptions(Client, Params)` / `openai_admin_organization_usage:audio_transcriptions(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10155,7 +10163,7 @@ Get code interpreter sessions usage details for the organization.. `GET /organiz
 
 Python: `client.admin.organization.usage.code_interpreter_sessions(*, start_time: int, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id']] | Omit = omit, limit: int | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageCodeInterpreterSessionsResponse`.
 
-Erlang: `openai_admin_organization_usage:code_interpreter_sessions(Client, Params)` / `openai_admin_organization_usage:code_interpreter_sessions(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_usage:code_interpreter_sessions(Client, Params)` / `openai_admin_organization_usage:code_interpreter_sessions(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10185,7 +10193,7 @@ Get completions usage details for the organization.. `GET /organization/usage/co
 
 Python: `client.admin.organization.usage.completions(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, batch: bool | Omit = omit, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'api_key_id', 'model', 'batch', 'service_tier', 'api_source']] | Omit = omit, limit: int | Omit = omit, models: SequenceNotStr[str] | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, user_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageCompletionsResponse`.
 
-Erlang: `openai_admin_organization_usage:completions(Client, Params)` / `openai_admin_organization_usage:completions(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_usage:completions(Client, Params)` / `openai_admin_organization_usage:completions(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10219,7 +10227,7 @@ Get costs details for the organization.. `GET /organization/costs`.
 
 Python: `client.admin.organization.usage.costs(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, bucket_width: Literal['1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'line_item', 'api_key_id', 'api_source']] | Omit = omit, limit: int | Omit = omit, line_items: SequenceNotStr[str] | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageCostsResponse`.
 
-Erlang: `openai_admin_organization_usage:costs(Client, Params)` / `openai_admin_organization_usage:costs(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_usage:costs(Client, Params)` / `openai_admin_organization_usage:costs(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10251,7 +10259,7 @@ Get Decisions API usage details for the organization.. `GET /organization/usage/
 
 Python: `client.admin.organization.usage.decisions(*, start_time: int, api_key_ids: Optional[SequenceNotStr[str]] | Omit = omit, batch: Optional[bool] | Omit = omit, bucket_width: Optional[Literal['1m', '1h', '1d']] | Omit = omit, end_time: Optional[int] | Omit = omit, group_by: Optional[List[Literal['project_id', 'user_id', 'api_key_id', 'model', 'batch', 'service_tier', 'api_source']]] | Omit = omit, limit: Optional[int] | Omit = omit, models: Optional[SequenceNotStr[str]] | Omit = omit, page: Optional[str] | Omit = omit, project_ids: Optional[SequenceNotStr[str]] | Omit = omit, user_ids: Optional[SequenceNotStr[str]] | Omit = omit, **options) -> UsageDecisionsResponse`.
 
-Erlang: `openai_admin_organization_usage:decisions(Client, Params)` / `openai_admin_organization_usage:decisions(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_usage:decisions(Client, Params)` / `openai_admin_organization_usage:decisions(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10285,7 +10293,7 @@ Get embeddings usage details for the organization.. `GET /organization/usage/emb
 
 Python: `client.admin.organization.usage.embeddings(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'api_key_id', 'model']] | Omit = omit, limit: int | Omit = omit, models: SequenceNotStr[str] | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, user_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageEmbeddingsResponse`.
 
-Erlang: `openai_admin_organization_usage:embeddings(Client, Params)` / `openai_admin_organization_usage:embeddings(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_usage:embeddings(Client, Params)` / `openai_admin_organization_usage:embeddings(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10318,7 +10326,7 @@ Get file search calls usage details for the organization.. `GET /organization/us
 
 Python: `client.admin.organization.usage.file_search_calls(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'api_key_id', 'vector_store_id']] | Omit = omit, limit: int | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, user_ids: SequenceNotStr[str] | Omit = omit, vector_store_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageFileSearchCallsResponse`.
 
-Erlang: `openai_admin_organization_usage:file_search_calls(Client, Params)` / `openai_admin_organization_usage:file_search_calls(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_usage:file_search_calls(Client, Params)` / `openai_admin_organization_usage:file_search_calls(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10351,7 +10359,7 @@ Get images usage details for the organization.. `GET /organization/usage/images`
 
 Python: `client.admin.organization.usage.images(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'api_key_id', 'model', 'size', 'source']] | Omit = omit, limit: int | Omit = omit, models: SequenceNotStr[str] | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, sizes: List[Literal['256x256', '512x512', '1024x1024', '1792x1792', '1024x1792']] | Omit = omit, sources: List[Literal['image.generation', 'image.edit', 'image.variation']] | Omit = omit, user_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageImagesResponse`.
 
-Erlang: `openai_admin_organization_usage:images(Client, Params)` / `openai_admin_organization_usage:images(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_usage:images(Client, Params)` / `openai_admin_organization_usage:images(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10386,7 +10394,7 @@ Get moderations usage details for the organization.. `GET /organization/usage/mo
 
 Python: `client.admin.organization.usage.moderations(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'api_key_id', 'model']] | Omit = omit, limit: int | Omit = omit, models: SequenceNotStr[str] | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, user_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageModerationsResponse`.
 
-Erlang: `openai_admin_organization_usage:moderations(Client, Params)` / `openai_admin_organization_usage:moderations(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_usage:moderations(Client, Params)` / `openai_admin_organization_usage:moderations(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10419,7 +10427,7 @@ Get vector stores usage details for the organization.. `GET /organization/usage/
 
 Python: `client.admin.organization.usage.vector_stores(*, start_time: int, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id']] | Omit = omit, limit: int | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageVectorStoresResponse`.
 
-Erlang: `openai_admin_organization_usage:vector_stores(Client, Params)` / `openai_admin_organization_usage:vector_stores(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_usage:vector_stores(Client, Params)` / `openai_admin_organization_usage:vector_stores(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10449,7 +10457,7 @@ Get web search calls usage details for the organization.. `GET /organization/usa
 
 Python: `client.admin.organization.usage.web_search_calls(*, start_time: int, api_key_ids: SequenceNotStr[str] | Omit = omit, bucket_width: Literal['1m', '1h', '1d'] | Omit = omit, context_levels: List[Literal['low', 'medium', 'high']] | Omit = omit, end_time: int | Omit = omit, group_by: List[Literal['project_id', 'user_id', 'api_key_id', 'model', 'context_level', 'api_source']] | Omit = omit, limit: int | Omit = omit, models: SequenceNotStr[str] | Omit = omit, page: str | Omit = omit, project_ids: SequenceNotStr[str] | Omit = omit, user_ids: SequenceNotStr[str] | Omit = omit, **options) -> UsageWebSearchCallsResponse`.
 
-Erlang: `openai_admin_organization_usage:web_search_calls(Client, Params)` / `openai_admin_organization_usage:web_search_calls(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_usage:web_search_calls(Client, Params)` / `openai_admin_organization_usage:web_search_calls(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10483,7 +10491,7 @@ Deletes a user from the organization.. `DELETE /organization/users/{user_id}`.
 
 Python: `client.admin.organization.users.delete(user_id: str, **options) -> UserDeleteResponse`.
 
-Erlang: `openai_admin_organization_users:delete(Client, ID)` / `openai_admin_organization_users:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_users:delete(Client, ID)` / `openai_admin_organization_users:delete(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10507,7 +10515,7 @@ Lists all of the users in the organization.. `GET /organization/users`.
 
 Python: `client.admin.organization.users.list(*, after: str | Omit = omit, emails: SequenceNotStr[str] | Omit = omit, limit: int | Omit = omit, **options) -> SyncConversationCursorPage[OrganizationUser]`.
 
-Erlang: `openai_admin_organization_users:list(Client, Params)` / `openai_admin_organization_users:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_users:list(Client, Params)` / `openai_admin_organization_users:list(Client, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10533,7 +10541,7 @@ Retrieves a user by their identifier.. `GET /organization/users/{user_id}`.
 
 Python: `client.admin.organization.users.retrieve(user_id: str, **options) -> OrganizationUser`.
 
-Erlang: `openai_admin_organization_users:retrieve(Client, ID)` / `openai_admin_organization_users:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_users:retrieve(Client, ID)` / `openai_admin_organization_users:retrieve(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10557,7 +10565,7 @@ Modifies a user's role in the organization.. `POST /organization/users/{user_id}
 
 Python: `client.admin.organization.users.update(user_id: str, *, developer_persona: Optional[str] | Omit = omit, role: Optional[str] | Omit = omit, role_id: Optional[str] | Omit = omit, technical_level: Optional[str] | Omit = omit, **options) -> OrganizationUser`.
 
-Erlang: `openai_admin_organization_users:update(Client, ID, Params)` / `openai_admin_organization_users:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_users:update(Client, ID, Params)` / `openai_admin_organization_users:update(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10585,7 +10593,7 @@ Assigns an organization role to a user within the organization.. `POST /organiza
 
 Python: `client.admin.organization.users.roles.create(user_id: str, *, role_id: str, **options) -> RoleCreateResponse`.
 
-Erlang: `openai_admin_organization_users_roles:create(Client, ID, Params)` / `openai_admin_organization_users_roles:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_users_roles:create(Client, ID, Params)` / `openai_admin_organization_users_roles:create(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10610,7 +10618,7 @@ Unassigns an organization role from a user within the organization.. `DELETE /or
 
 Python: `client.admin.organization.users.roles.delete(role_id: str, *, user_id: str, **options) -> RoleDeleteResponse`.
 
-Erlang: `openai_admin_organization_users_roles:delete(Client, IDs)` / `openai_admin_organization_users_roles:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_users_roles:delete(Client, IDs)` / `openai_admin_organization_users_roles:delete(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10635,7 +10643,7 @@ Lists the organization roles assigned to a user within the organization.. `GET /
 
 Python: `client.admin.organization.users.roles.list(user_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncNextCursorPage[RoleListResponse]`.
 
-Erlang: `openai_admin_organization_users_roles:list(Client, ID, Params)` / `openai_admin_organization_users_roles:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_users_roles:list(Client, ID, Params)` / `openai_admin_organization_users_roles:list(Client, ID, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10662,7 +10670,7 @@ Retrieves an organization role assigned to a user.. `GET /organization/users/{us
 
 Python: `client.admin.organization.users.roles.retrieve(role_id: str, *, user_id: str, **options) -> RoleRetrieveResponse`.
 
-Erlang: `openai_admin_organization_users_roles:retrieve(Client, IDs)` / `openai_admin_organization_users_roles:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_users_roles:retrieve(Client, IDs)` / `openai_admin_organization_users_roles:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10687,7 +10695,7 @@ Register an OIDC provider for keyless project service-account authentication.. `
 
 Python: `client.admin.organization.workload_identity_providers.create(*, audience: str, issuer: str, name: str, type: Literal['oidc'], attribute_transformations: Iterable[workload_identity_provider_create_params.AttributeTransformation] | Omit = omit, description: str | Omit = omit, enabled: bool | Omit = omit, verification: workload_identity_provider_create_params.Verification | Omit = omit, **options) -> WorkloadIdentityProvider`.
 
-Erlang: `openai_admin_organization_workload_identity_providers:create(Client, Params)` / `openai_admin_organization_workload_identity_providers:create(Client, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_workload_identity_providers:create(Client, Params)` / `openai_admin_organization_workload_identity_providers:create(Client, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10718,7 +10726,7 @@ Delete a provider after deleting all its federation rules.. `DELETE /organizatio
 
 Python: `client.admin.organization.workload_identity_providers.delete(workload_identity_provider_id: str, **options) -> WorkloadIdentityProviderDeleted`.
 
-Erlang: `openai_admin_organization_workload_identity_providers:delete(Client, ID)` / `openai_admin_organization_workload_identity_providers:delete(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_workload_identity_providers:delete(Client, ID)` / `openai_admin_organization_workload_identity_providers:delete(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10742,7 +10750,7 @@ List OIDC providers in the authenticated Admin API key's organization.. `GET /or
 
 Python: `client.admin.organization.workload_identity_providers.list(*, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, **options) -> SyncCursorPage[WorkloadIdentityProvider]`.
 
-Erlang: `openai_admin_organization_workload_identity_providers:list(Client, Params)` / `openai_admin_organization_workload_identity_providers:list(Client, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_workload_identity_providers:list(Client, Params)` / `openai_admin_organization_workload_identity_providers:list(Client, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10768,7 +10776,7 @@ Retrieve an OIDC provider in the authenticated organization.. `GET /organization
 
 Python: `client.admin.organization.workload_identity_providers.retrieve(workload_identity_provider_id: str, **options) -> WorkloadIdentityProvider`.
 
-Erlang: `openai_admin_organization_workload_identity_providers:retrieve(Client, ID)` / `openai_admin_organization_workload_identity_providers:retrieve(Client, ID, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_workload_identity_providers:retrieve(Client, ID)` / `openai_admin_organization_workload_identity_providers:retrieve(Client, ID, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10792,7 +10800,7 @@ Update supplied provider fields, preserving omitted fields.. `POST /organization
 
 Python: `client.admin.organization.workload_identity_providers.update(workload_identity_provider_id: str, *, attribute_transformations: Iterable[workload_identity_provider_update_params.AttributeTransformation] | Omit = omit, audience: str | Omit = omit, description: Optional[str] | Omit = omit, enabled: bool | Omit = omit, issuer: str | Omit = omit, name: str | Omit = omit, verification: workload_identity_provider_update_params.Verification | Omit = omit, **options) -> WorkloadIdentityProvider`.
 
-Erlang: `openai_admin_organization_workload_identity_providers:update(Client, ID, Params)` / `openai_admin_organization_workload_identity_providers:update(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_workload_identity_providers:update(Client, ID, Params)` / `openai_admin_organization_workload_identity_providers:update(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10823,7 +10831,7 @@ Bind verified token attributes to an existing project service account.. `POST /o
 
 Python: `client.admin.organization.workload_identity_providers.federation_rules.create(workload_identity_provider_id: str, *, attribute_matchers: Dict[str, Union[str, bool, Union[int, float]]], project_id: str, service_account_id: str, description: str | Omit = omit, enabled: bool | Omit = omit, name: str | Omit = omit, permissions: federation_rule_create_params.Permissions | Omit = omit, **options) -> FederationRule`.
 
-Erlang: `openai_admin_organization_workload_identity_providers_federation_rules:create(Client, ID, Params)` / `openai_admin_organization_workload_identity_providers_federation_rules:create(Client, ID, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_workload_identity_providers_federation_rules:create(Client, ID, Params)` / `openai_admin_organization_workload_identity_providers_federation_rules:create(Client, ID, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10854,7 +10862,7 @@ Delete a federation rule to a project service account.. `DELETE /organization/wo
 
 Python: `client.admin.organization.workload_identity_providers.federation_rules.delete(workload_identity_federation_rule_id: str, *, workload_identity_provider_id: str, **options) -> FederationRuleDeleted`.
 
-Erlang: `openai_admin_organization_workload_identity_providers_federation_rules:delete(Client, IDs)` / `openai_admin_organization_workload_identity_providers_federation_rules:delete(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_workload_identity_providers_federation_rules:delete(Client, IDs)` / `openai_admin_organization_workload_identity_providers_federation_rules:delete(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10879,7 +10887,7 @@ List the provider's federation rules to project service accounts.. `GET /organiz
 
 Python: `client.admin.organization.workload_identity_providers.federation_rules.list(workload_identity_provider_id: str, *, after: str | Omit = omit, limit: int | Omit = omit, order: Literal['asc', 'desc'] | Omit = omit, service_account_id: str | Omit = omit, **options) -> SyncCursorPage[FederationRule]`.
 
-Erlang: `openai_admin_organization_workload_identity_providers_federation_rules:list(Client, ID, Params)` / `openai_admin_organization_workload_identity_providers_federation_rules:list(Client, ID, Params, Options)` → `{ok,Page | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_workload_identity_providers_federation_rules:list(Client, ID, Params)` / `openai_admin_organization_workload_identity_providers_federation_rules:list(Client, ID, Params, Options)` → `{ok,Page | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10907,7 +10915,7 @@ Retrieve a federation rule owned by the authenticated organization and provider.
 
 Python: `client.admin.organization.workload_identity_providers.federation_rules.retrieve(workload_identity_federation_rule_id: str, *, workload_identity_provider_id: str, **options) -> FederationRule`.
 
-Erlang: `openai_admin_organization_workload_identity_providers_federation_rules:retrieve(Client, IDs)` / `openai_admin_organization_workload_identity_providers_federation_rules:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_workload_identity_providers_federation_rules:retrieve(Client, IDs)` / `openai_admin_organization_workload_identity_providers_federation_rules:retrieve(Client, IDs, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10932,7 +10940,7 @@ Update supplied matcher, permission, metadata, or enabled fields.. `POST /organi
 
 Python: `client.admin.organization.workload_identity_providers.federation_rules.update(workload_identity_federation_rule_id: str, *, workload_identity_provider_id: str, attribute_matchers: Dict[str, Union[str, bool, Union[int, float]]] | Omit = omit, description: Optional[str] | Omit = omit, enabled: bool | Omit = omit, name: Optional[str] | Omit = omit, permissions: federation_rule_update_params.Permissions | Omit = omit, **options) -> FederationRule`.
 
-Erlang: `openai_admin_organization_workload_identity_providers_federation_rules:update(Client, IDs, Params)` / `openai_admin_organization_workload_identity_providers_federation_rules:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | Raw | Body}` or `{error,Error}`.
+Erlang: `openai_admin_organization_workload_identity_providers_federation_rules:update(Client, IDs, Params)` / `openai_admin_organization_workload_identity_providers_federation_rules:update(Client, IDs, Params, Options)` → `{ok,Response | binary() | RawResponse | Body}` or `{error,Error}`.
 
 | Argument | Reference type | Presence/default and Erlang position |
 |---|---|---|
@@ -10957,6 +10965,11 @@ value = client.admin.organization.workload_identity_providers.federation_rules.u
 [Pinned source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/admin/organization/workload_identity_providers/federation_rules.py#L158) · [Erlang source/spec](../src/resources/openai_admin_organization_workload_identity_providers_federation_rules.erl).
 
 ## Public helpers
+
+See the [helper usage reference](HELPERS.md) for request composition, stopping,
+Options restrictions and local/remote ownership. Direct resource operations and
+common primitives remain in [API.md](API.md); basic parse/pull accessors are not
+resource workflows solely because of their names.
 
 ### Resource helpers (16 of the 160 groups)
 
@@ -11054,7 +11067,7 @@ client.beta.chat.completions.parse(*, messages: Iterable[ChatCompletionMessagePa
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `parsed_chat_completion`, subject to non-strict native/text fallback. Python result: `ParsedChatCompletion[ResponseFormatT]`.
 
-**Modes:** `Options.response_mode`: `parsed_chat_completion` (default), `{raw, parsed_chat_completion}` or `{body, parsed_chat_completion}`. Parsed-raw returns buffered Body, not an older raw Response.
+**Modes:** the `response_mode` option: `parsed_chat_completion` (default), `{raw, parsed_chat_completion}` or `{body, parsed_chat_completion}`. Parsed-raw returns buffered Body, not an older raw Response.
 
 **Mapping / differences:** Erlang schema + application validator replaces Python model-class parsing; parsed-raw uses buffered Body and lazy cached successful parse.
 
@@ -11139,7 +11152,7 @@ client.chat.completions.parse(*, messages: Iterable[ChatCompletionMessageParam],
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `parsed_chat_completion`, subject to non-strict native/text fallback. Python result: `ParsedChatCompletion[ResponseFormatT]`.
 
-**Modes:** `Options.response_mode`: `parsed_chat_completion` (default), `{raw, parsed_chat_completion}` or `{body, parsed_chat_completion}`. Parsed-raw returns buffered Body, not an older raw Response.
+**Modes:** the `response_mode` option: `parsed_chat_completion` (default), `{raw, parsed_chat_completion}` or `{body, parsed_chat_completion}`. Parsed-raw returns buffered Body, not an older raw Response.
 
 **Mapping / differences:** Erlang schema + application validator replaces Python model-class parsing; parsed-raw uses buffered Body and lazy cached successful parse.
 
@@ -11356,7 +11369,7 @@ client.responses.parse(*, text_format: type | Omit = omit, parse_as: type | None
 
 **Result:** `{ok, Value} | {error, Error}`. Immutable Response with cast `parsed_responses`, subject to non-strict native/text fallback. Python result: `ParsedResponse[Any]`.
 
-**Modes:** `Options.response_mode`: `parsed_responses` (default) or `{raw, parsed_responses}`. The latter returns buffered Body; no Responses.parse Body/SSE mode.
+**Modes:** the `response_mode` option: `parsed_responses` (default) or `{raw, parsed_responses}`. The latter returns buffered Body; no `openai_responses:parse/2,3` Body/SSE mode.
 
 **Mapping / differences:** Erlang schema + application validator replaces Python model-class parsing; parsed-raw uses buffered Body and lazy cached successful parse.
 
@@ -11616,7 +11629,7 @@ Upload, attach and poll vector_stores.file_batches using the shared Client pipel
 **Helper execution contract:**
 
 - **Base operations:** POST `/files` for supplied sources, POST scoped file-batch with uploaded/existing File IDs, then file_batches.poll.
-- **Repeated requests:** At most one upload workflow per source (max_concurrency default 5), then one batch create and repeated GET. Ordinary upload error finishes queue; cancellation/Client.close admits no new uploads.
+- **Repeated requests:** At most one upload workflow per source (max_concurrency default 5), then one batch create and repeated GET. Ordinary upload error finishes queue; cancellation/`openai:close/1` admits no new uploads.
 - **Stop:** Any upload failure prevents batch creation; active workers finish/cancel with bounded cleanup; otherwise batch completion or poll error/deadline stops.
 - **Ownership/cleanup:** Caller owns confirmed File IDs/attachments/batch. Error upload_summary preserves original error, confirmed IDs, unknown/not-started inputs and local_cleanup; no remote rollback. Existing input Files are not transferred/deleted.
 - **Python relationship:** Public pinned helper with the same name; this is a workflow/parsing correspondence, not a separate HTTP endpoint. Accepted Erlang differences remain stated below.
@@ -12057,7 +12070,7 @@ pinned branch, unsupported explicit charsets fail safely. See CAP-0041's public
 [decoding boundary](CONTRACTS.md#buffered-decoding-and-raw-selection).
 
 Implementation does not establish positive cloud behavior for retired endpoints,
-custom voices without consent/access, Models.delete without an owned fine-tuned
+custom voices without consent/access, `openai_models:delete/2,3` without an owned fine-tuned
 model, WebRTC/SIP prerequisites, provider/admin credentials or Support-gated
 stored Chat/vector attributes. Local fixtures/reference tests and live evidence
 remain separate. HTTP SDP signaling is implemented; no WebRTC media engine is.

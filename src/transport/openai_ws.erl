@@ -33,7 +33,7 @@
 
 -opaque connection() :: #{driver := pid(), context := reference()}.
 %% Supervisor startup is one immutable opening descriptor. Owner lifetime and
-%% monotonic start time are unchanged; an open connection outlives Client.close.
+%% monotonic start time are unchanged; an open connection outlives `openai:close/1`.
 -type ws_start() :: #{
     request_ref := reference(),
     owner_pid := pid(),

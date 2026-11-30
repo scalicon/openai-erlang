@@ -6,34 +6,36 @@
 
 -doc "Local fixture example. No Responses image tool or automatic download.".
 -spec run(binary(), file:filename_all()) -> ok.
-run(Base, CA) ->
+run(Base, CAFile) ->
     {ok, _} = application:ensure_all_started(openai),
-    {ok, C} = openai:new(#{
+    {ok, Client} = openai:new(#{
         api_key => <<"fake-capture-key">>,
         base_url => Base,
-        tls => #{cacertfile => unicode:characters_to_binary(CA)},
+        tls => #{cacertfile => unicode:characters_to_binary(CAFile)},
         trust_env => false,
         max_retries => 0
     }),
     try
-        {ok, Raw} = openai_images:generate(C, #{prompt => <<"A blue square">>, stream => true}, #{
-            response_mode => {raw, image_gen_event}
-        }),
-        {ok, S} = openai_response:parse(Raw),
-        {ok, S} = openai_response:parse(Raw),
+        {ok, RawResponse} = openai_images:generate(
+            Client, #{prompt => <<"A blue square">>, stream => true}, #{
+                response_mode => {raw, image_gen_event}
+            }
+        ),
+        {ok, Stream} = openai_response:parse(RawResponse),
+        {ok, Stream} = openai_response:parse(RawResponse),
         try
-            loop(S)
+            loop(Stream)
         after
-            ok = openai_stream:close(S)
+            ok = openai_stream:close(Stream)
         end
     after
-        ok = openai:close(C)
+        ok = openai:close(Client)
     end.
 
-loop(S) ->
-    case openai_stream:next(S) of
-        {ok, R} ->
-            case openai_response:to_map(R) of
+loop(Stream) ->
+    case openai_stream:next(Stream) of
+        {ok, EventResponse} ->
+            case openai_response:to_map(EventResponse) of
                 #{<<"type">> := Type} = Data ->
                     %% Base64 stays a wire string; do not print the complete media blob.
                     io:format("~s usage=~p base64_bytes=~p~n", [
@@ -44,10 +46,10 @@ loop(S) ->
                 _ ->
                     io:format("Non-model event~n", [])
             end,
-            loop(S);
+            loop(Stream);
         eos ->
             ok;
-        {error, E} ->
-            io:format("Stream failed: ~p~n", [maps:get(kind, E)]),
+        {error, Error} ->
+            io:format("Stream failed: ~p~n", [maps:get(kind, Error)]),
             ok
     end.

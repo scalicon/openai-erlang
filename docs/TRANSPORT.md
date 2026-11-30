@@ -4,8 +4,9 @@ Gun **2.8.0** is the sole SDK transport dependency and starts with the `openai`
 application. Application startup does not open network connections. The internal
 SDK transport implements buffered HTTPS over HTTP/1.1 with sequential connection
 reuse. Stable Realtime additionally exposes direct verified WSS and raw messages.
-Controlled SSE-over-HTTPS and WSS fixtures exercise Gun; SDK streaming,
-typed WS events and reconnect remain unimplemented. Buffered Responses create/retrieve/delete,
+Controlled SSE-over-HTTPS and WSS fixtures exercise Gun. SDK SSE streaming and
+raw WSS are implemented; typed Realtime WS events and automatic reconnect
+remain unimplemented. Buffered Responses create/retrieve/delete,
 cancel, compact and input-token count use this same
 pipeline. HTTP/2 is not enabled.
 

@@ -43,17 +43,17 @@ run(BaseURL, CAFile) ->
     end.
 
 raw(Client, Params) ->
-    {ok, Raw} = openai_responses:create(Client, Params#{stream => true}, #{
+    {ok, RawResponse} = openai_responses:create(Client, Params#{stream => true}, #{
         response_mode => {raw, responses}
     }),
-    {ok, Stream} = openai_response:parse(Raw),
+    {ok, Stream} = openai_response:parse(RawResponse),
     try
-        {ok, Stream} = openai_response:parse(Raw),
+        {ok, Stream} = openai_response:parse(RawResponse),
         io:format("Raw status: ~p; parse shares cursor~n", [
-            maps:get(status, openai_response:metadata(Raw))
+            maps:get(status, openai_response:metadata(RawResponse))
         ]),
         show_events(Stream),
-        {ok, Stream} = openai_response:parse(Raw),
+        {ok, Stream} = openai_response:parse(RawResponse),
         eos = openai_stream:next(Stream)
     after
         ok = openai_stream:close(Stream)

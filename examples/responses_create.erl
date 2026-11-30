@@ -45,10 +45,10 @@ run(BaseURL, CAFile) ->
                 try
                     show({ok, Created}),
                     show(openai_responses:retrieve(Client, ID)),
-                    {ok, Raw} = openai_responses:retrieve(Client, ID, #{}, #{
+                    {ok, RawResponse} = openai_responses:retrieve(Client, ID, #{}, #{
                         response_mode => {raw, responses}
                     }),
-                    show(openai_response:parse(Raw))
+                    show(openai_response:parse(RawResponse))
                 after
                     %% Closing HTTP resources does not delete a stored server object.
                     cleanup(Client, ID)
@@ -62,9 +62,9 @@ run(BaseURL, CAFile) ->
 
 cleanup(Client, ID) ->
     case openai_responses:delete(Client, ID, #{response_mode => {raw, none}}) of
-        {ok, Raw} ->
-            #{status := Status} = openai_response:metadata(Raw),
-            {ok, null} = openai_response:parse(Raw),
+        {ok, RawResponse} ->
+            #{status := Status} = openai_response:metadata(RawResponse),
+            {ok, null} = openai_response:parse(RawResponse),
             io:format("Delete status: ~p; parsed null~n", [Status]);
         {error, Error} ->
             io:format("Delete error: ~p; server cleanup unconfirmed~n", [maps:get(kind, Error)]),

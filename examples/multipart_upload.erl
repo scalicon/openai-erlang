@@ -25,31 +25,33 @@ run(BaseURL, CAFile, Path) ->
                 files => [{<<"file">>, {<<"smoke.txt">>, {file, Path}, <<"text/plain">>}}]
             })
         of
-            {ok, Raw} ->
-                {ok, #{<<"id">> := ID} = File} = openai_response:parse(Raw),
+            {ok, RawResponse} ->
+                {ok, #{<<"id">> := FileID} = File} = openai_response:parse(RawResponse),
                 try
-                    {ok, File} = openai_response:parse(Raw),
-                    #{status := Status, request_id := RequestID} = openai_response:metadata(Raw),
+                    {ok, File} = openai_response:parse(RawResponse),
+                    #{status := Status, request_id := RequestID} = openai_response:metadata(
+                        RawResponse
+                    ),
                     io:format(
                         "Upload status: ~p; bytes: ~p; request ID: ~p~n",
                         [Status, maps:get(<<"bytes">>, File), RequestID]
                     ),
                     ok
                 after
-                    cleanup(Client, ID)
+                    cleanup(Client, FileID)
                 end;
-            {error, E} ->
-                io:format("Upload failed: ~p~n", [maps:get(kind, E)]),
-                {error, E}
+            {error, Error} ->
+                io:format("Upload failed: ~p~n", [maps:get(kind, Error)]),
+                {error, Error}
         end
     after
         ok = openai:close(Client)
     end.
 
-cleanup(Client, ID) ->
-    Path = <<"/files/", (uri_string:quote(ID))/binary>>,
+cleanup(Client, FileID) ->
+    Path = <<"/files/", (uri_string:quote(FileID))/binary>>,
     case openai:delete(Client, Path, #{response_mode => json}) of
-        {ok, #{<<"id">> := ID, <<"deleted">> := true}} ->
+        {ok, #{<<"id">> := FileID, <<"deleted">> := true}} ->
             case openai:get(Client, Path, #{response_mode => json}) of
                 {error, #{status := 404}} -> ok;
                 _ -> error(cleanup_unconfirmed)
@@ -65,17 +67,17 @@ producer(Path) ->
         open => fun() ->
             file:open(Path, [read, binary, raw])
         end,
-        next => fun(IO, MaxBytes) ->
-            case file:read(IO, MaxBytes) of
-                {ok, B} -> {ok, B, IO};
-                eof -> {eof, IO};
-                {error, R} -> {error, R, IO}
+        next => fun(FileDevice, MaxBytes) ->
+            case file:read(FileDevice, MaxBytes) of
+                {ok, ChunkBytes} -> {ok, ChunkBytes, FileDevice};
+                eof -> {eof, FileDevice};
+                {error, FileErrorReason} -> {error, FileErrorReason, FileDevice}
             end
         end,
-        reset => fun(IO) ->
-            case file:position(IO, bof) of
-                {ok, 0} -> {ok, IO};
-                {error, R} -> {error, R, IO}
+        reset => fun(FileDevice) ->
+            case file:position(FileDevice, bof) of
+                {ok, 0} -> {ok, FileDevice};
+                {error, FileErrorReason} -> {error, FileErrorReason, FileDevice}
             end
         end,
         close => fun file:close/1
