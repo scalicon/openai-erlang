@@ -39,7 +39,7 @@
 poll(C, IDs) ->
     poll(C, IDs, #{}).
 
--doc "Poll file_counts.in_progress; failed counts are returned. Optional max_wait_ms is an explicit Erlang extension, default unbounded.".
+-doc "Poll the in_progress key in the file_counts object; failed counts are returned. Optional max_wait_ms is an explicit Erlang extension, default unbounded.".
 -spec poll(openai:client(), ids(), poll_options()) -> openai:result().
 poll(C, #{vector_store_id := VS, batch_id := B} = IDs, O) when map_size(IDs) =:= 2 ->
     openai_vector_store_helpers:poll(C, batch, #{vector_store_id => VS, batch_id => B}, O);

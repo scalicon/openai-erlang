@@ -108,7 +108,8 @@ command. Preserve `kernel`, `stdlib` and all your other applications:
 ]}
 ```
 
-Before publication, build and try the SDK from a local checkout:
+Before publication, build and try the SDK from a local checkout. Run these
+commands from the root of that checkout:
 
 ```sh
 rebar3 compile
@@ -189,9 +190,9 @@ other outcomes. Additional SDK-specific examples use the same Client:
 | More implemented resources | Examples / API |
 |---|---|
 | Audio, Images, Uploads, Videos | [Media examples](examples/README.md#media-resources), [API](docs/API.md#media-resources) |
-| Batches, fine-tuning, Vector Stores | [Upload/poll workflows](docs/HELPERS.md#vector-store-workflows), [example](examples/vector_stores.erl), [API](docs/API.md#batches-fine-tuning-and-vector-stores) |
-| Containers, Conversations, Decisions, Evals, Skills, Safety, signaling and provenance | [Platform examples](examples/platform_resources.erl), [API](docs/API.md#platform-resources) |
-| Organization administration | [Admin example](examples/admin_organization.erl), [API](docs/API.md#organization-administration) |
+| Batches, fine-tuning, Vector Stores | [Upload/poll workflows](docs/HELPERS.md#vector-store-workflows), [example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/vector_stores.erl), [API](docs/API.md#batches-fine-tuning-and-vector-stores) |
+| Containers, Conversations, Decisions, Evals, Skills, Safety, signaling and provenance | [Platform examples](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/platform_resources.erl), [API](docs/API.md#platform-resources) |
+| Organization administration | [Admin example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/admin_organization.erl), [API](docs/API.md#organization-administration) |
 
 Polling/upload helpers can make multiple requests; they do not automatically
 execute tools or roll back remote uploads. Retired endpoints retain their pinned
@@ -470,7 +471,8 @@ handles termination before a result. The result branch releases the monitor
 with `demonitor(..., [flush])`. Unrelated mailbox messages are left untouched;
 the example adds no HTTP deadline.
 
-Keep the Client's creating process alive while workers use it. Concurrent
+A Client survives its creating process. Keep its shared HTTP context open until
+workers finish; use `openai:close/1` when their work is complete. Concurrent
 requests use separate connections; sequential HTTP/1.1 requests can reuse one.
 Capacity refusal is immediate rather than a waiting pool. A Stream must be
 opened and read by the same owner process.
@@ -517,8 +519,8 @@ end.
 closing. `consume/2` and `fold/3` always close, including on callback exceptions.
 The final helper drains its cursor and requires `response.completed`.
 Failed/incomplete responses remain events followed by `eos`. Open streams are
-not automatically replayed. See [Responses](examples/responses_stream.erl) and
-[Chat streaming examples](examples/chat_completions_stream.erl).
+not automatically replayed. See [Responses](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/responses_stream.erl) and
+[Chat streaming examples](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/chat_completions_stream.erl).
 
 ## Realtime API
 
@@ -640,6 +642,8 @@ List methods return immutable Pages. Prerequisites: an open `Client` and read
 access to fine-tuning jobs. This preserves the reference's resource and limit;
 no following page is prefetched:
 
+**Manual next page**
+
 ```erlang
 {ok, Page} = openai_fine_tuning_jobs:list(Client, #{limit => 20}),
 Items = openai_page:items(Page),
@@ -652,7 +656,13 @@ Next =
             done;
         {error, Error} ->
             {error, Error}
-    end,
+    end.
+```
+
+**Alternatively, fold all pages**
+
+```erlang
+{ok, Page} = openai_fine_tuning_jobs:list(Client, #{limit => 20}),
 {ok, JobsReversed} = openai_page:fold(Page, fun(Job, Acc) -> [Job | Acc] end, []),
 Jobs = [openai_response:to_map(Job) || Job <- lists:reverse(JobsReversed)],
 io:format("~p~n", [Jobs]).
@@ -660,11 +670,10 @@ io:format("~p~n", [Jobs]).
 
 `fold/3` visits items, `fold_pages/3` visits pages, fetching only as needed. Early
 halt, for example `fun(Item, _) -> {halt, Item} end`, sends no next request.
-The explicit next-page call and the fold above are separate traversals and can
-fetch the same page again; choose one traversal in application code.
+Choose one of the alternatives above; they are independent traversals.
 Loaded data/metadata survive Client close; fetching another page requires its
 open HTTP context. See [pagination](docs/API.md#pagination-and-list-resources)
-and the [runnable example](examples/pagination.erl).
+and the [runnable example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/pagination.erl).
 
 ## Nested params
 
@@ -721,7 +730,7 @@ The remote File remains yours to delete with `openai_files:delete(Client, FileID
 when no longer needed. Client close is local cleanup, not remote deletion.
 `openai_files:content/2,3` returns decoded binary bytes; raw/Body add metadata and
 streaming download helpers. Download permissions depend on the service/purpose.
-See [upload examples](examples/multipart_upload.erl).
+See [upload examples](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/multipart_upload.erl).
 
 ## Webhook verification
 
@@ -744,7 +753,7 @@ end.
 `OriginalBody` is a binary; headers are an ordered list of binary name/value pairs.
 The result is `ok` or `{error, Error}`. Tolerance is in **seconds**, default 300.
 The secret snapshot works after Client close and is never an API credential.
-See [webhooks](docs/API.md#webhooks) and the [synthetic local example](examples/webhook_signature.erl).
+See [webhooks](docs/API.md#webhooks) and the [synthetic local example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/webhook_signature.erl).
 
 **TODO: webhook `unwrap` and typed event models are not implemented.**
 
@@ -867,7 +876,7 @@ end.
 ```
 
 `total_timeout_ms` is a separate optional Erlang extension. Timeouts may retry
-according to `max_retries`. See [timeouts](docs/CONTRACTS.md#http-timeouts) for
+according to `max_retries`. See [timeouts](docs/CONTRACTS.md#timeouts-and-retries) for
 phase semantics and current transport restrictions.
 
 ## Advanced
@@ -969,7 +978,7 @@ end.
 continue with `NextReader`. Partial reading does not create a replay cache.
 Full reads/parses materialize the body. Optional request `body_limits` set
 explicit raw/decoded byte limits, without a hidden common cap.
-See [Body API](docs/API.md#lazy-http-bodies) and [example](examples/http_body.erl).
+See [Body API](docs/API.md#lazy-http-bodies) and [example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/http_body.erl).
 
 ### Custom requests and extra fields
 
@@ -1081,10 +1090,13 @@ the current HTTPS-only URL policy and credential isolation rules.
 
 ### Managing resources
 
-The Client's creating process owns its HTTP context; owner death or application
-shutdown releases local resources. `with_options/2` and `copy/2` share that
-context: closing any copy closes all of them. Call `new/1` for independent
-lifetimes. Use `try/after` in application code:
+A Client's HTTP context survives its creating process. Close it explicitly with
+`openai:close/1`; application shutdown also closes SDK contexts.
+`openai:with_options/2` and `openai:copy/2` share that context: closing any copy
+closes all of them. Use `openai:new/1` for independent lifetimes. Request, Body,
+Stream and Realtime Connection ownership is separate; see
+[lifetime and cleanup](docs/CONTRACTS.md#lifetime-ownership-and-cleanup).
+Use `try/after` in application code:
 
 ```erlang
 {ok, OwnedClient} = openai:new(#{}),
@@ -1160,7 +1172,7 @@ Supported modes include supplied bearer credentials, SigV4 static/callback
 credentials and native AWS discovery subsets. Executable credential discovery
 and AssumeRole MFA remain unsupported. AWS controls endpoint/model availability.
 Routing/credentials belong inside the factory, not top-level `api_key`/`base_url`.
-See [provider limits](docs/API.md#http-providers) and [examples](examples/providers.erl).
+See [provider limits](docs/API.md#http-providers) and [examples](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/providers.erl).
 
 ## Compatibility
 
@@ -1207,6 +1219,8 @@ OTP 27/28/29. The SDK repository's development commands use rebar3.
 
 ## Contributing
 
+Run local build commands from the root of the repository checkout.
+
 Build and run local checks without an OpenAI key:
 
 ```sh
@@ -1224,4 +1238,4 @@ ordinary SDK builds/tests do not require Python.
 
 ## License
 
-Apache-2.0. See [LICENSE.md](LICENSE.md).
+Apache-2.0. See [LICENSE.md](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/LICENSE.md).

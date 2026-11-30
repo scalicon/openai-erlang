@@ -2,6 +2,10 @@
 
 - [Pinned Python → Erlang API mapping](PYTHON-ERLANG-API-MAPPING.md)
 - [Public helpers](HELPERS.md)
+- [Reading the catalogue](#reading-the-catalogue)
+- [Organization administration](#organization-administration)
+- [Platform resources](#platform-resources)
+- [Buffered structured parsing](#buffered-structured-parsing)
 - [openai:new/1](#openainew1)
 - [openai:with_options/2](#openaiwith_options2)
 - [openai:copy/2](#openaicopy2)
@@ -9,26 +13,15 @@
 - [openai:close/1](#openaiclose1)
 - [openai:platform_headers/0](#openaiplatform_headers0)
 - [Client request methods](#client-request-methods)
-  - [Request security](#request-security)
   - [Multipart and upload sources](#multipart-and-upload-sources)
+  - [Request security](#request-security)
 - [Basic resources](#basic-resources)
   - [Embeddings](#embeddings)
   - [Models and moderations](#models-and-moderations)
   - [Files](#files)
-- [Media resources](#media-resources)
-  - [Audio](#audio)
-  - [Images](#images)
-  - [Uploads](#uploads)
-  - [Videos](#videos)
-- [Batches, fine-tuning and vector stores](#batches-fine-tuning-and-vector-stores)
-- [Organization administration](#organization-administration)
-- [Platform resources](#platform-resources)
 - [Responses](#responses)
-  - [Responses SSE streams](#responses-sse-streams)
-    - [Raw streaming](#raw-streaming)
-    - [Typed text format](#typed-text-format)
-    - [Streaming retrieve](#streaming-retrieve)
   - [openai_responses:create/2,3](#openai_responsescreate23)
+  - [Responses SSE streams](#responses-sse-streams)
   - [openai_responses:retrieve/2,3,4](#openai_responsesretrieve234)
   - [openai_responses:delete/2,3](#openai_responsesdelete23)
   - [openai_responses:cancel/2,3](#openai_responsescancel23)
@@ -38,7 +31,6 @@
   - [Buffered Chat methods](#buffered-chat-methods)
   - [Raw Chat streaming](#raw-chat-streaming)
   - [Chat streaming helpers](#chat-streaming-helpers)
-- [Buffered structured parsing](#buffered-structured-parsing)
 - [Pagination and list resources](#pagination-and-list-resources)
 - [Lazy HTTP bodies](#lazy-http-bodies)
 - [Realtime raw WSS](#realtime-raw-wss)
@@ -46,14 +38,20 @@
   - [openai_realtime_connection](#openai_realtime_connection)
 - [Webhooks](#webhooks)
   - [openai_webhooks:verify_signature/3,4](#openai_webhooksverify_signature34)
+- [Response values](#response-values)
+- [Options](#options)
 - [HTTP providers](#http-providers)
 - [Subject workload authentication](#subject-workload-authentication)
   - [X.509 workload authentication](#x509-workload-authentication)
-- [Response values](#response-values)
-- [Options](#options)
 - [TLS, proxy and redirects](#tls-proxy-and-redirects)
 - [OpenAI and AsyncOpenAI](#openai-and-asyncopenai)
 - [Error values](#error-values)
+- [Media resources](#media-resources)
+  - [Audio](#audio)
+  - [Images](#images)
+  - [Uploads](#uploads)
+  - [Videos](#videos)
+- [Batches, fine-tuning and vector stores](#batches-fine-tuning-and-vector-stores)
 
 This reference covers direct resource operations and common SDK APIs.
 [Public helpers](HELPERS.md) documents composed parsing, polling, uploads,
@@ -65,19 +63,55 @@ option derivation do not open network connections.
 See [CONTRACTS](CONTRACTS.md) for shared lifecycle, cleanup guarantees and
 Python compatibility rules, and [examples](../examples/README.md) for exact
 compile/run commands. Client handles are opaque; do not inspect their fields.
-The [canonical API mapping](PYTHON-ERLANG-API-MAPPING.md) reconciles the pinned
-Python declarations with current Erlang exports, parameter placement and results.
+The [canonical API mapping](PYTHON-ERLANG-API-MAPPING.md) links pinned Python
+methods to current Erlang exports and usage sections.
 The tables here are usage summaries; they do not claim complete SDK parity.
+
+### Reading the catalogue
+
+| Term | Meaning |
+|---|---|
+| Client | Opaque configuration handle sharing an HTTP context; close it when its work is finished. |
+| Params | Method-specific request data; required fields and defaults depend on the method. |
+| Options | Request controls such as timeout, retries, headers and supported result mode. |
+| IDs | Nonempty binary path identifiers, or a named map for composite paths. |
+| Response | Materialized model value with serialization and metadata accessors. |
+| Page | Immutable list result; another page is fetched only on demand. |
+| Stream | Pull cursor for events; close it to terminate reading and confirm cleanup. |
+| Body | Lazy HTTP body handle; release it to free I/O, cursors and cached bytes. |
+
+Named Params/Options keys shown as atoms are SDK controls or known request fields.
+Nested JSON normally uses binary wire keys, for example
+`#{messages => [#{<<"role">> => <<"user">>, <<"content">> => <<"Hello">>}]}`.
+Some finite resource builders also accept known binary spellings; older Responses
+builders use atom keys. Follow each method's Params contract rather than converting
+all keys uniformly. Omission, `undefined` and JSON `null` are not interchangeable.
+
+| Choose | Use | Result / ownership |
+|---|---|---|
+| Normal | Materialize the method's default value | Response, Page, binary or null, as documented per method. |
+| Raw | Inspect bytes and metadata, then parse | Usually RawResponse; parsed-raw helpers instead return a buffered Body requiring `openai_body:release/1`. See [parsed-raw lifetime](HELPERS.md#buffered-structured-parsing); cache/modes are method-specific. |
+| Body | Read HTTP chunks or materialize explicitly | Body; explicit release is required. |
+| SSE | Pull semantic events from a streaming endpoint | Stream; close after consumption, including errors. |
+
+These are choices only where a method supports them, not universal modes.
+Raw HTTP body iteration and SSE event iteration are different operations.
+Limits and buffering also differ by path; see the specific method below.
 
 ## Organization administration
 
 The 35 `openai_admin_organization_*` modules implement 143 direct HTTP methods.
-See the [complete signatures, arguments and paired calls](PYTHON-ERLANG-API-MAPPING.md#organization-administration).
+See the [compact administration method tables](PYTHON-ERLANG-API-MAPPING.md).
 They reuse Client/Response/Page/Body; no call polls, grants access or rolls back
 remote resources implicitly. Service permissions/availability remain separate.
 
+Examples in this reference are independent. Bind the required IDs and request
+data and supply a separate open `Client` for each example. The following example
+requires an authorized `AdminKey` and `OrgID`; its `AdminClient` is closed locally
+and is not the `Client` used in subsequent snippets.
+
 ```erlang
-{ok, Client} = openai:new(#{
+{ok, AdminClient} = openai:new(#{
     api_key => <<>>,
     admin_api_key => AdminKey,
     organization => OrgID,
@@ -85,10 +119,10 @@ remote resources implicitly. Service permissions/availability remain separate.
     follow_redirects => false
 }),
 try
-    {ok, Page} = openai_admin_organization_groups:list(Client, #{limit => 20}),
+    {ok, Page} = openai_admin_organization_groups:list(AdminClient, #{limit => 20}),
     io:format("Groups: ~p~n", [length(openai_page:items(Page))])
 after
-    ok = openai:close(Client)
+    ok = openai:close(AdminClient)
 end.
 ```
 
@@ -99,45 +133,45 @@ semantics remain unchanged; security is never inferred from URL.
 
 | Family | Module and methods |
 |---|---|
-|admin_api_keys|[openai_admin_organization_admin_api_keys](../src/resources/openai_admin_organization_admin_api_keys.erl): `create`, `delete`, `list`, `retrieve`|
-|audit_logs|[openai_admin_organization_audit_logs](../src/resources/openai_admin_organization_audit_logs.erl): `list`|
-|certificates|[openai_admin_organization_certificates](../src/resources/openai_admin_organization_certificates.erl): `activate`, `create`, `deactivate`, `delete`, `list`, `retrieve`, `update`|
-|data_retention|[openai_admin_organization_data_retention](../src/resources/openai_admin_organization_data_retention.erl): `retrieve`, `update`|
-|external_keys|[openai_admin_organization_external_keys](../src/resources/openai_admin_organization_external_keys.erl): `create`, `delete`, `list`, `retrieve`, `validate`|
-|external_storage|[openai_admin_organization_external_storage](../src/resources/openai_admin_organization_external_storage.erl): `create`, `delete`, `list`, `retrieve`, `validate`|
-|groups|[openai_admin_organization_groups](../src/resources/openai_admin_organization_groups.erl): `create`, `delete`, `list`, `retrieve`, `update`|
-|groups.roles|[openai_admin_organization_groups_roles](../src/resources/openai_admin_organization_groups_roles.erl): `create`, `delete`, `list`, `retrieve`|
-|groups.users|[openai_admin_organization_groups_users](../src/resources/openai_admin_organization_groups_users.erl): `create`, `delete`, `list`, `retrieve`|
-|invites|[openai_admin_organization_invites](../src/resources/openai_admin_organization_invites.erl): `create`, `delete`, `list`, `retrieve`|
-|projects|[openai_admin_organization_projects](../src/resources/openai_admin_organization_projects.erl): `archive`, `create`, `list`, `retrieve`, `update`|
-|projects.api_keys|[openai_admin_organization_projects_api_keys](../src/resources/openai_admin_organization_projects_api_keys.erl): `delete`, `list`, `retrieve`, `update`|
-|projects.certificates|[openai_admin_organization_projects_certificates](../src/resources/openai_admin_organization_projects_certificates.erl): `activate`, `deactivate`, `list`|
-|projects.data_retention|[openai_admin_organization_projects_data_retention](../src/resources/openai_admin_organization_projects_data_retention.erl): `retrieve`, `update`|
-|projects.groups|[openai_admin_organization_projects_groups](../src/resources/openai_admin_organization_projects_groups.erl): `create`, `delete`, `list`, `retrieve`|
-|projects.groups.roles|[openai_admin_organization_projects_groups_roles](../src/resources/openai_admin_organization_projects_groups_roles.erl): `create`, `delete`, `list`, `retrieve`|
-|projects.hosted_tool_permissions|[openai_admin_organization_projects_hosted_tool_permissions](../src/resources/openai_admin_organization_projects_hosted_tool_permissions.erl): `retrieve`, `update`|
-|projects.model_permissions|[openai_admin_organization_projects_model_permissions](../src/resources/openai_admin_organization_projects_model_permissions.erl): `delete`, `retrieve`, `update`|
-|projects.rate_limits|[openai_admin_organization_projects_rate_limits](../src/resources/openai_admin_organization_projects_rate_limits.erl): `list_rate_limits`, `update_rate_limit`|
-|projects.roles|[openai_admin_organization_projects_roles](../src/resources/openai_admin_organization_projects_roles.erl): `create`, `delete`, `list`, `retrieve`, `update`|
-|projects.service_accounts|[openai_admin_organization_projects_service_accounts](../src/resources/openai_admin_organization_projects_service_accounts.erl): `create`, `delete`, `list`, `retrieve`, `update`|
-|projects.service_accounts.api_keys|[openai_admin_organization_projects_service_accounts_api_keys](../src/resources/openai_admin_organization_projects_service_accounts_api_keys.erl): `create`|
-|projects.service_tier_settings|[openai_admin_organization_projects_service_tier_settings](../src/resources/openai_admin_organization_projects_service_tier_settings.erl): `retrieve`, `update`|
-|projects.spend_alerts|[openai_admin_organization_projects_spend_alerts](../src/resources/openai_admin_organization_projects_spend_alerts.erl): `create`, `delete`, `list`, `retrieve`, `update`|
-|projects.spend_limit|[openai_admin_organization_projects_spend_limit](../src/resources/openai_admin_organization_projects_spend_limit.erl): `delete`, `retrieve`, `update`|
-|projects.users|[openai_admin_organization_projects_users](../src/resources/openai_admin_organization_projects_users.erl): `create`, `delete`, `list`, `retrieve`, `update`|
-|projects.users.roles|[openai_admin_organization_projects_users_roles](../src/resources/openai_admin_organization_projects_users_roles.erl): `create`, `delete`, `list`, `retrieve`|
-|roles|[openai_admin_organization_roles](../src/resources/openai_admin_organization_roles.erl): `create`, `delete`, `list`, `retrieve`, `update`|
-|spend_alerts|[openai_admin_organization_spend_alerts](../src/resources/openai_admin_organization_spend_alerts.erl): `create`, `delete`, `list`, `retrieve`, `update`|
-|spend_limit|[openai_admin_organization_spend_limit](../src/resources/openai_admin_organization_spend_limit.erl): `delete`, `retrieve`, `update`|
-|usage|[openai_admin_organization_usage](../src/resources/openai_admin_organization_usage.erl): `audio_speeches`, `audio_transcriptions`, `code_interpreter_sessions`, `completions`, `costs`, `decisions`, `embeddings`, `file_search_calls`, `images`, `moderations`, `vector_stores`, `web_search_calls`|
-|users|[openai_admin_organization_users](../src/resources/openai_admin_organization_users.erl): `delete`, `list`, `retrieve`, `update`|
-|users.roles|[openai_admin_organization_users_roles](../src/resources/openai_admin_organization_users_roles.erl): `create`, `delete`, `list`, `retrieve`|
-|workload_identity_providers|[openai_admin_organization_workload_identity_providers](../src/resources/openai_admin_organization_workload_identity_providers.erl): `create`, `delete`, `list`, `retrieve`, `update`|
-|workload_identity_providers.federation_rules|[openai_admin_organization_workload_identity_providers_federation_rules](../src/resources/openai_admin_organization_workload_identity_providers_federation_rules.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|admin_api_keys|[openai_admin_organization_admin_api_keys](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_admin_api_keys.erl): `create`, `delete`, `list`, `retrieve`|
+|audit_logs|[openai_admin_organization_audit_logs](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_audit_logs.erl): `list`|
+|certificates|[openai_admin_organization_certificates](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_certificates.erl): `activate`, `create`, `deactivate`, `delete`, `list`, `retrieve`, `update`|
+|data_retention|[openai_admin_organization_data_retention](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_data_retention.erl): `retrieve`, `update`|
+|external_keys|[openai_admin_organization_external_keys](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_external_keys.erl): `create`, `delete`, `list`, `retrieve`, `validate`|
+|external_storage|[openai_admin_organization_external_storage](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_external_storage.erl): `create`, `delete`, `list`, `retrieve`, `validate`|
+|groups|[openai_admin_organization_groups](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_groups.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|groups.roles|[openai_admin_organization_groups_roles](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_groups_roles.erl): `create`, `delete`, `list`, `retrieve`|
+|groups.users|[openai_admin_organization_groups_users](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_groups_users.erl): `create`, `delete`, `list`, `retrieve`|
+|invites|[openai_admin_organization_invites](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_invites.erl): `create`, `delete`, `list`, `retrieve`|
+|projects|[openai_admin_organization_projects](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects.erl): `archive`, `create`, `list`, `retrieve`, `update`|
+|projects.api_keys|[openai_admin_organization_projects_api_keys](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_api_keys.erl): `delete`, `list`, `retrieve`, `update`|
+|projects.certificates|[openai_admin_organization_projects_certificates](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_certificates.erl): `activate`, `deactivate`, `list`|
+|projects.data_retention|[openai_admin_organization_projects_data_retention](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_data_retention.erl): `retrieve`, `update`|
+|projects.groups|[openai_admin_organization_projects_groups](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_groups.erl): `create`, `delete`, `list`, `retrieve`|
+|projects.groups.roles|[openai_admin_organization_projects_groups_roles](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_groups_roles.erl): `create`, `delete`, `list`, `retrieve`|
+|projects.hosted_tool_permissions|[openai_admin_organization_projects_hosted_tool_permissions](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_hosted_tool_permissions.erl): `retrieve`, `update`|
+|projects.model_permissions|[openai_admin_organization_projects_model_permissions](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_model_permissions.erl): `delete`, `retrieve`, `update`|
+|projects.rate_limits|[openai_admin_organization_projects_rate_limits](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_rate_limits.erl): `list_rate_limits`, `update_rate_limit`|
+|projects.roles|[openai_admin_organization_projects_roles](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_roles.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|projects.service_accounts|[openai_admin_organization_projects_service_accounts](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_service_accounts.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|projects.service_accounts.api_keys|[openai_admin_organization_projects_service_accounts_api_keys](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_service_accounts_api_keys.erl): `create`|
+|projects.service_tier_settings|[openai_admin_organization_projects_service_tier_settings](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_service_tier_settings.erl): `retrieve`, `update`|
+|projects.spend_alerts|[openai_admin_organization_projects_spend_alerts](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_spend_alerts.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|projects.spend_limit|[openai_admin_organization_projects_spend_limit](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_spend_limit.erl): `delete`, `retrieve`, `update`|
+|projects.users|[openai_admin_organization_projects_users](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_users.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|projects.users.roles|[openai_admin_organization_projects_users_roles](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_users_roles.erl): `create`, `delete`, `list`, `retrieve`|
+|roles|[openai_admin_organization_roles](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_roles.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|spend_alerts|[openai_admin_organization_spend_alerts](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_spend_alerts.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|spend_limit|[openai_admin_organization_spend_limit](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_spend_limit.erl): `delete`, `retrieve`, `update`|
+|usage|[openai_admin_organization_usage](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_usage.erl): `audio_speeches`, `audio_transcriptions`, `code_interpreter_sessions`, `completions`, `costs`, `decisions`, `embeddings`, `file_search_calls`, `images`, `moderations`, `vector_stores`, `web_search_calls`|
+|users|[openai_admin_organization_users](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_users.erl): `delete`, `list`, `retrieve`, `update`|
+|users.roles|[openai_admin_organization_users_roles](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_users_roles.erl): `create`, `delete`, `list`, `retrieve`|
+|workload_identity_providers|[openai_admin_organization_workload_identity_providers](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_workload_identity_providers.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|workload_identity_providers.federation_rules|[openai_admin_organization_workload_identity_providers_federation_rules](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_workload_identity_providers_federation_rules.erl): `create`, `delete`, `list`, `retrieve`, `update`|
 
 Path IDs are nonempty unescaped binaries; compound IDs are exact named typed maps.
 Params accept atom/binary wire names; duplicates fail locally. Required presence,
-omit/undefined and null stay distinct. external_keys.create accepts the four
+omit/undefined and null stay distinct. `openai_admin_organization_external_keys:create/2,3` accepts the four
 pinned AWS/GCP/Azure/OCI required groups; presence validation does not verify cloud
 configuration or add server policy rules. Exported specs describe nested maps.
 
@@ -180,7 +214,7 @@ end.
 
 Non-page models retain the non-strict successful text fallback: handle `{ok,Text}`
 when `is_binary(Text)` before model helpers. Metadata/raw bytes, Body cache/
-close/release and materialized values follow [common contracts](CONTRACTS.md#organization-administration).
+close/release and materialized values follow [common contracts](CONTRACTS.md#lifetime-ownership-and-cleanup).
 `openai:close/1` only cleans local resources; remote deletion is explicit. The
 [runnable local example](../examples/README.md#organization-administration) uses
 fake credentials and no real organization changes.
@@ -302,8 +336,8 @@ session null/present uses multipart. The encoder owns Content-Type; extra Accept
 overrides the endpoint default. No WebRTC engine, SIP call creation, NIF or automatic
 session connection is provided. Secret values are sensitive: do not print them.
 
-See [platform_resources.erl](../examples/platform_resources.erl) for a runnable local
-example and [Platform contracts](CONTRACTS.md#platform-resources) for lifecycle,
+See [platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/platform_resources.erl) for a runnable local
+example and [Platform contracts](CONTRACTS.md#resource-specific-behavior) for lifecycle,
 schema coverage and cleanup responsibilities.
 
 ## Buffered structured parsing
@@ -344,7 +378,7 @@ organization/project or an inherited null admin key/webhook secret may read thei
 derived configuration or produce a validation error. API-key/base-URL environment
 is not re-read. An explicit API key replaces an inherited binary or callback;
 absent/`undefined` preserves it. See [Options](#options) and
-[CONTRACTS](CONTRACTS.md#supported-client-lifecycle).
+[CONTRACTS](CONTRACTS.md#lifetime-ownership-and-cleanup).
 
 ```erlang
 {ok, Client} = openai:new(#{api_key => <<"fake-example-key">>}),
@@ -390,7 +424,7 @@ Close the shared HTTP context through any original or derived handle.
 Repeated close of a completed context safely returns `ok`. For an active
 context, `ok` confirms resource cleanup and coordinator termination; for an
 already dead context it is a no-op without historical cleanup confirmation.
-See [CONTRACTS](CONTRACTS.md#supported-client-lifecycle) for concurrent close,
+See [CONTRACTS](CONTRACTS.md#lifetime-ownership-and-cleanup) for concurrent close,
 failure and application shutdown semantics.
 
 Example: `ok = openai:close(Client)` (also used in every `try/after` above).
@@ -411,7 +445,7 @@ Client/request header override/removal rules. Example:
 `Headers = openai:platform_headers()`.
 Python [`client.platform_headers()`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_base_client.py)
 describes Python; ours identifies Erlang/OTP. See the
-[platform contract](CONTRACTS.md#client-platform-headers) for values and differences.
+[platform contract](CONTRACTS.md#encoding-headers-and-query) for values and differences.
 
 ## Client request methods
 
@@ -435,7 +469,7 @@ These are low-level Client methods; buffered Responses create is documented belo
 counterpart of Python `content`. All verbs, including GET, reject simultaneous
 JSON and raw bodies. GET supports either body. Content-Type defaults to
 application/json unless overridden or omitted. Body omission/null rules are in the
-[serialization contract](CONTRACTS.md#request-serialization).
+[serialization contract](CONTRACTS.md#encoding-headers-and-query).
 An internal request reference is generated; callers do not supply one.
 
 `request_options()` requires `response_mode`. It also accepts `security`, `timeout`,
@@ -458,7 +492,7 @@ is supported with `responses` / `{raw,responses}` and the same optional
 | `{raw, Mode}` | `{ok, openai_response:response()}`; buffered bytes/metadata now, `parse/1` later using the stored mode |
 
 These are common generic casts. Resource methods expose their own finite casts
-listed in the [mapping](PYTHON-ERLANG-API-MAPPING.md#direct-resource-api), and
+listed in the [mapping](PYTHON-ERLANG-API-MAPPING.md), and
 `{body, Cast}` uses the [Body contract](#lazy-http-bodies). Raw does not
 turn HTTP errors into successes: non-2xx statuses are classified after retries.
 For JSON Content-Type, malformed JSON returns `invalid_response`. With a non-JSON
@@ -466,7 +500,7 @@ or missing Content-Type, `json` returns decoded text; model modes first attempt
 JSON, otherwise return decoded text. Non-object JSON remains JSON-native data.
 These are the pinned non-strict branches, not a promise of full model coercion.
 An empty body is usable as text/binary/raw; JSON decoding still depends on these
-rules. All values remain usable after close. See [decoding](CONTRACTS.md#buffered-decoding-and-raw-selection)
+rules. All values remain usable after close. See [decoding](CONTRACTS.md#bytes-decoding-and-limits)
 for supported charsets and raw-marker precedence. Any explicitly unsupported charset and
 header-only modern wrapper requests without an explicit Body mode return `unsupported_option`.
 Use [Body mode](#lazy-http-bodies) for lazy wrappers.
@@ -492,7 +526,7 @@ works if the marker is absent.
 ```
 
 Paths can be relative to the API base URL or absolute HTTPS URLs under the
-[URL/security contract](CONTRACTS.md#request-serialization). An absolute URL uses
+[URL/security contract](CONTRACTS.md#url-and-redirect-boundaries). An absolute URL uses
 its own path; foreign origins require explicit request Authorization omission.
 For example, `openai:get(Client, <<"https://api.openai.com/v1/models">>,
 #{response_mode => json})` matches a Client using that origin. This is a call
@@ -500,8 +534,8 @@ example, not a request automatically run by the SDK.
 
 Handle results with `case`, including `authentication_error`, `rate_limit`,
 status/transport/timeout errors; inspect safe `kind`/`status` rather than logging
-the entire Error. See [errors](#error-values), [contracts](CONTRACTS.md#public-client-requests)
-and the runnable sequential/concurrent [example](../examples/public_requests.erl).
+the entire Error. See [errors](#error-values), [contracts](CONTRACTS.md#requests-urls-and-transport-security)
+and the runnable sequential/concurrent [example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/public_requests.erl).
 
 ### Multipart and upload sources
 
@@ -547,8 +581,8 @@ Local source failures use `upload_source_failed`; unconfirmed close/cleanup uses
 `cleanup_timeout`. A reset failure before retry preserves the previous HTTP error.
 The multipart selector can encode a form without files; it cannot be combined
 with raw `body`. Use a suitable raw Content-Type for a raw source.
-See [ownership, framing, replay and differences](CONTRACTS.md#multipart-uploads)
-and the [local runnable example](../examples/multipart_upload.erl).
+See [ownership, framing, replay and differences](CONTRACTS.md#multipart-sources-and-replay)
+and the [local runnable example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/multipart_upload.erl).
 Python counterparts: pinned [file conversion](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_files.py)
 and [Client replay/building](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_base_client.py).
 
@@ -565,7 +599,7 @@ heuristic selects credentials.
 All implemented Responses resource methods select bearer-only internally;
 they do not accept a caller `security` override. Existing header precedence,
 override/omission and missing-auth errors still apply. See the
-[detailed security contract](CONTRACTS.md#admin-credentials-and-request-security).
+[detailed security contract](CONTRACTS.md#api-keys-admin-credentials-and-callbacks).
 
 ```erlang
 {ok, Client} = openai:new(#{
@@ -604,8 +638,8 @@ instead return a binary or JSON-native value. All methods can return
 `{error, openai:error()}`. For model mode `M`, `{raw,M}` returns an immutable
 Response retaining entity bytes/metadata and repeatable parse; `{body,M}` returns
 an [HTTP Body](#lazy-http-bodies), not SSE. Materialized values survive close/release.
-See [detailed contracts](CONTRACTS.md#basic-resource-contracts) and the runnable
-[local example](../examples/basic_resources.erl).
+See [detailed contracts](CONTRACTS.md#resource-specific-behavior) and the runnable
+[local example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/basic_resources.erl).
 
 ### Embeddings
 
@@ -721,7 +755,7 @@ the pinned Python create signature are accepted as JSON-native values with known
 atom keys. Neither `model` nor `input` is required locally; no server defaults are
 inserted. Missing/`undefined`/`omit` omit a named parameter, while explicit `null`
 remains JSON null. Nested API dictionaries use binary keys. See the exported type
-for the full parameter list and [schema boundaries](CONTRACTS.md#buffered-responses-create)
+for the full parameter list and [schema boundaries](CONTRACTS.md#resource-specific-behavior)
 for supported conversions and opaque unions.
 
 ```erlang
@@ -750,7 +784,7 @@ Body path. The legacy buffered normal/raw `openai_responses:create/2,3` path ret
 internal 1 MiB accumulated-body limit and does not enforce explicit `body_limits`
 in the same way as Body. Explicit Body mode has no default aggregate byte cap;
 `stream_limits` separately supplies optional SSE limits. This buffered limitation
-remains under CAP-0042; see [transport limits](CONTRACTS.md#transport-status).
+remains under CAP-0042; see [transport limits](CONTRACTS.md#bytes-decoding-and-limits).
 Do not generalize it to media or structured parsing, which can materialize
 normal/raw results through Body internally.
 Timeout units are milliseconds; the latter two and per-request retries reuse the
@@ -778,7 +812,7 @@ Client close. Non-2xx statuses are classified after retries, subject to the
 selected path's limits described above; the limits are not uniform across modes.
 The `body` and `raw_body` keys in the error map remain separate. A successful HTTP response whose
 Response status is `failed` or `incomplete` remains `{ok, Response}`. Handle errors
-with `case` as in the [runnable local example](../examples/responses_create.erl).
+with `case` as in the [runnable local example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/responses_create.erl).
 
 The named `stream => true` returns a pull cursor instead
 of a buffered Response. `{raw,responses}` preserves opening metadata and
@@ -799,7 +833,7 @@ close/1 confirms bounded cleanup. Reads belong to the creating process; close
 may be called by another holder. Read metadata before closing. No replay or
 reconnect occurs. A raw parse returns the same cursor even after it is closed.
 Semantic media streams use their finite event cast, not a Responses accumulator.
-See [stream contracts](CONTRACTS.md#responses-sse) and the
+See [stream contracts](CONTRACTS.md#event-streams) and the
 [high-level Responses helper](HELPERS.md#responses-sse-streams).
 
 #### Raw streaming
@@ -880,7 +914,7 @@ JSON or non-JSON server acknowledgement. It does not decode a `deleted` field.
 Raw mode retains the exact body bytes and metadata; repeated parse returns
 `{ok,null}` without HTTP. Non-2xx statuses are classified before either cast.
 Loaded values survive Client close. Generated `Accept: */*` and the DELETE
-backend fallback follow the [detailed contracts](CONTRACTS.md#stored-response-retrieve-and-delete).
+backend fallback follow the [detailed contracts](CONTRACTS.md#resource-specific-behavior).
 
 ```erlang
 {ok, RawDeleteResponse} = openai_responses:delete(
@@ -894,7 +928,7 @@ Metadata = openai_response:metadata(RawDeleteResponse),
 ```
 
 Server deletion is distinct from `openai:close/1`, which closes local HTTP
-resources. The [local lifecycle example](../examples/responses_create.erl) attempts
+resources. The [local lifecycle example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/responses_create.erl) attempts
 deletion in `after`, then closes Client; a failed delete is not successful cleanup.
 Python counterparts: [retrieve/delete and raw wrappers](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/responses/responses.py#L1589),
 [query types](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/response_retrieve_params.py).
@@ -949,7 +983,7 @@ Window = maps:get(<<"output">>, openai_response:to_map(Compacted)).
 ```
 
 Python counterpart: [`responses.compact`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/responses/responses.py#L1707).
-See the [schema and serialization boundaries](CONTRACTS.md#buffered-cancel-compaction-and-input-token-count).
+See the [schema and serialization boundaries](CONTRACTS.md#resource-specific-behavior).
 
 ### openai_responses_input_tokens:count/2,3
 
@@ -977,7 +1011,7 @@ Tokens = maps:get(<<"input_tokens">>, openai_response:to_map(Count)).
 
 Python counterpart: [`responses.input_tokens.count`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/responses/input_tokens.py#L48).
 Both new models share buffered body/metadata/request_id, repeated raw parse and
-post-Client-close value lifetime. See [contracts](CONTRACTS.md#buffered-cancel-compaction-and-input-token-count)
+post-Client-close value lifetime. See [contracts](CONTRACTS.md#resource-specific-behavior)
 and the [local example](../examples/README.md#count-compaction-and-background-cancellation).
 
 ## Chat Completions
@@ -985,7 +1019,7 @@ and the [local example](../examples/README.md#count-compaction-and-background-ca
 Counterparts: pinned Python [`chat.completions`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/chat/completions/completions.py)
 and its [`stream` helpers](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/streaming/chat/_completions.py).
 These methods reuse Client headers/query/security, retries, timeouts and HTTP errors.
-See the [detailed Chat contract](CONTRACTS.md#chat-completions-and-streaming-helpers)
+See the [detailed Chat contract](CONTRACTS.md#chat-and-media-streams)
 and [local runnable examples](../examples/README.md#chat-completions).
 
 ### Buffered Chat methods
@@ -1141,7 +1175,7 @@ existing model casts. In the canonical helper-marker lane, a successful call ret
 headers, before reading the body. HTTP errors are read and classified first.
 This maps Python `.with_streaming_response`, **not** semantic SSE by itself.
 See the [pinned wrapper](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_response.py)
-and [detailed contract](CONTRACTS.md#lazy-http-body-lifecycle).
+and [detailed contract](CONTRACTS.md#body-cache-close-and-release).
 
 ```erlang
 {ok, Body} = openai_chat_completions:retrieve(
@@ -1197,7 +1231,7 @@ The ordinary helper sets canonical `X-Stainless-Raw-Response: stream`.
 Request-only `body_limits => #{raw_bytes=>ByteLimit, decoded_bytes=>ByteLimit,line_bytes=>ByteLimit}` is
 optional; each field defaults to unbounded (`null`/`undefined`), zero permits
 zero bytes. No new timeout defaults. Full read/text/json/parse intentionally
-materialize data; iterators pull gradually. See [runnable local example](../examples/http_body.erl).
+materialize data; iterators pull gradually. See [runnable local example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/http_body.erl).
 
 ## Realtime raw WSS
 
@@ -1241,7 +1275,7 @@ Errors include safe `invalid_argument`, `unsupported_option`,
 Rejected HTTP upgrades use the existing status Error classification with original
 body/metadata. No handshake redirect following or automatic retry occurs.
 Detailed URL, credential, timing and queue differences are in
-[CONTRACTS](CONTRACTS.md#direct-raw-realtime-wss).
+[CONTRACTS](CONTRACTS.md#raw-realtime-websockets).
 
 ### openai_realtime_connection
 
@@ -1270,12 +1304,12 @@ Raw server JSON error events are bytes, not automatic SDK errors or a reason to
 close. Peer normal close returns `closed` after queued messages; abnormal closure
 returns `connection_error`, with available `ws_close` code/reason. Non-owner reads
 return `not_owner`. Queue exhaustion/oversized messages are explicit errors;
-see the fixed [buffer budgets](CONTRACTS.md#direct-raw-realtime-wss).
+see the fixed [buffer budgets](CONTRACTS.md#raw-realtime-websockets).
 Typed `send/recv/parse_event`, handlers, reconnect and other WS namespaces are
 not implemented. Fragmentation coverage is incomplete. Python counterparts:
 [`RealtimeConnection`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/realtime/realtime.py#L764),
 [`send_raw/close`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_websocket_connection.py#L246).
-Use the [runnable local echo example](../examples/realtime_raw.erl) with the
+Use the [runnable local echo example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/realtime_raw.erl) with the
 [commands](../examples/README.md#local-raw-realtime-wss) to exercise this subset
 without contacting OpenAI.
 
@@ -1313,8 +1347,8 @@ openai_webhooks:verify_signature(
 ).
 ```
 
-See the [runnable synthetic example](../examples/webhook_signature.erl) and
-[detailed contract](CONTRACTS.md#webhook-secret-and-local-signature-verification).
+See the [runnable synthetic example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/webhook_signature.erl) and
+[detailed contract](CONTRACTS.md#webhook-verification).
 Python counterparts: synchronous `client.webhooks.verify_signature(...)` on both
 [`OpenAI` and `AsyncOpenAI`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/webhooks/webhooks.py#L505).
 `unwrap` and webhook event models are not implemented.
@@ -1369,14 +1403,14 @@ The optional `use_api_names => false` projection can be lossy: an extra `schema_
 or `async_` can collide with a renamed field. Use API names to retain those
 distinct keys; raw bytes remain available separately.
 Metadata is never part of API data. `output_text` concatenates only
-`output` message/content `output_text.text` values in order, skipping null text,
+the `<<"text">>` values of `output_text` content within output messages, in order, skipping null text,
 without separators; it does not search arbitrary dictionaries for text.
 
 Python counterparts: [`BaseModel.to_dict/to_json`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_models.py),
 [`Response.output_text`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/response.py).
 See [value contracts](CONTRACTS.md#values-presence-and-serialization) for the
 descriptor boundary, JSON-native differences and raw modes. A runnable public
-request/Response example is available in [responses_create.erl](../examples/responses_create.erl).
+request/Response example is available in [responses_create.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/responses_create.erl).
 
 ## Options
 
@@ -1388,7 +1422,7 @@ The SDK owns its Gun transport context. Supplying an existing HTTP client via
 `undefined`/`null`, and returns `unsupported_option`. This differs from Python
 [`OpenAI(http_client=...)`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_base_client.py).
 Shared lifecycle/reuse cover only those behaviors, not client injection or full
-HTTPX configuration parity. See [transport scope](CONTRACTS.md#http-client-and-transport-configuration).
+HTTPX configuration parity. See [transport scope](CONTRACTS.md#requests-urls-and-transport-security).
 
 | Key | Accepted value | `new/1` default | `with_options/2` when absent/`undefined` |
 |---|---|---|---|
@@ -1434,7 +1468,7 @@ clears inherited WS routing. Explicit non-null WS URL, including empty, conflict
 with a region. For example, `openai:copy(Client, #{websocket_base_url =>
 <<"wss://your-endpoint.example/custom?route=a&route=b">>})` selects
 `/custom/realtime` on that configured endpoint. See
-[full URL/query contract](CONTRACTS.md#direct-raw-realtime-wss) and the pinned
+[full URL/query contract](CONTRACTS.md#raw-realtime-websockets) and the pinned
 [constructor/copy source](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_client_auth.py).
 
 Explicit admin key overrides its environment, including an empty binary.
@@ -1461,7 +1495,7 @@ values; a map replaces the whole value. `null` disables phase timers, while
 disabled by default; a scalar `timeout` does not create a total deadline.
 Pool waiting is inapplicable because capacity refusal is immediate. Write-timeout
 guarantees through HTTPS CONNECT remain unverified. See the detailed
-[timeout contract](CONTRACTS.md#http-timeouts) and Python
+[timeout contract](CONTRACTS.md#timeouts-and-retries) and Python
 [`OpenAI` / `AsyncOpenAI` timeout counterpart](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_constants.py).
 
 For example, create with `openai:new(#{api_key => Key, timeout => 10000})`, then
@@ -1475,20 +1509,20 @@ derive with `openai:with_options(Client, #{max_retries => 0})` to disable retrie
 for that handle without changing the original. `undefined` inherits.
 The shared mechanism maps both Python
 [`OpenAI` and `AsyncOpenAI.max_retries`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_base_client.py).
-See the [retry contract](CONTRACTS.md#http-retries) for statuses, server hints,
+See the [retry contract](CONTRACTS.md#retry-decisions-and-replay) for statuses, server hints,
 callback refresh, replay and cancellation. Retries can repeat side effects;
 the SDK does not automatically send an `Idempotency-Key`.
 
 `organization` supplies the OpenAI-Organization header. Python counterpart:
 [`OpenAI(organization=...)` and `copy(organization=...)`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_client_auth.py).
 Construction accepts an empty binary as an empty header; copy treats it, `null`
-and `omit` as inheritance. See the [organization contract](CONTRACTS.md#organization)
+and `omit` as inheritance. See the [organization contract](CONTRACTS.md#environment-and-copy-rules)
 for environment, omission and header precedence details.
 
 `project` independently supplies OpenAI-Project with the same construction/copy
 rules, using `OPENAI_PROJECT_ID`. Python counterpart:
 [`OpenAI(project=...)` and `copy(project=...)`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_client_auth.py).
-See the [project contract](CONTRACTS.md#project) for detailed rules and differences.
+See the [project contract](CONTRACTS.md#environment-and-copy-rules) for detailed rules and differences.
 
 ```erlang
 {ok, Client} = openai:new(#{
@@ -1516,7 +1550,7 @@ it cannot be combined with explicit `base_url`, including `null`. `base_url =>
 undefined` means absent and does not conflict. A later `with_options` may replace
 the selected URL explicitly. Python counterpart:
 [`OpenAI(data_residency=...)` / `with_options(data_residency=...)`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_data_residency.py).
-See the [detailed HTTP residency contract](CONTRACTS.md#http-data-residency).
+See the [detailed HTTP residency contract](CONTRACTS.md#residency-and-destination-selection).
 Endpoint selection does not certify where data is processed or stored.
 
 ```erlang
@@ -1533,7 +1567,7 @@ end.
 replaces them. `OPENAI_CUSTOM_HEADERS` is read at construction and copy; request
 headers override defaults within the supported transport rules. For validation,
 casing, parsing and `omit`/`undefined` rules, see
-[header serialization](CONTRACTS.md#request-serialization).
+[header serialization](CONTRACTS.md#encoding-headers-and-query).
 Authorization overrides use the same merge and produce at most one header.
 Explicit request omission can suppress it; Client-only omission may return
 `missing_credentials`. Bearer callbacks still run when headers override or remove
@@ -1558,7 +1592,7 @@ end.
 them; `set_default_query` replaces them (`#{}` clears them). Request query has
 precedence. Python counterparts are pinned
 [`OpenAI(default_query=...)` and `copy(default_query=... / set_default_query=...)`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/_client_auth.py).
-See the [detailed query contract](CONTRACTS.md#http-query-defaults-and-encoding)
+See the [detailed query contract](CONTRACTS.md#encoding-headers-and-query)
 for encoding, nested values, omission and ordered-pair differences.
 
 ```erlang
@@ -1598,7 +1632,7 @@ It must return a valid binary key. Failure is normalized as
 exception reason, stack or value. Public request methods evaluate it for each
 Bearer attempt. The lifecycle-only callback example still makes no request. Callback lifecycle
 and the difference from Python's mutable last-key property are described in
-[CONTRACTS](CONTRACTS.md#supported-client-lifecycle).
+[CONTRACTS](CONTRACTS.md#lifetime-ownership-and-cleanup).
 
 ## HTTP providers
 
@@ -1623,10 +1657,10 @@ Implemented request modes:
 Native executable discovery remains unsupported; supplied callbacks are a
 separate mechanism. MFA is not implemented, and a configured mfa_serial is
 rejected before STS without a prompt. Advanced native configuration remains
-limited; see [CONTRACTS](CONTRACTS.md#http-provider-and-subject-authentication).
+limited; see [CONTRACTS](CONTRACTS.md#authentication).
 Google explicit-file or `GOOGLE_APPLICATION_CREDENTIALS`/Cloud SDK/GCE discovery
 is lazy. The configured Google file types have the subset described in
-[CONTRACTS](CONTRACTS.md#http-provider-and-subject-authentication), not arbitrary
+[CONTRACTS](CONTRACTS.md#authentication), not arbitrary
 Python Credentials objects or complete native parity.
 
 An explicitly shared Google credential runtime uses the same owned Auth context:
@@ -1653,7 +1687,7 @@ only; no native executable cleanup helper is included.
 
 Close `Client` in `try/after` when using it. See the
 [local fake-key examples](../examples/README.md#local-provider-and-subject-authentication),
-[detailed auth contract](CONTRACTS.md#http-provider-and-subject-authentication),
+[detailed auth contract](CONTRACTS.md#authentication),
 and pinned [Vertex](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/providers/vertex.py)
 and [Bedrock](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/providers/bedrock.py).
 
@@ -1703,7 +1737,7 @@ confirm cleanup. It does not change the ordinary Client close budget.
 Errors include safe `subject_token_provider_failed`, `credential_provider_failed`,
 `oauth_error`, `timeout`, `closed` and transport errors. Messages do not contain
 subject/access tokens or callback exception details. See
-[CONTRACTS](CONTRACTS.md#http-provider-and-subject-authentication) and pinned
+[CONTRACTS](CONTRACTS.md#authentication) and pinned
 [subject helper/cache](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/auth/_workload.py).
 Sync/async callers use this same Erlang mechanism in separate calling processes.
 
@@ -1728,7 +1762,7 @@ mode. The authentication endpoint is fixed and cannot be replaced through
 `refresh_buffer_seconds` is nonnegative, default `1200`. API TLS settings supply
 the client certificate, with peer/hostname verification. This authenticates tokens
 using X.509 and is distinct from merely enabling transport mTLS.
-See [protected exchange/lifecycle rules](CONTRACTS.md#http-provider-and-subject-authentication)
+See [protected exchange/lifecycle rules](CONTRACTS.md#x509-workload-identity)
 and pinned [X.509 implementation](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/auth/_x509.py).
 
 ## TLS, proxy and redirects
@@ -1796,7 +1830,7 @@ wins. Target TLS settings never become proxy TLS settings. HTTP/SOCKS proxies
 and proxy-environment/NO_PROXY handling remain unsupported; `trust_env` currently
 affects certificate settings only. This is not full HTTPX configuration parity.
 
-See [transport contracts](CONTRACTS.md#https-transport-settings) for credential
+See [transport contracts](CONTRACTS.md#tls-and-proxy-isolation) for credential
 isolation, CA-directory differences, cleanup and compatibility limits.
 
 ## OpenAI and AsyncOpenAI
@@ -1806,7 +1840,7 @@ AsyncClient. A synchronous call waits for its result in the calling process.
 Concurrent requests run in separate Erlang processes sharing a Client as allowed
 by its lifecycle contract. A sync/async mapping records matching verified behavior,
 not two separate implementations. See the runnable
-[concurrent Client GET example](../examples/public_requests.erl).
+[concurrent Client GET example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/public_requests.erl).
 
 ## Error values
 
@@ -1987,7 +2021,7 @@ Counterparts are `client.videos` methods of the same names. Modes are `video`,
 See [video polling helpers](HELPERS.md#video-polling) for composed create/poll,
 intervals, stop conditions and ownership.
 
-See [media contracts](CONTRACTS.md#media-resource-contracts) and
+See [media contracts](CONTRACTS.md#resource-specific-behavior) and
 [runnable local examples](../examples/README.md#media-resources).
 
 ## Batches, fine-tuning and vector stores
@@ -2008,7 +2042,7 @@ returns `openai_body:body()`, which must be released. For list/search/content us
 the same materialized result and metadata; Body follows the existing close/release
 contract. There is no new wrapper or transport.
 
-| Pinned resource.method | Erlang signature (with Options) | Result / Mode |
+| Pinned Python resource method | Erlang signature (with Options) | Result / Mode |
 | --- | --- | --- |
 | `batches.create` | `openai_batches:create(Client, Params, Options)` | Response / `batch` |
 | `batches.retrieve` | `openai_batches:retrieve(Client, ID, Options)` | Response / `batch` |
@@ -2098,5 +2132,5 @@ Data = openai_response:to_map(Value, #{mode => native, exclude_unset => false}).
 
 Training/Batch jobs and permissions require caller-owned prerequisites; examples
 do not create training or inference jobs automatically. See the runnable
-[local vector-store example](../examples/vector_stores.erl) and detailed
-[contracts](CONTRACTS.md#vector-store-and-training-resource-contracts).
+[local vector-store example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/vector_stores.erl) and detailed
+[contracts](CONTRACTS.md#resource-specific-behavior).

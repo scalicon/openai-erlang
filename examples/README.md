@@ -4,9 +4,54 @@
 primitives. [Public helpers](../docs/HELPERS.md) covers structured parsing,
 stream accumulation, Page folds, Body file/lifetime adapters, polling and uploads.
 
+Run commands from the **checkout root**, with the repository-supported Erlang/OTP,
+`erl`, `erlc` and `./rebar3` available. `mkdir -p` creates the working/output
+directories before `erlc` writes compiled modules or the commands write files;
+it also creates parent directories such as `_checkout/tmp`.
+Local HTTPS/WSS fixtures generate test certificates and keys with Erlang/OTP
+`public_key`; the commands, or the invoked local example, write the PEM files
+needed by the client. **No separate `openssl` command, manually prepared
+certificates or real credentials are needed for these fixture scenarios.**
+The optional [own-PEM example](#using-your-own-pem-files) is separate and requires
+files supplied by you. See [fixture inputs and cleanup](#fixture-inputs-and-cleanup)
+for repository-data prerequisites and files left behind.
+
+## Example catalogue
+
+Start with [Client lifecycle](#client-lifecycle): `api_key:run/0` needs no server
+or real key. For a first real request use the [README usage](../README.md#usage).
+The commands below run from the repository checkout root. Fixture scenarios need
+this checkout, its test profile and repository test data; they are not standalone
+Hex-package examples or cloud E2E checks. Each section supplies its exact command
+and any additional prerequisites. Real endpoints require explicit configuration.
+
+| Task | Module(s) | Local / API | Prerequisites | Run command |
+|---|---|---|---|---|
+| Client configuration (start here) | [api_key.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/api_key.erl), [api_key_provider.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/api_key_provider.erl) | Local; no HTTP | None | [Run](#client-lifecycle) |
+| Organization administration | [admin_organization.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/admin_organization.erl) | Local public API fixture | Test profile/Cowboy | [Run](#organization-administration) |
+| Platform resources | [platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/platform_resources.erl) | Local public API fixture | Test profile/Cowboy | [Run](#platform-resources) |
+| Vector stores | [vector_stores.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/vector_stores.erl) | Local public API fixture | Test profile/Cowboy | [Run](#vector-stores) |
+| Audio, images, video and uploads | [audio_media.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/audio_media.erl), [images_stream.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/images_stream.erl), [videos.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/videos.erl), [uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/uploads_chunked.erl) | Local public API fixture | Test profile/repository media data | [Run](#media-resources) |
+| Structured parsing | [structured_parse.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/structured_parse.erl) | Local public API fixture | Test profile/Cowboy | [Run](#buffered-structured-parsing) |
+| Files, Models, Embeddings, Moderations | [basic_resources.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/basic_resources.erl) | Local public API fixture | Test profile/Cowboy | [Run](#basic-resources) |
+| Multipart sources | [multipart_upload.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/multipart_upload.erl) | Local public API fixture | Test profile/repository data | [Run](#multipart-upload) |
+| Lazy pagination | [pagination.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/pagination.erl) | Local public API fixture | Test profile/Cowboy | [Run](#pagination) |
+| HTTP body reads/files | [http_body.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/http_body.erl) | Local public API fixture | Test profile/writable output directory | [Run](#lazy-http-body) |
+| Chat and typed streams | [chat_completions.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/chat_completions.erl), [chat_completions_stream.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/chat_completions_stream.erl) | Local public API fixture | Test profile/Cowboy | [Run](#chat-completions) |
+| Responses SSE | [responses_stream.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/responses_stream.erl) | Local public API fixture | Test profile/Cowboy | [Run](#responses-sse) |
+| Webhook signatures | [webhook_signature.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/webhook_signature.erl) | Local; no HTTP | None | [Run](#local-webhook-verification) |
+| Raw WSS | [realtime_raw.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/realtime_raw.erl) | Local public API fixture | Test profile/TLS fixture | [Run](#local-raw-realtime-wss) |
+| Credential providers | [providers.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/providers.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-provider-and-subject-authentication) |
+| X.509 and Google file flow | [workload_identity.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/workload_identity.erl) | Local constructors/fixture | Test profile; generated test PEMs | [Run](#local-protected-x509-and-google-file-flow) |
+| Sequential/concurrent requests | [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/public_requests.erl) | Local public API fixture | Test profile/Cowboy | [Run](#sequential-and-concurrent-public-requests) |
+| Stored Responses | [responses_create.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/responses_create.erl) | Local public API fixture | Test profile/Cowboy | [Run](#stored-responses-lifecycle) |
+| Load your own TLS files (optional) | [api_key.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/api_key.erl) | Local; no HTTP | Client lifecycle build steps and your three PEM paths | [Run](#using-your-own-pem-files) |
+| Admin request security | [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/public_requests.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-admin-security) |
+| Count, compact, cancel | [response_operations.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/response_operations.erl) | Local public API fixture | Test profile/Cowboy | [Run](#count-compaction-and-background-cancellation) |
+
 ## Organization administration
 
-[admin_organization.erl](admin_organization.erl) uses fake credentials and controlled
+[admin_organization.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/admin_organization.erl) uses fake credentials and controlled
 local Cowboy: own Group create/rename/readback/delete/404, next-cursor Pages,
 preexisting read-only composite binding and a usage Body parsed after `openai:close/1`
 and finally released. It reads no admin key and makes no real grants/org changes.
@@ -24,9 +69,12 @@ halt().
 
 ## Platform resources
 
-[platform_resources.erl](platform_resources.erl) uses public Conversation/Page,
+[platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/platform_resources.erl) uses public Conversation/Page,
 repeated raw parse and Container binary Body APIs against local trusted Cowboy.
 It creates no remote objects. Run it with fake credentials:
+
+<details>
+<summary>Local setup and run command</summary>
 
 ```sh
 ./rebar3 as test compile
@@ -78,14 +126,19 @@ halt().
 '
 ```
 
+</details>
+
 ## Vector stores
 
-[vector_stores.erl](vector_stores.erl) demonstrates a Page, repeated raw parse,
+[vector_stores.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/vector_stores.erl) demonstrates a Page, repeated raw parse,
 metadata and a search Body retained after `openai:close/1` and released in `after`.
 Upload helpers validate parent IDs before opening the source and preserve the
 calling process's application messages/monitors. Keep acknowledged File IDs from
 upload_summary for manual cleanup after a post-upload error; no rollback is implied.
 Run against local Cowboy with fake credentials; it does not create remote objects:
+
+<details>
+<summary>Local setup and run command</summary>
 
 ```sh
 ./rebar3 as test compile
@@ -132,10 +185,12 @@ halt().
 '
 ```
 
+</details>
+
 ## Media resources
 
-[audio_media.erl](audio_media.erl), [images_stream.erl](images_stream.erl),
-[uploads_chunked.erl](uploads_chunked.erl) and [videos.erl](videos.erl) use only
+[audio_media.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/audio_media.erl), [images_stream.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/images_stream.erl),
+[uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/uploads_chunked.erl) and [videos.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/videos.erl) use only
 public resources, a fake key and a local trusted Cowboy fixture. The video
 example exercises the retired service's pinned contract locally; it is not live
 availability evidence. Audio records and voice consent are not fabricated for
@@ -143,6 +198,9 @@ real service use. Raw binary parse is repeatable; SSE raw parse shares one curso
 Body is always released, streams closed, and Client closed after operations.
 
 Run all four locally (no real API requests):
+
+<details>
+<summary>Local setup and run command</summary>
 
 ```sh
 ./rebar3 as test compile
@@ -223,17 +281,22 @@ halt().
 '
 ```
 
+</details>
+
 See [API](../docs/API.md#media-resources) and
-[contract/mapping](../docs/CONTRACTS.md#media-resource-contracts). The convenience
+[contract/mapping](../docs/CONTRACTS.md#resource-specific-behavior). The convenience
 chunked helper is covered by public CT; it has no automatic remote cancel on
 failure. The low-level example retains IDs for explicit cleanup attempts.
 
 ## Buffered structured parsing
 
-[structured_parse.erl](structured_parse.erl) shows normal Chat, beta lazy Body
+[structured_parse.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/structured_parse.erl) shows normal Chat, beta lazy Body
 and Responses parsed-raw with explicit schema/application validation, separate
 derived values and repeated cached parse. New parsed-raw returns Body: release
 it in try/after. It never executes tools. Run this local fake-key example:
+
+<details>
+<summary>Local setup and run command</summary>
 
 ```sh
 ./rebar3 as test compile
@@ -285,16 +348,21 @@ halt().
 '
 ```
 
+</details>
+
 See [parsing helpers](../docs/HELPERS.md#buffered-structured-parsing) and
-[cache/validation contracts](../docs/CONTRACTS.md#buffered-structured-parsing).
+[cache/validation contracts](../docs/CONTRACTS.md#structured-parsing).
 
 ## Basic resources
 
-[basic_resources.erl](basic_resources.erl) runs read-only Models, a tiny embedding,
+[basic_resources.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/basic_resources.erl) runs read-only Models, a tiny embedding,
 harmless moderation and an owned Files lifecycle using public resource methods.
 It shows explicit native map serialization, repeatable raw parse and a Body file
 download. The recipe below uses a fake key and controlled Cowboy only; it is not
 a cloud smoke and never deletes a model or submits a batch.
+
+<details>
+<summary>Local setup and run command</summary>
 
 ```sh
 ./rebar3 as test compile
@@ -366,15 +434,20 @@ halt().
 '
 ```
 
+</details>
+
 ## Multipart upload
 
-[multipart_upload.erl](multipart_upload.erl) sends an SDK-owned file through
+[multipart_upload.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/multipart_upload.erl) sends an SDK-owned file through
 `openai:post/3`, parses the raw JSON twice, then confirms DELETE and GET404.
 It also provides `producer/1`, an explicit callback/reset/close alternative.
 The example uses a fake key and the local fixture through the generic Client;
 it does not assume that an upload purpose permits content downloads.
 
 Run from the repository root on OTP27+:
+
+<details>
+<summary>Local setup and run command</summary>
 
 ```sh
 ./rebar3 as test compile
@@ -426,14 +499,19 @@ halt().
 '
 ```
 
+</details>
+
 ## Pagination
 
-[pagination.erl](pagination.erl) uses public Chat list/next Page calls, an early
+[pagination.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/pagination.erl) uses public Chat list/next Page calls, an early
 item fold and repeated raw parse without HTTP replay. This local example uses
 two synthetic pages and a fake key; it does not create or modify stored objects.
 Its metadata and items remain ordinary immutable values. No tool/framework is required.
 
 Run from the repository root on OTP 27+:
+
+<details>
+<summary>Local setup and run command</summary>
 
 ```sh
 ./rebar3 as test compile
@@ -484,6 +562,8 @@ halt().
 '
 ```
 
+</details>
+
 See [Page API](../docs/API.md#pagination-and-list-resources) and
 [pagination rules](../docs/CONTRACTS.md#pagination).
 
@@ -492,6 +572,9 @@ See [Page API](../docs/API.md#pagination-and-list-resources) and
 `http_body:run/3` shows cached read/parse, line iteration, decoded file writing,
 Page values after release and an early byte fold. Only public API, fake key,
 local synthetic JSON; no OpenAI calls. Run from the repository root:
+
+<details>
+<summary>Local setup and run command</summary>
 
 ```sh
 ./rebar3 as test compile
@@ -543,8 +626,10 @@ halt().
 '
 ```
 
+</details>
+
 See [Body API](../docs/API.md#lazy-http-bodies) and
-[ownership/cache rules](../docs/CONTRACTS.md#lazy-http-body-lifecycle).
+[ownership/cache rules](../docs/CONTRACTS.md#body-cache-close-and-release).
 
 ## Chat Completions
 
@@ -560,6 +645,9 @@ the pinned `examples/parsing_stream.py` and `examples/parsing_tools_stream.py`
 flow to explicit Erlang schemas and application validators.
 
 Run from the repository root on OTP 27+; no external requests or paid generation:
+
+<details>
+<summary>Local setup and run command</summary>
 
 ```sh
 ./rebar3 as test compile
@@ -633,8 +721,10 @@ halt().
 '
 ```
 
+</details>
+
 See [Chat API](../docs/API.md#chat-completions) for signatures and result handling,
-and [CONTRACTS](../docs/CONTRACTS.md#chat-completions-and-streaming-helpers) for
+and [CONTRACTS](../docs/CONTRACTS.md#chat-and-media-streams) for
 partial JSON, validation and EOF distinctions.
 
 ## Responses SSE
@@ -645,6 +735,9 @@ application validator, and high-level retrieve with starting_after=5. The
 fixture supplies a pre-existing stored response and a keepalive preamble; no
 stored cloud resource is created. See [API examples](../docs/API.md#raw-streaming).
 This command uses a fake key, with no external requests or paid generations:
+
+<details>
+<summary>Local setup and run command</summary>
 
 ```sh
 ./rebar3 as test compile
@@ -705,6 +798,8 @@ halt().
 '
 ```
 
+</details>
+
 Run from the repository root with Erlang/OTP 27+ and rebar3. These examples use
 fake keys and only public Client functions. Lifecycle examples make no network
 requests; the public request and Responses examples below contact only a local Cowboy fixture.
@@ -731,7 +826,10 @@ This uses the existing Cowboy HTTPS/WSS fixture, a fake model/key and its local
 CA. It performs raw text/binary echo, including after HTTP Client close, then
 closes the Connection. It does not contact OpenAI, parse typed events or generate
 content. [Public API](../docs/API.md#realtime-raw-wss),
-[example](realtime_raw.erl).
+[example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/realtime_raw.erl).
+
+<details>
+<summary>Local setup and run command</summary>
 
 ```sh
 ./rebar3 as test compile
@@ -758,15 +856,20 @@ halt().
 '
 ```
 
+</details>
+
 ## Local provider and subject authentication
 
-[providers.erl](providers.erl) uses supplied Vertex/Bedrock bearer and Bedrock
-SigV4 credentials. [workload_identity.erl](workload_identity.erl) demonstrates
+[providers.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/providers.erl) uses supplied Vertex/Bedrock bearer and Bedrock
+SigV4 credentials. [workload_identity.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/workload_identity.erl) demonstrates
 deferred subject evaluation, explicit shared Auth, cached use, invalidation and
 independent Auth/Client close. All credentials, IDs, token responses and API data
 below are synthetic. This runs six local GETs and two local token-exchange POSTs;
 it does not invoke cloud discovery or contact OpenAI. X.509/native discovery
 coverage is not demonstrated by these examples.
+
+<details>
+<summary>Local setup and run command</summary>
 
 ```sh
 ./rebar3 as test compile
@@ -817,6 +920,8 @@ halt().
 '
 ```
 
+</details>
+
 ## Local protected X.509 and Google file flow
 
 This command uses the same Cowboy fixture and controlled CONNECT relay. Eight
@@ -828,6 +933,9 @@ The relay preserves the fixed X.509 auth authority/SNI while routing its TCP
 connection locally; peer/hostname and client-certificate verification stay on.
 The metadata helper example constructs descriptors only and sends no metadata
 request. These are local examples, not authentic cloud evidence.
+
+<details>
+<summary>Local setup and run command</summary>
 
 ```sh
 ./rebar3 as test compile
@@ -980,6 +1088,8 @@ halt().
 '
 ```
 
+</details>
+
 ## Client lifecycle
 
 See also [local provider and subject authentication](#local-provider-and-subject-authentication).
@@ -996,7 +1106,7 @@ If rebar3 is available only as a local executable, use `./rebar3 compile`.
 Compiled examples stay in the ignored directory; dependencies come from the
 existing rebar3 build.
 
-- [api_key.erl](api_key.erl): supply a ready binary key, derive immutable options, and close
+- [api_key.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/api_key.erl): supply a ready binary key, derive immutable options, and close
   the shared context through the derived Client; repeated close is safe.
   It also sets a fake admin key and derives a replacement; these are values only,
   without credential evaluation or administration requests.
@@ -1016,18 +1126,21 @@ existing rebar3 build.
   the example makes no request and does not demonstrate expiry.
   It also sets `max_retries` and disables retries on the derived handle; actual
   attempt/replay behavior will be demonstrated with a public resource method.
-- [api_key_provider.erl](api_key_provider.erl): supply a user callback. Creating
+- [api_key_provider.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/api_key_provider.erl): supply a user callback. Creating
   the Client does not evaluate it; this lifecycle-only example makes no request.
 
 ## Sequential and concurrent public requests
 
-[public_requests.erl](public_requests.erl) makes five GETs against the existing
+[public_requests.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/public_requests.erl) makes five GETs against the existing
 local models fixture: sequential JSON, same-origin absolute generic/raw plus parse, a fake-key 401,
 and two concurrent successful GETs. It prints safe result summaries, waits for
 worker termination, and closes the shared Client afterwards, including on error.
 There are no real credentials or OpenAI calls. The fixture is test-only.
 
 Run from the project root:
+
+<details>
+<summary>Local setup and run command</summary>
 
 ```sh
 ./rebar3 as test compile
@@ -1055,11 +1168,13 @@ halt().
 '
 ```
 
+</details>
+
 See the [API reference](../docs/API.md) and [contracts](../docs/CONTRACTS.md).
 
 ## Stored Responses lifecycle
 
-[responses_create.erl](responses_create.erl) makes a local create, parsed/raw
+[responses_create.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/responses_create.erl) makes a local create, parsed/raw
 retrieve and raw delete/parse. Deletion is attempted in after even if retrieval
 fails, then Client is closed. A fake key/local CA and sanitized captured bodies
 are used; replay is not a new OpenAI generation. The stored ID is never printed.
@@ -1067,6 +1182,9 @@ The example handles a non-JSON successful text result separately: it reports the
 fallback without inventing a stored ID. A real create with no usable ID has an
 unknown resource outcome; do not automatically repeat it or claim deletion.
 `response_operations` similarly requires a model before reading model fields.
+
+<details>
+<summary>Local setup and run command</summary>
 
 ```sh
 ./rebar3 as test compile
@@ -1119,12 +1237,33 @@ halt().
 '
 ```
 
+</details>
+
 This command sends nothing to OpenAI. A real store=true POST can be billed and
 persists a response: HTTP Client close does not delete it. Streaming and other
 resource methods are not demonstrated.
 
-To exercise the same public TLS options with your existing local PEM files, set
-`LOCAL_CA_FILE`, `LOCAL_CLIENT_CERT` and `LOCAL_CLIENT_KEY` to their paths, then run:
+### Using your own PEM files
+
+This optional configuration-only example does **not** generate certificates.
+First perform the build and `erlc` steps in [Client lifecycle](#client-lifecycle),
+so `_build/default/lib/*/ebin` and `_checkout/tmp/client-examples/api_key.beam`
+are available. The preceding stored-Responses command does not compile `api_key`.
+Provide these readable files and export each variable in the shell running `erl`:
+
+| Variable | File you provide |
+|---|---|
+| `LOCAL_CA_FILE` | PEM CA certificate bundle for `cacertfile` |
+| `LOCAL_CLIENT_CERT` | PEM client certificate/chain for `certfile` |
+| `LOCAL_CLIENT_KEY` | Matching unencrypted PEM private key for `keyfile`; this example supplies no password |
+
+Use absolute paths or paths relative to the checkout root. Requirements and the
+separate encrypted-key password option are described in
+[TLS configuration](../docs/API.md#tls-proxy-and-redirects) and
+[trust/isolation contracts](../docs/CONTRACTS.md#tls-and-proxy-isolation).
+These inputs are user-owned and are neither overwritten nor deleted. They are
+not the temporary test PEMs generated by the HTTPS fixture commands above.
+With all three variables set, run:
 
 ```sh
 erl -noshell -pa _build/default/lib/*/ebin -pa _checkout/tmp/client-examples -eval '
@@ -1142,10 +1281,13 @@ client-certificate acceptance by a server is covered by the local HTTPS tests.
 
 ## Local admin security
 
-The existing [public_requests.erl](public_requests.erl) also exports `run_admin/2`:
+The existing [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/public_requests.erl) also exports `run_admin/2`:
 one generic public GET with explicit admin-only security. Both credentials are
 fake; the strict Cowboy scenario verifies the selected Authorization without
 printing it. This is not a live admin call, dedicated admin resource or Page API.
+
+<details>
+<summary>Local setup and run command</summary>
 
 ```sh
 ./rebar3 as test compile
@@ -1192,13 +1334,18 @@ halt().
 '
 ```
 
+</details>
+
 ## Count, compaction and background cancellation
 
-[response_operations.erl](response_operations.erl) uses public methods with a fake
+[response_operations.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/response_operations.erl) uses public methods with a fake
 key/local CA. It counts, parses raw CompactedResponse, creates a local background
 Response and requests server cancellation. It prints the actual state, then
 attempts deletion in `after` and closes Client. IDs/encrypted content are not
 printed. This replay makes no OpenAI calls.
+
+<details>
+<summary>Local setup and run command</summary>
 
 ```sh
 ./rebar3 as test compile
@@ -1246,3 +1393,52 @@ end,
 halt().
 '
 ```
+
+</details>
+
+## Fixture inputs and cleanup
+
+Fixture commands require this checkout, the test profile's Cowboy dependencies,
+and the repository test helpers on the shown `-pa` paths. In particular,
+`openai_https_fixture` comes from [test/openai_https_fixture.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_https_fixture.erl);
+WSS also uses [openai_wss_fixture_handler](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_wss_fixture_handler.erl),
+and the protected X.509 relay uses [openai_connect_fixture](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_connect_fixture.erl).
+Where a command compiles a fixture explicitly, it uses that output directory;
+otherwise its compiled helpers must be available in `_build/test/lib/openai/test`.
+These test modules and data are checkout prerequisites, not part of Hex usage.
+
+The following inputs are already in the repository; retain these directories
+when copying a checkout. Other local response/input bytes are created inline by
+the commands, including multipart/basic-resource upload files and fake AWS files.
+
+| Scenario | Existing input files |
+|---|---|
+| Default models fixture (sequential/concurrent requests) | [test/openai_http_SUITE_data](https://github.com/scalicon/openai-erlang/tree/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_http_SUITE_data): `success.body.json`, `invalid-key.body.json`, `fixture-headers.json`; the fixture resolves this directory beside its compiled module |
+| Media | [test/openai_media_SUITE_data](https://github.com/scalicon/openai-erlang/tree/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_media_SUITE_data): `speech.wav`, `03-transcription.json`, `07-image-sse.json` |
+| Buffered parsing | [test/openai_parsing_SUITE_data](https://github.com/scalicon/openai-erlang/tree/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_parsing_SUITE_data): `chat-text.json`, `responses-tool.json` |
+| Basic resources | [test/openai_basic_resources_SUITE_data](https://github.com/scalicon/openai-erlang/tree/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_basic_resources_SUITE_data): `models.json`, `model.json`, `embedding.json`, `moderation.json`, `file.json` |
+| Chat | [test/openai_chat_SUITE_data](https://github.com/scalicon/openai-erlang/tree/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_chat_SUITE_data): `buffered.json`, `text.sse`, `structured.sse`, `function.sse` |
+| Responses SSE | [test/openai_sse_SUITE_data](https://github.com/scalicon/openai-erlang/tree/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_sse_SUITE_data): `text.sse`, `structured.sse`, `keepalive.sse` |
+| Stored Responses | [test/openai_responses_SUITE_data](https://github.com/scalicon/openai-erlang/tree/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_responses_SUITE_data): `retrieve.body.json`, `delete.body.json` |
+| Count/compact/cancel | [test/openai_response_operations_SUITE_data](https://github.com/scalicon/openai-erlang/tree/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_response_operations_SUITE_data): `count.body.json`, `compact.body.json`, `cancel.body.json` |
+
+All commands create their output directories before the relevant `erlc` or file
+writes. The protected-auth recipe additionally uses `filelib:ensure_dir/1` for
+its unique `auth-*` subdirectory before writing PEM/config files. Rebar3 manages
+its own `_build` directories. The optional own-PEM command instead requires the
+earlier Client lifecycle build and the three existing input files described above.
+
+| Output | Cleanup in the documented commands |
+|---|---|
+| Example `.beam` files and their `_checkout/tmp/*` output directories | Remain for reuse; no automatic directory cleanup |
+| `_checkout/tmp/admin-example/ca.pem`, `platform-example/ca.pem`, `vector-example/ca.pem` | Remain; stopping these fixtures does not delete their exported CA files |
+| Other exported fixture CA PEMs | The corresponding `after` blocks call `file:delete/1`, including `media-examples/fixture-ca.pem` and `client-examples/body-ca.pem` |
+| `basic-example.jsonl`, `basic-download.bin`, `multipart-example.txt` under `_checkout/tmp` | The corresponding `after` blocks delete the generated upload/download files |
+| `_checkout/tmp/client-examples/body-output.json` | Remains as the HTTP Body file-helper result |
+| `_checkout/tmp/client-examples/auth-*` | The protected-auth `after` block removes the whole generated directory, including `client.pem`, `client-key.pem`, `google-ca.pem` and fake AWS files; the generated service-account RSA key is held in memory |
+| Your own PEM inputs | Remain untouched; the configuration-only example creates no output file |
+
+These describe cleanup statements, not a fresh execution result. Cleanup can
+leave files if setup fails before reaching its `after`, cleanup itself fails, or
+the VM is interrupted. Compiled `_build` artifacts also remain. Local teardown
+does not establish cloud cleanup; these fixture commands create no real API objects.

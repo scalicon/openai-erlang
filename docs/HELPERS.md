@@ -10,6 +10,7 @@ and `videos:download_content` each perform one direct HTTP operation.
 - [Buffered structured parsing](#buffered-structured-parsing)
 - [Responses SSE streams](#responses-sse-streams)
 - [Chat streaming helpers](#chat-streaming-helpers)
+- [Polling comparison](#polling-comparison)
 - [Files processing](#files-processing)
 - [Chunked uploads](#chunked-uploads)
 - [Video polling](#video-polling)
@@ -43,10 +44,9 @@ helper accepts an override. Polling is additional HTTP, not a retry; no helper
 restarts an entire failed workflow. Do not infer arbitrary normal/raw/Body mode
 support from a direct method: the restrictions below are intentional.
 
-The [mapping](PYTHON-ERLANG-API-MAPPING.md#public-helpers) lists 16 resource-helper
-groups separately from 144 direct groups in its original 160-group inventory;
-core iteration helpers and accumulators are outside that count. This is not a
-count of all current SDK endpoints. The pinned Python SDK is an external
+The [mapping](PYTHON-ERLANG-API-MAPPING.md) lists public resource
+workflows, iteration helpers and accumulators separately from direct operations
+and common SDK primitives. The pinned Python SDK is an external
 behavioral reference, not an Erlang runtime dependency. Implementation,
 local/reference coverage and positive live coverage are distinct.
 
@@ -143,11 +143,11 @@ end.
 `openai_body:close/1` and `openai:close/1` preserve complete cache/success until release;
 materialized Response values survive release. Failed validation is not cached;
 explicit parse retries validation only. Partial reading never enables replay.
-Request `body_limits.raw_bytes`/`decoded_bytes` apply both to explicit parsed-raw
+The `raw_bytes` and `decoded_bytes` keys in the request `body_limits` map apply both to explicit parsed-raw
 and to parsed-raw selected by the exact `true` raw header, including gzip bodies.
 Invalid limits return `invalid_argument` before credential callbacks or HTTP.
-See [contracts](CONTRACTS.md#buffered-structured-parsing) and the
-[runnable example](../examples/structured_parse.erl).
+See [contracts](CONTRACTS.md#structured-parsing) and the
+[runnable example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/structured_parse.erl).
 
 ## Responses SSE streams
 
@@ -200,20 +200,20 @@ Optional `text_format` is `#{name => Name, schema => StrictSchema, parse => Vali
 The application supplies the supported strict schema and
 `fun((UTF8Bytes) -> {ok, JSONValue} | {error, Reason})` implementing validation,
 coercion and defaults. SDK does not validate arbitrary JSON Schema. Only schema
-is sent; `text.format` conflicts are rejected. Callback failures become safe
+is sent; conflicts with the `<<"format">>` key in the `<<"text">>` object are rejected. Callback failures become safe
 `validator_failed`, without reason/text. Final-answer/null/missing phase is
 parsed; commentary is not. Strict function arguments use JSON decoding; a local
 `parse` callback on a typed tool supplies application validation, independently
 of its wire `strict` flag. Tools are never executed.
 
 The high-level helper skips only the confirmed service keepalive; raw preserves
-it. This is an explicit [difference from pinned Python](CONTRACTS.md#cleanup-and-terminal-outcomes),
+it. This is an explicit [difference from pinned Python](CONTRACTS.md#responses-completion-and-heartbeat),
 not a generic unknown-event filter.
 
 Options reuse phase timeout, optional total deadline, retries and extras;
 `stream_limits` optionally sets nonnegative `line_bytes`, `event_bytes`,
 `snapshot_bytes` or `null`, with no default byte cap. See
-[stream contracts](CONTRACTS.md#responses-sse) for limits, errors and lifecycle.
+[stream contracts](CONTRACTS.md#event-streams) for limits, errors and lifecycle.
 Python counterparts: [raw Stream](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_streaming.py),
 [Responses stream/state](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/streaming/responses/_responses.py).
 
@@ -334,10 +334,29 @@ For offline accumulation, `new(Format, Tools) -> {ok, State}`, then
 `openai_chat_completions_stream`; snapshot/final helpers also accept this state.
 This pure API does not create HTTP metadata or establish transport completion.
 
+## Polling comparison
+
+All intervals and maximum waits below are milliseconds. Polling does not add an
+HTTP deadline or delete remote objects. Inspect returned terminal data; a returned
+failed resource is not a successful processing outcome.
+
+| Helper | Interval / default | Maximum wait / zero | Terminal failure | Request overrides |
+|---|---|---|---|---|
+| `openai_files:wait_for_processing/2,3` | `poll_interval_ms`, 5000 | `max_wait_ms`, 1800000; zero still retrieves initially and can wait/retrieve again before checking elapsed time | `error`/`deleted` returned as Response | Poll settings only; HTTP uses Client policy. |
+| `openai_videos:poll/2,3` | Explicit interval, otherwise first server hint or 1000 | No maximum-wait option; zero interval means immediate next iteration | `failed` and other non-pending statuses returned | Poll settings only; `create_and_poll` request overrides apply to create only. |
+| `openai_vector_stores_files:poll/2,3` | Explicit interval, otherwise first server hint or 1000 | Optional `max_wait_ms`, unbounded by default; zero sends no poll GET | Non-`in_progress` status returned, including failed/cancelled | Poll settings only; create-and-poll HTTP overrides apply to creation only. |
+| `openai_vector_stores_file_batches:poll/2,3` | Explicit interval, otherwise first server hint or 1000 | Optional `max_wait_ms`, unbounded by default (Erlang extension); zero sends no poll GET | Stops when the `<<"in_progress">>` value in the `<<"file_counts">>` object is zero; inspect failed counts/status | Poll settings only; create-and-poll HTTP overrides apply to creation only. |
+
+Vector-store maximum waits bound the loop/sleep, not an in-flight HTTP request.
+Only an explicitly supplied Video/vector-store interval sets the custom poll
+header. Client close interrupts waiting. Upload-and-poll workflows have their own
+finite option sets; they do not forward arbitrary request overrides to every GET.
+See the individual sections for ordering, errors and remote ownership.
+
 ## Files processing
 
 `openai_files:wait_for_processing(Client, FileID[, PollOptions])` maps Python
-`client.files.wait_for_processing`. It performs an initial `files.retrieve`,
+`client.files.wait_for_processing`. It initially calls `openai_files:retrieve/2,3`,
 then additional GETs while processing remains nonterminal. It returns
 `{ok, Response}`, including terminal `error`/`deleted`; inspect status rather
 than assuming indexing succeeded. It does not create or delete a File.
@@ -356,7 +375,7 @@ Poll options: `poll_interval_ms => non_neg_integer()` (5000 default),
 returns immediately. Otherwise the helper waits, retrieves, then checks elapsed
 time; this is not an added HTTP deadline. Exhaustion returns `timeout` with
 `phase => file_processing`. Client close interrupts waiting. See
-[polling and binary details](CONTRACTS.md#basic-resource-contracts).
+[polling and binary details](CONTRACTS.md#resource-specific-behavior).
 Counterpart: pinned [Files](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/files.py).
 
 Both options accept nonnegative integers only; this helper has no per-request
@@ -398,7 +417,7 @@ Counterparts: `client.uploads.create/complete/cancel/upload_file_chunked` and
 Binary source requires filename and bytes; `{file,Path}` infers basename/stat size,
 explicit metadata wins. The helper does not retry the whole workflow or automatically
 cancel a remote Upload. For explicit finally cleanup of IDs, use the low-level
-methods as in [uploads_chunked.erl](../examples/uploads_chunked.erl).
+methods as in [uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/uploads_chunked.erl).
 Completed Upload contains a File; delete that File separately when no longer needed.
 
 Explicit `response_mode` is rejected by this helper. Request extras and
@@ -521,7 +540,7 @@ These map the same-named Python vector-store helpers. Python file polling's
 explicit Erlang extension. Poll options accept nonnegative integers (omission
 or `undefined` leaves the default); `null` is not accepted. File polling stops
 when status is not `in_progress`, including failure/cancellation; batch polling
-uses `file_counts.in_progress`, not just status. Inspect terminal data yourself.
+uses the `<<"in_progress">>` value in the `<<"file_counts">>` object, not just status. Inspect terminal data yourself.
 Missing/malformed polling data gives `invalid_response`.
 
 Create request overrides apply to creation only, not subsequent polling.
@@ -635,7 +654,7 @@ Chat snapshot/final functions also accept State. Input is decoded chunk
 data, not arbitrary bytes. This exposes a pure Erlang state API inspired by
 the pinned internal accumulator, not a direct public Python method. Responses
 state transition exports marked `-doc false` are internal and are not part of
-this usage reference. See [stream contracts](CONTRACTS.md#responses-sse)
+this usage reference. See [stream contracts](CONTRACTS.md#event-streams)
 and [Chat helpers](#chat-streaming-helpers) for parser/validator behavior.
 
 ```erlang

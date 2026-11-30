@@ -8,7 +8,7 @@
 
 -moduledoc """
 Buffered input-token counting over the public Client pipeline.
-Named fields follow the pinned input_tokens.count signature. Typed text-input,
+Named fields follow the pinned Python client.responses.input_tokens.count signature. Typed text-input,
 reasoning and text-format positions reuse the audited Responses subset; other
 input/tool unions remain JSON-native, without recursive model-specific conversion.
 """.

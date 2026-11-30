@@ -208,7 +208,7 @@ base64_digit(_) ->
 
 -spec timestamp(binary()) -> integer().
 timestamp(Value) ->
-    %% int() excludes the four ASCII separators that str.split() treats as space.
+    %% Python int() excludes the four ASCII separators that str.split() treats as space.
     Trimmed = string:trim(Value, both, whitespace() -- [28, 29, 30, 31]),
     %% Python int() accepts Unicode decimal digits; preserve the original bytes
     %% for signing and normalize only the temporary numeric representation.

@@ -1031,7 +1031,7 @@ page_data(Data, _) ->
             Data
     end.
 
--doc "Concatenates message/content output_text.text without separators; no matches => <<>>.".
+-doc "Concatenates text fields of output_text message content without separators; no matches => <<>>.".
 -spec output_text(response()) -> binary() | {error, openai:error()}.
 output_text(#{'$openai_response' := true, mode := responses, data := Data}) ->
     protect(fun() ->

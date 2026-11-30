@@ -1,5 +1,9 @@
 # Transport dependencies
 
+Transport architecture, dependency ownership and developer build commands live
+here. For public calls see [API.md](API.md), composed workflows
+[HELPERS.md](HELPERS.md), and behavioral guarantees [CONTRACTS.md](CONTRACTS.md).
+
 Gun **2.8.0** is the sole SDK transport dependency and starts with the `openai`
 application. Application startup does not open network connections. The internal
 SDK transport implements buffered HTTPS over HTTP/1.1 with sequential connection
