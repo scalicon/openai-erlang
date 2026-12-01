@@ -1,0 +1,99 @@
+name: Publish to hex.pm
+
+on:
+  push:
+    tags: ['*.*.*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hex-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-tag:
+    runs-on: ubuntu-latest
+    container: erlang:28
+    steps:
+      - name: Validate release tag
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # The trigger is a glob; accept only stable MAJOR.MINOR.PATCH tags.
+          if [[ ! "$RELEASE_TAG" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo '::error::Expected a release tag such as 0.1.0, without v or leading zeroes.'
+            exit 1
+          fi
+
+  publish:
+    needs: release-tag
+    runs-on: ubuntu-latest
+    container: erlang:28
+    defaults:
+      run:
+        shell: bash
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Trust checkout directory
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Verify Git history and tagged commit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse --is-shallow-repository)" = false
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")" = "$GITHUB_SHA"
+          git log -1 --format='%H %s'
+
+      - name: Build package only
+        run: rebar3 hex build package
+
+      - name: Verify actual archive metadata
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          Archives=(_build/default/lib/openai/hex/*.tar)
+          if [[ ${#Archives[@]} -ne 1 ]]; then
+            echo '::error::Expected exactly one package archive.'
+            exit 1
+          fi
+          export PACKAGE_METADATA="$RUNNER_TEMP/hex-metadata.config"
+          tar -xOf "${Archives[0]}" metadata.config > "$PACKAGE_METADATA"
+          erl -noshell -eval '
+            {ok, Terms} = file:consult(os:getenv("PACKAGE_METADATA")),
+            Metadata = maps:from_list(Terms),
+            <<"openai_erlang">> = maps:get(<<"name">>, Metadata),
+            <<"openai">> = maps:get(<<"app">>, Metadata),
+            ReleaseTag = list_to_binary(os:getenv("RELEASE_TAG")),
+            ReleaseTag = maps:get(<<"version">>, Metadata),
+            io:format("Verified openai_erlang (~s), application openai~n", [ReleaseTag]),
+            halt().'
+
+      - name: Publish package to public hex.pm
+        env:
+          HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${HEX_API_KEY:-}" ]]; then
+            echo '::error::HEX_API_KEY is required.'
+            exit 1
+          fi
+          rebar3 hex publish package -r hexpm --yes
+
+      - name: Record publish command outcome
+        run: |
+          {
+            echo '### Hex publish command completed'
+            echo 'This is not confirmation of public registry availability.'
+            echo 'If Hex staged the release, a package owner must approve it on hex.pm with 2FA.'
+            echo 'rebar3_hex 7.4.0 does not wait for staged-release approval; --yes only skips local prompts.'
+          } >> "$GITHUB_STEP_SUMMARY"
