@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(structured_parse).
 
 -moduledoc "Public buffered parsing against a controlled local endpoint; never executes tools.".

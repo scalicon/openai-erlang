@@ -1,9 +1,10 @@
 # OpenAI Erlang SDK
 
-OpenAI Erlang SDK gives **Erlang/OTP and Elixir** applications access to the
-OpenAI API. Developed by **Scalicon (SCALICON INC.)**, this independent SDK
-supports Responses, Chat Completions, streaming, structured outputs, tool
-calling, file uploads, audio, images and organization administration.
+OpenAI Erlang SDK is an unofficial library that gives Erlang/OTP
+applications access to the OpenAI API. Developed by
+**Scalicon (SCALICON INC.)**, it supports Responses, Chat Completions,
+streaming, structured outputs, tool calling, file uploads, audio,
+images and organization administration.
 
 ## Contents
 
@@ -49,8 +50,10 @@ calling, file uploads, audio, images and organization administration.
 ## Documentation
 
 - [Official OpenAI REST API reference](https://platform.openai.com/docs/api-reference).
+- [Official OpenAI OpenAPI specification](https://github.com/openai/openai-openapi).
 - [Erlang API](docs/API.md): direct resource operations and common SDK APIs.
 - [Public helpers](docs/HELPERS.md): parsing, polling, upload and iteration workflows.
+- [Release notes](docs/RELEASE_NOTES.md): version 0.1.0 scope, features and limitations.
 - [Detailed contracts](docs/CONTRACTS.md): authentication, transport,
   serialization, lifecycle and limitations.
 - [Python → Erlang API mapping](docs/PYTHON-ERLANG-API-MAPPING.md): resource
@@ -189,10 +192,10 @@ other outcomes. Additional SDK-specific examples use the same Client:
 
 | More implemented resources | Examples / API |
 |---|---|
-| Audio, Images, Uploads, Videos | [Media examples](examples/README.md#media-resources), [API](docs/API.md#media-resources) |
-| Batches, fine-tuning, Vector Stores | [Upload/poll workflows](docs/HELPERS.md#vector-store-workflows), [example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/vector_stores.erl), [API](docs/API.md#batches-fine-tuning-and-vector-stores) |
-| Containers, Conversations, Decisions, Evals, Skills, Safety, signaling and provenance | [Platform examples](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/platform_resources.erl), [API](docs/API.md#platform-resources) |
-| Organization administration | [Admin example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/admin_organization.erl), [API](docs/API.md#organization-administration) |
+| Audio, Images, Uploads | [Media examples](examples/README.md#media-resources), [API](docs/API.md#media-resources) |
+| Batches, fine-tuning, Vector Stores | [Upload/poll workflows](docs/HELPERS.md#vector-store-workflows), [example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/vector_stores.erl), [API](docs/API.md#batches-fine-tuning-and-vector-stores) |
+| Containers, Conversations, Decisions, Skills, Safety, signaling and provenance | [Platform examples](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/platform_resources.erl), [API](docs/API.md#platform-resources) |
+| Organization administration | [Admin example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/admin_organization.erl), [API](docs/API.md#organization-administration) |
 
 Polling/upload helpers can make multiple requests; they do not automatically
 execute tools or roll back remote uploads. Retired endpoints retain their pinned
@@ -519,8 +522,8 @@ end.
 closing. `consume/2` and `fold/3` always close, including on callback exceptions.
 The final helper drains its cursor and requires `response.completed`.
 Failed/incomplete responses remain events followed by `eos`. Open streams are
-not automatically replayed. See [Responses](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/responses_stream.erl) and
-[Chat streaming examples](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/chat_completions_stream.erl).
+not automatically replayed. See [Responses](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/responses_stream.erl) and
+[Chat streaming examples](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/chat_completions_stream.erl).
 
 ## Realtime API
 
@@ -673,7 +676,7 @@ halt, for example `fun(Item, _) -> {halt, Item} end`, sends no next request.
 Choose one of the alternatives above; they are independent traversals.
 Loaded data/metadata survive Client close; fetching another page requires its
 open HTTP context. See [pagination](docs/API.md#pagination-and-list-resources)
-and the [runnable example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/pagination.erl).
+and the [runnable example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/pagination.erl).
 
 ## Nested params
 
@@ -730,7 +733,7 @@ The remote File remains yours to delete with `openai_files:delete(Client, FileID
 when no longer needed. Client close is local cleanup, not remote deletion.
 `openai_files:content/2,3` returns decoded binary bytes; raw/Body add metadata and
 streaming download helpers. Download permissions depend on the service/purpose.
-See [upload examples](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/multipart_upload.erl).
+See [upload examples](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/multipart_upload.erl).
 
 ## Webhook verification
 
@@ -753,7 +756,7 @@ end.
 `OriginalBody` is a binary; headers are an ordered list of binary name/value pairs.
 The result is `ok` or `{error, Error}`. Tolerance is in **seconds**, default 300.
 The secret snapshot works after Client close and is never an API credential.
-See [webhooks](docs/API.md#webhooks) and the [synthetic local example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/webhook_signature.erl).
+See [webhooks](docs/API.md#webhooks) and the [synthetic local example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/webhook_signature.erl).
 
 **TODO: webhook `unwrap` and typed event models are not implemented.**
 
@@ -978,7 +981,7 @@ end.
 continue with `NextReader`. Partial reading does not create a replay cache.
 Full reads/parses materialize the body. Optional request `body_limits` set
 explicit raw/decoded byte limits, without a hidden common cap.
-See [Body API](docs/API.md#lazy-http-bodies) and [example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/http_body.erl).
+See [Body API](docs/API.md#lazy-http-bodies) and [example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/http_body.erl).
 
 ### Custom requests and extra fields
 
@@ -1172,7 +1175,7 @@ Supported modes include supplied bearer credentials, SigV4 static/callback
 credentials and native AWS discovery subsets. Executable credential discovery
 and AssumeRole MFA remain unsupported. AWS controls endpoint/model availability.
 Routing/credentials belong inside the factory, not top-level `api_key`/`base_url`.
-See [provider limits](docs/API.md#http-providers) and [examples](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/providers.erl).
+See [provider limits](docs/API.md#http-providers) and [examples](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/providers.erl).
 
 ## Compatibility
 
@@ -1219,6 +1222,13 @@ OTP 27/28/29. The SDK repository's development commands use rebar3.
 
 ## Contributing
 
+Scalicon maintains this library and is committed to reviewing bug reports and
+pull requests. Please use [GitHub Issues](https://github.com/scalicon/openai-erlang/issues)
+to report bugs or request features, and submit
+[pull requests](https://github.com/scalicon/openai-erlang/pulls) for proposed
+improvements. See the [contribution guide](docs/CONTRIBUTING.md) for reporting,
+development and review guidelines.
+
 Run local build commands from the root of the repository checkout.
 
 Build and run local checks without an OpenAI key:
@@ -1238,4 +1248,4 @@ ordinary SDK builds/tests do not require Python.
 
 ## License
 
-Apache-2.0. See [LICENSE.md](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/LICENSE.md).
+Apache-2.0. See [LICENSE.md](https://github.com/scalicon/openai-erlang/blob/0.1.0/LICENSE.md).

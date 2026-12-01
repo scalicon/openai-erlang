@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_beta_chat_completions).
 
 -moduledoc "Beta Chat parse is an alias of the same public Chat implementation, without a second lifecycle.".

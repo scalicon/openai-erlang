@@ -1,9 +1,7 @@
 #!/usr/bin/env escript
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
-%%
-%% Licensed under the Apache License, Version 2.0.
-%% See LICENSE.md in the project root for the full license text.
+
 -mode(compile).
 
 main(Args) ->

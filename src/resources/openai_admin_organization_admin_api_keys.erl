@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_admin_organization_admin_api_keys).
 
 -moduledoc "Finite admin.organization.admin_api_keys resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".

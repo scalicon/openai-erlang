@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(basic_resources).
 
 -moduledoc "Run against the local Cowboy recipe in examples/README.md; fake credentials only.".

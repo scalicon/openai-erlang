@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_parsing).
 
 -moduledoc "Finite buffered structured parsing shared by public resource helpers. No tool execution.".

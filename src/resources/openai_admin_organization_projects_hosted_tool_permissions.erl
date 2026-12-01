@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_admin_organization_projects_hosted_tool_permissions).
 
 -moduledoc "Finite admin.organization.projects.hosted_tool_permissions resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".

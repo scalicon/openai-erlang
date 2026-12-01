@@ -50,7 +50,6 @@
   - [Audio](#audio)
   - [Images](#images)
   - [Uploads](#uploads)
-  - [Videos](#videos)
 - [Batches, fine-tuning and vector stores](#batches-fine-tuning-and-vector-stores)
 
 This reference covers direct resource operations and common SDK APIs.
@@ -133,41 +132,41 @@ semantics remain unchanged; security is never inferred from URL.
 
 | Family | Module and methods |
 |---|---|
-|admin_api_keys|[openai_admin_organization_admin_api_keys](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_admin_api_keys.erl): `create`, `delete`, `list`, `retrieve`|
-|audit_logs|[openai_admin_organization_audit_logs](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_audit_logs.erl): `list`|
-|certificates|[openai_admin_organization_certificates](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_certificates.erl): `activate`, `create`, `deactivate`, `delete`, `list`, `retrieve`, `update`|
-|data_retention|[openai_admin_organization_data_retention](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_data_retention.erl): `retrieve`, `update`|
-|external_keys|[openai_admin_organization_external_keys](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_external_keys.erl): `create`, `delete`, `list`, `retrieve`, `validate`|
-|external_storage|[openai_admin_organization_external_storage](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_external_storage.erl): `create`, `delete`, `list`, `retrieve`, `validate`|
-|groups|[openai_admin_organization_groups](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_groups.erl): `create`, `delete`, `list`, `retrieve`, `update`|
-|groups.roles|[openai_admin_organization_groups_roles](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_groups_roles.erl): `create`, `delete`, `list`, `retrieve`|
-|groups.users|[openai_admin_organization_groups_users](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_groups_users.erl): `create`, `delete`, `list`, `retrieve`|
-|invites|[openai_admin_organization_invites](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_invites.erl): `create`, `delete`, `list`, `retrieve`|
-|projects|[openai_admin_organization_projects](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects.erl): `archive`, `create`, `list`, `retrieve`, `update`|
-|projects.api_keys|[openai_admin_organization_projects_api_keys](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_api_keys.erl): `delete`, `list`, `retrieve`, `update`|
-|projects.certificates|[openai_admin_organization_projects_certificates](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_certificates.erl): `activate`, `deactivate`, `list`|
-|projects.data_retention|[openai_admin_organization_projects_data_retention](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_data_retention.erl): `retrieve`, `update`|
-|projects.groups|[openai_admin_organization_projects_groups](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_groups.erl): `create`, `delete`, `list`, `retrieve`|
-|projects.groups.roles|[openai_admin_organization_projects_groups_roles](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_groups_roles.erl): `create`, `delete`, `list`, `retrieve`|
-|projects.hosted_tool_permissions|[openai_admin_organization_projects_hosted_tool_permissions](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_hosted_tool_permissions.erl): `retrieve`, `update`|
-|projects.model_permissions|[openai_admin_organization_projects_model_permissions](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_model_permissions.erl): `delete`, `retrieve`, `update`|
-|projects.rate_limits|[openai_admin_organization_projects_rate_limits](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_rate_limits.erl): `list_rate_limits`, `update_rate_limit`|
-|projects.roles|[openai_admin_organization_projects_roles](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_roles.erl): `create`, `delete`, `list`, `retrieve`, `update`|
-|projects.service_accounts|[openai_admin_organization_projects_service_accounts](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_service_accounts.erl): `create`, `delete`, `list`, `retrieve`, `update`|
-|projects.service_accounts.api_keys|[openai_admin_organization_projects_service_accounts_api_keys](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_service_accounts_api_keys.erl): `create`|
-|projects.service_tier_settings|[openai_admin_organization_projects_service_tier_settings](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_service_tier_settings.erl): `retrieve`, `update`|
-|projects.spend_alerts|[openai_admin_organization_projects_spend_alerts](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_spend_alerts.erl): `create`, `delete`, `list`, `retrieve`, `update`|
-|projects.spend_limit|[openai_admin_organization_projects_spend_limit](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_spend_limit.erl): `delete`, `retrieve`, `update`|
-|projects.users|[openai_admin_organization_projects_users](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_users.erl): `create`, `delete`, `list`, `retrieve`, `update`|
-|projects.users.roles|[openai_admin_organization_projects_users_roles](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_projects_users_roles.erl): `create`, `delete`, `list`, `retrieve`|
-|roles|[openai_admin_organization_roles](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_roles.erl): `create`, `delete`, `list`, `retrieve`, `update`|
-|spend_alerts|[openai_admin_organization_spend_alerts](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_spend_alerts.erl): `create`, `delete`, `list`, `retrieve`, `update`|
-|spend_limit|[openai_admin_organization_spend_limit](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_spend_limit.erl): `delete`, `retrieve`, `update`|
-|usage|[openai_admin_organization_usage](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_usage.erl): `audio_speeches`, `audio_transcriptions`, `code_interpreter_sessions`, `completions`, `costs`, `decisions`, `embeddings`, `file_search_calls`, `images`, `moderations`, `vector_stores`, `web_search_calls`|
-|users|[openai_admin_organization_users](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_users.erl): `delete`, `list`, `retrieve`, `update`|
-|users.roles|[openai_admin_organization_users_roles](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_users_roles.erl): `create`, `delete`, `list`, `retrieve`|
-|workload_identity_providers|[openai_admin_organization_workload_identity_providers](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_workload_identity_providers.erl): `create`, `delete`, `list`, `retrieve`, `update`|
-|workload_identity_providers.federation_rules|[openai_admin_organization_workload_identity_providers_federation_rules](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/src/resources/openai_admin_organization_workload_identity_providers_federation_rules.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|admin_api_keys|[openai_admin_organization_admin_api_keys](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_admin_api_keys.erl): `create`, `delete`, `list`, `retrieve`|
+|audit_logs|[openai_admin_organization_audit_logs](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_audit_logs.erl): `list`|
+|certificates|[openai_admin_organization_certificates](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_certificates.erl): `activate`, `create`, `deactivate`, `delete`, `list`, `retrieve`, `update`|
+|data_retention|[openai_admin_organization_data_retention](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_data_retention.erl): `retrieve`, `update`|
+|external_keys|[openai_admin_organization_external_keys](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_external_keys.erl): `create`, `delete`, `list`, `retrieve`, `validate`|
+|external_storage|[openai_admin_organization_external_storage](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_external_storage.erl): `create`, `delete`, `list`, `retrieve`, `validate`|
+|groups|[openai_admin_organization_groups](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_groups.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|groups.roles|[openai_admin_organization_groups_roles](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_groups_roles.erl): `create`, `delete`, `list`, `retrieve`|
+|groups.users|[openai_admin_organization_groups_users](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_groups_users.erl): `create`, `delete`, `list`, `retrieve`|
+|invites|[openai_admin_organization_invites](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_invites.erl): `create`, `delete`, `list`, `retrieve`|
+|projects|[openai_admin_organization_projects](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_projects.erl): `archive`, `create`, `list`, `retrieve`, `update`|
+|projects.api_keys|[openai_admin_organization_projects_api_keys](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_projects_api_keys.erl): `delete`, `list`, `retrieve`, `update`|
+|projects.certificates|[openai_admin_organization_projects_certificates](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_projects_certificates.erl): `activate`, `deactivate`, `list`|
+|projects.data_retention|[openai_admin_organization_projects_data_retention](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_projects_data_retention.erl): `retrieve`, `update`|
+|projects.groups|[openai_admin_organization_projects_groups](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_projects_groups.erl): `create`, `delete`, `list`, `retrieve`|
+|projects.groups.roles|[openai_admin_organization_projects_groups_roles](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_projects_groups_roles.erl): `create`, `delete`, `list`, `retrieve`|
+|projects.hosted_tool_permissions|[openai_admin_organization_projects_hosted_tool_permissions](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_projects_hosted_tool_permissions.erl): `retrieve`, `update`|
+|projects.model_permissions|[openai_admin_organization_projects_model_permissions](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_projects_model_permissions.erl): `delete`, `retrieve`, `update`|
+|projects.rate_limits|[openai_admin_organization_projects_rate_limits](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_projects_rate_limits.erl): `list_rate_limits`, `update_rate_limit`|
+|projects.roles|[openai_admin_organization_projects_roles](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_projects_roles.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|projects.service_accounts|[openai_admin_organization_projects_service_accounts](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_projects_service_accounts.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|projects.service_accounts.api_keys|[openai_admin_organization_projects_service_accounts_api_keys](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_projects_service_accounts_api_keys.erl): `create`|
+|projects.service_tier_settings|[openai_admin_organization_projects_service_tier_settings](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_projects_service_tier_settings.erl): `retrieve`, `update`|
+|projects.spend_alerts|[openai_admin_organization_projects_spend_alerts](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_projects_spend_alerts.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|projects.spend_limit|[openai_admin_organization_projects_spend_limit](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_projects_spend_limit.erl): `delete`, `retrieve`, `update`|
+|projects.users|[openai_admin_organization_projects_users](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_projects_users.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|projects.users.roles|[openai_admin_organization_projects_users_roles](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_projects_users_roles.erl): `create`, `delete`, `list`, `retrieve`|
+|roles|[openai_admin_organization_roles](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_roles.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|spend_alerts|[openai_admin_organization_spend_alerts](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_spend_alerts.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|spend_limit|[openai_admin_organization_spend_limit](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_spend_limit.erl): `delete`, `retrieve`, `update`|
+|usage|[openai_admin_organization_usage](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_usage.erl): `audio_speeches`, `audio_transcriptions`, `code_interpreter_sessions`, `completions`, `costs`, `decisions`, `embeddings`, `file_search_calls`, `images`, `moderations`, `vector_stores`, `web_search_calls`|
+|users|[openai_admin_organization_users](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_users.erl): `delete`, `list`, `retrieve`, `update`|
+|users.roles|[openai_admin_organization_users_roles](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_users_roles.erl): `create`, `delete`, `list`, `retrieve`|
+|workload_identity_providers|[openai_admin_organization_workload_identity_providers](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_workload_identity_providers.erl): `create`, `delete`, `list`, `retrieve`, `update`|
+|workload_identity_providers.federation_rules|[openai_admin_organization_workload_identity_providers_federation_rules](https://github.com/scalicon/openai-erlang/blob/0.1.0/src/resources/openai_admin_organization_workload_identity_providers_federation_rules.erl): `create`, `delete`, `list`, `retrieve`, `update`|
 
 Path IDs are nonempty unescaped binaries; compound IDs are exact named typed maps.
 Params accept atom/binary wire names; duplicates fail locally. Required presence,
@@ -253,18 +252,6 @@ body bytes, with original entity bytes retained by raw/Body.
 | `openai_conversations_items:list(Client, ID, Params, Options); IDs: conversation_id` | none | Page / `page` |
 | `openai_conversations_items:retrieve(Client, IDs, Params, Options); IDs: conversation_id, item_id` | none | Response / `conversation_item` |
 | `openai_decisions:create(Client, Params, Options)` | `input`, `model`, `questions` | Response / `decision` |
-| `openai_evals:create(Client, Params, Options)` | `data_source_config`, `testing_criteria` | Response / `eval_create_response` |
-| `openai_evals:delete(Client, ID, Options); IDs: eval_id` | none | Response / `eval_delete_response` |
-| `openai_evals:list(Client, Params, Options)` | none | Page / `page` |
-| `openai_evals:retrieve(Client, ID, Options); IDs: eval_id` | none | Response / `eval_retrieve_response` |
-| `openai_evals:update(Client, ID, Params, Options); IDs: eval_id` | none | Response / `eval_update_response` |
-| `openai_evals_runs:cancel(Client, IDs, Options); IDs: eval_id, run_id` | none | Response / `run_cancel_response` |
-| `openai_evals_runs:create(Client, ID, Params, Options); IDs: eval_id` | `data_source` | Response / `run_create_response` |
-| `openai_evals_runs:delete(Client, IDs, Options); IDs: eval_id, run_id` | none | Response / `run_delete_response` |
-| `openai_evals_runs:list(Client, ID, Params, Options); IDs: eval_id` | none | Page / `page` |
-| `openai_evals_runs:retrieve(Client, IDs, Options); IDs: eval_id, run_id` | none | Response / `run_retrieve_response` |
-| `openai_evals_runs_output_items:list(Client, IDs, Params, Options); IDs: eval_id, run_id` | none | Page / `page` |
-| `openai_evals_runs_output_items:retrieve(Client, IDs, Options); IDs: eval_id, run_id, output_item_id` | none | Response / `output_item_retrieve_response` |
 | `openai_live:create(Client, Params, Options)` | `session`, `transport` | Response / `live_create_response` |
 | `openai_live_sessions:accept(Client, ID, Params, Options); IDs: session_id` | `session` | null / `none` |
 | `openai_live_sessions:download_recording(Client, ID, Options); IDs: session_id` | none | binary / `binary` |
@@ -336,7 +323,7 @@ session null/present uses multipart. The encoder owns Content-Type; extra Accept
 overrides the endpoint default. No WebRTC engine, SIP call creation, NIF or automatic
 session connection is provided. Secret values are sensitive: do not print them.
 
-See [platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/platform_resources.erl) for a runnable local
+See [platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/platform_resources.erl) for a runnable local
 example and [Platform contracts](CONTRACTS.md#resource-specific-behavior) for lifecycle,
 schema coverage and cleanup responsibilities.
 
@@ -535,7 +522,7 @@ example, not a request automatically run by the SDK.
 Handle results with `case`, including `authentication_error`, `rate_limit`,
 status/transport/timeout errors; inspect safe `kind`/`status` rather than logging
 the entire Error. See [errors](#error-values), [contracts](CONTRACTS.md#requests-urls-and-transport-security)
-and the runnable sequential/concurrent [example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/public_requests.erl).
+and the runnable sequential/concurrent [example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/public_requests.erl).
 
 ### Multipart and upload sources
 
@@ -582,7 +569,7 @@ Local source failures use `upload_source_failed`; unconfirmed close/cleanup uses
 The multipart selector can encode a form without files; it cannot be combined
 with raw `body`. Use a suitable raw Content-Type for a raw source.
 See [ownership, framing, replay and differences](CONTRACTS.md#multipart-sources-and-replay)
-and the [local runnable example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/multipart_upload.erl).
+and the [local runnable example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/multipart_upload.erl).
 Python counterparts: pinned [file conversion](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_files.py)
 and [Client replay/building](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_base_client.py).
 
@@ -639,7 +626,7 @@ instead return a binary or JSON-native value. All methods can return
 Response retaining entity bytes/metadata and repeatable parse; `{body,M}` returns
 an [HTTP Body](#lazy-http-bodies), not SSE. Materialized values survive close/release.
 See [detailed contracts](CONTRACTS.md#resource-specific-behavior) and the runnable
-[local example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/basic_resources.erl).
+[local example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/basic_resources.erl).
 
 ### Embeddings
 
@@ -812,7 +799,7 @@ Client close. Non-2xx statuses are classified after retries, subject to the
 selected path's limits described above; the limits are not uniform across modes.
 The `body` and `raw_body` keys in the error map remain separate. A successful HTTP response whose
 Response status is `failed` or `incomplete` remains `{ok, Response}`. Handle errors
-with `case` as in the [runnable local example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/responses_create.erl).
+with `case` as in the [runnable local example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/responses_create.erl).
 
 The named `stream => true` returns a pull cursor instead
 of a buffered Response. `{raw,responses}` preserves opening metadata and
@@ -928,7 +915,7 @@ Metadata = openai_response:metadata(RawDeleteResponse),
 ```
 
 Server deletion is distinct from `openai:close/1`, which closes local HTTP
-resources. The [local lifecycle example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/responses_create.erl) attempts
+resources. The [local lifecycle example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/responses_create.erl) attempts
 deletion in `after`, then closes Client; a failed delete is not successful cleanup.
 Python counterparts: [retrieve/delete and raw wrappers](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/responses/responses.py#L1589),
 [query types](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/response_retrieve_params.py).
@@ -1231,7 +1218,7 @@ The ordinary helper sets canonical `X-Stainless-Raw-Response: stream`.
 Request-only `body_limits => #{raw_bytes=>ByteLimit, decoded_bytes=>ByteLimit,line_bytes=>ByteLimit}` is
 optional; each field defaults to unbounded (`null`/`undefined`), zero permits
 zero bytes. No new timeout defaults. Full read/text/json/parse intentionally
-materialize data; iterators pull gradually. See [runnable local example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/http_body.erl).
+materialize data; iterators pull gradually. See [runnable local example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/http_body.erl).
 
 ## Realtime raw WSS
 
@@ -1309,7 +1296,7 @@ Typed `send/recv/parse_event`, handlers, reconnect and other WS namespaces are
 not implemented. Fragmentation coverage is incomplete. Python counterparts:
 [`RealtimeConnection`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/realtime/realtime.py#L764),
 [`send_raw/close`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_websocket_connection.py#L246).
-Use the [runnable local echo example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/realtime_raw.erl) with the
+Use the [runnable local echo example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/realtime_raw.erl) with the
 [commands](../examples/README.md#local-raw-realtime-wss) to exercise this subset
 without contacting OpenAI.
 
@@ -1347,7 +1334,7 @@ openai_webhooks:verify_signature(
 ).
 ```
 
-See the [runnable synthetic example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/webhook_signature.erl) and
+See the [runnable synthetic example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/webhook_signature.erl) and
 [detailed contract](CONTRACTS.md#webhook-verification).
 Python counterparts: synchronous `client.webhooks.verify_signature(...)` on both
 [`OpenAI` and `AsyncOpenAI`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/webhooks/webhooks.py#L505).
@@ -1410,7 +1397,7 @@ Python counterparts: [`BaseModel.to_dict/to_json`](https://github.com/openai/ope
 [`Response.output_text`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/types/responses/response.py).
 See [value contracts](CONTRACTS.md#values-presence-and-serialization) for the
 descriptor boundary, JSON-native differences and raw modes. A runnable public
-request/Response example is available in [responses_create.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/responses_create.erl).
+request/Response example is available in [responses_create.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/responses_create.erl).
 
 ## Options
 
@@ -1840,7 +1827,7 @@ AsyncClient. A synchronous call waits for its result in the calling process.
 Concurrent requests run in separate Erlang processes sharing a Client as allowed
 by its lifecycle contract. A sync/async mapping records matching verified behavior,
 not two separate implementations. See the runnable
-[concurrent Client GET example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/public_requests.erl).
+[concurrent Client GET example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/public_requests.erl).
 
 ## Error values
 
@@ -1910,7 +1897,6 @@ bytes; raw stores the original entity bytes separately.
 |---|---|---|
 | `openai_audio_speech:create(Client, Params, Options)` (`/2`) | input, model, voice; instructions, response_format, speed, stream_format | decoded `binary()`; `binary` |
 | `openai_audio_transcriptions:create(Client, Params, Options)` (`/2`) | file, model; chunking_strategy, include, keywords, known_speaker_names, known_speaker_references, language, languages, prompt, response_format, stream, temperature, timestamp_granularities | Transcription / Verbose / Diarized Response; text or semantic Stream according to format |
-| `openai_audio_translations:create(Client, Params, Options)` (`/2`) | file, model; prompt, response_format, temperature | Translation / Verbose Response or UTF-8 binary |
 | `openai_audio_voice_consents:create(Client, Params, Options)` (`/2`) | language, name, recording | VoiceConsent Response; `voice_consent` |
 | `openai_audio_voice_consents:retrieve(Client, ID, Options)` (`/2`) | ID | VoiceConsent Response |
 | `openai_audio_voice_consents:update(Client, ID, Params, Options)` (`/3`) | name | VoiceConsent Response |
@@ -1926,12 +1912,11 @@ consent/sample recordings; examples use controlled local fixtures.
 
 Transcription modes: default/`json` → `transcription`, `verbose_json` →
 `transcription_verbose`, `diarized_json` → `transcription_diarized`;
-`text`/`srt`/`vtt` → `text` (UTF-8 binary). Translation uses `translation`,
-`translation_verbose` or `text`. Unknown formats follow the base-model non-strict
+`text`/`srt`/`vtt` → `text` (UTF-8 binary). Unknown formats follow the base-model non-strict
 fallback; model-specific support remains a service decision. `stream=true` on
-transcriptions selects `transcription_event`; translations have no semantic stream.
+transcriptions selects `transcription_event`.
 Speech `stream_format=sse` still returns binary/raw/Body bytes, not typed events.
-Text/srt/vtt transcription and translation use the same media materialization and
+Text/srt/vtt transcriptions use the same media materialization and
 optional `body_limits` in normal, raw, header-selected raw and Body modes.
 Voice creation checks the alternative required groups before credentials or HTTP;
 enum values and other server policy remain the server's responsibility.
@@ -1947,18 +1932,17 @@ enum values and other server policy remain the server's responsibility.
 Metadata = openai_response:metadata(RawResponse).
 ```
 
-Speech/translation model availability and deprecations must be checked before
+Speech model availability and deprecations must be checked before
 real use; the SDK does not silently substitute a Realtime workflow.
 
 ### Images
 
-`openai_images:generate(Client, Params, Options)`, `edit(Client, Params, Options)`, `create_variation(Client, Params, Options)` each
-have `/2` forms. Generate requires prompt; edit requires image and prompt;
-variation requires image. File arrays preserve repeated image fields. All named
+`openai_images:generate(Client, Params, Options)` and `openai_images:edit(Client, Params, Options)` each
+have `/2` forms. Generate requires prompt; edit requires image and prompt. File arrays preserve repeated image fields. All named
 options in the module's function docs are supported, including model, n, quality,
 size, response_format, output_format, background, compression, stream/partial_images,
 and finite SVG/markup/GIF settings where present in the pinned method signature.
-Model-specific restrictions remain with the server; variation is a retired endpoint.
+Model-specific restrictions remain with the server.
 
 Default mode `images_response` returns an ImagesResponse Response. Base64 strings
 and URLs are data; neither is automatically decoded or downloaded. `stream=true`
@@ -1996,30 +1980,6 @@ event/usage; a heartbeat or partial image is not completion.
 See [chunked upload helper](HELPERS.md#chunked-uploads) for sequential parts,
 source handling, request overrides and remote ownership. Completed Uploads
 contain a File that must be deleted separately when no longer needed.
-
-### Videos
-
-The pinned Videos/Sora service is retired. These methods preserve its SDK contract;
-local/reference tests do not prove positive service availability.
-
-| Signature (default-options form) | Named parameters / result |
-|---|---|
-| `openai_videos:create(Client, Params, Options)` (`/2`) | prompt; input_reference, model, seconds, size → Video Response |
-| `retrieve(Client, ID, Options)` (`/2`) | ID → Video Response |
-| `list(Client, Params, Options)` (`/2`) | after, limit, order → conversation-cursor Page |
-| `delete(Client, ID, Options)` (`/2`) | ID → VideoDeleteResponse |
-| `download_content(Client, ID, Options)` (`/2`) | `download_options()` includes variant (video/thumbnail/spritesheet) → decoded binary; raw/Body available |
-| `create_character(Client, Params, Options)` (`/2`) | name, video → VideoCreateCharacterResponse |
-| `get_character(Client, ID, Options)` (`/2`) | ID → VideoGetCharacterResponse |
-| `edit(Client, Params, Options)` (`/2`) | prompt, video (file or ID reference) → Video Response |
-| `extend(Client, Params, Options)` (`/2`) | prompt, seconds, video → Video Response |
-| `remix(Client, ID, Params, Options)` (`/3`) | prompt → Video Response |
-
-Counterparts are `client.videos` methods of the same names. Modes are `video`,
-`video_delete_response`, `video_create_character_response`,
-`video_get_character_response`, `binary` and `page`, as appropriate.
-See [video polling helpers](HELPERS.md#video-polling) for composed create/poll,
-intervals, stop conditions and ownership.
 
 See [media contracts](CONTRACTS.md#resource-specific-behavior) and
 [runnable local examples](../examples/README.md#media-resources).
@@ -2132,5 +2092,5 @@ Data = openai_response:to_map(Value, #{mode => native, exclude_unset => false}).
 
 Training/Batch jobs and permissions require caller-owned prerequisites; examples
 do not create training or inference jobs automatically. See the runnable
-[local vector-store example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/vector_stores.erl) and detailed
+[local vector-store example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/vector_stores.erl) and detailed
 [contracts](CONTRACTS.md#resource-specific-behavior).

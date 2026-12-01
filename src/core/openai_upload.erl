@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_upload).
 
 -moduledoc "Request-owned multipart plans and cancellable source reading; no independent transport.".

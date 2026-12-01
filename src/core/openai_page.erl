@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_page).
 
 -moduledoc "Immutable pages and explicit lazy traversal over the existing Client pipeline. No Page process or prefetch.".
@@ -39,7 +40,6 @@
     | file_object
     | model
     | voice_consent
-    | video
     | batch
     | grader_run_response
     | grader_validate_response
@@ -70,18 +70,6 @@
     | conversation_item_list
     | conversation_item
     | decision
-    | eval_create_response
-    | eval_delete_response
-    | eval_list_response
-    | eval_retrieve_response
-    | eval_update_response
-    | run_cancel_response
-    | run_create_response
-    | run_delete_response
-    | run_list_response
-    | run_retrieve_response
-    | output_item_list_response
-    | output_item_retrieve_response
     | live_create_response
     | session_fork_response
     | client_secret_create_response
@@ -287,7 +275,6 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
             file_object,
             model,
             voice_consent,
-            video,
             batch,
             grader_run_response,
             grader_validate_response,
@@ -318,18 +305,6 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
             conversation_item_list,
             conversation_item,
             decision,
-            eval_create_response,
-            eval_delete_response,
-            eval_list_response,
-            eval_retrieve_response,
-            eval_update_response,
-            run_cancel_response,
-            run_create_response,
-            run_delete_response,
-            run_list_response,
-            run_retrieve_response,
-            output_item_list_response,
-            output_item_retrieve_response,
             live_create_response,
             session_fork_response,
             client_secret_create_response,
@@ -580,11 +555,7 @@ resource_request(
             [timeout, total_timeout_ms, max_retries, follow_redirects, response_mode, body_limits],
             Options
         ))#{
-            page_kind =>
-                case ItemMode of
-                    video -> conversation_cursor;
-                    _ -> cursor
-                end,
+            page_kind => cursor,
             item_mode => ItemMode,
             query => Query,
             headers => absent(maps:get(extra_headers, Options, undefined), []),

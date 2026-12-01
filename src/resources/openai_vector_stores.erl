@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_vector_stores).
 
 -moduledoc "Finite pinned vector_stores API over existing Client/Response/Page/Body; no extra transport.".

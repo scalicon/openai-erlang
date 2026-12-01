@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_fine_tuning_alpha_graders).
 
 -moduledoc "Finite pinned fine_tuning.alpha.graders API over existing Client/Response/Page/Body; no extra transport.".

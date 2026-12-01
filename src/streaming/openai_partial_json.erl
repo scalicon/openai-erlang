@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_partial_json).
 
 -moduledoc "Internal JSON-prefix parsing for Chat snapshots; no validation or network operations.".

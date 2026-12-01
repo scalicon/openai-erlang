@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_responses_input_items).
 
 -moduledoc "List stored Response input items with finite descriptors and lazy explicit pages.".

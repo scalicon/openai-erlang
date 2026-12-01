@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_upload_SUITE).
 
 -include_lib("stdlib/include/assert.hrl").

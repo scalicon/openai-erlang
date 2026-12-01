@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_files).
 
 -moduledoc "Files resources and in-caller processing wait over existing upload/HTTP/Page/Body mechanisms.".

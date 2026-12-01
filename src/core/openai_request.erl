@@ -1,8 +1,5 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
-%%
-%% Licensed under the Apache License, Version 2.0.
-%% See LICENSE.md in the project root for the full license text.
 
 -module(openai_request).
 
@@ -1480,12 +1477,10 @@ response_type(transcription, P) ->
         true ->
             {transcription_event, true};
         V when V =:= false; V =:= null; V =:= omit; V =:= undefined ->
-            {audio_format(transcription, P), false};
+            {audio_format(P), false};
         _ ->
             throw(invalid_argument)
     end;
-response_type(translation, P) ->
-    {audio_format(translation, P), false};
 response_type(images_response, P) ->
     case maps:get(<<"stream">>, P, false) of
         true -> {image_gen_event, true};
@@ -1500,15 +1495,14 @@ response_type(image_edit, P) ->
 response_type(M, _) ->
     {M, false}.
 
-audio_format(Base, P) ->
+audio_format(P) ->
     case maps:get(<<"response_format">>, P, undefined) of
         <<"text">> -> text;
         <<"srt">> -> text;
         <<"vtt">> -> text;
-        <<"verbose_json">> when Base =:= transcription -> transcription_verbose;
-        <<"verbose_json">> -> translation_verbose;
-        <<"diarized_json">> when Base =:= transcription -> transcription_diarized;
-        _ -> Base
+        <<"verbose_json">> -> transcription_verbose;
+        <<"diarized_json">> -> transcription_diarized;
+        _ -> transcription
     end.
 
 media_failure(K) ->

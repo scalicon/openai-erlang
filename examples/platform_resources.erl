@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(platform_resources).
 
 -moduledoc "Local platform resource example. Fixture IDs only; no implicit cloud mutations or polling.".

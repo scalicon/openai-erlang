@@ -1,9 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
-%%
-%% Licensed under the Apache License, Version 2.0.
-%% See LICENSE.md in the project root for the full license text.
-%%
+
 %% OpenAI Python v3.52.0, commit 311924f055110122991cc23b988a1836793551a1.
 %% Expected paths from the independently prepared API table, checked against
 %% all 436 linked pinned-source definitions and the 377 api.md paths.

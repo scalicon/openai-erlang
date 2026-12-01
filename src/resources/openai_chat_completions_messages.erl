@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_chat_completions_messages).
 
 -moduledoc "Read stored Chat messages through the shared Client and immutable Page pipeline.".

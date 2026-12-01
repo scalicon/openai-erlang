@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(http_body).
 
 -moduledoc "Public lazy HTTP body examples against a local HTTPS fixture, fake key only.".

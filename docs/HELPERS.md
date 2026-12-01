@@ -5,7 +5,7 @@ functions compose requests, iteration, parsing or resource lifetime. Basic
 Client/auth operations, Response parsing/accessors, Body readers, Stream pulls
 and Page accessors remain in API.md. A name containing `parse`, `stream` or
 `fold` alone does not determine the classification: `files:retrieve_content`
-and `videos:download_content` each perform one direct HTTP operation.
+performs one direct HTTP operation.
 
 - [Buffered structured parsing](#buffered-structured-parsing)
 - [Responses SSE streams](#responses-sse-streams)
@@ -13,7 +13,6 @@ and `videos:download_content` each perform one direct HTTP operation.
 - [Polling comparison](#polling-comparison)
 - [Files processing](#files-processing)
 - [Chunked uploads](#chunked-uploads)
-- [Video polling](#video-polling)
 - [Vector-store workflows](#vector-store-workflows)
 - [Iteration and lifetime helpers](#iteration-and-lifetime-helpers)
 - [Pure accumulators](#pure-accumulators)
@@ -147,7 +146,7 @@ The `raw_bytes` and `decoded_bytes` keys in the request `body_limits` map apply 
 and to parsed-raw selected by the exact `true` raw header, including gzip bodies.
 Invalid limits return `invalid_argument` before credential callbacks or HTTP.
 See [contracts](CONTRACTS.md#structured-parsing) and the
-[runnable example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/structured_parse.erl).
+[runnable example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/structured_parse.erl).
 
 ## Responses SSE streams
 
@@ -343,12 +342,11 @@ failed resource is not a successful processing outcome.
 | Helper | Interval / default | Maximum wait / zero | Terminal failure | Request overrides |
 |---|---|---|---|---|
 | `openai_files:wait_for_processing/2,3` | `poll_interval_ms`, 5000 | `max_wait_ms`, 1800000; zero still retrieves initially and can wait/retrieve again before checking elapsed time | `error`/`deleted` returned as Response | Poll settings only; HTTP uses Client policy. |
-| `openai_videos:poll/2,3` | Explicit interval, otherwise first server hint or 1000 | No maximum-wait option; zero interval means immediate next iteration | `failed` and other non-pending statuses returned | Poll settings only; `create_and_poll` request overrides apply to create only. |
 | `openai_vector_stores_files:poll/2,3` | Explicit interval, otherwise first server hint or 1000 | Optional `max_wait_ms`, unbounded by default; zero sends no poll GET | Non-`in_progress` status returned, including failed/cancelled | Poll settings only; create-and-poll HTTP overrides apply to creation only. |
 | `openai_vector_stores_file_batches:poll/2,3` | Explicit interval, otherwise first server hint or 1000 | Optional `max_wait_ms`, unbounded by default (Erlang extension); zero sends no poll GET | Stops when the `<<"in_progress">>` value in the `<<"file_counts">>` object is zero; inspect failed counts/status | Poll settings only; create-and-poll HTTP overrides apply to creation only. |
 
 Vector-store maximum waits bound the loop/sleep, not an in-flight HTTP request.
-Only an explicitly supplied Video/vector-store interval sets the custom poll
+Only an explicitly supplied vector-store interval sets the custom poll
 header. Client close interrupts waiting. Upload-and-poll workflows have their own
 finite option sets; they do not forward arbitrary request overrides to every GET.
 See the individual sections for ordering, errors and remote ownership.
@@ -417,7 +415,7 @@ Counterparts: `client.uploads.create/complete/cancel/upload_file_chunked` and
 Binary source requires filename and bytes; `{file,Path}` infers basename/stat size,
 explicit metadata wins. The helper does not retry the whole workflow or automatically
 cancel a remote Upload. For explicit finally cleanup of IDs, use the low-level
-methods as in [uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/uploads_chunked.erl).
+methods as in [uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/uploads_chunked.erl).
 Completed Upload contains a File; delete that File separately when no longer needed.
 
 Explicit `response_mode` is rejected by this helper. Request extras and
@@ -427,33 +425,6 @@ for Body-mode workflows. Stop at the first create/part/complete error. A failed
 workflow can leave a remote Upload or File; errors do not provide the vector
 helper's `upload_summary`. Use direct operations when the application must
 persist every intermediate ID and explicitly cancel an unfinished Upload.
-
-## Video polling
-
-| Public signature | Composition / result |
-|---|---|
-| `openai_videos:poll(Client, ID[, PollOptions])` | Immediate retrieve, then GETs; `{ok, Response}` or safe error |
-| `openai_videos:create_and_poll(Client, Params[, Options])` | Create once, extract ID, then poll; same result |
-
-```erlang
-{ok, Video} = openai_videos:poll(Client, VideoID, #{poll_interval_ms => 1000}),
-VideoData = openai_response:to_map(Video).
-```
-
-These map Python `client.videos.poll/create_and_poll`. `poll` accepts only
-`poll_interval_ms => non_neg_integer()`; `create_and_poll` takes that field in
-Params alongside create fields, and request Options for creation only (explicit
-`response_mode` is rejected). Queued/in_progress wait; completed/failed/unknown
-status returns the value. No hidden total workflow deadline. Delay is explicit
-interval, first server hint, then 1000ms. Only an explicit interval sends
-`X-Stainless-Custom-Poll-Interval`; Client close interrupts waits. A returned
-failed Video is not an SDK error. No automatic remote deletion/cancel occurs:
-persist your own created IDs, and use direct create/poll if early ID ownership
-is required. The retired service's positive live availability is not implied.
-
-For a new owned video, for example,
-`openai_videos:create_and_poll(Client, #{prompt => <<"A blue square">>, poll_interval_ms => 1000})`
-performs one create followed by polling. It does not delete the result.
 
 ## Vector-store workflows
 

@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_platform_resources_SUITE).
 
 -include_lib("stdlib/include/assert.hrl").
@@ -39,7 +40,15 @@ rows(Config) ->
     {ok, Bytes} = file:read_file(
         filename:join(proplists:get_value(data_dir, Config), "methods.json")
     ),
-    json:decode(Bytes).
+    %% Historical captures retain excluded Eval operations; the release matrix does not.
+    [
+        Row
+     || Row <- json:decode(Bytes),
+        not lists:member(
+            maps:get(<<"module">>, Row),
+            [<<"openai_evals">>, <<"openai_evals_runs">>, <<"openai_evals_runs_output_items">>]
+        )
+    ].
 
 step(#{<<"body">> := Bytes, <<"content_type">> := Type}) ->
     #{
@@ -475,7 +484,11 @@ capture_replay(Config) ->
                 [normal, raw, body]
             )
         end,
-        json:decode(B)
+        [
+            Capture
+         || #{<<"name">> := Name} = Capture <- json:decode(B),
+            binary:match(Name, <<"evals.">>) =/= {0, 6}
+        ]
     ).
 
 path_escaping(Config) ->

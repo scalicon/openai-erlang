@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_body).
 
 -moduledoc "Lazy HTTP entity, decoded cache and explicit release. Iterators have no process.".
@@ -608,8 +609,6 @@ owner_call({parse, Which}, From, S) ->
                 transcription,
                 transcription_verbose,
                 transcription_diarized,
-                translation,
-                translation_verbose,
                 voice_consent,
                 voice_consent_deleted,
                 voice,
@@ -617,10 +616,6 @@ owner_call({parse, Which}, From, S) ->
                 images_response,
                 upload,
                 upload_part,
-                video,
-                video_delete_response,
-                video_create_character_response,
-                video_get_character_response,
                 transcription_event,
                 image_gen_event,
                 image_edit_event,

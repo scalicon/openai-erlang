@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(vector_stores).
 
 -moduledoc "Local trusted Cowboy example; supplied IDs belong to the fixture, no cloud mutation.".

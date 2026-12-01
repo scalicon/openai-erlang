@@ -1,12 +1,9 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
-%%
-%% Licensed under the Apache License, Version 2.0.
-%% See LICENSE.md in the project root for the full license text.
 
 {application, openai, [
     {description,
-        "A pure Erlang/OTP SDK for the OpenAI API, featuring streaming, tool calling, and realtime capabilities."},
+        "An unofficial OpenAI SDK for Erlang/OTP with Responses, Chat Completions, streaming, audio and images."},
     {vsn, git},
     {registered, [openai_sup]},
     {mod, {openai_app, []}},
@@ -18,5 +15,14 @@
     {env, []},
     {modules, []},
     {licenses, ["Apache-2.0"]},
-    {links, []}
+    {pkg_name, "openai_erlang"},
+    {build_tools, ["rebar3"]},
+    {links, [
+        {"GitHub", "https://github.com/scalicon/openai-erlang"},
+        {"Documentation", "https://github.com/scalicon/openai-erlang/blob/0.1.0/README.md"},
+        {"API Reference", "https://github.com/scalicon/openai-erlang/blob/0.1.0/docs/API.md"},
+        {"Examples", "https://github.com/scalicon/openai-erlang/tree/0.1.0/examples"},
+        {"Release Notes", "https://github.com/scalicon/openai-erlang/blob/0.1.0/docs/RELEASE_NOTES.md"},
+        {"Issues", "https://github.com/scalicon/openai-erlang/issues"}
+    ]}
 ]}.

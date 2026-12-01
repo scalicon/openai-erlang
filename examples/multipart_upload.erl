@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(multipart_upload).
 
 -moduledoc "Local HTTPS multipart example; fake key, generic Client API, explicit remote cleanup.".

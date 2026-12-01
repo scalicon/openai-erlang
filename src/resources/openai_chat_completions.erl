@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_chat_completions).
 
 -moduledoc "Chat Completions over the shared Client pipeline. No tool execution or implicit model validation.".

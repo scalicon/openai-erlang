@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_stream).
 
 -moduledoc "Pull cursor owned by its creating process. No queue of parsed events or new transport process.".

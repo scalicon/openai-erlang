@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest an improvement to OpenAI Erlang SDK.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues before submitting a request.
+        For OpenAI service or account changes, contact OpenAI support; this repository maintains the Erlang SDK.
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Use case
+      description: What are you trying to do, and what is missing from the current SDK?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe the behavior you would like. An Erlang usage example is helpful.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Describe any existing methods or workarounds you have considered.
+  - type: textarea
+    id: references
+    attributes:
+      label: References and additional context
+      description: Link relevant OpenAI API documentation or related issues. Do not include credentials or private data.

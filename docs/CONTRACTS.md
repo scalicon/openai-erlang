@@ -11,6 +11,7 @@ Implementation, local/reference checks and positive live coverage are distinct.
 
 ## Contents
 
+- [Reference scope and OpenAPI differences](#reference-scope-and-openapi-differences)
 - [Lifetime, ownership and cleanup](#lifetime-ownership-and-cleanup)
 - [Configuration and precedence](#configuration-and-precedence)
 - [Requests, URLs and transport security](#requests-urls-and-transport-security)
@@ -26,6 +27,31 @@ Implementation, local/reference checks and positive live coverage are distinct.
 - [Webhook verification](#webhook-verification)
 - [Raw Realtime WebSockets](#raw-realtime-websockets)
 - [Remaining limitations](#remaining-limitations)
+
+## Reference scope and OpenAPI differences
+
+The pinned SDK contract is retained where it differs from the reviewed OpenAPI
+snapshot (SHA-256 `dafa58d27d20c67c4c479a463599929a386cbf11bb2a04ec91f073a10abab944`).
+The static comparison covered 224 explicitly enumerated operations, not every
+public API, nested schema or response contract. It is not a full OpenAPI audit
+or a claim of complete conformance. The [deprecated API exclusion](RELEASE_NOTES.md)
+is a separate release-scope decision.
+
+| Erlang method / field | Reviewed OpenAPI snapshot | Pinned Python 3.52.0 | Current Erlang contract |
+|---|---|---|---|
+| `openai_conversations:create/2,3` — `safety_identifier` | Field is present in `CreateConversationBody` | No named parameter | No named parameter; pass the wire field through `extra_body` in Options |
+| `openai_admin_organization_spend_limit:update/2,3` — `notification_channel` | Field is present in the update body | No named parameter | No named parameter; pass the wire field through `extra_body` in Options |
+| `openai_admin_organization_projects_spend_limit:update/3,4` — `notification_channel` | Field is present in the update body | No named parameter | No named parameter; pass the wire field through `extra_body` in Options |
+| `openai_skills:create/2,3` — `files` | Required by `CreateSkillBody` | May be omitted before sending the request | May be omitted before sending the request; no local required-field rejection |
+| `openai_skills_versions:create/3,4` — `files` | Required by `CreateSkillVersionBody` | May be omitted before sending the request | May be omitted before sending the request; no local required-field rejection |
+
+For the first three methods, unknown keys directly in Params are rejected with
+`invalid_argument`, including binary spellings such as `<<"safety_identifier">>`
+and `<<"notification_channel">>`. Use the existing `extra_body` key in Options,
+for example `#{extra_body => #{<<"safety_identifier">> => <<"user_example">>}}`;
+this is a wire extension, not a named typed parameter or a guarantee of server
+acceptance. Other required parameters still apply. Allowing omission of `files`
+likewise does not establish that the server accepts an empty Skill upload.
 
 ## Lifetime, ownership and cleanup
 
@@ -54,6 +80,39 @@ Forgotten live Clients require explicit close or application shutdown.
 `openai:is_closed/1` reports false while running and true while closing/dead,
 including stale handles after restart. It is neither atomic request admission
 nor historical cleanup confirmation; invalid/unconfirmed queries fail safely.
+
+### HTTP context capacity
+
+The current implementation fixes `MAX_LEASES` at 8: each HTTP context admits up
+to eight ordinary HTTP requests and tracks up to eight connection entries.
+Exhaustion returns `capacity_exceeded` immediately; there is no waiting pool or
+public capacity setting. This is not a limit on conversations or on the number
+of Clients in an application. `openai:copy/2` and `openai:with_options/2` share
+these budgets with the original Client; each `openai:new/1` creates a separate
+context.
+
+Request admission occurs before credential resolution or connection checkout,
+so pending authentication also occupies request capacity. A buffered request
+remains admitted until its driver has terminated and no longer owns connection
+or authentication resources. An open Body/Stream
+keeps admission while its driver owns a connection or authentication resources;
+returning the handle to the caller does not free it. After I/O finishes and
+check-in or destructive release is confirmed, a reported streaming driver no
+longer consumes request admission even if its cursor remains. A retained complete
+Body cache or materialized Response/Page is not itself an active request slot.
+`openai_body:close/1` and `openai_stream:close/1` terminate their network I/O;
+`openai_body:release/1` also frees its cache and cursor resources. Cleanup must be
+confirmed; merely requesting cancellation or observing an HTTP result does not
+prove admission has been released.
+
+Connection capacity is separate: connecting, busy, idle and stopping entries all
+count. Successful check-in makes a connection idle and reusable by a request with
+matching destination/transport settings; it does not remove that connection
+entry. An idle connection for different settings is not automatically evicted
+to make room. Destructive release removes the entry only after its worker and
+Gun process termination are confirmed. Internal authentication I/O has separate
+request-admission accounting to avoid deadlock behind ordinary requests; it does
+not increase the public request budget or remove the connection-entry limit.
 
 ### Close confirmation and failures
 
@@ -397,7 +456,7 @@ CAP-0041 boundaries, not a full codec registry or total-memory guarantee.
 | Body / materialized media | No default aggregate byte cap; full read/text/json/parse intentionally materializes. Media wire normal/raw/header-raw can use Body internally without changing generic text paths. |
 | Request `body_limits` | Optional cumulative raw_bytes before coding, decoded_bytes after coding, line_bytes in returned UTF-8 excluding delimiters. Missing/undefined/null is unbounded; zero permits zero bytes. Invalid key/type/negative rejects before credentials/HTTP on supported paths. |
 | SSE `stream_limits` | Optional UTF-8 line bytes excluding terminators, retained event field/data bytes, and snapshot budgets; no default queue or byte cap. Snapshot bound applies independently to each retained snapshot, final Response and ordered completed-item collection, including parsed values/extras but excluding metadata; duplicate representations are not summed. Zero rejects nonempty values. |
-| HTTP context admission | Fixed 8 registered requests / 8 connections, including pending/busy/idle/closing. Immediate `capacity_exceeded`, no waiting pool. Capacity remains occupied until cleanup confirmation. |
+| HTTP context admission | Fixed 8 ordinary requests and 8 connection entries per shared context; the two budgets have different release/reuse rules. Immediate `capacity_exceeded`, no waiting pool. See [HTTP context capacity](#http-context-capacity). |
 
 Body overflow returns `body_too_large`; SSE overflow `stream_limit_exceeded`.
 Neither retries nor fabricates complete results. Final non-2xx bodies are fully
@@ -566,7 +625,7 @@ Semantic transcription/image streams reuse the SSE cursor with finite event
 models but no snapshot accumulator; snapshot_bytes has no retained view to bound.
 Unknown events/extras and non-map JSON non-strict values remain; malformed data
 still errors. Speech stream_format=sse remains binary/Body bytes/text/lines,
-not a typed speech event stream. Translation has no semantic stream. Inconsistent
+not a typed speech event stream.  Inconsistent
 high-level opening via an independently requested raw-header wrapper is closed
 and rejected; explicit supported resource raw modes remain available.
 
@@ -922,7 +981,7 @@ applications interpret results; they do not add server policy validation.
   download permission. Explicit Body enables progressive reading.
 - Audio text/srt/vtt uses decoded UTF-8 text and Body materialization for supported
   normal/raw/header-raw/Body paths, not the generic text path's legacy cap.
-  Unknown formats use non-strict base fallback; translation has no diarized model.
+  Unknown formats use non-strict base fallback.
   Voice create requires name+audio_sample+consent or name+prompt+type before
   credentials/HTTP, without extra enum/account-policy validation. Base64 image
   output remains a wire string, not an image decoder/player.
@@ -931,8 +990,8 @@ applications interpret results; they do not add server policy validation.
   status; a subsequent terminal response can still time out. Vector-store maximum
   wait starts after create/upload/attach, zero prevents the first poll, and an
   in-flight terminal result can survive clock expiry. Batch max wait is an explicit
-  Erlang extension. Video retains its first effective interval without promoting
-  implicit hint/default to a custom-interval header. Request overrides in creation
+  Erlang extension. Only an explicitly supplied interval sets a custom-interval
+  header. Request overrides in creation
   apply only there, not every poll. Full intervals/zero/default rules are in HELPERS.
 - Bulk upload ordinary errors finish the queued uploads under the sync mapping;
   cancellation/Client close starts no new uploads and confirms active cleanup.
@@ -943,8 +1002,7 @@ applications interpret results; they do not add server policy validation.
 - Grader content supports singular/array text/image/audio variants. Optional image
   detail stays unset by default, null only when missing defaults are requested;
   no invented auto value. Vector-store content is a JSON Page, not File bytes.
-- Conversation children require explicit deletion before parent; Eval Runs before
-  Eval (cancel when necessary). Skill default version must change before its
+- Conversation children require explicit deletion before parent. Skill default version must change before its
   deletion; parent deletion may cascade but is not a per-child delete check.
   Project archive is not deletion. No implicit grants, policy restoration or
   remote rollback occurs. Issued secrets are private data; issuance alone does
@@ -1071,9 +1129,10 @@ authentication are not implemented. Supplying credential callbacks is separate.
 No planned interface should be treated as an available call.
 
 Positive service coverage can require permissions, real consent recordings,
-cloud metadata/roles or an available endpoint. Retired Videos/Sora/image-variation
-operations remain implemented against pinned behavior; unavailable positive live
-checks do not become successes. Upload success does not establish download;
+cloud metadata/roles or an available endpoint. Deprecated operations excluded from
+the first release are recorded in [release notes](RELEASE_NOTES.md); complete
+reproduction of deprecated pinned SDK APIs is no longer a first-release goal.
+Historical evidence remains history, not positive coverage of the new release scope. Upload success does not establish download;
 completed-before-cancel does not establish cancellation; empty lists do not prove
 nonempty-list data behavior. Stored-lifecycle/attribute-consistency investigations
 do not justify a server-cause assumption or an SDK workaround. Historical local,

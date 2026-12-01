@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(pagination).
 
 -moduledoc "Explicit and lazy public pagination against a local HTTPS fixture; fake key only.".

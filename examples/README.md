@@ -27,31 +27,31 @@ and any additional prerequisites. Real endpoints require explicit configuration.
 
 | Task | Module(s) | Local / API | Prerequisites | Run command |
 |---|---|---|---|---|
-| Client configuration (start here) | [api_key.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/api_key.erl), [api_key_provider.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/api_key_provider.erl) | Local; no HTTP | None | [Run](#client-lifecycle) |
-| Organization administration | [admin_organization.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/admin_organization.erl) | Local public API fixture | Test profile/Cowboy | [Run](#organization-administration) |
-| Platform resources | [platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/platform_resources.erl) | Local public API fixture | Test profile/Cowboy | [Run](#platform-resources) |
-| Vector stores | [vector_stores.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/vector_stores.erl) | Local public API fixture | Test profile/Cowboy | [Run](#vector-stores) |
-| Audio, images, video and uploads | [audio_media.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/audio_media.erl), [images_stream.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/images_stream.erl), [videos.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/videos.erl), [uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/uploads_chunked.erl) | Local public API fixture | Test profile/repository media data | [Run](#media-resources) |
-| Structured parsing | [structured_parse.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/structured_parse.erl) | Local public API fixture | Test profile/Cowboy | [Run](#buffered-structured-parsing) |
-| Files, Models, Embeddings, Moderations | [basic_resources.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/basic_resources.erl) | Local public API fixture | Test profile/Cowboy | [Run](#basic-resources) |
-| Multipart sources | [multipart_upload.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/multipart_upload.erl) | Local public API fixture | Test profile/repository data | [Run](#multipart-upload) |
-| Lazy pagination | [pagination.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/pagination.erl) | Local public API fixture | Test profile/Cowboy | [Run](#pagination) |
-| HTTP body reads/files | [http_body.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/http_body.erl) | Local public API fixture | Test profile/writable output directory | [Run](#lazy-http-body) |
-| Chat and typed streams | [chat_completions.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/chat_completions.erl), [chat_completions_stream.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/chat_completions_stream.erl) | Local public API fixture | Test profile/Cowboy | [Run](#chat-completions) |
-| Responses SSE | [responses_stream.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/responses_stream.erl) | Local public API fixture | Test profile/Cowboy | [Run](#responses-sse) |
-| Webhook signatures | [webhook_signature.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/webhook_signature.erl) | Local; no HTTP | None | [Run](#local-webhook-verification) |
-| Raw WSS | [realtime_raw.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/realtime_raw.erl) | Local public API fixture | Test profile/TLS fixture | [Run](#local-raw-realtime-wss) |
-| Credential providers | [providers.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/providers.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-provider-and-subject-authentication) |
-| X.509 and Google file flow | [workload_identity.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/workload_identity.erl) | Local constructors/fixture | Test profile; generated test PEMs | [Run](#local-protected-x509-and-google-file-flow) |
-| Sequential/concurrent requests | [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/public_requests.erl) | Local public API fixture | Test profile/Cowboy | [Run](#sequential-and-concurrent-public-requests) |
-| Stored Responses | [responses_create.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/responses_create.erl) | Local public API fixture | Test profile/Cowboy | [Run](#stored-responses-lifecycle) |
-| Load your own TLS files (optional) | [api_key.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/api_key.erl) | Local; no HTTP | Client lifecycle build steps and your three PEM paths | [Run](#using-your-own-pem-files) |
-| Admin request security | [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/public_requests.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-admin-security) |
-| Count, compact, cancel | [response_operations.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/response_operations.erl) | Local public API fixture | Test profile/Cowboy | [Run](#count-compaction-and-background-cancellation) |
+| Client configuration (start here) | [api_key.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/api_key.erl), [api_key_provider.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/api_key_provider.erl) | Local; no HTTP | None | [Run](#client-lifecycle) |
+| Organization administration | [admin_organization.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/admin_organization.erl) | Local public API fixture | Test profile/Cowboy | [Run](#organization-administration) |
+| Platform resources | [platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/platform_resources.erl) | Local public API fixture | Test profile/Cowboy | [Run](#platform-resources) |
+| Vector stores | [vector_stores.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/vector_stores.erl) | Local public API fixture | Test profile/Cowboy | [Run](#vector-stores) |
+| Audio, images and uploads | [audio_media.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/audio_media.erl), [images_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/images_stream.erl), [uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/uploads_chunked.erl) | Local public API fixture | Test profile/repository media data | [Run](#media-resources) |
+| Structured parsing | [structured_parse.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/structured_parse.erl) | Local public API fixture | Test profile/Cowboy | [Run](#buffered-structured-parsing) |
+| Files, Models, Embeddings, Moderations | [basic_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/basic_resources.erl) | Local public API fixture | Test profile/Cowboy | [Run](#basic-resources) |
+| Multipart sources | [multipart_upload.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/multipart_upload.erl) | Local public API fixture | Test profile/repository data | [Run](#multipart-upload) |
+| Lazy pagination | [pagination.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/pagination.erl) | Local public API fixture | Test profile/Cowboy | [Run](#pagination) |
+| HTTP body reads/files | [http_body.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/http_body.erl) | Local public API fixture | Test profile/writable output directory | [Run](#lazy-http-body) |
+| Chat and typed streams | [chat_completions.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/chat_completions.erl), [chat_completions_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/chat_completions_stream.erl) | Local public API fixture | Test profile/Cowboy | [Run](#chat-completions) |
+| Responses SSE | [responses_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/responses_stream.erl) | Local public API fixture | Test profile/Cowboy | [Run](#responses-sse) |
+| Webhook signatures | [webhook_signature.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/webhook_signature.erl) | Local; no HTTP | None | [Run](#local-webhook-verification) |
+| Raw WSS | [realtime_raw.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/realtime_raw.erl) | Local public API fixture | Test profile/TLS fixture | [Run](#local-raw-realtime-wss) |
+| Credential providers | [providers.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/providers.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-provider-and-subject-authentication) |
+| X.509 and Google file flow | [workload_identity.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/workload_identity.erl) | Local constructors/fixture | Test profile; generated test PEMs | [Run](#local-protected-x509-and-google-file-flow) |
+| Sequential/concurrent requests | [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/public_requests.erl) | Local public API fixture | Test profile/Cowboy | [Run](#sequential-and-concurrent-public-requests) |
+| Stored Responses | [responses_create.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/responses_create.erl) | Local public API fixture | Test profile/Cowboy | [Run](#stored-responses-lifecycle) |
+| Load your own TLS files (optional) | [api_key.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/api_key.erl) | Local; no HTTP | Client lifecycle build steps and your three PEM paths | [Run](#using-your-own-pem-files) |
+| Admin request security | [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/public_requests.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-admin-security) |
+| Count, compact, cancel | [response_operations.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/response_operations.erl) | Local public API fixture | Test profile/Cowboy | [Run](#count-compaction-and-background-cancellation) |
 
 ## Organization administration
 
-[admin_organization.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/admin_organization.erl) uses fake credentials and controlled
+[admin_organization.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/admin_organization.erl) uses fake credentials and controlled
 local Cowboy: own Group create/rename/readback/delete/404, next-cursor Pages,
 preexisting read-only composite binding and a usage Body parsed after `openai:close/1`
 and finally released. It reads no admin key and makes no real grants/org changes.
@@ -69,7 +69,7 @@ halt().
 
 ## Platform resources
 
-[platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/platform_resources.erl) uses public Conversation/Page,
+[platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/platform_resources.erl) uses public Conversation/Page,
 repeated raw parse and Container binary Body APIs against local trusted Cowboy.
 It creates no remote objects. Run it with fake credentials:
 
@@ -130,7 +130,7 @@ halt().
 
 ## Vector stores
 
-[vector_stores.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/vector_stores.erl) demonstrates a Page, repeated raw parse,
+[vector_stores.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/vector_stores.erl) demonstrates a Page, repeated raw parse,
 metadata and a search Body retained after `openai:close/1` and released in `after`.
 Upload helpers validate parent IDs before opening the source and preserve the
 calling process's application messages/monitors. Keep acknowledged File IDs from
@@ -189,15 +189,13 @@ halt().
 
 ## Media resources
 
-[audio_media.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/audio_media.erl), [images_stream.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/images_stream.erl),
-[uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/uploads_chunked.erl) and [videos.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/videos.erl) use only
-public resources, a fake key and a local trusted Cowboy fixture. The video
-example exercises the retired service's pinned contract locally; it is not live
-availability evidence. Audio records and voice consent are not fabricated for
+[audio_media.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/audio_media.erl), [images_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/images_stream.erl),
+[uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/uploads_chunked.erl) use only
+public resources, a fake key and a local trusted Cowboy fixture. Audio records and voice consent are not fabricated for
 real service use. Raw binary parse is repeatable; SSE raw parse shares one cursor;
 Body is always released, streams closed, and Client closed after operations.
 
-Run all four locally (no real API requests):
+Run all three locally (no real API requests):
 
 <details>
 <summary>Local setup and run command</summary>
@@ -205,7 +203,7 @@ Run all four locally (no real API requests):
 ```sh
 ./rebar3 as test compile
 mkdir -p _checkout/tmp/media-examples
-erlc -Werror -o _checkout/tmp/media-examples examples/audio_media.erl examples/images_stream.erl examples/uploads_chunked.erl examples/videos.erl
+erlc -Werror -o _checkout/tmp/media-examples examples/audio_media.erl examples/images_stream.erl examples/uploads_chunked.erl
 erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
   _checkout/tmp/media-examples -eval '
 {ok, _} = application:ensure_all_started(cowboy),
@@ -247,14 +245,6 @@ Fixture = openai_https_fixture:start(#{
         ],
         <<"/v1/files/file_local">> => [
             MakeJSONStep(<<"DELETE">>, #{id => <<"file_local">>, deleted => true})
-        ],
-        <<"/v1/videos">> => [MakeJSONStep(<<"POST">>, #{id => <<"video_local">>})],
-        <<"/v1/videos/video_local">> => [
-            MakeJSONStep(<<"GET">>, #{id => <<"video_local">>, status => <<"completed">>}),
-            MakeJSONStep(<<"DELETE">>, #{id => <<"video_local">>, deleted => true})
-        ],
-        <<"/v1/videos/video_local/content">> => [
-            MakeResponseStep(<<"GET">>, <<"thumbnail">>, <<"image/jpeg">>)
         ]
     }
 }),
@@ -271,7 +261,6 @@ try
     ok = audio_media:run(BaseURL, CAFile),
     ok = images_stream:run(BaseURL, CAFile),
     ok = uploads_chunked:run(BaseURL, CAFile),
-    ok = videos:run(BaseURL, CAFile),
     ok = openai_https_fixture:assert_complete(Fixture)
 after
     ok = openai_https_fixture:stop(Fixture),
@@ -290,7 +279,7 @@ failure. The low-level example retains IDs for explicit cleanup attempts.
 
 ## Buffered structured parsing
 
-[structured_parse.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/structured_parse.erl) shows normal Chat, beta lazy Body
+[structured_parse.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/structured_parse.erl) shows normal Chat, beta lazy Body
 and Responses parsed-raw with explicit schema/application validation, separate
 derived values and repeated cached parse. New parsed-raw returns Body: release
 it in try/after. It never executes tools. Run this local fake-key example:
@@ -355,7 +344,7 @@ See [parsing helpers](../docs/HELPERS.md#buffered-structured-parsing) and
 
 ## Basic resources
 
-[basic_resources.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/basic_resources.erl) runs read-only Models, a tiny embedding,
+[basic_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/basic_resources.erl) runs read-only Models, a tiny embedding,
 harmless moderation and an owned Files lifecycle using public resource methods.
 It shows explicit native map serialization, repeatable raw parse and a Body file
 download. The recipe below uses a fake key and controlled Cowboy only; it is not
@@ -438,7 +427,7 @@ halt().
 
 ## Multipart upload
 
-[multipart_upload.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/multipart_upload.erl) sends an SDK-owned file through
+[multipart_upload.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/multipart_upload.erl) sends an SDK-owned file through
 `openai:post/3`, parses the raw JSON twice, then confirms DELETE and GET404.
 It also provides `producer/1`, an explicit callback/reset/close alternative.
 The example uses a fake key and the local fixture through the generic Client;
@@ -503,7 +492,7 @@ halt().
 
 ## Pagination
 
-[pagination.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/pagination.erl) uses public Chat list/next Page calls, an early
+[pagination.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/pagination.erl) uses public Chat list/next Page calls, an early
 item fold and repeated raw parse without HTTP replay. This local example uses
 two synthetic pages and a fake key; it does not create or modify stored objects.
 Its metadata and items remain ordinary immutable values. No tool/framework is required.
@@ -826,7 +815,7 @@ This uses the existing Cowboy HTTPS/WSS fixture, a fake model/key and its local
 CA. It performs raw text/binary echo, including after HTTP Client close, then
 closes the Connection. It does not contact OpenAI, parse typed events or generate
 content. [Public API](../docs/API.md#realtime-raw-wss),
-[example](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/realtime_raw.erl).
+[example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/realtime_raw.erl).
 
 <details>
 <summary>Local setup and run command</summary>
@@ -860,8 +849,8 @@ halt().
 
 ## Local provider and subject authentication
 
-[providers.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/providers.erl) uses supplied Vertex/Bedrock bearer and Bedrock
-SigV4 credentials. [workload_identity.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/workload_identity.erl) demonstrates
+[providers.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/providers.erl) uses supplied Vertex/Bedrock bearer and Bedrock
+SigV4 credentials. [workload_identity.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/workload_identity.erl) demonstrates
 deferred subject evaluation, explicit shared Auth, cached use, invalidation and
 independent Auth/Client close. All credentials, IDs, token responses and API data
 below are synthetic. This runs six local GETs and two local token-exchange POSTs;
@@ -1106,7 +1095,7 @@ If rebar3 is available only as a local executable, use `./rebar3 compile`.
 Compiled examples stay in the ignored directory; dependencies come from the
 existing rebar3 build.
 
-- [api_key.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/api_key.erl): supply a ready binary key, derive immutable options, and close
+- [api_key.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/api_key.erl): supply a ready binary key, derive immutable options, and close
   the shared context through the derived Client; repeated close is safe.
   It also sets a fake admin key and derives a replacement; these are values only,
   without credential evaluation or administration requests.
@@ -1126,12 +1115,12 @@ existing rebar3 build.
   the example makes no request and does not demonstrate expiry.
   It also sets `max_retries` and disables retries on the derived handle; actual
   attempt/replay behavior will be demonstrated with a public resource method.
-- [api_key_provider.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/api_key_provider.erl): supply a user callback. Creating
+- [api_key_provider.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/api_key_provider.erl): supply a user callback. Creating
   the Client does not evaluate it; this lifecycle-only example makes no request.
 
 ## Sequential and concurrent public requests
 
-[public_requests.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/public_requests.erl) makes five GETs against the existing
+[public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/public_requests.erl) makes five GETs against the existing
 local models fixture: sequential JSON, same-origin absolute generic/raw plus parse, a fake-key 401,
 and two concurrent successful GETs. It prints safe result summaries, waits for
 worker termination, and closes the shared Client afterwards, including on error.
@@ -1174,7 +1163,7 @@ See the [API reference](../docs/API.md) and [contracts](../docs/CONTRACTS.md).
 
 ## Stored Responses lifecycle
 
-[responses_create.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/responses_create.erl) makes a local create, parsed/raw
+[responses_create.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/responses_create.erl) makes a local create, parsed/raw
 retrieve and raw delete/parse. Deletion is attempted in after even if retrieval
 fails, then Client is closed. A fake key/local CA and sanitized captured bodies
 are used; replay is not a new OpenAI generation. The stored ID is never printed.
@@ -1281,7 +1270,7 @@ client-certificate acceptance by a server is covered by the local HTTPS tests.
 
 ## Local admin security
 
-The existing [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/public_requests.erl) also exports `run_admin/2`:
+The existing [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/public_requests.erl) also exports `run_admin/2`:
 one generic public GET with explicit admin-only security. Both credentials are
 fake; the strict Cowboy scenario verifies the selected Authorization without
 printing it. This is not a live admin call, dedicated admin resource or Page API.
@@ -1338,7 +1327,7 @@ halt().
 
 ## Count, compaction and background cancellation
 
-[response_operations.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/examples/response_operations.erl) uses public methods with a fake
+[response_operations.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/response_operations.erl) uses public methods with a fake
 key/local CA. It counts, parses raw CompactedResponse, creates a local background
 Response and requests server cancellation. It prints the actual state, then
 attempts deletion in `after` and closes Client. IDs/encrypted content are not
@@ -1400,9 +1389,9 @@ halt().
 
 Fixture commands require this checkout, the test profile's Cowboy dependencies,
 and the repository test helpers on the shown `-pa` paths. In particular,
-`openai_https_fixture` comes from [test/openai_https_fixture.erl](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_https_fixture.erl);
-WSS also uses [openai_wss_fixture_handler](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_wss_fixture_handler.erl),
-and the protected X.509 relay uses [openai_connect_fixture](https://github.com/scalicon/openai-erlang/blob/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_connect_fixture.erl).
+`openai_https_fixture` comes from [test/openai_https_fixture.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/test/openai_https_fixture.erl);
+WSS also uses [openai_wss_fixture_handler](https://github.com/scalicon/openai-erlang/blob/0.1.0/test/openai_wss_fixture_handler.erl),
+and the protected X.509 relay uses [openai_connect_fixture](https://github.com/scalicon/openai-erlang/blob/0.1.0/test/openai_connect_fixture.erl).
 Where a command compiles a fixture explicitly, it uses that output directory;
 otherwise its compiled helpers must be available in `_build/test/lib/openai/test`.
 These test modules and data are checkout prerequisites, not part of Hex usage.
@@ -1413,14 +1402,14 @@ the commands, including multipart/basic-resource upload files and fake AWS files
 
 | Scenario | Existing input files |
 |---|---|
-| Default models fixture (sequential/concurrent requests) | [test/openai_http_SUITE_data](https://github.com/scalicon/openai-erlang/tree/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_http_SUITE_data): `success.body.json`, `invalid-key.body.json`, `fixture-headers.json`; the fixture resolves this directory beside its compiled module |
-| Media | [test/openai_media_SUITE_data](https://github.com/scalicon/openai-erlang/tree/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_media_SUITE_data): `speech.wav`, `03-transcription.json`, `07-image-sse.json` |
-| Buffered parsing | [test/openai_parsing_SUITE_data](https://github.com/scalicon/openai-erlang/tree/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_parsing_SUITE_data): `chat-text.json`, `responses-tool.json` |
-| Basic resources | [test/openai_basic_resources_SUITE_data](https://github.com/scalicon/openai-erlang/tree/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_basic_resources_SUITE_data): `models.json`, `model.json`, `embedding.json`, `moderation.json`, `file.json` |
-| Chat | [test/openai_chat_SUITE_data](https://github.com/scalicon/openai-erlang/tree/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_chat_SUITE_data): `buffered.json`, `text.sse`, `structured.sse`, `function.sse` |
-| Responses SSE | [test/openai_sse_SUITE_data](https://github.com/scalicon/openai-erlang/tree/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_sse_SUITE_data): `text.sse`, `structured.sse`, `keepalive.sse` |
-| Stored Responses | [test/openai_responses_SUITE_data](https://github.com/scalicon/openai-erlang/tree/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_responses_SUITE_data): `retrieve.body.json`, `delete.body.json` |
-| Count/compact/cancel | [test/openai_response_operations_SUITE_data](https://github.com/scalicon/openai-erlang/tree/7f4cd7bc764fdc0010dd80b9755655199e1ad9cd/test/openai_response_operations_SUITE_data): `count.body.json`, `compact.body.json`, `cancel.body.json` |
+| Default models fixture (sequential/concurrent requests) | [test/openai_http_SUITE_data](https://github.com/scalicon/openai-erlang/tree/0.1.0/test/openai_http_SUITE_data): `success.body.json`, `invalid-key.body.json`, `fixture-headers.json`; the fixture resolves this directory beside its compiled module |
+| Media | [test/openai_media_SUITE_data](https://github.com/scalicon/openai-erlang/tree/0.1.0/test/openai_media_SUITE_data): `speech.wav`, `03-transcription.json`, `07-image-sse.json` |
+| Buffered parsing | [test/openai_parsing_SUITE_data](https://github.com/scalicon/openai-erlang/tree/0.1.0/test/openai_parsing_SUITE_data): `chat-text.json`, `responses-tool.json` |
+| Basic resources | [test/openai_basic_resources_SUITE_data](https://github.com/scalicon/openai-erlang/tree/0.1.0/test/openai_basic_resources_SUITE_data): `models.json`, `model.json`, `embedding.json`, `moderation.json`, `file.json` |
+| Chat | [test/openai_chat_SUITE_data](https://github.com/scalicon/openai-erlang/tree/0.1.0/test/openai_chat_SUITE_data): `buffered.json`, `text.sse`, `structured.sse`, `function.sse` |
+| Responses SSE | [test/openai_sse_SUITE_data](https://github.com/scalicon/openai-erlang/tree/0.1.0/test/openai_sse_SUITE_data): `text.sse`, `structured.sse`, `keepalive.sse` |
+| Stored Responses | [test/openai_responses_SUITE_data](https://github.com/scalicon/openai-erlang/tree/0.1.0/test/openai_responses_SUITE_data): `retrieve.body.json`, `delete.body.json` |
+| Count/compact/cancel | [test/openai_response_operations_SUITE_data](https://github.com/scalicon/openai-erlang/tree/0.1.0/test/openai_response_operations_SUITE_data): `count.body.json`, `compact.body.json`, `cancel.body.json` |
 
 All commands create their output directories before the relevant `erlc` or file
 writes. The protected-auth recipe additionally uses `filelib:ensure_dir/1` for

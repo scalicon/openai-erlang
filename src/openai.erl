@@ -1,8 +1,5 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
-%%
-%% Licensed under the Apache License, Version 2.0.
-%% See LICENSE.md in the project root for the full license text.
 
 -module(openai).
 
@@ -361,8 +358,6 @@ resource_mode(Mode) ->
         transcription,
         transcription_verbose,
         transcription_diarized,
-        translation,
-        translation_verbose,
         voice_consent,
         voice_consent_deleted,
         voice,
@@ -370,10 +365,6 @@ resource_mode(Mode) ->
         images_response,
         upload,
         upload_part,
-        video,
-        video_delete_response,
-        video_create_character_response,
-        video_get_character_response,
         transcription_event,
         image_gen_event,
         image_edit_event,
@@ -407,18 +398,6 @@ resource_mode(Mode) ->
         conversation_item_list,
         conversation_item,
         decision,
-        eval_create_response,
-        eval_delete_response,
-        eval_list_response,
-        eval_retrieve_response,
-        eval_update_response,
-        run_cancel_response,
-        run_create_response,
-        run_delete_response,
-        run_list_response,
-        run_retrieve_response,
-        output_item_list_response,
-        output_item_retrieve_response,
         live_create_response,
         session_fork_response,
         client_secret_create_response,

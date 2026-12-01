@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(responses_stream).
 
 -moduledoc "Public pull-based Responses example for a caller-supplied local HTTPS fixture; fake key only.".

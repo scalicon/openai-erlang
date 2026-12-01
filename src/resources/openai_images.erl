@@ -1,13 +1,14 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_images).
 
 -moduledoc "Pinned finite images resources over the existing Client/Response/multipart pipeline.".
 
--export([create_variation/2, create_variation/3, edit/2, edit/3, generate/2, generate/3]).
+-export([edit/2, edit/3, generate/2, generate/3]).
 
 -export_type([params/0, options/0, result/0]).
--export_type([create_variation_params/0, edit_params/0, generate_params/0]).
+-export_type([edit_params/0, generate_params/0]).
 
 -type object_value() ::
     openai_request:json_value() | #{atom() | binary() => object_value()} | [object_value()].
@@ -15,19 +16,8 @@
 %% the builder rejects unknown names and atom/binary collisions before credentials.
 %% omit/undefined omit a value; null is supplied JSON null, without server-policy
 %% validation. Required groups below are checked independently of optional fields.
-% create_variation: required image.
 % edit: required image, prompt.
 % generate: required prompt.
--type create_variation_params() :: #{
-    image =>
-        openai_upload:part() | [openai_upload:part()] | object_value() | null | omit | undefined,
-    model => binary() | null | omit | undefined,
-    n => integer() | null | omit | undefined,
-    response_format => binary() | null | omit | undefined,
-    size => binary() | null | omit | undefined,
-    user => binary() | null | omit | undefined,
-    binary() => object_value() | openai_upload:part() | [openai_upload:part()] | omit | undefined
-}.
 -type edit_params() :: #{
     image =>
         openai_upload:part() | [openai_upload:part()] | object_value() | null | omit | undefined,
@@ -76,33 +66,9 @@
     user => binary() | null | omit | undefined,
     binary() => object_value() | openai_upload:part() | [openai_upload:part()] | omit | undefined
 }.
--type params() :: create_variation_params() | edit_params() | generate_params().
+-type params() :: edit_params() | generate_params().
 -type options() :: openai_request:resource_options().
 -type result() :: openai:result() | openai_page:result().
-
--spec create_variation(openai:client(), create_variation_params()) -> result().
-create_variation(C, P) ->
-    create_variation(C, P, #{}).
-
--doc "Pinned images.create_variation; POST /images/variations. Named fields: image, model, n, response_format, size, user.".
--spec create_variation(openai:client(), create_variation_params(), options()) -> result().
-create_variation(C, P, O) ->
-    openai:request_resource(
-        C,
-        #{
-            method => post,
-            path => <<"/images/variations">>,
-            resource_id => undefined,
-            allowed_params => [image, model, n, response_format, size, user],
-            required_param_sets => [[image]],
-            response_kind => images_response,
-            file_fields => [image],
-            encoding => multipart,
-            body_policy => always
-        },
-        P,
-        O
-    ).
 
 -spec edit(openai:client(), edit_params()) -> result().
 edit(C, P) ->

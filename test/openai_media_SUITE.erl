@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_media_SUITE).
 
 -include_lib("stdlib/include/assert.hrl").
@@ -16,22 +17,19 @@
     pages/1,
     chunked/1,
     chunk_failure/1,
-    video_poll/1,
-    poll_close/1,
     invalid/1,
     retries/1,
     stream_errors/1,
     large_gzip/1,
     replay/1,
     path_chunks/1,
-    create_poll/1,
     lifecycle/1,
     nonreplay/1,
     wire_vectors/1,
     audio_text_limits/1,
     voice_groups/1,
-    poll_headers/1,
-    scoped_media_casts/1
+    scoped_media_casts/1,
+    deprecated_surface/1
 ]).
 
 all() ->
@@ -46,22 +44,19 @@ all() ->
         pages,
         chunked,
         chunk_failure,
-        video_poll,
-        poll_close,
         invalid,
         retries,
         stream_errors,
         large_gzip,
         replay,
         path_chunks,
-        create_poll,
         lifecycle,
         nonreplay,
         wire_vectors,
         audio_text_limits,
         voice_groups,
-        poll_headers,
-        scoped_media_casts
+        scoped_media_casts,
+        deprecated_surface
     ].
 
 suite() ->
@@ -170,8 +165,6 @@ cases(C) ->
         {openai_audio_transcriptions, create, [Audio], transcription,
             <<"/v1/audio/transcriptions">>, <<"POST">>, read(C, "03-transcription.json"),
             <<"application/json">>},
-        {openai_audio_translations, create, [Audio], translation, <<"/v1/audio/translations">>,
-            <<"POST">>, <<"{\"text\":\"Hello\"}">>, <<"application/json">>},
         {openai_audio_voice_consents, create,
             [#{language => <<"en">>, name => <<"fixture">>, recording => <<"audio">>}],
             voice_consent, <<"/v1/audio/voice_consents">>, <<"POST">>, B, <<"application/json">>},
@@ -188,9 +181,6 @@ cases(C) ->
             <<"/v1/audio/voices">>, <<"POST">>, B, <<"application/json">>},
         {openai_audio_voices, delete, [<<"fixture">>], voice_deleted,
             <<"/v1/audio/voices/fixture">>, <<"DELETE">>, B, <<"application/json">>},
-        {openai_images, create_variation, [#{image => <<"image">>}], images_response,
-            <<"/v1/images/variations">>, <<"POST">>, read(C, "06-image.json"),
-            <<"application/json">>},
         {openai_images, generate, [#{prompt => <<"blue">>}], images_response,
             <<"/v1/images/generations">>, <<"POST">>, read(C, "06-image.json"),
             <<"application/json">>},
@@ -214,29 +204,7 @@ cases(C) ->
             <<"POST">>, B, <<"application/json">>},
         {openai_uploads_parts, create, [<<"fixture">>, #{data => <<"bytes">>}], upload_part,
             <<"/v1/uploads/fixture/parts">>, <<"POST">>, read(C, "11-part.json"),
-            <<"application/json">>},
-        {openai_videos, create, [#{prompt => <<"blue">>}], video, <<"/v1/videos">>, <<"POST">>, B,
-            <<"application/json">>},
-        {openai_videos, retrieve, [<<"fixture">>], video, <<"/v1/videos/fixture">>, <<"GET">>, B,
-            <<"application/json">>},
-        {openai_videos, delete, [<<"fixture">>], video_delete_response, <<"/v1/videos/fixture">>,
-            <<"DELETE">>, B, <<"application/json">>},
-        {openai_videos, list, [#{}], page, <<"/v1/videos">>, <<"GET">>,
-            encoded(#{data => [obj()], has_more => false}), <<"application/json">>},
-        {openai_videos, download_content, [<<"fixture">>], binary, <<"/v1/videos/fixture/content">>,
-            <<"GET">>, <<"movie">>, <<"video/mp4">>},
-        {openai_videos, create_character, [#{name => <<"fixture">>, video => <<"movie">>}],
-            video_create_character_response, <<"/v1/videos/characters">>, <<"POST">>, B,
-            <<"application/json">>},
-        {openai_videos, get_character, [<<"fixture">>], video_get_character_response,
-            <<"/v1/videos/characters/fixture">>, <<"GET">>, B, <<"application/json">>},
-        {openai_videos, remix, [<<"fixture">>, #{prompt => <<"blue">>}], video,
-            <<"/v1/videos/fixture/remix">>, <<"POST">>, B, <<"application/json">>},
-        {openai_videos, edit, [#{prompt => <<"blue">>, video => #{id => <<"fixture">>}}], video,
-            <<"/v1/videos/edits">>, <<"POST">>, B, <<"application/json">>},
-        {openai_videos, extend,
-            [#{prompt => <<"blue">>, seconds => <<"4">>, video => #{id => <<"fixture">>}}], video,
-            <<"/v1/videos/extensions">>, <<"POST">>, B, <<"application/json">>}
+            <<"application/json">>}
     ].
 
 value(R, page) ->
@@ -415,7 +383,7 @@ model_vectors(Cfg) ->
             Bytes = openai_response:to_json(R, maps:remove(mode, O)),
             ?assertEqual(Expected, json:decode(Bytes))
         end,
-        j(Cfg, "models.json") ++ j(Cfg, "nested-models.json")
+        [V || V <- j(Cfg, "models.json") ++ j(Cfg, "nested-models.json"), released_vector(V)]
     ).
 
 parameters(_) ->
@@ -434,10 +402,6 @@ parameters(_) ->
         ?assertNotEqual(nomatch, binary:match(B, <<"new">>)),
         ?assertEqual(<<"q=1">>, Q),
         ?assertEqual(<<"yes">>, maps:get(<<"x-test">>, H))
-    end),
-    with(#{<<"/v1/videos/a%2Fb">> => [step(encoded(obj()), <<"GET">>)]}, fun(C) ->
-        {ok, _} = openai_videos:retrieve(C, <<"a/b">>),
-        _ = observed()
     end),
     with(#{<<"/v1/audio/transcriptions">> => [step(<<"{}">>, <<"POST">>)]}, fun(C) ->
         {ok, _} = openai_audio_transcriptions:create(C, #{
@@ -488,32 +452,28 @@ limits(Cfg) ->
     ).
 
 pages(_) ->
-    lists:foreach(
-        fun({M, Path}) ->
-            First = encoded(#{data => [#{id => <<"one">>}], has_more => true, last_id => <<"one">>}),
-            Last = encoded(#{data => [#{id => <<"two">>}], has_more => false, last_id => <<"two">>}),
-            with(#{Path => [step(First, <<"GET">>), step(Last, <<"GET">>)]}, fun(C) ->
-                {ok, P} = M:list(C, #{limit => 1}, #{extra_query => #{<<"custom">> => <<"yes">>}}),
-                _ = observed(),
-                ?assert(openai_page:has_next_page(P)),
-                [V] = openai_page:items(P),
-                ?assertEqual(<<"one">>, maps:get(<<"id">>, openai_response:to_map(V))),
-                receive
-                    {fixture_request, _, _} -> error(prefetched)
-                after 0 -> ok
-                end,
-                {ok, Next} = openai_page:get_next_page(P),
-                #{query := Q} = observed(),
-                ?assertNotEqual(nomatch, binary:match(Q, <<"after=one">>)),
-                ?assertNotEqual(nomatch, binary:match(Q, <<"custom=yes">>)),
-                ?assertNot(openai_page:has_next_page(Next))
-            end)
+    First = encoded(#{data => [#{id => <<"one">>}], has_more => true, last_id => <<"one">>}),
+    Last = encoded(#{data => [#{id => <<"two">>}], has_more => false, last_id => <<"two">>}),
+    with(#{<<"/v1/audio/voice_consents">> => [step(First, <<"GET">>), step(Last, <<"GET">>)]}, fun(
+        C
+    ) ->
+        {ok, P} = openai_audio_voice_consents:list(C, #{limit => 1}, #{
+            extra_query => #{<<"custom">> => <<"yes">>}
+        }),
+        _ = observed(),
+        ?assert(openai_page:has_next_page(P)),
+        [V] = openai_page:items(P),
+        ?assertEqual(<<"one">>, maps:get(<<"id">>, openai_response:to_map(V))),
+        receive
+            {fixture_request, _, _} -> error(prefetched)
+        after 0 -> ok
         end,
-        [
-            {openai_audio_voice_consents, <<"/v1/audio/voice_consents">>},
-            {openai_videos, <<"/v1/videos">>}
-        ]
-    ).
+        {ok, Next} = openai_page:get_next_page(P),
+        #{query := Q} = observed(),
+        ?assertNotEqual(nomatch, binary:match(Q, <<"after=one">>)),
+        ?assertNotEqual(nomatch, binary:match(Q, <<"custom=yes">>)),
+        ?assertNot(openai_page:has_next_page(Next))
+    end).
 
 chunked(_) ->
     lists:foreach(
@@ -599,57 +559,6 @@ chunk_failure(_) ->
         end
     ).
 
-video_poll(_) ->
-    First = (step(encoded(#{id => <<"fixture">>, status => <<"queued">>}), <<"GET">>))#{
-        response => #{
-            status => 200,
-            headers => #{
-                <<"content-type">> => <<"application/json">>, <<"openai-poll-after-ms">> => <<"0">>
-            },
-            body => encoded(#{id => <<"fixture">>, status => <<"queued">>})
-        }
-    },
-    with(
-        #{
-            <<"/v1/videos/fixture">> => [
-                First, step(encoded(#{id => <<"fixture">>, status => <<"failed">>}), <<"GET">>)
-            ]
-        },
-        fun(C) ->
-            {ok, R} = openai_videos:poll(C, <<"fixture">>),
-            ?assertEqual(<<"failed">>, maps:get(<<"status">>, openai_response:to_map(R))),
-            _ = observed(),
-            #{headers := H} = observed(),
-            ?assertEqual(false, maps:is_key(<<"x-stainless-custom-poll-interval">>, H))
-        end
-    ).
-
-poll_close(_) ->
-    with(
-        #{
-            <<"/v1/videos/fixture">> => [
-                step(encoded(#{id => <<"fixture">>, status => <<"queued">>}), <<"GET">>)
-            ]
-        },
-        fun(C) ->
-            Parent = self(),
-            {P, M} = spawn_monitor(fun() ->
-                Parent !
-                    {result, openai_videos:poll(C, <<"fixture">>, #{poll_interval_ms => 120000})}
-            end),
-            _ = observed(),
-            cleanup(C),
-            receive
-                {result, {error, #{kind := closed}}} -> ok
-            after 3000 -> error(poll_not_interrupted)
-            end,
-            receive
-                {'DOWN', M, process, P, normal} -> ok
-            after 1000 -> error(poll_not_down)
-            end
-        end
-    ).
-
 invalid(_) ->
     with(#{}, fun(C) ->
         lists:foreach(
@@ -667,16 +576,14 @@ invalid(_) ->
                         },
                         #{response_mode => Mode}
                     )
-                ),
-                ?assertMatch(
-                    {error, #{kind := invalid_argument}},
-                    openai_videos:create_and_poll(C, #{prompt => <<"x">>}, #{response_mode => Mode})
                 )
             end,
             [{raw, upload}, {body, upload}]
         ),
         ?assertMatch({error, #{kind := invalid_argument}}, openai_audio_speech:create(C, #{})),
-        ?assertMatch({error, #{kind := invalid_argument}}, openai_videos:retrieve(C, <<>>)),
+        ?assertMatch(
+            {error, #{kind := invalid_argument}}, openai_audio_voice_consents:retrieve(C, <<>>)
+        ),
         ?assertMatch(
             {error, #{kind := invalid_argument}},
             openai_images:generate(C, #{prompt => <<"x">>, <<"prompt">> => <<"y">>})
@@ -887,27 +794,6 @@ path_chunks(Cfg) ->
         ok = file:delete(Path)
     end.
 
-create_poll(_) ->
-    with(
-        #{
-            <<"/v1/videos">> => [step(encoded(#{id => <<"fixture">>}), <<"POST">>)],
-            <<"/v1/videos/fixture">> => [
-                step(encoded(#{id => <<"fixture">>, status => <<"completed">>}), <<"GET">>)
-            ]
-        },
-        fun(C) ->
-            {ok, _} = openai_videos:create_and_poll(
-                C, #{prompt => <<"fixture">>, poll_interval_ms => 0}, #{
-                    extra_headers => [{<<"X-Create-Only">>, <<"yes">>}]
-                }
-            ),
-            #{headers := H1} = observed(),
-            #{headers := H2} = observed(),
-            ?assert(maps:is_key(<<"x-create-only">>, H1)),
-            ?assertNot(maps:is_key(<<"x-create-only">>, H2))
-        end
-    ).
-
 nonreplay(_) ->
     Parent = self(),
     P = #{
@@ -1112,19 +998,7 @@ wire_vectors(Cfg) ->
             Path = maps:get(<<"path">>, Expected),
             Verb = maps:get(<<"method">>, Expected),
             with(#{Path => [step(<<"{}">>, <<"application/json">>, Verb, 200)]}, fun(C) ->
-                CallArgs =
-                    case {M, F} of
-                        {openai_videos, download_content} ->
-                            [C | IDs] ++
-                                [
-                                    #{
-                                        variant => maps:get(<<"variant">>, P, omit),
-                                        response_mode => {raw, Mode}
-                                    }
-                                ];
-                        _ ->
-                            [C | Args] ++ [#{response_mode => {raw, Mode}}]
-                    end,
+                CallArgs = [C | Args] ++ [#{response_mode => {raw, Mode}}],
                 {ok, R} = apply(M, F, CallArgs),
                 case lists:member(Mode, [transcription_event, image_gen_event, image_edit_event]) of
                     true -> ok = openai_response:close_stream_cursor(R);
@@ -1155,7 +1029,7 @@ wire_vectors(Cfg) ->
                 ?assertEqual(maps:get(<<"accept">>, Expected), maps:get(<<"accept">>, H))
             end)
         end,
-        j(Cfg, "wire.json")
+        [V || V <- j(Cfg, "wire.json"), released_vector(V)]
     ).
 
 wire_values(#{<<"$file_hex">> := H}) ->
@@ -1263,12 +1137,7 @@ scoped_media_casts(_) ->
 
 audio_text_limits(_) ->
     lists:foreach(
-        fun({Module, Format, Kind, Encoding}) ->
-            Path =
-                case Module of
-                    openai_audio_transcriptions -> <<"/v1/audio/transcriptions">>;
-                    openai_audio_translations -> <<"/v1/audio/translations">>
-                end,
+        fun({Format, Kind, Encoding}) ->
             Text = binary:copy(<<"x">>, 1048577),
             Entity =
                 case Encoding of
@@ -1295,12 +1164,14 @@ audio_text_limits(_) ->
                 fun(Limits) ->
                     with(
                         #{
-                            Path => [
+                            <<"/v1/audio/transcriptions">> => [
                                 Response, step(<<"neighbor">>, <<"text/plain">>, <<"POST">>, 200)
                             ]
                         },
                         fun(C) ->
-                            Result = Module:create(C, Params, BaseOptions#{body_limits => Limits}),
+                            Result = openai_audio_transcriptions:create(
+                                C, Params, BaseOptions#{body_limits => Limits}
+                            ),
                             ExpectedSuccess =
                                 Limits =:= #{} orelse
                                     Limits =:=
@@ -1343,7 +1214,9 @@ audio_text_limits(_) ->
                                     ?assertMatch({error, #{kind := body_too_large}}, Error)
                             end,
                             _ = observed(),
-                            ?assertEqual({ok, <<"neighbor">>}, Module:create(C, Params)),
+                            ?assertEqual(
+                                {ok, <<"neighbor">>}, openai_audio_transcriptions:create(C, Params)
+                            ),
                             _ = observed(),
                             cleanup(C)
                         end
@@ -1358,9 +1231,8 @@ audio_text_limits(_) ->
             )
         end,
         [
-            {M, F, K, E}
-         || M <- [openai_audio_transcriptions, openai_audio_translations],
-            F <- [<<"text">>, <<"srt">>, <<"vtt">>],
+            {F, K, E}
+         || F <- [<<"text">>, <<"srt">>, <<"vtt">>],
             K <- [normal, raw, header, body],
             E <- [plain, gzip]
         ]
@@ -1425,74 +1297,13 @@ voice_groups(_) ->
         cleanup(Derived)
     end).
 
-poll_headers(_) ->
-    lists:foreach(
-        fun({Options, Hint}) ->
-            First = #{
-                response => #{
-                    status => 200,
-                    headers => maps:merge(#{<<"content-type">> => <<"application/json">>}, Hint),
-                    body => encoded(#{id => <<"fixture">>, status => <<"queued">>})
-                }
-            },
-            Second = First#{
-                response := #{
-                    status => 200,
-                    headers => #{
-                        <<"content-type">> => <<"application/json">>,
-                        <<"openai-poll-after-ms">> => <<"90000">>
-                    },
-                    body => encoded(#{id => <<"fixture">>, status => <<"in_progress">>})
-                }
-            },
-            with(
-                #{
-                    <<"/v1/videos/fixture">> => [
-                        First,
-                        Second,
-                        step(encoded(#{id => <<"fixture">>, status => <<"completed">>}), <<"GET">>)
-                    ]
-                },
-                fun(C) ->
-                    {ok, _} = openai_videos:poll(C, <<"fixture">>, Options),
-                    lists:foreach(
-                        fun(_) ->
-                            #{headers := H} = observed(),
-                            case maps:find(poll_interval_ms, Options) of
-                                error ->
-                                    ?assertNot(
-                                        maps:is_key(<<"x-stainless-custom-poll-interval">>, H)
-                                    );
-                                {ok, I} ->
-                                    ?assertEqual(
-                                        integer_to_binary(I),
-                                        maps:get(<<"x-stainless-custom-poll-interval">>, H)
-                                    )
-                            end
-                        end,
-                        [1, 2, 3]
-                    ),
-                    cleanup(C)
-                end
-            )
-        end,
-        [
-            {#{}, #{<<"openai-poll-after-ms">> => <<"0">>}},
-            {#{}, #{}},
-            {#{poll_interval_ms => 0}, #{}},
-            {#{poll_interval_ms => 1}, #{}}
-        ]
-    ).
-
 wire_mode(openai_audio_speech, _, _) ->
     binary;
 wire_mode(openai_audio_transcriptions, _, P) ->
     case maps:get(<<"stream">>, P, false) of
         true -> transcription_event;
-        _ -> wire_audio(transcription, P)
+        _ -> wire_audio(P)
     end;
-wire_mode(openai_audio_translations, _, P) ->
-    wire_audio(translation, P);
 wire_mode(openai_audio_voice_consents, delete, _) ->
     voice_consent_deleted;
 wire_mode(openai_audio_voice_consents, list, _) ->
@@ -1512,25 +1323,70 @@ wire_mode(openai_images, F, P) ->
 wire_mode(openai_uploads, _, _) ->
     upload;
 wire_mode(openai_uploads_parts, _, _) ->
-    upload_part;
-wire_mode(openai_videos, list, _) ->
-    page;
-wire_mode(openai_videos, download_content, _) ->
-    binary;
-wire_mode(openai_videos, delete, _) ->
-    video_delete_response;
-wire_mode(openai_videos, create_character, _) ->
-    video_create_character_response;
-wire_mode(openai_videos, get_character, _) ->
-    video_get_character_response;
-wire_mode(openai_videos, _, _) ->
-    video.
+    upload_part.
 
-wire_audio(Base, P) ->
+wire_audio(P) ->
     case maps:get(<<"response_format">>, P, undefined) of
         V when V =:= <<"text">>; V =:= <<"srt">>; V =:= <<"vtt">> -> text;
-        <<"verbose_json">> when Base =:= transcription -> transcription_verbose;
-        <<"verbose_json">> -> translation_verbose;
-        <<"diarized_json">> when Base =:= transcription -> transcription_diarized;
-        _ -> Base
+        <<"verbose_json">> -> transcription_verbose;
+        <<"diarized_json">> -> transcription_diarized;
+        _ -> transcription
     end.
+
+%% Captures remain immutable reference history; select only released operations.
+released_vector(#{<<"module">> := Module, <<"method">> := Method}) ->
+    not lists:member(Module, [<<"openai_audio_translations">>, <<"openai_videos">>]) andalso
+        {Module, Method} =/= {<<"openai_images">>, <<"create_variation">>};
+released_vector(#{<<"mode">> := Mode}) ->
+    not lists:member(Mode, [
+        <<"translation">>,
+        <<"translation_verbose">>,
+        <<"video">>,
+        <<"video_delete_response">>,
+        <<"video_create_character_response">>,
+        <<"video_get_character_response">>
+    ]).
+
+deprecated_surface(_) ->
+    lists:foreach(
+        fun(Module) ->
+            ?assertEqual(non_existing, code:which(Module))
+        end,
+        [
+            openai_audio_translations,
+            openai_evals,
+            openai_evals_runs,
+            openai_evals_runs_output_items,
+            openai_videos
+        ]
+    ),
+    {module, openai_images} = code:ensure_loaded(openai_images),
+    ?assertNot(erlang:function_exported(openai_images, create_variation, 2)),
+    ?assertNot(erlang:function_exported(openai_images, create_variation, 3)),
+    ?assert(erlang:function_exported(openai_images, edit, 3)),
+    ?assert(erlang:function_exported(openai_images, generate, 3)),
+    lists:foreach(
+        fun(Mode) ->
+            ?assertMatch({error, _}, openai_response:construct(#{}, Mode))
+        end,
+        [
+            translation,
+            translation_verbose,
+            video,
+            video_delete_response,
+            video_create_character_response,
+            video_get_character_response,
+            eval_create_response,
+            eval_delete_response,
+            eval_list_response,
+            eval_retrieve_response,
+            eval_update_response,
+            run_cancel_response,
+            run_create_response,
+            run_delete_response,
+            run_list_response,
+            run_retrieve_response,
+            output_item_list_response,
+            output_item_retrieve_response
+        ]
+    ).

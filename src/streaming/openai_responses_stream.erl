@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_responses_stream).
 
 -moduledoc "Responses event accumulation and high-level pull helpers. Validators execute in the consumer, never the transport loop.".

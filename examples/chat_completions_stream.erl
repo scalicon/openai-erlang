@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(chat_completions_stream).
 
 -moduledoc "Public raw, typed and strict-tool Chat streams against a local fixture; no tool execution.".

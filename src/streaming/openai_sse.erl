@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_sse).
 
 -moduledoc "Incremental SSE framing. Returns one event and an unparsed byte tail; no event queue.".

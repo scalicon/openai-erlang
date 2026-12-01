@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_uploads_parts).
 
 -moduledoc "Pinned finite uploads.parts resources over the existing Client/Response/multipart pipeline.".

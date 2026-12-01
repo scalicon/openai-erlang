@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(chat_completions).
 
 -moduledoc "Public Chat lifecycle against a local HTTPS fixture; fake key only.".

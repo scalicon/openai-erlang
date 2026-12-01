@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(admin_organization).
 
 -moduledoc "Local fake-admin example: own Group lifecycle, next-cursor Page, a read-only composite binding and a usage Body. No real credentials are read.".

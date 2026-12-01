@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_vector_stores_file_batches).
 
 -export([poll/2, poll/3, create_and_poll/3, create_and_poll/4, upload_and_poll/3, upload_and_poll/4]).

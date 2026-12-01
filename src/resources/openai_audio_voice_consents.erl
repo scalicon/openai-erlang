@@ -1,5 +1,6 @@
 %% Copyright (c) 2026 SCALICON INC.
 %% SPDX-License-Identifier: Apache-2.0
+
 -module(openai_audio_voice_consents).
 
 -moduledoc "Pinned finite audio.voice_consents resources over the existing Client/Response/multipart pipeline.".
