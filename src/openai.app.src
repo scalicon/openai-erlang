@@ -22,7 +22,8 @@
         {"Documentation", "https://github.com/scalicon/openai-erlang/blob/0.1.0/README.md"},
         {"API Reference", "https://github.com/scalicon/openai-erlang/blob/0.1.0/docs/API.md"},
         {"Examples", "https://github.com/scalicon/openai-erlang/tree/0.1.0/examples"},
-        {"Release Notes", "https://github.com/scalicon/openai-erlang/blob/0.1.0/docs/RELEASE_NOTES.md"},
+        {"Release Notes",
+            "https://github.com/scalicon/openai-erlang/blob/0.1.0/docs/RELEASE_NOTES.md"},
         {"Issues", "https://github.com/scalicon/openai-erlang/issues"}
     ]}
 ]}.
