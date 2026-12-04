@@ -8,7 +8,9 @@
 -export([poll/4, create_and_poll/4, upload/4, bulk/4]).
 
 -ifdef(TEST).
+
 -export([cleanup_barrier/3]).
+
 -endif.
 
 -export_type([poll_options/0, bulk_options/0, upload_summary/0, uploaded_file/0, failed_input/0]).

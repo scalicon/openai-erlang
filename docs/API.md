@@ -1,5 +1,6 @@
 # Public API reference
 
+- [Agents, ChatKit and Beta Responses (unreleased)](#agents-chatkit-and-beta-responses-unreleased)
 - [Pinned Python → Erlang API mapping](PYTHON-ERLANG-API-MAPPING.md)
 - [Public helpers](HELPERS.md)
 - [Reading the catalogue](#reading-the-catalogue)
@@ -2094,3 +2095,141 @@ Training/Batch jobs and permissions require caller-owned prerequisites; examples
 do not create training or inference jobs automatically. See the runnable
 [local vector-store example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/vector_stores.erl) and detailed
 [contracts](CONTRACTS.md#resource-specific-behavior).
+
+## Agents, ChatKit and Beta Responses (unreleased)
+
+These APIs extend the development tree after 0.1.0. They are not part of the
+published 0.1.0 package. Service availability and permissions are separate from
+local implementation; no positive service coverage is implied here.
+
+All methods below share [request options](#options), authentication, error values
+and [Body ownership](#lazy-http-bodies). Named top-level Params keys accept their
+listed atom or binary spelling; unknown top-level keys fail before credentials.
+Nested JSON uses wire names, including `async` and `schema`, rather than importing
+Python field-name aliases. `omit`/`undefined` omit known request fields; explicit
+`null` is retained where supplied. Required groups check presence, not server policy.
+Optional named parameters are omitted by default. Common options retain their
+Client/request precedence and explicit millisecond timeout contracts.
+
+Normal JSON operations return immutable Response values; lists return Page values.
+Use the cast in the table with `response_mode => {raw, Cast}` or `{body, Cast}`;
+list wrappers use `{raw, page}` / `{body, page}`. Raw parse is repeatable. Body
+parse caches follow the existing close/release contract and require release.
+Artifact content returns decoded binary by default, with `{raw, binary}` and
+`{body, binary}` alternatives. Void operations return `null` after a successful HTTP
+response. These are method-specific modes, not a universal promise for all helpers.
+
+Agents sends `OpenAI-Beta: agents=v1`; ChatKit sends `chatkit_beta=v1`.
+Beta Responses retains `?beta=true`, its own schemas/events and optional `betas`
+header values. It is not an alias of ordinary Responses. Caller extra headers
+retain their later precedence. `idempotency_key` is a header parameter, never JSON.
+
+For composite identifiers, pass a typed map with every listed atom key; each
+nonempty binary is validated and escaped as one path segment. Optional GET Params
+are still passed as `#{}` where the signature includes Params.
+
+| Erlang API | HTTP | IDs / named Params | Default cast / result |
+|---|---|---|---|
+| `openai_beta_agents:create/2,3` | `POST /agents` | Params: model, compaction, experimental, instructions, metadata, multi_agent, name, reasoning, service_tier, text, tools; required model | `beta_agents_create / Response` |
+| `openai_beta_agents:delete/2,3` | `DELETE /agents/{agent_id}` | No Params | `beta_agents_delete / Response` |
+| `openai_beta_agents:list/2,3` | `GET /agents` | Params: after, limit, order | `page / Page` |
+| `openai_beta_agents:retrieve/2,3` | `GET /agents/{agent_id}` | No Params | `beta_agents_retrieve / Response` |
+| `openai_beta_agents:update/3,4` | `POST /agents/{agent_id}` | Params: compaction, experimental, instructions, metadata, model, multi_agent, name, reasoning, service_tier, text, tools | `beta_agents_update / Response` |
+| `openai_beta_agents_automations:create/2,3` | `POST /agents/automations` | Params: expression, name, target, timezone, type, metadata, run_at; required expression + name + target + timezone + type OR name + run_at + target + type | `beta_agents_automations_create / Response` |
+| `openai_beta_agents_automations:delete/2,3` | `DELETE /agents/automations/{automation_id}` | No Params | `beta_agents_automations_delete / Response` |
+| `openai_beta_agents_automations:list/2,3` | `GET /agents/automations` | Params: after, limit, order, session_id | `page / Page` |
+| `openai_beta_agents_automations:pause/2,3` | `POST /agents/automations/{automation_id}/pause` | No Params | `beta_agents_automations_pause / Response` |
+| `openai_beta_agents_automations:resume/2,3` | `POST /agents/automations/{automation_id}/resume` | No Params | `beta_agents_automations_resume / Response` |
+| `openai_beta_agents_automations:retrieve/2,3` | `GET /agents/automations/{automation_id}` | No Params | `beta_agents_automations_retrieve / Response` |
+| `openai_beta_agents_automations:update/3,4` | `POST /agents/automations/{automation_id}` | Params: expression, metadata, name, run_at, target, timezone | `beta_agents_automations_update / Response` |
+| `openai_beta_agents_automations_invocations:create/2,3` | `POST /agents/automations/{automation_id}/invocations` | No Params | `beta_agents_automations_invocations_create / Response` |
+| `openai_beta_agents_automations_invocations:list/3,4` | `GET /agents/automations/{automation_id}/invocations` | Params: after, limit, order | `page / Page` |
+| `openai_beta_agents_automations_invocations:retrieve/2,3` | `GET /agents/automations/{automation_id}/invocations/{invocation_id}` | IDs: automation_id, invocation_id; No Params | `beta_agents_automations_invocations_retrieve / Response` |
+| `openai_beta_agents_environments:create/2,3` | `POST /agents/environments` | Params: environment, vault_ids, idempotency_key; required environment | `beta_agents_environments_create / Response` |
+| `openai_beta_agents_environments:list/2,3` | `GET /agents/environments` | Params: after, limit, order, type | `page / Page` |
+| `openai_beta_agents_environments:retrieve/2,3` | `GET /agents/environments/{environment_id}` | No Params | `beta_agents_environments_retrieve / Response` |
+| `openai_beta_agents_environments_files:create/3,4` | `POST /agents/environments/{environment_id}/files` | Params: file_id, path, type, data; required file_id + path + type OR data + path + type | `beta_agents_environments_files_create / Response` |
+| `openai_beta_agents_environments_files:list/3,4` | `GET /agents/environments/{environment_id}/files` | Params: limit, order, page, path | `page / Page` |
+| `openai_beta_agents_environments_templates:create/2,3` | `POST /agents/environments/templates` | Params: capability_directories, desktop, env, files, name, network, packages, plugins, setup_commands, skills | `beta_agents_environments_templates_create / Response` |
+| `openai_beta_agents_environments_templates:delete/2,3` | `DELETE /agents/environments/templates/{environment_template_id}` | No Params | `beta_agents_environments_templates_delete / Response` |
+| `openai_beta_agents_environments_templates:list/2,3` | `GET /agents/environments/templates` | Params: after, limit, order | `page / Page` |
+| `openai_beta_agents_environments_templates:retrieve/2,3` | `GET /agents/environments/templates/{environment_template_id}` | No Params | `beta_agents_environments_templates_retrieve / Response` |
+| `openai_beta_agents_environments_templates:update/3,4` | `POST /agents/environments/templates/{environment_template_id}` | Params: capability_directories, desktop, env, files, name, network, packages, plugins, setup_commands, skills | `beta_agents_environments_templates_update / Response` |
+| `openai_beta_agents_sessions:create/2,3` | `POST /agents/sessions` | Params: environment, text_format, tool_handlers, agent, agent_id, input, metadata, prompt_cache_options, review, spend_control, stream, stream_options, vault_ids; required environment; callbacks require stream=true | `beta_agents_sessions_create / Response or Stream` |
+| `openai_beta_agents_sessions:delete/2,3` | `DELETE /agents/sessions/{session_id}` | No Params | `beta_agents_sessions_delete / Response` |
+| `openai_beta_agents_sessions:list/2,3` | `GET /agents/sessions` | Params: after, agent_id, limit, metadata, order | `page / Page` |
+| `openai_beta_agents_sessions:retrieve/2,3` | `GET /agents/sessions/{session_id}` | No Params | `beta_agents_sessions_retrieve / Response` |
+| `openai_beta_agents_sessions:update/3,4` | `POST /agents/sessions/{session_id}` | Params: agent, metadata, prompt_cache_options, review, spend_control | `beta_agents_sessions_update / Response` |
+| `openai_beta_agents_sessions_artifacts:content/2,3` | `GET /agents/sessions/{session_id}/artifacts/{artifact_id}/content` | IDs: session_id, artifact_id; No Params | `binary / binary` |
+| `openai_beta_agents_sessions_artifacts:delete/2,3` | `DELETE /agents/sessions/{session_id}/artifacts/{artifact_id}` | IDs: session_id, artifact_id; No Params | `beta_agents_sessions_artifacts_delete / Response` |
+| `openai_beta_agents_sessions_artifacts:list/3,4` | `GET /agents/sessions/{session_id}/artifacts` | Params: after, environment_id, limit, order | `page / Page` |
+| `openai_beta_agents_sessions_artifacts:retrieve/2,3` | `GET /agents/sessions/{session_id}/artifacts/{artifact_id}` | IDs: session_id, artifact_id; No Params | `beta_agents_sessions_artifacts_retrieve / Response` |
+| `openai_beta_agents_sessions_events:create/3,4` | `POST /agents/sessions/{session_id}/events` | Params: events, idempotency_key; required events | `none / null` |
+| `openai_beta_agents_sessions_events:stream/3,4` | `GET /agents/sessions/{session_id}/events` | Params: include_obfuscation | `beta_agent_event / Stream` (SSE; raw/Body use `{raw, beta_agent_event}` / `{body, beta_agent_event}`) |
+| `openai_beta_agents_sessions_items:list/3,4` | `GET /agents/sessions/{session_id}/items` | Params: after, limit, order | `page / Page` |
+| `openai_beta_agents_sessions_subagents:list/3,4` | `GET /agents/sessions/{session_id}/subagents` | Params: after, limit, order | `page / Page` |
+| `openai_beta_agents_sessions_subagents:retrieve/2,3` | `GET /agents/sessions/{session_id}/subagents/{subagent_id}` | IDs: session_id, subagent_id; No Params | `beta_agents_sessions_subagents_retrieve / Response` |
+| `openai_beta_agents_sessions_subagents_items:list/3,4` | `GET /agents/sessions/{session_id}/subagents/{subagent_id}/items` | IDs: session_id, subagent_id; Params: after, limit, order | `page / Page` |
+| `openai_beta_agents_sessions_subagents_turns:list/3,4` | `GET /agents/sessions/{session_id}/subagents/{subagent_id}/turns` | IDs: session_id, subagent_id; Params: after, limit, order | `page / Page` |
+| `openai_beta_agents_sessions_subagents_turns:retrieve/2,3` | `GET /agents/sessions/{session_id}/subagents/{subagent_id}/turns/{turn_id}` | IDs: session_id, subagent_id, turn_id; No Params | `beta_agents_sessions_subagents_turns_retrieve / Response` |
+| `openai_beta_agents_sessions_subagents_turns_items:list/3,4` | `GET /agents/sessions/{session_id}/subagents/{subagent_id}/turns/{turn_id}/items` | IDs: session_id, subagent_id, turn_id; Params: after, limit, order | `page / Page` |
+| `openai_beta_agents_sessions_traces:list/3,4` | `GET /agents/sessions/{session_id}/traces` | Params: after, limit, order | `page / Page` |
+| `openai_beta_agents_sessions_turns:list/3,4` | `GET /agents/sessions/{session_id}/turns` | Params: after, limit, order | `page / Page` |
+| `openai_beta_agents_sessions_turns:retrieve/2,3` | `GET /agents/sessions/{session_id}/turns/{turn_id}` | IDs: session_id, turn_id; No Params | `beta_agents_sessions_turns_retrieve / Response` |
+| `openai_beta_agents_sessions_turns_items:list/3,4` | `GET /agents/sessions/{session_id}/turns/{turn_id}/items` | IDs: session_id, turn_id; Params: after, limit, order | `page / Page` |
+| `openai_beta_agents_vaults:create/2,3` | `POST /vaults` | Params: metadata, name | `beta_agents_vaults_create / Response` |
+| `openai_beta_agents_vaults:delete/2,3` | `DELETE /vaults/{vault_id}` | No Params | `beta_agents_vaults_delete / Response` |
+| `openai_beta_agents_vaults:list/2,3` | `GET /vaults` | Params: after, limit, metadata, order, status | `page / Page` |
+| `openai_beta_agents_vaults:retrieve/2,3` | `GET /vaults/{vault_id}` | No Params | `beta_agents_vaults_retrieve / Response` |
+| `openai_beta_agents_vaults:update/3,4` | `POST /vaults/{vault_id}` | Params: metadata, name | `beta_agents_vaults_update / Response` |
+| `openai_beta_agents_vaults_credentials:create/3,4` | `POST /vaults/{vault_id}/credentials` | Params: auth, name, metadata; required auth + name | `beta_agents_vaults_credentials_create / Response` |
+| `openai_beta_agents_vaults_credentials:delete/2,3` | `DELETE /vaults/{vault_id}/credentials/{credential_id}` | IDs: vault_id, credential_id; No Params | `beta_agents_vaults_credentials_delete / Response` |
+| `openai_beta_agents_vaults_credentials:list/3,4` | `GET /vaults/{vault_id}/credentials` | Params: after, limit, metadata, order, status | `page / Page` |
+| `openai_beta_agents_vaults_credentials:retrieve/2,3` | `GET /vaults/{vault_id}/credentials/{credential_id}` | IDs: vault_id, credential_id; No Params | `beta_agents_vaults_credentials_retrieve / Response` |
+| `openai_beta_agents_vaults_credentials:update/3,4` | `POST /vaults/{vault_id}/credentials/{credential_id}` | IDs: vault_id, credential_id; Params: auth, metadata | `beta_agents_vaults_credentials_update / Response` |
+| `openai_beta_chatkit_sessions:cancel/2,3` | `POST /chatkit/sessions/{session_id}/cancel` | No Params | `beta_chatkit_sessions_cancel / Response` |
+| `openai_beta_chatkit_sessions:create/2,3` | `POST /chatkit/sessions` | Params: user, workflow, chatkit_configuration, expires_after, rate_limits; required user + workflow | `beta_chatkit_sessions_create / Response` |
+| `openai_beta_chatkit_threads:delete/2,3` | `DELETE /chatkit/threads/{thread_id}` | No Params | `beta_chatkit_threads_delete / Response` |
+| `openai_beta_chatkit_threads:list/2,3` | `GET /chatkit/threads` | Params: after, before, limit, order, user | `page / Page` |
+| `openai_beta_chatkit_threads:list_items/3,4` | `GET /chatkit/threads/{thread_id}/items` | Params: after, before, limit, order | `page / Page` |
+| `openai_beta_chatkit_threads:retrieve/2,3` | `GET /chatkit/threads/{thread_id}` | No Params | `beta_chatkit_threads_retrieve / Response` |
+| `openai_beta_responses:cancel/3,4` | `POST /responses/{response_id}/cancel?beta=true` | Params: betas | `beta_responses_cancel / Response` |
+| `openai_beta_responses:compact/2,3` | `POST /responses/compact?beta=true` | Params: model, image, input, instructions, previous_response_id, prompt_cache_key, prompt_cache_options, prompt_cache_retention, service_tier, betas; required model | `beta_responses_compact / Response` |
+| `openai_beta_responses:create/2,3` | `POST /responses?beta=true` | Params: access_programs, background, context_management, conversation, image, include, input, instructions, max_output_tokens, max_tool_calls, metadata, model, moderation, multi_agent, parallel_tool_calls, previous_response_id, prompt, prompt_cache_key, prompt_cache_options, prompt_cache_retention, reasoning, safety_identifier, service_tier, store, stream, stream_options, temperature, text, tool_choice, tools, top_logprobs, top_p, truncation, user, betas | `beta_responses_create / Response` by default; `stream => true` selects `beta_response_event / Stream`, including `{raw, beta_response_event}` / `{body, beta_response_event}` wrappers |
+| `openai_beta_responses:delete/3,4` | `DELETE /responses/{response_id}?beta=true` | Params: betas | `none / null` |
+| `openai_beta_responses:retrieve/3,4` | `GET /responses/{response_id}?beta=true` | Params: include, include_obfuscation, starting_after, stream, betas | `beta_responses_retrieve / Response` by default; named `stream => true` selects `beta_response_event / Stream`, including `{raw, beta_response_event}` / `{body, beta_response_event}` wrappers |
+| `openai_beta_responses_input_items:list/3,4` | `GET /responses/{response_id}/input_items?beta=true` | Params: after, include, limit, order, betas | `page / Page` |
+| `openai_beta_responses_input_tokens:count/2,3` | `POST /responses/input_tokens?beta=true` | Params: conversation, input, instructions, model, parallel_tool_calls, personality, previous_response_id, reasoning, text, tool_choice, tools, truncation, betas | `beta_responses_input_tokens_count / Response` |
+
+```erlang
+{ok, RawAgent} = openai_beta_agents:retrieve(
+    Client, <<"agent_example">>, #{response_mode => {raw, beta_agents_retrieve}}
+),
+{ok, Agent} = openai_response:parse(RawAgent),
+{ok, Agent} = openai_response:parse(RawAgent),
+AgentData = openai_response:to_map(Agent).
+```
+
+```erlang
+{ok, ArtifactBytes} = openai_beta_agents_sessions_artifacts:content(
+    Client,
+    #{session_id => <<"session_example">>, artifact_id => <<"artifact_example">>}
+).
+```
+
+List pagination uses cursor pages except ChatKit's conversation cursor and Agents
+environment files' token cursor (`next` becomes query `page`). Traversal is explicit;
+the SDK does not prefetch pages. Agents event subscription is GET SSE. Sessions
+create and Beta Responses create/retrieve select SSE with `stream => true`.
+Normal SSE yields the existing Stream; raw parse yields its cursor, and explicit
+Body parse yields an owned cursor that also requires Body release. Event models
+support native/json serialization; raw Agents `type=error` events remain values.
+Malformed JSON, connection failures and HTTP errors remain errors.
+
+Python beta Chat's seven names reuse `openai_chat_completions:create/2,3`,
+`delete/2,3`, `list/2,3`, `retrieve/2,3`, `update/3,4`, `stream/2,3` and
+`openai_chat_completions_messages:list/3,4`. There is no second implementation or
+second set of lifecycle rules. The existing beta parse alias is unchanged.
+See [Agents workflows](HELPERS.md#agents-workflows-unreleased) for compound operations.
+Deprecated Assistants, Threads and old beta Realtime endpoints are excluded;
+their exclusive helpers and schemas are not exposed by this implementation.

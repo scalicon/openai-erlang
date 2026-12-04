@@ -1,0 +1,59 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+
+-module(openai_beta_agents_sessions_turns_items).
+
+-moduledoc "Finite beta.agents.sessions.turns.items resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+
+-export([list/3, list/4]).
+
+-export_type([options/0, list_params/0, list_ids/0]).
+
+-type options() :: openai_request:resource_options().
+
+%% Wire enum values: ["asc", "desc"]. Erlang specs express JSON strings as binary().
+%% Required across atom/binary spellings: none.
+-type list_params() :: #{
+    'after' => binary() | omit | undefined,
+    limit => integer() | omit | undefined,
+    order => binary() | omit | undefined,
+    binary() => openai_request:named_value()
+}.
+-type list_ids() :: #{session_id := binary(), turn_id := binary()}.
+
+-spec list(openai:client(), list_ids(), list_params()) -> openai_page:result().
+list(Client, IDs, Params) ->
+    list(Client, IDs, Params, #{}).
+
+-doc "GET /agents/sessions/{session_id}/turns/{turn_id}/items; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-spec list(openai:client(), list_ids(), list_params(), options()) -> openai_page:result().
+list(Client, #{session_id := SessionId, turn_id := TurnId} = IDs, Params, Options) when
+    map_size(IDs) =:= 2
+->
+    openai_request:resource_call(
+        Client,
+        #{
+            method => get,
+            path => [
+                <<"/agents/sessions/">>,
+                #{id => SessionId},
+                <<"/turns/">>,
+                #{id => TurnId},
+                <<"/items">>
+            ],
+            keys => ['after', limit, order],
+            required => [],
+            schema => <<"openai.types.beta.agents.sessions.turns.item_list_params:ItemListParams">>,
+            required_param_sets => [[]],
+            mode => beta_agents_sessions_turns_items_list,
+            page_kind => conversation_cursor,
+            beta => <<"agents=v1">>,
+            stream => false,
+            query_keys => ['after', limit, order],
+            encoding => json
+        },
+        Params,
+        Options
+    );
+list(_, _, _, _) ->
+    {error, #{kind => invalid_argument, message => <<"Invalid resource identifiers">>}}.

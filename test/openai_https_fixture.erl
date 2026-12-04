@@ -229,6 +229,10 @@ respond(<<"/v1/files">>, Req, _, #{controlled_vector_upload := true} = Settings)
             )
     after 10000 -> cowboy_req:reply(504, Req)
     end;
+respond(<<"/v1/chat/completions">>, Req, _Body, #{controlled_chat := true} = Settings) ->
+    Stream = cowboy_req:stream_reply(200, #{<<"content-type">> => <<"text/event-stream">>}, Req),
+    notify(Settings, {fixture_stream, self()}),
+    chunks(Stream, Settings);
 respond(_, Req, Info, #{scenario := Pid}) ->
     case gen_server:call(Pid, {request, Info}) of
         {ok, #{status := Status, headers := Headers, body := Body}} ->
@@ -283,8 +287,6 @@ respond(<<"/v1/sse">>, Req, _, Settings) ->
     Stream = cowboy_req:stream_reply(200, #{<<"content-type">> => <<"text/event-stream">>}, Req),
     notify(Settings, {fixture_stream, self()}),
     chunks(Stream, Settings);
-respond(<<"/v1/chat/completions">>, Req, Body, #{controlled_chat := true} = Settings) ->
-    respond(<<"/v1/sse">>, Req, Body, Settings);
 respond(<<"/v1/audio/speech">>, Req, _, #{controlled_media := true} = Settings) ->
     Stream = cowboy_req:stream_reply(200, #{<<"content-type">> => <<"audio/wav">>}, Req),
     notify(Settings, {fixture_stream, self()}),

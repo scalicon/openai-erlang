@@ -12,6 +12,7 @@
     buffered/4,
     cached/4,
     valid_limits/1,
+    configure_agent_stream/2,
     read/1,
     text/1,
     json/1,
@@ -491,6 +492,8 @@ init({Owner, Ref, Client, Request, Options, Mode}) ->
     }}.
 
 -doc false.
+handle_call({body, Ref, {agent_runtime, Runtime}}, {Owner, _}, #{ref := Ref, owner := Owner} = S) ->
+    {reply, ok, S#{agent_runtime => Runtime}};
 handle_call({body, Ref, open}, From, #{ref := Ref, opened := false} = S) ->
     Opt = maps:without([response_mode, security], maps:get(options, S)),
     Req = maps:merge(maps:get(request, S), maps:with([security], maps:get(options, S))),
@@ -1188,6 +1191,8 @@ start_cursor(S) ->
         {ok, Cursor, Pid} ->
             Adapted =
                 case maps:get(mode, S) of
+                    E when E =:= beta_agent_event; E =:= beta_response_event ->
+                        openai_stream:as_resource(Cursor, E);
                     M when
                         M =:= completion;
                         M =:= transcription_event;
@@ -1198,13 +1203,28 @@ start_cursor(S) ->
                     _ ->
                         Cursor
                 end,
-            {ok, Adapted, Pid};
+            Configured =
+                case maps:find(agent_runtime, S) of
+                    {ok, Runtime} -> openai_agent_stream:bind(Adapted, Runtime);
+                    error -> Adapted
+                end,
+            {ok, Configured, Pid};
         Error ->
             Error
     end.
 
 handle(S) ->
     #{'$openai_body' => true, pid => self(), ref => maps:get(ref, S)}.
+
+-doc false.
+-spec configure_agent_stream(openai:result(), openai_agent_stream:runtime()) -> openai:result().
+configure_agent_stream({ok, #{'$openai_body' := true} = Body}, Runtime) ->
+    case call(Body, {agent_runtime, Runtime}) of
+        ok -> {ok, Body};
+        Error -> Error
+    end;
+configure_agent_stream(Result, Runtime) ->
+    openai_stream:configure_agent_stream(Result, Runtime).
 
 -doc false.
 -spec valid_limits(term()) -> boolean().

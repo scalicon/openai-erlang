@@ -1,0 +1,91 @@
+{
+  "events": [
+    {
+      "type": "agent.session.turn.created",
+      "turn_id": "turn-test",
+      "turn": {
+        "id": "turn-test",
+        "session_id": "session-test",
+        "subagent_id": null,
+        "status": "in_progress"
+      },
+      "session_id": "session-test",
+      "event_id": "event-0"
+    },
+    {
+      "type": "agent.session.turn.item.done",
+      "output_index": 0,
+      "item": {
+        "id": "message-test",
+        "type": "message",
+        "turn_id": "turn-test",
+        "status": "completed",
+        "role": "assistant",
+        "phase": "final_answer",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "{\"value\":false}",
+            "annotations": []
+          }
+        ]
+      },
+      "session_id": "session-test",
+      "event_id": "event-1"
+    },
+    {
+      "type": "agent.session.turn.completed",
+      "turn_id": "turn-test",
+      "turn": {
+        "id": "turn-test",
+        "session_id": "session-test",
+        "subagent_id": null,
+        "status": "completed"
+      },
+      "session_id": "session-test",
+      "event_id": "event-2"
+    },
+    {
+      "type": "agent.session.idle",
+      "session": {
+        "id": "session-test",
+        "status": "idle"
+      },
+      "session_id": "session-test",
+      "event_id": "event-3"
+    }
+  ],
+  "tool_call": {
+    "type": "agent.session.turn.item.added",
+    "event_id": "tool-event",
+    "session_id": "session-test",
+    "item": {
+      "type": "function_call",
+      "turn_id": "turn-test",
+      "call_id": "call-test",
+      "name": "echo",
+      "arguments": "{\"value\":0}"
+    }
+  },
+  "tool_result": {
+    "type": "agent.session.input.tool_result",
+    "turn_id": "turn-test",
+    "call_id": "call-test",
+    "success": true,
+    "output": "{\"value\":0}"
+  },
+  "checks": {
+    "successful_result_cached": true,
+    "collection_after_iteration_rejected": true,
+    "dispatch_deferred_and_deduplicated": true,
+    "registration_attempts": 4,
+    "delays_ms": [
+      100,
+      300,
+      600
+    ],
+    "stable_result_key": true,
+    "private_callback_error_not_sent": true
+  },
+  "external_requests": 0
+}

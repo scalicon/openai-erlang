@@ -132,6 +132,8 @@ One driver owns one operation while a connection worker remains the Gun owner.
     bytes := non_neg_integer(),
     final => result(),
     cleanup_deadline => integer(),
+    detached_cache => boolean(),
+    cache_application_monitor => reference(),
     mode => checkin | release,
     redirects := non_neg_integer(),
     next_wire => openai_request:wire(),
@@ -640,6 +642,10 @@ dispatch(
 ) ->
     execute_request(From, State);
 dispatch({http_stop, _}, #{stage := stream_done}) ->
+    exit(normal);
+dispatch({'DOWN', Monitor, process, _, _}, #{
+    stage := stream_done, cache_application_monitor := Monitor
+}) ->
     exit(normal);
 dispatch({'DOWN', M, process, _, _}, #{stage := stream_done, owner_monitor := M}) ->
     exit(normal);
@@ -1874,6 +1880,30 @@ report(#{upload_worker := Worker, sse := _} = State, Result) ->
     Final =
         upload_cleanup(Worker, State, Result),
     report(maps:remove(upload_worker, State), Final);
+report(#{sse := #{protocol := #{agents := #{boundary := true}}}} = State, Result) when
+    not is_map_key(detached_cache, State)
+->
+    #{coordinator := Coordinator, coordinator_monitor := Monitor, request := #{ref := Ref}} = State,
+    Budget = cleanup_remaining(State),
+    Detached =
+        try gen_server:call(Coordinator, {http_detach_cache, Ref}, Budget) of
+            ok ->
+                demonitor(Monitor, [flush]),
+                {ok, monitor(process, openai_sup)};
+            _ ->
+                error
+        catch
+            exit:_ -> error
+        end,
+    case Detached of
+        {ok, ApplicationMonitor} ->
+            report(
+                State#{detached_cache => true, cache_application_monitor => ApplicationMonitor},
+                Result
+            );
+        error ->
+            report(State#{detached_cache => false}, sse_error(cleanup_timeout))
+    end;
 report(#{sse := SSE, coordinator := Coordinator, request := #{ref := Ref}} = State, Result) ->
     ok =
         case maps:get(decoder, SSE) of
@@ -1913,7 +1943,10 @@ report(#{sse := SSE, coordinator := Coordinator, request := #{ref := Ref}} = Sta
                 false -> ok
             end,
             Coordinator ! {http_result_sent, Ref, self()},
-            case is_process_alive(maps:get(owner, State)) andalso is_process_alive(Coordinator) of
+            case
+                is_process_alive(maps:get(owner, State)) andalso
+                    (maps:get(detached_cache, State, false) orelse is_process_alive(Coordinator))
+            of
                 false -> exit(normal);
                 true -> ok
             end,
@@ -2075,6 +2108,12 @@ sse_call(_, From, #{sse := #{close := true}} = State) ->
     %% acknowledgement or the retained protocol state while closing.
     gen_server:reply(From, sse_error(closed)),
     State;
+sse_call(
+    {next, agent_events},
+    {Owner, _} = From,
+    #{owner := Owner, sse := #{protocol := Protocol} = SSE} = State
+) ->
+    sse_call(next, From, State#{sse := SSE#{protocol := Protocol#{error_values => true}}});
 sse_call(Action, {Caller, _} = From, #{sse := SSE, stage := Stage} = State) ->
     Owner = maps:get(owner, State),
     case {Action, Caller =:= Owner, maps:get(waiter, SSE)} of
@@ -2129,6 +2168,11 @@ sse_call(Action, {Caller, _} = From, #{sse := SSE, stage := Stage} = State) ->
         {{fail, _}, true, undefined} when Stage =:= stream_done ->
             gen_server:reply(From, ok),
             State#{sse := SSE#{consumed := true}};
+        {finish_io, true, undefined} when Stage =:= stream_done ->
+            gen_server:reply(From, ok),
+            State;
+        {finish_io, true, undefined} ->
+            finish({ok, #{}}, false, State#{sse := SSE#{waiter := From}});
         {{fail, _}, true, undefined} when Stage =:= finishing ->
             State#{sse := SSE#{waiter := From}};
         {{fail, Error}, true, undefined} ->
@@ -2180,7 +2224,9 @@ sse_progress(#{sse := #{tail := Tail, parser := Parser} = SSE} = State) ->
         {event, #{data := Data, event := Name}, Rest, NewParser} ->
             try json:decode(Data) of
                 Event ->
-                    LegacyError = is_map(Event) andalso truthy(maps:get(<<"error">>, Event, null)),
+                    LegacyError =
+                        not maps:get(error_values, maps:get(protocol, SSE), false) andalso
+                            is_map(Event) andalso truthy(maps:get(<<"error">>, Event, null)),
                     case LegacyError of
                         true ->
                             {error, Error} = sse_error(api_error),

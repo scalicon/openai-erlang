@@ -43,13 +43,19 @@ start(Body, Owner, Metadata) ->
     {ok, openai_stream:stream(), pid()} | {error, openai:error()}.
 start(Body, Owner, Metadata, Limits) ->
     Ref = make_ref(),
-    case gen_server:start(?MODULE, {Body, Owner, Ref, Limits}, []) of
+    case
+        gen_server:start(
+            ?MODULE,
+            #{body => Body, owner => Owner, ref => Ref, limits => Limits, metadata => Metadata},
+            []
+        )
+    of
         {ok, Pid} -> {ok, openai_stream:cursor(Pid, Ref, Metadata), Pid};
         _ -> failure(internal_error)
     end.
 
 -doc false.
-init({Body, Owner, Ref, Limits}) ->
+init(#{body := Body, owner := Owner, ref := Ref, limits := Limits, metadata := Metadata}) ->
     {ok, #{
         body => Body,
         owner => Owner,
@@ -57,6 +63,7 @@ init({Body, Owner, Ref, Limits}) ->
         body_monitor => monitor(process, Body),
         owner_monitor => monitor(process, Owner),
         parser => openai_sse:new(Limits),
+        metadata => Metadata,
         tail => <<>>,
         protocol => #{},
         waiter => undefined,
@@ -77,12 +84,26 @@ handle_call({sse, Ref, _}, _, #{ref := Ref, close_action := {stop, _}} = S) ->
     {reply, failure(closed), S};
 handle_call({sse, Ref, Action}, {Owner, _} = From, #{ref := Ref, owner := Owner} = S) ->
     case {Action, maps:get(waiter, S)} of
-        {next, undefined} -> {noreply, progress(S#{waiter := From})};
-        {next, _} -> {reply, failure(concurrent_read), S};
-        {state, _} -> {reply, {ok, maps:get(protocol, S)}, S};
+        {{next, agent_events}, undefined} ->
+            Protocol = maps:get(protocol, S),
+            {noreply, progress(S#{waiter := From, protocol := Protocol#{error_values => true}})};
+        {{next, agent_events}, _} ->
+            {reply, failure(concurrent_read), S};
+        {next, undefined} ->
+            {noreply, progress(S#{waiter := From})};
+        {next, _} ->
+            {reply, failure(concurrent_read), S};
+        {state, _} ->
+            {reply, {ok, maps:get(protocol, S)}, S};
+        {metadata, _} ->
+            {reply, maps:get(metadata, S), S};
         {{state, State}, _} when is_map(State) -> {reply, ok, S#{protocol := State}};
-        {{fail, _}, _} -> {noreply, begin_close({ack, From}, S)};
-        _ -> {reply, failure(invalid_argument), S}
+        {{fail, _}, _} ->
+            {noreply, begin_close({ack, From}, S)};
+        {finish_io, _} ->
+            {noreply, begin_close({ack, From}, S)};
+        _ ->
+            {reply, failure(invalid_argument), S}
     end;
 handle_call({sse, _, _}, _, S) ->
     {reply, failure(not_owner), S};
@@ -98,7 +119,10 @@ progress(#{tail := Tail, parser := Parser} = S) ->
         {event, #{data := Data, event := Name}, Rest, NewParser} ->
             try json:decode(Data) of
                 Event ->
-                    case is_map(Event) andalso truthy(maps:get(<<"error">>, Event, null)) of
+                    case
+                        not maps:get(error_values, maps:get(protocol, S), false) andalso
+                            is_map(Event) andalso truthy(maps:get(<<"error">>, Event, null))
+                    of
                         true ->
                             {error, E} = failure(api_error),
                             terminal({error, E#{body => maps:get(<<"error">>, Event)}}, S);

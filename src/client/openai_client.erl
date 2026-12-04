@@ -291,6 +291,14 @@
     | length_finish_reason
     | content_filter_finish_reason
     | validator_failed
+    | artifact_not_found
+    | ambiguous_artifact
+    | session_not_idle
+    | collection_started_late
+    | observation_failed
+    | incomplete
+    | failed
+    | requires_action
     | stream_limit_exceeded
     | cleanup_timeout
     | too_many_redirects
@@ -323,7 +331,11 @@
     body => openai_request:json_value(),
     raw_body => binary(),
     completion => openai_response:response(),
-    upload_summary => openai_vector_store_helpers:upload_summary(),
+    upload_summary => openai_vector_store_helpers:upload_summary() | openai_agent_files:summary(),
+    prepared => openai_agent_files:prepared(),
+    uploaded_file_id => binary(),
+    partial_result => openai_agent_stream:partial_result(),
+    original_result => ok | {error, error()},
     oauth_error => openai_request:json_value(),
     ws_close => #{code => integer(), reason => binary()},
     type => openai_request:json_value(),
@@ -367,6 +379,7 @@
     | {connection_started, reference(), reference(), pid(), pid()}
     | {http_register, reference(), overrides(), reference(), openai_timeout:deadline()}
     | {http_cancel, reference(), reference()}
+    | {http_detach_cache, reference()}
     | {checkout, reference(), binary(), reference(), openai_timeout:phases(), trust()}
     | {checkin, reference(), reference(), reference()}.
 -type reply() ::
@@ -574,6 +587,22 @@ handle_call({close, Context}, _, #{context := Context} = State) ->
     {reply, closing, State#{status => closing}, {continue, close}};
 handle_call({is_closed, Context}, _, #{context := Context, status := Status} = State) ->
     {reply, Status =/= running, State};
+%% Only a fully cleaned streaming driver may become an owner-local result cache.
+%% This acknowledgement removes its admission entry before the helper returns.
+handle_call({http_detach_cache, Ref}, {Pid, _}, #{status := running, requests := Requests} = State) ->
+    case maps:find(Ref, Requests) of
+        {ok, #{pid := Pid, streaming := true, waiters := []} = Driver} ->
+            case request_owns_resources(Ref, Driver, State) of
+                false ->
+                    demonitor(maps:get(monitor, Driver), [flush]),
+                    unlink(Pid),
+                    {reply, ok, State#{requests := maps:remove(Ref, Requests)}};
+                true ->
+                    {reply, failure(cleanup_timeout, <<"Request still owns I/O">>), State}
+            end;
+        _ ->
+            {reply, failure(unknown_request, <<"Request is not detachable">>), State}
+    end;
 handle_call({connection_started, Attempt, Lease, Worker, Gun}, _, State) ->
     register_connection(
         #{attempt_ref => Attempt, lease_ref => Lease, worker_pid => Worker, gun_pid => Gun}, State

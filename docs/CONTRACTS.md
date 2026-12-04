@@ -1114,6 +1114,40 @@ remains mandatory. Gun assembles messages and handles ping/pong; complete
 fragmentation/heartbeat/pong-timeout parity is unverified. No typed iterator,
 automatic reconnect/replay, cookies or other WS namespaces are implied.
 
+
+### Agents and beta resources (unreleased)
+
+The [new resource catalogue](API.md#agents-chatkit-and-beta-responses-unreleased)
+preserves shared admission, phase timeout, retry, presence and byte-limit rules.
+Its finite beta schemas are independent of ordinary Responses; beta Chat reuses
+the canonical Chat API. ChatKit's six methods are JSON operations, not a new
+widget protocol or WSS client. Deprecated Assistants/Threads/old beta Realtime
+operations and their exclusive helpers/schemas are excluded.
+
+Agents callbacks are opt-in and run in the consumer process after event delivery.
+Closing I/O does not preempt arbitrary application code or cancel the hosted turn.
+Unregistered tools remain caller-owned. Only the precise pending-call HTTP400 has
+four internal result attempts (100/300/600 ms), separately from HTTP retries.
+No polling, reconnect, default total deadline or remote rollback is introduced.
+
+Successful final results release network resources and request admission, retaining
+only owner-local state in the existing cursor. Repeated `openai_agent_stream:get_final_result/1`
+calls before `openai_stream:close/1` do no I/O or validation, including after `openai:close/1`. Explicit close,
+owner death or application shutdown discards the cursor cache. Returned immutable
+result maps survive cleanup. Body-backed cursors also need Body release.
+
+Partial failure preserves known IDs/data; it is not a claim about an unknown remote
+outcome. Uploaded Files and local download destinations remain caller-owned.
+Preparation stops on first failure rather than finishing the Vector Store upload
+queue; neither workflow rolls back remote resources. Full artifact lookup scans
+every page to detect duplicates before downloading. See [helper details](HELPERS.md#agents-workflows-unreleased).
+
+Application schema/validator descriptors replace Python model classes, without
+Pydantic coercion or runtime dependencies. Derived values do not overwrite server
+extras. Map tool outputs use native compact JSON strings; JSON data is preserved,
+but Python Unicode escaping/key order/float byte spelling is not promised.
+New service live remains a separate prerequisite; local implementation is not live PASS.
+
 ## Remaining limitations
 
 The implemented method list is in the [mapping](PYTHON-ERLANG-API-MAPPING.md),

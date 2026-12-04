@@ -9,6 +9,7 @@
     resource_params/2,
     prepare_media_request/3,
     resource_options/3,
+    without_raw_header/1,
     resource_call/4,
     validate_resource_ids/1,
     prepare/1,
@@ -72,10 +73,13 @@
     required := [atom()],
     schema := openai_resource_schema:shape(),
     mode := openai_response:resource_mode() | none | media_bytes,
-    page_kind := none | single | cursor | conversation_cursor | next_cursor,
+    page_kind := none | single | cursor | conversation_cursor | next_cursor | token,
     security => security(),
     required_param_sets => [[atom()]],
-    beta := boolean(),
+    beta := boolean() | binary(),
+    stream => false | always | optional,
+    event_mode => openai_response:resource_mode(),
+    header_keys => [{atom(), binary()}],
     query_keys => [atom()],
     encoding => json | {multipart, [atom()]} | sdp,
     accept => binary()
@@ -116,8 +120,12 @@ resource_call(
                     {multipart, F} -> F;
                     _ -> []
                 end,
-            Data = typed_resource_json(
-                maps:without([atom_to_binary(K) || K <- FileKeys], Named), Schema
+            HeaderKeys = maps:get(header_keys, Endpoint, []),
+            Data = maps:without(
+                [atom_to_binary(Key) || {Key, _} <- HeaderKeys],
+                typed_resource_json(
+                    maps:without([atom_to_binary(K) || K <- FileKeys], Named), Schema
+                )
             ),
             QueryKeys =
                 case Method of
@@ -135,11 +143,18 @@ resource_call(
                     get -> #{};
                     _ -> Data
                 end,
-            BodyData = maps:without(QueryKeys, Input),
+            BodyData = maps:without(
+                QueryKeys ++ [atom_to_binary(K) || {K, _} <- HeaderKeys], Input
+            ),
             BaseOptions =
                 case ItemMode of
-                    completion -> maps:remove(stream_limits, Options);
-                    _ -> Options
+                    completion ->
+                        maps:remove(stream_limits, Options);
+                    _ ->
+                        case maps:get(stream, Endpoint, false) of
+                            false -> Options;
+                            _ -> maps:remove(stream_limits, Options)
+                        end
                 end,
             {ok, O0} = resource_options(BodyData, BaseOptions, Mode),
             H =
@@ -149,17 +164,40 @@ resource_call(
                             {<<"OpenAI-Beta">>, <<"assistants=v2">>}
                             | resource_accept(Endpoint, maps:get(headers, O0))
                         ];
+                    BetaValue when is_binary(BetaValue) ->
+                        [
+                            {<<"OpenAI-Beta">>, BetaValue}
+                            | resource_accept(Endpoint, maps:get(headers, O0))
+                        ];
                     false ->
                         resource_accept(Endpoint, maps:get(headers, O0))
                 end,
+            NamedHeaders = lists:filtermap(
+                fun({Key, Header}) ->
+                    case maps:get(atom_to_binary(Key), Named, undefined) of
+                        undefined ->
+                            false;
+                        omit ->
+                            false;
+                        Values when is_list(Values) ->
+                            {true, {Header, iolist_to_binary(lists:join(<<",">>, Values))}};
+                        Value ->
+                            {true, {Header, Value}}
+                    end
+                end,
+                HeaderKeys
+            ),
             {ok, Query} =
                 case {Method, QueryKeys} of
                     {get, _} -> merge_query(maps:with(QueryKeys, Data), maps:get(query, O0));
                     {_, []} -> {ok, maps:get(query, O0)};
                     _ -> merge_query(maps:with(QueryKeys, Data), maps:get(query, O0))
                 end,
-            Wire0 = #{method => Method, path => Path, headers => H, query => Query},
-            HasBody = Method =/= get andalso Keys =/= [],
+            Wire0 = #{method => Method, path => Path, headers => NamedHeaders ++ H, query => Query},
+            BodyKeys =
+                Keys -- [Key || {Key, _} <- HeaderKeys] --
+                    maps:get(query_keys, Endpoint, []),
+            HasBody = Method =/= get andalso BodyKeys =/= [],
             Wire = resource_payload(
                 #{
                     encoding => Encoding,
@@ -182,25 +220,31 @@ resource_call(
                     _ -> #{}
                 end,
             Streaming =
-                case {ItemMode, maps:get(<<"stream">>, Named, false)} of
-                    {completion, true} ->
-                        true;
-                    {completion, V0} when
-                        V0 =:= false; V0 =:= null; V0 =:= omit; V0 =:= undefined
-                    ->
-                        false;
-                    {completion, _} ->
-                        error(invalid_stream);
-                    _ ->
-                        false
+                case ItemMode of
+                    completion -> resource_stream_flag(maps:get(<<"stream">>, Named, false));
+                    _ -> false
+                end,
+            EndpointStream =
+                case maps:get(stream, Endpoint, false) of
+                    always -> true;
+                    optional -> resource_stream_flag(maps:get(<<"stream">>, Named, false));
+                    false -> Streaming
+                end,
+            EventMode = maps:get(event_mode, Endpoint, ItemMode),
+            EffectiveSelected =
+                case {EndpointStream, Selected} of
+                    {true, {Kind, _}} -> {Kind, EventMode};
+                    {true, _} -> EventMode;
+                    {false, _} -> Selected
                 end,
             EffectiveStream =
                 case ItemMode of
-                    completion -> StreamOptions#{stream => Streaming};
+                    completion -> StreamOptions#{stream => EndpointStream};
+                    _ when EndpointStream -> (maps:with([stream_limits], Options))#{stream => true};
                     _ -> #{}
                 end,
             {ok, Wire, (maps:merge(maps:without([headers, query, json], O0), EffectiveStream))#{
-                response_mode => Selected,
+                response_mode => EffectiveSelected,
                 security => maps:get(security, Endpoint, #{bearer_auth => true})
             }}
         catch
@@ -221,6 +265,16 @@ resource_call(
         Error ->
             Error
     end.
+
+-spec resource_stream_flag(boolean() | null | omit | undefined) -> boolean().
+resource_stream_flag(true) ->
+    true;
+resource_stream_flag(Value) when
+    Value =:= false; Value =:= null; Value =:= omit; Value =:= undefined
+->
+    false;
+resource_stream_flag(_) ->
+    error(invalid_stream).
 
 %% OR between required groups, AND within each group. Null is supplied;
 %% omission/undefined is absent. This is presence validation, not server policy.
@@ -1507,3 +1561,30 @@ audio_format(P) ->
 
 media_failure(K) ->
     {error, #{kind => K, message => <<"Invalid media resource request">>}}.
+
+%% Fixed-representation workflow steps must not inherit caller raw selection.
+%% Keep invalid headers intact for the normal endpoint validation/error path.
+%% An omission marker masks Client defaults without reaching the wire.
+-doc false.
+-spec without_raw_header(resource_options()) -> resource_options().
+without_raw_header(Options) ->
+    Headers =
+        case maps:get(extra_headers, Options, undefined) of
+            Empty when Empty =:= null; Empty =:= undefined -> [];
+            Supplied -> Supplied
+        end,
+    case validate_headers(Headers) of
+        ok ->
+            Options#{
+                extra_headers => [
+                    {<<"X-Stainless-Raw-Response">>, omit}
+                    | [
+                        {Key, Value}
+                     || {Key, Value} <- Headers,
+                        string:lowercase(Key) =/= <<"x-stainless-raw-response">>
+                    ]
+                ]
+            };
+        {error, _} ->
+            Options
+    end.

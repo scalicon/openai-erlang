@@ -18,6 +18,7 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     from_stream/2,
     from_media_stream/3,
     is_media_mode/1,
+    configure_agent_stream/2,
     from_chat_stream/2,
     close_stream_cursor/1,
     with_page/2,
@@ -40,7 +41,76 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
 -type chat_mode() ::
     chat_completion | chat_completion_deleted | chat_chunk | chat_event | parsed_chat_completion.
 -type resource_mode() ::
-    embedding_response
+    beta_agent_event
+    | beta_response_event
+    | beta_agents_create
+    | beta_agents_delete
+    | beta_agents_list
+    | beta_agents_retrieve
+    | beta_agents_update
+    | beta_agents_automations_create
+    | beta_agents_automations_delete
+    | beta_agents_automations_list
+    | beta_agents_automations_pause
+    | beta_agents_automations_resume
+    | beta_agents_automations_retrieve
+    | beta_agents_automations_update
+    | beta_agents_automations_invocations_create
+    | beta_agents_automations_invocations_list
+    | beta_agents_automations_invocations_retrieve
+    | beta_agents_environments_create
+    | beta_agents_environments_list
+    | beta_agents_environments_retrieve
+    | beta_agents_environments_files_create
+    | beta_agents_environments_files_list
+    | beta_agents_environments_templates_create
+    | beta_agents_environments_templates_delete
+    | beta_agents_environments_templates_list
+    | beta_agents_environments_templates_retrieve
+    | beta_agents_environments_templates_update
+    | beta_agents_sessions_create
+    | beta_agents_sessions_delete
+    | beta_agents_sessions_list
+    | beta_agents_sessions_retrieve
+    | beta_agents_sessions_update
+    | beta_agents_sessions_artifacts_delete
+    | beta_agents_sessions_artifacts_list
+    | beta_agents_sessions_artifacts_retrieve
+    | beta_agents_sessions_events_stream
+    | beta_agents_sessions_items_list
+    | beta_agents_sessions_subagents_list
+    | beta_agents_sessions_subagents_retrieve
+    | beta_agents_sessions_subagents_items_list
+    | beta_agents_sessions_subagents_turns_list
+    | beta_agents_sessions_subagents_turns_retrieve
+    | beta_agents_sessions_subagents_turns_items_list
+    | beta_agents_sessions_traces_list
+    | beta_agents_sessions_turns_list
+    | beta_agents_sessions_turns_retrieve
+    | beta_agents_sessions_turns_items_list
+    | beta_agents_vaults_create
+    | beta_agents_vaults_delete
+    | beta_agents_vaults_list
+    | beta_agents_vaults_retrieve
+    | beta_agents_vaults_update
+    | beta_agents_vaults_credentials_create
+    | beta_agents_vaults_credentials_delete
+    | beta_agents_vaults_credentials_list
+    | beta_agents_vaults_credentials_retrieve
+    | beta_agents_vaults_credentials_update
+    | beta_chatkit_sessions_cancel
+    | beta_chatkit_sessions_create
+    | beta_chatkit_threads_delete
+    | beta_chatkit_threads_list
+    | beta_chatkit_threads_list_items
+    | beta_chatkit_threads_retrieve
+    | beta_responses_cancel
+    | beta_responses_compact
+    | beta_responses_create
+    | beta_responses_retrieve
+    | beta_responses_input_items_list
+    | beta_responses_input_tokens_count
+    | embedding_response
     | embedding_response_explicit
     | file_object
     | file_deleted
@@ -272,6 +342,74 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
         (M) =:= vector_store_deleted orelse (M) =:= vector_store_search_response orelse
         (M) =:= vector_store_file orelse (M) =:= vector_store_file_deleted orelse
         (M) =:= file_content_response orelse (M) =:= vector_store_file_batch orelse
+        (M) =:= beta_agent_event orelse (M) =:= beta_response_event orelse
+        (M) =:= beta_agents_create orelse
+        (M) =:= beta_agents_delete orelse
+        (M) =:= beta_agents_list orelse
+        (M) =:= beta_agents_retrieve orelse
+        (M) =:= beta_agents_update orelse
+        (M) =:= beta_agents_automations_create orelse
+        (M) =:= beta_agents_automations_delete orelse
+        (M) =:= beta_agents_automations_list orelse
+        (M) =:= beta_agents_automations_pause orelse
+        (M) =:= beta_agents_automations_resume orelse
+        (M) =:= beta_agents_automations_retrieve orelse
+        (M) =:= beta_agents_automations_update orelse
+        (M) =:= beta_agents_automations_invocations_create orelse
+        (M) =:= beta_agents_automations_invocations_list orelse
+        (M) =:= beta_agents_automations_invocations_retrieve orelse
+        (M) =:= beta_agents_environments_create orelse
+        (M) =:= beta_agents_environments_list orelse
+        (M) =:= beta_agents_environments_retrieve orelse
+        (M) =:= beta_agents_environments_files_create orelse
+        (M) =:= beta_agents_environments_files_list orelse
+        (M) =:= beta_agents_environments_templates_create orelse
+        (M) =:= beta_agents_environments_templates_delete orelse
+        (M) =:= beta_agents_environments_templates_list orelse
+        (M) =:= beta_agents_environments_templates_retrieve orelse
+        (M) =:= beta_agents_environments_templates_update orelse
+        (M) =:= beta_agents_sessions_create orelse
+        (M) =:= beta_agents_sessions_delete orelse
+        (M) =:= beta_agents_sessions_list orelse
+        (M) =:= beta_agents_sessions_retrieve orelse
+        (M) =:= beta_agents_sessions_update orelse
+        (M) =:= beta_agents_sessions_artifacts_delete orelse
+        (M) =:= beta_agents_sessions_artifacts_list orelse
+        (M) =:= beta_agents_sessions_artifacts_retrieve orelse
+        (M) =:= beta_agents_sessions_events_stream orelse
+        (M) =:= beta_agents_sessions_items_list orelse
+        (M) =:= beta_agents_sessions_subagents_list orelse
+        (M) =:= beta_agents_sessions_subagents_retrieve orelse
+        (M) =:= beta_agents_sessions_subagents_items_list orelse
+        (M) =:= beta_agents_sessions_subagents_turns_list orelse
+        (M) =:= beta_agents_sessions_subagents_turns_retrieve orelse
+        (M) =:= beta_agents_sessions_subagents_turns_items_list orelse
+        (M) =:= beta_agents_sessions_traces_list orelse
+        (M) =:= beta_agents_sessions_turns_list orelse
+        (M) =:= beta_agents_sessions_turns_retrieve orelse
+        (M) =:= beta_agents_sessions_turns_items_list orelse
+        (M) =:= beta_agents_vaults_create orelse
+        (M) =:= beta_agents_vaults_delete orelse
+        (M) =:= beta_agents_vaults_list orelse
+        (M) =:= beta_agents_vaults_retrieve orelse
+        (M) =:= beta_agents_vaults_update orelse
+        (M) =:= beta_agents_vaults_credentials_create orelse
+        (M) =:= beta_agents_vaults_credentials_delete orelse
+        (M) =:= beta_agents_vaults_credentials_list orelse
+        (M) =:= beta_agents_vaults_credentials_retrieve orelse
+        (M) =:= beta_agents_vaults_credentials_update orelse
+        (M) =:= beta_chatkit_sessions_cancel orelse
+        (M) =:= beta_chatkit_sessions_create orelse
+        (M) =:= beta_chatkit_threads_delete orelse
+        (M) =:= beta_chatkit_threads_list orelse
+        (M) =:= beta_chatkit_threads_list_items orelse
+        (M) =:= beta_chatkit_threads_retrieve orelse
+        (M) =:= beta_responses_cancel orelse
+        (M) =:= beta_responses_compact orelse
+        (M) =:= beta_responses_create orelse
+        (M) =:= beta_responses_retrieve orelse
+        (M) =:= beta_responses_input_items_list orelse
+        (M) =:= beta_responses_input_tokens_count orelse
         (M) =:= completion orelse (M) =:= container_create_response orelse
         (M) =:= container_list_response orelse (M) =:= container_retrieve_response orelse
         (M) =:= file_create_response orelse (M) =:= file_list_response orelse
@@ -619,6 +757,10 @@ from_http(#{stream_cursor := Stream, status := Status, headers := Headers} = Htt
     Meta = #{status => Status, headers => Headers, request_id => header_id(Headers)},
     Cursor =
         case Mode of
+            {raw, E} when E =:= beta_agent_event; E =:= beta_response_event ->
+                openai_stream:as_resource(Stream, E);
+            E when E =:= beta_agent_event; E =:= beta_response_event ->
+                openai_stream:as_resource(Stream, E);
             {raw, M} when
                 M =:= completion;
                 M =:= transcription_event;
@@ -1167,10 +1309,14 @@ model(Data, _, _) ->
 
 -doc false.
 -spec is_media_mode(atom() | tuple()) -> boolean().
+is_media_mode({body, M}) ->
+    is_media_mode(M);
 is_media_mode({raw, M}) ->
     is_media_mode(M);
 is_media_mode(M) ->
     lists:member(M, [
+        beta_agent_event,
+        beta_response_event,
         media_bytes,
         transcription,
         transcription_verbose,
@@ -1186,6 +1332,15 @@ is_media_mode(M) ->
         image_gen_event,
         image_edit_event
     ]).
+
+-doc false.
+-spec configure_agent_stream(openai:result(), openai_agent_stream:runtime()) -> openai:result().
+configure_agent_stream(
+    {ok, #{'$openai_response' := true, stream_cursor := Cursor} = Response}, Runtime
+) ->
+    {ok, Response#{stream_cursor := openai_agent_stream:bind(Cursor, Runtime)}};
+configure_agent_stream(Result, Runtime) ->
+    openai_body:configure_agent_stream(Result, Runtime).
 
 model_resource(Data, Mode, Opts) ->
     Key =
@@ -1230,6 +1385,806 @@ model_resource(Data, Mode, Opts) ->
             model(Data, Type, Opts#{unchecked => true, resource_model => true})
     end.
 
+media_type(beta_agents_create) ->
+    {chat, <<"resource:types.beta.agent:Agent">>};
+media_type(beta_agents_delete) ->
+    {chat, <<"resource:types.beta.agent_deleted:AgentDeleted">>};
+media_type(beta_agents_list) ->
+    {chat, <<"resource:types.beta.agent:Agent">>};
+media_type(beta_agents_retrieve) ->
+    {chat, <<"resource:types.beta.agent:Agent">>};
+media_type(beta_agents_update) ->
+    {chat, <<"resource:types.beta.agent:Agent">>};
+media_type(beta_agents_automations_create) ->
+    {chat_union, [
+        {<<"periodic">>,
+            {chat, <<"resource:types.beta.agents.periodic_automation:PeriodicAutomation">>}},
+        {<<"once">>, {chat, <<"resource:types.beta.agents.one_time_automation:OneTimeAutomation">>}}
+    ]};
+media_type(beta_agents_automations_delete) ->
+    {chat, <<"resource:types.beta.agents.automation_deleted:AutomationDeleted">>};
+media_type(beta_agents_automations_list) ->
+    {chat_union, [
+        {<<"periodic">>,
+            {chat, <<"resource:types.beta.agents.periodic_automation:PeriodicAutomation">>}},
+        {<<"once">>, {chat, <<"resource:types.beta.agents.one_time_automation:OneTimeAutomation">>}}
+    ]};
+media_type(beta_agents_automations_pause) ->
+    {chat_union, [
+        {<<"periodic">>,
+            {chat, <<"resource:types.beta.agents.periodic_automation:PeriodicAutomation">>}},
+        {<<"once">>, {chat, <<"resource:types.beta.agents.one_time_automation:OneTimeAutomation">>}}
+    ]};
+media_type(beta_agents_automations_resume) ->
+    {chat_union, [
+        {<<"periodic">>,
+            {chat, <<"resource:types.beta.agents.periodic_automation:PeriodicAutomation">>}},
+        {<<"once">>, {chat, <<"resource:types.beta.agents.one_time_automation:OneTimeAutomation">>}}
+    ]};
+media_type(beta_agents_automations_retrieve) ->
+    {chat_union, [
+        {<<"periodic">>,
+            {chat, <<"resource:types.beta.agents.periodic_automation:PeriodicAutomation">>}},
+        {<<"once">>, {chat, <<"resource:types.beta.agents.one_time_automation:OneTimeAutomation">>}}
+    ]};
+media_type(beta_agents_automations_update) ->
+    {chat_union, [
+        {<<"periodic">>,
+            {chat, <<"resource:types.beta.agents.periodic_automation:PeriodicAutomation">>}},
+        {<<"once">>, {chat, <<"resource:types.beta.agents.one_time_automation:OneTimeAutomation">>}}
+    ]};
+media_type(beta_agents_automations_invocations_create) ->
+    {chat, <<"resource:types.beta.agents.automations.automation_invocation:AutomationInvocation">>};
+media_type(beta_agents_automations_invocations_list) ->
+    {chat, <<"resource:types.beta.agents.automations.automation_invocation:AutomationInvocation">>};
+media_type(beta_agents_automations_invocations_retrieve) ->
+    {chat, <<"resource:types.beta.agents.automations.automation_invocation:AutomationInvocation">>};
+media_type(beta_agents_environments_create) ->
+    {chat, <<"resource:types.beta.agents.environment_info:EnvironmentInfo">>};
+media_type(beta_agents_environments_list) ->
+    {chat, <<"resource:types.beta.agents.environment_info:EnvironmentInfo">>};
+media_type(beta_agents_environments_retrieve) ->
+    {chat, <<"resource:types.beta.agents.environment_info:EnvironmentInfo">>};
+media_type(beta_agents_environments_files_create) ->
+    {chat, <<"resource:types.beta.agents.environments.environment_file:EnvironmentFile">>};
+media_type(beta_agents_environments_files_list) ->
+    {chat, <<"resource:types.beta.agents.environments.environment_file:EnvironmentFile">>};
+media_type(beta_agents_environments_templates_create) ->
+    {chat, <<"resource:types.beta.agents.environments.environment_template:EnvironmentTemplate">>};
+media_type(beta_agents_environments_templates_delete) ->
+    {chat,
+        <<"resource:types.beta.agents.environments.environment_template_deleted:EnvironmentTemplateDeleted">>};
+media_type(beta_agents_environments_templates_list) ->
+    {chat, <<"resource:types.beta.agents.environments.environment_template:EnvironmentTemplate">>};
+media_type(beta_agents_environments_templates_retrieve) ->
+    {chat, <<"resource:types.beta.agents.environments.environment_template:EnvironmentTemplate">>};
+media_type(beta_agents_environments_templates_update) ->
+    {chat, <<"resource:types.beta.agents.environments.environment_template:EnvironmentTemplate">>};
+media_type(beta_agents_sessions_create) ->
+    {chat, <<"resource:types.beta.agent_session:AgentSession">>};
+media_type(beta_agents_sessions_delete) ->
+    {chat, <<"resource:types.beta.agent_session_deleted:AgentSessionDeleted">>};
+media_type(beta_agents_sessions_list) ->
+    {chat, <<"resource:types.beta.agent_session:AgentSession">>};
+media_type(beta_agents_sessions_retrieve) ->
+    {chat, <<"resource:types.beta.agent_session:AgentSession">>};
+media_type(beta_agents_sessions_update) ->
+    {chat, <<"resource:types.beta.agent_session:AgentSession">>};
+media_type(beta_agents_sessions_artifacts_delete) ->
+    {chat,
+        <<"resource:types.beta.agents.sessions.session_artifact_deleted:SessionArtifactDeleted">>};
+media_type(beta_agents_sessions_artifacts_list) ->
+    {chat, <<"resource:types.beta.agents.sessions.session_artifact:SessionArtifact">>};
+media_type(beta_agents_sessions_artifacts_retrieve) ->
+    {chat, <<"resource:types.beta.agents.sessions.session_artifact:SessionArtifact">>};
+media_type(beta_agents_sessions_events_stream) ->
+    {chat_union, [
+        {<<"error">>,
+            {chat, <<"resource:types.beta.agent_session_error_event:AgentSessionErrorEvent">>}},
+        {<<"agent.session.environment.ready">>,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_ready_event:AgentSessionEnvironmentReadyEvent">>}},
+        {<<"agent.session.environment.suspended">>,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_suspended_event:AgentSessionEnvironmentSuspendedEvent">>}},
+        {<<"agent.session.environment.expired">>,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_expired_event:AgentSessionEnvironmentExpiredEvent">>}},
+        {<<"agent.session.environment.reset">>,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_reset_event:AgentSessionEnvironmentResetEvent">>}},
+        {<<"agent.output.command_execution_output.delta">>,
+            {chat,
+                <<"resource:types.beta.agent_output_command_execution_output_delta_event:AgentOutputCommandExecutionOutputDeltaEvent">>}},
+        {<<"agent.session.created">>,
+            {chat, <<"resource:types.beta.agent_session_created_event:AgentSessionCreatedEvent">>}},
+        {<<"agent.session.turn.created">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_created_event:AgentSessionTurnCreatedEvent">>}},
+        {<<"agent.session.turn.in_progress">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_in_progress_event:AgentSessionTurnInProgressEvent">>}},
+        {<<"agent.session.turn.completed">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_completed_event:AgentSessionTurnCompletedEvent">>}},
+        {<<"agent.session.turn.failed">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_failed_event:AgentSessionTurnFailedEvent">>}},
+        {<<"agent.session.turn.cancelled">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_cancelled_event:AgentSessionTurnCancelledEvent">>}},
+        {<<"agent.session.turn.item.added">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_item_added_event:AgentSessionTurnItemAddedEvent">>}},
+        {<<"agent.session.idle">>,
+            {chat, <<"resource:types.beta.agent_session_idle_event:AgentSessionIdleEvent">>}},
+        {<<"agent.session.in_progress">>,
+            {chat,
+                <<"resource:types.beta.agent_session_in_progress_event:AgentSessionInProgressEvent">>}},
+        {<<"agent.session.requires_action">>,
+            {chat,
+                <<"resource:types.beta.agent_session_requires_action_event:AgentSessionRequiresActionEvent">>}},
+        {<<"agent.session.failed">>,
+            {chat, <<"resource:types.beta.agent_session_failed_event:AgentSessionFailedEvent">>}},
+        {<<"agent.session.environment.pending">>,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_pending_event:AgentSessionEnvironmentPendingEvent">>}},
+        {<<"agent.session.environment.connected">>,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_connected_event:AgentSessionEnvironmentConnectedEvent">>}},
+        {<<"agent.session.environment.disconnected">>,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_disconnected_event:AgentSessionEnvironmentDisconnectedEvent">>}},
+        {<<"agent.session.environment.failed">>,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_failed_event:AgentSessionEnvironmentFailedEvent">>}},
+        {<<"agent.session.subagent.created">>,
+            {chat,
+                <<"resource:types.beta.agent_session_subagent_created_event:AgentSessionSubagentCreatedEvent">>}},
+        {<<"agent.session.subagent.active">>,
+            {chat,
+                <<"resource:types.beta.agent_session_subagent_active_event:AgentSessionSubagentActiveEvent">>}},
+        {<<"agent.session.subagent.closed">>,
+            {chat,
+                <<"resource:types.beta.agent_session_subagent_closed_event:AgentSessionSubagentClosedEvent">>}},
+        {<<"agent.session.turn.item.done">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_item_done_event:AgentSessionTurnItemDoneEvent">>}},
+        {<<"agent.session.turn.content_part.added">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_content_part_added_event:AgentSessionTurnContentPartAddedEvent">>}},
+        {<<"agent.session.turn.content_part.done">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_content_part_done_event:AgentSessionTurnContentPartDoneEvent">>}},
+        {<<"agent.session.turn.output_text.delta">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_output_text_delta_event:AgentSessionTurnOutputTextDeltaEvent">>}},
+        {<<"agent.session.turn.output_text.done">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_output_text_done_event:AgentSessionTurnOutputTextDoneEvent">>}},
+        {<<"agent.session.turn.reasoning_summary_part.added">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_reasoning_summary_part_added_event:AgentSessionTurnReasoningSummaryPartAddedEvent">>}},
+        {<<"agent.session.turn.reasoning_summary_part.done">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_reasoning_summary_part_done_event:AgentSessionTurnReasoningSummaryPartDoneEvent">>}},
+        {<<"agent.session.turn.reasoning_summary_text.delta">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_reasoning_summary_text_delta_event:AgentSessionTurnReasoningSummaryTextDeltaEvent">>}},
+        {<<"agent.session.turn.reasoning_summary_text.done">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_reasoning_summary_text_done_event:AgentSessionTurnReasoningSummaryTextDoneEvent">>}}
+    ]};
+media_type(beta_agents_sessions_items_list) ->
+    {chat_union, [
+        {<<"message">>,
+            {chat, <<"resource:types.beta.agent_session_message:AgentSessionMessage">>}},
+        {<<"reasoning">>,
+            {chat, <<"resource:types.beta.agent_reasoning_item:AgentReasoningItem">>}},
+        {<<"function_call">>,
+            {chat, <<"resource:types.beta.agent_function_call_item:AgentFunctionCallItem">>}},
+        {<<"function_call_output">>,
+            {chat, <<"resource:types.beta.agent_session_item:FunctionCallOutputItemResource">>}},
+        {<<"agent_message">>,
+            {chat, <<"resource:types.beta.agent_session_item:AgentMessageItemResource">>}},
+        {<<"mcp_call">>, {chat, <<"resource:types.beta.agent_mcp_call_item:AgentMcpCallItem">>}},
+        {<<"computer_use_call">>,
+            {chat, <<"resource:types.beta.agent_session_item:ComputerUseCallItemResource">>}},
+        {<<"computer_use_approval_request">>,
+            {chat,
+                <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResource">>}},
+        {<<"computer_use_approval_request_result">>,
+            {chat,
+                <<"resource:types.beta.agent_session_item:ComputerUseApprovalRequestResultItemResource">>}},
+        {<<"web_search_call">>,
+            {chat, <<"resource:types.beta.agent_web_search_call_item:AgentWebSearchCallItem">>}},
+        {<<"command_execution">>,
+            {chat,
+                <<"resource:types.beta.agent_command_execution_item:AgentCommandExecutionItem">>}},
+        {<<"create_subagent_call">>,
+            {chat,
+                <<"resource:types.beta.agent_create_subagent_call_item:AgentCreateSubagentCallItem">>}},
+        {<<"send_subagent_input_call">>,
+            {chat,
+                <<"resource:types.beta.agent_send_subagent_input_call_item:AgentSendSubagentInputCallItem">>}},
+        {<<"resume_subagent_call">>,
+            {chat,
+                <<"resource:types.beta.agent_resume_subagent_call_item:AgentResumeSubagentCallItem">>}},
+        {<<"wait_for_subagents_call">>,
+            {chat,
+                <<"resource:types.beta.agent_wait_for_subagents_call_item:AgentWaitForSubagentsCallItem">>}},
+        {<<"interrupt_subagent_call">>,
+            {chat,
+                <<"resource:types.beta.agent_interrupt_subagent_call_item:AgentInterruptSubagentCallItem">>}},
+        {<<"close_subagent_call">>,
+            {chat,
+                <<"resource:types.beta.agent_close_subagent_call_item:AgentCloseSubagentCallItem">>}}
+    ]};
+media_type(beta_agents_sessions_subagents_list) ->
+    {chat, <<"resource:types.beta.subagent:Subagent">>};
+media_type(beta_agents_sessions_subagents_retrieve) ->
+    {chat, <<"resource:types.beta.subagent:Subagent">>};
+media_type(beta_agents_sessions_subagents_items_list) ->
+    {chat_union, [
+        {<<"message">>,
+            {chat, <<"resource:types.beta.agent_session_message:AgentSessionMessage">>}},
+        {<<"reasoning">>,
+            {chat, <<"resource:types.beta.agent_reasoning_item:AgentReasoningItem">>}},
+        {<<"function_call">>,
+            {chat, <<"resource:types.beta.agent_function_call_item:AgentFunctionCallItem">>}},
+        {<<"function_call_output">>,
+            {chat, <<"resource:types.beta.agent_session_item:FunctionCallOutputItemResource">>}},
+        {<<"agent_message">>,
+            {chat, <<"resource:types.beta.agent_session_item:AgentMessageItemResource">>}},
+        {<<"mcp_call">>, {chat, <<"resource:types.beta.agent_mcp_call_item:AgentMcpCallItem">>}},
+        {<<"computer_use_call">>,
+            {chat, <<"resource:types.beta.agent_session_item:ComputerUseCallItemResource">>}},
+        {<<"computer_use_approval_request">>,
+            {chat,
+                <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResource">>}},
+        {<<"computer_use_approval_request_result">>,
+            {chat,
+                <<"resource:types.beta.agent_session_item:ComputerUseApprovalRequestResultItemResource">>}},
+        {<<"web_search_call">>,
+            {chat, <<"resource:types.beta.agent_web_search_call_item:AgentWebSearchCallItem">>}},
+        {<<"command_execution">>,
+            {chat,
+                <<"resource:types.beta.agent_command_execution_item:AgentCommandExecutionItem">>}},
+        {<<"create_subagent_call">>,
+            {chat,
+                <<"resource:types.beta.agent_create_subagent_call_item:AgentCreateSubagentCallItem">>}},
+        {<<"send_subagent_input_call">>,
+            {chat,
+                <<"resource:types.beta.agent_send_subagent_input_call_item:AgentSendSubagentInputCallItem">>}},
+        {<<"resume_subagent_call">>,
+            {chat,
+                <<"resource:types.beta.agent_resume_subagent_call_item:AgentResumeSubagentCallItem">>}},
+        {<<"wait_for_subagents_call">>,
+            {chat,
+                <<"resource:types.beta.agent_wait_for_subagents_call_item:AgentWaitForSubagentsCallItem">>}},
+        {<<"interrupt_subagent_call">>,
+            {chat,
+                <<"resource:types.beta.agent_interrupt_subagent_call_item:AgentInterruptSubagentCallItem">>}},
+        {<<"close_subagent_call">>,
+            {chat,
+                <<"resource:types.beta.agent_close_subagent_call_item:AgentCloseSubagentCallItem">>}}
+    ]};
+media_type(beta_agents_sessions_subagents_turns_list) ->
+    {chat, <<"resource:types.beta.agents.sessions.turn:Turn">>};
+media_type(beta_agents_sessions_subagents_turns_retrieve) ->
+    {chat, <<"resource:types.beta.agents.sessions.turn:Turn">>};
+media_type(beta_agents_sessions_subagents_turns_items_list) ->
+    {chat_union, [
+        {<<"message">>,
+            {chat, <<"resource:types.beta.agent_session_message:AgentSessionMessage">>}},
+        {<<"reasoning">>,
+            {chat, <<"resource:types.beta.agent_reasoning_item:AgentReasoningItem">>}},
+        {<<"function_call">>,
+            {chat, <<"resource:types.beta.agent_function_call_item:AgentFunctionCallItem">>}},
+        {<<"function_call_output">>,
+            {chat, <<"resource:types.beta.agent_session_item:FunctionCallOutputItemResource">>}},
+        {<<"agent_message">>,
+            {chat, <<"resource:types.beta.agent_session_item:AgentMessageItemResource">>}},
+        {<<"mcp_call">>, {chat, <<"resource:types.beta.agent_mcp_call_item:AgentMcpCallItem">>}},
+        {<<"computer_use_call">>,
+            {chat, <<"resource:types.beta.agent_session_item:ComputerUseCallItemResource">>}},
+        {<<"computer_use_approval_request">>,
+            {chat,
+                <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResource">>}},
+        {<<"computer_use_approval_request_result">>,
+            {chat,
+                <<"resource:types.beta.agent_session_item:ComputerUseApprovalRequestResultItemResource">>}},
+        {<<"web_search_call">>,
+            {chat, <<"resource:types.beta.agent_web_search_call_item:AgentWebSearchCallItem">>}},
+        {<<"command_execution">>,
+            {chat,
+                <<"resource:types.beta.agent_command_execution_item:AgentCommandExecutionItem">>}},
+        {<<"create_subagent_call">>,
+            {chat,
+                <<"resource:types.beta.agent_create_subagent_call_item:AgentCreateSubagentCallItem">>}},
+        {<<"send_subagent_input_call">>,
+            {chat,
+                <<"resource:types.beta.agent_send_subagent_input_call_item:AgentSendSubagentInputCallItem">>}},
+        {<<"resume_subagent_call">>,
+            {chat,
+                <<"resource:types.beta.agent_resume_subagent_call_item:AgentResumeSubagentCallItem">>}},
+        {<<"wait_for_subagents_call">>,
+            {chat,
+                <<"resource:types.beta.agent_wait_for_subagents_call_item:AgentWaitForSubagentsCallItem">>}},
+        {<<"interrupt_subagent_call">>,
+            {chat,
+                <<"resource:types.beta.agent_interrupt_subagent_call_item:AgentInterruptSubagentCallItem">>}},
+        {<<"close_subagent_call">>,
+            {chat,
+                <<"resource:types.beta.agent_close_subagent_call_item:AgentCloseSubagentCallItem">>}}
+    ]};
+media_type(beta_agents_sessions_traces_list) ->
+    {chat, <<"resource:types.beta.agents.sessions.session_trace:SessionTrace">>};
+media_type(beta_agents_sessions_turns_list) ->
+    {chat, <<"resource:types.beta.agents.sessions.turn:Turn">>};
+media_type(beta_agents_sessions_turns_retrieve) ->
+    {chat, <<"resource:types.beta.agents.sessions.turn:Turn">>};
+media_type(beta_agents_sessions_turns_items_list) ->
+    {chat_union, [
+        {<<"message">>,
+            {chat, <<"resource:types.beta.agent_session_message:AgentSessionMessage">>}},
+        {<<"reasoning">>,
+            {chat, <<"resource:types.beta.agent_reasoning_item:AgentReasoningItem">>}},
+        {<<"function_call">>,
+            {chat, <<"resource:types.beta.agent_function_call_item:AgentFunctionCallItem">>}},
+        {<<"function_call_output">>,
+            {chat, <<"resource:types.beta.agent_session_item:FunctionCallOutputItemResource">>}},
+        {<<"agent_message">>,
+            {chat, <<"resource:types.beta.agent_session_item:AgentMessageItemResource">>}},
+        {<<"mcp_call">>, {chat, <<"resource:types.beta.agent_mcp_call_item:AgentMcpCallItem">>}},
+        {<<"computer_use_call">>,
+            {chat, <<"resource:types.beta.agent_session_item:ComputerUseCallItemResource">>}},
+        {<<"computer_use_approval_request">>,
+            {chat,
+                <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResource">>}},
+        {<<"computer_use_approval_request_result">>,
+            {chat,
+                <<"resource:types.beta.agent_session_item:ComputerUseApprovalRequestResultItemResource">>}},
+        {<<"web_search_call">>,
+            {chat, <<"resource:types.beta.agent_web_search_call_item:AgentWebSearchCallItem">>}},
+        {<<"command_execution">>,
+            {chat,
+                <<"resource:types.beta.agent_command_execution_item:AgentCommandExecutionItem">>}},
+        {<<"create_subagent_call">>,
+            {chat,
+                <<"resource:types.beta.agent_create_subagent_call_item:AgentCreateSubagentCallItem">>}},
+        {<<"send_subagent_input_call">>,
+            {chat,
+                <<"resource:types.beta.agent_send_subagent_input_call_item:AgentSendSubagentInputCallItem">>}},
+        {<<"resume_subagent_call">>,
+            {chat,
+                <<"resource:types.beta.agent_resume_subagent_call_item:AgentResumeSubagentCallItem">>}},
+        {<<"wait_for_subagents_call">>,
+            {chat,
+                <<"resource:types.beta.agent_wait_for_subagents_call_item:AgentWaitForSubagentsCallItem">>}},
+        {<<"interrupt_subagent_call">>,
+            {chat,
+                <<"resource:types.beta.agent_interrupt_subagent_call_item:AgentInterruptSubagentCallItem">>}},
+        {<<"close_subagent_call">>,
+            {chat,
+                <<"resource:types.beta.agent_close_subagent_call_item:AgentCloseSubagentCallItem">>}}
+    ]};
+media_type(beta_agents_vaults_create) ->
+    {chat, <<"resource:types.beta.agents.vault:Vault">>};
+media_type(beta_agents_vaults_delete) ->
+    {chat, <<"resource:types.beta.agents.vault_deleted:VaultDeleted">>};
+media_type(beta_agents_vaults_list) ->
+    {chat, <<"resource:types.beta.agents.vault:Vault">>};
+media_type(beta_agents_vaults_retrieve) ->
+    {chat, <<"resource:types.beta.agents.vault:Vault">>};
+media_type(beta_agents_vaults_update) ->
+    {chat, <<"resource:types.beta.agents.vault:Vault">>};
+media_type(beta_agents_vaults_credentials_create) ->
+    {chat, <<"resource:types.beta.agents.vaults.credential:Credential">>};
+media_type(beta_agents_vaults_credentials_delete) ->
+    {chat, <<"resource:types.beta.agents.vaults.credential_deleted:CredentialDeleted">>};
+media_type(beta_agents_vaults_credentials_list) ->
+    {chat, <<"resource:types.beta.agents.vaults.credential:Credential">>};
+media_type(beta_agents_vaults_credentials_retrieve) ->
+    {chat, <<"resource:types.beta.agents.vaults.credential:Credential">>};
+media_type(beta_agents_vaults_credentials_update) ->
+    {chat, <<"resource:types.beta.agents.vaults.credential:Credential">>};
+media_type(beta_chatkit_sessions_cancel) ->
+    {chat, <<"resource:types.beta.chatkit.chat_session:ChatSession">>};
+media_type(beta_chatkit_sessions_create) ->
+    {chat, <<"resource:types.beta.chatkit.chat_session:ChatSession">>};
+media_type(beta_chatkit_threads_delete) ->
+    {chat, <<"resource:types.beta.chatkit.thread_delete_response:ThreadDeleteResponse">>};
+media_type(beta_chatkit_threads_list) ->
+    {chat, <<"resource:types.beta.chatkit.chatkit_thread:ChatKitThread">>};
+media_type(beta_chatkit_threads_list_items) ->
+    {chat_union, [
+        {<<"chatkit.user_message">>,
+            {chat,
+                <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:ChatKitThreadUserMessageItem">>}},
+        {<<"chatkit.assistant_message">>,
+            {chat,
+                <<"resource:types.beta.chatkit.chatkit_thread_assistant_message_item:ChatKitThreadAssistantMessageItem">>}},
+        {<<"chatkit.widget">>,
+            {chat, <<"resource:types.beta.chatkit.chatkit_widget_item:ChatKitWidgetItem">>}},
+        {<<"chatkit.client_tool_call">>,
+            {chat,
+                <<"resource:types.beta.chatkit.chatkit_thread_item_list:DataChatKitClientToolCall">>}},
+        {<<"chatkit.task">>,
+            {chat, <<"resource:types.beta.chatkit.chatkit_thread_item_list:DataChatKitTask">>}},
+        {<<"chatkit.task_group">>,
+            {chat, <<"resource:types.beta.chatkit.chatkit_thread_item_list:DataChatKitTaskGroup">>}}
+    ]};
+media_type(beta_chatkit_threads_retrieve) ->
+    {chat, <<"resource:types.beta.chatkit.chatkit_thread:ChatKitThread">>};
+media_type(beta_responses_cancel) ->
+    {chat, <<"resource:types.beta.beta_response:BetaResponse">>};
+media_type(beta_responses_compact) ->
+    {chat, <<"resource:types.beta.beta_compacted_response:BetaCompactedResponse">>};
+media_type(beta_responses_create) ->
+    {chat, <<"resource:types.beta.beta_response:BetaResponse">>};
+media_type(beta_responses_retrieve) ->
+    {chat, <<"resource:types.beta.beta_response:BetaResponse">>};
+media_type(beta_responses_input_items_list) ->
+    {chat_union, [
+        {<<"message">>,
+            {chat,
+                <<"resource:types.beta.beta_response_input_message_item:BetaResponseInputMessageItem">>}},
+        {<<"message">>,
+            {chat,
+                <<"resource:types.beta.beta_response_output_message:BetaResponseOutputMessage">>}},
+        {<<"file_search_call">>,
+            {chat,
+                <<"resource:types.beta.beta_response_file_search_tool_call:BetaResponseFileSearchToolCall">>}},
+        {<<"computer_call">>,
+            {chat,
+                <<"resource:types.beta.beta_response_computer_tool_call:BetaResponseComputerToolCall">>}},
+        {<<"computer_call_output">>,
+            {chat,
+                <<"resource:types.beta.beta_response_computer_tool_call_output_item:BetaResponseComputerToolCallOutputItem">>}},
+        {<<"web_search_call">>,
+            {chat,
+                <<"resource:types.beta.beta_response_function_web_search:BetaResponseFunctionWebSearch">>}},
+        {<<"function_call">>,
+            {chat,
+                <<"resource:types.beta.beta_response_function_tool_call_item:BetaResponseFunctionToolCallItem">>}},
+        {<<"function_call_output">>,
+            {chat,
+                <<"resource:types.beta.beta_response_function_tool_call_output_item:BetaResponseFunctionToolCallOutputItem">>}},
+        {<<"agent_message">>, {chat, <<"resource:types.beta.beta_response_item:AgentMessage">>}},
+        {<<"multi_agent_call">>,
+            {chat, <<"resource:types.beta.beta_response_item:MultiAgentCall">>}},
+        {<<"multi_agent_call_output">>,
+            {chat, <<"resource:types.beta.beta_response_item:MultiAgentCallOutput">>}},
+        {<<"tool_search_call">>,
+            {chat,
+                <<"resource:types.beta.beta_response_tool_search_call:BetaResponseToolSearchCall">>}},
+        {<<"tool_search_output">>,
+            {chat,
+                <<"resource:types.beta.beta_response_tool_search_output_item:BetaResponseToolSearchOutputItem">>}},
+        {<<"additional_tools">>,
+            {chat, <<"resource:types.beta.beta_response_item:AdditionalTools">>}},
+        {<<"configuration_update">>,
+            {chat,
+                <<"resource:types.beta.beta_response_configuration_update_item:BetaResponseConfigurationUpdateItem">>}},
+        {<<"reasoning">>,
+            {chat,
+                <<"resource:types.beta.beta_response_reasoning_item:BetaResponseReasoningItem">>}},
+        {<<"program">>, {chat, <<"resource:types.beta.beta_response_item:Program">>}},
+        {<<"program_output">>, {chat, <<"resource:types.beta.beta_response_item:ProgramOutput">>}},
+        {<<"compaction">>,
+            {chat,
+                <<"resource:types.beta.beta_response_compaction_item:BetaResponseCompactionItem">>}},
+        {<<"image_generation_call">>,
+            {chat, <<"resource:types.beta.beta_response_item:ImageGenerationCall">>}},
+        {<<"code_interpreter_call">>,
+            {chat,
+                <<"resource:types.beta.beta_response_code_interpreter_tool_call:BetaResponseCodeInterpreterToolCall">>}},
+        {<<"local_shell_call">>,
+            {chat, <<"resource:types.beta.beta_response_item:LocalShellCall">>}},
+        {<<"local_shell_call_output">>,
+            {chat, <<"resource:types.beta.beta_response_item:LocalShellCallOutput">>}},
+        {<<"shell_call">>,
+            {chat,
+                <<"resource:types.beta.beta_response_function_shell_tool_call:BetaResponseFunctionShellToolCall">>}},
+        {<<"shell_call_output">>,
+            {chat,
+                <<"resource:types.beta.beta_response_function_shell_tool_call_output:BetaResponseFunctionShellToolCallOutput">>}},
+        {<<"apply_patch_call">>,
+            {chat,
+                <<"resource:types.beta.beta_response_apply_patch_tool_call:BetaResponseApplyPatchToolCall">>}},
+        {<<"apply_patch_call_output">>,
+            {chat,
+                <<"resource:types.beta.beta_response_apply_patch_tool_call_output:BetaResponseApplyPatchToolCallOutput">>}},
+        {<<"mcp_list_tools">>, {chat, <<"resource:types.beta.beta_response_item:McpListTools">>}},
+        {<<"mcp_approval_request">>,
+            {chat, <<"resource:types.beta.beta_response_item:McpApprovalRequest">>}},
+        {<<"mcp_approval_response">>,
+            {chat, <<"resource:types.beta.beta_response_item:McpApprovalResponse">>}},
+        {<<"mcp_call">>, {chat, <<"resource:types.beta.beta_response_item:McpCall">>}},
+        {<<"custom_tool_call">>,
+            {chat,
+                <<"resource:types.beta.beta_response_custom_tool_call_item:BetaResponseCustomToolCallItem">>}},
+        {<<"custom_tool_call_output">>,
+            {chat,
+                <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}}
+    ]};
+media_type(beta_responses_input_tokens_count) ->
+    {chat, <<"resource:types.beta.responses.input_token_count_response:InputTokenCountResponse">>};
+media_type(beta_agent_event) ->
+    {chat_union, [
+        {<<"error">>,
+            {chat, <<"resource:types.beta.agent_session_error_event:AgentSessionErrorEvent">>}},
+        {<<"agent.session.environment.ready">>,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_ready_event:AgentSessionEnvironmentReadyEvent">>}},
+        {<<"agent.session.environment.suspended">>,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_suspended_event:AgentSessionEnvironmentSuspendedEvent">>}},
+        {<<"agent.session.environment.expired">>,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_expired_event:AgentSessionEnvironmentExpiredEvent">>}},
+        {<<"agent.session.environment.reset">>,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_reset_event:AgentSessionEnvironmentResetEvent">>}},
+        {<<"agent.output.command_execution_output.delta">>,
+            {chat,
+                <<"resource:types.beta.agent_output_command_execution_output_delta_event:AgentOutputCommandExecutionOutputDeltaEvent">>}},
+        {<<"agent.session.created">>,
+            {chat, <<"resource:types.beta.agent_session_created_event:AgentSessionCreatedEvent">>}},
+        {<<"agent.session.turn.created">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_created_event:AgentSessionTurnCreatedEvent">>}},
+        {<<"agent.session.turn.in_progress">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_in_progress_event:AgentSessionTurnInProgressEvent">>}},
+        {<<"agent.session.turn.completed">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_completed_event:AgentSessionTurnCompletedEvent">>}},
+        {<<"agent.session.turn.failed">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_failed_event:AgentSessionTurnFailedEvent">>}},
+        {<<"agent.session.turn.cancelled">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_cancelled_event:AgentSessionTurnCancelledEvent">>}},
+        {<<"agent.session.turn.item.added">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_item_added_event:AgentSessionTurnItemAddedEvent">>}},
+        {<<"agent.session.idle">>,
+            {chat, <<"resource:types.beta.agent_session_idle_event:AgentSessionIdleEvent">>}},
+        {<<"agent.session.in_progress">>,
+            {chat,
+                <<"resource:types.beta.agent_session_in_progress_event:AgentSessionInProgressEvent">>}},
+        {<<"agent.session.requires_action">>,
+            {chat,
+                <<"resource:types.beta.agent_session_requires_action_event:AgentSessionRequiresActionEvent">>}},
+        {<<"agent.session.failed">>,
+            {chat, <<"resource:types.beta.agent_session_failed_event:AgentSessionFailedEvent">>}},
+        {<<"agent.session.environment.pending">>,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_pending_event:AgentSessionEnvironmentPendingEvent">>}},
+        {<<"agent.session.environment.connected">>,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_connected_event:AgentSessionEnvironmentConnectedEvent">>}},
+        {<<"agent.session.environment.disconnected">>,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_disconnected_event:AgentSessionEnvironmentDisconnectedEvent">>}},
+        {<<"agent.session.environment.failed">>,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_failed_event:AgentSessionEnvironmentFailedEvent">>}},
+        {<<"agent.session.subagent.created">>,
+            {chat,
+                <<"resource:types.beta.agent_session_subagent_created_event:AgentSessionSubagentCreatedEvent">>}},
+        {<<"agent.session.subagent.active">>,
+            {chat,
+                <<"resource:types.beta.agent_session_subagent_active_event:AgentSessionSubagentActiveEvent">>}},
+        {<<"agent.session.subagent.closed">>,
+            {chat,
+                <<"resource:types.beta.agent_session_subagent_closed_event:AgentSessionSubagentClosedEvent">>}},
+        {<<"agent.session.turn.item.done">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_item_done_event:AgentSessionTurnItemDoneEvent">>}},
+        {<<"agent.session.turn.content_part.added">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_content_part_added_event:AgentSessionTurnContentPartAddedEvent">>}},
+        {<<"agent.session.turn.content_part.done">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_content_part_done_event:AgentSessionTurnContentPartDoneEvent">>}},
+        {<<"agent.session.turn.output_text.delta">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_output_text_delta_event:AgentSessionTurnOutputTextDeltaEvent">>}},
+        {<<"agent.session.turn.output_text.done">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_output_text_done_event:AgentSessionTurnOutputTextDoneEvent">>}},
+        {<<"agent.session.turn.reasoning_summary_part.added">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_reasoning_summary_part_added_event:AgentSessionTurnReasoningSummaryPartAddedEvent">>}},
+        {<<"agent.session.turn.reasoning_summary_part.done">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_reasoning_summary_part_done_event:AgentSessionTurnReasoningSummaryPartDoneEvent">>}},
+        {<<"agent.session.turn.reasoning_summary_text.delta">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_reasoning_summary_text_delta_event:AgentSessionTurnReasoningSummaryTextDeltaEvent">>}},
+        {<<"agent.session.turn.reasoning_summary_text.done">>,
+            {chat,
+                <<"resource:types.beta.agent_session_turn_reasoning_summary_text_done_event:AgentSessionTurnReasoningSummaryTextDoneEvent">>}}
+    ]};
+media_type(beta_response_event) ->
+    {chat_union, [
+        {<<"response.audio.delta">>,
+            {chat,
+                <<"resource:types.beta.beta_response_audio_delta_event:BetaResponseAudioDeltaEvent">>}},
+        {<<"response.audio.done">>,
+            {chat,
+                <<"resource:types.beta.beta_response_audio_done_event:BetaResponseAudioDoneEvent">>}},
+        {<<"response.audio.transcript.delta">>,
+            {chat,
+                <<"resource:types.beta.beta_response_audio_transcript_delta_event:BetaResponseAudioTranscriptDeltaEvent">>}},
+        {<<"response.audio.transcript.done">>,
+            {chat,
+                <<"resource:types.beta.beta_response_audio_transcript_done_event:BetaResponseAudioTranscriptDoneEvent">>}},
+        {<<"response.code_interpreter_call_code.delta">>,
+            {chat,
+                <<"resource:types.beta.beta_response_code_interpreter_call_code_delta_event:BetaResponseCodeInterpreterCallCodeDeltaEvent">>}},
+        {<<"response.code_interpreter_call_code.done">>,
+            {chat,
+                <<"resource:types.beta.beta_response_code_interpreter_call_code_done_event:BetaResponseCodeInterpreterCallCodeDoneEvent">>}},
+        {<<"response.code_interpreter_call.completed">>,
+            {chat,
+                <<"resource:types.beta.beta_response_code_interpreter_call_completed_event:BetaResponseCodeInterpreterCallCompletedEvent">>}},
+        {<<"response.code_interpreter_call.in_progress">>,
+            {chat,
+                <<"resource:types.beta.beta_response_code_interpreter_call_in_progress_event:BetaResponseCodeInterpreterCallInProgressEvent">>}},
+        {<<"response.code_interpreter_call.interpreting">>,
+            {chat,
+                <<"resource:types.beta.beta_response_code_interpreter_call_interpreting_event:BetaResponseCodeInterpreterCallInterpretingEvent">>}},
+        {<<"response.compaction.compacting">>,
+            {chat,
+                <<"resource:types.beta.beta_response_compaction_compacting_event:BetaResponseCompactionCompactingEvent">>}},
+        {<<"response.completed">>,
+            {chat,
+                <<"resource:types.beta.beta_response_completed_event:BetaResponseCompletedEvent">>}},
+        {<<"response.content_part.added">>,
+            {chat,
+                <<"resource:types.beta.beta_response_content_part_added_event:BetaResponseContentPartAddedEvent">>}},
+        {<<"response.content_part.done">>,
+            {chat,
+                <<"resource:types.beta.beta_response_content_part_done_event:BetaResponseContentPartDoneEvent">>}},
+        {<<"response.created">>,
+            {chat, <<"resource:types.beta.beta_response_created_event:BetaResponseCreatedEvent">>}},
+        {<<"error">>,
+            {chat, <<"resource:types.beta.beta_response_error_event:BetaResponseErrorEvent">>}},
+        {<<"response.file_search_call.completed">>,
+            {chat,
+                <<"resource:types.beta.beta_response_file_search_call_completed_event:BetaResponseFileSearchCallCompletedEvent">>}},
+        {<<"response.file_search_call.in_progress">>,
+            {chat,
+                <<"resource:types.beta.beta_response_file_search_call_in_progress_event:BetaResponseFileSearchCallInProgressEvent">>}},
+        {<<"response.file_search_call.searching">>,
+            {chat,
+                <<"resource:types.beta.beta_response_file_search_call_searching_event:BetaResponseFileSearchCallSearchingEvent">>}},
+        {<<"response.function_call_arguments.delta">>,
+            {chat,
+                <<"resource:types.beta.beta_response_function_call_arguments_delta_event:BetaResponseFunctionCallArgumentsDeltaEvent">>}},
+        {<<"response.function_call_arguments.done">>,
+            {chat,
+                <<"resource:types.beta.beta_response_function_call_arguments_done_event:BetaResponseFunctionCallArgumentsDoneEvent">>}},
+        {<<"response.shell_call_command.added">>,
+            {chat,
+                <<"resource:types.beta.beta_response_shell_call_command_added_event:BetaResponseShellCallCommandAddedEvent">>}},
+        {<<"response.shell_call_command.delta">>,
+            {chat,
+                <<"resource:types.beta.beta_response_shell_call_command_delta_event:BetaResponseShellCallCommandDeltaEvent">>}},
+        {<<"response.shell_call_command.done">>,
+            {chat,
+                <<"resource:types.beta.beta_response_shell_call_command_done_event:BetaResponseShellCallCommandDoneEvent">>}},
+        {<<"response.shell_call_output_content.delta">>,
+            {chat,
+                <<"resource:types.beta.beta_response_shell_call_output_content_delta_event:BetaResponseShellCallOutputContentDeltaEvent">>}},
+        {<<"response.shell_call_output_content.done">>,
+            {chat,
+                <<"resource:types.beta.beta_response_shell_call_output_content_done_event:BetaResponseShellCallOutputContentDoneEvent">>}},
+        {<<"response.in_progress">>,
+            {chat,
+                <<"resource:types.beta.beta_response_in_progress_event:BetaResponseInProgressEvent">>}},
+        {<<"response.failed">>,
+            {chat, <<"resource:types.beta.beta_response_failed_event:BetaResponseFailedEvent">>}},
+        {<<"response.incomplete">>,
+            {chat,
+                <<"resource:types.beta.beta_response_incomplete_event:BetaResponseIncompleteEvent">>}},
+        {<<"response.output_item.added">>,
+            {chat,
+                <<"resource:types.beta.beta_response_output_item_added_event:BetaResponseOutputItemAddedEvent">>}},
+        {<<"response.output_item.done">>,
+            {chat,
+                <<"resource:types.beta.beta_response_output_item_done_event:BetaResponseOutputItemDoneEvent">>}},
+        {<<"response.reasoning_summary_part.added">>,
+            {chat,
+                <<"resource:types.beta.beta_response_reasoning_summary_part_added_event:BetaResponseReasoningSummaryPartAddedEvent">>}},
+        {<<"response.reasoning_summary_part.done">>,
+            {chat,
+                <<"resource:types.beta.beta_response_reasoning_summary_part_done_event:BetaResponseReasoningSummaryPartDoneEvent">>}},
+        {<<"response.reasoning_summary_text.delta">>,
+            {chat,
+                <<"resource:types.beta.beta_response_reasoning_summary_text_delta_event:BetaResponseReasoningSummaryTextDeltaEvent">>}},
+        {<<"response.reasoning_summary_text.done">>,
+            {chat,
+                <<"resource:types.beta.beta_response_reasoning_summary_text_done_event:BetaResponseReasoningSummaryTextDoneEvent">>}},
+        {<<"response.reasoning_text.delta">>,
+            {chat,
+                <<"resource:types.beta.beta_response_reasoning_text_delta_event:BetaResponseReasoningTextDeltaEvent">>}},
+        {<<"response.reasoning_text.done">>,
+            {chat,
+                <<"resource:types.beta.beta_response_reasoning_text_done_event:BetaResponseReasoningTextDoneEvent">>}},
+        {<<"response.refusal.delta">>,
+            {chat,
+                <<"resource:types.beta.beta_response_refusal_delta_event:BetaResponseRefusalDeltaEvent">>}},
+        {<<"response.refusal.done">>,
+            {chat,
+                <<"resource:types.beta.beta_response_refusal_done_event:BetaResponseRefusalDoneEvent">>}},
+        {<<"response.output_text.delta">>,
+            {chat,
+                <<"resource:types.beta.beta_response_text_delta_event:BetaResponseTextDeltaEvent">>}},
+        {<<"response.output_text.done">>,
+            {chat,
+                <<"resource:types.beta.beta_response_text_done_event:BetaResponseTextDoneEvent">>}},
+        {<<"response.web_search_call.completed">>,
+            {chat,
+                <<"resource:types.beta.beta_response_web_search_call_completed_event:BetaResponseWebSearchCallCompletedEvent">>}},
+        {<<"response.web_search_call.in_progress">>,
+            {chat,
+                <<"resource:types.beta.beta_response_web_search_call_in_progress_event:BetaResponseWebSearchCallInProgressEvent">>}},
+        {<<"response.web_search_call.searching">>,
+            {chat,
+                <<"resource:types.beta.beta_response_web_search_call_searching_event:BetaResponseWebSearchCallSearchingEvent">>}},
+        {<<"response.image_generation_call.completed">>,
+            {chat,
+                <<"resource:types.beta.beta_response_image_gen_call_completed_event:BetaResponseImageGenCallCompletedEvent">>}},
+        {<<"response.image_generation_call.generating">>,
+            {chat,
+                <<"resource:types.beta.beta_response_image_gen_call_generating_event:BetaResponseImageGenCallGeneratingEvent">>}},
+        {<<"response.image_generation_call.in_progress">>,
+            {chat,
+                <<"resource:types.beta.beta_response_image_gen_call_in_progress_event:BetaResponseImageGenCallInProgressEvent">>}},
+        {<<"response.image_generation_call.partial_image">>,
+            {chat,
+                <<"resource:types.beta.beta_response_image_gen_call_partial_image_event:BetaResponseImageGenCallPartialImageEvent">>}},
+        {<<"response.mcp_call_arguments.delta">>,
+            {chat,
+                <<"resource:types.beta.beta_response_mcp_call_arguments_delta_event:BetaResponseMcpCallArgumentsDeltaEvent">>}},
+        {<<"response.mcp_call_arguments.done">>,
+            {chat,
+                <<"resource:types.beta.beta_response_mcp_call_arguments_done_event:BetaResponseMcpCallArgumentsDoneEvent">>}},
+        {<<"response.mcp_call.completed">>,
+            {chat,
+                <<"resource:types.beta.beta_response_mcp_call_completed_event:BetaResponseMcpCallCompletedEvent">>}},
+        {<<"response.mcp_call.failed">>,
+            {chat,
+                <<"resource:types.beta.beta_response_mcp_call_failed_event:BetaResponseMcpCallFailedEvent">>}},
+        {<<"response.mcp_call.in_progress">>,
+            {chat,
+                <<"resource:types.beta.beta_response_mcp_call_in_progress_event:BetaResponseMcpCallInProgressEvent">>}},
+        {<<"response.mcp_list_tools.completed">>,
+            {chat,
+                <<"resource:types.beta.beta_response_mcp_list_tools_completed_event:BetaResponseMcpListToolsCompletedEvent">>}},
+        {<<"response.mcp_list_tools.failed">>,
+            {chat,
+                <<"resource:types.beta.beta_response_mcp_list_tools_failed_event:BetaResponseMcpListToolsFailedEvent">>}},
+        {<<"response.mcp_list_tools.in_progress">>,
+            {chat,
+                <<"resource:types.beta.beta_response_mcp_list_tools_in_progress_event:BetaResponseMcpListToolsInProgressEvent">>}},
+        {<<"response.output_text.annotation.added">>,
+            {chat,
+                <<"resource:types.beta.beta_response_output_text_annotation_added_event:BetaResponseOutputTextAnnotationAddedEvent">>}},
+        {<<"response.queued">>,
+            {chat, <<"resource:types.beta.beta_response_queued_event:BetaResponseQueuedEvent">>}},
+        {<<"response.custom_tool_call_input.delta">>,
+            {chat,
+                <<"resource:types.beta.beta_response_custom_tool_call_input_delta_event:BetaResponseCustomToolCallInputDeltaEvent">>}},
+        {<<"response.custom_tool_call_input.done">>,
+            {chat,
+                <<"resource:types.beta.beta_response_custom_tool_call_input_done_event:BetaResponseCustomToolCallInputDoneEvent">>}}
+    ]};
 media_type(completion) ->
     {chat, <<"resource:types.completion:Completion">>};
 media_type(container_create_response) ->
@@ -1806,7 +2761,8 @@ field({Wire, Name, Default, Child}, Data, Opts, Acc) ->
         {ok, V} ->
             Drop =
                 exclude_null(V, Opts) orelse
-                    (maps:get(exclude_defaults, Opts) andalso Default =:= null andalso V =:= null),
+                    (maps:get(exclude_defaults, Opts) andalso
+                        ((Default =:= null andalso V =:= null) orelse Default =:= {factory, V})),
             case Drop of
                 true ->
                     Acc;
@@ -2230,6 +3186,8 @@ input_message_variant(Data) ->
     ) =/= error.
 
 -spec child(openai_request:json_value(), descriptor(), options()) -> openai_request:json_value().
+child(Value, {chat, <<"resource:types.beta.", _/binary>>} = Type, Options) when is_map(Value) ->
+    model(Value, Type, Options#{unchecked => model_unchecked(Value, Type)});
 child(null, _, _) ->
     null;
 child(true, chat_float, _) ->
@@ -17767,6 +18725,6907 @@ checks(
         {<<"deleted">>, boolean},
         {<<"object">>, {enum, [<<"organization.workload_identity_federation_rule.deleted">>]}}
     ];
+checks({chat, <<"resource:types.beta.agent:Agent">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"instructions">>, {one_of, [string, null]}},
+        {<<"metadata">>, {object, string}},
+        {<<"model">>, string},
+        {<<"multi_agent">>, {model, <<"resource:types.beta.multi_agent_config:MultiAgentConfig">>}},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"agent">>]}},
+        {<<"reasoning">>, {model, <<"resource:types.beta.agent_reasoning:AgentReasoning">>}},
+        {<<"service_tier">>,
+            {enum, [
+                <<"auto">>, <<"default">>, <<"flex">>, <<"priority">>, <<"fast">>, <<"ultrafast">>
+            ]}},
+        {<<"text">>, {model, <<"resource:types.beta.agent_text:AgentText">>}},
+        {<<"tools">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceFunction">>},
+                    {model,
+                        <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceToolSearch">>},
+                    {model,
+                        <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceProgrammaticToolCalling">>},
+                    {model,
+                        <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceMcp">>},
+                    {model,
+                        <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceWebSearch">>},
+                    {model,
+                        <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceComputerUse">>},
+                    {model,
+                        <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceAutomations">>}
+                ]}}},
+        {<<"updated_at">>, integer},
+        {<<"compaction">>, {one_of, [{model, <<"resource:types.beta.agent:Compaction">>}, null]}},
+        {<<"experimental">>,
+            {one_of, [{model, <<"resource:types.beta.agent:Experimental">>}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.agent:Compaction">>}) ->
+    [{<<"async">>, boolean}];
+checks({chat, <<"resource:types.beta.agent:Experimental">>}) ->
+    [{<<"time_awareness">>, boolean}];
+checks({chat, <<"resource:types.beta.agent_close_subagent_call_item:AgentCloseSubagentCallItem">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"recipient_agent_id">>, string},
+        {<<"sender_agent_id">>, string},
+        {<<"status">>,
+            {enum, [<<"in_progress">>, <<"completed">>, <<"failed">>, <<"incomplete">>]}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"close_subagent_call">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_command_execution_item:AgentCommandExecutionItem">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"command">>, string},
+        {<<"cwd">>, {one_of, [string, null]}},
+        {<<"duration_ms">>, {one_of, [integer, null]}},
+        {<<"exit_code">>, {one_of, [integer, null]}},
+        {<<"output">>, {one_of, [string, null]}},
+        {<<"status">>,
+            {enum, [<<"in_progress">>, <<"completed">>, <<"failed">>, <<"incomplete">>]}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"command_execution">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_content:EncryptedContentResource">>}) ->
+    [
+        {<<"encrypted_content">>, string},
+        {<<"type">>, {enum, [<<"encrypted_content">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.agent_create_subagent_call_item:AgentCreateSubagentCallItem">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"agent_id">>, string},
+        {<<"content">>,
+            {array,
+                {one_of, [
+                    {model, <<"resource:types.beta.output_text:OutputText">>},
+                    {model, <<"resource:types.beta.agent_content:EncryptedContentResource">>}
+                ]}}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"reasoning_effort">>, {one_of, [string, null]}},
+        {<<"status">>,
+            {enum, [<<"in_progress">>, <<"completed">>, <<"failed">>, <<"incomplete">>]}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"create_subagent_call">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_deleted:AgentDeleted">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"agent.deleted">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_function_call_item:AgentFunctionCallItem">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"arguments">>, any},
+        {<<"call_id">>, string},
+        {<<"name">>, string},
+        {<<"status">>,
+            {enum, [<<"in_progress">>, <<"completed">>, <<"failed">>, <<"incomplete">>]}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"function_call">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_interrupt_subagent_call_item:AgentInterruptSubagentCallItem">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"recipient_agent_id">>, string},
+        {<<"sender_agent_id">>, string},
+        {<<"status">>,
+            {enum, [<<"in_progress">>, <<"completed">>, <<"failed">>, <<"incomplete">>]}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"interrupt_subagent_call">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_mcp_call_item:AgentMcpCallItem">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"arguments">>, any},
+        {<<"error">>, any},
+        {<<"name">>, string},
+        {<<"output">>, any},
+        {<<"server_label">>, string},
+        {<<"status">>,
+            {enum, [<<"in_progress">>, <<"completed">>, <<"failed">>, <<"incomplete">>]}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"mcp_call">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_output_command_execution_output_delta_event:AgentOutputCommandExecutionOutputDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, string},
+        {<<"event_id">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"session_id">>, string},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.output.command_execution_output.delta">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.agent_output_item:BrowserAuthenticationRequestItemResource">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"request">>,
+            {model,
+                <<"resource:types.beta.agent_output_item:BrowserAuthenticationRequestItemResourceRequest">>}},
+        {<<"request_id">>, string},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"computer_use_approval_request">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_output_item:BrowserAuthenticationRequestItemResourceRequest">>}
+) ->
+    [
+        {<<"credential_origin">>, {one_of, [string, null]}},
+        {<<"fields">>,
+            {array,
+                {model,
+                    <<"resource:types.beta.agent_output_item:BrowserAuthenticationRequestItemResourceRequestField">>}}},
+        {<<"options">>,
+            {array,
+                {model,
+                    <<"resource:types.beta.agent_output_item:BrowserAuthenticationRequestItemResourceRequestOption">>}}},
+        {<<"reason">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"browser_authentication">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_output_item:BrowserAuthenticationRequestItemResourceRequestField">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"label">>, string},
+        {<<"required">>, boolean},
+        {<<"type">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_output_item:BrowserAuthenticationRequestItemResourceRequestOption">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"field_ids">>, {array, string}},
+        {<<"label">>, string}
+    ];
+checks({chat, <<"resource:types.beta.agent_output_item:ComputerUseCallItemResource">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"output">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agent_output_item:ComputerUseCallItemResourceOutput">>},
+                null
+            ]}},
+        {<<"status">>,
+            {enum, [<<"in_progress">>, <<"completed">>, <<"failed">>, <<"incomplete">>]}},
+        {<<"title">>, {one_of, [string, null]}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"computer_use_call">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_output_item:ComputerUseCallItemResourceOutput">>}) ->
+    [
+        {<<"image_url">>, string},
+        {<<"type">>, {enum, [<<"computer_screenshot">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_reasoning:AgentReasoning">>}) ->
+    [
+        {<<"effort">>,
+            {one_of, [
+                {enum, [
+                    <<"none">>,
+                    <<"minimal">>,
+                    <<"low">>,
+                    <<"medium">>,
+                    <<"high">>,
+                    <<"xhigh">>,
+                    <<"max">>
+                ]},
+                null
+            ]}},
+        {<<"summary">>, {one_of, [{enum, [<<"concise">>, <<"detailed">>, <<"auto">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_reasoning_item:AgentReasoningItem">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"status">>,
+            {one_of, [{enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}, null]}},
+        {<<"summary">>, {array, {model, <<"resource:types.beta.summary_text:SummaryText">>}}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"reasoning">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.agent_resume_subagent_call_item:AgentResumeSubagentCallItem">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"recipient_agent_id">>, string},
+        {<<"sender_agent_id">>, string},
+        {<<"status">>,
+            {enum, [<<"in_progress">>, <<"completed">>, <<"failed">>, <<"incomplete">>]}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"resume_subagent_call">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_send_subagent_input_call_item:AgentSendSubagentInputCallItem">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"content">>,
+            {array,
+                {one_of, [
+                    {model, <<"resource:types.beta.output_text:OutputText">>},
+                    {model, <<"resource:types.beta.agent_content:EncryptedContentResource">>}
+                ]}}},
+        {<<"recipient_agent_id">>, string},
+        {<<"sender_agent_id">>, string},
+        {<<"status">>,
+            {enum, [<<"in_progress">>, <<"completed">>, <<"failed">>, <<"incomplete">>]}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"send_subagent_input_call">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_session:Agent">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"instructions">>, {one_of, [string, null]}},
+        {<<"model">>, string},
+        {<<"multi_agent">>, {model, <<"resource:types.beta.multi_agent_config:MultiAgentConfig">>}},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"reasoning">>, {model, <<"resource:types.beta.agent_reasoning:AgentReasoning">>}},
+        {<<"service_tier">>,
+            {enum, [
+                <<"auto">>, <<"default">>, <<"flex">>, <<"priority">>, <<"fast">>, <<"ultrafast">>
+            ]}},
+        {<<"text">>, {model, <<"resource:types.beta.agent_text:AgentText">>}},
+        {<<"tools">>,
+            {array,
+                {one_of, [
+                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceFunction">>},
+                    {model,
+                        <<"resource:types.beta.agent_tool:AgentToolResourceProgrammaticToolCalling">>},
+                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceMcp">>},
+                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceWebSearch">>},
+                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceComputerUse">>},
+                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceAutomations">>}
+                ]}}},
+        {<<"compaction">>,
+            {one_of, [{model, <<"resource:types.beta.agent_session:AgentCompaction">>}, null]}},
+        {<<"experimental">>,
+            {one_of, [{model, <<"resource:types.beta.agent_session:AgentExperimental">>}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_session:AgentCompaction">>}) ->
+    [{<<"async">>, boolean}];
+checks({chat, <<"resource:types.beta.agent_session:AgentExperimental">>}) ->
+    [{<<"time_awareness">>, boolean}];
+checks({chat, <<"resource:types.beta.agent_session:AgentSession">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"agent">>, {model, <<"resource:types.beta.agent_session:Agent">>}},
+        {<<"created_at">>, integer},
+        {<<"environment">>,
+            {one_of, [
+                {model, <<"resource:types.beta.environment:EnvironmentResourceNone">>},
+                {model, <<"resource:types.beta.environment:EnvironmentResourceOpenAIHosted">>},
+                {model, <<"resource:types.beta.environment:EnvironmentResourceSelfHosted">>}
+            ]}},
+        {<<"error">>, {one_of, [string, null]}},
+        {<<"last_active_at">>, integer},
+        {<<"metadata">>, {object, string}},
+        {<<"object">>, {enum, [<<"agent.session">>]}},
+        {<<"required_actions">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceMcpApprovalRequest">>},
+                    {model,
+                        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequest">>},
+                    {model,
+                        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceFunctionCall">>},
+                    {model,
+                        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceEnvironmentConnection">>}
+                ]}}},
+        {<<"status">>,
+            {enum, [<<"idle">>, <<"in_progress">>, <<"requires_action">>, <<"failed">>]}},
+        {<<"usage">>, {one_of, [{model, <<"resource:types.beta.token_usage:TokenUsage">>}, null]}},
+        {<<"vault_ids">>, {array, string}},
+        {<<"prompt_cache_options">>,
+            {one_of, [{model, <<"resource:types.beta.agent_session:PromptCacheOptions">>}, null]}},
+        {<<"review">>, {one_of, [{enum, [<<"none">>, <<"auto_review">>]}, null]}},
+        {<<"spend_control">>,
+            {one_of, [{model, <<"resource:types.beta.agent_session:SpendControl">>}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_session:PromptCacheOptions">>}) ->
+    [{<<"ttl">>, {enum, [<<"30m">>, <<"12h">>]}}];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequest">>}
+) ->
+    [
+        {<<"request">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequestRequestComputerUseApprovalRequestKindResourceBrowserAuthentication">>},
+                {model,
+                    <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequestRequestComputerUseApprovalRequestKindResourceBrowserOriginAccess">>}
+            ]}},
+        {<<"request_id">>, string},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"computer_use_approval_request">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequestRequestComputerUseApprovalRequestKindResourceBrowserAuthentication">>}
+) ->
+    [
+        {<<"credential_origin">>, {one_of, [string, null]}},
+        {<<"fields">>,
+            {array,
+                {model,
+                    <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequestRequestComputerUseApprovalRequestKindResourceBrowserAuthenticationField">>}}},
+        {<<"options">>,
+            {array,
+                {model,
+                    <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequestRequestComputerUseApprovalRequestKindResourceBrowserAuthenticationOption">>}}},
+        {<<"reason">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"browser_authentication">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequestRequestComputerUseApprovalRequestKindResourceBrowserAuthenticationField">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"label">>, string},
+        {<<"required">>, boolean},
+        {<<"type">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequestRequestComputerUseApprovalRequestKindResourceBrowserAuthenticationOption">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"field_ids">>, {array, string}},
+        {<<"label">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequestRequestComputerUseApprovalRequestKindResourceBrowserOriginAccess">>}
+) ->
+    [
+        {<<"origin">>, string},
+        {<<"reason">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"browser_origin_access">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceEnvironmentConnection">>}
+) ->
+    [
+        {<<"environment_id">>, string},
+        {<<"type">>, {enum, [<<"environment_connection">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceFunctionCall">>}
+) ->
+    [
+        {<<"arguments">>, any},
+        {<<"call_id">>, string},
+        {<<"name">>, string},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"function_call">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceMcpApprovalRequest">>}
+) ->
+    [
+        {<<"request">>,
+            {model,
+                <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceMcpApprovalRequestRequest">>}},
+        {<<"request_id">>, string},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"mcp_approval_request">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceMcpApprovalRequestRequest">>}
+) ->
+    [
+        {<<"arguments">>, any},
+        {<<"message">>, string},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"server_label">>, string},
+        {<<"type">>, {enum, [<<"mcp_tool_call">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_session:SpendControl">>}) ->
+    [
+        {<<"consumed">>, {one_of, [integer, null]}},
+        {<<"limit">>, integer}
+    ];
+checks(
+    {chat, <<"resource:types.beta.agent_session_assistant_message:AgentSessionAssistantMessage">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"content">>, {array, {model, <<"resource:types.beta.output_text:OutputText">>}}},
+        {<<"phase">>, {one_of, [{enum, [<<"commentary">>, <<"final_answer">>]}, null]}},
+        {<<"role">>, {enum, [<<"assistant">>]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"message">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_session_created_event:AgentSessionCreatedEvent">>}) ->
+    [
+        {<<"event_id">>, string},
+        {<<"session">>, {model, <<"resource:types.beta.agent_session:AgentSession">>}},
+        {<<"type">>, {enum, [<<"agent.session.created">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_session_deleted:AgentSessionDeleted">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"agent.session.deleted">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_environment_connected_event:AgentSessionEnvironmentConnectedEvent">>}
+) ->
+    [
+        {<<"environment">>,
+            {model,
+                <<"resource:types.beta.agent_session_environment_state:AgentSessionEnvironmentState">>}},
+        {<<"event_id">>, string},
+        {<<"session_id">>, string},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.environment.connected">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_environment_disconnected_event:AgentSessionEnvironmentDisconnectedEvent">>}
+) ->
+    [
+        {<<"environment">>,
+            {model,
+                <<"resource:types.beta.agent_session_environment_state:AgentSessionEnvironmentState">>}},
+        {<<"event_id">>, string},
+        {<<"session_id">>, string},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.environment.disconnected">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_environment_expired_event:AgentSessionEnvironmentExpiredEvent">>}
+) ->
+    [
+        {<<"environment">>,
+            {model,
+                <<"resource:types.beta.agent_session_environment_state:AgentSessionEnvironmentState">>}},
+        {<<"event_id">>, string},
+        {<<"session_id">>, string},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.environment.expired">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_environment_failed_event:AgentSessionEnvironmentFailedEvent">>}
+) ->
+    [
+        {<<"environment">>,
+            {model,
+                <<"resource:types.beta.agent_session_environment_state:AgentSessionEnvironmentState">>}},
+        {<<"event_id">>, string},
+        {<<"session_id">>, string},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.environment.failed">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_environment_pending_event:AgentSessionEnvironmentPendingEvent">>}
+) ->
+    [
+        {<<"environment">>,
+            {model,
+                <<"resource:types.beta.agent_session_environment_state:AgentSessionEnvironmentState">>}},
+        {<<"event_id">>, string},
+        {<<"session_id">>, string},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.environment.pending">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_environment_ready_event:AgentSessionEnvironmentReadyEvent">>}
+) ->
+    [
+        {<<"environment">>,
+            {model,
+                <<"resource:types.beta.agent_session_environment_state:AgentSessionEnvironmentState">>}},
+        {<<"event_id">>, string},
+        {<<"session_id">>, string},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.environment.ready">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_environment_reset_event:AgentSessionEnvironmentResetEvent">>}
+) ->
+    [
+        {<<"environment_id">>, string},
+        {<<"event_id">>, string},
+        {<<"reset_count">>, integer},
+        {<<"session_id">>, string},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.environment.reset">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.agent_session_environment_state:AgentSessionEnvironmentState">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"error">>,
+            {one_of, [
+                {model, <<"resource:types.beta.agent_session_environment_state:Error">>}, null
+            ]}},
+        {<<"status">>,
+            {enum, [
+                <<"pending">>,
+                <<"ready">>,
+                <<"connected">>,
+                <<"disconnected">>,
+                <<"suspended">>,
+                <<"expired">>,
+                <<"failed">>
+            ]}},
+        {<<"type">>, string}
+    ];
+checks({chat, <<"resource:types.beta.agent_session_environment_state:Error">>}) ->
+    [
+        {<<"code">>, string},
+        {<<"message">>, string},
+        {<<"type">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_environment_suspended_event:AgentSessionEnvironmentSuspendedEvent">>}
+) ->
+    [
+        {<<"environment">>,
+            {model,
+                <<"resource:types.beta.agent_session_environment_state:AgentSessionEnvironmentState">>}},
+        {<<"event_id">>, string},
+        {<<"session_id">>, string},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.environment.suspended">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_session_error_event:AgentSessionErrorEvent">>}) ->
+    [
+        {<<"error">>, {model, <<"resource:types.beta.session_error:SessionError">>}},
+        {<<"event_id">>, string},
+        {<<"session_id">>, string},
+        {<<"type">>, {enum, [<<"error">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_session_failed_event:AgentSessionFailedEvent">>}) ->
+    [
+        {<<"event_id">>, string},
+        {<<"session">>, {model, <<"resource:types.beta.agent_session:AgentSession">>}},
+        {<<"type">>, {enum, [<<"agent.session.failed">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_session_idle_event:AgentSessionIdleEvent">>}) ->
+    [
+        {<<"event_id">>, string},
+        {<<"session">>, {model, <<"resource:types.beta.agent_session:AgentSession">>}},
+        {<<"type">>, {enum, [<<"agent.session.idle">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.agent_session_in_progress_event:AgentSessionInProgressEvent">>}
+) ->
+    [
+        {<<"event_id">>, string},
+        {<<"session">>, {model, <<"resource:types.beta.agent_session:AgentSession">>}},
+        {<<"type">>, {enum, [<<"agent.session.in_progress">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_session_item:AgentMessageItemResource">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"content">>,
+            {array,
+                {one_of, [
+                    {model, <<"resource:types.beta.output_text:OutputText">>},
+                    {model, <<"resource:types.beta.agent_content:EncryptedContentResource">>}
+                ]}}},
+        {<<"recipient_agent_id">>, string},
+        {<<"sender_agent_id">>, string},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"agent_message">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResource">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"request">>,
+            {model,
+                <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResourceRequest">>}},
+        {<<"request_id">>, string},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"computer_use_approval_request">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResourceRequest">>}
+) ->
+    [
+        {<<"credential_origin">>, {one_of, [string, null]}},
+        {<<"fields">>,
+            {array,
+                {model,
+                    <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResourceRequestField">>}}},
+        {<<"options">>,
+            {array,
+                {model,
+                    <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResourceRequestOption">>}}},
+        {<<"reason">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"browser_authentication">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResourceRequestField">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"label">>, string},
+        {<<"required">>, boolean},
+        {<<"type">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResourceRequestOption">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"field_ids">>, {array, string}},
+        {<<"label">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_item:ComputerUseApprovalRequestResultItemResource">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"request_id">>, string},
+        {<<"response">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agent_session_item:ComputerUseApprovalRequestResultItemResourceResponseComputerUseApprovalResponseKindResourceBrowserAuthenticationSubmitResource">>},
+                {model,
+                    <<"resource:types.beta.agent_session_item:ComputerUseApprovalRequestResultItemResourceResponseComputerUseApprovalResponseKindResourceBrowserAuthenticationCancelResource">>}
+            ]}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"computer_use_approval_request_result">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_item:ComputerUseApprovalRequestResultItemResourceResponseComputerUseApprovalResponseKindResourceBrowserAuthenticationCancelResource">>}
+) ->
+    [
+        {<<"action">>, {enum, [<<"cancel">>]}},
+        {<<"type">>, {enum, [<<"browser_authentication">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_item:ComputerUseApprovalRequestResultItemResourceResponseComputerUseApprovalResponseKindResourceBrowserAuthenticationSubmitResource">>}
+) ->
+    [
+        {<<"action">>, {enum, [<<"submit">>]}},
+        {<<"selected_option">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"browser_authentication">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_session_item:ComputerUseCallItemResource">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"output">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agent_session_item:ComputerUseCallItemResourceOutput">>},
+                null
+            ]}},
+        {<<"status">>,
+            {enum, [<<"in_progress">>, <<"completed">>, <<"failed">>, <<"incomplete">>]}},
+        {<<"title">>, {one_of, [string, null]}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"computer_use_call">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_session_item:ComputerUseCallItemResourceOutput">>}) ->
+    [
+        {<<"image_url">>, string},
+        {<<"type">>, {enum, [<<"computer_screenshot">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_session_item:FunctionCallOutputItemResource">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"error">>, {one_of, [string, null]}},
+        {<<"output">>,
+            {one_of, [
+                string,
+                {array,
+                    {one_of, [
+                        {model,
+                            <<"resource:types.beta.input_content:InputContentResourceInputText">>},
+                        {model,
+                            <<"resource:types.beta.input_content:InputContentResourceInputImage">>}
+                    ]}},
+                null
+            ]}},
+        {<<"status">>,
+            {enum, [<<"in_progress">>, <<"completed">>, <<"failed">>, <<"incomplete">>]}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"function_call_output">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_session_message:AgentSessionMessage">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"content">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.agent_session_message_content:MessageContentResourceInputText">>},
+                    {model,
+                        <<"resource:types.beta.agent_session_message_content:MessageContentResourceInputImage">>},
+                    {model,
+                        <<"resource:types.beta.agent_session_message_content:MessageContentResourceOutputText">>}
+                ]}}},
+        {<<"phase">>, {one_of, [{enum, [<<"commentary">>, <<"final_answer">>]}, null]}},
+        {<<"role">>, {enum, [<<"user">>, <<"assistant">>]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"message">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.agent_session_message_content:MessageContentResourceInputImage">>}
+) ->
+    [
+        {<<"image_url">>, string},
+        {<<"type">>, {enum, [<<"input_image">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.agent_session_message_content:MessageContentResourceInputText">>}
+) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"input_text">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.agent_session_message_content:MessageContentResourceOutputText">>}
+) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"output_text">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_requires_action_event:AgentSessionRequiresActionEvent">>}
+) ->
+    [
+        {<<"event_id">>, string},
+        {<<"session">>, {model, <<"resource:types.beta.agent_session:AgentSession">>}},
+        {<<"type">>, {enum, [<<"agent.session.requires_action">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_subagent_active_event:AgentSessionSubagentActiveEvent">>}
+) ->
+    [
+        {<<"event_id">>, string},
+        {<<"subagent">>, {model, <<"resource:types.beta.subagent:Subagent">>}},
+        {<<"type">>, {enum, [<<"agent.session.subagent.active">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_subagent_closed_event:AgentSessionSubagentClosedEvent">>}
+) ->
+    [
+        {<<"event_id">>, string},
+        {<<"subagent">>, {model, <<"resource:types.beta.subagent:Subagent">>}},
+        {<<"type">>, {enum, [<<"agent.session.subagent.closed">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_subagent_created_event:AgentSessionSubagentCreatedEvent">>}
+) ->
+    [
+        {<<"event_id">>, string},
+        {<<"subagent">>, {model, <<"resource:types.beta.subagent:Subagent">>}},
+        {<<"type">>, {enum, [<<"agent.session.subagent.created">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_cancelled_event:AgentSessionTurnCancelledEvent">>}
+) ->
+    [
+        {<<"event_id">>, string},
+        {<<"session_id">>, string},
+        {<<"turn">>, {model, <<"resource:types.beta.agents.sessions.turn:Turn">>}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"agent.session.turn.cancelled">>]}},
+        {<<"usage">>, {one_of, [{model, <<"resource:types.beta.token_usage:TokenUsage">>}, null]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_completed_event:AgentSessionTurnCompletedEvent">>}
+) ->
+    [
+        {<<"event_id">>, string},
+        {<<"session_id">>, string},
+        {<<"turn">>, {model, <<"resource:types.beta.agents.sessions.turn:Turn">>}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"agent.session.turn.completed">>]}},
+        {<<"usage">>, {one_of, [{model, <<"resource:types.beta.token_usage:TokenUsage">>}, null]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_content_part_added_event:AgentSessionTurnContentPartAddedEvent">>}
+) ->
+    [
+        {<<"content_index">>, integer},
+        {<<"event_id">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"part">>, {model, <<"resource:types.beta.output_text:OutputText">>}},
+        {<<"session_id">>, string},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.turn.content_part.added">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_content_part_done_event:AgentSessionTurnContentPartDoneEvent">>}
+) ->
+    [
+        {<<"content_index">>, integer},
+        {<<"event_id">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"part">>, {model, <<"resource:types.beta.output_text:OutputText">>}},
+        {<<"session_id">>, string},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.turn.content_part.done">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.agent_session_turn_created_event:AgentSessionTurnCreatedEvent">>}
+) ->
+    [
+        {<<"event_id">>, string},
+        {<<"session_id">>, string},
+        {<<"turn">>, {model, <<"resource:types.beta.agents.sessions.turn:Turn">>}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"agent.session.turn.created">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.agent_session_turn_failed_event:AgentSessionTurnFailedEvent">>}
+) ->
+    [
+        {<<"event_id">>, string},
+        {<<"session_id">>, string},
+        {<<"turn">>, {model, <<"resource:types.beta.agents.sessions.turn:Turn">>}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"agent.session.turn.failed">>]}},
+        {<<"usage">>, {one_of, [{model, <<"resource:types.beta.token_usage:TokenUsage">>}, null]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_in_progress_event:AgentSessionTurnInProgressEvent">>}
+) ->
+    [
+        {<<"event_id">>, string},
+        {<<"session_id">>, string},
+        {<<"turn">>, {model, <<"resource:types.beta.agents.sessions.turn:Turn">>}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"agent.session.turn.in_progress">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_item_added_event:AgentSessionTurnItemAddedEvent">>}
+) ->
+    [
+        {<<"event_id">>, string},
+        {<<"item">>,
+            {one_of, [
+                {model, <<"resource:types.beta.agent_session_message:AgentSessionMessage">>},
+                {model, <<"resource:types.beta.agent_reasoning_item:AgentReasoningItem">>},
+                {model, <<"resource:types.beta.agent_function_call_item:AgentFunctionCallItem">>},
+                {model,
+                    <<"resource:types.beta.agent_session_item:FunctionCallOutputItemResource">>},
+                {model, <<"resource:types.beta.agent_session_item:AgentMessageItemResource">>},
+                {model, <<"resource:types.beta.agent_mcp_call_item:AgentMcpCallItem">>},
+                {model, <<"resource:types.beta.agent_session_item:ComputerUseCallItemResource">>},
+                {model,
+                    <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResource">>},
+                {model,
+                    <<"resource:types.beta.agent_session_item:ComputerUseApprovalRequestResultItemResource">>},
+                {model,
+                    <<"resource:types.beta.agent_web_search_call_item:AgentWebSearchCallItem">>},
+                {model,
+                    <<"resource:types.beta.agent_command_execution_item:AgentCommandExecutionItem">>},
+                {model,
+                    <<"resource:types.beta.agent_create_subagent_call_item:AgentCreateSubagentCallItem">>},
+                {model,
+                    <<"resource:types.beta.agent_send_subagent_input_call_item:AgentSendSubagentInputCallItem">>},
+                {model,
+                    <<"resource:types.beta.agent_resume_subagent_call_item:AgentResumeSubagentCallItem">>},
+                {model,
+                    <<"resource:types.beta.agent_wait_for_subagents_call_item:AgentWaitForSubagentsCallItem">>},
+                {model,
+                    <<"resource:types.beta.agent_interrupt_subagent_call_item:AgentInterruptSubagentCallItem">>},
+                {model,
+                    <<"resource:types.beta.agent_close_subagent_call_item:AgentCloseSubagentCallItem">>}
+            ]}},
+        {<<"output_index">>, {one_of, [integer, null]}},
+        {<<"session_id">>, string},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.turn.item.added">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_item_done_event:AgentSessionTurnItemDoneEvent">>}
+) ->
+    [
+        {<<"event_id">>, string},
+        {<<"item">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agent_session_assistant_message:AgentSessionAssistantMessage">>},
+                {model, <<"resource:types.beta.agent_reasoning_item:AgentReasoningItem">>},
+                {model, <<"resource:types.beta.agent_function_call_item:AgentFunctionCallItem">>},
+                {model, <<"resource:types.beta.agent_mcp_call_item:AgentMcpCallItem">>},
+                {model, <<"resource:types.beta.agent_output_item:ComputerUseCallItemResource">>},
+                {model,
+                    <<"resource:types.beta.agent_output_item:BrowserAuthenticationRequestItemResource">>},
+                {model,
+                    <<"resource:types.beta.agent_web_search_call_item:AgentWebSearchCallItem">>},
+                {model,
+                    <<"resource:types.beta.agent_command_execution_item:AgentCommandExecutionItem">>},
+                {model,
+                    <<"resource:types.beta.agent_create_subagent_call_item:AgentCreateSubagentCallItem">>},
+                {model,
+                    <<"resource:types.beta.agent_send_subagent_input_call_item:AgentSendSubagentInputCallItem">>},
+                {model,
+                    <<"resource:types.beta.agent_resume_subagent_call_item:AgentResumeSubagentCallItem">>},
+                {model,
+                    <<"resource:types.beta.agent_wait_for_subagents_call_item:AgentWaitForSubagentsCallItem">>},
+                {model,
+                    <<"resource:types.beta.agent_interrupt_subagent_call_item:AgentInterruptSubagentCallItem">>},
+                {model,
+                    <<"resource:types.beta.agent_close_subagent_call_item:AgentCloseSubagentCallItem">>}
+            ]}},
+        {<<"output_index">>, integer},
+        {<<"session_id">>, string},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.turn.item.done">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_output_text_delta_event:AgentSessionTurnOutputTextDeltaEvent">>}
+) ->
+    [
+        {<<"content_index">>, integer},
+        {<<"delta">>, string},
+        {<<"event_id">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"session_id">>, string},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.turn.output_text.delta">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_output_text_done_event:AgentSessionTurnOutputTextDoneEvent">>}
+) ->
+    [
+        {<<"content_index">>, integer},
+        {<<"event_id">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"session_id">>, string},
+        {<<"text">>, string},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.turn.output_text.done">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_reasoning_summary_part_added_event:AgentSessionTurnReasoningSummaryPartAddedEvent">>}
+) ->
+    [
+        {<<"event_id">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"part">>, {model, <<"resource:types.beta.summary_text:SummaryText">>}},
+        {<<"session_id">>, string},
+        {<<"summary_index">>, integer},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.turn.reasoning_summary_part.added">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_reasoning_summary_part_done_event:AgentSessionTurnReasoningSummaryPartDoneEvent">>}
+) ->
+    [
+        {<<"event_id">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"part">>, {model, <<"resource:types.beta.summary_text:SummaryText">>}},
+        {<<"session_id">>, string},
+        {<<"status">>, {one_of, [{enum, [<<"incomplete">>]}, null]}},
+        {<<"summary_index">>, integer},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.turn.reasoning_summary_part.done">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_reasoning_summary_text_delta_event:AgentSessionTurnReasoningSummaryTextDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, string},
+        {<<"event_id">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"session_id">>, string},
+        {<<"summary_index">>, integer},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.turn.reasoning_summary_text.delta">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_reasoning_summary_text_done_event:AgentSessionTurnReasoningSummaryTextDoneEvent">>}
+) ->
+    [
+        {<<"event_id">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"session_id">>, string},
+        {<<"summary_index">>, integer},
+        {<<"text">>, string},
+        {<<"turn_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"agent.session.turn.reasoning_summary_text.done">>]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_text:AgentText">>}) ->
+    [
+        {<<"format">>,
+            {one_of, [
+                {model, <<"resource:types.beta.text_format:TextFormatResourceText">>},
+                {model, <<"resource:types.beta.text_format:TextFormatResourceJSONSchema">>}
+            ]}},
+        {<<"verbosity">>, {enum, [<<"low">>, <<"medium">>, <<"high">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_tool:AgentToolResourceAutomations">>}) ->
+    [{<<"type">>, {enum, [<<"automations">>]}}];
+checks({chat, <<"resource:types.beta.agent_tool:AgentToolResourceComputerUse">>}) ->
+    [
+        {<<"include_screenshots">>, boolean},
+        {<<"type">>, {enum, [<<"computer_use">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_tool:AgentToolResourceFunction">>}) ->
+    [
+        {<<"defer_loading">>, boolean},
+        {<<"description">>, string},
+        {<<"name">>, string},
+        {<<"parameters">>, {object, any}},
+        {<<"type">>, {enum, [<<"function">>]}},
+        {<<"async">>, {one_of, [boolean, null]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_tool:AgentToolResourceMcp">>}) ->
+    [
+        {<<"allowed_tools">>, {one_of, [{array, string}, null]}},
+        {<<"connection_origin">>, {enum, [<<"service">>, <<"environment">>]}},
+        {<<"credential_id">>, {one_of, [string, null]}},
+        {<<"request_metadata">>, {object, any}},
+        {<<"required">>, boolean},
+        {<<"server_label">>, string},
+        {<<"transport">>,
+            {one_of, [
+                {model, <<"resource:types.beta.mcp_transport:McpTransportResourceHTTP">>},
+                {model, <<"resource:types.beta.mcp_transport:McpTransportResourceStdio">>}
+            ]}},
+        {<<"type">>, {enum, [<<"mcp">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_tool:AgentToolResourceProgrammaticToolCalling">>}) ->
+    [
+        {<<"enabled">>, boolean},
+        {<<"type">>, {enum, [<<"programmatic_tool_calling">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_tool:AgentToolResourceWebSearch">>}) ->
+    [
+        {<<"allowed_domains">>, {one_of, [{array, string}, null]}},
+        {<<"context_size">>, {enum, [<<"low">>, <<"medium">>, <<"high">>]}},
+        {<<"location">>,
+            {one_of, [
+                {model, <<"resource:types.beta.agent_tool:AgentToolResourceWebSearchLocation">>},
+                null
+            ]}},
+        {<<"mode">>, {enum, [<<"disabled">>, <<"cached">>, <<"live">>]}},
+        {<<"type">>, {enum, [<<"web_search">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_tool:AgentToolResourceWebSearchLocation">>}) ->
+    [
+        {<<"city">>, {one_of, [string, null]}},
+        {<<"country">>, {one_of, [string, null]}},
+        {<<"region">>, {one_of, [string, null]}},
+        {<<"timezone">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent_wait_for_subagents_call_item:AgentWaitForSubagentsCallItem">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"recipient_agent_ids">>, {array, string}},
+        {<<"sender_agent_id">>, string},
+        {<<"status">>,
+            {enum, [<<"in_progress">>, <<"completed">>, <<"failed">>, <<"incomplete">>]}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"wait_for_subagents_call">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_web_search_call_item:AgentWebSearchCallItem">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"action">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.web_search_action:WebSearchActionResourceSearch">>},
+                    {model,
+                        <<"resource:types.beta.web_search_action:WebSearchActionResourceOpenPage">>},
+                    {model,
+                        <<"resource:types.beta.web_search_action:WebSearchActionResourceFindInPage">>},
+                    {model,
+                        <<"resource:types.beta.web_search_action:WebSearchActionResourceOther">>}
+                ]},
+                null
+            ]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"turn_id">>, string},
+        {<<"type">>, {enum, [<<"web_search_call">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agents.automation_agent_config:AutomationAgentConfig">>}) ->
+    [
+        {<<"instructions">>, {one_of, [string, null]}},
+        {<<"model">>, string},
+        {<<"multi_agent">>, {model, <<"resource:types.beta.multi_agent_config:MultiAgentConfig">>}},
+        {<<"reasoning">>, {model, <<"resource:types.beta.agent_reasoning:AgentReasoning">>}},
+        {<<"service_tier">>,
+            {enum, [
+                <<"auto">>, <<"default">>, <<"flex">>, <<"priority">>, <<"fast">>, <<"ultrafast">>
+            ]}},
+        {<<"text">>, {model, <<"resource:types.beta.agent_text:AgentText">>}},
+        {<<"tools">>,
+            {array,
+                {one_of, [
+                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceFunction">>},
+                    {model,
+                        <<"resource:types.beta.agent_tool:AgentToolResourceProgrammaticToolCalling">>},
+                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceMcp">>},
+                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceWebSearch">>},
+                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceComputerUse">>},
+                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceAutomations">>}
+                ]}}},
+        {<<"compaction">>,
+            {one_of, [
+                {model, <<"resource:types.beta.agents.automation_agent_config:Compaction">>}, null
+            ]}},
+        {<<"experimental">>,
+            {one_of, [
+                {model, <<"resource:types.beta.agents.automation_agent_config:Experimental">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.agents.automation_agent_config:Compaction">>}) ->
+    [{<<"async">>, boolean}];
+checks({chat, <<"resource:types.beta.agents.automation_agent_config:Experimental">>}) ->
+    [{<<"time_awareness">>, boolean}];
+checks(
+    {chat, <<"resource:types.beta.agents.automation_created_by:AutomationCreatedByResourceAgent">>}
+) ->
+    [
+        {<<"session_id">>, string},
+        {<<"tool_call_id">>, string},
+        {<<"type">>, {enum, [<<"agent">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.automation_created_by:AutomationCreatedByResourceDeveloper">>}
+) ->
+    [{<<"type">>, {enum, [<<"developer">>]}}];
+checks({chat, <<"resource:types.beta.agents.automation_deleted:AutomationDeleted">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"agent.automation.deleted">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceNone">>}
+) ->
+    [{<<"type">>, {enum, [<<"none">>]}}];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHosted">>}
+) ->
+    [
+        {<<"capability_directories">>, {one_of, [{array, string}, null]}},
+        {<<"container_size">>, {one_of, [{enum, [<<"small">>, <<"medium">>, <<"large">>]}, null]}},
+        {<<"desktop">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedDesktop">>},
+                null
+            ]}},
+        {<<"environment_id">>, {one_of, [string, null]}},
+        {<<"environment_template_id">>, {one_of, [string, null]}},
+        {<<"files">>,
+            {one_of, [
+                {array,
+                    {one_of, [
+                        {model,
+                            <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedFileHostedTemplateFileResourceFileID">>},
+                        {model,
+                            <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedFileHostedTemplateFileResourceInline">>}
+                    ]}},
+                null
+            ]}},
+        {<<"network">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedNetwork">>},
+                null
+            ]}},
+        {<<"packages">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedPackages">>},
+                null
+            ]}},
+        {<<"plugins">>,
+            {one_of, [{array, {model, <<"resource:types.beta.hosted_plugin:HostedPlugin">>}}, null]}},
+        {<<"skills">>,
+            {one_of, [
+                {array,
+                    {one_of, [
+                        {model,
+                            <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedSkillHostedTemplateSkillResourceSkillReference">>},
+                        {model,
+                            <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedSkillHostedTemplateSkillResourceInline">>}
+                    ]}},
+                null
+            ]}},
+        {<<"type">>, {enum, [<<"openai_hosted">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedDesktop">>}
+) ->
+    [{<<"enabled">>, boolean}];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedFileHostedTemplateFileResourceFileID">>}
+) ->
+    [
+        {<<"file_id">>, string},
+        {<<"path">>, string},
+        {<<"type">>, {enum, [<<"file_id">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedFileHostedTemplateFileResourceInline">>}
+) ->
+    [
+        {<<"path">>, string},
+        {<<"size_bytes">>, integer},
+        {<<"type">>, {enum, [<<"inline">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedNetwork">>}
+) ->
+    [
+        {<<"access">>, {enum, [<<"enabled">>, <<"disabled">>, <<"restricted">>]}},
+        {<<"allowed_domains">>, {array, string}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedPackages">>}
+) ->
+    [
+        {<<"npm">>, {array, string}},
+        {<<"python">>, {array, string}},
+        {<<"system">>, {array, string}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedSkillHostedTemplateSkillResourceInline">>}
+) ->
+    [
+        {<<"description">>, string},
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"inline">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedSkillHostedTemplateSkillResourceSkillReference">>}
+) ->
+    [
+        {<<"skill_id">>, string},
+        {<<"type">>, {enum, [<<"skill_reference">>]}},
+        {<<"version">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceSelfHosted">>}
+) ->
+    [
+        {<<"capability_directories">>, {array, string}},
+        {<<"environment_id">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"self_hosted">>]}},
+        {<<"workspace_directory">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.automation_target:AutomationTargetResourceExistingSession">>}
+) ->
+    [
+        {<<"instructions">>, string},
+        {<<"session_id">>, string},
+        {<<"type">>, {enum, [<<"existing_session">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.agents.automation_target:AutomationTargetResourceNewSession">>}
+) ->
+    [
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agents.automation_agent_config:AutomationAgentConfig">>},
+                null
+            ]}},
+        {<<"agent_id">>, {one_of, [string, null]}},
+        {<<"environment">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceNone">>},
+                {model,
+                    <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHosted">>},
+                {model,
+                    <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceSelfHosted">>}
+            ]}},
+        {<<"input">>,
+            {array,
+                {model,
+                    <<"resource:types.beta.agents.automation_target:AutomationTargetResourceNewSessionInput">>}}},
+        {<<"metadata">>, {object, string}},
+        {<<"type">>, {enum, [<<"new_session">>]}},
+        {<<"vault_ids">>, {array, string}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.automation_target:AutomationTargetResourceNewSessionInput">>}
+) ->
+    [
+        {<<"content">>,
+            {array,
+                {one_of, [
+                    {model, <<"resource:types.beta.input_content:InputContentResourceInputText">>},
+                    {model, <<"resource:types.beta.input_content:InputContentResourceInputImage">>}
+                ]}}},
+        {<<"role">>, {enum, [<<"user">>]}},
+        {<<"type">>, {enum, [<<"message">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.agents.automations.automation_invocation:AutomationInvocation">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"automation_id">>, string},
+        {<<"created_at">>, integer},
+        {<<"error">>,
+            {one_of, [
+                {model, <<"resource:types.beta.agents.automations.automation_invocation:Error">>},
+                null
+            ]}},
+        {<<"object">>, {enum, [<<"agent.automation.invocation">>]}},
+        {<<"scheduled_at">>, {one_of, [integer, null]}},
+        {<<"session_id">>, {one_of, [string, null]}},
+        {<<"skip_reason">>, {one_of, [{enum, [<<"pending_delivery">>]}, null]}},
+        {<<"source">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agents.automations.automation_invocation_source:AutomationInvocationSourceResourceManual">>},
+                {model,
+                    <<"resource:types.beta.agents.automations.automation_invocation_source:AutomationInvocationSourceResourceAutomation">>}
+            ]}},
+        {<<"status">>, {enum, [<<"queued">>, <<"completed">>, <<"failed">>, <<"skipped">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agents.automations.automation_invocation:Error">>}) ->
+    [
+        {<<"code">>, string},
+        {<<"message">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.automations.automation_invocation_source:AutomationInvocationSourceResourceAutomation">>}
+) ->
+    [
+        {<<"automation">>,
+            {one_of, [
+                {model, <<"resource:types.beta.agents.periodic_automation:PeriodicAutomation">>},
+                {model, <<"resource:types.beta.agents.one_time_automation:OneTimeAutomation">>}
+            ]}},
+        {<<"type">>, {enum, [<<"automation">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.automations.automation_invocation_source:AutomationInvocationSourceResourceManual">>}
+) ->
+    [{<<"type">>, {enum, [<<"manual">>]}}];
+checks({chat, <<"resource:types.beta.agents.environment_info:EnvironmentInfo">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"files">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.hosted_environment_file_id:HostedEnvironmentFileID">>},
+                    {model,
+                        <<"resource:types.beta.hosted_environment_file:HostedEnvironmentFileResourceInline">>}
+                ]}}},
+        {<<"object">>, {enum, [<<"agent.environment">>]}},
+        {<<"plugins">>, {array, {model, <<"resource:types.beta.hosted_plugin:HostedPlugin">>}}},
+        {<<"skills">>,
+            {array,
+                {one_of, [
+                    {model, <<"resource:types.beta.hosted_skill_reference:HostedSkillReference">>},
+                    {model, <<"resource:types.beta.hosted_skill:HostedSkillResourceInline">>}
+                ]}}},
+        {<<"status">>,
+            {enum, [
+                <<"pending">>,
+                <<"ready">>,
+                <<"connected">>,
+                <<"disconnected">>,
+                <<"suspended">>,
+                <<"expired">>,
+                <<"failed">>
+            ]}},
+        {<<"type">>, {enum, [<<"openai_hosted">>, <<"self_hosted">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agents.environments.environment_file:EnvironmentFile">>}) ->
+    [
+        {<<"environment_id">>, string},
+        {<<"object">>, {enum, [<<"agent.environment.file">>]}},
+        {<<"path">>, string},
+        {<<"size_bytes">>, integer}
+    ];
+checks({chat, <<"resource:types.beta.agents.environments.environment_template:Desktop">>}) ->
+    [{<<"enabled">>, boolean}];
+checks(
+    {chat, <<"resource:types.beta.agents.environments.environment_template:EnvironmentTemplate">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"capability_directories">>, {array, string}},
+        {<<"created_at">>, integer},
+        {<<"files">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.agents.environments.environment_template:FileHostedTemplateFileResourceFileID">>},
+                    {model,
+                        <<"resource:types.beta.agents.environments.environment_template:FileHostedTemplateFileResourceInline">>}
+                ]}}},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"network">>,
+            {model, <<"resource:types.beta.agents.environments.environment_template:Network">>}},
+        {<<"object">>, {enum, [<<"agent.environment.template">>]}},
+        {<<"packages">>,
+            {model, <<"resource:types.beta.agents.environments.environment_template:Packages">>}},
+        {<<"plugins">>, {array, {model, <<"resource:types.beta.hosted_plugin:HostedPlugin">>}}},
+        {<<"skills">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.agents.environments.environment_template:SkillHostedTemplateSkillResourceSkillReference">>},
+                    {model,
+                        <<"resource:types.beta.agents.environments.environment_template:SkillHostedTemplateSkillResourceInline">>}
+                ]}}},
+        {<<"updated_at">>, integer},
+        {<<"desktop">>,
+            {one_of, [
+                {model, <<"resource:types.beta.agents.environments.environment_template:Desktop">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.environments.environment_template:FileHostedTemplateFileResourceFileID">>}
+) ->
+    [
+        {<<"file_id">>, string},
+        {<<"path">>, string},
+        {<<"type">>, {enum, [<<"file_id">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.environments.environment_template:FileHostedTemplateFileResourceInline">>}
+) ->
+    [
+        {<<"path">>, string},
+        {<<"size_bytes">>, integer},
+        {<<"type">>, {enum, [<<"inline">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agents.environments.environment_template:Network">>}) ->
+    [
+        {<<"access">>, {enum, [<<"enabled">>, <<"disabled">>, <<"restricted">>]}},
+        {<<"allowed_domains">>, {array, string}}
+    ];
+checks({chat, <<"resource:types.beta.agents.environments.environment_template:Packages">>}) ->
+    [
+        {<<"npm">>, {array, string}},
+        {<<"python">>, {array, string}},
+        {<<"system">>, {array, string}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.environments.environment_template:SkillHostedTemplateSkillResourceInline">>}
+) ->
+    [
+        {<<"description">>, string},
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"inline">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.environments.environment_template:SkillHostedTemplateSkillResourceSkillReference">>}
+) ->
+    [
+        {<<"skill_id">>, string},
+        {<<"type">>, {enum, [<<"skill_reference">>]}},
+        {<<"version">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.environments.environment_template_deleted:EnvironmentTemplateDeleted">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"agent.environment.template.deleted">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agents.one_time_automation:OneTimeAutomation">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"created_by">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agents.automation_created_by:AutomationCreatedByResourceDeveloper">>},
+                {model,
+                    <<"resource:types.beta.agents.automation_created_by:AutomationCreatedByResourceAgent">>}
+            ]}},
+        {<<"metadata">>, {object, string}},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"agent.automation">>]}},
+        {<<"run_at">>, integer},
+        {<<"status">>, {enum, [<<"active">>, <<"paused">>, <<"completed">>]}},
+        {<<"target">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agents.automation_target:AutomationTargetResourceNewSession">>},
+                {model,
+                    <<"resource:types.beta.agents.automation_target:AutomationTargetResourceExistingSession">>}
+            ]}},
+        {<<"type">>, {enum, [<<"once">>]}},
+        {<<"pause_reason">>, {one_of, [{enum, [<<"target_session_failed">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.agents.periodic_automation:PeriodicAutomation">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"created_by">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agents.automation_created_by:AutomationCreatedByResourceDeveloper">>},
+                {model,
+                    <<"resource:types.beta.agents.automation_created_by:AutomationCreatedByResourceAgent">>}
+            ]}},
+        {<<"expression">>, string},
+        {<<"metadata">>, {object, string}},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"agent.automation">>]}},
+        {<<"status">>, {enum, [<<"active">>, <<"paused">>]}},
+        {<<"target">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agents.automation_target:AutomationTargetResourceNewSession">>},
+                {model,
+                    <<"resource:types.beta.agents.automation_target:AutomationTargetResourceExistingSession">>}
+            ]}},
+        {<<"timezone">>, string},
+        {<<"type">>, {enum, [<<"periodic">>]}},
+        {<<"pause_reason">>, {one_of, [{enum, [<<"target_session_failed">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.agents.sessions.session_artifact:SessionArtifact">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"environment_id">>, string},
+        {<<"object">>, {enum, [<<"agent.session.artifact">>]}},
+        {<<"path">>, string},
+        {<<"session_id">>, string},
+        {<<"size_bytes">>, integer},
+        {<<"turn_id">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.sessions.session_artifact_deleted:SessionArtifactDeleted">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"agent.session.artifact.deleted">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agents.sessions.session_trace:SessionTrace">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"object">>, {enum, [<<"agent.session.trace">>]}},
+        {<<"otlp">>, {object, any}},
+        {<<"session_id">>, string}
+    ];
+checks({chat, <<"resource:types.beta.agents.sessions.turn:PromptCacheOptions">>}) ->
+    [{<<"ttl">>, {enum, [<<"30m">>, <<"12h">>]}}];
+checks({chat, <<"resource:types.beta.agents.sessions.turn:Turn">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"agent_id">>, string},
+        {<<"completed_at">>, {one_of, [integer, null]}},
+        {<<"created_at">>, integer},
+        {<<"error">>,
+            {one_of, [{model, <<"resource:types.beta.session_turn_error:SessionTurnError">>}, null]}},
+        {<<"object">>, {enum, [<<"agent.session.turn">>]}},
+        {<<"session_id">>, string},
+        {<<"started_at">>, {one_of, [integer, null]}},
+        {<<"status">>,
+            {enum, [
+                <<"queued">>,
+                <<"in_progress">>,
+                <<"waiting">>,
+                <<"completed">>,
+                <<"failed">>,
+                <<"cancelled">>
+            ]}},
+        {<<"subagent_id">>, {one_of, [string, null]}},
+        {<<"usage">>, {one_of, [{model, <<"resource:types.beta.token_usage:TokenUsage">>}, null]}},
+        {<<"prompt_cache_options">>,
+            {one_of, [
+                {model, <<"resource:types.beta.agents.sessions.turn:PromptCacheOptions">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.agents.vault:Vault">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"metadata">>, {object, string}},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"vault">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agents.vault_deleted:VaultDeleted">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"vault.deleted">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agents.vaults.credential:Credential">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"auth">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agents.vaults.credential_auth:VaultCredentialAuthResourceMcpOauth">>},
+                {model,
+                    <<"resource:types.beta.agents.vaults.credential_auth:VaultCredentialAuthResourceStaticBearer">>},
+                {model,
+                    <<"resource:types.beta.agents.vaults.credential_auth:VaultCredentialAuthResourceEnvironmentVariable">>}
+            ]}},
+        {<<"created_at">>, integer},
+        {<<"metadata">>, {object, string}},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"vault.credential">>]}},
+        {<<"updated_at">>, integer},
+        {<<"vault_id">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.vaults.credential_auth:VaultCredentialAuthResourceEnvironmentVariable">>}
+) ->
+    [
+        {<<"networking">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agents.vaults.credential_networking:VaultCredentialNetworkingResourceUnrestricted">>},
+                {model,
+                    <<"resource:types.beta.agents.vaults.credential_networking:VaultCredentialNetworkingResourceLimited">>}
+            ]}},
+        {<<"secret_name">>, string},
+        {<<"type">>, {enum, [<<"environment_variable">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.vaults.credential_auth:VaultCredentialAuthResourceMcpOauth">>}
+) ->
+    [
+        {<<"expires_at">>, {one_of, [string, null]}},
+        {<<"mcp_server_url">>, string},
+        {<<"refresh">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agents.vaults.credential_auth:VaultCredentialAuthResourceMcpOauthRefresh">>},
+                null
+            ]}},
+        {<<"type">>, {enum, [<<"mcp_oauth">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.vaults.credential_auth:VaultCredentialAuthResourceMcpOauthRefresh">>}
+) ->
+    [
+        {<<"client_id">>, string},
+        {<<"resource">>, {one_of, [string, null]}},
+        {<<"scope">>, {one_of, [string, null]}},
+        {<<"token_endpoint">>, string},
+        {<<"token_endpoint_auth">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agents.vaults.mcp_oauth_token_endpoint_auth:McpOauthTokenEndpointAuthResourceNone">>},
+                {model,
+                    <<"resource:types.beta.agents.vaults.mcp_oauth_token_endpoint_auth:McpOauthTokenEndpointAuthResourceClientSecretBasic">>},
+                {model,
+                    <<"resource:types.beta.agents.vaults.mcp_oauth_token_endpoint_auth:McpOauthTokenEndpointAuthResourceClientSecretPost">>}
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.vaults.credential_auth:VaultCredentialAuthResourceStaticBearer">>}
+) ->
+    [
+        {<<"mcp_server_url">>, string},
+        {<<"type">>, {enum, [<<"static_bearer">>]}}
+    ];
+checks({chat, <<"resource:types.beta.agents.vaults.credential_deleted:CredentialDeleted">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"vault.credential.deleted">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.vaults.credential_networking:VaultCredentialNetworkingResourceLimited">>}
+) ->
+    [
+        {<<"allowed_hosts">>, {array, string}},
+        {<<"type">>, {enum, [<<"limited">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.vaults.credential_networking:VaultCredentialNetworkingResourceUnrestricted">>}
+) ->
+    [{<<"type">>, {enum, [<<"unrestricted">>]}}];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.vaults.mcp_oauth_token_endpoint_auth:McpOauthTokenEndpointAuthResourceClientSecretBasic">>}
+) ->
+    [{<<"type">>, {enum, [<<"client_secret_basic">>]}}];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.vaults.mcp_oauth_token_endpoint_auth:McpOauthTokenEndpointAuthResourceClientSecretPost">>}
+) ->
+    [{<<"type">>, {enum, [<<"client_secret_post">>]}}];
+checks(
+    {chat,
+        <<"resource:types.beta.agents.vaults.mcp_oauth_token_endpoint_auth:McpOauthTokenEndpointAuthResourceNone">>}
+) ->
+    [{<<"type">>, {enum, [<<"none">>]}}];
+checks({chat, <<"resource:types.beta.beta_apply_patch_tool:BetaApplyPatchTool">>}) ->
+    [
+        {<<"type">>, {enum, [<<"apply_patch">>]}},
+        {<<"allowed_callers">>,
+            {one_of, [{array, {enum, [<<"direct">>, <<"programmatic">>]}}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_compacted_response:BetaCompactedResponse">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"object">>, {enum, [<<"response.compaction">>]}},
+        {<<"output">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_output_message:BetaResponseOutputMessage">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_file_search_tool_call:BetaResponseFileSearchToolCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_function_tool_call:BetaResponseFunctionToolCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_function_tool_call_output_item:BetaResponseFunctionToolCallOutputItem">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:AgentMessage">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:MultiAgentCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_item:MultiAgentCallOutput">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_function_web_search:BetaResponseFunctionWebSearch">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_computer_tool_call:BetaResponseComputerToolCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_computer_tool_call_output_item:BetaResponseComputerToolCallOutputItem">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_reasoning_item:BetaResponseReasoningItem">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:Program">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:ProgramOutput">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_tool_search_call:BetaResponseToolSearchCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_tool_search_output_item:BetaResponseToolSearchOutputItem">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:AdditionalTools">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_compaction_item:BetaResponseCompactionItem">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_item:ImageGenerationCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_code_interpreter_tool_call:BetaResponseCodeInterpreterToolCall">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:LocalShellCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_item:LocalShellCallOutput">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call:BetaResponseFunctionShellToolCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call_output:BetaResponseFunctionShellToolCallOutput">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call:BetaResponseApplyPatchToolCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call_output:BetaResponseApplyPatchToolCallOutput">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:McpCall">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:McpListTools">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:McpApprovalRequest">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_item:McpApprovalResponse">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}
+                ]}}},
+        {<<"usage">>, {model, <<"resource:types.beta.beta_response_usage:BetaResponseUsage">>}},
+        {<<"image">>,
+            {one_of, [{model, <<"resource:types.beta.beta_compacted_response:Image">>}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_compacted_response:Image">>}) ->
+    [{<<"context_compression">>, {enum, [<<"enabled">>, <<"disabled">>]}}];
+checks({chat, <<"resource:types.beta.beta_computer_action:Click">>}) ->
+    [
+        {<<"button">>, {enum, [<<"left">>, <<"right">>, <<"wheel">>, <<"back">>, <<"forward">>]}},
+        {<<"type">>, {enum, [<<"click">>]}},
+        {<<"x">>, integer},
+        {<<"y">>, integer},
+        {<<"keys">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_computer_action:DoubleClick">>}) ->
+    [
+        {<<"keys">>, {one_of, [{array, string}, null]}},
+        {<<"type">>, {enum, [<<"double_click">>]}},
+        {<<"x">>, integer},
+        {<<"y">>, integer}
+    ];
+checks({chat, <<"resource:types.beta.beta_computer_action:Drag">>}) ->
+    [
+        {<<"path">>, {array, {model, <<"resource:types.beta.beta_computer_action:DragPath">>}}},
+        {<<"type">>, {enum, [<<"drag">>]}},
+        {<<"keys">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_computer_action:DragPath">>}) ->
+    [
+        {<<"x">>, integer},
+        {<<"y">>, integer}
+    ];
+checks({chat, <<"resource:types.beta.beta_computer_action:Keypress">>}) ->
+    [
+        {<<"keys">>, {array, string}},
+        {<<"type">>, {enum, [<<"keypress">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_computer_action:Move">>}) ->
+    [
+        {<<"type">>, {enum, [<<"move">>]}},
+        {<<"x">>, integer},
+        {<<"y">>, integer},
+        {<<"keys">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_computer_action:Screenshot">>}) ->
+    [{<<"type">>, {enum, [<<"screenshot">>]}}];
+checks({chat, <<"resource:types.beta.beta_computer_action:Scroll">>}) ->
+    [
+        {<<"scroll_x">>, integer},
+        {<<"scroll_y">>, integer},
+        {<<"type">>, {enum, [<<"scroll">>]}},
+        {<<"x">>, integer},
+        {<<"y">>, integer},
+        {<<"keys">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_computer_action:Type">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"type">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_computer_action:Wait">>}) ->
+    [{<<"type">>, {enum, [<<"wait">>]}}];
+checks({chat, <<"resource:types.beta.beta_computer_tool:BetaComputerTool">>}) ->
+    [{<<"type">>, {enum, [<<"computer">>]}}];
+checks({chat, <<"resource:types.beta.beta_computer_use_preview_tool:BetaComputerUsePreviewTool">>}) ->
+    [
+        {<<"display_height">>, integer},
+        {<<"display_width">>, integer},
+        {<<"environment">>,
+            {enum, [<<"windows">>, <<"mac">>, <<"linux">>, <<"ubuntu">>, <<"browser">>]}},
+        {<<"type">>, {enum, [<<"computer_use_preview">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_container_auto:BetaContainerAuto">>}) ->
+    [
+        {<<"type">>, {enum, [<<"container_auto">>]}},
+        {<<"file_ids">>, {one_of, [{array, string}, null]}},
+        {<<"memory_limit">>, {one_of, [{enum, [<<"1g">>, <<"4g">>, <<"16g">>, <<"64g">>]}, null]}},
+        {<<"network_policy">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_container_network_policy_disabled:BetaContainerNetworkPolicyDisabled">>},
+                    {model,
+                        <<"resource:types.beta.beta_container_network_policy_allowlist:BetaContainerNetworkPolicyAllowlist">>}
+                ]},
+                null
+            ]}},
+        {<<"skills">>,
+            {one_of, [
+                {array,
+                    {one_of, [
+                        {model, <<"resource:types.beta.beta_skill_reference:BetaSkillReference">>},
+                        {model, <<"resource:types.beta.beta_inline_skill:BetaInlineSkill">>}
+                    ]}},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_container_network_policy_allowlist:BetaContainerNetworkPolicyAllowlist">>}
+) ->
+    [
+        {<<"allowed_domains">>, {array, string}},
+        {<<"type">>, {enum, [<<"allowlist">>]}},
+        {<<"domain_secrets">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.beta.beta_container_network_policy_domain_secret:BetaContainerNetworkPolicyDomainSecret">>}},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_container_network_policy_disabled:BetaContainerNetworkPolicyDisabled">>}
+) ->
+    [{<<"type">>, {enum, [<<"disabled">>]}}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_container_network_policy_domain_secret:BetaContainerNetworkPolicyDomainSecret">>}
+) ->
+    [
+        {<<"domain">>, string},
+        {<<"name">>, string},
+        {<<"value">>, string}
+    ];
+checks({chat, <<"resource:types.beta.beta_container_reference:BetaContainerReference">>}) ->
+    [
+        {<<"container_id">>, string},
+        {<<"type">>, {enum, [<<"container_reference">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_custom_tool:BetaCustomTool">>}) ->
+    [
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"custom">>]}},
+        {<<"allowed_callers">>,
+            {one_of, [{array, {enum, [<<"direct">>, <<"programmatic">>]}}, null]}},
+        {<<"async">>, {one_of, [boolean, null]}},
+        {<<"defer_loading">>, {one_of, [boolean, null]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"format">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_custom_tool:FormatText">>},
+                    {model, <<"resource:types.beta.beta_custom_tool:FormatGrammar">>}
+                ]},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_custom_tool:FormatGrammar">>}) ->
+    [
+        {<<"definition">>, string},
+        {<<"syntax">>, {enum, [<<"lark">>, <<"regex">>]}},
+        {<<"type">>, {enum, [<<"grammar">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_custom_tool:FormatText">>}) ->
+    [{<<"type">>, {enum, [<<"text">>]}}];
+checks({chat, <<"resource:types.beta.beta_file_search_tool:BetaFileSearchTool">>}) ->
+    [
+        {<<"type">>, {enum, [<<"file_search">>]}},
+        {<<"vector_store_ids">>, {array, string}},
+        {<<"filters">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_file_search_tool:FiltersComparisonFilter">>},
+                {model, <<"resource:types.beta.beta_file_search_tool:FiltersCompoundFilter">>},
+                null
+            ]}},
+        {<<"max_num_results">>, {one_of, [integer, null]}},
+        {<<"ranking_options">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_file_search_tool:RankingOptions">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_file_search_tool:FiltersComparisonFilter">>}) ->
+    [
+        {<<"key">>, string},
+        {<<"type">>,
+            {enum, [
+                <<"eq">>, <<"ne">>, <<"gt">>, <<"gte">>, <<"lt">>, <<"lte">>, <<"in">>, <<"nin">>
+            ]}},
+        {<<"value">>, {one_of, [string, number, boolean, {array, {one_of, [string, number]}}]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_file_search_tool:FiltersCompoundFilter">>}) ->
+    [
+        {<<"filters">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_file_search_tool:FiltersCompoundFilterFilterComparisonFilter">>},
+                    any
+                ]}}},
+        {<<"type">>, {enum, [<<"and">>, <<"or">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_file_search_tool:FiltersCompoundFilterFilterComparisonFilter">>}
+) ->
+    [
+        {<<"key">>, string},
+        {<<"type">>,
+            {enum, [
+                <<"eq">>, <<"ne">>, <<"gt">>, <<"gte">>, <<"lt">>, <<"lte">>, <<"in">>, <<"nin">>
+            ]}},
+        {<<"value">>, {one_of, [string, number, boolean, {array, {one_of, [string, number]}}]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_file_search_tool:RankingOptions">>}) ->
+    [
+        {<<"hybrid_search">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_file_search_tool:RankingOptionsHybridSearch">>},
+                null
+            ]}},
+        {<<"ranker">>, {one_of, [{enum, [<<"auto">>, <<"default-2024-11-15">>]}, null]}},
+        {<<"score_threshold">>, {one_of, [number, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_file_search_tool:RankingOptionsHybridSearch">>}) ->
+    [
+        {<<"embedding_weight">>, number},
+        {<<"text_weight">>, number}
+    ];
+checks({chat, <<"resource:types.beta.beta_function_shell_tool:BetaFunctionShellTool">>}) ->
+    [
+        {<<"type">>, {enum, [<<"shell">>]}},
+        {<<"allowed_callers">>,
+            {one_of, [{array, {enum, [<<"direct">>, <<"programmatic">>]}}, null]}},
+        {<<"environment">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_container_auto:BetaContainerAuto">>},
+                    {model, <<"resource:types.beta.beta_local_environment:BetaLocalEnvironment">>},
+                    {model,
+                        <<"resource:types.beta.beta_container_reference:BetaContainerReference">>},
+                    null
+                ]},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_function_tool:BetaFunctionTool">>}) ->
+    [
+        {<<"name">>, string},
+        {<<"parameters">>, {one_of, [{object, any}, null]}},
+        {<<"strict">>, {one_of, [boolean, null]}},
+        {<<"type">>, {enum, [<<"function">>]}},
+        {<<"allowed_callers">>,
+            {one_of, [{array, {enum, [<<"direct">>, <<"programmatic">>]}}, null]}},
+        {<<"async">>, {one_of, [boolean, null]}},
+        {<<"defer_loading">>, {one_of, [boolean, null]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"output_schema">>, {one_of, [{object, any}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_inline_skill:BetaInlineSkill">>}) ->
+    [
+        {<<"description">>, string},
+        {<<"name">>, string},
+        {<<"source">>,
+            {model, <<"resource:types.beta.beta_inline_skill_source:BetaInlineSkillSource">>}},
+        {<<"type">>, {enum, [<<"inline">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_inline_skill_source:BetaInlineSkillSource">>}) ->
+    [
+        {<<"data">>, string},
+        {<<"media_type">>, {enum, [<<"application/zip">>]}},
+        {<<"type">>, {enum, [<<"base64">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_local_environment:BetaLocalEnvironment">>}) ->
+    [
+        {<<"type">>, {enum, [<<"local">>]}},
+        {<<"skills">>,
+            {one_of, [
+                {array, {model, <<"resource:types.beta.beta_local_skill:BetaLocalSkill">>}}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_local_skill:BetaLocalSkill">>}) ->
+    [
+        {<<"description">>, string},
+        {<<"name">>, string},
+        {<<"path">>, string}
+    ];
+checks({chat, <<"resource:types.beta.beta_mcp_tool_call_error:HTTPError">>}) ->
+    [
+        {<<"code">>, integer},
+        {<<"message">>, string},
+        {<<"type">>, {enum, [<<"http_error">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_mcp_tool_call_error:McpProtocolError">>}) ->
+    [
+        {<<"code">>, integer},
+        {<<"message">>, string},
+        {<<"type">>, {enum, [<<"mcp_protocol_error">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_mcp_tool_call_error:McpToolExecutionError">>}) ->
+    [
+        {<<"content">>, any},
+        {<<"type">>, {enum, [<<"mcp_tool_execution_error">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_namespace_tool:BetaNamespaceTool">>}) ->
+    [
+        {<<"description">>, string},
+        {<<"name">>, string},
+        {<<"tools">>,
+            {array,
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_namespace_tool:ToolFunction">>},
+                    {model, <<"resource:types.beta.beta_custom_tool:BetaCustomTool">>}
+                ]}}},
+        {<<"type">>, {enum, [<<"namespace">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_namespace_tool:ToolFunction">>}) ->
+    [
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"function">>]}},
+        {<<"allowed_callers">>,
+            {one_of, [{array, {enum, [<<"direct">>, <<"programmatic">>]}}, null]}},
+        {<<"async">>, {one_of, [boolean, null]}},
+        {<<"defer_loading">>, {one_of, [boolean, null]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"output_schema">>, {one_of, [{object, any}, null]}},
+        {<<"parameters">>, {one_of, [any, null]}},
+        {<<"strict">>, {one_of, [boolean, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response:AccessPrograms">>}) ->
+    [{<<"cyber">>, {enum, [<<"standard">>, <<"daybreak_blue">>, <<"daybreak_red">>]}}];
+checks({chat, <<"resource:types.beta.beta_response:BetaResponse">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"access_programs">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response:AccessPrograms">>}, null]}},
+        {<<"created_at">>, number},
+        {<<"error">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_error:BetaResponseError">>}, null
+            ]}},
+        {<<"incomplete_details">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response:IncompleteDetails">>}, null]}},
+        {<<"instructions">>,
+            {one_of, [
+                string,
+                {array,
+                    {one_of, [
+                        {model,
+                            <<"resource:types.beta.beta_easy_input_message:BetaEasyInputMessage">>},
+                        {model, <<"resource:types.beta.beta_response_input_item:Message">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_output_message:BetaResponseOutputMessage">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_file_search_tool_call:BetaResponseFileSearchToolCall">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_computer_tool_call:BetaResponseComputerToolCall">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_input_item:ComputerCallOutput">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_function_web_search:BetaResponseFunctionWebSearch">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_function_tool_call:BetaResponseFunctionToolCall">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_input_item:FunctionCallOutput">>},
+                        {model, <<"resource:types.beta.beta_response_input_item:AgentMessage">>},
+                        {model, <<"resource:types.beta.beta_response_input_item:MultiAgentCall">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_input_item:MultiAgentCallOutput">>},
+                        {model, <<"resource:types.beta.beta_response_input_item:ToolSearchCall">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_tool_search_output_item_param:BetaResponseToolSearchOutputItemParam">>},
+                        {model, <<"resource:types.beta.beta_response_input_item:AdditionalTools">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_configuration_update_item_param:BetaResponseConfigurationUpdateItemParam">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_reasoning_item:BetaResponseReasoningItem">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_compaction_item_param:BetaResponseCompactionItemParam">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_input_item:ImageGenerationCall">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_code_interpreter_tool_call:BetaResponseCodeInterpreterToolCall">>},
+                        {model, <<"resource:types.beta.beta_response_input_item:LocalShellCall">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_input_item:LocalShellCallOutput">>},
+                        {model, <<"resource:types.beta.beta_response_input_item:ShellCall">>},
+                        {model, <<"resource:types.beta.beta_response_input_item:ShellCallOutput">>},
+                        {model, <<"resource:types.beta.beta_response_input_item:ApplyPatchCall">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_input_item:ApplyPatchCallOutput">>},
+                        {model, <<"resource:types.beta.beta_response_input_item:McpListTools">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_input_item:McpApprovalRequest">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_input_item:McpApprovalResponse">>},
+                        {model, <<"resource:types.beta.beta_response_input_item:McpCall">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_custom_tool_call_output:BetaResponseCustomToolCallOutput">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_input_item:CompactionTrigger">>},
+                        {model, <<"resource:types.beta.beta_response_input_item:ItemReference">>},
+                        {model, <<"resource:types.beta.beta_response_input_item:Program">>},
+                        {model, <<"resource:types.beta.beta_response_input_item:ProgramOutput">>}
+                    ]}},
+                null
+            ]}},
+        {<<"metadata">>, {one_of, [{object, string}, null]}},
+        {<<"model">>,
+            {one_of, [
+                {enum, [
+                    <<"gpt-6-astra">>,
+                    <<"gpt-6.1-sol">>,
+                    <<"gpt-6.1-terra">>,
+                    <<"gpt-6-sol">>,
+                    <<"gpt-6-luna">>,
+                    <<"gpt-5.6-sol">>,
+                    <<"gpt-5.6-terra">>,
+                    <<"gpt-5.6-luna">>,
+                    <<"gpt-5.5">>,
+                    <<"gpt-5.5-2026-04-23">>,
+                    <<"gpt-5.4">>,
+                    <<"gpt-5.4-mini">>,
+                    <<"gpt-5.4-nano">>,
+                    <<"gpt-5.4-mini-2026-03-17">>,
+                    <<"gpt-5.4-nano-2026-03-17">>,
+                    <<"gpt-5.3-chat-latest">>,
+                    <<"gpt-5.2">>,
+                    <<"gpt-5.2-2025-12-11">>,
+                    <<"gpt-5.2-chat-latest">>,
+                    <<"gpt-5.2-pro">>,
+                    <<"gpt-5.2-pro-2025-12-11">>,
+                    <<"gpt-5.1">>,
+                    <<"gpt-5.1-2025-11-13">>,
+                    <<"gpt-5.1-codex">>,
+                    <<"gpt-5.1-mini">>,
+                    <<"gpt-5.1-chat-latest">>,
+                    <<"gpt-5">>,
+                    <<"gpt-5-mini">>,
+                    <<"gpt-5-nano">>,
+                    <<"gpt-5-2025-08-07">>,
+                    <<"gpt-5-mini-2025-08-07">>,
+                    <<"gpt-5-nano-2025-08-07">>,
+                    <<"gpt-5-chat-latest">>,
+                    <<"gpt-4.1">>,
+                    <<"gpt-4.1-mini">>,
+                    <<"gpt-4.1-nano">>,
+                    <<"gpt-4.1-2025-04-14">>,
+                    <<"gpt-4.1-mini-2025-04-14">>,
+                    <<"gpt-4.1-nano-2025-04-14">>,
+                    <<"o4-mini">>,
+                    <<"o4-mini-2025-04-16">>,
+                    <<"o3">>,
+                    <<"o3-2025-04-16">>,
+                    <<"o3-mini">>,
+                    <<"o3-mini-2025-01-31">>,
+                    <<"o1">>,
+                    <<"o1-2024-12-17">>,
+                    <<"o1-preview">>,
+                    <<"o1-preview-2024-09-12">>,
+                    <<"o1-mini">>,
+                    <<"o1-mini-2024-09-12">>,
+                    <<"gpt-4o">>,
+                    <<"gpt-4o-2024-11-20">>,
+                    <<"gpt-4o-2024-08-06">>,
+                    <<"gpt-4o-2024-05-13">>,
+                    <<"gpt-audio-mini">>,
+                    <<"gpt-audio-mini-2025-12-15">>,
+                    <<"gpt-4o-audio-preview">>,
+                    <<"gpt-4o-audio-preview-2024-10-01">>,
+                    <<"gpt-4o-audio-preview-2024-12-17">>,
+                    <<"gpt-4o-audio-preview-2025-06-03">>,
+                    <<"gpt-4o-mini-audio-preview">>,
+                    <<"gpt-4o-mini-audio-preview-2024-12-17">>,
+                    <<"gpt-4o-search-preview">>,
+                    <<"gpt-4o-mini-search-preview">>,
+                    <<"gpt-4o-search-preview-2025-03-11">>,
+                    <<"gpt-4o-mini-search-preview-2025-03-11">>,
+                    <<"chatgpt-4o-latest">>,
+                    <<"codex-mini-latest">>,
+                    <<"gpt-4o-mini">>,
+                    <<"gpt-4o-mini-2024-07-18">>,
+                    <<"gpt-4-turbo">>,
+                    <<"gpt-4-turbo-2024-04-09">>,
+                    <<"gpt-4-0125-preview">>,
+                    <<"gpt-4-turbo-preview">>,
+                    <<"gpt-4-1106-preview">>,
+                    <<"gpt-4-vision-preview">>,
+                    <<"gpt-4">>,
+                    <<"gpt-4-0314">>,
+                    <<"gpt-4-0613">>,
+                    <<"gpt-4-32k">>,
+                    <<"gpt-4-32k-0314">>,
+                    <<"gpt-4-32k-0613">>,
+                    <<"gpt-3.5-turbo">>,
+                    <<"gpt-3.5-turbo-16k">>,
+                    <<"gpt-3.5-turbo-0301">>,
+                    <<"gpt-3.5-turbo-0613">>,
+                    <<"gpt-3.5-turbo-1106">>,
+                    <<"gpt-3.5-turbo-0125">>,
+                    <<"gpt-3.5-turbo-16k-0613">>,
+                    <<"o1-pro">>,
+                    <<"o1-pro-2025-03-19">>,
+                    <<"o3-pro">>,
+                    <<"o3-pro-2025-06-10">>,
+                    <<"o3-deep-research">>,
+                    <<"o3-deep-research-2025-06-26">>,
+                    <<"o4-mini-deep-research">>,
+                    <<"o4-mini-deep-research-2025-06-26">>,
+                    <<"computer-use-preview">>,
+                    <<"computer-use-preview-2025-03-11">>,
+                    <<"gpt-5.5-pro">>,
+                    <<"gpt-5.5-pro-2026-04-23">>,
+                    <<"gpt-5-codex">>,
+                    <<"gpt-5-pro">>,
+                    <<"gpt-5-pro-2025-10-06">>,
+                    <<"gpt-5.1-codex-max">>,
+                    <<"gpt-daybreak-blue-latest">>,
+                    <<"gpt-daybreak-red-latest">>,
+                    <<"gpt-5.6-cyber">>,
+                    <<"gpt-6-cyber">>,
+                    <<"gpt-rosalind-research">>,
+                    <<"gpt-6-rosalind">>
+                ]},
+                string
+            ]}},
+        {<<"object">>, {enum, [<<"response">>]}},
+        {<<"output">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_output_message:BetaResponseOutputMessage">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_file_search_tool_call:BetaResponseFileSearchToolCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_function_tool_call:BetaResponseFunctionToolCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_function_tool_call_output_item:BetaResponseFunctionToolCallOutputItem">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:AgentMessage">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:MultiAgentCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_item:MultiAgentCallOutput">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_function_web_search:BetaResponseFunctionWebSearch">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_computer_tool_call:BetaResponseComputerToolCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_computer_tool_call_output_item:BetaResponseComputerToolCallOutputItem">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_reasoning_item:BetaResponseReasoningItem">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:Program">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:ProgramOutput">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_tool_search_call:BetaResponseToolSearchCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_tool_search_output_item:BetaResponseToolSearchOutputItem">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:AdditionalTools">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_compaction_item:BetaResponseCompactionItem">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_item:ImageGenerationCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_code_interpreter_tool_call:BetaResponseCodeInterpreterToolCall">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:LocalShellCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_item:LocalShellCallOutput">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call:BetaResponseFunctionShellToolCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call_output:BetaResponseFunctionShellToolCallOutput">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call:BetaResponseApplyPatchToolCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call_output:BetaResponseApplyPatchToolCallOutput">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:McpCall">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:McpListTools">>},
+                    {model, <<"resource:types.beta.beta_response_output_item:McpApprovalRequest">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_item:McpApprovalResponse">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}
+                ]}}},
+        {<<"parallel_tool_calls">>, boolean},
+        {<<"temperature">>, {one_of, [number, null]}},
+        {<<"tool_choice">>,
+            {one_of, [
+                {enum, [<<"none">>, <<"auto">>, <<"required">>]},
+                {model, <<"resource:types.beta.beta_tool_choice_allowed:BetaToolChoiceAllowed">>},
+                {model, <<"resource:types.beta.beta_tool_choice_types:BetaToolChoiceTypes">>},
+                {model, <<"resource:types.beta.beta_tool_choice_function:BetaToolChoiceFunction">>},
+                {model, <<"resource:types.beta.beta_tool_choice_mcp:BetaToolChoiceMcp">>},
+                {model, <<"resource:types.beta.beta_tool_choice_custom:BetaToolChoiceCustom">>},
+                {model,
+                    <<"resource:types.beta.beta_response:ToolChoiceBetaSpecificProgrammaticToolCallingParam">>},
+                {model,
+                    <<"resource:types.beta.beta_tool_choice_apply_patch:BetaToolChoiceApplyPatch">>},
+                {model, <<"resource:types.beta.beta_tool_choice_shell:BetaToolChoiceShell">>}
+            ]}},
+        {<<"tools">>,
+            {array,
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_function_tool:BetaFunctionTool">>},
+                    {model, <<"resource:types.beta.beta_file_search_tool:BetaFileSearchTool">>},
+                    {model, <<"resource:types.beta.beta_computer_tool:BetaComputerTool">>},
+                    {model,
+                        <<"resource:types.beta.beta_computer_use_preview_tool:BetaComputerUsePreviewTool">>},
+                    {model, <<"resource:types.beta.beta_web_search_tool:BetaWebSearchTool">>},
+                    {model, <<"resource:types.beta.beta_tool:Mcp">>},
+                    {model, <<"resource:types.beta.beta_tool:CodeInterpreter">>},
+                    {model, <<"resource:types.beta.beta_tool:ProgrammaticToolCalling">>},
+                    {model, <<"resource:types.beta.beta_tool:ImageGeneration">>},
+                    {model, <<"resource:types.beta.beta_tool:LocalShell">>},
+                    {model,
+                        <<"resource:types.beta.beta_function_shell_tool:BetaFunctionShellTool">>},
+                    {model, <<"resource:types.beta.beta_custom_tool:BetaCustomTool">>},
+                    {model, <<"resource:types.beta.beta_namespace_tool:BetaNamespaceTool">>},
+                    {model, <<"resource:types.beta.beta_tool_search_tool:BetaToolSearchTool">>},
+                    {model,
+                        <<"resource:types.beta.beta_web_search_preview_tool:BetaWebSearchPreviewTool">>},
+                    {model, <<"resource:types.beta.beta_apply_patch_tool:BetaApplyPatchTool">>}
+                ]}}},
+        {<<"top_p">>, {one_of, [number, null]}},
+        {<<"background">>, {one_of, [boolean, null]}},
+        {<<"completed_at">>, {one_of, [number, null]}},
+        {<<"conversation">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response:Conversation">>}, null]}},
+        {<<"image">>, {one_of, [{model, <<"resource:types.beta.beta_response:Image">>}, null]}},
+        {<<"input_transformations">>,
+            {one_of, [
+                {array, {model, <<"resource:types.beta.beta_response:InputTransformation">>}}, null
+            ]}},
+        {<<"max_output_tokens">>, {one_of, [integer, null]}},
+        {<<"max_tool_calls">>, {one_of, [integer, null]}},
+        {<<"moderation">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response:Moderation">>}, null]}},
+        {<<"previous_response_id">>, {one_of, [string, null]}},
+        {<<"prompt">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_prompt:BetaResponsePrompt">>}, null
+            ]}},
+        {<<"prompt_cache_diagnostics">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response:PromptCacheDiagnosticsCacheMiss">>},
+                    {model, <<"resource:types.beta.beta_response:PromptCacheDiagnosticsCacheHit">>},
+                    {model,
+                        <<"resource:types.beta.beta_response:PromptCacheDiagnosticsComparisonResponseNotFound">>},
+                    {model,
+                        <<"resource:types.beta.beta_response:PromptCacheDiagnosticsUnavailable">>}
+                ]},
+                null
+            ]}},
+        {<<"prompt_cache_key">>, {one_of, [string, null]}},
+        {<<"prompt_cache_options">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response:PromptCacheOptions">>}, null]}},
+        {<<"prompt_cache_retention">>, {one_of, [{enum, [<<"in_memory">>, <<"24h">>]}, null]}},
+        {<<"reasoning">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response:Reasoning">>}, null]}},
+        {<<"safety_identifier">>, {one_of, [string, null]}},
+        {<<"service_tier">>,
+            {one_of, [
+                {enum, [
+                    <<"auto">>,
+                    <<"default">>,
+                    <<"flex">>,
+                    <<"scale">>,
+                    <<"priority">>,
+                    <<"fast">>,
+                    <<"ultrafast">>
+                ]},
+                null
+            ]}},
+        {<<"status">>,
+            {one_of, [
+                {enum, [
+                    <<"completed">>,
+                    <<"failed">>,
+                    <<"in_progress">>,
+                    <<"cancelled">>,
+                    <<"queued">>,
+                    <<"incomplete">>
+                ]},
+                null
+            ]}},
+        {<<"text">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_text_config:BetaResponseTextConfig">>},
+                null
+            ]}},
+        {<<"tool_usage">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response:ToolUsage">>}, null]}},
+        {<<"top_logprobs">>, {one_of, [integer, null]}},
+        {<<"truncation">>, {one_of, [{enum, [<<"auto">>, <<"disabled">>]}, null]}},
+        {<<"usage">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_usage:BetaResponseUsage">>}, null
+            ]}},
+        {<<"user">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response:Conversation">>}) ->
+    [{<<"id">>, string}];
+checks({chat, <<"resource:types.beta.beta_response:Image">>}) ->
+    [{<<"context_compression">>, {enum, [<<"enabled">>, <<"disabled">>]}}];
+checks({chat, <<"resource:types.beta.beta_response:IncompleteDetails">>}) ->
+    [
+        {<<"reason">>,
+            {one_of, [
+                {enum, [
+                    <<"max_output_tokens">>, <<"max_messages">>, <<"content_filter">>, <<"steered">>
+                ]},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response:InputTransformation">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"action">>, {enum, [<<"removed">>]}},
+        {<<"reason">>,
+            {enum, [
+                <<"organization_mismatch">>,
+                <<"end_user_mismatch">>,
+                <<"model_mismatch">>,
+                <<"prefix_mismatch">>,
+                <<"turn_boundary">>
+            ]}},
+        {<<"type">>, {enum, [<<"reasoning">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response:Moderation">>}) ->
+    [
+        {<<"input">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response:ModerationInputModerationResult">>},
+                {model, <<"resource:types.beta.beta_response:ModerationInputError">>}
+            ]}},
+        {<<"output">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response:ModerationOutputModerationResult">>},
+                {model, <<"resource:types.beta.beta_response:ModerationOutputError">>}
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response:ModerationInputError">>}) ->
+    [
+        {<<"code">>, string},
+        {<<"message">>, string},
+        {<<"type">>, {enum, [<<"error">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response:ModerationInputModerationResult">>}) ->
+    [
+        {<<"categories">>, {object, boolean}},
+        {<<"category_applied_input_types">>, {object, {array, {enum, [<<"text">>, <<"image">>]}}}},
+        {<<"category_scores">>, {object, number}},
+        {<<"flagged">>, boolean},
+        {<<"model">>, string},
+        {<<"type">>, {enum, [<<"moderation_result">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response:ModerationOutputError">>}) ->
+    [
+        {<<"code">>, string},
+        {<<"message">>, string},
+        {<<"type">>, {enum, [<<"error">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response:ModerationOutputModerationResult">>}) ->
+    [
+        {<<"categories">>, {object, boolean}},
+        {<<"category_applied_input_types">>, {object, {array, {enum, [<<"text">>, <<"image">>]}}}},
+        {<<"category_scores">>, {object, number}},
+        {<<"flagged">>, boolean},
+        {<<"model">>, string},
+        {<<"type">>, {enum, [<<"moderation_result">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response:PromptCacheDiagnosticsCacheHit">>}) ->
+    [{<<"type">>, {enum, [<<"cache_hit">>]}}];
+checks({chat, <<"resource:types.beta.beta_response:PromptCacheDiagnosticsCacheMiss">>}) ->
+    [
+        {<<"cache_missed_tokens">>, integer},
+        {<<"reason">>,
+            {enum, [
+                <<"model_changed">>,
+                <<"prompt_cache_key_changed">>,
+                <<"tools_changed">>,
+                <<"text_format_changed">>,
+                <<"reasoning_effort_changed">>,
+                <<"verbosity_changed">>,
+                <<"context_compacted">>,
+                <<"input_changed">>,
+                <<"service_tier_changed">>
+            ]}},
+        {<<"type">>, {enum, [<<"cache_miss">>]}},
+        {<<"comparison_reusable_tokens">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.beta_response:PromptCacheDiagnosticsComparisonResponseNotFound">>}
+) ->
+    [{<<"type">>, {enum, [<<"comparison_response_not_found">>]}}];
+checks({chat, <<"resource:types.beta.beta_response:PromptCacheDiagnosticsUnavailable">>}) ->
+    [{<<"type">>, {enum, [<<"unavailable">>]}}];
+checks({chat, <<"resource:types.beta.beta_response:PromptCacheOptions">>}) ->
+    [
+        {<<"mode">>, {enum, [<<"implicit">>, <<"explicit">>]}},
+        {<<"ttl">>, {enum, [<<"30m">>, <<"12h">>]}},
+        {<<"comparison_response_id">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response:Reasoning">>}) ->
+    [
+        {<<"context">>,
+            {one_of, [{enum, [<<"auto">>, <<"current_turn">>, <<"all_turns">>]}, null]}},
+        {<<"effort">>,
+            {one_of, [
+                {enum, [
+                    <<"none">>,
+                    <<"minimal">>,
+                    <<"low">>,
+                    <<"medium">>,
+                    <<"high">>,
+                    <<"xhigh">>,
+                    <<"max">>
+                ]},
+                null
+            ]}},
+        {<<"generate_summary">>,
+            {one_of, [{enum, [<<"auto">>, <<"concise">>, <<"detailed">>]}, null]}},
+        {<<"mode">>, {one_of, [string, {enum, [<<"standard">>, <<"pro">>]}, null]}},
+        {<<"summary">>, {one_of, [{enum, [<<"auto">>, <<"concise">>, <<"detailed">>]}, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response:ToolChoiceBetaSpecificProgrammaticToolCallingParam">>}
+) ->
+    [{<<"type">>, {enum, [<<"programmatic_tool_calling">>]}}];
+checks({chat, <<"resource:types.beta.beta_response:ToolUsage">>}) ->
+    [
+        {<<"image_gen">>, {model, <<"resource:types.beta.beta_response:ToolUsageImageGen">>}},
+        {<<"web_search">>, {model, <<"resource:types.beta.beta_response:ToolUsageWebSearch">>}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response:ToolUsageImageGen">>}) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"input_tokens_details">>,
+            {model, <<"resource:types.beta.beta_response:ToolUsageImageGenInputTokensDetails">>}},
+        {<<"output_tokens">>, integer},
+        {<<"total_tokens">>, integer},
+        {<<"cached_tokens">>, {one_of, [integer, null]}},
+        {<<"cached_tokens_details">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response:ToolUsageImageGenCachedTokensDetails">>},
+                null
+            ]}},
+        {<<"output_tokens_details">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response:ToolUsageImageGenOutputTokensDetails">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response:ToolUsageImageGenCachedTokensDetails">>}) ->
+    [
+        {<<"cached_image_tokens">>, integer},
+        {<<"cached_text_tokens">>, integer}
+    ];
+checks({chat, <<"resource:types.beta.beta_response:ToolUsageImageGenInputTokensDetails">>}) ->
+    [
+        {<<"image_tokens">>, integer},
+        {<<"text_tokens">>, integer}
+    ];
+checks({chat, <<"resource:types.beta.beta_response:ToolUsageImageGenOutputTokensDetails">>}) ->
+    [
+        {<<"image_tokens">>, integer},
+        {<<"text_tokens">>, integer}
+    ];
+checks({chat, <<"resource:types.beta.beta_response:ToolUsageWebSearch">>}) ->
+    [{<<"num_requests">>, integer}];
+checks({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_apply_patch_tool_call:BetaResponseApplyPatchToolCall">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"operation">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_apply_patch_tool_call:OperationCreateFile">>},
+                {model,
+                    <<"resource:types.beta.beta_response_apply_patch_tool_call:OperationDeleteFile">>},
+                {model,
+                    <<"resource:types.beta.beta_response_apply_patch_tool_call:OperationUpdateFile">>}
+            ]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>]}},
+        {<<"type">>, {enum, [<<"apply_patch_call">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_apply_patch_tool_call:Agent">>}, null
+            ]}},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call:CallerDirect">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call:CallerDirect">>}) ->
+    [{<<"type">>, {enum, [<<"direct">>]}}];
+checks({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, string},
+        {<<"type">>, {enum, [<<"program">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call:OperationCreateFile">>}) ->
+    [
+        {<<"diff">>, string},
+        {<<"path">>, string},
+        {<<"type">>, {enum, [<<"create_file">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call:OperationDeleteFile">>}) ->
+    [
+        {<<"path">>, string},
+        {<<"type">>, {enum, [<<"delete_file">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call:OperationUpdateFile">>}) ->
+    [
+        {<<"diff">>, string},
+        {<<"path">>, string},
+        {<<"type">>, {enum, [<<"update_file">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call_output:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_apply_patch_tool_call_output:BetaResponseApplyPatchToolCallOutput">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"status">>, {enum, [<<"completed">>, <<"failed">>]}},
+        {<<"type">>, {enum, [<<"apply_patch_call_output">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_apply_patch_tool_call_output:Agent">>},
+                null
+            ]}},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call_output:CallerDirect">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call_output:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"created_by">>, {one_of, [string, null]}},
+        {<<"output">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call_output:CallerDirect">>}) ->
+    [{<<"type">>, {enum, [<<"direct">>]}}];
+checks({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call_output:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, string},
+        {<<"type">>, {enum, [<<"program">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_code_interpreter_tool_call:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_code_interpreter_tool_call:BetaResponseCodeInterpreterToolCall">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"code">>, {one_of, [string, null]}},
+        {<<"container_id">>, string},
+        {<<"outputs">>,
+            {one_of, [
+                {array,
+                    {one_of, [
+                        {model,
+                            <<"resource:types.beta.beta_response_code_interpreter_tool_call:OutputLogs">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_code_interpreter_tool_call:OutputImage">>}
+                    ]}},
+                null
+            ]}},
+        {<<"status">>,
+            {enum, [
+                <<"in_progress">>,
+                <<"completed">>,
+                <<"incomplete">>,
+                <<"interpreting">>,
+                <<"failed">>
+            ]}},
+        {<<"type">>, {enum, [<<"code_interpreter_call">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_code_interpreter_tool_call:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_code_interpreter_tool_call:OutputImage">>}) ->
+    [
+        {<<"type">>, {enum, [<<"image">>]}},
+        {<<"url">>, string}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_code_interpreter_tool_call:OutputLogs">>}) ->
+    [
+        {<<"logs">>, string},
+        {<<"type">>, {enum, [<<"logs">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_compaction_item:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_compaction_item:BetaResponseCompactionItem">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"encrypted_content">>, string},
+        {<<"type">>, {enum, [<<"compaction">>]}},
+        {<<"agent">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response_compaction_item:Agent">>}, null]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_computer_tool_call:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat, <<"resource:types.beta.beta_response_computer_tool_call:BetaResponseComputerToolCall">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"pending_safety_checks">>,
+            {array,
+                {model,
+                    <<"resource:types.beta.beta_response_computer_tool_call:PendingSafetyCheck">>}}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"computer_call">>]}},
+        {<<"action">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_computer_action:Click">>},
+                    {model, <<"resource:types.beta.beta_computer_action:DoubleClick">>},
+                    {model, <<"resource:types.beta.beta_computer_action:Drag">>},
+                    {model, <<"resource:types.beta.beta_computer_action:Keypress">>},
+                    {model, <<"resource:types.beta.beta_computer_action:Move">>},
+                    {model, <<"resource:types.beta.beta_computer_action:Screenshot">>},
+                    {model, <<"resource:types.beta.beta_computer_action:Scroll">>},
+                    {model, <<"resource:types.beta.beta_computer_action:Type">>},
+                    {model, <<"resource:types.beta.beta_computer_action:Wait">>}
+                ]},
+                null
+            ]}},
+        {<<"actions">>,
+            {one_of, [
+                {array,
+                    {one_of, [
+                        {model, <<"resource:types.beta.beta_computer_action:Click">>},
+                        {model, <<"resource:types.beta.beta_computer_action:DoubleClick">>},
+                        {model, <<"resource:types.beta.beta_computer_action:Drag">>},
+                        {model, <<"resource:types.beta.beta_computer_action:Keypress">>},
+                        {model, <<"resource:types.beta.beta_computer_action:Move">>},
+                        {model, <<"resource:types.beta.beta_computer_action:Screenshot">>},
+                        {model, <<"resource:types.beta.beta_computer_action:Scroll">>},
+                        {model, <<"resource:types.beta.beta_computer_action:Type">>},
+                        {model, <<"resource:types.beta.beta_computer_action:Wait">>}
+                    ]}},
+                null
+            ]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_computer_tool_call:Agent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_computer_tool_call:PendingSafetyCheck">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"code">>, {one_of, [string, null]}},
+        {<<"message">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_computer_tool_call_output_item:AcknowledgedSafetyCheck">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"code">>, {one_of, [string, null]}},
+        {<<"message">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_computer_tool_call_output_item:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_computer_tool_call_output_item:BetaResponseComputerToolCallOutputItem">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"output">>,
+            {model,
+                <<"resource:types.beta.beta_response_computer_tool_call_output_screenshot:BetaResponseComputerToolCallOutputScreenshot">>}},
+        {<<"status">>,
+            {enum, [<<"completed">>, <<"incomplete">>, <<"failed">>, <<"in_progress">>]}},
+        {<<"type">>, {enum, [<<"computer_call_output">>]}},
+        {<<"acknowledged_safety_checks">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.beta.beta_response_computer_tool_call_output_item:AcknowledgedSafetyCheck">>}},
+                null
+            ]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_computer_tool_call_output_item:Agent">>},
+                null
+            ]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_computer_tool_call_output_screenshot:BetaResponseComputerToolCallOutputScreenshot">>}
+) ->
+    [
+        {<<"type">>, {enum, [<<"computer_screenshot">>]}},
+        {<<"file_id">>, {one_of, [string, null]}},
+        {<<"image_url">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_configuration_update_item:BetaResponseConfigurationUpdateItem">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"type">>, {enum, [<<"configuration_update">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>},
+                null
+            ]}},
+        {<<"reasoning">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_configuration_update_item:Reasoning">>},
+                null
+            ]}},
+        {<<"text">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_configuration_update_item:Text">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_configuration_update_item:Reasoning">>}) ->
+    [
+        {<<"effort">>,
+            {one_of, [
+                {enum, [
+                    <<"none">>,
+                    <<"minimal">>,
+                    <<"low">>,
+                    <<"medium">>,
+                    <<"high">>,
+                    <<"xhigh">>,
+                    <<"max">>
+                ]},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_configuration_update_item:Text">>}) ->
+    [
+        {<<"format">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_configuration_update_item:TextFormatText">>},
+                {model,
+                    <<"resource:types.beta.beta_response_format_text_json_schema_config:BetaResponseFormatTextJSONSchemaConfig">>}
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_configuration_update_item:TextFormatText">>}) ->
+    [{<<"type">>, {enum, [<<"text">>]}}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_container_reference:BetaResponseContainerReference">>}
+) ->
+    [
+        {<<"container_id">>, string},
+        {<<"type">>, {enum, [<<"container_reference">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_custom_tool_call:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>}) ->
+    [
+        {<<"call_id">>, string},
+        {<<"input">>, string},
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"custom_tool_call">>]}},
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_custom_tool_call:Agent">>}, null
+            ]}},
+        {<<"async">>, {one_of, [boolean, null]}},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_response_custom_tool_call:CallerDirect">>},
+                    {model, <<"resource:types.beta.beta_response_custom_tool_call:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"namespace">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_custom_tool_call:CallerDirect">>}) ->
+    [{<<"type">>, {enum, [<<"direct">>]}}];
+checks({chat, <<"resource:types.beta.beta_response_custom_tool_call:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, string},
+        {<<"type">>, {enum, [<<"program">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_custom_tool_call_item:BetaResponseCustomToolCallItem">>}
+) ->
+    [
+        {<<"call_id">>, string},
+        {<<"input">>, string},
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"custom_tool_call">>]}},
+        {<<"id">>, string},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_custom_tool_call:Agent">>}, null
+            ]}},
+        {<<"async">>, {one_of, [boolean, null]}},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_response_custom_tool_call:CallerDirect">>},
+                    {model, <<"resource:types.beta.beta_response_custom_tool_call:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"namespace">>, {one_of, [string, null]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_custom_tool_call_output:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_custom_tool_call_output:CallerDirect">>}) ->
+    [{<<"type">>, {enum, [<<"direct">>]}}];
+checks({chat, <<"resource:types.beta.beta_response_custom_tool_call_output:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, string},
+        {<<"type">>, {enum, [<<"program">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}
+) ->
+    [
+        {<<"call_id">>, string},
+        {<<"output">>,
+            {one_of, [
+                string,
+                {array,
+                    {one_of, [
+                        {model,
+                            <<"resource:types.beta.beta_response_input_text:BetaResponseInputText">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}
+                    ]}}
+            ]}},
+        {<<"type">>, {enum, [<<"custom_tool_call_output">>]}},
+        {<<"id">>, string},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_custom_tool_call_output:Agent">>}, null
+            ]}},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_custom_tool_call_output:CallerDirect">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_custom_tool_call_output:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_error:BetaResponseError">>}) ->
+    [
+        {<<"code">>,
+            {enum, [
+                <<"server_error">>,
+                <<"rate_limit_exceeded">>,
+                <<"invalid_prompt">>,
+                <<"data_residency_mismatch">>,
+                <<"bio_policy">>,
+                <<"misalignment_policy_violation">>,
+                <<"vector_store_timeout">>,
+                <<"invalid_image">>,
+                <<"invalid_image_format">>,
+                <<"invalid_base64_image">>,
+                <<"invalid_image_url">>,
+                <<"image_too_large">>,
+                <<"image_too_small">>,
+                <<"image_parse_error">>,
+                <<"image_content_policy_violation">>,
+                <<"invalid_image_mode">>,
+                <<"image_file_too_large">>,
+                <<"unsupported_image_media_type">>,
+                <<"empty_image_file">>,
+                <<"failed_to_download_image">>,
+                <<"image_file_not_found">>
+            ]}},
+        {<<"message">>, string},
+        {<<"misalignment">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response_error:Misalignment">>}, null]}},
+        {<<"param">>, {one_of, [string, null]}},
+        {<<"type">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_error:Misalignment">>}) ->
+    [
+        {<<"detailed_explanation">>, {one_of, [string, null]}},
+        {<<"error_type">>,
+            {one_of, [
+                string,
+                {enum, [
+                    <<"potentially_unintended_data_transfer">>,
+                    <<"potentially_unintended_data_access">>,
+                    <<"potentially_unintended_destructive_activity">>,
+                    <<"other">>
+                ]},
+                null
+            ]}},
+        {<<"review_target">>, {one_of, [string, null]}},
+        {<<"steer">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_error:MisalignmentSteer">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_error:MisalignmentSteer">>}) ->
+    [{<<"message">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_file_search_tool_call:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_file_search_tool_call:BetaResponseFileSearchToolCall">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"queries">>, {array, string}},
+        {<<"status">>,
+            {enum, [
+                <<"in_progress">>, <<"searching">>, <<"completed">>, <<"incomplete">>, <<"failed">>
+            ]}},
+        {<<"type">>, {enum, [<<"file_search_call">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_file_search_tool_call:Agent">>}, null
+            ]}},
+        {<<"results">>,
+            {one_of, [
+                {array,
+                    {model, <<"resource:types.beta.beta_response_file_search_tool_call:Result">>}},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_file_search_tool_call:Result">>}) ->
+    [
+        {<<"attributes">>, {one_of, [{object, {one_of, [string, number, boolean]}}, null]}},
+        {<<"file_id">>, {one_of, [string, null]}},
+        {<<"filename">>, {one_of, [string, null]}},
+        {<<"score">>, {one_of, [number, null]}},
+        {<<"text">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_format_text_config:JSONObject">>}) ->
+    [{<<"type">>, {enum, [<<"json_object">>]}}];
+checks({chat, <<"resource:types.beta.beta_response_format_text_config:Text">>}) ->
+    [{<<"type">>, {enum, [<<"text">>]}}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_format_text_json_schema_config:BetaResponseFormatTextJSONSchemaConfig">>}
+) ->
+    [
+        {<<"name">>, string},
+        {<<"schema">>, {object, any}},
+        {<<"type">>, {enum, [<<"json_schema">>]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"strict">>, {one_of, [boolean, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_function_shell_tool_call:Action">>}) ->
+    [
+        {<<"commands">>, {array, string}},
+        {<<"max_output_length">>, {one_of, [integer, null]}},
+        {<<"timeout_ms">>, {one_of, [integer, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_function_shell_tool_call:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_function_shell_tool_call:BetaResponseFunctionShellToolCall">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"action">>,
+            {model, <<"resource:types.beta.beta_response_function_shell_tool_call:Action">>}},
+        {<<"call_id">>, string},
+        {<<"environment">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_local_environment:BetaResponseLocalEnvironment">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_container_reference:BetaResponseContainerReference">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"shell_call">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_function_shell_tool_call:Agent">>},
+                null
+            ]}},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call:CallerDirect">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_function_shell_tool_call:CallerDirect">>}) ->
+    [{<<"type">>, {enum, [<<"direct">>]}}];
+checks({chat, <<"resource:types.beta.beta_response_function_shell_tool_call:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, string},
+        {<<"type">>, {enum, [<<"program">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_function_shell_tool_call_output:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_function_shell_tool_call_output:BetaResponseFunctionShellToolCallOutput">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"max_output_length">>, {one_of, [integer, null]}},
+        {<<"output">>,
+            {array,
+                {model,
+                    <<"resource:types.beta.beta_response_function_shell_tool_call_output:Output">>}}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"shell_call_output">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_function_shell_tool_call_output:Agent">>},
+                null
+            ]}},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call_output:CallerDirect">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call_output:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.beta_response_function_shell_tool_call_output:CallerDirect">>}
+) ->
+    [{<<"type">>, {enum, [<<"direct">>]}}];
+checks(
+    {chat, <<"resource:types.beta.beta_response_function_shell_tool_call_output:CallerProgram">>}
+) ->
+    [
+        {<<"caller_id">>, string},
+        {<<"type">>, {enum, [<<"program">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_function_shell_tool_call_output:Output">>}) ->
+    [
+        {<<"outcome">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_function_shell_tool_call_output:OutputOutcomeTimeout">>},
+                {model,
+                    <<"resource:types.beta.beta_response_function_shell_tool_call_output:OutputOutcomeExit">>}
+            ]}},
+        {<<"stderr">>, string},
+        {<<"stdout">>, string},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_function_shell_tool_call_output:OutputOutcomeExit">>}
+) ->
+    [
+        {<<"exit_code">>, integer},
+        {<<"type">>, {enum, [<<"exit">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_function_shell_tool_call_output:OutputOutcomeTimeout">>}
+) ->
+    [{<<"type">>, {enum, [<<"timeout">>]}}];
+checks({chat, <<"resource:types.beta.beta_response_function_tool_call:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat, <<"resource:types.beta.beta_response_function_tool_call:BetaResponseFunctionToolCall">>}
+) ->
+    [
+        {<<"arguments">>, string},
+        {<<"call_id">>, string},
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"function_call">>]}},
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_function_tool_call:Agent">>}, null
+            ]}},
+        {<<"async">>, {one_of, [boolean, null]}},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_function_tool_call:CallerDirect">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_function_tool_call:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"namespace">>, {one_of, [string, null]}},
+        {<<"status">>,
+            {one_of, [{enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_function_tool_call:CallerDirect">>}) ->
+    [{<<"type">>, {enum, [<<"direct">>]}}];
+checks({chat, <<"resource:types.beta.beta_response_function_tool_call:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, string},
+        {<<"type">>, {enum, [<<"program">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_function_tool_call_item:BetaResponseFunctionToolCallItem">>}
+) ->
+    [
+        {<<"arguments">>, string},
+        {<<"call_id">>, string},
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"function_call">>]}},
+        {<<"id">>, string},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_function_tool_call:Agent">>}, null
+            ]}},
+        {<<"async">>, {one_of, [boolean, null]}},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_function_tool_call:CallerDirect">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_function_tool_call:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"namespace">>, {one_of, [string, null]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_function_tool_call_output_item:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_function_tool_call_output_item:BetaResponseFunctionToolCallOutputItem">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"output">>,
+            {one_of, [
+                string,
+                {array,
+                    {one_of, [
+                        {model,
+                            <<"resource:types.beta.beta_response_input_text:BetaResponseInputText">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}
+                    ]}}
+            ]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"function_call_output">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_function_tool_call_output_item:Agent">>},
+                null
+            ]}},
+        {<<"call_id">>, {one_of, [string, null]}},
+        {<<"caller">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_function_tool_call_output_item:CallerDirect">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_function_tool_call_output_item:CallerProgram">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"created_by">>, {one_of, [string, null]}},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"namespace">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_function_tool_call_output_item:CallerDirect">>}) ->
+    [{<<"type">>, {enum, [<<"direct">>]}}];
+checks(
+    {chat, <<"resource:types.beta.beta_response_function_tool_call_output_item:CallerProgram">>}
+) ->
+    [
+        {<<"caller_id">>, string},
+        {<<"type">>, {enum, [<<"program">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_function_web_search:ActionFindInPage">>}) ->
+    [
+        {<<"pattern">>, string},
+        {<<"type">>, {enum, [<<"find_in_page">>]}},
+        {<<"url">>, string}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_function_web_search:ActionOpenPage">>}) ->
+    [
+        {<<"type">>, {enum, [<<"open_page">>]}},
+        {<<"url">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_function_web_search:ActionSearch">>}) ->
+    [
+        {<<"type">>, {enum, [<<"search">>]}},
+        {<<"queries">>, {one_of, [{array, string}, null]}},
+        {<<"query">>, {one_of, [string, null]}},
+        {<<"sources">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.beta.beta_response_function_web_search:ActionSearchSource">>}},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_function_web_search:ActionSearchSource">>}) ->
+    [
+        {<<"type">>, {enum, [<<"url">>]}},
+        {<<"url">>, string}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_function_web_search:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_function_web_search:BetaResponseFunctionWebSearch">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"action">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_function_web_search:ActionSearch">>},
+                {model, <<"resource:types.beta.beta_response_function_web_search:ActionOpenPage">>},
+                {model,
+                    <<"resource:types.beta.beta_response_function_web_search:ActionFindInPage">>}
+            ]}},
+        {<<"status">>,
+            {enum, [
+                <<"in_progress">>, <<"searching">>, <<"completed">>, <<"failed">>, <<"incomplete">>
+            ]}},
+        {<<"type">>, {enum, [<<"web_search_call">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_function_web_search:Agent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}) ->
+    [
+        {<<"type">>, {enum, [<<"input_file">>]}},
+        {<<"detail">>, {one_of, [{enum, [<<"auto">>, <<"low">>, <<"high">>]}, null]}},
+        {<<"file_data">>, {one_of, [string, null]}},
+        {<<"file_id">>, {one_of, [string, null]}},
+        {<<"file_url">>, {one_of, [string, null]}},
+        {<<"filename">>, {one_of, [string, null]}},
+        {<<"prompt_cache_breakpoint">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_input_file:PromptCacheBreakpoint">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_input_file:PromptCacheBreakpoint">>}) ->
+    [
+        {<<"mode">>, {enum, [<<"explicit">>]}},
+        {<<"ttl">>, {one_of, [{enum, [<<"30m">>, <<"12h">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>}) ->
+    [
+        {<<"detail">>, {enum, [<<"low">>, <<"high">>, <<"auto">>, <<"original">>]}},
+        {<<"type">>, {enum, [<<"input_image">>]}},
+        {<<"file_id">>, {one_of, [string, null]}},
+        {<<"image_url">>, {one_of, [string, null]}},
+        {<<"prompt_cache_breakpoint">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_input_image:PromptCacheBreakpoint">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_input_image:PromptCacheBreakpoint">>}) ->
+    [
+        {<<"mode">>, {enum, [<<"explicit">>]}},
+        {<<"ttl">>, {one_of, [{enum, [<<"30m">>, <<"12h">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_input_message_item:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat, <<"resource:types.beta.beta_response_input_message_item:BetaResponseInputMessageItem">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"content">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_input_text:BetaResponseInputText">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}
+                ]}}},
+        {<<"role">>, {enum, [<<"user">>, <<"system">>, <<"developer">>]}},
+        {<<"type">>, {enum, [<<"message">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_input_message_item:Agent">>}, null
+            ]}},
+        {<<"status">>,
+            {one_of, [{enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_input_text:BetaResponseInputText">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"input_text">>]}},
+        {<<"prompt_cache_breakpoint">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_input_text:PromptCacheBreakpoint">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_input_text:PromptCacheBreakpoint">>}) ->
+    [
+        {<<"mode">>, {enum, [<<"explicit">>]}},
+        {<<"ttl">>, {one_of, [{enum, [<<"30m">>, <<"12h">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:AdditionalTools">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"role">>,
+            {enum, [
+                <<"unknown">>,
+                <<"user">>,
+                <<"assistant">>,
+                <<"system">>,
+                <<"critic">>,
+                <<"discriminator">>,
+                <<"developer">>,
+                <<"tool">>
+            ]}},
+        {<<"tools">>,
+            {array,
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_function_tool:BetaFunctionTool">>},
+                    {model, <<"resource:types.beta.beta_file_search_tool:BetaFileSearchTool">>},
+                    {model, <<"resource:types.beta.beta_computer_tool:BetaComputerTool">>},
+                    {model,
+                        <<"resource:types.beta.beta_computer_use_preview_tool:BetaComputerUsePreviewTool">>},
+                    {model, <<"resource:types.beta.beta_web_search_tool:BetaWebSearchTool">>},
+                    {model, <<"resource:types.beta.beta_tool:Mcp">>},
+                    {model, <<"resource:types.beta.beta_tool:CodeInterpreter">>},
+                    {model, <<"resource:types.beta.beta_tool:ProgrammaticToolCalling">>},
+                    {model, <<"resource:types.beta.beta_tool:ImageGeneration">>},
+                    {model, <<"resource:types.beta.beta_tool:LocalShell">>},
+                    {model,
+                        <<"resource:types.beta.beta_function_shell_tool:BetaFunctionShellTool">>},
+                    {model, <<"resource:types.beta.beta_custom_tool:BetaCustomTool">>},
+                    {model, <<"resource:types.beta.beta_namespace_tool:BetaNamespaceTool">>},
+                    {model, <<"resource:types.beta.beta_tool_search_tool:BetaToolSearchTool">>},
+                    {model,
+                        <<"resource:types.beta.beta_web_search_preview_tool:BetaWebSearchPreviewTool">>},
+                    {model, <<"resource:types.beta.beta_apply_patch_tool:BetaApplyPatchTool">>}
+                ]}}},
+        {<<"type">>, {enum, [<<"additional_tools">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_item:AdditionalToolsAgent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:AdditionalToolsAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_item:AgentMessage">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"author">>, string},
+        {<<"content">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_input_text:BetaResponseInputText">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_text:BetaResponseOutputText">>},
+                    {model, <<"resource:types.beta.beta_response_item:AgentMessageContentText">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_item:AgentMessageContentSummaryText">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_item:AgentMessageContentReasoningText">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_refusal:BetaResponseOutputRefusal">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_item:AgentMessageContentComputerScreenshot">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_item:AgentMessageContentEncryptedContent">>}
+                ]}}},
+        {<<"recipient">>, string},
+        {<<"type">>, {enum, [<<"agent_message">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_item:AgentMessageAgent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:AgentMessageAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_item:AgentMessageContentComputerScreenshot">>}) ->
+    [
+        {<<"detail">>, {enum, [<<"low">>, <<"high">>, <<"auto">>, <<"original">>]}},
+        {<<"file_id">>, {one_of, [string, null]}},
+        {<<"image_url">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"computer_screenshot">>]}},
+        {<<"prompt_cache_breakpoint">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_item:AgentMessageContentComputerScreenshotPromptCacheBreakpoint">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_item:AgentMessageContentComputerScreenshotPromptCacheBreakpoint">>}
+) ->
+    [
+        {<<"mode">>, {enum, [<<"explicit">>]}},
+        {<<"ttl">>, {one_of, [{enum, [<<"30m">>, <<"12h">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:AgentMessageContentEncryptedContent">>}) ->
+    [
+        {<<"encrypted_content">>, string},
+        {<<"type">>, {enum, [<<"encrypted_content">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:AgentMessageContentReasoningText">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"reasoning_text">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:AgentMessageContentSummaryText">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"summary_text">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:AgentMessageContentText">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"text">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:ImageGenerationCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"result">>, {one_of, [string, null]}},
+        {<<"status">>,
+            {enum, [<<"in_progress">>, <<"completed">>, <<"generating">>, <<"failed">>]}},
+        {<<"type">>, {enum, [<<"image_generation_call">>]}},
+        {<<"action">>, {one_of, [{enum, [<<"generate">>, <<"edit">>, <<"auto">>]}, null]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_item:ImageGenerationCallAgent">>}, null
+            ]}},
+        {<<"background">>, {one_of, [{enum, [<<"transparent">>, <<"opaque">>, <<"auto">>]}, null]}},
+        {<<"error">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_item:ImageGenerationCallError">>}, null
+            ]}},
+        {<<"output_format">>,
+            {one_of, [{enum, [<<"png">>, <<"webp">>, <<"jpeg">>, <<"gif">>, <<"svg">>]}, null]}},
+        {<<"quality">>,
+            {one_of, [
+                {enum, [<<"low">>, <<"medium">>, <<"high">>, <<"xhigh">>, <<"max">>, <<"auto">>]},
+                null
+            ]}},
+        {<<"revised_prompt">>, {one_of, [string, null]}},
+        {<<"size">>,
+            {one_of, [string, {enum, [<<"1024x1024">>, <<"1024x1536">>, <<"1536x1024">>]}, null]}},
+        {<<"svg_usage">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_item:ImageGenerationCallSvgUsage">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:ImageGenerationCallAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_item:ImageGenerationCallError">>}) ->
+    [
+        {<<"code">>, {one_of, [string, null]}},
+        {<<"message">>, string},
+        {<<"param">>, {one_of, [string, null]}},
+        {<<"type">>, string},
+        {<<"moderation_details">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_item:ImageGenerationCallErrorModerationDetails">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.beta_response_item:ImageGenerationCallErrorModerationDetails">>}
+) ->
+    [
+        {<<"categories">>, {array, string}},
+        {<<"moderation_stage">>, {enum, [<<"input">>, <<"output">>, <<"unknown">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:ImageGenerationCallSvgUsage">>}) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"model">>, string},
+        {<<"output_tokens">>, integer},
+        {<<"reasoning_tokens">>, integer},
+        {<<"total_tokens">>, integer}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:LocalShellCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"action">>, {model, <<"resource:types.beta.beta_response_item:LocalShellCallAction">>}},
+        {<<"call_id">>, string},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"local_shell_call">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_item:LocalShellCallAgent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:LocalShellCallAction">>}) ->
+    [
+        {<<"command">>, {array, string}},
+        {<<"env">>, {object, string}},
+        {<<"type">>, {enum, [<<"exec">>]}},
+        {<<"timeout_ms">>, {one_of, [integer, null]}},
+        {<<"user">>, {one_of, [string, null]}},
+        {<<"working_directory">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:LocalShellCallAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_item:LocalShellCallOutput">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"output">>, string},
+        {<<"type">>, {enum, [<<"local_shell_call_output">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_item:LocalShellCallOutputAgent">>},
+                null
+            ]}},
+        {<<"status">>,
+            {one_of, [{enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:LocalShellCallOutputAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_item:McpApprovalRequest">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"arguments">>, string},
+        {<<"name">>, string},
+        {<<"server_label">>, string},
+        {<<"type">>, {enum, [<<"mcp_approval_request">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_item:McpApprovalRequestAgent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:McpApprovalRequestAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_item:McpApprovalResponse">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"approval_request_id">>, string},
+        {<<"approve">>, boolean},
+        {<<"type">>, {enum, [<<"mcp_approval_response">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_item:McpApprovalResponseAgent">>}, null
+            ]}},
+        {<<"reason">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:McpApprovalResponseAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_item:McpCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"arguments">>, string},
+        {<<"name">>, string},
+        {<<"server_label">>, string},
+        {<<"type">>, {enum, [<<"mcp_call">>]}},
+        {<<"agent">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response_item:McpCallAgent">>}, null]}},
+        {<<"approval_request_id">>, {one_of, [string, null]}},
+        {<<"error">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_mcp_tool_call_error:McpProtocolError">>},
+                    {model,
+                        <<"resource:types.beta.beta_mcp_tool_call_error:McpToolExecutionError">>},
+                    {model, <<"resource:types.beta.beta_mcp_tool_call_error:HTTPError">>}
+                ]},
+                null
+            ]}},
+        {<<"output">>, {one_of, [string, null]}},
+        {<<"status">>,
+            {one_of, [
+                {enum, [
+                    <<"in_progress">>,
+                    <<"completed">>,
+                    <<"incomplete">>,
+                    <<"calling">>,
+                    <<"failed">>
+                ]},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:McpCallAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_item:McpListTools">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"server_label">>, string},
+        {<<"tools">>,
+            {array, {model, <<"resource:types.beta.beta_response_item:McpListToolsTool">>}}},
+        {<<"type">>, {enum, [<<"mcp_list_tools">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_item:McpListToolsAgent">>}, null
+            ]}},
+        {<<"error">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:McpListToolsAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_item:McpListToolsTool">>}) ->
+    [
+        {<<"input_schema">>, any},
+        {<<"name">>, string},
+        {<<"annotations">>, {one_of, [any, null]}},
+        {<<"description">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:MultiAgentCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"action">>,
+            {enum, [
+                <<"spawn_agent">>,
+                <<"interrupt_agent">>,
+                <<"list_agents">>,
+                <<"send_message">>,
+                <<"followup_task">>,
+                <<"wait_agent">>
+            ]}},
+        {<<"arguments">>, string},
+        {<<"call_id">>, string},
+        {<<"type">>, {enum, [<<"multi_agent_call">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_item:MultiAgentCallAgent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:MultiAgentCallAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_item:MultiAgentCallOutput">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"action">>,
+            {enum, [
+                <<"spawn_agent">>,
+                <<"interrupt_agent">>,
+                <<"list_agents">>,
+                <<"send_message">>,
+                <<"followup_task">>,
+                <<"wait_agent">>
+            ]}},
+        {<<"call_id">>, string},
+        {<<"output">>,
+            {array,
+                {model, <<"resource:types.beta.beta_response_output_text:BetaResponseOutputText">>}}},
+        {<<"type">>, {enum, [<<"multi_agent_call_output">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_item:MultiAgentCallOutputAgent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:MultiAgentCallOutputAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_item:Program">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"code">>, string},
+        {<<"fingerprint">>, string},
+        {<<"type">>, {enum, [<<"program">>]}},
+        {<<"agent">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response_item:ProgramAgent">>}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:ProgramAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_item:ProgramOutput">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"result">>, string},
+        {<<"status">>, {enum, [<<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"program_output">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_item:ProgramOutputAgent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_item:ProgramOutputAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat, <<"resource:types.beta.beta_response_local_environment:BetaResponseLocalEnvironment">>}
+) ->
+    [{<<"type">>, {enum, [<<"local">>]}}];
+checks({chat, <<"resource:types.beta.beta_response_output_item:AdditionalTools">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"role">>,
+            {enum, [
+                <<"unknown">>,
+                <<"user">>,
+                <<"assistant">>,
+                <<"system">>,
+                <<"critic">>,
+                <<"discriminator">>,
+                <<"developer">>,
+                <<"tool">>
+            ]}},
+        {<<"tools">>,
+            {array,
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_function_tool:BetaFunctionTool">>},
+                    {model, <<"resource:types.beta.beta_file_search_tool:BetaFileSearchTool">>},
+                    {model, <<"resource:types.beta.beta_computer_tool:BetaComputerTool">>},
+                    {model,
+                        <<"resource:types.beta.beta_computer_use_preview_tool:BetaComputerUsePreviewTool">>},
+                    {model, <<"resource:types.beta.beta_web_search_tool:BetaWebSearchTool">>},
+                    {model, <<"resource:types.beta.beta_tool:Mcp">>},
+                    {model, <<"resource:types.beta.beta_tool:CodeInterpreter">>},
+                    {model, <<"resource:types.beta.beta_tool:ProgrammaticToolCalling">>},
+                    {model, <<"resource:types.beta.beta_tool:ImageGeneration">>},
+                    {model, <<"resource:types.beta.beta_tool:LocalShell">>},
+                    {model,
+                        <<"resource:types.beta.beta_function_shell_tool:BetaFunctionShellTool">>},
+                    {model, <<"resource:types.beta.beta_custom_tool:BetaCustomTool">>},
+                    {model, <<"resource:types.beta.beta_namespace_tool:BetaNamespaceTool">>},
+                    {model, <<"resource:types.beta.beta_tool_search_tool:BetaToolSearchTool">>},
+                    {model,
+                        <<"resource:types.beta.beta_web_search_preview_tool:BetaWebSearchPreviewTool">>},
+                    {model, <<"resource:types.beta.beta_apply_patch_tool:BetaApplyPatchTool">>}
+                ]}}},
+        {<<"type">>, {enum, [<<"additional_tools">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_output_item:AdditionalToolsAgent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:AdditionalToolsAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_output_item:AgentMessage">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"author">>, string},
+        {<<"content">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_input_text:BetaResponseInputText">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_text:BetaResponseOutputText">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_item:AgentMessageContentText">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_item:AgentMessageContentSummaryText">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_item:AgentMessageContentReasoningText">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_refusal:BetaResponseOutputRefusal">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_item:AgentMessageContentComputerScreenshot">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_item:AgentMessageContentEncryptedContent">>}
+                ]}}},
+        {<<"recipient">>, string},
+        {<<"type">>, {enum, [<<"agent_message">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_output_item:AgentMessageAgent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:AgentMessageAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_output_item:AgentMessageContentComputerScreenshot">>}
+) ->
+    [
+        {<<"detail">>, {enum, [<<"low">>, <<"high">>, <<"auto">>, <<"original">>]}},
+        {<<"file_id">>, {one_of, [string, null]}},
+        {<<"image_url">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"computer_screenshot">>]}},
+        {<<"prompt_cache_breakpoint">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_output_item:AgentMessageContentComputerScreenshotPromptCacheBreakpoint">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_output_item:AgentMessageContentComputerScreenshotPromptCacheBreakpoint">>}
+) ->
+    [
+        {<<"mode">>, {enum, [<<"explicit">>]}},
+        {<<"ttl">>, {one_of, [{enum, [<<"30m">>, <<"12h">>]}, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.beta_response_output_item:AgentMessageContentEncryptedContent">>}
+) ->
+    [
+        {<<"encrypted_content">>, string},
+        {<<"type">>, {enum, [<<"encrypted_content">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.beta_response_output_item:AgentMessageContentReasoningText">>}
+) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"reasoning_text">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:AgentMessageContentSummaryText">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"summary_text">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:AgentMessageContentText">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"text">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:ImageGenerationCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"result">>, {one_of, [string, null]}},
+        {<<"status">>,
+            {enum, [<<"in_progress">>, <<"completed">>, <<"generating">>, <<"failed">>]}},
+        {<<"type">>, {enum, [<<"image_generation_call">>]}},
+        {<<"action">>, {one_of, [{enum, [<<"generate">>, <<"edit">>, <<"auto">>]}, null]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_output_item:ImageGenerationCallAgent">>},
+                null
+            ]}},
+        {<<"background">>, {one_of, [{enum, [<<"transparent">>, <<"opaque">>, <<"auto">>]}, null]}},
+        {<<"error">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_output_item:ImageGenerationCallError">>},
+                null
+            ]}},
+        {<<"output_format">>,
+            {one_of, [{enum, [<<"png">>, <<"webp">>, <<"jpeg">>, <<"gif">>, <<"svg">>]}, null]}},
+        {<<"quality">>,
+            {one_of, [
+                {enum, [<<"low">>, <<"medium">>, <<"high">>, <<"xhigh">>, <<"max">>, <<"auto">>]},
+                null
+            ]}},
+        {<<"revised_prompt">>, {one_of, [string, null]}},
+        {<<"size">>,
+            {one_of, [string, {enum, [<<"1024x1024">>, <<"1024x1536">>, <<"1536x1024">>]}, null]}},
+        {<<"svg_usage">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_output_item:ImageGenerationCallSvgUsage">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:ImageGenerationCallAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_output_item:ImageGenerationCallError">>}) ->
+    [
+        {<<"code">>, {one_of, [string, null]}},
+        {<<"message">>, string},
+        {<<"param">>, {one_of, [string, null]}},
+        {<<"type">>, string},
+        {<<"moderation_details">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_output_item:ImageGenerationCallErrorModerationDetails">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_output_item:ImageGenerationCallErrorModerationDetails">>}
+) ->
+    [
+        {<<"categories">>, {array, string}},
+        {<<"moderation_stage">>, {enum, [<<"input">>, <<"output">>, <<"unknown">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:ImageGenerationCallSvgUsage">>}) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"model">>, string},
+        {<<"output_tokens">>, integer},
+        {<<"reasoning_tokens">>, integer},
+        {<<"total_tokens">>, integer}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:LocalShellCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"action">>,
+            {model, <<"resource:types.beta.beta_response_output_item:LocalShellCallAction">>}},
+        {<<"call_id">>, string},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"local_shell_call">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_output_item:LocalShellCallAgent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:LocalShellCallAction">>}) ->
+    [
+        {<<"command">>, {array, string}},
+        {<<"env">>, {object, string}},
+        {<<"type">>, {enum, [<<"exec">>]}},
+        {<<"timeout_ms">>, {one_of, [integer, null]}},
+        {<<"user">>, {one_of, [string, null]}},
+        {<<"working_directory">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:LocalShellCallAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_output_item:LocalShellCallOutput">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"output">>, string},
+        {<<"type">>, {enum, [<<"local_shell_call_output">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_output_item:LocalShellCallOutputAgent">>},
+                null
+            ]}},
+        {<<"status">>,
+            {one_of, [{enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:LocalShellCallOutputAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_output_item:McpApprovalRequest">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"arguments">>, string},
+        {<<"name">>, string},
+        {<<"server_label">>, string},
+        {<<"type">>, {enum, [<<"mcp_approval_request">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_output_item:McpApprovalRequestAgent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:McpApprovalRequestAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_output_item:McpApprovalResponse">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"approval_request_id">>, string},
+        {<<"approve">>, boolean},
+        {<<"type">>, {enum, [<<"mcp_approval_response">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_output_item:McpApprovalResponseAgent">>},
+                null
+            ]}},
+        {<<"reason">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:McpApprovalResponseAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_output_item:McpCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"arguments">>, string},
+        {<<"name">>, string},
+        {<<"server_label">>, string},
+        {<<"type">>, {enum, [<<"mcp_call">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_output_item:McpCallAgent">>}, null
+            ]}},
+        {<<"approval_request_id">>, {one_of, [string, null]}},
+        {<<"error">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_mcp_tool_call_error:McpProtocolError">>},
+                    {model,
+                        <<"resource:types.beta.beta_mcp_tool_call_error:McpToolExecutionError">>},
+                    {model, <<"resource:types.beta.beta_mcp_tool_call_error:HTTPError">>}
+                ]},
+                null
+            ]}},
+        {<<"output">>, {one_of, [string, null]}},
+        {<<"status">>,
+            {one_of, [
+                {enum, [
+                    <<"in_progress">>,
+                    <<"completed">>,
+                    <<"incomplete">>,
+                    <<"calling">>,
+                    <<"failed">>
+                ]},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:McpCallAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_output_item:McpListTools">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"server_label">>, string},
+        {<<"tools">>,
+            {array, {model, <<"resource:types.beta.beta_response_output_item:McpListToolsTool">>}}},
+        {<<"type">>, {enum, [<<"mcp_list_tools">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_output_item:McpListToolsAgent">>}, null
+            ]}},
+        {<<"error">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:McpListToolsAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_output_item:McpListToolsTool">>}) ->
+    [
+        {<<"input_schema">>, any},
+        {<<"name">>, string},
+        {<<"annotations">>, {one_of, [any, null]}},
+        {<<"description">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:MultiAgentCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"action">>,
+            {enum, [
+                <<"spawn_agent">>,
+                <<"interrupt_agent">>,
+                <<"list_agents">>,
+                <<"send_message">>,
+                <<"followup_task">>,
+                <<"wait_agent">>
+            ]}},
+        {<<"arguments">>, string},
+        {<<"call_id">>, string},
+        {<<"type">>, {enum, [<<"multi_agent_call">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_output_item:MultiAgentCallAgent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:MultiAgentCallAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_output_item:MultiAgentCallOutput">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"action">>,
+            {enum, [
+                <<"spawn_agent">>,
+                <<"interrupt_agent">>,
+                <<"list_agents">>,
+                <<"send_message">>,
+                <<"followup_task">>,
+                <<"wait_agent">>
+            ]}},
+        {<<"call_id">>, string},
+        {<<"output">>,
+            {array,
+                {model, <<"resource:types.beta.beta_response_output_text:BetaResponseOutputText">>}}},
+        {<<"type">>, {enum, [<<"multi_agent_call_output">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_output_item:MultiAgentCallOutputAgent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:MultiAgentCallOutputAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_output_item:Program">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"code">>, string},
+        {<<"fingerprint">>, string},
+        {<<"type">>, {enum, [<<"program">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_output_item:ProgramAgent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:ProgramAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_output_item:ProgramOutput">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"result">>, string},
+        {<<"status">>, {enum, [<<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"program_output">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_output_item:ProgramOutputAgent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item:ProgramOutputAgent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_output_message:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_output_message:BetaResponseOutputMessage">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"content">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_output_text:BetaResponseOutputText">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_refusal:BetaResponseOutputRefusal">>}
+                ]}}},
+        {<<"role">>, {enum, [<<"assistant">>]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"message">>]}},
+        {<<"agent">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response_output_message:Agent">>}, null]}},
+        {<<"phase">>, {one_of, [{enum, [<<"commentary">>, <<"final_answer">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_refusal:BetaResponseOutputRefusal">>}) ->
+    [
+        {<<"refusal">>, string},
+        {<<"type">>, {enum, [<<"refusal">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_text:AnnotationContainerFileCitation">>}) ->
+    [
+        {<<"container_id">>, string},
+        {<<"end_index">>, integer},
+        {<<"file_id">>, string},
+        {<<"filename">>, string},
+        {<<"start_index">>, integer},
+        {<<"type">>, {enum, [<<"container_file_citation">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_text:AnnotationFileCitation">>}) ->
+    [
+        {<<"file_id">>, string},
+        {<<"filename">>, string},
+        {<<"index">>, integer},
+        {<<"type">>, {enum, [<<"file_citation">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_text:AnnotationFilePath">>}) ->
+    [
+        {<<"file_id">>, string},
+        {<<"index">>, integer},
+        {<<"type">>, {enum, [<<"file_path">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_text:AnnotationURLCitation">>}) ->
+    [
+        {<<"end_index">>, integer},
+        {<<"start_index">>, integer},
+        {<<"title">>, string},
+        {<<"type">>, {enum, [<<"url_citation">>]}},
+        {<<"url">>, string}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_text:BetaResponseOutputText">>}) ->
+    [
+        {<<"annotations">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_output_text:AnnotationFileCitation">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_text:AnnotationURLCitation">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_text:AnnotationContainerFileCitation">>},
+                    {model, <<"resource:types.beta.beta_response_output_text:AnnotationFilePath">>}
+                ]}}},
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"output_text">>]}},
+        {<<"logprobs">>,
+            {one_of, [
+                {array, {model, <<"resource:types.beta.beta_response_output_text:Logprob">>}}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_text:Logprob">>}) ->
+    [
+        {<<"token">>, string},
+        {<<"bytes">>, {array, integer}},
+        {<<"logprob">>, number},
+        {<<"top_logprobs">>,
+            {array, {model, <<"resource:types.beta.beta_response_output_text:LogprobTopLogprob">>}}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_text:LogprobTopLogprob">>}) ->
+    [
+        {<<"token">>, string},
+        {<<"bytes">>, {array, integer}},
+        {<<"logprob">>, number}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_prompt:BetaResponsePrompt">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"variables">>,
+            {one_of, [
+                {object,
+                    {one_of, [
+                        string,
+                        {model,
+                            <<"resource:types.beta.beta_response_input_text:BetaResponseInputText">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}
+                    ]}},
+                null
+            ]}},
+        {<<"version">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_reasoning_item:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_reasoning_item:BetaResponseReasoningItem">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"summary">>,
+            {array, {model, <<"resource:types.beta.beta_response_reasoning_item:Summary">>}}},
+        {<<"type">>, {enum, [<<"reasoning">>]}},
+        {<<"agent">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response_reasoning_item:Agent">>}, null]}},
+        {<<"content">>,
+            {one_of, [
+                {array, {model, <<"resource:types.beta.beta_response_reasoning_item:Content">>}},
+                null
+            ]}},
+        {<<"encrypted_content">>, {one_of, [string, null]}},
+        {<<"status">>,
+            {one_of, [{enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_reasoning_item:Content">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"reasoning_text">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_reasoning_item:Summary">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"summary_text">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_text_config:BetaResponseTextConfig">>}) ->
+    [
+        {<<"format">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_response_format_text_config:Text">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_format_text_json_schema_config:BetaResponseFormatTextJSONSchemaConfig">>},
+                    {model, <<"resource:types.beta.beta_response_format_text_config:JSONObject">>}
+                ]},
+                null
+            ]}},
+        {<<"verbosity">>, {one_of, [{enum, [<<"low">>, <<"medium">>, <<"high">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_tool_search_call:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_tool_search_call:BetaResponseToolSearchCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"arguments">>, any},
+        {<<"call_id">>, {one_of, [string, null]}},
+        {<<"execution">>, {enum, [<<"server">>, <<"client">>]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"tool_search_call">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_tool_search_call:Agent">>}, null
+            ]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_tool_search_output_item:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_tool_search_output_item:BetaResponseToolSearchOutputItem">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, {one_of, [string, null]}},
+        {<<"execution">>, {enum, [<<"server">>, <<"client">>]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"tools">>,
+            {array,
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_function_tool:BetaFunctionTool">>},
+                    {model, <<"resource:types.beta.beta_file_search_tool:BetaFileSearchTool">>},
+                    {model, <<"resource:types.beta.beta_computer_tool:BetaComputerTool">>},
+                    {model,
+                        <<"resource:types.beta.beta_computer_use_preview_tool:BetaComputerUsePreviewTool">>},
+                    {model, <<"resource:types.beta.beta_web_search_tool:BetaWebSearchTool">>},
+                    {model, <<"resource:types.beta.beta_tool:Mcp">>},
+                    {model, <<"resource:types.beta.beta_tool:CodeInterpreter">>},
+                    {model, <<"resource:types.beta.beta_tool:ProgrammaticToolCalling">>},
+                    {model, <<"resource:types.beta.beta_tool:ImageGeneration">>},
+                    {model, <<"resource:types.beta.beta_tool:LocalShell">>},
+                    {model,
+                        <<"resource:types.beta.beta_function_shell_tool:BetaFunctionShellTool">>},
+                    {model, <<"resource:types.beta.beta_custom_tool:BetaCustomTool">>},
+                    {model, <<"resource:types.beta.beta_namespace_tool:BetaNamespaceTool">>},
+                    {model, <<"resource:types.beta.beta_tool_search_tool:BetaToolSearchTool">>},
+                    {model,
+                        <<"resource:types.beta.beta_web_search_preview_tool:BetaWebSearchPreviewTool">>},
+                    {model, <<"resource:types.beta.beta_apply_patch_tool:BetaApplyPatchTool">>}
+                ]}}},
+        {<<"type">>, {enum, [<<"tool_search_output">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_tool_search_output_item:Agent">>}, null
+            ]}},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_usage:BetaResponseUsage">>}) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"input_tokens_details">>,
+            {model, <<"resource:types.beta.beta_response_usage:InputTokensDetails">>}},
+        {<<"output_tokens">>, integer},
+        {<<"output_tokens_details">>,
+            {model, <<"resource:types.beta.beta_response_usage:OutputTokensDetails">>}},
+        {<<"total_tokens">>, integer}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_usage:InputTokensDetails">>}) ->
+    [
+        {<<"cache_write_tokens">>, integer},
+        {<<"cached_tokens">>, integer},
+        {<<"cache_write_tokens_details">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_usage:InputTokensDetailsCacheWriteTokensDetails">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.beta_response_usage:InputTokensDetailsCacheWriteTokensDetails">>}
+) ->
+    [
+        {<<"ttl_12h_tokens">>, integer},
+        {<<"ttl_30m_tokens">>, integer}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_usage:OutputTokensDetails">>}) ->
+    [{<<"reasoning_tokens">>, integer}];
+checks({chat, <<"resource:types.beta.beta_skill_reference:BetaSkillReference">>}) ->
+    [
+        {<<"skill_id">>, string},
+        {<<"type">>, {enum, [<<"skill_reference">>]}},
+        {<<"version">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_tool:CodeInterpreter">>}) ->
+    [
+        {<<"container">>,
+            {one_of, [
+                string,
+                {model,
+                    <<"resource:types.beta.beta_tool:CodeInterpreterContainerCodeInterpreterToolAuto">>}
+            ]}},
+        {<<"type">>, {enum, [<<"code_interpreter">>]}},
+        {<<"allowed_callers">>,
+            {one_of, [{array, {enum, [<<"direct">>, <<"programmatic">>]}}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_tool:CodeInterpreterContainerCodeInterpreterToolAuto">>}) ->
+    [
+        {<<"type">>, {enum, [<<"auto">>]}},
+        {<<"file_ids">>, {one_of, [{array, string}, null]}},
+        {<<"memory_limit">>, {one_of, [{enum, [<<"1g">>, <<"4g">>, <<"16g">>, <<"64g">>]}, null]}},
+        {<<"network_policy">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_container_network_policy_disabled:BetaContainerNetworkPolicyDisabled">>},
+                    {model,
+                        <<"resource:types.beta.beta_container_network_policy_allowlist:BetaContainerNetworkPolicyAllowlist">>}
+                ]},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_tool:ImageGeneration">>}) ->
+    [
+        {<<"type">>, {enum, [<<"image_generation">>]}},
+        {<<"action">>, {one_of, [{enum, [<<"generate">>, <<"edit">>, <<"auto">>]}, null]}},
+        {<<"background">>, {one_of, [{enum, [<<"transparent">>, <<"opaque">>, <<"auto">>]}, null]}},
+        {<<"complexity">>, {one_of, [{enum, [<<"low">>, <<"medium">>, <<"high">>]}, null]}},
+        {<<"frame_count">>, {one_of, [integer, null]}},
+        {<<"frame_duration_ms">>, {one_of, [integer, null]}},
+        {<<"input_fidelity">>, {one_of, [{enum, [<<"high">>, <<"low">>]}, null]}},
+        {<<"input_image_mask">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_tool:ImageGenerationInputImageMask">>}, null
+            ]}},
+        {<<"model">>,
+            {one_of, [
+                string,
+                {enum, [
+                    <<"gpt-image-1">>,
+                    <<"gpt-image-1-mini">>,
+                    <<"gpt-image-2">>,
+                    <<"gpt-image-2-2026-04-21">>,
+                    <<"gpt-image-2.5-sunburst">>,
+                    <<"gpt-image-2.5-sunburst-2026-09-08">>,
+                    <<"gpt-image-2.5-flare">>,
+                    <<"gpt-image-2.5-flare-2026-09-08">>,
+                    <<"gpt-image-2.6-sunburst">>,
+                    <<"gpt-image-2.6-flare">>,
+                    <<"gpt-image-1.5">>,
+                    <<"chatgpt-image-latest">>
+                ]},
+                null
+            ]}},
+        {<<"moderation">>, {one_of, [{enum, [<<"auto">>, <<"low">>]}, null]}},
+        {<<"output_compression">>, {one_of, [integer, null]}},
+        {<<"output_format">>,
+            {one_of, [{enum, [<<"png">>, <<"webp">>, <<"jpeg">>, <<"gif">>, <<"svg">>]}, null]}},
+        {<<"partial_images">>, {one_of, [integer, null]}},
+        {<<"quality">>,
+            {one_of, [
+                {enum, [<<"low">>, <<"medium">>, <<"high">>, <<"xhigh">>, <<"max">>, <<"auto">>]},
+                null
+            ]}},
+        {<<"size">>,
+            {one_of, [
+                string,
+                {enum, [<<"1024x1024">>, <<"1024x1536">>, <<"1536x1024">>, <<"auto">>]},
+                null
+            ]}},
+        {<<"svg">>,
+            {one_of, [{model, <<"resource:types.beta.beta_tool:ImageGenerationSvg">>}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_tool:ImageGenerationInputImageMask">>}) ->
+    [
+        {<<"file_id">>, {one_of, [string, null]}},
+        {<<"image_url">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_tool:ImageGenerationSvg">>}) ->
+    [
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"reasoning">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_tool:ImageGenerationSvgReasoning">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_tool:ImageGenerationSvgReasoning">>}) ->
+    [
+        {<<"effort">>,
+            {one_of, [
+                {enum, [
+                    <<"none">>,
+                    <<"minimal">>,
+                    <<"low">>,
+                    <<"medium">>,
+                    <<"high">>,
+                    <<"xhigh">>,
+                    <<"max">>
+                ]},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_tool:LocalShell">>}) ->
+    [{<<"type">>, {enum, [<<"local_shell">>]}}];
+checks({chat, <<"resource:types.beta.beta_tool:Mcp">>}) ->
+    [
+        {<<"server_label">>, string},
+        {<<"type">>, {enum, [<<"mcp">>]}},
+        {<<"allowed_callers">>,
+            {one_of, [{array, {enum, [<<"direct">>, <<"programmatic">>]}}, null]}},
+        {<<"allowed_tools">>,
+            {one_of, [
+                {array, string},
+                {model, <<"resource:types.beta.beta_tool:McpAllowedToolsMcpToolFilter">>},
+                null
+            ]}},
+        {<<"authorization">>, {one_of, [string, null]}},
+        {<<"connector_id">>,
+            {one_of, [
+                {enum, [
+                    <<"connector_dropbox">>,
+                    <<"connector_gmail">>,
+                    <<"connector_googlecalendar">>,
+                    <<"connector_googledrive">>,
+                    <<"connector_microsoftteams">>,
+                    <<"connector_outlookcalendar">>,
+                    <<"connector_outlookemail">>,
+                    <<"connector_sharepoint">>
+                ]},
+                null
+            ]}},
+        {<<"defer_loading">>, {one_of, [boolean, null]}},
+        {<<"headers">>, {one_of, [{object, string}, null]}},
+        {<<"require_approval">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_tool:McpRequireApprovalMcpToolApprovalFilter">>},
+                {enum, [<<"always">>, <<"never">>]},
+                null
+            ]}},
+        {<<"server_description">>, {one_of, [string, null]}},
+        {<<"server_url">>, {one_of, [string, null]}},
+        {<<"tunnel_id">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_tool:McpAllowedToolsMcpToolFilter">>}) ->
+    [
+        {<<"read_only">>, {one_of, [boolean, null]}},
+        {<<"tool_names">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_tool:McpRequireApprovalMcpToolApprovalFilter">>}) ->
+    [
+        {<<"always">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_tool:McpRequireApprovalMcpToolApprovalFilterAlways">>},
+                null
+            ]}},
+        {<<"never">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_tool:McpRequireApprovalMcpToolApprovalFilterNever">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_tool:McpRequireApprovalMcpToolApprovalFilterAlways">>}) ->
+    [
+        {<<"read_only">>, {one_of, [boolean, null]}},
+        {<<"tool_names">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_tool:McpRequireApprovalMcpToolApprovalFilterNever">>}) ->
+    [
+        {<<"read_only">>, {one_of, [boolean, null]}},
+        {<<"tool_names">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_tool:ProgrammaticToolCalling">>}) ->
+    [{<<"type">>, {enum, [<<"programmatic_tool_calling">>]}}];
+checks({chat, <<"resource:types.beta.beta_tool_choice_allowed:BetaToolChoiceAllowed">>}) ->
+    [
+        {<<"mode">>, {enum, [<<"auto">>, <<"required">>]}},
+        {<<"tools">>, {array, {object, any}}},
+        {<<"type">>, {enum, [<<"allowed_tools">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_tool_choice_apply_patch:BetaToolChoiceApplyPatch">>}) ->
+    [{<<"type">>, {enum, [<<"apply_patch">>]}}];
+checks({chat, <<"resource:types.beta.beta_tool_choice_custom:BetaToolChoiceCustom">>}) ->
+    [
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"custom">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_tool_choice_function:BetaToolChoiceFunction">>}) ->
+    [
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"function">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_tool_choice_mcp:BetaToolChoiceMcp">>}) ->
+    [
+        {<<"server_label">>, string},
+        {<<"type">>, {enum, [<<"mcp">>]}},
+        {<<"name">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_tool_choice_shell:BetaToolChoiceShell">>}) ->
+    [{<<"type">>, {enum, [<<"shell">>]}}];
+checks({chat, <<"resource:types.beta.beta_tool_choice_types:BetaToolChoiceTypes">>}) ->
+    [
+        {<<"type">>,
+            {enum, [
+                <<"file_search">>,
+                <<"web_search_preview">>,
+                <<"computer">>,
+                <<"computer_use_preview">>,
+                <<"computer_use">>,
+                <<"web_search_preview_2025_03_11">>,
+                <<"image_generation">>,
+                <<"code_interpreter">>
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_tool_search_tool:BetaToolSearchTool">>}) ->
+    [
+        {<<"type">>, {enum, [<<"tool_search">>]}},
+        {<<"description">>, {one_of, [string, null]}},
+        {<<"execution">>, {one_of, [{enum, [<<"server">>, <<"client">>]}, null]}},
+        {<<"parameters">>, {one_of, [any, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_web_search_preview_tool:BetaWebSearchPreviewTool">>}) ->
+    [
+        {<<"type">>, {enum, [<<"web_search_preview">>, <<"web_search_preview_2025_03_11">>]}},
+        {<<"search_content_types">>, {one_of, [{array, {enum, [<<"text">>, <<"image">>]}}, null]}},
+        {<<"search_context_size">>,
+            {one_of, [{enum, [<<"low">>, <<"medium">>, <<"high">>]}, null]}},
+        {<<"user_location">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_web_search_preview_tool:UserLocation">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_web_search_preview_tool:UserLocation">>}) ->
+    [
+        {<<"type">>, {enum, [<<"approximate">>]}},
+        {<<"city">>, {one_of, [string, null]}},
+        {<<"country">>, {one_of, [string, null]}},
+        {<<"region">>, {one_of, [string, null]}},
+        {<<"timezone">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_web_search_tool:BetaWebSearchTool">>}) ->
+    [
+        {<<"type">>, {enum, [<<"web_search">>, <<"web_search_2025_08_26">>]}},
+        {<<"external_web_access">>, {one_of, [boolean, null]}},
+        {<<"filters">>,
+            {one_of, [{model, <<"resource:types.beta.beta_web_search_tool:Filters">>}, null]}},
+        {<<"search_context_size">>,
+            {one_of, [{enum, [<<"low">>, <<"medium">>, <<"high">>]}, null]}},
+        {<<"user_location">>,
+            {one_of, [{model, <<"resource:types.beta.beta_web_search_tool:UserLocation">>}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_web_search_tool:Filters">>}) ->
+    [{<<"allowed_domains">>, {one_of, [{array, string}, null]}}];
+checks({chat, <<"resource:types.beta.beta_web_search_tool:UserLocation">>}) ->
+    [
+        {<<"city">>, {one_of, [string, null]}},
+        {<<"country">>, {one_of, [string, null]}},
+        {<<"region">>, {one_of, [string, null]}},
+        {<<"timezone">>, {one_of, [string, null]}},
+        {<<"type">>, {one_of, [{enum, [<<"approximate">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.chatkit.chat_session:ChatSession">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"chatkit_configuration">>,
+            {model,
+                <<"resource:types.beta.chatkit.chat_session_chatkit_configuration:ChatSessionChatKitConfiguration">>}},
+        {<<"client_secret">>, string},
+        {<<"expires_at">>, integer},
+        {<<"max_requests_per_1_minute">>, integer},
+        {<<"object">>, {enum, [<<"chatkit.session">>]}},
+        {<<"rate_limits">>,
+            {model,
+                <<"resource:types.beta.chatkit.chat_session_rate_limits:ChatSessionRateLimits">>}},
+        {<<"status">>, {enum, [<<"active">>, <<"expired">>, <<"cancelled">>]}},
+        {<<"user">>, string},
+        {<<"workflow">>, {model, <<"resource:types.beta.chatkit_workflow:ChatKitWorkflow">>}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.chatkit.chat_session_automatic_thread_titling:ChatSessionAutomaticThreadTitling">>}
+) ->
+    [{<<"enabled">>, boolean}];
+checks(
+    {chat,
+        <<"resource:types.beta.chatkit.chat_session_chatkit_configuration:ChatSessionChatKitConfiguration">>}
+) ->
+    [
+        {<<"automatic_thread_titling">>,
+            {model,
+                <<"resource:types.beta.chatkit.chat_session_automatic_thread_titling:ChatSessionAutomaticThreadTitling">>}},
+        {<<"file_upload">>,
+            {model,
+                <<"resource:types.beta.chatkit.chat_session_file_upload:ChatSessionFileUpload">>}},
+        {<<"history">>,
+            {model, <<"resource:types.beta.chatkit.chat_session_history:ChatSessionHistory">>}}
+    ];
+checks({chat, <<"resource:types.beta.chatkit.chat_session_file_upload:ChatSessionFileUpload">>}) ->
+    [
+        {<<"enabled">>, boolean},
+        {<<"max_file_size">>, {one_of, [integer, null]}},
+        {<<"max_files">>, {one_of, [integer, null]}}
+    ];
+checks({chat, <<"resource:types.beta.chatkit.chat_session_history:ChatSessionHistory">>}) ->
+    [
+        {<<"enabled">>, boolean},
+        {<<"recent_threads">>, {one_of, [integer, null]}}
+    ];
+checks({chat, <<"resource:types.beta.chatkit.chat_session_rate_limits:ChatSessionRateLimits">>}) ->
+    [{<<"max_requests_per_1_minute">>, integer}];
+checks({chat, <<"resource:types.beta.chatkit.chatkit_attachment:ChatKitAttachment">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"mime_type">>, string},
+        {<<"name">>, string},
+        {<<"preview_url">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"image">>, <<"file">>]}}
+    ];
+checks({chat, <<"resource:types.beta.chatkit.chatkit_response_output_text:AnnotationFile">>}) ->
+    [
+        {<<"source">>,
+            {model,
+                <<"resource:types.beta.chatkit.chatkit_response_output_text:AnnotationFileSource">>}},
+        {<<"type">>, {enum, [<<"file">>]}}
+    ];
+checks({chat, <<"resource:types.beta.chatkit.chatkit_response_output_text:AnnotationFileSource">>}) ->
+    [
+        {<<"filename">>, string},
+        {<<"type">>, {enum, [<<"file">>]}}
+    ];
+checks({chat, <<"resource:types.beta.chatkit.chatkit_response_output_text:AnnotationURL">>}) ->
+    [
+        {<<"source">>,
+            {model,
+                <<"resource:types.beta.chatkit.chatkit_response_output_text:AnnotationURLSource">>}},
+        {<<"type">>, {enum, [<<"url">>]}}
+    ];
+checks({chat, <<"resource:types.beta.chatkit.chatkit_response_output_text:AnnotationURLSource">>}) ->
+    [
+        {<<"type">>, {enum, [<<"url">>]}},
+        {<<"url">>, string}
+    ];
+checks(
+    {chat, <<"resource:types.beta.chatkit.chatkit_response_output_text:ChatKitResponseOutputText">>}
+) ->
+    [
+        {<<"annotations">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.chatkit.chatkit_response_output_text:AnnotationFile">>},
+                    {model,
+                        <<"resource:types.beta.chatkit.chatkit_response_output_text:AnnotationURL">>}
+                ]}}},
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"output_text">>]}}
+    ];
+checks({chat, <<"resource:types.beta.chatkit.chatkit_thread:ChatKitThread">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"object">>, {enum, [<<"chatkit.thread">>]}},
+        {<<"status">>,
+            {one_of, [
+                {model, <<"resource:types.beta.chatkit.chatkit_thread:StatusActive">>},
+                {model, <<"resource:types.beta.chatkit.chatkit_thread:StatusLocked">>},
+                {model, <<"resource:types.beta.chatkit.chatkit_thread:StatusClosed">>}
+            ]}},
+        {<<"title">>, {one_of, [string, null]}},
+        {<<"user">>, string}
+    ];
+checks({chat, <<"resource:types.beta.chatkit.chatkit_thread:StatusActive">>}) ->
+    [{<<"type">>, {enum, [<<"active">>]}}];
+checks({chat, <<"resource:types.beta.chatkit.chatkit_thread:StatusClosed">>}) ->
+    [
+        {<<"reason">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"closed">>]}}
+    ];
+checks({chat, <<"resource:types.beta.chatkit.chatkit_thread:StatusLocked">>}) ->
+    [
+        {<<"reason">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"locked">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.chatkit.chatkit_thread_assistant_message_item:ChatKitThreadAssistantMessageItem">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"content">>,
+            {array,
+                {model,
+                    <<"resource:types.beta.chatkit.chatkit_response_output_text:ChatKitResponseOutputText">>}}},
+        {<<"created_at">>, integer},
+        {<<"object">>, {enum, [<<"chatkit.thread_item">>]}},
+        {<<"thread_id">>, string},
+        {<<"type">>, {enum, [<<"chatkit.assistant_message">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.chatkit.chatkit_thread_item_list:DataChatKitClientToolCall">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"arguments">>, string},
+        {<<"call_id">>, string},
+        {<<"created_at">>, integer},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"chatkit.thread_item">>]}},
+        {<<"output">>, {one_of, [string, null]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>]}},
+        {<<"thread_id">>, string},
+        {<<"type">>, {enum, [<<"chatkit.client_tool_call">>]}}
+    ];
+checks({chat, <<"resource:types.beta.chatkit.chatkit_thread_item_list:DataChatKitTask">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"heading">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"chatkit.thread_item">>]}},
+        {<<"summary">>, {one_of, [string, null]}},
+        {<<"task_type">>, {enum, [<<"custom">>, <<"thought">>]}},
+        {<<"thread_id">>, string},
+        {<<"type">>, {enum, [<<"chatkit.task">>]}}
+    ];
+checks({chat, <<"resource:types.beta.chatkit.chatkit_thread_item_list:DataChatKitTaskGroup">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"object">>, {enum, [<<"chatkit.thread_item">>]}},
+        {<<"tasks">>,
+            {array,
+                {model,
+                    <<"resource:types.beta.chatkit.chatkit_thread_item_list:DataChatKitTaskGroupTask">>}}},
+        {<<"thread_id">>, string},
+        {<<"type">>, {enum, [<<"chatkit.task_group">>]}}
+    ];
+checks({chat, <<"resource:types.beta.chatkit.chatkit_thread_item_list:DataChatKitTaskGroupTask">>}) ->
+    [
+        {<<"heading">>, {one_of, [string, null]}},
+        {<<"summary">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"custom">>, <<"thought">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:ChatKitThreadUserMessageItem">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"attachments">>,
+            {array,
+                {model, <<"resource:types.beta.chatkit.chatkit_attachment:ChatKitAttachment">>}}},
+        {<<"content">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:ContentInputText">>},
+                    {model,
+                        <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:ContentQuotedText">>}
+                ]}}},
+        {<<"created_at">>, integer},
+        {<<"inference_options">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:InferenceOptions">>},
+                null
+            ]}},
+        {<<"object">>, {enum, [<<"chatkit.thread_item">>]}},
+        {<<"thread_id">>, string},
+        {<<"type">>, {enum, [<<"chatkit.user_message">>]}}
+    ];
+checks({chat, <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:ContentInputText">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"input_text">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:ContentQuotedText">>}
+) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"quoted_text">>]}}
+    ];
+checks({chat, <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:InferenceOptions">>}) ->
+    [
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"tool_choice">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:InferenceOptionsToolChoice">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:InferenceOptionsToolChoice">>}
+) ->
+    [{<<"id">>, string}];
+checks({chat, <<"resource:types.beta.chatkit.chatkit_widget_item:ChatKitWidgetItem">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"object">>, {enum, [<<"chatkit.thread_item">>]}},
+        {<<"thread_id">>, string},
+        {<<"type">>, {enum, [<<"chatkit.widget">>]}},
+        {<<"widget">>, string}
+    ];
+checks({chat, <<"resource:types.beta.chatkit.thread_delete_response:ThreadDeleteResponse">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"chatkit.thread.deleted">>]}}
+    ];
+checks({chat, <<"resource:types.beta.chatkit_workflow:ChatKitWorkflow">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"state_variables">>,
+            {one_of, [{object, {one_of, [string, integer, boolean, number]}}, null]}},
+        {<<"tracing">>, {model, <<"resource:types.beta.chatkit_workflow:Tracing">>}},
+        {<<"version">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.chatkit_workflow:Tracing">>}) ->
+    [{<<"enabled">>, boolean}];
+checks({chat, <<"resource:types.beta.environment:EnvironmentResourceNone">>}) ->
+    [{<<"type">>, {enum, [<<"none">>]}}];
+checks({chat, <<"resource:types.beta.environment:EnvironmentResourceOpenAIHosted">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"capability_directories">>, {array, string}},
+        {<<"files">>,
+            {array,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.hosted_environment_file_id:HostedEnvironmentFileID">>},
+                    {model,
+                        <<"resource:types.beta.hosted_environment_file:HostedEnvironmentFileResourceInline">>}
+                ]}}},
+        {<<"network">>,
+            {model, <<"resource:types.beta.environment:EnvironmentResourceOpenAIHostedNetwork">>}},
+        {<<"packages">>,
+            {model, <<"resource:types.beta.environment:EnvironmentResourceOpenAIHostedPackages">>}},
+        {<<"plugins">>, {array, {model, <<"resource:types.beta.hosted_plugin:HostedPlugin">>}}},
+        {<<"skills">>,
+            {array,
+                {one_of, [
+                    {model, <<"resource:types.beta.hosted_skill_reference:HostedSkillReference">>},
+                    {model, <<"resource:types.beta.hosted_skill:HostedSkillResourceInline">>}
+                ]}}},
+        {<<"type">>, {enum, [<<"openai_hosted">>]}},
+        {<<"container_size">>, {one_of, [{enum, [<<"small">>, <<"medium">>, <<"large">>]}, null]}},
+        {<<"desktop">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.environment:EnvironmentResourceOpenAIHostedDesktop">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.environment:EnvironmentResourceOpenAIHostedDesktop">>}) ->
+    [{<<"enabled">>, boolean}];
+checks({chat, <<"resource:types.beta.environment:EnvironmentResourceOpenAIHostedNetwork">>}) ->
+    [
+        {<<"access">>, {enum, [<<"enabled">>, <<"disabled">>, <<"restricted">>]}},
+        {<<"allowed_domains">>, {array, string}}
+    ];
+checks({chat, <<"resource:types.beta.environment:EnvironmentResourceOpenAIHostedPackages">>}) ->
+    [
+        {<<"npm">>, {array, string}},
+        {<<"python">>, {array, string}},
+        {<<"system">>, {array, string}}
+    ];
+checks({chat, <<"resource:types.beta.environment:EnvironmentResourceSelfHosted">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"capability_directories">>, {array, string}},
+        {<<"remote_url">>, string},
+        {<<"type">>, {enum, [<<"self_hosted">>]}},
+        {<<"workspace_directory">>, string}
+    ];
+checks(
+    {chat, <<"resource:types.beta.hosted_environment_file:HostedEnvironmentFileResourceInline">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"path">>, string},
+        {<<"size_bytes">>, integer},
+        {<<"type">>, {enum, [<<"inline">>]}}
+    ];
+checks({chat, <<"resource:types.beta.hosted_environment_file_id:HostedEnvironmentFileID">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"file_id">>, string},
+        {<<"path">>, string},
+        {<<"size_bytes">>, integer},
+        {<<"type">>, {enum, [<<"file_id">>]}}
+    ];
+checks({chat, <<"resource:types.beta.hosted_plugin:HostedPlugin">>}) ->
+    [
+        {<<"description">>, string},
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"inline">>]}}
+    ];
+checks({chat, <<"resource:types.beta.hosted_skill:HostedSkillResourceInline">>}) ->
+    [
+        {<<"description">>, string},
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"inline">>]}}
+    ];
+checks({chat, <<"resource:types.beta.hosted_skill_reference:HostedSkillReference">>}) ->
+    [
+        {<<"description">>, string},
+        {<<"name">>, string},
+        {<<"skill_id">>, string},
+        {<<"type">>, {enum, [<<"skill_reference">>]}},
+        {<<"version">>, string}
+    ];
+checks({chat, <<"resource:types.beta.input_content:InputContentResourceInputImage">>}) ->
+    [
+        {<<"image_url">>, string},
+        {<<"type">>, {enum, [<<"input_image">>]}}
+    ];
+checks({chat, <<"resource:types.beta.input_content:InputContentResourceInputText">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"input_text">>]}}
+    ];
+checks({chat, <<"resource:types.beta.mcp_transport:McpTransportResourceHTTP">>}) ->
+    [
+        {<<"server_url">>, string},
+        {<<"type">>, {enum, [<<"http">>]}}
+    ];
+checks({chat, <<"resource:types.beta.mcp_transport:McpTransportResourceStdio">>}) ->
+    [
+        {<<"args">>, {array, string}},
+        {<<"command">>, string},
+        {<<"cwd">>, string},
+        {<<"env_vars">>, {array, string}},
+        {<<"type">>, {enum, [<<"stdio">>]}}
+    ];
+checks({chat, <<"resource:types.beta.multi_agent_config:MultiAgentConfig">>}) ->
+    [
+        {<<"enabled">>, boolean},
+        {<<"max_concurrent_subagents">>, {one_of, [integer, null]}}
+    ];
+checks({chat, <<"resource:types.beta.output_text:OutputText">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"output_text">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceAutomations">>}
+) ->
+    [{<<"type">>, {enum, [<<"automations">>]}}];
+checks(
+    {chat, <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceComputerUse">>}
+) ->
+    [
+        {<<"include_screenshots">>, boolean},
+        {<<"type">>, {enum, [<<"computer_use">>]}}
+    ];
+checks({chat, <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceFunction">>}) ->
+    [
+        {<<"defer_loading">>, boolean},
+        {<<"description">>, string},
+        {<<"name">>, string},
+        {<<"parameters">>, {object, any}},
+        {<<"type">>, {enum, [<<"function">>]}},
+        {<<"async">>, {one_of, [boolean, null]}}
+    ];
+checks({chat, <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceMcp">>}) ->
+    [
+        {<<"allowed_tools">>, {one_of, [{array, string}, null]}},
+        {<<"connection_origin">>, {enum, [<<"service">>, <<"environment">>]}},
+        {<<"credential_id">>, {one_of, [string, null]}},
+        {<<"request_metadata">>, {object, any}},
+        {<<"required">>, boolean},
+        {<<"server_label">>, string},
+        {<<"transport">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.persisted_mcp_transport:PersistedMcpTransportResourceHTTP">>},
+                {model,
+                    <<"resource:types.beta.persisted_mcp_transport:PersistedMcpTransportResourceStdio">>}
+            ]}},
+        {<<"type">>, {enum, [<<"mcp">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceProgrammaticToolCalling">>}
+) ->
+    [
+        {<<"enabled">>, boolean},
+        {<<"type">>, {enum, [<<"programmatic_tool_calling">>]}}
+    ];
+checks({chat, <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceToolSearch">>}) ->
+    [{<<"type">>, {enum, [<<"tool_search">>]}}];
+checks({chat, <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceWebSearch">>}) ->
+    [
+        {<<"allowed_domains">>, {one_of, [{array, string}, null]}},
+        {<<"context_size">>, {enum, [<<"low">>, <<"medium">>, <<"high">>]}},
+        {<<"location">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceWebSearchLocation">>},
+                null
+            ]}},
+        {<<"mode">>, {enum, [<<"disabled">>, <<"cached">>, <<"live">>]}},
+        {<<"type">>, {enum, [<<"web_search">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceWebSearchLocation">>}
+) ->
+    [
+        {<<"city">>, {one_of, [string, null]}},
+        {<<"country">>, {one_of, [string, null]}},
+        {<<"region">>, {one_of, [string, null]}},
+        {<<"timezone">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.persisted_mcp_transport:PersistedMcpTransportResourceHTTP">>}) ->
+    [
+        {<<"headers">>, {object, string}},
+        {<<"server_url">>, string},
+        {<<"type">>, {enum, [<<"http">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.persisted_mcp_transport:PersistedMcpTransportResourceStdio">>}
+) ->
+    [
+        {<<"args">>, {array, string}},
+        {<<"command">>, string},
+        {<<"cwd">>, string},
+        {<<"env_vars">>, {array, string}},
+        {<<"type">>, {enum, [<<"stdio">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.responses.input_token_count_response:InputTokenCountResponse">>}
+) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"object">>, {enum, [<<"response.input_tokens">>]}}
+    ];
+checks({chat, <<"resource:types.beta.session_error:SessionError">>}) ->
+    [
+        {<<"code">>, {one_of, [string, null]}},
+        {<<"message">>, string},
+        {<<"param">>, {one_of, [string, null]}},
+        {<<"type">>, string}
+    ];
+checks({chat, <<"resource:types.beta.session_turn_error:SessionTurnError">>}) ->
+    [
+        {<<"code">>,
+            {enum, [
+                <<"context_length_exceeded">>,
+                <<"max_output_tokens">>,
+                <<"session_budget_exceeded">>,
+                <<"usage_limit_exceeded">>,
+                <<"project_spend_limit_exceeded">>,
+                <<"organization_spend_limit_exceeded">>,
+                <<"organization_usage_limit_exceeded">>,
+                <<"billing_not_active">>,
+                <<"credit_balance_exhausted">>,
+                <<"rate_limit_exceeded">>,
+                <<"flex_unavailable">>,
+                <<"server_overloaded">>,
+                <<"cyber_policy">>,
+                <<"misalignment_policy_violation">>,
+                <<"connection_failed">>,
+                <<"server_error">>,
+                <<"authentication_error">>,
+                <<"invalid_request">>,
+                <<"resource_not_found">>,
+                <<"sandbox_error">>,
+                <<"executor_version_incompatible">>,
+                <<"active_turn_not_steerable">>,
+                <<"request_timeout">>,
+                <<"internal_error">>
+            ]}},
+        {<<"message">>, string}
+    ];
+checks({chat, <<"resource:types.beta.subagent:Subagent">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"closed_at">>, {one_of, [integer, null]}},
+        {<<"instructions">>,
+            {one_of, [
+                {array,
+                    {one_of, [
+                        {model, <<"resource:types.beta.output_text:OutputText">>},
+                        {model, <<"resource:types.beta.agent_content:EncryptedContentResource">>}
+                    ]}},
+                null
+            ]}},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"object">>, {enum, [<<"agent.session.subagent">>]}},
+        {<<"opened_at">>, integer},
+        {<<"parent_agent_id">>, string},
+        {<<"session_id">>, string},
+        {<<"status">>, {enum, [<<"active">>, <<"closed">>]}}
+    ];
+checks({chat, <<"resource:types.beta.summary_text:SummaryText">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"summary_text">>]}}
+    ];
+checks({chat, <<"resource:types.beta.text_format:TextFormatResourceJSONSchema">>}) ->
+    [
+        {<<"schema">>, {object, any}},
+        {<<"type">>, {enum, [<<"json_schema">>]}}
+    ];
+checks({chat, <<"resource:types.beta.text_format:TextFormatResourceText">>}) ->
+    [{<<"type">>, {enum, [<<"text">>]}}];
+checks({chat, <<"resource:types.beta.token_usage:InputTokensDetails">>}) ->
+    [{<<"cached_tokens">>, integer}];
+checks({chat, <<"resource:types.beta.token_usage:OutputTokensDetails">>}) ->
+    [{<<"reasoning_tokens">>, integer}];
+checks({chat, <<"resource:types.beta.token_usage:TokenUsage">>}) ->
+    [
+        {<<"input_tokens">>, integer},
+        {<<"input_tokens_details">>,
+            {model, <<"resource:types.beta.token_usage:InputTokensDetails">>}},
+        {<<"output_tokens">>, integer},
+        {<<"output_tokens_details">>,
+            {model, <<"resource:types.beta.token_usage:OutputTokensDetails">>}},
+        {<<"total_tokens">>, integer}
+    ];
+checks({chat, <<"resource:types.beta.web_search_action:WebSearchActionResourceFindInPage">>}) ->
+    [
+        {<<"pattern">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"find_in_page">>]}},
+        {<<"url">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.web_search_action:WebSearchActionResourceOpenPage">>}) ->
+    [
+        {<<"type">>, {enum, [<<"open_page">>]}},
+        {<<"url">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.web_search_action:WebSearchActionResourceOther">>}) ->
+    [{<<"type">>, {enum, [<<"other">>]}}];
+checks({chat, <<"resource:types.beta.web_search_action:WebSearchActionResourceSearch">>}) ->
+    [
+        {<<"queries">>, {one_of, [{array, string}, null]}},
+        {<<"query">>, {one_of, [string, null]}},
+        {<<"type">>, {enum, [<<"search">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_audio_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat, <<"resource:types.beta.beta_response_audio_delta_event:BetaResponseAudioDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, string},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.audio.delta">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_audio_delta_event:Agent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_audio_done_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_audio_done_event:BetaResponseAudioDoneEvent">>}) ->
+    [
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.audio.done">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_audio_done_event:Agent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_audio_transcript_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_audio_transcript_delta_event:BetaResponseAudioTranscriptDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, string},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.audio.transcript.delta">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_audio_transcript_delta_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_audio_transcript_done_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_audio_transcript_done_event:BetaResponseAudioTranscriptDoneEvent">>}
+) ->
+    [
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.audio.transcript.done">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_audio_transcript_done_event:Agent">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.beta_response_code_interpreter_call_code_delta_event:Agent">>}
+) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_code_interpreter_call_code_delta_event:BetaResponseCodeInterpreterCallCodeDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.code_interpreter_call_code.delta">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_code_interpreter_call_code_delta_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_code_interpreter_call_code_done_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_code_interpreter_call_code_done_event:BetaResponseCodeInterpreterCallCodeDoneEvent">>}
+) ->
+    [
+        {<<"code">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.code_interpreter_call_code.done">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_code_interpreter_call_code_done_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_code_interpreter_call_completed_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_code_interpreter_call_completed_event:BetaResponseCodeInterpreterCallCompletedEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.code_interpreter_call.completed">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_code_interpreter_call_completed_event:Agent">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.beta_response_code_interpreter_call_in_progress_event:Agent">>}
+) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_code_interpreter_call_in_progress_event:BetaResponseCodeInterpreterCallInProgressEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.code_interpreter_call.in_progress">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_code_interpreter_call_in_progress_event:Agent">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat, <<"resource:types.beta.beta_response_code_interpreter_call_interpreting_event:Agent">>}
+) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_code_interpreter_call_interpreting_event:BetaResponseCodeInterpreterCallInterpretingEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.code_interpreter_call.interpreting">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_code_interpreter_call_interpreting_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_compaction_compacting_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_compaction_compacting_event:BetaResponseCompactionCompactingEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.compaction.compacting">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_compaction_compacting_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_completed_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_completed_event:BetaResponseCompletedEvent">>}) ->
+    [
+        {<<"response">>, {model, <<"resource:types.beta.beta_response:BetaResponse">>}},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.completed">>]}},
+        {<<"agent">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response_completed_event:Agent">>}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_content_part_added_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_content_part_added_event:BetaResponseContentPartAddedEvent">>}
+) ->
+    [
+        {<<"content_index">>, integer},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"part">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_output_text:BetaResponseOutputText">>},
+                {model,
+                    <<"resource:types.beta.beta_response_output_refusal:BetaResponseOutputRefusal">>},
+                {model,
+                    <<"resource:types.beta.beta_response_content_part_added_event:PartReasoningText">>}
+            ]}},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.content_part.added">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_content_part_added_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_content_part_added_event:PartReasoningText">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"reasoning_text">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_content_part_done_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_content_part_done_event:BetaResponseContentPartDoneEvent">>}
+) ->
+    [
+        {<<"content_index">>, integer},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"part">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_output_text:BetaResponseOutputText">>},
+                {model,
+                    <<"resource:types.beta.beta_response_output_refusal:BetaResponseOutputRefusal">>},
+                {model,
+                    <<"resource:types.beta.beta_response_content_part_done_event:PartReasoningText">>}
+            ]}},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.content_part.done">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_content_part_done_event:Agent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_content_part_done_event:PartReasoningText">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"reasoning_text">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_created_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_created_event:BetaResponseCreatedEvent">>}) ->
+    [
+        {<<"response">>, {model, <<"resource:types.beta.beta_response:BetaResponse">>}},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.created">>]}},
+        {<<"agent">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response_created_event:Agent">>}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_custom_tool_call_input_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_custom_tool_call_input_delta_event:BetaResponseCustomToolCallInputDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.custom_tool_call_input.delta">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_custom_tool_call_input_delta_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_custom_tool_call_input_done_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_custom_tool_call_input_done_event:BetaResponseCustomToolCallInputDoneEvent">>}
+) ->
+    [
+        {<<"input">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.custom_tool_call_input.done">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_custom_tool_call_input_done_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_error_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_error_event:BetaResponseErrorEvent">>}) ->
+    [
+        {<<"code">>, {one_of, [string, null]}},
+        {<<"message">>, string},
+        {<<"param">>, {one_of, [string, null]}},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"error">>]}},
+        {<<"agent">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response_error_event:Agent">>}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_failed_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_failed_event:BetaResponseFailedEvent">>}) ->
+    [
+        {<<"response">>, {model, <<"resource:types.beta.beta_response:BetaResponse">>}},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.failed">>]}},
+        {<<"agent">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response_failed_event:Agent">>}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_file_search_call_completed_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_file_search_call_completed_event:BetaResponseFileSearchCallCompletedEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.file_search_call.completed">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_file_search_call_completed_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_file_search_call_in_progress_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_file_search_call_in_progress_event:BetaResponseFileSearchCallInProgressEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.file_search_call.in_progress">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_file_search_call_in_progress_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_file_search_call_searching_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_file_search_call_searching_event:BetaResponseFileSearchCallSearchingEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.file_search_call.searching">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_file_search_call_searching_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_function_call_arguments_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_function_call_arguments_delta_event:BetaResponseFunctionCallArgumentsDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.function_call_arguments.delta">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_function_call_arguments_delta_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_function_call_arguments_done_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_function_call_arguments_done_event:BetaResponseFunctionCallArgumentsDoneEvent">>}
+) ->
+    [
+        {<<"arguments">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.function_call_arguments.done">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_function_call_arguments_done_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_image_gen_call_completed_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_image_gen_call_completed_event:BetaResponseImageGenCallCompletedEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.image_generation_call.completed">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_image_gen_call_completed_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_image_gen_call_generating_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_image_gen_call_generating_event:BetaResponseImageGenCallGeneratingEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.image_generation_call.generating">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_image_gen_call_generating_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_image_gen_call_in_progress_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_image_gen_call_in_progress_event:BetaResponseImageGenCallInProgressEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.image_generation_call.in_progress">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_image_gen_call_in_progress_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_image_gen_call_partial_image_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_image_gen_call_partial_image_event:BetaResponseImageGenCallPartialImageEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"partial_image_b64">>, string},
+        {<<"partial_image_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.image_generation_call.partial_image">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_image_gen_call_partial_image_event:Agent">>},
+                null
+            ]}},
+        {<<"background">>, {one_of, [string, null]}},
+        {<<"output_format">>, {one_of, [string, null]}},
+        {<<"quality">>, {one_of, [string, null]}},
+        {<<"size">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_in_progress_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat, <<"resource:types.beta.beta_response_in_progress_event:BetaResponseInProgressEvent">>}
+) ->
+    [
+        {<<"response">>, {model, <<"resource:types.beta.beta_response:BetaResponse">>}},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.in_progress">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_in_progress_event:Agent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_incomplete_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat, <<"resource:types.beta.beta_response_incomplete_event:BetaResponseIncompleteEvent">>}
+) ->
+    [
+        {<<"response">>, {model, <<"resource:types.beta.beta_response:BetaResponse">>}},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.incomplete">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_incomplete_event:Agent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_mcp_call_arguments_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_mcp_call_arguments_delta_event:BetaResponseMcpCallArgumentsDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.mcp_call_arguments.delta">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_mcp_call_arguments_delta_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_mcp_call_arguments_done_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_mcp_call_arguments_done_event:BetaResponseMcpCallArgumentsDoneEvent">>}
+) ->
+    [
+        {<<"arguments">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.mcp_call_arguments.done">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_mcp_call_arguments_done_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_mcp_call_completed_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_mcp_call_completed_event:BetaResponseMcpCallCompletedEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.mcp_call.completed">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_mcp_call_completed_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_mcp_call_failed_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_mcp_call_failed_event:BetaResponseMcpCallFailedEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.mcp_call.failed">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_mcp_call_failed_event:Agent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_mcp_call_in_progress_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_mcp_call_in_progress_event:BetaResponseMcpCallInProgressEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.mcp_call.in_progress">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_mcp_call_in_progress_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_mcp_list_tools_completed_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_mcp_list_tools_completed_event:BetaResponseMcpListToolsCompletedEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.mcp_list_tools.completed">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_mcp_list_tools_completed_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_mcp_list_tools_failed_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_mcp_list_tools_failed_event:BetaResponseMcpListToolsFailedEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.mcp_list_tools.failed">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_mcp_list_tools_failed_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_mcp_list_tools_in_progress_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_mcp_list_tools_in_progress_event:BetaResponseMcpListToolsInProgressEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.mcp_list_tools.in_progress">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_mcp_list_tools_in_progress_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item_added_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_output_item_added_event:BetaResponseOutputItemAddedEvent">>}
+) ->
+    [
+        {<<"item">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_output_message:BetaResponseOutputMessage">>},
+                {model,
+                    <<"resource:types.beta.beta_response_file_search_tool_call:BetaResponseFileSearchToolCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_function_tool_call:BetaResponseFunctionToolCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_function_tool_call_output_item:BetaResponseFunctionToolCallOutputItem">>},
+                {model, <<"resource:types.beta.beta_response_output_item:AgentMessage">>},
+                {model, <<"resource:types.beta.beta_response_output_item:MultiAgentCall">>},
+                {model, <<"resource:types.beta.beta_response_output_item:MultiAgentCallOutput">>},
+                {model,
+                    <<"resource:types.beta.beta_response_function_web_search:BetaResponseFunctionWebSearch">>},
+                {model,
+                    <<"resource:types.beta.beta_response_computer_tool_call:BetaResponseComputerToolCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_computer_tool_call_output_item:BetaResponseComputerToolCallOutputItem">>},
+                {model,
+                    <<"resource:types.beta.beta_response_reasoning_item:BetaResponseReasoningItem">>},
+                {model, <<"resource:types.beta.beta_response_output_item:Program">>},
+                {model, <<"resource:types.beta.beta_response_output_item:ProgramOutput">>},
+                {model,
+                    <<"resource:types.beta.beta_response_tool_search_call:BetaResponseToolSearchCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_tool_search_output_item:BetaResponseToolSearchOutputItem">>},
+                {model, <<"resource:types.beta.beta_response_output_item:AdditionalTools">>},
+                {model,
+                    <<"resource:types.beta.beta_response_compaction_item:BetaResponseCompactionItem">>},
+                {model, <<"resource:types.beta.beta_response_output_item:ImageGenerationCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_code_interpreter_tool_call:BetaResponseCodeInterpreterToolCall">>},
+                {model, <<"resource:types.beta.beta_response_output_item:LocalShellCall">>},
+                {model, <<"resource:types.beta.beta_response_output_item:LocalShellCallOutput">>},
+                {model,
+                    <<"resource:types.beta.beta_response_function_shell_tool_call:BetaResponseFunctionShellToolCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_function_shell_tool_call_output:BetaResponseFunctionShellToolCallOutput">>},
+                {model,
+                    <<"resource:types.beta.beta_response_apply_patch_tool_call:BetaResponseApplyPatchToolCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_apply_patch_tool_call_output:BetaResponseApplyPatchToolCallOutput">>},
+                {model, <<"resource:types.beta.beta_response_output_item:McpCall">>},
+                {model, <<"resource:types.beta.beta_response_output_item:McpListTools">>},
+                {model, <<"resource:types.beta.beta_response_output_item:McpApprovalRequest">>},
+                {model, <<"resource:types.beta.beta_response_output_item:McpApprovalResponse">>},
+                {model,
+                    <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}
+            ]}},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.output_item.added">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_output_item_added_event:Agent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_item_done_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_output_item_done_event:BetaResponseOutputItemDoneEvent">>}
+) ->
+    [
+        {<<"item">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_output_message:BetaResponseOutputMessage">>},
+                {model,
+                    <<"resource:types.beta.beta_response_file_search_tool_call:BetaResponseFileSearchToolCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_function_tool_call:BetaResponseFunctionToolCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_function_tool_call_output_item:BetaResponseFunctionToolCallOutputItem">>},
+                {model, <<"resource:types.beta.beta_response_output_item:AgentMessage">>},
+                {model, <<"resource:types.beta.beta_response_output_item:MultiAgentCall">>},
+                {model, <<"resource:types.beta.beta_response_output_item:MultiAgentCallOutput">>},
+                {model,
+                    <<"resource:types.beta.beta_response_function_web_search:BetaResponseFunctionWebSearch">>},
+                {model,
+                    <<"resource:types.beta.beta_response_computer_tool_call:BetaResponseComputerToolCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_computer_tool_call_output_item:BetaResponseComputerToolCallOutputItem">>},
+                {model,
+                    <<"resource:types.beta.beta_response_reasoning_item:BetaResponseReasoningItem">>},
+                {model, <<"resource:types.beta.beta_response_output_item:Program">>},
+                {model, <<"resource:types.beta.beta_response_output_item:ProgramOutput">>},
+                {model,
+                    <<"resource:types.beta.beta_response_tool_search_call:BetaResponseToolSearchCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_tool_search_output_item:BetaResponseToolSearchOutputItem">>},
+                {model, <<"resource:types.beta.beta_response_output_item:AdditionalTools">>},
+                {model,
+                    <<"resource:types.beta.beta_response_compaction_item:BetaResponseCompactionItem">>},
+                {model, <<"resource:types.beta.beta_response_output_item:ImageGenerationCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_code_interpreter_tool_call:BetaResponseCodeInterpreterToolCall">>},
+                {model, <<"resource:types.beta.beta_response_output_item:LocalShellCall">>},
+                {model, <<"resource:types.beta.beta_response_output_item:LocalShellCallOutput">>},
+                {model,
+                    <<"resource:types.beta.beta_response_function_shell_tool_call:BetaResponseFunctionShellToolCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_function_shell_tool_call_output:BetaResponseFunctionShellToolCallOutput">>},
+                {model,
+                    <<"resource:types.beta.beta_response_apply_patch_tool_call:BetaResponseApplyPatchToolCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_apply_patch_tool_call_output:BetaResponseApplyPatchToolCallOutput">>},
+                {model, <<"resource:types.beta.beta_response_output_item:McpCall">>},
+                {model, <<"resource:types.beta.beta_response_output_item:McpListTools">>},
+                {model, <<"resource:types.beta.beta_response_output_item:McpApprovalRequest">>},
+                {model, <<"resource:types.beta.beta_response_output_item:McpApprovalResponse">>},
+                {model,
+                    <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}
+            ]}},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.output_item.done">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_output_item_done_event:Agent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_output_text_annotation_added_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_output_text_annotation_added_event:AnnotationContainerFileCitation">>}
+) ->
+    [
+        {<<"container_id">>, string},
+        {<<"end_index">>, integer},
+        {<<"file_id">>, string},
+        {<<"filename">>, string},
+        {<<"start_index">>, integer},
+        {<<"type">>, {enum, [<<"container_file_citation">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_output_text_annotation_added_event:AnnotationFileCitation">>}
+) ->
+    [
+        {<<"file_id">>, string},
+        {<<"filename">>, string},
+        {<<"index">>, integer},
+        {<<"type">>, {enum, [<<"file_citation">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_output_text_annotation_added_event:AnnotationFilePath">>}
+) ->
+    [
+        {<<"file_id">>, string},
+        {<<"index">>, integer},
+        {<<"type">>, {enum, [<<"file_path">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_output_text_annotation_added_event:AnnotationURLCitation">>}
+) ->
+    [
+        {<<"end_index">>, integer},
+        {<<"start_index">>, integer},
+        {<<"title">>, string},
+        {<<"type">>, {enum, [<<"url_citation">>]}},
+        {<<"url">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_output_text_annotation_added_event:BetaResponseOutputTextAnnotationAddedEvent">>}
+) ->
+    [
+        {<<"annotation">>,
+            {one_of, [
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_output_text_annotation_added_event:AnnotationFileCitation">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_text_annotation_added_event:AnnotationURLCitation">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_text_annotation_added_event:AnnotationContainerFileCitation">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_output_text_annotation_added_event:AnnotationFilePath">>},
+                    null
+                ]},
+                null
+            ]}},
+        {<<"annotation_index">>, integer},
+        {<<"content_index">>, integer},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.output_text.annotation.added">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_output_text_annotation_added_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_queued_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_queued_event:BetaResponseQueuedEvent">>}) ->
+    [
+        {<<"response">>, {model, <<"resource:types.beta.beta_response:BetaResponse">>}},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.queued">>]}},
+        {<<"agent">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response_queued_event:Agent">>}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_reasoning_summary_part_added_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_reasoning_summary_part_added_event:BetaResponseReasoningSummaryPartAddedEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"part">>,
+            {model,
+                <<"resource:types.beta.beta_response_reasoning_summary_part_added_event:Part">>}},
+        {<<"sequence_number">>, integer},
+        {<<"summary_index">>, integer},
+        {<<"type">>, {enum, [<<"response.reasoning_summary_part.added">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_reasoning_summary_part_added_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_reasoning_summary_part_added_event:Part">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"summary_text">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_reasoning_summary_part_done_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_reasoning_summary_part_done_event:BetaResponseReasoningSummaryPartDoneEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"part">>,
+            {model, <<"resource:types.beta.beta_response_reasoning_summary_part_done_event:Part">>}},
+        {<<"sequence_number">>, integer},
+        {<<"summary_index">>, integer},
+        {<<"type">>, {enum, [<<"response.reasoning_summary_part.done">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_reasoning_summary_part_done_event:Agent">>},
+                null
+            ]}},
+        {<<"status">>, {one_of, [{enum, [<<"incomplete">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_reasoning_summary_part_done_event:Part">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"summary_text">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_reasoning_summary_text_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_reasoning_summary_text_delta_event:BetaResponseReasoningSummaryTextDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"summary_index">>, integer},
+        {<<"type">>, {enum, [<<"response.reasoning_summary_text.delta">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_reasoning_summary_text_delta_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_reasoning_summary_text_done_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_reasoning_summary_text_done_event:BetaResponseReasoningSummaryTextDoneEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"summary_index">>, integer},
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"response.reasoning_summary_text.done">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_reasoning_summary_text_done_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_reasoning_text_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_reasoning_text_delta_event:BetaResponseReasoningTextDeltaEvent">>}
+) ->
+    [
+        {<<"content_index">>, integer},
+        {<<"delta">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.reasoning_text.delta">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_reasoning_text_delta_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_reasoning_text_done_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_reasoning_text_done_event:BetaResponseReasoningTextDoneEvent">>}
+) ->
+    [
+        {<<"content_index">>, integer},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"response.reasoning_text.done">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_reasoning_text_done_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_refusal_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_refusal_delta_event:BetaResponseRefusalDeltaEvent">>}
+) ->
+    [
+        {<<"content_index">>, integer},
+        {<<"delta">>, string},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.refusal.delta">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_refusal_delta_event:Agent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_refusal_done_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat, <<"resource:types.beta.beta_response_refusal_done_event:BetaResponseRefusalDoneEvent">>}
+) ->
+    [
+        {<<"content_index">>, integer},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"refusal">>, string},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.refusal.done">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_refusal_done_event:Agent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_shell_call_command_added_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_shell_call_command_added_event:BetaResponseShellCallCommandAddedEvent">>}
+) ->
+    [
+        {<<"command">>, string},
+        {<<"command_index">>, integer},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.shell_call_command.added">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_shell_call_command_added_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_shell_call_command_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_shell_call_command_delta_event:BetaResponseShellCallCommandDeltaEvent">>}
+) ->
+    [
+        {<<"command_index">>, integer},
+        {<<"delta">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.shell_call_command.delta">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_shell_call_command_delta_event:Agent">>},
+                null
+            ]}},
+        {<<"obfuscation">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_shell_call_command_done_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_shell_call_command_done_event:BetaResponseShellCallCommandDoneEvent">>}
+) ->
+    [
+        {<<"command">>, string},
+        {<<"command_index">>, integer},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.shell_call_command.done">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_shell_call_command_done_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_shell_call_output_content_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_shell_call_output_content_delta_event:BetaResponseShellCallOutputContentDeltaEvent">>}
+) ->
+    [
+        {<<"command_index">>, integer},
+        {<<"delta">>,
+            {model,
+                <<"resource:types.beta.beta_response_shell_call_output_content_delta_event:Delta">>}},
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.shell_call_output_content.delta">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_shell_call_output_content_delta_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_shell_call_output_content_delta_event:Delta">>}) ->
+    [
+        {<<"stderr">>, {one_of, [string, null]}},
+        {<<"stdout">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_shell_call_output_content_done_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_shell_call_output_content_done_event:BetaResponseShellCallOutputContentDoneEvent">>}
+) ->
+    [
+        {<<"command_index">>, integer},
+        {<<"item_id">>, string},
+        {<<"output">>,
+            {array,
+                {model,
+                    <<"resource:types.beta.beta_response_shell_call_output_content_done_event:Output">>}}},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.shell_call_output_content.done">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_shell_call_output_content_done_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_shell_call_output_content_done_event:Output">>}) ->
+    [
+        {<<"outcome">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_shell_call_output_content_done_event:OutputOutcomeTimeout">>},
+                {model,
+                    <<"resource:types.beta.beta_response_shell_call_output_content_done_event:OutputOutcomeExit">>}
+            ]}},
+        {<<"stderr">>, string},
+        {<<"stdout">>, string},
+        {<<"created_by">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_shell_call_output_content_done_event:OutputOutcomeExit">>}
+) ->
+    [
+        {<<"exit_code">>, integer},
+        {<<"type">>, {enum, [<<"exit">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_shell_call_output_content_done_event:OutputOutcomeTimeout">>}
+) ->
+    [{<<"type">>, {enum, [<<"timeout">>]}}];
+checks({chat, <<"resource:types.beta.beta_response_text_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_text_delta_event:BetaResponseTextDeltaEvent">>}) ->
+    [
+        {<<"content_index">>, integer},
+        {<<"delta">>, string},
+        {<<"item_id">>, string},
+        {<<"logprobs">>,
+            {array, {model, <<"resource:types.beta.beta_response_text_delta_event:Logprob">>}}},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.output_text.delta">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_response_text_delta_event:Agent">>}, null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_text_delta_event:Logprob">>}) ->
+    [
+        {<<"token">>, string},
+        {<<"logprob">>, number},
+        {<<"top_logprobs">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.beta.beta_response_text_delta_event:LogprobTopLogprob">>}},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_text_delta_event:LogprobTopLogprob">>}) ->
+    [
+        {<<"token">>, {one_of, [string, null]}},
+        {<<"logprob">>, {one_of, [number, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_text_done_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks({chat, <<"resource:types.beta.beta_response_text_done_event:BetaResponseTextDoneEvent">>}) ->
+    [
+        {<<"content_index">>, integer},
+        {<<"item_id">>, string},
+        {<<"logprobs">>,
+            {array, {model, <<"resource:types.beta.beta_response_text_done_event:Logprob">>}}},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"response.output_text.done">>]}},
+        {<<"agent">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response_text_done_event:Agent">>}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_text_done_event:Logprob">>}) ->
+    [
+        {<<"token">>, string},
+        {<<"logprob">>, number},
+        {<<"top_logprobs">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.beta.beta_response_text_done_event:LogprobTopLogprob">>}},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_text_done_event:LogprobTopLogprob">>}) ->
+    [
+        {<<"token">>, {one_of, [string, null]}},
+        {<<"logprob">>, {one_of, [number, null]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_web_search_call_completed_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_web_search_call_completed_event:BetaResponseWebSearchCallCompletedEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.web_search_call.completed">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_web_search_call_completed_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_web_search_call_in_progress_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_web_search_call_in_progress_event:BetaResponseWebSearchCallInProgressEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.web_search_call.in_progress">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_web_search_call_in_progress_event:Agent">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_web_search_call_searching_event:Agent">>}) ->
+    [{<<"agent_name">>, string}];
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_web_search_call_searching_event:BetaResponseWebSearchCallSearchingEvent">>}
+) ->
+    [
+        {<<"item_id">>, string},
+        {<<"output_index">>, integer},
+        {<<"sequence_number">>, integer},
+        {<<"type">>, {enum, [<<"response.web_search_call.searching">>]}},
+        {<<"agent">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_web_search_call_searching_event:Agent">>},
+                null
+            ]}}
+    ];
 checks(_) ->
     [].
 
@@ -32817,6 +40676,6379 @@ fields(
         {<<"id">>, <<"id">>, required, raw},
         {<<"deleted">>, <<"deleted">>, required, raw},
         {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent:Agent">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"instructions">>, <<"instructions">>, null, raw},
+        {<<"metadata">>, <<"metadata">>, required, raw},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"multi_agent">>, <<"multi_agent">>, required,
+            {chat, <<"resource:types.beta.multi_agent_config:MultiAgentConfig">>}},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"reasoning">>, <<"reasoning">>, required,
+            {chat, <<"resource:types.beta.agent_reasoning:AgentReasoning">>}},
+        {<<"service_tier">>, <<"service_tier">>, required, raw},
+        {<<"text">>, <<"text">>, required, {chat, <<"resource:types.beta.agent_text:AgentText">>}},
+        {<<"tools">>, <<"tools">>, required,
+            {list,
+                {resource_union, [
+                    {<<"function">>,
+                        {chat,
+                            <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceFunction">>}},
+                    {<<"tool_search">>,
+                        {chat,
+                            <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceToolSearch">>}},
+                    {<<"programmatic_tool_calling">>,
+                        {chat,
+                            <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceProgrammaticToolCalling">>}},
+                    {<<"mcp">>,
+                        {chat,
+                            <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceMcp">>}},
+                    {<<"web_search">>,
+                        {chat,
+                            <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceWebSearch">>}},
+                    {<<"computer_use">>,
+                        {chat,
+                            <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceComputerUse">>}},
+                    {<<"automations">>,
+                        {chat,
+                            <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceAutomations">>}}
+                ]}}},
+        {<<"updated_at">>, <<"updated_at">>, required, raw},
+        {<<"compaction">>, <<"compaction">>, null,
+            {chat, <<"resource:types.beta.agent:Compaction">>}},
+        {<<"experimental">>, <<"experimental">>, null,
+            {chat, <<"resource:types.beta.agent:Experimental">>}}
+    ];
+fields({chat, <<"resource:types.beta.agent:Compaction">>}) ->
+    [{<<"async">>, <<"async_">>, required, raw}];
+fields({chat, <<"resource:types.beta.agent:Experimental">>}) ->
+    [{<<"time_awareness">>, <<"time_awareness">>, required, raw}];
+fields({chat, <<"resource:types.beta.agent_close_subagent_call_item:AgentCloseSubagentCallItem">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"recipient_agent_id">>, <<"recipient_agent_id">>, required, raw},
+        {<<"sender_agent_id">>, <<"sender_agent_id">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_command_execution_item:AgentCommandExecutionItem">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"command">>, <<"command">>, required, raw},
+        {<<"cwd">>, <<"cwd">>, null, raw},
+        {<<"duration_ms">>, <<"duration_ms">>, null, raw},
+        {<<"exit_code">>, <<"exit_code">>, null, raw},
+        {<<"output">>, <<"output">>, null, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_content:EncryptedContentResource">>}) ->
+    [
+        {<<"encrypted_content">>, <<"encrypted_content">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.agent_create_subagent_call_item:AgentCreateSubagentCallItem">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"agent_id">>, <<"agent_id">>, required, raw},
+        {<<"content">>, <<"content">>, required,
+            {list,
+                {resource_union, [
+                    {<<"output_text">>, {chat, <<"resource:types.beta.output_text:OutputText">>}},
+                    {<<"encrypted_content">>,
+                        {chat, <<"resource:types.beta.agent_content:EncryptedContentResource">>}}
+                ]}}},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"reasoning_effort">>, <<"reasoning_effort">>, null, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_deleted:AgentDeleted">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_function_call_item:AgentFunctionCallItem">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_interrupt_subagent_call_item:AgentInterruptSubagentCallItem">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"recipient_agent_id">>, <<"recipient_agent_id">>, required, raw},
+        {<<"sender_agent_id">>, <<"sender_agent_id">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_mcp_call_item:AgentMcpCallItem">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"error">>, <<"error">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"output">>, <<"output">>, required, raw},
+        {<<"server_label">>, <<"server_label">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_output_command_execution_output_delta_event:AgentOutputCommandExecutionOutputDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, <<"delta">>, required, raw},
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.agent_output_item:BrowserAuthenticationRequestItemResource">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"request">>, <<"request">>, required,
+            {chat,
+                <<"resource:types.beta.agent_output_item:BrowserAuthenticationRequestItemResourceRequest">>}},
+        {<<"request_id">>, <<"request_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_output_item:BrowserAuthenticationRequestItemResourceRequest">>}
+) ->
+    [
+        {<<"credential_origin">>, <<"credential_origin">>, null, raw},
+        {<<"fields">>, <<"fields">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.beta.agent_output_item:BrowserAuthenticationRequestItemResourceRequestField">>}}},
+        {<<"options">>, <<"options">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.beta.agent_output_item:BrowserAuthenticationRequestItemResourceRequestOption">>}}},
+        {<<"reason">>, <<"reason">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_output_item:BrowserAuthenticationRequestItemResourceRequestField">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"label">>, <<"label">>, required, raw},
+        {<<"required">>, <<"required">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_output_item:BrowserAuthenticationRequestItemResourceRequestOption">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"field_ids">>, <<"field_ids">>, required, {list, raw}},
+        {<<"label">>, <<"label">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_output_item:ComputerUseCallItemResource">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"output">>, <<"output">>, null,
+            {chat, <<"resource:types.beta.agent_output_item:ComputerUseCallItemResourceOutput">>}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"title">>, <<"title">>, null, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_output_item:ComputerUseCallItemResourceOutput">>}) ->
+    [
+        {<<"image_url">>, <<"image_url">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_reasoning:AgentReasoning">>}) ->
+    [
+        {<<"effort">>, <<"effort">>, null, raw},
+        {<<"summary">>, <<"summary">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_reasoning_item:AgentReasoningItem">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"status">>, <<"status">>, null, raw},
+        {<<"summary">>, <<"summary">>, required,
+            {list, {chat, <<"resource:types.beta.summary_text:SummaryText">>}}},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.agent_resume_subagent_call_item:AgentResumeSubagentCallItem">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"recipient_agent_id">>, <<"recipient_agent_id">>, required, raw},
+        {<<"sender_agent_id">>, <<"sender_agent_id">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_send_subagent_input_call_item:AgentSendSubagentInputCallItem">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"content">>, <<"content">>, required,
+            {list,
+                {resource_union, [
+                    {<<"output_text">>, {chat, <<"resource:types.beta.output_text:OutputText">>}},
+                    {<<"encrypted_content">>,
+                        {chat, <<"resource:types.beta.agent_content:EncryptedContentResource">>}}
+                ]}}},
+        {<<"recipient_agent_id">>, <<"recipient_agent_id">>, required, raw},
+        {<<"sender_agent_id">>, <<"sender_agent_id">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_session:Agent">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"instructions">>, <<"instructions">>, null, raw},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"multi_agent">>, <<"multi_agent">>, required,
+            {chat, <<"resource:types.beta.multi_agent_config:MultiAgentConfig">>}},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"reasoning">>, <<"reasoning">>, required,
+            {chat, <<"resource:types.beta.agent_reasoning:AgentReasoning">>}},
+        {<<"service_tier">>, <<"service_tier">>, required, raw},
+        {<<"text">>, <<"text">>, required, {chat, <<"resource:types.beta.agent_text:AgentText">>}},
+        {<<"tools">>, <<"tools">>, required,
+            {list,
+                {resource_union, [
+                    {<<"function">>,
+                        {chat, <<"resource:types.beta.agent_tool:AgentToolResourceFunction">>}},
+                    {<<"programmatic_tool_calling">>,
+                        {chat,
+                            <<"resource:types.beta.agent_tool:AgentToolResourceProgrammaticToolCalling">>}},
+                    {<<"mcp">>, {chat, <<"resource:types.beta.agent_tool:AgentToolResourceMcp">>}},
+                    {<<"web_search">>,
+                        {chat, <<"resource:types.beta.agent_tool:AgentToolResourceWebSearch">>}},
+                    {<<"computer_use">>,
+                        {chat, <<"resource:types.beta.agent_tool:AgentToolResourceComputerUse">>}},
+                    {<<"automations">>,
+                        {chat, <<"resource:types.beta.agent_tool:AgentToolResourceAutomations">>}}
+                ]}}},
+        {<<"compaction">>, <<"compaction">>, null,
+            {chat, <<"resource:types.beta.agent_session:AgentCompaction">>}},
+        {<<"experimental">>, <<"experimental">>, null,
+            {chat, <<"resource:types.beta.agent_session:AgentExperimental">>}}
+    ];
+fields({chat, <<"resource:types.beta.agent_session:AgentCompaction">>}) ->
+    [{<<"async">>, <<"async_">>, required, raw}];
+fields({chat, <<"resource:types.beta.agent_session:AgentExperimental">>}) ->
+    [{<<"time_awareness">>, <<"time_awareness">>, required, raw}];
+fields({chat, <<"resource:types.beta.agent_session:AgentSession">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"agent">>, <<"agent">>, required, {chat, <<"resource:types.beta.agent_session:Agent">>}},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"environment">>, <<"environment">>, required,
+            {resource_union, [
+                {<<"none">>, {chat, <<"resource:types.beta.environment:EnvironmentResourceNone">>}},
+                {<<"openai_hosted">>,
+                    {chat, <<"resource:types.beta.environment:EnvironmentResourceOpenAIHosted">>}},
+                {<<"self_hosted">>,
+                    {chat, <<"resource:types.beta.environment:EnvironmentResourceSelfHosted">>}}
+            ]}},
+        {<<"error">>, <<"error">>, null, raw},
+        {<<"last_active_at">>, <<"last_active_at">>, required, raw},
+        {<<"metadata">>, <<"metadata">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"required_actions">>, <<"required_actions">>, required,
+            {list,
+                {resource_union, [
+                    {<<"mcp_approval_request">>,
+                        {chat,
+                            <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceMcpApprovalRequest">>}},
+                    {<<"computer_use_approval_request">>,
+                        {chat,
+                            <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequest">>}},
+                    {<<"function_call">>,
+                        {chat,
+                            <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceFunctionCall">>}},
+                    {<<"environment_connection">>,
+                        {chat,
+                            <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceEnvironmentConnection">>}}
+                ]}}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"usage">>, <<"usage">>, null, {chat, <<"resource:types.beta.token_usage:TokenUsage">>}},
+        {<<"vault_ids">>, <<"vault_ids">>, required, {list, raw}},
+        {<<"prompt_cache_options">>, <<"prompt_cache_options">>, null,
+            {chat, <<"resource:types.beta.agent_session:PromptCacheOptions">>}},
+        {<<"review">>, <<"review">>, null, raw},
+        {<<"spend_control">>, <<"spend_control">>, null,
+            {chat, <<"resource:types.beta.agent_session:SpendControl">>}}
+    ];
+fields({chat, <<"resource:types.beta.agent_session:PromptCacheOptions">>}) ->
+    [{<<"ttl">>, <<"ttl">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequest">>}
+) ->
+    [
+        {<<"request">>, <<"request">>, required,
+            {resource_union, [
+                {<<"browser_authentication">>,
+                    {chat,
+                        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequestRequestComputerUseApprovalRequestKindResourceBrowserAuthentication">>}},
+                {<<"browser_origin_access">>,
+                    {chat,
+                        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequestRequestComputerUseApprovalRequestKindResourceBrowserOriginAccess">>}}
+            ]}},
+        {<<"request_id">>, <<"request_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequestRequestComputerUseApprovalRequestKindResourceBrowserAuthentication">>}
+) ->
+    [
+        {<<"credential_origin">>, <<"credential_origin">>, null, raw},
+        {<<"fields">>, <<"fields">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequestRequestComputerUseApprovalRequestKindResourceBrowserAuthenticationField">>}}},
+        {<<"options">>, <<"options">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequestRequestComputerUseApprovalRequestKindResourceBrowserAuthenticationOption">>}}},
+        {<<"reason">>, <<"reason">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequestRequestComputerUseApprovalRequestKindResourceBrowserAuthenticationField">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"label">>, <<"label">>, required, raw},
+        {<<"required">>, <<"required">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequestRequestComputerUseApprovalRequestKindResourceBrowserAuthenticationOption">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"field_ids">>, <<"field_ids">>, required, {list, raw}},
+        {<<"label">>, <<"label">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceComputerUseApprovalRequestRequestComputerUseApprovalRequestKindResourceBrowserOriginAccess">>}
+) ->
+    [
+        {<<"origin">>, <<"origin">>, required, raw},
+        {<<"reason">>, <<"reason">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceEnvironmentConnection">>}
+) ->
+    [
+        {<<"environment_id">>, <<"environment_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceFunctionCall">>}
+) ->
+    [
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceMcpApprovalRequest">>}
+) ->
+    [
+        {<<"request">>, <<"request">>, required,
+            {chat,
+                <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceMcpApprovalRequestRequest">>}},
+        {<<"request_id">>, <<"request_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceMcpApprovalRequestRequest">>}
+) ->
+    [
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"message">>, <<"message">>, required, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"server_label">>, <<"server_label">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_session:SpendControl">>}) ->
+    [
+        {<<"consumed">>, <<"consumed">>, null, raw},
+        {<<"limit">>, <<"limit">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.agent_session_assistant_message:AgentSessionAssistantMessage">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"content">>, <<"content">>, required,
+            {list, {chat, <<"resource:types.beta.output_text:OutputText">>}}},
+        {<<"phase">>, <<"phase">>, null, raw},
+        {<<"role">>, <<"role">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_session_created_event:AgentSessionCreatedEvent">>}) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session">>, <<"session">>, required,
+            {chat, <<"resource:types.beta.agent_session:AgentSession">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_session_deleted:AgentSessionDeleted">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_environment_connected_event:AgentSessionEnvironmentConnectedEvent">>}
+) ->
+    [
+        {<<"environment">>, <<"environment">>, required,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_state:AgentSessionEnvironmentState">>}},
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_environment_disconnected_event:AgentSessionEnvironmentDisconnectedEvent">>}
+) ->
+    [
+        {<<"environment">>, <<"environment">>, required,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_state:AgentSessionEnvironmentState">>}},
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_environment_expired_event:AgentSessionEnvironmentExpiredEvent">>}
+) ->
+    [
+        {<<"environment">>, <<"environment">>, required,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_state:AgentSessionEnvironmentState">>}},
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_environment_failed_event:AgentSessionEnvironmentFailedEvent">>}
+) ->
+    [
+        {<<"environment">>, <<"environment">>, required,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_state:AgentSessionEnvironmentState">>}},
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_environment_pending_event:AgentSessionEnvironmentPendingEvent">>}
+) ->
+    [
+        {<<"environment">>, <<"environment">>, required,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_state:AgentSessionEnvironmentState">>}},
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_environment_ready_event:AgentSessionEnvironmentReadyEvent">>}
+) ->
+    [
+        {<<"environment">>, <<"environment">>, required,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_state:AgentSessionEnvironmentState">>}},
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_environment_reset_event:AgentSessionEnvironmentResetEvent">>}
+) ->
+    [
+        {<<"environment_id">>, <<"environment_id">>, required, raw},
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"reset_count">>, <<"reset_count">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.agent_session_environment_state:AgentSessionEnvironmentState">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"error">>, <<"error">>, null,
+            {chat, <<"resource:types.beta.agent_session_environment_state:Error">>}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_session_environment_state:Error">>}) ->
+    [
+        {<<"code">>, <<"code">>, required, raw},
+        {<<"message">>, <<"message">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_environment_suspended_event:AgentSessionEnvironmentSuspendedEvent">>}
+) ->
+    [
+        {<<"environment">>, <<"environment">>, required,
+            {chat,
+                <<"resource:types.beta.agent_session_environment_state:AgentSessionEnvironmentState">>}},
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_session_error_event:AgentSessionErrorEvent">>}) ->
+    [
+        {<<"error">>, <<"error">>, required,
+            {chat, <<"resource:types.beta.session_error:SessionError">>}},
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_session_failed_event:AgentSessionFailedEvent">>}) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session">>, <<"session">>, required,
+            {chat, <<"resource:types.beta.agent_session:AgentSession">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_session_idle_event:AgentSessionIdleEvent">>}) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session">>, <<"session">>, required,
+            {chat, <<"resource:types.beta.agent_session:AgentSession">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.agent_session_in_progress_event:AgentSessionInProgressEvent">>}
+) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session">>, <<"session">>, required,
+            {chat, <<"resource:types.beta.agent_session:AgentSession">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_session_item:AgentMessageItemResource">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"content">>, <<"content">>, required,
+            {list,
+                {resource_union, [
+                    {<<"output_text">>, {chat, <<"resource:types.beta.output_text:OutputText">>}},
+                    {<<"encrypted_content">>,
+                        {chat, <<"resource:types.beta.agent_content:EncryptedContentResource">>}}
+                ]}}},
+        {<<"recipient_agent_id">>, <<"recipient_agent_id">>, required, raw},
+        {<<"sender_agent_id">>, <<"sender_agent_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResource">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"request">>, <<"request">>, required,
+            {chat,
+                <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResourceRequest">>}},
+        {<<"request_id">>, <<"request_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResourceRequest">>}
+) ->
+    [
+        {<<"credential_origin">>, <<"credential_origin">>, null, raw},
+        {<<"fields">>, <<"fields">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResourceRequestField">>}}},
+        {<<"options">>, <<"options">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResourceRequestOption">>}}},
+        {<<"reason">>, <<"reason">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResourceRequestField">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"label">>, <<"label">>, required, raw},
+        {<<"required">>, <<"required">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResourceRequestOption">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"field_ids">>, <<"field_ids">>, required, {list, raw}},
+        {<<"label">>, <<"label">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_item:ComputerUseApprovalRequestResultItemResource">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"request_id">>, <<"request_id">>, required, raw},
+        {<<"response">>, <<"response">>, required,
+            {resource_union, [
+                {<<"browser_authentication">>,
+                    {chat,
+                        <<"resource:types.beta.agent_session_item:ComputerUseApprovalRequestResultItemResourceResponseComputerUseApprovalResponseKindResourceBrowserAuthenticationSubmitResource">>}},
+                {<<"browser_authentication">>,
+                    {chat,
+                        <<"resource:types.beta.agent_session_item:ComputerUseApprovalRequestResultItemResourceResponseComputerUseApprovalResponseKindResourceBrowserAuthenticationCancelResource">>}}
+            ]}},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_item:ComputerUseApprovalRequestResultItemResourceResponseComputerUseApprovalResponseKindResourceBrowserAuthenticationCancelResource">>}
+) ->
+    [
+        {<<"action">>, <<"action">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_item:ComputerUseApprovalRequestResultItemResourceResponseComputerUseApprovalResponseKindResourceBrowserAuthenticationSubmitResource">>}
+) ->
+    [
+        {<<"action">>, <<"action">>, required, raw},
+        {<<"selected_option">>, <<"selected_option">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_session_item:ComputerUseCallItemResource">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"output">>, <<"output">>, null,
+            {chat, <<"resource:types.beta.agent_session_item:ComputerUseCallItemResourceOutput">>}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"title">>, <<"title">>, null, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_session_item:ComputerUseCallItemResourceOutput">>}) ->
+    [
+        {<<"image_url">>, <<"image_url">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_session_item:FunctionCallOutputItemResource">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"error">>, <<"error">>, null, raw},
+        {<<"output">>, <<"output">>, null,
+            {json_union, [
+                raw,
+                {list,
+                    {resource_union, [
+                        {<<"input_text">>,
+                            {chat,
+                                <<"resource:types.beta.input_content:InputContentResourceInputText">>}},
+                        {<<"input_image">>,
+                            {chat,
+                                <<"resource:types.beta.input_content:InputContentResourceInputImage">>}}
+                    ]}}
+            ]}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_session_message:AgentSessionMessage">>}) ->
+    [
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"content">>, <<"content">>, required,
+            {list,
+                {resource_union, [
+                    {<<"input_text">>,
+                        {chat,
+                            <<"resource:types.beta.agent_session_message_content:MessageContentResourceInputText">>}},
+                    {<<"input_image">>,
+                        {chat,
+                            <<"resource:types.beta.agent_session_message_content:MessageContentResourceInputImage">>}},
+                    {<<"output_text">>,
+                        {chat,
+                            <<"resource:types.beta.agent_session_message_content:MessageContentResourceOutputText">>}}
+                ]}}},
+        {<<"phase">>, <<"phase">>, null, raw},
+        {<<"role">>, <<"role">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.agent_session_message_content:MessageContentResourceInputImage">>}
+) ->
+    [
+        {<<"image_url">>, <<"image_url">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.agent_session_message_content:MessageContentResourceInputText">>}
+) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.agent_session_message_content:MessageContentResourceOutputText">>}
+) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_requires_action_event:AgentSessionRequiresActionEvent">>}
+) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session">>, <<"session">>, required,
+            {chat, <<"resource:types.beta.agent_session:AgentSession">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_subagent_active_event:AgentSessionSubagentActiveEvent">>}
+) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"subagent">>, <<"subagent">>, required,
+            {chat, <<"resource:types.beta.subagent:Subagent">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_subagent_closed_event:AgentSessionSubagentClosedEvent">>}
+) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"subagent">>, <<"subagent">>, required,
+            {chat, <<"resource:types.beta.subagent:Subagent">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_subagent_created_event:AgentSessionSubagentCreatedEvent">>}
+) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"subagent">>, <<"subagent">>, required,
+            {chat, <<"resource:types.beta.subagent:Subagent">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_cancelled_event:AgentSessionTurnCancelledEvent">>}
+) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn">>, <<"turn">>, required,
+            {chat, <<"resource:types.beta.agents.sessions.turn:Turn">>}},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"usage">>, <<"usage">>, null, {chat, <<"resource:types.beta.token_usage:TokenUsage">>}},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_completed_event:AgentSessionTurnCompletedEvent">>}
+) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn">>, <<"turn">>, required,
+            {chat, <<"resource:types.beta.agents.sessions.turn:Turn">>}},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"usage">>, <<"usage">>, null, {chat, <<"resource:types.beta.token_usage:TokenUsage">>}},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_content_part_added_event:AgentSessionTurnContentPartAddedEvent">>}
+) ->
+    [
+        {<<"content_index">>, <<"content_index">>, required, raw},
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"part">>, <<"part">>, required,
+            {chat, <<"resource:types.beta.output_text:OutputText">>}},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_content_part_done_event:AgentSessionTurnContentPartDoneEvent">>}
+) ->
+    [
+        {<<"content_index">>, <<"content_index">>, required, raw},
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"part">>, <<"part">>, required,
+            {chat, <<"resource:types.beta.output_text:OutputText">>}},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.agent_session_turn_created_event:AgentSessionTurnCreatedEvent">>}
+) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn">>, <<"turn">>, required,
+            {chat, <<"resource:types.beta.agents.sessions.turn:Turn">>}},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.agent_session_turn_failed_event:AgentSessionTurnFailedEvent">>}
+) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn">>, <<"turn">>, required,
+            {chat, <<"resource:types.beta.agents.sessions.turn:Turn">>}},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"usage">>, <<"usage">>, null, {chat, <<"resource:types.beta.token_usage:TokenUsage">>}},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_in_progress_event:AgentSessionTurnInProgressEvent">>}
+) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn">>, <<"turn">>, required,
+            {chat, <<"resource:types.beta.agents.sessions.turn:Turn">>}},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_item_added_event:AgentSessionTurnItemAddedEvent">>}
+) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"item">>, <<"item">>, required,
+            {resource_union, [
+                {<<"message">>,
+                    {chat, <<"resource:types.beta.agent_session_message:AgentSessionMessage">>}},
+                {<<"reasoning">>,
+                    {chat, <<"resource:types.beta.agent_reasoning_item:AgentReasoningItem">>}},
+                {<<"function_call">>,
+                    {chat,
+                        <<"resource:types.beta.agent_function_call_item:AgentFunctionCallItem">>}},
+                {<<"function_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.agent_session_item:FunctionCallOutputItemResource">>}},
+                {<<"agent_message">>,
+                    {chat, <<"resource:types.beta.agent_session_item:AgentMessageItemResource">>}},
+                {<<"mcp_call">>,
+                    {chat, <<"resource:types.beta.agent_mcp_call_item:AgentMcpCallItem">>}},
+                {<<"computer_use_call">>,
+                    {chat,
+                        <<"resource:types.beta.agent_session_item:ComputerUseCallItemResource">>}},
+                {<<"computer_use_approval_request">>,
+                    {chat,
+                        <<"resource:types.beta.agent_session_item:BrowserAuthenticationRequestItemResource">>}},
+                {<<"computer_use_approval_request_result">>,
+                    {chat,
+                        <<"resource:types.beta.agent_session_item:ComputerUseApprovalRequestResultItemResource">>}},
+                {<<"web_search_call">>,
+                    {chat,
+                        <<"resource:types.beta.agent_web_search_call_item:AgentWebSearchCallItem">>}},
+                {<<"command_execution">>,
+                    {chat,
+                        <<"resource:types.beta.agent_command_execution_item:AgentCommandExecutionItem">>}},
+                {<<"create_subagent_call">>,
+                    {chat,
+                        <<"resource:types.beta.agent_create_subagent_call_item:AgentCreateSubagentCallItem">>}},
+                {<<"send_subagent_input_call">>,
+                    {chat,
+                        <<"resource:types.beta.agent_send_subagent_input_call_item:AgentSendSubagentInputCallItem">>}},
+                {<<"resume_subagent_call">>,
+                    {chat,
+                        <<"resource:types.beta.agent_resume_subagent_call_item:AgentResumeSubagentCallItem">>}},
+                {<<"wait_for_subagents_call">>,
+                    {chat,
+                        <<"resource:types.beta.agent_wait_for_subagents_call_item:AgentWaitForSubagentsCallItem">>}},
+                {<<"interrupt_subagent_call">>,
+                    {chat,
+                        <<"resource:types.beta.agent_interrupt_subagent_call_item:AgentInterruptSubagentCallItem">>}},
+                {<<"close_subagent_call">>,
+                    {chat,
+                        <<"resource:types.beta.agent_close_subagent_call_item:AgentCloseSubagentCallItem">>}}
+            ]}},
+        {<<"output_index">>, <<"output_index">>, null, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_item_done_event:AgentSessionTurnItemDoneEvent">>}
+) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"item">>, <<"item">>, required,
+            {resource_union, [
+                {<<"message">>,
+                    {chat,
+                        <<"resource:types.beta.agent_session_assistant_message:AgentSessionAssistantMessage">>}},
+                {<<"reasoning">>,
+                    {chat, <<"resource:types.beta.agent_reasoning_item:AgentReasoningItem">>}},
+                {<<"function_call">>,
+                    {chat,
+                        <<"resource:types.beta.agent_function_call_item:AgentFunctionCallItem">>}},
+                {<<"mcp_call">>,
+                    {chat, <<"resource:types.beta.agent_mcp_call_item:AgentMcpCallItem">>}},
+                {<<"computer_use_call">>,
+                    {chat, <<"resource:types.beta.agent_output_item:ComputerUseCallItemResource">>}},
+                {<<"computer_use_approval_request">>,
+                    {chat,
+                        <<"resource:types.beta.agent_output_item:BrowserAuthenticationRequestItemResource">>}},
+                {<<"web_search_call">>,
+                    {chat,
+                        <<"resource:types.beta.agent_web_search_call_item:AgentWebSearchCallItem">>}},
+                {<<"command_execution">>,
+                    {chat,
+                        <<"resource:types.beta.agent_command_execution_item:AgentCommandExecutionItem">>}},
+                {<<"create_subagent_call">>,
+                    {chat,
+                        <<"resource:types.beta.agent_create_subagent_call_item:AgentCreateSubagentCallItem">>}},
+                {<<"send_subagent_input_call">>,
+                    {chat,
+                        <<"resource:types.beta.agent_send_subagent_input_call_item:AgentSendSubagentInputCallItem">>}},
+                {<<"resume_subagent_call">>,
+                    {chat,
+                        <<"resource:types.beta.agent_resume_subagent_call_item:AgentResumeSubagentCallItem">>}},
+                {<<"wait_for_subagents_call">>,
+                    {chat,
+                        <<"resource:types.beta.agent_wait_for_subagents_call_item:AgentWaitForSubagentsCallItem">>}},
+                {<<"interrupt_subagent_call">>,
+                    {chat,
+                        <<"resource:types.beta.agent_interrupt_subagent_call_item:AgentInterruptSubagentCallItem">>}},
+                {<<"close_subagent_call">>,
+                    {chat,
+                        <<"resource:types.beta.agent_close_subagent_call_item:AgentCloseSubagentCallItem">>}}
+            ]}},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_output_text_delta_event:AgentSessionTurnOutputTextDeltaEvent">>}
+) ->
+    [
+        {<<"content_index">>, <<"content_index">>, required, raw},
+        {<<"delta">>, <<"delta">>, required, raw},
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_output_text_done_event:AgentSessionTurnOutputTextDoneEvent">>}
+) ->
+    [
+        {<<"content_index">>, <<"content_index">>, required, raw},
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_reasoning_summary_part_added_event:AgentSessionTurnReasoningSummaryPartAddedEvent">>}
+) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"part">>, <<"part">>, required,
+            {chat, <<"resource:types.beta.summary_text:SummaryText">>}},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"summary_index">>, <<"summary_index">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_reasoning_summary_part_done_event:AgentSessionTurnReasoningSummaryPartDoneEvent">>}
+) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"part">>, <<"part">>, required,
+            {chat, <<"resource:types.beta.summary_text:SummaryText">>}},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"status">>, <<"status">>, null, raw},
+        {<<"summary_index">>, <<"summary_index">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_reasoning_summary_text_delta_event:AgentSessionTurnReasoningSummaryTextDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, <<"delta">>, required, raw},
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"summary_index">>, <<"summary_index">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_session_turn_reasoning_summary_text_done_event:AgentSessionTurnReasoningSummaryTextDoneEvent">>}
+) ->
+    [
+        {<<"event_id">>, <<"event_id">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"summary_index">>, <<"summary_index">>, required, raw},
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_text:AgentText">>}) ->
+    [
+        {<<"format">>, <<"format">>, required,
+            {resource_union, [
+                {<<"text">>, {chat, <<"resource:types.beta.text_format:TextFormatResourceText">>}},
+                {<<"json_schema">>,
+                    {chat, <<"resource:types.beta.text_format:TextFormatResourceJSONSchema">>}}
+            ]}},
+        {<<"verbosity">>, <<"verbosity">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_tool:AgentToolResourceAutomations">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.agent_tool:AgentToolResourceComputerUse">>}) ->
+    [
+        {<<"include_screenshots">>, <<"include_screenshots">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_tool:AgentToolResourceFunction">>}) ->
+    [
+        {<<"defer_loading">>, <<"defer_loading">>, required, raw},
+        {<<"description">>, <<"description">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"parameters">>, <<"parameters">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"async">>, <<"async_">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_tool:AgentToolResourceMcp">>}) ->
+    [
+        {<<"allowed_tools">>, <<"allowed_tools">>, null, {list, raw}},
+        {<<"connection_origin">>, <<"connection_origin">>, required, raw},
+        {<<"credential_id">>, <<"credential_id">>, null, raw},
+        {<<"request_metadata">>, <<"request_metadata">>, required, raw},
+        {<<"required">>, <<"required">>, required, raw},
+        {<<"server_label">>, <<"server_label">>, required, raw},
+        {<<"transport">>, <<"transport">>, required,
+            {resource_union, [
+                {<<"http">>,
+                    {chat, <<"resource:types.beta.mcp_transport:McpTransportResourceHTTP">>}},
+                {<<"stdio">>,
+                    {chat, <<"resource:types.beta.mcp_transport:McpTransportResourceStdio">>}}
+            ]}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_tool:AgentToolResourceProgrammaticToolCalling">>}) ->
+    [
+        {<<"enabled">>, <<"enabled">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_tool:AgentToolResourceWebSearch">>}) ->
+    [
+        {<<"allowed_domains">>, <<"allowed_domains">>, null, {list, raw}},
+        {<<"context_size">>, <<"context_size">>, required, raw},
+        {<<"location">>, <<"location">>, null,
+            {chat, <<"resource:types.beta.agent_tool:AgentToolResourceWebSearchLocation">>}},
+        {<<"mode">>, <<"mode">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_tool:AgentToolResourceWebSearchLocation">>}) ->
+    [
+        {<<"city">>, <<"city">>, null, raw},
+        {<<"country">>, <<"country">>, null, raw},
+        {<<"region">>, <<"region">>, null, raw},
+        {<<"timezone">>, <<"timezone">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent_wait_for_subagents_call_item:AgentWaitForSubagentsCallItem">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"recipient_agent_ids">>, <<"recipient_agent_ids">>, required, {list, raw}},
+        {<<"sender_agent_id">>, <<"sender_agent_id">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agent_web_search_call_item:AgentWebSearchCallItem">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"action">>, <<"action">>, null,
+            {resource_union, [
+                {<<"search">>,
+                    {chat,
+                        <<"resource:types.beta.web_search_action:WebSearchActionResourceSearch">>}},
+                {<<"open_page">>,
+                    {chat,
+                        <<"resource:types.beta.web_search_action:WebSearchActionResourceOpenPage">>}},
+                {<<"find_in_page">>,
+                    {chat,
+                        <<"resource:types.beta.web_search_action:WebSearchActionResourceFindInPage">>}},
+                {<<"other">>,
+                    {chat,
+                        <<"resource:types.beta.web_search_action:WebSearchActionResourceOther">>}}
+            ]}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agents.automation_agent_config:AutomationAgentConfig">>}) ->
+    [
+        {<<"instructions">>, <<"instructions">>, null, raw},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"multi_agent">>, <<"multi_agent">>, required,
+            {chat, <<"resource:types.beta.multi_agent_config:MultiAgentConfig">>}},
+        {<<"reasoning">>, <<"reasoning">>, required,
+            {chat, <<"resource:types.beta.agent_reasoning:AgentReasoning">>}},
+        {<<"service_tier">>, <<"service_tier">>, required, raw},
+        {<<"text">>, <<"text">>, required, {chat, <<"resource:types.beta.agent_text:AgentText">>}},
+        {<<"tools">>, <<"tools">>, required,
+            {list,
+                {resource_union, [
+                    {<<"function">>,
+                        {chat, <<"resource:types.beta.agent_tool:AgentToolResourceFunction">>}},
+                    {<<"programmatic_tool_calling">>,
+                        {chat,
+                            <<"resource:types.beta.agent_tool:AgentToolResourceProgrammaticToolCalling">>}},
+                    {<<"mcp">>, {chat, <<"resource:types.beta.agent_tool:AgentToolResourceMcp">>}},
+                    {<<"web_search">>,
+                        {chat, <<"resource:types.beta.agent_tool:AgentToolResourceWebSearch">>}},
+                    {<<"computer_use">>,
+                        {chat, <<"resource:types.beta.agent_tool:AgentToolResourceComputerUse">>}},
+                    {<<"automations">>,
+                        {chat, <<"resource:types.beta.agent_tool:AgentToolResourceAutomations">>}}
+                ]}}},
+        {<<"compaction">>, <<"compaction">>, null,
+            {chat, <<"resource:types.beta.agents.automation_agent_config:Compaction">>}},
+        {<<"experimental">>, <<"experimental">>, null,
+            {chat, <<"resource:types.beta.agents.automation_agent_config:Experimental">>}}
+    ];
+fields({chat, <<"resource:types.beta.agents.automation_agent_config:Compaction">>}) ->
+    [{<<"async">>, <<"async_">>, required, raw}];
+fields({chat, <<"resource:types.beta.agents.automation_agent_config:Experimental">>}) ->
+    [{<<"time_awareness">>, <<"time_awareness">>, required, raw}];
+fields(
+    {chat, <<"resource:types.beta.agents.automation_created_by:AutomationCreatedByResourceAgent">>}
+) ->
+    [
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"tool_call_id">>, <<"tool_call_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.automation_created_by:AutomationCreatedByResourceDeveloper">>}
+) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.agents.automation_deleted:AutomationDeleted">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceNone">>}
+) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHosted">>}
+) ->
+    [
+        {<<"capability_directories">>, <<"capability_directories">>, null, {list, raw}},
+        {<<"container_size">>, <<"container_size">>, null, raw},
+        {<<"desktop">>, <<"desktop">>, null,
+            {chat,
+                <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedDesktop">>}},
+        {<<"environment_id">>, <<"environment_id">>, null, raw},
+        {<<"environment_template_id">>, <<"environment_template_id">>, null, raw},
+        {<<"files">>, <<"files">>, null,
+            {list,
+                {resource_union, [
+                    {<<"file_id">>,
+                        {chat,
+                            <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedFileHostedTemplateFileResourceFileID">>}},
+                    {<<"inline">>,
+                        {chat,
+                            <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedFileHostedTemplateFileResourceInline">>}}
+                ]}}},
+        {<<"network">>, <<"network">>, null,
+            {chat,
+                <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedNetwork">>}},
+        {<<"packages">>, <<"packages">>, null,
+            {chat,
+                <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedPackages">>}},
+        {<<"plugins">>, <<"plugins">>, null,
+            {list, {chat, <<"resource:types.beta.hosted_plugin:HostedPlugin">>}}},
+        {<<"skills">>, <<"skills">>, null,
+            {list,
+                {resource_union, [
+                    {<<"skill_reference">>,
+                        {chat,
+                            <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedSkillHostedTemplateSkillResourceSkillReference">>}},
+                    {<<"inline">>,
+                        {chat,
+                            <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedSkillHostedTemplateSkillResourceInline">>}}
+                ]}}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedDesktop">>}
+) ->
+    [{<<"enabled">>, <<"enabled">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedFileHostedTemplateFileResourceFileID">>}
+) ->
+    [
+        {<<"file_id">>, <<"file_id">>, required, raw},
+        {<<"path">>, <<"path">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedFileHostedTemplateFileResourceInline">>}
+) ->
+    [
+        {<<"path">>, <<"path">>, required, raw},
+        {<<"size_bytes">>, <<"size_bytes">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedNetwork">>}
+) ->
+    [
+        {<<"access">>, <<"access">>, required, raw},
+        {<<"allowed_domains">>, <<"allowed_domains">>, required, {list, raw}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedPackages">>}
+) ->
+    [
+        {<<"npm">>, <<"npm">>, required, {list, raw}},
+        {<<"python">>, <<"python">>, required, {list, raw}},
+        {<<"system">>, <<"system">>, required, {list, raw}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedSkillHostedTemplateSkillResourceInline">>}
+) ->
+    [
+        {<<"description">>, <<"description">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHostedSkillHostedTemplateSkillResourceSkillReference">>}
+) ->
+    [
+        {<<"skill_id">>, <<"skill_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"version">>, <<"version">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceSelfHosted">>}
+) ->
+    [
+        {<<"capability_directories">>, <<"capability_directories">>, required, {list, raw}},
+        {<<"environment_id">>, <<"environment_id">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"workspace_directory">>, <<"workspace_directory">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.automation_target:AutomationTargetResourceExistingSession">>}
+) ->
+    [
+        {<<"instructions">>, <<"instructions">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.agents.automation_target:AutomationTargetResourceNewSession">>}
+) ->
+    [
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.agents.automation_agent_config:AutomationAgentConfig">>}},
+        {<<"agent_id">>, <<"agent_id">>, null, raw},
+        {<<"environment">>, <<"environment">>, required,
+            {resource_union, [
+                {<<"none">>,
+                    {chat,
+                        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceNone">>}},
+                {<<"openai_hosted">>,
+                    {chat,
+                        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceOpenAIHosted">>}},
+                {<<"self_hosted">>,
+                    {chat,
+                        <<"resource:types.beta.agents.automation_environment:AutomationEnvironmentResourceSelfHosted">>}}
+            ]}},
+        {<<"input">>, <<"input">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.beta.agents.automation_target:AutomationTargetResourceNewSessionInput">>}}},
+        {<<"metadata">>, <<"metadata">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"vault_ids">>, <<"vault_ids">>, required, {list, raw}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.automation_target:AutomationTargetResourceNewSessionInput">>}
+) ->
+    [
+        {<<"content">>, <<"content">>, required,
+            {list,
+                {resource_union, [
+                    {<<"input_text">>,
+                        {chat,
+                            <<"resource:types.beta.input_content:InputContentResourceInputText">>}},
+                    {<<"input_image">>,
+                        {chat,
+                            <<"resource:types.beta.input_content:InputContentResourceInputImage">>}}
+                ]}}},
+        {<<"role">>, <<"role">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.agents.automations.automation_invocation:AutomationInvocation">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"automation_id">>, <<"automation_id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"error">>, <<"error">>, null,
+            {chat, <<"resource:types.beta.agents.automations.automation_invocation:Error">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"scheduled_at">>, <<"scheduled_at">>, null, raw},
+        {<<"session_id">>, <<"session_id">>, null, raw},
+        {<<"skip_reason">>, <<"skip_reason">>, null, raw},
+        {<<"source">>, <<"source">>, required,
+            {resource_union, [
+                {<<"manual">>,
+                    {chat,
+                        <<"resource:types.beta.agents.automations.automation_invocation_source:AutomationInvocationSourceResourceManual">>}},
+                {<<"automation">>,
+                    {chat,
+                        <<"resource:types.beta.agents.automations.automation_invocation_source:AutomationInvocationSourceResourceAutomation">>}}
+            ]}},
+        {<<"status">>, <<"status">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agents.automations.automation_invocation:Error">>}) ->
+    [
+        {<<"code">>, <<"code">>, required, raw},
+        {<<"message">>, <<"message">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.automations.automation_invocation_source:AutomationInvocationSourceResourceAutomation">>}
+) ->
+    [
+        {<<"automation">>, <<"automation">>, required,
+            {resource_union, [
+                {<<"periodic">>,
+                    {chat, <<"resource:types.beta.agents.periodic_automation:PeriodicAutomation">>}},
+                {<<"once">>,
+                    {chat, <<"resource:types.beta.agents.one_time_automation:OneTimeAutomation">>}}
+            ]}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.automations.automation_invocation_source:AutomationInvocationSourceResourceManual">>}
+) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.agents.environment_info:EnvironmentInfo">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"files">>, <<"files">>, required,
+            {list,
+                {resource_union, [
+                    {<<"file_id">>,
+                        {chat,
+                            <<"resource:types.beta.hosted_environment_file_id:HostedEnvironmentFileID">>}},
+                    {<<"inline">>,
+                        {chat,
+                            <<"resource:types.beta.hosted_environment_file:HostedEnvironmentFileResourceInline">>}}
+                ]}}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"plugins">>, <<"plugins">>, required,
+            {list, {chat, <<"resource:types.beta.hosted_plugin:HostedPlugin">>}}},
+        {<<"skills">>, <<"skills">>, required,
+            {list,
+                {resource_union, [
+                    {<<"skill_reference">>,
+                        {chat,
+                            <<"resource:types.beta.hosted_skill_reference:HostedSkillReference">>}},
+                    {<<"inline">>,
+                        {chat, <<"resource:types.beta.hosted_skill:HostedSkillResourceInline">>}}
+                ]}}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agents.environments.environment_file:EnvironmentFile">>}) ->
+    [
+        {<<"environment_id">>, <<"environment_id">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"path">>, <<"path">>, required, raw},
+        {<<"size_bytes">>, <<"size_bytes">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agents.environments.environment_template:Desktop">>}) ->
+    [{<<"enabled">>, <<"enabled">>, required, raw}];
+fields(
+    {chat, <<"resource:types.beta.agents.environments.environment_template:EnvironmentTemplate">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"capability_directories">>, <<"capability_directories">>, required, {list, raw}},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"files">>, <<"files">>, required,
+            {list,
+                {resource_union, [
+                    {<<"file_id">>,
+                        {chat,
+                            <<"resource:types.beta.agents.environments.environment_template:FileHostedTemplateFileResourceFileID">>}},
+                    {<<"inline">>,
+                        {chat,
+                            <<"resource:types.beta.agents.environments.environment_template:FileHostedTemplateFileResourceInline">>}}
+                ]}}},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"network">>, <<"network">>, required,
+            {chat, <<"resource:types.beta.agents.environments.environment_template:Network">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"packages">>, <<"packages">>, required,
+            {chat, <<"resource:types.beta.agents.environments.environment_template:Packages">>}},
+        {<<"plugins">>, <<"plugins">>, required,
+            {list, {chat, <<"resource:types.beta.hosted_plugin:HostedPlugin">>}}},
+        {<<"skills">>, <<"skills">>, required,
+            {list,
+                {resource_union, [
+                    {<<"skill_reference">>,
+                        {chat,
+                            <<"resource:types.beta.agents.environments.environment_template:SkillHostedTemplateSkillResourceSkillReference">>}},
+                    {<<"inline">>,
+                        {chat,
+                            <<"resource:types.beta.agents.environments.environment_template:SkillHostedTemplateSkillResourceInline">>}}
+                ]}}},
+        {<<"updated_at">>, <<"updated_at">>, required, raw},
+        {<<"desktop">>, <<"desktop">>, null,
+            {chat, <<"resource:types.beta.agents.environments.environment_template:Desktop">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.environments.environment_template:FileHostedTemplateFileResourceFileID">>}
+) ->
+    [
+        {<<"file_id">>, <<"file_id">>, required, raw},
+        {<<"path">>, <<"path">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.environments.environment_template:FileHostedTemplateFileResourceInline">>}
+) ->
+    [
+        {<<"path">>, <<"path">>, required, raw},
+        {<<"size_bytes">>, <<"size_bytes">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agents.environments.environment_template:Network">>}) ->
+    [
+        {<<"access">>, <<"access">>, required, raw},
+        {<<"allowed_domains">>, <<"allowed_domains">>, required, {list, raw}}
+    ];
+fields({chat, <<"resource:types.beta.agents.environments.environment_template:Packages">>}) ->
+    [
+        {<<"npm">>, <<"npm">>, required, {list, raw}},
+        {<<"python">>, <<"python">>, required, {list, raw}},
+        {<<"system">>, <<"system">>, required, {list, raw}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.environments.environment_template:SkillHostedTemplateSkillResourceInline">>}
+) ->
+    [
+        {<<"description">>, <<"description">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.environments.environment_template:SkillHostedTemplateSkillResourceSkillReference">>}
+) ->
+    [
+        {<<"skill_id">>, <<"skill_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"version">>, <<"version">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.environments.environment_template_deleted:EnvironmentTemplateDeleted">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agents.one_time_automation:OneTimeAutomation">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"created_by">>, <<"created_by">>, required,
+            {resource_union, [
+                {<<"developer">>,
+                    {chat,
+                        <<"resource:types.beta.agents.automation_created_by:AutomationCreatedByResourceDeveloper">>}},
+                {<<"agent">>,
+                    {chat,
+                        <<"resource:types.beta.agents.automation_created_by:AutomationCreatedByResourceAgent">>}}
+            ]}},
+        {<<"metadata">>, <<"metadata">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"run_at">>, <<"run_at">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"target">>, <<"target">>, required,
+            {resource_union, [
+                {<<"new_session">>,
+                    {chat,
+                        <<"resource:types.beta.agents.automation_target:AutomationTargetResourceNewSession">>}},
+                {<<"existing_session">>,
+                    {chat,
+                        <<"resource:types.beta.agents.automation_target:AutomationTargetResourceExistingSession">>}}
+            ]}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"pause_reason">>, <<"pause_reason">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.agents.periodic_automation:PeriodicAutomation">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"created_by">>, <<"created_by">>, required,
+            {resource_union, [
+                {<<"developer">>,
+                    {chat,
+                        <<"resource:types.beta.agents.automation_created_by:AutomationCreatedByResourceDeveloper">>}},
+                {<<"agent">>,
+                    {chat,
+                        <<"resource:types.beta.agents.automation_created_by:AutomationCreatedByResourceAgent">>}}
+            ]}},
+        {<<"expression">>, <<"expression">>, required, raw},
+        {<<"metadata">>, <<"metadata">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"target">>, <<"target">>, required,
+            {resource_union, [
+                {<<"new_session">>,
+                    {chat,
+                        <<"resource:types.beta.agents.automation_target:AutomationTargetResourceNewSession">>}},
+                {<<"existing_session">>,
+                    {chat,
+                        <<"resource:types.beta.agents.automation_target:AutomationTargetResourceExistingSession">>}}
+            ]}},
+        {<<"timezone">>, <<"timezone">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"pause_reason">>, <<"pause_reason">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.agents.sessions.session_artifact:SessionArtifact">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"environment_id">>, <<"environment_id">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"path">>, <<"path">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"size_bytes">>, <<"size_bytes">>, required, raw},
+        {<<"turn_id">>, <<"turn_id">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.sessions.session_artifact_deleted:SessionArtifactDeleted">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agents.sessions.session_trace:SessionTrace">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"otlp">>, <<"otlp">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agents.sessions.turn:PromptCacheOptions">>}) ->
+    [{<<"ttl">>, <<"ttl">>, required, raw}];
+fields({chat, <<"resource:types.beta.agents.sessions.turn:Turn">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"agent_id">>, <<"agent_id">>, required, raw},
+        {<<"completed_at">>, <<"completed_at">>, null, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"error">>, <<"error">>, null,
+            {chat, <<"resource:types.beta.session_turn_error:SessionTurnError">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"started_at">>, <<"started_at">>, null, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"subagent_id">>, <<"subagent_id">>, null, raw},
+        {<<"usage">>, <<"usage">>, null, {chat, <<"resource:types.beta.token_usage:TokenUsage">>}},
+        {<<"prompt_cache_options">>, <<"prompt_cache_options">>, null,
+            {chat, <<"resource:types.beta.agents.sessions.turn:PromptCacheOptions">>}}
+    ];
+fields({chat, <<"resource:types.beta.agents.vault:Vault">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"metadata">>, <<"metadata">>, required, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agents.vault_deleted:VaultDeleted">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agents.vaults.credential:Credential">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"auth">>, <<"auth">>, required,
+            {resource_union, [
+                {<<"mcp_oauth">>,
+                    {chat,
+                        <<"resource:types.beta.agents.vaults.credential_auth:VaultCredentialAuthResourceMcpOauth">>}},
+                {<<"static_bearer">>,
+                    {chat,
+                        <<"resource:types.beta.agents.vaults.credential_auth:VaultCredentialAuthResourceStaticBearer">>}},
+                {<<"environment_variable">>,
+                    {chat,
+                        <<"resource:types.beta.agents.vaults.credential_auth:VaultCredentialAuthResourceEnvironmentVariable">>}}
+            ]}},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"metadata">>, <<"metadata">>, {factory, #{}}, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"updated_at">>, <<"updated_at">>, required, raw},
+        {<<"vault_id">>, <<"vault_id">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.vaults.credential_auth:VaultCredentialAuthResourceEnvironmentVariable">>}
+) ->
+    [
+        {<<"networking">>, <<"networking">>, required,
+            {resource_union, [
+                {<<"unrestricted">>,
+                    {chat,
+                        <<"resource:types.beta.agents.vaults.credential_networking:VaultCredentialNetworkingResourceUnrestricted">>}},
+                {<<"limited">>,
+                    {chat,
+                        <<"resource:types.beta.agents.vaults.credential_networking:VaultCredentialNetworkingResourceLimited">>}}
+            ]}},
+        {<<"secret_name">>, <<"secret_name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.vaults.credential_auth:VaultCredentialAuthResourceMcpOauth">>}
+) ->
+    [
+        {<<"expires_at">>, <<"expires_at">>, null, raw},
+        {<<"mcp_server_url">>, <<"mcp_server_url">>, required, raw},
+        {<<"refresh">>, <<"refresh">>, null,
+            {chat,
+                <<"resource:types.beta.agents.vaults.credential_auth:VaultCredentialAuthResourceMcpOauthRefresh">>}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.vaults.credential_auth:VaultCredentialAuthResourceMcpOauthRefresh">>}
+) ->
+    [
+        {<<"client_id">>, <<"client_id">>, required, raw},
+        {<<"resource">>, <<"resource">>, null, raw},
+        {<<"scope">>, <<"scope">>, null, raw},
+        {<<"token_endpoint">>, <<"token_endpoint">>, required, raw},
+        {<<"token_endpoint_auth">>, <<"token_endpoint_auth">>, required,
+            {resource_union, [
+                {<<"none">>,
+                    {chat,
+                        <<"resource:types.beta.agents.vaults.mcp_oauth_token_endpoint_auth:McpOauthTokenEndpointAuthResourceNone">>}},
+                {<<"client_secret_basic">>,
+                    {chat,
+                        <<"resource:types.beta.agents.vaults.mcp_oauth_token_endpoint_auth:McpOauthTokenEndpointAuthResourceClientSecretBasic">>}},
+                {<<"client_secret_post">>,
+                    {chat,
+                        <<"resource:types.beta.agents.vaults.mcp_oauth_token_endpoint_auth:McpOauthTokenEndpointAuthResourceClientSecretPost">>}}
+            ]}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.vaults.credential_auth:VaultCredentialAuthResourceStaticBearer">>}
+) ->
+    [
+        {<<"mcp_server_url">>, <<"mcp_server_url">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.agents.vaults.credential_deleted:CredentialDeleted">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.vaults.credential_networking:VaultCredentialNetworkingResourceLimited">>}
+) ->
+    [
+        {<<"allowed_hosts">>, <<"allowed_hosts">>, required, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.vaults.credential_networking:VaultCredentialNetworkingResourceUnrestricted">>}
+) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.vaults.mcp_oauth_token_endpoint_auth:McpOauthTokenEndpointAuthResourceClientSecretBasic">>}
+) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.vaults.mcp_oauth_token_endpoint_auth:McpOauthTokenEndpointAuthResourceClientSecretPost">>}
+) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.agents.vaults.mcp_oauth_token_endpoint_auth:McpOauthTokenEndpointAuthResourceNone">>}
+) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_apply_patch_tool:BetaApplyPatchTool">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"allowed_callers">>, <<"allowed_callers">>, null, {list, raw}}
+    ];
+fields({chat, <<"resource:types.beta.beta_compacted_response:BetaCompactedResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"output">>, <<"output">>, required,
+            {list,
+                {resource_union, [
+                    {<<"message">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_message:BetaResponseOutputMessage">>}},
+                    {<<"file_search_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_file_search_tool_call:BetaResponseFileSearchToolCall">>}},
+                    {<<"function_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_function_tool_call:BetaResponseFunctionToolCall">>}},
+                    {<<"function_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_function_tool_call_output_item:BetaResponseFunctionToolCallOutputItem">>}},
+                    {<<"agent_message">>,
+                        {chat, <<"resource:types.beta.beta_response_output_item:AgentMessage">>}},
+                    {<<"multi_agent_call">>,
+                        {chat, <<"resource:types.beta.beta_response_output_item:MultiAgentCall">>}},
+                    {<<"multi_agent_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_item:MultiAgentCallOutput">>}},
+                    {<<"web_search_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_function_web_search:BetaResponseFunctionWebSearch">>}},
+                    {<<"computer_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_computer_tool_call:BetaResponseComputerToolCall">>}},
+                    {<<"computer_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_computer_tool_call_output_item:BetaResponseComputerToolCallOutputItem">>}},
+                    {<<"reasoning">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_reasoning_item:BetaResponseReasoningItem">>}},
+                    {<<"program">>,
+                        {chat, <<"resource:types.beta.beta_response_output_item:Program">>}},
+                    {<<"program_output">>,
+                        {chat, <<"resource:types.beta.beta_response_output_item:ProgramOutput">>}},
+                    {<<"tool_search_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_tool_search_call:BetaResponseToolSearchCall">>}},
+                    {<<"tool_search_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_tool_search_output_item:BetaResponseToolSearchOutputItem">>}},
+                    {<<"additional_tools">>,
+                        {chat, <<"resource:types.beta.beta_response_output_item:AdditionalTools">>}},
+                    {<<"compaction">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_compaction_item:BetaResponseCompactionItem">>}},
+                    {<<"image_generation_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_item:ImageGenerationCall">>}},
+                    {<<"code_interpreter_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_code_interpreter_tool_call:BetaResponseCodeInterpreterToolCall">>}},
+                    {<<"local_shell_call">>,
+                        {chat, <<"resource:types.beta.beta_response_output_item:LocalShellCall">>}},
+                    {<<"local_shell_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_item:LocalShellCallOutput">>}},
+                    {<<"shell_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_function_shell_tool_call:BetaResponseFunctionShellToolCall">>}},
+                    {<<"shell_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_function_shell_tool_call_output:BetaResponseFunctionShellToolCallOutput">>}},
+                    {<<"apply_patch_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_apply_patch_tool_call:BetaResponseApplyPatchToolCall">>}},
+                    {<<"apply_patch_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_apply_patch_tool_call_output:BetaResponseApplyPatchToolCallOutput">>}},
+                    {<<"mcp_call">>,
+                        {chat, <<"resource:types.beta.beta_response_output_item:McpCall">>}},
+                    {<<"mcp_list_tools">>,
+                        {chat, <<"resource:types.beta.beta_response_output_item:McpListTools">>}},
+                    {<<"mcp_approval_request">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_item:McpApprovalRequest">>}},
+                    {<<"mcp_approval_response">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_item:McpApprovalResponse">>}},
+                    {<<"custom_tool_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>}},
+                    {<<"custom_tool_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}}
+                ]}}},
+        {<<"usage">>, <<"usage">>, required,
+            {chat, <<"resource:types.beta.beta_response_usage:BetaResponseUsage">>}},
+        {<<"image">>, <<"image">>, null,
+            {chat, <<"resource:types.beta.beta_compacted_response:Image">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_compacted_response:Image">>}) ->
+    [{<<"context_compression">>, <<"context_compression">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_computer_action:Click">>}) ->
+    [
+        {<<"button">>, <<"button">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"x">>, <<"x">>, required, raw},
+        {<<"y">>, <<"y">>, required, raw},
+        {<<"keys">>, <<"keys">>, null, {list, raw}}
+    ];
+fields({chat, <<"resource:types.beta.beta_computer_action:DoubleClick">>}) ->
+    [
+        {<<"keys">>, <<"keys">>, null, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"x">>, <<"x">>, required, raw},
+        {<<"y">>, <<"y">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_computer_action:Drag">>}) ->
+    [
+        {<<"path">>, <<"path">>, required,
+            {list, {chat, <<"resource:types.beta.beta_computer_action:DragPath">>}}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"keys">>, <<"keys">>, null, {list, raw}}
+    ];
+fields({chat, <<"resource:types.beta.beta_computer_action:DragPath">>}) ->
+    [
+        {<<"x">>, <<"x">>, required, raw},
+        {<<"y">>, <<"y">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_computer_action:Keypress">>}) ->
+    [
+        {<<"keys">>, <<"keys">>, required, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_computer_action:Move">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"x">>, <<"x">>, required, raw},
+        {<<"y">>, <<"y">>, required, raw},
+        {<<"keys">>, <<"keys">>, null, {list, raw}}
+    ];
+fields({chat, <<"resource:types.beta.beta_computer_action:Screenshot">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_computer_action:Scroll">>}) ->
+    [
+        {<<"scroll_x">>, <<"scroll_x">>, required, raw},
+        {<<"scroll_y">>, <<"scroll_y">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"x">>, <<"x">>, required, raw},
+        {<<"y">>, <<"y">>, required, raw},
+        {<<"keys">>, <<"keys">>, null, {list, raw}}
+    ];
+fields({chat, <<"resource:types.beta.beta_computer_action:Type">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_computer_action:Wait">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_computer_tool:BetaComputerTool">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_computer_use_preview_tool:BetaComputerUsePreviewTool">>}) ->
+    [
+        {<<"display_height">>, <<"display_height">>, required, raw},
+        {<<"display_width">>, <<"display_width">>, required, raw},
+        {<<"environment">>, <<"environment">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_container_auto:BetaContainerAuto">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"file_ids">>, <<"file_ids">>, null, {list, raw}},
+        {<<"memory_limit">>, <<"memory_limit">>, null, raw},
+        {<<"network_policy">>, <<"network_policy">>, null,
+            {resource_union, [
+                {<<"disabled">>,
+                    {chat,
+                        <<"resource:types.beta.beta_container_network_policy_disabled:BetaContainerNetworkPolicyDisabled">>}},
+                {<<"allowlist">>,
+                    {chat,
+                        <<"resource:types.beta.beta_container_network_policy_allowlist:BetaContainerNetworkPolicyAllowlist">>}}
+            ]}},
+        {<<"skills">>, <<"skills">>, null,
+            {list,
+                {resource_union, [
+                    {<<"skill_reference">>,
+                        {chat, <<"resource:types.beta.beta_skill_reference:BetaSkillReference">>}},
+                    {<<"inline">>,
+                        {chat, <<"resource:types.beta.beta_inline_skill:BetaInlineSkill">>}}
+                ]}}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_container_network_policy_allowlist:BetaContainerNetworkPolicyAllowlist">>}
+) ->
+    [
+        {<<"allowed_domains">>, <<"allowed_domains">>, required, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"domain_secrets">>, <<"domain_secrets">>, null,
+            {list,
+                {chat,
+                    <<"resource:types.beta.beta_container_network_policy_domain_secret:BetaContainerNetworkPolicyDomainSecret">>}}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_container_network_policy_disabled:BetaContainerNetworkPolicyDisabled">>}
+) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_container_network_policy_domain_secret:BetaContainerNetworkPolicyDomainSecret">>}
+) ->
+    [
+        {<<"domain">>, <<"domain">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"value">>, <<"value">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_container_reference:BetaContainerReference">>}) ->
+    [
+        {<<"container_id">>, <<"container_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_custom_tool:BetaCustomTool">>}) ->
+    [
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"allowed_callers">>, <<"allowed_callers">>, null, {list, raw}},
+        {<<"async">>, <<"async_">>, null, raw},
+        {<<"defer_loading">>, <<"defer_loading">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"format">>, <<"format">>, null,
+            {resource_union, [
+                {<<"text">>, {chat, <<"resource:types.beta.beta_custom_tool:FormatText">>}},
+                {<<"grammar">>, {chat, <<"resource:types.beta.beta_custom_tool:FormatGrammar">>}}
+            ]}}
+    ];
+fields({chat, <<"resource:types.beta.beta_custom_tool:FormatGrammar">>}) ->
+    [
+        {<<"definition">>, <<"definition">>, required, raw},
+        {<<"syntax">>, <<"syntax">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_custom_tool:FormatText">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_file_search_tool:BetaFileSearchTool">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"vector_store_ids">>, <<"vector_store_ids">>, required, {list, raw}},
+        {<<"filters">>, <<"filters">>, null,
+            {resource_union, [
+                {<<"eq">>,
+                    {chat, <<"resource:types.beta.beta_file_search_tool:FiltersComparisonFilter">>}},
+                {<<"and">>,
+                    {chat, <<"resource:types.beta.beta_file_search_tool:FiltersCompoundFilter">>}}
+            ]}},
+        {<<"max_num_results">>, <<"max_num_results">>, null, raw},
+        {<<"ranking_options">>, <<"ranking_options">>, null,
+            {chat, <<"resource:types.beta.beta_file_search_tool:RankingOptions">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_file_search_tool:FiltersComparisonFilter">>}) ->
+    [
+        {<<"key">>, <<"key">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"value">>, <<"value">>, required,
+            {json_union, [raw, chat_float, {list, {json_union, [raw, chat_float]}}]}}
+    ];
+fields({chat, <<"resource:types.beta.beta_file_search_tool:FiltersCompoundFilter">>}) ->
+    [
+        {<<"filters">>, <<"filters">>, required,
+            {list,
+                {json_union, [
+                    {chat,
+                        <<"resource:types.beta.beta_file_search_tool:FiltersCompoundFilterFilterComparisonFilter">>},
+                    raw
+                ]}}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_file_search_tool:FiltersCompoundFilterFilterComparisonFilter">>}
+) ->
+    [
+        {<<"key">>, <<"key">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"value">>, <<"value">>, required,
+            {json_union, [raw, chat_float, {list, {json_union, [raw, chat_float]}}]}}
+    ];
+fields({chat, <<"resource:types.beta.beta_file_search_tool:RankingOptions">>}) ->
+    [
+        {<<"hybrid_search">>, <<"hybrid_search">>, null,
+            {chat, <<"resource:types.beta.beta_file_search_tool:RankingOptionsHybridSearch">>}},
+        {<<"ranker">>, <<"ranker">>, null, raw},
+        {<<"score_threshold">>, <<"score_threshold">>, null, chat_float}
+    ];
+fields({chat, <<"resource:types.beta.beta_file_search_tool:RankingOptionsHybridSearch">>}) ->
+    [
+        {<<"embedding_weight">>, <<"embedding_weight">>, required, chat_float},
+        {<<"text_weight">>, <<"text_weight">>, required, chat_float}
+    ];
+fields({chat, <<"resource:types.beta.beta_function_shell_tool:BetaFunctionShellTool">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"allowed_callers">>, <<"allowed_callers">>, null, {list, raw}},
+        {<<"environment">>, <<"environment">>, null,
+            {resource_union, [
+                {<<"container_auto">>,
+                    {chat, <<"resource:types.beta.beta_container_auto:BetaContainerAuto">>}},
+                {<<"local">>,
+                    {chat, <<"resource:types.beta.beta_local_environment:BetaLocalEnvironment">>}},
+                {<<"container_reference">>,
+                    {chat,
+                        <<"resource:types.beta.beta_container_reference:BetaContainerReference">>}}
+            ]}}
+    ];
+fields({chat, <<"resource:types.beta.beta_function_tool:BetaFunctionTool">>}) ->
+    [
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"parameters">>, <<"parameters">>, null, raw},
+        {<<"strict">>, <<"strict">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"allowed_callers">>, <<"allowed_callers">>, null, {list, raw}},
+        {<<"async">>, <<"async_">>, null, raw},
+        {<<"defer_loading">>, <<"defer_loading">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"output_schema">>, <<"output_schema">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_inline_skill:BetaInlineSkill">>}) ->
+    [
+        {<<"description">>, <<"description">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"source">>, <<"source">>, required,
+            {chat, <<"resource:types.beta.beta_inline_skill_source:BetaInlineSkillSource">>}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_inline_skill_source:BetaInlineSkillSource">>}) ->
+    [
+        {<<"data">>, <<"data">>, required, raw},
+        {<<"media_type">>, <<"media_type">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_local_environment:BetaLocalEnvironment">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"skills">>, <<"skills">>, null,
+            {list, {chat, <<"resource:types.beta.beta_local_skill:BetaLocalSkill">>}}}
+    ];
+fields({chat, <<"resource:types.beta.beta_local_skill:BetaLocalSkill">>}) ->
+    [
+        {<<"description">>, <<"description">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"path">>, <<"path">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_mcp_tool_call_error:HTTPError">>}) ->
+    [
+        {<<"code">>, <<"code">>, required, raw},
+        {<<"message">>, <<"message">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_mcp_tool_call_error:McpProtocolError">>}) ->
+    [
+        {<<"code">>, <<"code">>, required, raw},
+        {<<"message">>, <<"message">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_mcp_tool_call_error:McpToolExecutionError">>}) ->
+    [
+        {<<"content">>, <<"content">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_namespace_tool:BetaNamespaceTool">>}) ->
+    [
+        {<<"description">>, <<"description">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"tools">>, <<"tools">>, required,
+            {list,
+                {resource_union, [
+                    {<<"function">>,
+                        {chat, <<"resource:types.beta.beta_namespace_tool:ToolFunction">>}},
+                    {<<"custom">>,
+                        {chat, <<"resource:types.beta.beta_custom_tool:BetaCustomTool">>}}
+                ]}}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_namespace_tool:ToolFunction">>}) ->
+    [
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"allowed_callers">>, <<"allowed_callers">>, null, {list, raw}},
+        {<<"async">>, <<"async_">>, null, raw},
+        {<<"defer_loading">>, <<"defer_loading">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"output_schema">>, <<"output_schema">>, null, raw},
+        {<<"parameters">>, <<"parameters">>, null, raw},
+        {<<"strict">>, <<"strict">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response:AccessPrograms">>}) ->
+    [{<<"cyber">>, <<"cyber">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response:BetaResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"access_programs">>, <<"access_programs">>, null,
+            {chat, <<"resource:types.beta.beta_response:AccessPrograms">>}},
+        {<<"created_at">>, <<"created_at">>, required, chat_float},
+        {<<"error">>, <<"error">>, null,
+            {chat, <<"resource:types.beta.beta_response_error:BetaResponseError">>}},
+        {<<"incomplete_details">>, <<"incomplete_details">>, null,
+            {chat, <<"resource:types.beta.beta_response:IncompleteDetails">>}},
+        {<<"instructions">>, <<"instructions">>, null,
+            {json_union, [
+                raw,
+                {list,
+                    {resource_union, [
+                        {<<"message">>,
+                            {chat,
+                                <<"resource:types.beta.beta_easy_input_message:BetaEasyInputMessage">>}},
+                        {<<"message">>,
+                            {chat, <<"resource:types.beta.beta_response_input_item:Message">>}},
+                        {<<"message">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_output_message:BetaResponseOutputMessage">>}},
+                        {<<"file_search_call">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_file_search_tool_call:BetaResponseFileSearchToolCall">>}},
+                        {<<"computer_call">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_computer_tool_call:BetaResponseComputerToolCall">>}},
+                        {<<"computer_call_output">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_item:ComputerCallOutput">>}},
+                        {<<"web_search_call">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_function_web_search:BetaResponseFunctionWebSearch">>}},
+                        {<<"function_call">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_function_tool_call:BetaResponseFunctionToolCall">>}},
+                        {<<"function_call_output">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_item:FunctionCallOutput">>}},
+                        {<<"agent_message">>,
+                            {chat, <<"resource:types.beta.beta_response_input_item:AgentMessage">>}},
+                        {<<"multi_agent_call">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_item:MultiAgentCall">>}},
+                        {<<"multi_agent_call_output">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_item:MultiAgentCallOutput">>}},
+                        {<<"tool_search_call">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_item:ToolSearchCall">>}},
+                        {<<"tool_search_output">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_tool_search_output_item_param:BetaResponseToolSearchOutputItemParam">>}},
+                        {<<"additional_tools">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_item:AdditionalTools">>}},
+                        {<<"configuration_update">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_configuration_update_item_param:BetaResponseConfigurationUpdateItemParam">>}},
+                        {<<"reasoning">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_reasoning_item:BetaResponseReasoningItem">>}},
+                        {<<"compaction">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_compaction_item_param:BetaResponseCompactionItemParam">>}},
+                        {<<"image_generation_call">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_item:ImageGenerationCall">>}},
+                        {<<"code_interpreter_call">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_code_interpreter_tool_call:BetaResponseCodeInterpreterToolCall">>}},
+                        {<<"local_shell_call">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_item:LocalShellCall">>}},
+                        {<<"local_shell_call_output">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_item:LocalShellCallOutput">>}},
+                        {<<"shell_call">>,
+                            {chat, <<"resource:types.beta.beta_response_input_item:ShellCall">>}},
+                        {<<"shell_call_output">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_item:ShellCallOutput">>}},
+                        {<<"apply_patch_call">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_item:ApplyPatchCall">>}},
+                        {<<"apply_patch_call_output">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_item:ApplyPatchCallOutput">>}},
+                        {<<"mcp_list_tools">>,
+                            {chat, <<"resource:types.beta.beta_response_input_item:McpListTools">>}},
+                        {<<"mcp_approval_request">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_item:McpApprovalRequest">>}},
+                        {<<"mcp_approval_response">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_item:McpApprovalResponse">>}},
+                        {<<"mcp_call">>,
+                            {chat, <<"resource:types.beta.beta_response_input_item:McpCall">>}},
+                        {<<"custom_tool_call_output">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_custom_tool_call_output:BetaResponseCustomToolCallOutput">>}},
+                        {<<"custom_tool_call">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>}},
+                        {<<"compaction_trigger">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_item:CompactionTrigger">>}},
+                        {<<"item_reference">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_item:ItemReference">>}},
+                        {<<"program">>,
+                            {chat, <<"resource:types.beta.beta_response_input_item:Program">>}},
+                        {<<"program_output">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_item:ProgramOutput">>}}
+                    ]}}
+            ]}},
+        {<<"metadata">>, <<"metadata">>, null, raw},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"output">>, <<"output">>, required,
+            {list,
+                {resource_union, [
+                    {<<"message">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_message:BetaResponseOutputMessage">>}},
+                    {<<"file_search_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_file_search_tool_call:BetaResponseFileSearchToolCall">>}},
+                    {<<"function_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_function_tool_call:BetaResponseFunctionToolCall">>}},
+                    {<<"function_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_function_tool_call_output_item:BetaResponseFunctionToolCallOutputItem">>}},
+                    {<<"agent_message">>,
+                        {chat, <<"resource:types.beta.beta_response_output_item:AgentMessage">>}},
+                    {<<"multi_agent_call">>,
+                        {chat, <<"resource:types.beta.beta_response_output_item:MultiAgentCall">>}},
+                    {<<"multi_agent_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_item:MultiAgentCallOutput">>}},
+                    {<<"web_search_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_function_web_search:BetaResponseFunctionWebSearch">>}},
+                    {<<"computer_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_computer_tool_call:BetaResponseComputerToolCall">>}},
+                    {<<"computer_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_computer_tool_call_output_item:BetaResponseComputerToolCallOutputItem">>}},
+                    {<<"reasoning">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_reasoning_item:BetaResponseReasoningItem">>}},
+                    {<<"program">>,
+                        {chat, <<"resource:types.beta.beta_response_output_item:Program">>}},
+                    {<<"program_output">>,
+                        {chat, <<"resource:types.beta.beta_response_output_item:ProgramOutput">>}},
+                    {<<"tool_search_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_tool_search_call:BetaResponseToolSearchCall">>}},
+                    {<<"tool_search_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_tool_search_output_item:BetaResponseToolSearchOutputItem">>}},
+                    {<<"additional_tools">>,
+                        {chat, <<"resource:types.beta.beta_response_output_item:AdditionalTools">>}},
+                    {<<"compaction">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_compaction_item:BetaResponseCompactionItem">>}},
+                    {<<"image_generation_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_item:ImageGenerationCall">>}},
+                    {<<"code_interpreter_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_code_interpreter_tool_call:BetaResponseCodeInterpreterToolCall">>}},
+                    {<<"local_shell_call">>,
+                        {chat, <<"resource:types.beta.beta_response_output_item:LocalShellCall">>}},
+                    {<<"local_shell_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_item:LocalShellCallOutput">>}},
+                    {<<"shell_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_function_shell_tool_call:BetaResponseFunctionShellToolCall">>}},
+                    {<<"shell_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_function_shell_tool_call_output:BetaResponseFunctionShellToolCallOutput">>}},
+                    {<<"apply_patch_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_apply_patch_tool_call:BetaResponseApplyPatchToolCall">>}},
+                    {<<"apply_patch_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_apply_patch_tool_call_output:BetaResponseApplyPatchToolCallOutput">>}},
+                    {<<"mcp_call">>,
+                        {chat, <<"resource:types.beta.beta_response_output_item:McpCall">>}},
+                    {<<"mcp_list_tools">>,
+                        {chat, <<"resource:types.beta.beta_response_output_item:McpListTools">>}},
+                    {<<"mcp_approval_request">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_item:McpApprovalRequest">>}},
+                    {<<"mcp_approval_response">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_item:McpApprovalResponse">>}},
+                    {<<"custom_tool_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>}},
+                    {<<"custom_tool_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}}
+                ]}}},
+        {<<"parallel_tool_calls">>, <<"parallel_tool_calls">>, required, raw},
+        {<<"temperature">>, <<"temperature">>, null, chat_float},
+        {<<"tool_choice">>, <<"tool_choice">>, required,
+            {json_union, [
+                raw,
+                {chat, <<"resource:types.beta.beta_tool_choice_allowed:BetaToolChoiceAllowed">>},
+                {chat, <<"resource:types.beta.beta_tool_choice_types:BetaToolChoiceTypes">>},
+                {chat, <<"resource:types.beta.beta_tool_choice_function:BetaToolChoiceFunction">>},
+                {chat, <<"resource:types.beta.beta_tool_choice_mcp:BetaToolChoiceMcp">>},
+                {chat, <<"resource:types.beta.beta_tool_choice_custom:BetaToolChoiceCustom">>},
+                {chat,
+                    <<"resource:types.beta.beta_response:ToolChoiceBetaSpecificProgrammaticToolCallingParam">>},
+                {chat,
+                    <<"resource:types.beta.beta_tool_choice_apply_patch:BetaToolChoiceApplyPatch">>},
+                {chat, <<"resource:types.beta.beta_tool_choice_shell:BetaToolChoiceShell">>}
+            ]}},
+        {<<"tools">>, <<"tools">>, required,
+            {list,
+                {resource_union, [
+                    {<<"function">>,
+                        {chat, <<"resource:types.beta.beta_function_tool:BetaFunctionTool">>}},
+                    {<<"file_search">>,
+                        {chat, <<"resource:types.beta.beta_file_search_tool:BetaFileSearchTool">>}},
+                    {<<"computer">>,
+                        {chat, <<"resource:types.beta.beta_computer_tool:BetaComputerTool">>}},
+                    {<<"computer_use_preview">>,
+                        {chat,
+                            <<"resource:types.beta.beta_computer_use_preview_tool:BetaComputerUsePreviewTool">>}},
+                    {<<"web_search">>,
+                        {chat, <<"resource:types.beta.beta_web_search_tool:BetaWebSearchTool">>}},
+                    {<<"mcp">>, {chat, <<"resource:types.beta.beta_tool:Mcp">>}},
+                    {<<"code_interpreter">>,
+                        {chat, <<"resource:types.beta.beta_tool:CodeInterpreter">>}},
+                    {<<"programmatic_tool_calling">>,
+                        {chat, <<"resource:types.beta.beta_tool:ProgrammaticToolCalling">>}},
+                    {<<"image_generation">>,
+                        {chat, <<"resource:types.beta.beta_tool:ImageGeneration">>}},
+                    {<<"local_shell">>, {chat, <<"resource:types.beta.beta_tool:LocalShell">>}},
+                    {<<"shell">>,
+                        {chat,
+                            <<"resource:types.beta.beta_function_shell_tool:BetaFunctionShellTool">>}},
+                    {<<"custom">>,
+                        {chat, <<"resource:types.beta.beta_custom_tool:BetaCustomTool">>}},
+                    {<<"namespace">>,
+                        {chat, <<"resource:types.beta.beta_namespace_tool:BetaNamespaceTool">>}},
+                    {<<"tool_search">>,
+                        {chat, <<"resource:types.beta.beta_tool_search_tool:BetaToolSearchTool">>}},
+                    {<<"web_search_preview">>,
+                        {chat,
+                            <<"resource:types.beta.beta_web_search_preview_tool:BetaWebSearchPreviewTool">>}},
+                    {<<"apply_patch">>,
+                        {chat, <<"resource:types.beta.beta_apply_patch_tool:BetaApplyPatchTool">>}}
+                ]}}},
+        {<<"top_p">>, <<"top_p">>, null, chat_float},
+        {<<"background">>, <<"background">>, null, raw},
+        {<<"completed_at">>, <<"completed_at">>, null, chat_float},
+        {<<"conversation">>, <<"conversation">>, null,
+            {chat, <<"resource:types.beta.beta_response:Conversation">>}},
+        {<<"image">>, <<"image">>, null, {chat, <<"resource:types.beta.beta_response:Image">>}},
+        {<<"input_transformations">>, <<"input_transformations">>, null,
+            {list, {chat, <<"resource:types.beta.beta_response:InputTransformation">>}}},
+        {<<"max_output_tokens">>, <<"max_output_tokens">>, null, raw},
+        {<<"max_tool_calls">>, <<"max_tool_calls">>, null, raw},
+        {<<"moderation">>, <<"moderation">>, null,
+            {chat, <<"resource:types.beta.beta_response:Moderation">>}},
+        {<<"previous_response_id">>, <<"previous_response_id">>, null, raw},
+        {<<"prompt">>, <<"prompt">>, null,
+            {chat, <<"resource:types.beta.beta_response_prompt:BetaResponsePrompt">>}},
+        {<<"prompt_cache_diagnostics">>, <<"prompt_cache_diagnostics">>, null,
+            {resource_union, [
+                {<<"cache_miss">>,
+                    {chat, <<"resource:types.beta.beta_response:PromptCacheDiagnosticsCacheMiss">>}},
+                {<<"cache_hit">>,
+                    {chat, <<"resource:types.beta.beta_response:PromptCacheDiagnosticsCacheHit">>}},
+                {<<"comparison_response_not_found">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response:PromptCacheDiagnosticsComparisonResponseNotFound">>}},
+                {<<"unavailable">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response:PromptCacheDiagnosticsUnavailable">>}}
+            ]}},
+        {<<"prompt_cache_key">>, <<"prompt_cache_key">>, null, raw},
+        {<<"prompt_cache_options">>, <<"prompt_cache_options">>, null,
+            {chat, <<"resource:types.beta.beta_response:PromptCacheOptions">>}},
+        {<<"prompt_cache_retention">>, <<"prompt_cache_retention">>, null, raw},
+        {<<"reasoning">>, <<"reasoning">>, null,
+            {chat, <<"resource:types.beta.beta_response:Reasoning">>}},
+        {<<"safety_identifier">>, <<"safety_identifier">>, null, raw},
+        {<<"service_tier">>, <<"service_tier">>, null, raw},
+        {<<"status">>, <<"status">>, null, raw},
+        {<<"text">>, <<"text">>, null,
+            {chat, <<"resource:types.beta.beta_response_text_config:BetaResponseTextConfig">>}},
+        {<<"tool_usage">>, <<"tool_usage">>, null,
+            {chat, <<"resource:types.beta.beta_response:ToolUsage">>}},
+        {<<"top_logprobs">>, <<"top_logprobs">>, null, raw},
+        {<<"truncation">>, <<"truncation">>, null, raw},
+        {<<"usage">>, <<"usage">>, null,
+            {chat, <<"resource:types.beta.beta_response_usage:BetaResponseUsage">>}},
+        {<<"user">>, <<"user">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response:Conversation">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response:Image">>}) ->
+    [{<<"context_compression">>, <<"context_compression">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response:IncompleteDetails">>}) ->
+    [{<<"reason">>, <<"reason">>, null, raw}];
+fields({chat, <<"resource:types.beta.beta_response:InputTransformation">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"action">>, <<"action">>, required, raw},
+        {<<"reason">>, <<"reason">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response:Moderation">>}) ->
+    [
+        {<<"input">>, <<"input">>, required,
+            {resource_union, [
+                {<<"moderation_result">>,
+                    {chat, <<"resource:types.beta.beta_response:ModerationInputModerationResult">>}},
+                {<<"error">>, {chat, <<"resource:types.beta.beta_response:ModerationInputError">>}}
+            ]}},
+        {<<"output">>, <<"output">>, required,
+            {resource_union, [
+                {<<"moderation_result">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response:ModerationOutputModerationResult">>}},
+                {<<"error">>, {chat, <<"resource:types.beta.beta_response:ModerationOutputError">>}}
+            ]}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response:ModerationInputError">>}) ->
+    [
+        {<<"code">>, <<"code">>, required, raw},
+        {<<"message">>, <<"message">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response:ModerationInputModerationResult">>}) ->
+    [
+        {<<"categories">>, <<"categories">>, required, raw},
+        {<<"category_applied_input_types">>, <<"category_applied_input_types">>, required,
+            {json_object, {list, raw}}},
+        {<<"category_scores">>, <<"category_scores">>, required, {json_object, chat_float}},
+        {<<"flagged">>, <<"flagged">>, required, raw},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response:ModerationOutputError">>}) ->
+    [
+        {<<"code">>, <<"code">>, required, raw},
+        {<<"message">>, <<"message">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response:ModerationOutputModerationResult">>}) ->
+    [
+        {<<"categories">>, <<"categories">>, required, raw},
+        {<<"category_applied_input_types">>, <<"category_applied_input_types">>, required,
+            {json_object, {list, raw}}},
+        {<<"category_scores">>, <<"category_scores">>, required, {json_object, chat_float}},
+        {<<"flagged">>, <<"flagged">>, required, raw},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response:PromptCacheDiagnosticsCacheHit">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response:PromptCacheDiagnosticsCacheMiss">>}) ->
+    [
+        {<<"cache_missed_tokens">>, <<"cache_missed_tokens">>, required, raw},
+        {<<"reason">>, <<"reason">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"comparison_reusable_tokens">>, <<"comparison_reusable_tokens">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.beta_response:PromptCacheDiagnosticsComparisonResponseNotFound">>}
+) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response:PromptCacheDiagnosticsUnavailable">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response:PromptCacheOptions">>}) ->
+    [
+        {<<"mode">>, <<"mode">>, required, raw},
+        {<<"ttl">>, <<"ttl">>, required, raw},
+        {<<"comparison_response_id">>, <<"comparison_response_id">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response:Reasoning">>}) ->
+    [
+        {<<"context">>, <<"context">>, null, raw},
+        {<<"effort">>, <<"effort">>, null, raw},
+        {<<"generate_summary">>, <<"generate_summary">>, null, raw},
+        {<<"mode">>, <<"mode">>, null, raw},
+        {<<"summary">>, <<"summary">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response:ToolChoiceBetaSpecificProgrammaticToolCallingParam">>}
+) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response:ToolUsage">>}) ->
+    [
+        {<<"image_gen">>, <<"image_gen">>, required,
+            {chat, <<"resource:types.beta.beta_response:ToolUsageImageGen">>}},
+        {<<"web_search">>, <<"web_search">>, required,
+            {chat, <<"resource:types.beta.beta_response:ToolUsageWebSearch">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response:ToolUsageImageGen">>}) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"input_tokens_details">>, <<"input_tokens_details">>, required,
+            {chat, <<"resource:types.beta.beta_response:ToolUsageImageGenInputTokensDetails">>}},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"total_tokens">>, <<"total_tokens">>, required, raw},
+        {<<"cached_tokens">>, <<"cached_tokens">>, null, raw},
+        {<<"cached_tokens_details">>, <<"cached_tokens_details">>, null,
+            {chat, <<"resource:types.beta.beta_response:ToolUsageImageGenCachedTokensDetails">>}},
+        {<<"output_tokens_details">>, <<"output_tokens_details">>, null,
+            {chat, <<"resource:types.beta.beta_response:ToolUsageImageGenOutputTokensDetails">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response:ToolUsageImageGenCachedTokensDetails">>}) ->
+    [
+        {<<"cached_image_tokens">>, <<"cached_image_tokens">>, required, raw},
+        {<<"cached_text_tokens">>, <<"cached_text_tokens">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response:ToolUsageImageGenInputTokensDetails">>}) ->
+    [
+        {<<"image_tokens">>, <<"image_tokens">>, required, raw},
+        {<<"text_tokens">>, <<"text_tokens">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response:ToolUsageImageGenOutputTokensDetails">>}) ->
+    [
+        {<<"image_tokens">>, <<"image_tokens">>, required, raw},
+        {<<"text_tokens">>, <<"text_tokens">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response:ToolUsageWebSearch">>}) ->
+    [{<<"num_requests">>, <<"num_requests">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_apply_patch_tool_call:BetaResponseApplyPatchToolCall">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"operation">>, <<"operation">>, required,
+            {resource_union, [
+                {<<"create_file">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call:OperationCreateFile">>}},
+                {<<"delete_file">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call:OperationDeleteFile">>}},
+                {<<"update_file">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call:OperationUpdateFile">>}}
+            ]}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_apply_patch_tool_call:Agent">>}},
+        {<<"caller">>, <<"caller">>, null,
+            {resource_union, [
+                {<<"direct">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call:CallerDirect">>}},
+                {<<"program">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call:CallerProgram">>}}
+            ]}},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call:CallerDirect">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, <<"caller_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call:OperationCreateFile">>}) ->
+    [
+        {<<"diff">>, <<"diff">>, required, raw},
+        {<<"path">>, <<"path">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call:OperationDeleteFile">>}) ->
+    [
+        {<<"path">>, <<"path">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call:OperationUpdateFile">>}) ->
+    [
+        {<<"diff">>, <<"diff">>, required, raw},
+        {<<"path">>, <<"path">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call_output:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_apply_patch_tool_call_output:BetaResponseApplyPatchToolCallOutput">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_apply_patch_tool_call_output:Agent">>}},
+        {<<"caller">>, <<"caller">>, null,
+            {resource_union, [
+                {<<"direct">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call_output:CallerDirect">>}},
+                {<<"program">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call_output:CallerProgram">>}}
+            ]}},
+        {<<"created_by">>, <<"created_by">>, null, raw},
+        {<<"output">>, <<"output">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call_output:CallerDirect">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_apply_patch_tool_call_output:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, <<"caller_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_code_interpreter_tool_call:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_code_interpreter_tool_call:BetaResponseCodeInterpreterToolCall">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"code">>, <<"code">>, null, raw},
+        {<<"container_id">>, <<"container_id">>, required, raw},
+        {<<"outputs">>, <<"outputs">>, null,
+            {list,
+                {resource_union, [
+                    {<<"logs">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_code_interpreter_tool_call:OutputLogs">>}},
+                    {<<"image">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_code_interpreter_tool_call:OutputImage">>}}
+                ]}}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_code_interpreter_tool_call:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_code_interpreter_tool_call:OutputImage">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"url">>, <<"url">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_code_interpreter_tool_call:OutputLogs">>}) ->
+    [
+        {<<"logs">>, <<"logs">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_compaction_item:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_compaction_item:BetaResponseCompactionItem">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"encrypted_content">>, <<"encrypted_content">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_compaction_item:Agent">>}},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_computer_tool_call:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat, <<"resource:types.beta.beta_response_computer_tool_call:BetaResponseComputerToolCall">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"pending_safety_checks">>, <<"pending_safety_checks">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.beta.beta_response_computer_tool_call:PendingSafetyCheck">>}}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"action">>, <<"action">>, null,
+            {resource_union, [
+                {<<"click">>, {chat, <<"resource:types.beta.beta_computer_action:Click">>}},
+                {<<"double_click">>,
+                    {chat, <<"resource:types.beta.beta_computer_action:DoubleClick">>}},
+                {<<"drag">>, {chat, <<"resource:types.beta.beta_computer_action:Drag">>}},
+                {<<"keypress">>, {chat, <<"resource:types.beta.beta_computer_action:Keypress">>}},
+                {<<"move">>, {chat, <<"resource:types.beta.beta_computer_action:Move">>}},
+                {<<"screenshot">>,
+                    {chat, <<"resource:types.beta.beta_computer_action:Screenshot">>}},
+                {<<"scroll">>, {chat, <<"resource:types.beta.beta_computer_action:Scroll">>}},
+                {<<"type">>, {chat, <<"resource:types.beta.beta_computer_action:Type">>}},
+                {<<"wait">>, {chat, <<"resource:types.beta.beta_computer_action:Wait">>}}
+            ]}},
+        {<<"actions">>, <<"actions">>, null,
+            {list,
+                {resource_union, [
+                    {<<"click">>, {chat, <<"resource:types.beta.beta_computer_action:Click">>}},
+                    {<<"double_click">>,
+                        {chat, <<"resource:types.beta.beta_computer_action:DoubleClick">>}},
+                    {<<"drag">>, {chat, <<"resource:types.beta.beta_computer_action:Drag">>}},
+                    {<<"keypress">>,
+                        {chat, <<"resource:types.beta.beta_computer_action:Keypress">>}},
+                    {<<"move">>, {chat, <<"resource:types.beta.beta_computer_action:Move">>}},
+                    {<<"screenshot">>,
+                        {chat, <<"resource:types.beta.beta_computer_action:Screenshot">>}},
+                    {<<"scroll">>, {chat, <<"resource:types.beta.beta_computer_action:Scroll">>}},
+                    {<<"type">>, {chat, <<"resource:types.beta.beta_computer_action:Type">>}},
+                    {<<"wait">>, {chat, <<"resource:types.beta.beta_computer_action:Wait">>}}
+                ]}}},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_computer_tool_call:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_computer_tool_call:PendingSafetyCheck">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"code">>, <<"code">>, null, raw},
+        {<<"message">>, <<"message">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_computer_tool_call_output_item:AcknowledgedSafetyCheck">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"code">>, <<"code">>, null, raw},
+        {<<"message">>, <<"message">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_computer_tool_call_output_item:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_computer_tool_call_output_item:BetaResponseComputerToolCallOutputItem">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"output">>, <<"output">>, required,
+            {chat,
+                <<"resource:types.beta.beta_response_computer_tool_call_output_screenshot:BetaResponseComputerToolCallOutputScreenshot">>}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"acknowledged_safety_checks">>, <<"acknowledged_safety_checks">>, null,
+            {list,
+                {chat,
+                    <<"resource:types.beta.beta_response_computer_tool_call_output_item:AcknowledgedSafetyCheck">>}}},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_computer_tool_call_output_item:Agent">>}},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_computer_tool_call_output_screenshot:BetaResponseComputerToolCallOutputScreenshot">>}
+) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"file_id">>, <<"file_id">>, null, raw},
+        {<<"image_url">>, <<"image_url">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_configuration_update_item:BetaResponseConfigurationUpdateItem">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>}},
+        {<<"reasoning">>, <<"reasoning">>, null,
+            {chat, <<"resource:types.beta.beta_response_configuration_update_item:Reasoning">>}},
+        {<<"text">>, <<"text">>, null,
+            {chat, <<"resource:types.beta.beta_response_configuration_update_item:Text">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_configuration_update_item:Reasoning">>}) ->
+    [{<<"effort">>, <<"effort">>, null, raw}];
+fields({chat, <<"resource:types.beta.beta_response_configuration_update_item:Text">>}) ->
+    [
+        {<<"format">>, <<"format">>, required,
+            {resource_union, [
+                {<<"text">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_configuration_update_item:TextFormatText">>}},
+                {<<"json_schema">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_format_text_json_schema_config:BetaResponseFormatTextJSONSchemaConfig">>}}
+            ]}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_configuration_update_item:TextFormatText">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_container_reference:BetaResponseContainerReference">>}
+) ->
+    [
+        {<<"container_id">>, <<"container_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_custom_tool_call:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>}) ->
+    [
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"input">>, <<"input">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_custom_tool_call:Agent">>}},
+        {<<"async">>, <<"async_">>, null, raw},
+        {<<"caller">>, <<"caller">>, null,
+            {resource_union, [
+                {<<"direct">>,
+                    {chat, <<"resource:types.beta.beta_response_custom_tool_call:CallerDirect">>}},
+                {<<"program">>,
+                    {chat, <<"resource:types.beta.beta_response_custom_tool_call:CallerProgram">>}}
+            ]}},
+        {<<"namespace">>, <<"namespace">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_custom_tool_call:CallerDirect">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_custom_tool_call:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, <<"caller_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_custom_tool_call_item:BetaResponseCustomToolCallItem">>}
+) ->
+    [
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"input">>, <<"input">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_custom_tool_call:Agent">>}},
+        {<<"async">>, <<"async_">>, null, raw},
+        {<<"caller">>, <<"caller">>, null,
+            {resource_union, [
+                {<<"direct">>,
+                    {chat, <<"resource:types.beta.beta_response_custom_tool_call:CallerDirect">>}},
+                {<<"program">>,
+                    {chat, <<"resource:types.beta.beta_response_custom_tool_call:CallerProgram">>}}
+            ]}},
+        {<<"namespace">>, <<"namespace">>, null, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_custom_tool_call_output:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_custom_tool_call_output:CallerDirect">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_custom_tool_call_output:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, <<"caller_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}
+) ->
+    [
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"output">>, <<"output">>, required,
+            {json_union, [
+                raw,
+                {list,
+                    {resource_union, [
+                        {<<"input_text">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_text:BetaResponseInputText">>}},
+                        {<<"input_image">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>}},
+                        {<<"input_file">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}}
+                    ]}}
+            ]}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_custom_tool_call_output:Agent">>}},
+        {<<"caller">>, <<"caller">>, null,
+            {resource_union, [
+                {<<"direct">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_custom_tool_call_output:CallerDirect">>}},
+                {<<"program">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_custom_tool_call_output:CallerProgram">>}}
+            ]}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_error:BetaResponseError">>}) ->
+    [
+        {<<"code">>, <<"code">>, required, raw},
+        {<<"message">>, <<"message">>, required, raw},
+        {<<"misalignment">>, <<"misalignment">>, null,
+            {chat, <<"resource:types.beta.beta_response_error:Misalignment">>}},
+        {<<"param">>, <<"param">>, null, raw},
+        {<<"type">>, <<"type">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_error:Misalignment">>}) ->
+    [
+        {<<"detailed_explanation">>, <<"detailed_explanation">>, null, raw},
+        {<<"error_type">>, <<"error_type">>, null, raw},
+        {<<"review_target">>, <<"review_target">>, null, raw},
+        {<<"steer">>, <<"steer">>, null,
+            {chat, <<"resource:types.beta.beta_response_error:MisalignmentSteer">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_error:MisalignmentSteer">>}) ->
+    [{<<"message">>, <<"message">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_file_search_tool_call:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_file_search_tool_call:BetaResponseFileSearchToolCall">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"queries">>, <<"queries">>, required, {list, raw}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_file_search_tool_call:Agent">>}},
+        {<<"results">>, <<"results">>, null,
+            {list, {chat, <<"resource:types.beta.beta_response_file_search_tool_call:Result">>}}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_file_search_tool_call:Result">>}) ->
+    [
+        {<<"attributes">>, <<"attributes">>, null, {json_object, {json_union, [raw, chat_float]}}},
+        {<<"file_id">>, <<"file_id">>, null, raw},
+        {<<"filename">>, <<"filename">>, null, raw},
+        {<<"score">>, <<"score">>, null, chat_float},
+        {<<"text">>, <<"text">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_format_text_config:JSONObject">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_format_text_config:Text">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_format_text_json_schema_config:BetaResponseFormatTextJSONSchemaConfig">>}
+) ->
+    [
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"schema">>, <<"schema_">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"strict">>, <<"strict">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_function_shell_tool_call:Action">>}) ->
+    [
+        {<<"commands">>, <<"commands">>, required, {list, raw}},
+        {<<"max_output_length">>, <<"max_output_length">>, null, raw},
+        {<<"timeout_ms">>, <<"timeout_ms">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_function_shell_tool_call:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_function_shell_tool_call:BetaResponseFunctionShellToolCall">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"action">>, <<"action">>, required,
+            {chat, <<"resource:types.beta.beta_response_function_shell_tool_call:Action">>}},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"environment">>, <<"environment">>, null,
+            {resource_union, [
+                {<<"local">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_local_environment:BetaResponseLocalEnvironment">>}},
+                {<<"container_reference">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_container_reference:BetaResponseContainerReference">>}}
+            ]}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_function_shell_tool_call:Agent">>}},
+        {<<"caller">>, <<"caller">>, null,
+            {resource_union, [
+                {<<"direct">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call:CallerDirect">>}},
+                {<<"program">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call:CallerProgram">>}}
+            ]}},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_function_shell_tool_call:CallerDirect">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_function_shell_tool_call:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, <<"caller_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_function_shell_tool_call_output:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_function_shell_tool_call_output:BetaResponseFunctionShellToolCallOutput">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"max_output_length">>, <<"max_output_length">>, null, raw},
+        {<<"output">>, <<"output">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.beta.beta_response_function_shell_tool_call_output:Output">>}}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_function_shell_tool_call_output:Agent">>}},
+        {<<"caller">>, <<"caller">>, null,
+            {resource_union, [
+                {<<"direct">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call_output:CallerDirect">>}},
+                {<<"program">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call_output:CallerProgram">>}}
+            ]}},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.beta_response_function_shell_tool_call_output:CallerDirect">>}
+) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields(
+    {chat, <<"resource:types.beta.beta_response_function_shell_tool_call_output:CallerProgram">>}
+) ->
+    [
+        {<<"caller_id">>, <<"caller_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_function_shell_tool_call_output:Output">>}) ->
+    [
+        {<<"outcome">>, <<"outcome">>, required,
+            {resource_union, [
+                {<<"timeout">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call_output:OutputOutcomeTimeout">>}},
+                {<<"exit">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call_output:OutputOutcomeExit">>}}
+            ]}},
+        {<<"stderr">>, <<"stderr">>, required, raw},
+        {<<"stdout">>, <<"stdout">>, required, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_function_shell_tool_call_output:OutputOutcomeExit">>}
+) ->
+    [
+        {<<"exit_code">>, <<"exit_code">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_function_shell_tool_call_output:OutputOutcomeTimeout">>}
+) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_function_tool_call:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat, <<"resource:types.beta.beta_response_function_tool_call:BetaResponseFunctionToolCall">>}
+) ->
+    [
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"id">>, <<"id">>, null, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_function_tool_call:Agent">>}},
+        {<<"async">>, <<"async_">>, null, raw},
+        {<<"caller">>, <<"caller">>, null,
+            {resource_union, [
+                {<<"direct">>,
+                    {chat, <<"resource:types.beta.beta_response_function_tool_call:CallerDirect">>}},
+                {<<"program">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_tool_call:CallerProgram">>}}
+            ]}},
+        {<<"namespace">>, <<"namespace">>, null, raw},
+        {<<"status">>, <<"status">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_function_tool_call:CallerDirect">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_function_tool_call:CallerProgram">>}) ->
+    [
+        {<<"caller_id">>, <<"caller_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_function_tool_call_item:BetaResponseFunctionToolCallItem">>}
+) ->
+    [
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_function_tool_call:Agent">>}},
+        {<<"async">>, <<"async_">>, null, raw},
+        {<<"caller">>, <<"caller">>, null,
+            {resource_union, [
+                {<<"direct">>,
+                    {chat, <<"resource:types.beta.beta_response_function_tool_call:CallerDirect">>}},
+                {<<"program">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_tool_call:CallerProgram">>}}
+            ]}},
+        {<<"namespace">>, <<"namespace">>, null, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_function_tool_call_output_item:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_function_tool_call_output_item:BetaResponseFunctionToolCallOutputItem">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"output">>, <<"output">>, required,
+            {json_union, [
+                raw,
+                {list,
+                    {resource_union, [
+                        {<<"input_text">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_text:BetaResponseInputText">>}},
+                        {<<"input_image">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>}},
+                        {<<"input_file">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}}
+                    ]}}
+            ]}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_function_tool_call_output_item:Agent">>}},
+        {<<"call_id">>, <<"call_id">>, null, raw},
+        {<<"caller">>, <<"caller">>, null,
+            {resource_union, [
+                {<<"direct">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_tool_call_output_item:CallerDirect">>}},
+                {<<"program">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_tool_call_output_item:CallerProgram">>}}
+            ]}},
+        {<<"created_by">>, <<"created_by">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"namespace">>, <<"namespace">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_function_tool_call_output_item:CallerDirect">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields(
+    {chat, <<"resource:types.beta.beta_response_function_tool_call_output_item:CallerProgram">>}
+) ->
+    [
+        {<<"caller_id">>, <<"caller_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_function_web_search:ActionFindInPage">>}) ->
+    [
+        {<<"pattern">>, <<"pattern">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"url">>, <<"url">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_function_web_search:ActionOpenPage">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"url">>, <<"url">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_function_web_search:ActionSearch">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"queries">>, <<"queries">>, null, {list, raw}},
+        {<<"query">>, <<"query">>, null, raw},
+        {<<"sources">>, <<"sources">>, null,
+            {list,
+                {chat,
+                    <<"resource:types.beta.beta_response_function_web_search:ActionSearchSource">>}}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_function_web_search:ActionSearchSource">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"url">>, <<"url">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_function_web_search:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_function_web_search:BetaResponseFunctionWebSearch">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"action">>, <<"action">>, required,
+            {resource_union, [
+                {<<"search">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_web_search:ActionSearch">>}},
+                {<<"open_page">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_web_search:ActionOpenPage">>}},
+                {<<"find_in_page">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_web_search:ActionFindInPage">>}}
+            ]}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_function_web_search:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"detail">>, <<"detail">>, null, raw},
+        {<<"file_data">>, <<"file_data">>, null, raw},
+        {<<"file_id">>, <<"file_id">>, null, raw},
+        {<<"file_url">>, <<"file_url">>, null, raw},
+        {<<"filename">>, <<"filename">>, null, raw},
+        {<<"prompt_cache_breakpoint">>, <<"prompt_cache_breakpoint">>, null,
+            {chat, <<"resource:types.beta.beta_response_input_file:PromptCacheBreakpoint">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_input_file:PromptCacheBreakpoint">>}) ->
+    [
+        {<<"mode">>, <<"mode">>, required, raw},
+        {<<"ttl">>, <<"ttl">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>}) ->
+    [
+        {<<"detail">>, <<"detail">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"file_id">>, <<"file_id">>, null, raw},
+        {<<"image_url">>, <<"image_url">>, null, raw},
+        {<<"prompt_cache_breakpoint">>, <<"prompt_cache_breakpoint">>, null,
+            {chat, <<"resource:types.beta.beta_response_input_image:PromptCacheBreakpoint">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_input_image:PromptCacheBreakpoint">>}) ->
+    [
+        {<<"mode">>, <<"mode">>, required, raw},
+        {<<"ttl">>, <<"ttl">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_input_message_item:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat, <<"resource:types.beta.beta_response_input_message_item:BetaResponseInputMessageItem">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"content">>, <<"content">>, required,
+            {list,
+                {resource_union, [
+                    {<<"input_text">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_input_text:BetaResponseInputText">>}},
+                    {<<"input_image">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>}},
+                    {<<"input_file">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}}
+                ]}}},
+        {<<"role">>, <<"role">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_input_message_item:Agent">>}},
+        {<<"status">>, <<"status">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_input_text:BetaResponseInputText">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"prompt_cache_breakpoint">>, <<"prompt_cache_breakpoint">>, null,
+            {chat, <<"resource:types.beta.beta_response_input_text:PromptCacheBreakpoint">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_input_text:PromptCacheBreakpoint">>}) ->
+    [
+        {<<"mode">>, <<"mode">>, required, raw},
+        {<<"ttl">>, <<"ttl">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:AdditionalTools">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"role">>, <<"role">>, required, raw},
+        {<<"tools">>, <<"tools">>, required,
+            {list,
+                {resource_union, [
+                    {<<"function">>,
+                        {chat, <<"resource:types.beta.beta_function_tool:BetaFunctionTool">>}},
+                    {<<"file_search">>,
+                        {chat, <<"resource:types.beta.beta_file_search_tool:BetaFileSearchTool">>}},
+                    {<<"computer">>,
+                        {chat, <<"resource:types.beta.beta_computer_tool:BetaComputerTool">>}},
+                    {<<"computer_use_preview">>,
+                        {chat,
+                            <<"resource:types.beta.beta_computer_use_preview_tool:BetaComputerUsePreviewTool">>}},
+                    {<<"web_search">>,
+                        {chat, <<"resource:types.beta.beta_web_search_tool:BetaWebSearchTool">>}},
+                    {<<"mcp">>, {chat, <<"resource:types.beta.beta_tool:Mcp">>}},
+                    {<<"code_interpreter">>,
+                        {chat, <<"resource:types.beta.beta_tool:CodeInterpreter">>}},
+                    {<<"programmatic_tool_calling">>,
+                        {chat, <<"resource:types.beta.beta_tool:ProgrammaticToolCalling">>}},
+                    {<<"image_generation">>,
+                        {chat, <<"resource:types.beta.beta_tool:ImageGeneration">>}},
+                    {<<"local_shell">>, {chat, <<"resource:types.beta.beta_tool:LocalShell">>}},
+                    {<<"shell">>,
+                        {chat,
+                            <<"resource:types.beta.beta_function_shell_tool:BetaFunctionShellTool">>}},
+                    {<<"custom">>,
+                        {chat, <<"resource:types.beta.beta_custom_tool:BetaCustomTool">>}},
+                    {<<"namespace">>,
+                        {chat, <<"resource:types.beta.beta_namespace_tool:BetaNamespaceTool">>}},
+                    {<<"tool_search">>,
+                        {chat, <<"resource:types.beta.beta_tool_search_tool:BetaToolSearchTool">>}},
+                    {<<"web_search_preview">>,
+                        {chat,
+                            <<"resource:types.beta.beta_web_search_preview_tool:BetaWebSearchPreviewTool">>}},
+                    {<<"apply_patch">>,
+                        {chat, <<"resource:types.beta.beta_apply_patch_tool:BetaApplyPatchTool">>}}
+                ]}}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_item:AdditionalToolsAgent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:AdditionalToolsAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_item:AgentMessage">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"author">>, <<"author">>, required, raw},
+        {<<"content">>, <<"content">>, required,
+            {list,
+                {resource_union, [
+                    {<<"input_text">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_input_text:BetaResponseInputText">>}},
+                    {<<"output_text">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_text:BetaResponseOutputText">>}},
+                    {<<"text">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_item:AgentMessageContentText">>}},
+                    {<<"summary_text">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_item:AgentMessageContentSummaryText">>}},
+                    {<<"reasoning_text">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_item:AgentMessageContentReasoningText">>}},
+                    {<<"refusal">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_refusal:BetaResponseOutputRefusal">>}},
+                    {<<"input_image">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>}},
+                    {<<"computer_screenshot">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_item:AgentMessageContentComputerScreenshot">>}},
+                    {<<"input_file">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}},
+                    {<<"encrypted_content">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_item:AgentMessageContentEncryptedContent">>}}
+                ]}}},
+        {<<"recipient">>, <<"recipient">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_item:AgentMessageAgent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:AgentMessageAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_item:AgentMessageContentComputerScreenshot">>}) ->
+    [
+        {<<"detail">>, <<"detail">>, required, raw},
+        {<<"file_id">>, <<"file_id">>, null, raw},
+        {<<"image_url">>, <<"image_url">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"prompt_cache_breakpoint">>, <<"prompt_cache_breakpoint">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_item:AgentMessageContentComputerScreenshotPromptCacheBreakpoint">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_item:AgentMessageContentComputerScreenshotPromptCacheBreakpoint">>}
+) ->
+    [
+        {<<"mode">>, <<"mode">>, required, raw},
+        {<<"ttl">>, <<"ttl">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:AgentMessageContentEncryptedContent">>}) ->
+    [
+        {<<"encrypted_content">>, <<"encrypted_content">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:AgentMessageContentReasoningText">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:AgentMessageContentSummaryText">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:AgentMessageContentText">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:ImageGenerationCall">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"result">>, <<"result">>, null, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"action">>, <<"action">>, null, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_item:ImageGenerationCallAgent">>}},
+        {<<"background">>, <<"background">>, null, raw},
+        {<<"error">>, <<"error">>, null,
+            {chat, <<"resource:types.beta.beta_response_item:ImageGenerationCallError">>}},
+        {<<"output_format">>, <<"output_format">>, null, raw},
+        {<<"quality">>, <<"quality">>, null, raw},
+        {<<"revised_prompt">>, <<"revised_prompt">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw},
+        {<<"svg_usage">>, <<"svg_usage">>, null,
+            {chat, <<"resource:types.beta.beta_response_item:ImageGenerationCallSvgUsage">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:ImageGenerationCallAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_item:ImageGenerationCallError">>}) ->
+    [
+        {<<"code">>, <<"code">>, null, raw},
+        {<<"message">>, <<"message">>, required, raw},
+        {<<"param">>, <<"param">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"moderation_details">>, <<"moderation_details">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_item:ImageGenerationCallErrorModerationDetails">>}}
+    ];
+fields(
+    {chat, <<"resource:types.beta.beta_response_item:ImageGenerationCallErrorModerationDetails">>}
+) ->
+    [
+        {<<"categories">>, <<"categories">>, required, {list, raw}},
+        {<<"moderation_stage">>, <<"moderation_stage">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:ImageGenerationCallSvgUsage">>}) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"reasoning_tokens">>, <<"reasoning_tokens">>, required, raw},
+        {<<"total_tokens">>, <<"total_tokens">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:LocalShellCall">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"action">>, <<"action">>, required,
+            {chat, <<"resource:types.beta.beta_response_item:LocalShellCallAction">>}},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_item:LocalShellCallAgent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:LocalShellCallAction">>}) ->
+    [
+        {<<"command">>, <<"command">>, required, {list, raw}},
+        {<<"env">>, <<"env">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"timeout_ms">>, <<"timeout_ms">>, null, raw},
+        {<<"user">>, <<"user">>, null, raw},
+        {<<"working_directory">>, <<"working_directory">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:LocalShellCallAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_item:LocalShellCallOutput">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"output">>, <<"output">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_item:LocalShellCallOutputAgent">>}},
+        {<<"status">>, <<"status">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:LocalShellCallOutputAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_item:McpApprovalRequest">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"server_label">>, <<"server_label">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_item:McpApprovalRequestAgent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:McpApprovalRequestAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_item:McpApprovalResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"approval_request_id">>, <<"approval_request_id">>, required, raw},
+        {<<"approve">>, <<"approve">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_item:McpApprovalResponseAgent">>}},
+        {<<"reason">>, <<"reason">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:McpApprovalResponseAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_item:McpCall">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"server_label">>, <<"server_label">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_item:McpCallAgent">>}},
+        {<<"approval_request_id">>, <<"approval_request_id">>, null, raw},
+        {<<"error">>, <<"error">>, null,
+            {resource_union, [
+                {<<"mcp_protocol_error">>,
+                    {chat, <<"resource:types.beta.beta_mcp_tool_call_error:McpProtocolError">>}},
+                {<<"mcp_tool_execution_error">>,
+                    {chat,
+                        <<"resource:types.beta.beta_mcp_tool_call_error:McpToolExecutionError">>}},
+                {<<"http_error">>,
+                    {chat, <<"resource:types.beta.beta_mcp_tool_call_error:HTTPError">>}}
+            ]}},
+        {<<"output">>, <<"output">>, null, raw},
+        {<<"status">>, <<"status">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:McpCallAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_item:McpListTools">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"server_label">>, <<"server_label">>, required, raw},
+        {<<"tools">>, <<"tools">>, required,
+            {list, {chat, <<"resource:types.beta.beta_response_item:McpListToolsTool">>}}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_item:McpListToolsAgent">>}},
+        {<<"error">>, <<"error">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:McpListToolsAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_item:McpListToolsTool">>}) ->
+    [
+        {<<"input_schema">>, <<"input_schema">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"annotations">>, <<"annotations">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:MultiAgentCall">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"action">>, <<"action">>, required, raw},
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_item:MultiAgentCallAgent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:MultiAgentCallAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_item:MultiAgentCallOutput">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"action">>, <<"action">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"output">>, <<"output">>, required,
+            {list,
+                {chat, <<"resource:types.beta.beta_response_output_text:BetaResponseOutputText">>}}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_item:MultiAgentCallOutputAgent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:MultiAgentCallOutputAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_item:Program">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"code">>, <<"code">>, required, raw},
+        {<<"fingerprint">>, <<"fingerprint">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_item:ProgramAgent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:ProgramAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_item:ProgramOutput">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"result">>, <<"result">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_item:ProgramOutputAgent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_item:ProgramOutputAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat, <<"resource:types.beta.beta_response_local_environment:BetaResponseLocalEnvironment">>}
+) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_output_item:AdditionalTools">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"role">>, <<"role">>, required, raw},
+        {<<"tools">>, <<"tools">>, required,
+            {list,
+                {resource_union, [
+                    {<<"function">>,
+                        {chat, <<"resource:types.beta.beta_function_tool:BetaFunctionTool">>}},
+                    {<<"file_search">>,
+                        {chat, <<"resource:types.beta.beta_file_search_tool:BetaFileSearchTool">>}},
+                    {<<"computer">>,
+                        {chat, <<"resource:types.beta.beta_computer_tool:BetaComputerTool">>}},
+                    {<<"computer_use_preview">>,
+                        {chat,
+                            <<"resource:types.beta.beta_computer_use_preview_tool:BetaComputerUsePreviewTool">>}},
+                    {<<"web_search">>,
+                        {chat, <<"resource:types.beta.beta_web_search_tool:BetaWebSearchTool">>}},
+                    {<<"mcp">>, {chat, <<"resource:types.beta.beta_tool:Mcp">>}},
+                    {<<"code_interpreter">>,
+                        {chat, <<"resource:types.beta.beta_tool:CodeInterpreter">>}},
+                    {<<"programmatic_tool_calling">>,
+                        {chat, <<"resource:types.beta.beta_tool:ProgrammaticToolCalling">>}},
+                    {<<"image_generation">>,
+                        {chat, <<"resource:types.beta.beta_tool:ImageGeneration">>}},
+                    {<<"local_shell">>, {chat, <<"resource:types.beta.beta_tool:LocalShell">>}},
+                    {<<"shell">>,
+                        {chat,
+                            <<"resource:types.beta.beta_function_shell_tool:BetaFunctionShellTool">>}},
+                    {<<"custom">>,
+                        {chat, <<"resource:types.beta.beta_custom_tool:BetaCustomTool">>}},
+                    {<<"namespace">>,
+                        {chat, <<"resource:types.beta.beta_namespace_tool:BetaNamespaceTool">>}},
+                    {<<"tool_search">>,
+                        {chat, <<"resource:types.beta.beta_tool_search_tool:BetaToolSearchTool">>}},
+                    {<<"web_search_preview">>,
+                        {chat,
+                            <<"resource:types.beta.beta_web_search_preview_tool:BetaWebSearchPreviewTool">>}},
+                    {<<"apply_patch">>,
+                        {chat, <<"resource:types.beta.beta_apply_patch_tool:BetaApplyPatchTool">>}}
+                ]}}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_item:AdditionalToolsAgent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:AdditionalToolsAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_output_item:AgentMessage">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"author">>, <<"author">>, required, raw},
+        {<<"content">>, <<"content">>, required,
+            {list,
+                {resource_union, [
+                    {<<"input_text">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_input_text:BetaResponseInputText">>}},
+                    {<<"output_text">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_text:BetaResponseOutputText">>}},
+                    {<<"text">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_item:AgentMessageContentText">>}},
+                    {<<"summary_text">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_item:AgentMessageContentSummaryText">>}},
+                    {<<"reasoning_text">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_item:AgentMessageContentReasoningText">>}},
+                    {<<"refusal">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_refusal:BetaResponseOutputRefusal">>}},
+                    {<<"input_image">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>}},
+                    {<<"computer_screenshot">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_item:AgentMessageContentComputerScreenshot">>}},
+                    {<<"input_file">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}},
+                    {<<"encrypted_content">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_item:AgentMessageContentEncryptedContent">>}}
+                ]}}},
+        {<<"recipient">>, <<"recipient">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_item:AgentMessageAgent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:AgentMessageAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_output_item:AgentMessageContentComputerScreenshot">>}
+) ->
+    [
+        {<<"detail">>, <<"detail">>, required, raw},
+        {<<"file_id">>, <<"file_id">>, null, raw},
+        {<<"image_url">>, <<"image_url">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"prompt_cache_breakpoint">>, <<"prompt_cache_breakpoint">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_output_item:AgentMessageContentComputerScreenshotPromptCacheBreakpoint">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_output_item:AgentMessageContentComputerScreenshotPromptCacheBreakpoint">>}
+) ->
+    [
+        {<<"mode">>, <<"mode">>, required, raw},
+        {<<"ttl">>, <<"ttl">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.beta_response_output_item:AgentMessageContentEncryptedContent">>}
+) ->
+    [
+        {<<"encrypted_content">>, <<"encrypted_content">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.beta_response_output_item:AgentMessageContentReasoningText">>}
+) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:AgentMessageContentSummaryText">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:AgentMessageContentText">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:ImageGenerationCall">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"result">>, <<"result">>, null, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"action">>, <<"action">>, null, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_item:ImageGenerationCallAgent">>}},
+        {<<"background">>, <<"background">>, null, raw},
+        {<<"error">>, <<"error">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_item:ImageGenerationCallError">>}},
+        {<<"output_format">>, <<"output_format">>, null, raw},
+        {<<"quality">>, <<"quality">>, null, raw},
+        {<<"revised_prompt">>, <<"revised_prompt">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw},
+        {<<"svg_usage">>, <<"svg_usage">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_item:ImageGenerationCallSvgUsage">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:ImageGenerationCallAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_output_item:ImageGenerationCallError">>}) ->
+    [
+        {<<"code">>, <<"code">>, null, raw},
+        {<<"message">>, <<"message">>, required, raw},
+        {<<"param">>, <<"param">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"moderation_details">>, <<"moderation_details">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_output_item:ImageGenerationCallErrorModerationDetails">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_output_item:ImageGenerationCallErrorModerationDetails">>}
+) ->
+    [
+        {<<"categories">>, <<"categories">>, required, {list, raw}},
+        {<<"moderation_stage">>, <<"moderation_stage">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:ImageGenerationCallSvgUsage">>}) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"reasoning_tokens">>, <<"reasoning_tokens">>, required, raw},
+        {<<"total_tokens">>, <<"total_tokens">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:LocalShellCall">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"action">>, <<"action">>, required,
+            {chat, <<"resource:types.beta.beta_response_output_item:LocalShellCallAction">>}},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_item:LocalShellCallAgent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:LocalShellCallAction">>}) ->
+    [
+        {<<"command">>, <<"command">>, required, {list, raw}},
+        {<<"env">>, <<"env">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"timeout_ms">>, <<"timeout_ms">>, null, raw},
+        {<<"user">>, <<"user">>, null, raw},
+        {<<"working_directory">>, <<"working_directory">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:LocalShellCallAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_output_item:LocalShellCallOutput">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"output">>, <<"output">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_item:LocalShellCallOutputAgent">>}},
+        {<<"status">>, <<"status">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:LocalShellCallOutputAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_output_item:McpApprovalRequest">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"server_label">>, <<"server_label">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_item:McpApprovalRequestAgent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:McpApprovalRequestAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_output_item:McpApprovalResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"approval_request_id">>, <<"approval_request_id">>, required, raw},
+        {<<"approve">>, <<"approve">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_item:McpApprovalResponseAgent">>}},
+        {<<"reason">>, <<"reason">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:McpApprovalResponseAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_output_item:McpCall">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"server_label">>, <<"server_label">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_item:McpCallAgent">>}},
+        {<<"approval_request_id">>, <<"approval_request_id">>, null, raw},
+        {<<"error">>, <<"error">>, null,
+            {resource_union, [
+                {<<"mcp_protocol_error">>,
+                    {chat, <<"resource:types.beta.beta_mcp_tool_call_error:McpProtocolError">>}},
+                {<<"mcp_tool_execution_error">>,
+                    {chat,
+                        <<"resource:types.beta.beta_mcp_tool_call_error:McpToolExecutionError">>}},
+                {<<"http_error">>,
+                    {chat, <<"resource:types.beta.beta_mcp_tool_call_error:HTTPError">>}}
+            ]}},
+        {<<"output">>, <<"output">>, null, raw},
+        {<<"status">>, <<"status">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:McpCallAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_output_item:McpListTools">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"server_label">>, <<"server_label">>, required, raw},
+        {<<"tools">>, <<"tools">>, required,
+            {list, {chat, <<"resource:types.beta.beta_response_output_item:McpListToolsTool">>}}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_item:McpListToolsAgent">>}},
+        {<<"error">>, <<"error">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:McpListToolsAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_output_item:McpListToolsTool">>}) ->
+    [
+        {<<"input_schema">>, <<"input_schema">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"annotations">>, <<"annotations">>, null, raw},
+        {<<"description">>, <<"description">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:MultiAgentCall">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"action">>, <<"action">>, required, raw},
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_item:MultiAgentCallAgent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:MultiAgentCallAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_output_item:MultiAgentCallOutput">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"action">>, <<"action">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"output">>, <<"output">>, required,
+            {list,
+                {chat, <<"resource:types.beta.beta_response_output_text:BetaResponseOutputText">>}}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_item:MultiAgentCallOutputAgent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:MultiAgentCallOutputAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_output_item:Program">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"code">>, <<"code">>, required, raw},
+        {<<"fingerprint">>, <<"fingerprint">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_item:ProgramAgent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:ProgramAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_output_item:ProgramOutput">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"result">>, <<"result">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_item:ProgramOutputAgent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item:ProgramOutputAgent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_output_message:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_output_message:BetaResponseOutputMessage">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"content">>, <<"content">>, required,
+            {list,
+                {resource_union, [
+                    {<<"output_text">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_text:BetaResponseOutputText">>}},
+                    {<<"refusal">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_refusal:BetaResponseOutputRefusal">>}}
+                ]}}},
+        {<<"role">>, <<"role">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_message:Agent">>}},
+        {<<"phase">>, <<"phase">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_refusal:BetaResponseOutputRefusal">>}) ->
+    [
+        {<<"refusal">>, <<"refusal">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_text:AnnotationContainerFileCitation">>}) ->
+    [
+        {<<"container_id">>, <<"container_id">>, required, raw},
+        {<<"end_index">>, <<"end_index">>, required, raw},
+        {<<"file_id">>, <<"file_id">>, required, raw},
+        {<<"filename">>, <<"filename">>, required, raw},
+        {<<"start_index">>, <<"start_index">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_text:AnnotationFileCitation">>}) ->
+    [
+        {<<"file_id">>, <<"file_id">>, required, raw},
+        {<<"filename">>, <<"filename">>, required, raw},
+        {<<"index">>, <<"index">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_text:AnnotationFilePath">>}) ->
+    [
+        {<<"file_id">>, <<"file_id">>, required, raw},
+        {<<"index">>, <<"index">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_text:AnnotationURLCitation">>}) ->
+    [
+        {<<"end_index">>, <<"end_index">>, required, raw},
+        {<<"start_index">>, <<"start_index">>, required, raw},
+        {<<"title">>, <<"title">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"url">>, <<"url">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_text:BetaResponseOutputText">>}) ->
+    [
+        {<<"annotations">>, <<"annotations">>, required,
+            {list,
+                {resource_union, [
+                    {<<"file_citation">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_text:AnnotationFileCitation">>}},
+                    {<<"url_citation">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_text:AnnotationURLCitation">>}},
+                    {<<"container_file_citation">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_text:AnnotationContainerFileCitation">>}},
+                    {<<"file_path">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_output_text:AnnotationFilePath">>}}
+                ]}}},
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"logprobs">>, <<"logprobs">>, null,
+            {list, {chat, <<"resource:types.beta.beta_response_output_text:Logprob">>}}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_text:Logprob">>}) ->
+    [
+        {<<"token">>, <<"token">>, required, raw},
+        {<<"bytes">>, <<"bytes">>, required, {list, raw}},
+        {<<"logprob">>, <<"logprob">>, required, chat_float},
+        {<<"top_logprobs">>, <<"top_logprobs">>, required,
+            {list, {chat, <<"resource:types.beta.beta_response_output_text:LogprobTopLogprob">>}}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_text:LogprobTopLogprob">>}) ->
+    [
+        {<<"token">>, <<"token">>, required, raw},
+        {<<"bytes">>, <<"bytes">>, required, {list, raw}},
+        {<<"logprob">>, <<"logprob">>, required, chat_float}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_prompt:BetaResponsePrompt">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"variables">>, <<"variables">>, null,
+            {json_object,
+                {json_union, [
+                    raw,
+                    {chat,
+                        <<"resource:types.beta.beta_response_input_text:BetaResponseInputText">>},
+                    {chat,
+                        <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>},
+                    {chat, <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}
+                ]}}},
+        {<<"version">>, <<"version">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_reasoning_item:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_reasoning_item:BetaResponseReasoningItem">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"summary">>, <<"summary">>, required,
+            {list, {chat, <<"resource:types.beta.beta_response_reasoning_item:Summary">>}}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_reasoning_item:Agent">>}},
+        {<<"content">>, <<"content">>, null,
+            {list, {chat, <<"resource:types.beta.beta_response_reasoning_item:Content">>}}},
+        {<<"encrypted_content">>, <<"encrypted_content">>, null, raw},
+        {<<"status">>, <<"status">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_reasoning_item:Content">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_reasoning_item:Summary">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_text_config:BetaResponseTextConfig">>}) ->
+    [
+        {<<"format">>, <<"format">>, null,
+            {resource_union, [
+                {<<"text">>,
+                    {chat, <<"resource:types.beta.beta_response_format_text_config:Text">>}},
+                {<<"json_schema">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_format_text_json_schema_config:BetaResponseFormatTextJSONSchemaConfig">>}},
+                {<<"json_object">>,
+                    {chat, <<"resource:types.beta.beta_response_format_text_config:JSONObject">>}}
+            ]}},
+        {<<"verbosity">>, <<"verbosity">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_tool_search_call:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_tool_search_call:BetaResponseToolSearchCall">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, null, raw},
+        {<<"execution">>, <<"execution">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_tool_search_call:Agent">>}},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_tool_search_output_item:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_tool_search_output_item:BetaResponseToolSearchOutputItem">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, null, raw},
+        {<<"execution">>, <<"execution">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"tools">>, <<"tools">>, required,
+            {list,
+                {resource_union, [
+                    {<<"function">>,
+                        {chat, <<"resource:types.beta.beta_function_tool:BetaFunctionTool">>}},
+                    {<<"file_search">>,
+                        {chat, <<"resource:types.beta.beta_file_search_tool:BetaFileSearchTool">>}},
+                    {<<"computer">>,
+                        {chat, <<"resource:types.beta.beta_computer_tool:BetaComputerTool">>}},
+                    {<<"computer_use_preview">>,
+                        {chat,
+                            <<"resource:types.beta.beta_computer_use_preview_tool:BetaComputerUsePreviewTool">>}},
+                    {<<"web_search">>,
+                        {chat, <<"resource:types.beta.beta_web_search_tool:BetaWebSearchTool">>}},
+                    {<<"mcp">>, {chat, <<"resource:types.beta.beta_tool:Mcp">>}},
+                    {<<"code_interpreter">>,
+                        {chat, <<"resource:types.beta.beta_tool:CodeInterpreter">>}},
+                    {<<"programmatic_tool_calling">>,
+                        {chat, <<"resource:types.beta.beta_tool:ProgrammaticToolCalling">>}},
+                    {<<"image_generation">>,
+                        {chat, <<"resource:types.beta.beta_tool:ImageGeneration">>}},
+                    {<<"local_shell">>, {chat, <<"resource:types.beta.beta_tool:LocalShell">>}},
+                    {<<"shell">>,
+                        {chat,
+                            <<"resource:types.beta.beta_function_shell_tool:BetaFunctionShellTool">>}},
+                    {<<"custom">>,
+                        {chat, <<"resource:types.beta.beta_custom_tool:BetaCustomTool">>}},
+                    {<<"namespace">>,
+                        {chat, <<"resource:types.beta.beta_namespace_tool:BetaNamespaceTool">>}},
+                    {<<"tool_search">>,
+                        {chat, <<"resource:types.beta.beta_tool_search_tool:BetaToolSearchTool">>}},
+                    {<<"web_search_preview">>,
+                        {chat,
+                            <<"resource:types.beta.beta_web_search_preview_tool:BetaWebSearchPreviewTool">>}},
+                    {<<"apply_patch">>,
+                        {chat, <<"resource:types.beta.beta_apply_patch_tool:BetaApplyPatchTool">>}}
+                ]}}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_tool_search_output_item:Agent">>}},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_usage:BetaResponseUsage">>}) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"input_tokens_details">>, <<"input_tokens_details">>, required,
+            {chat, <<"resource:types.beta.beta_response_usage:InputTokensDetails">>}},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"output_tokens_details">>, <<"output_tokens_details">>, required,
+            {chat, <<"resource:types.beta.beta_response_usage:OutputTokensDetails">>}},
+        {<<"total_tokens">>, <<"total_tokens">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_usage:InputTokensDetails">>}) ->
+    [
+        {<<"cache_write_tokens">>, <<"cache_write_tokens">>, required, raw},
+        {<<"cached_tokens">>, <<"cached_tokens">>, required, raw},
+        {<<"cache_write_tokens_details">>, <<"cache_write_tokens_details">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_usage:InputTokensDetailsCacheWriteTokensDetails">>}}
+    ];
+fields(
+    {chat, <<"resource:types.beta.beta_response_usage:InputTokensDetailsCacheWriteTokensDetails">>}
+) ->
+    [
+        {<<"ttl_12h_tokens">>, <<"ttl_12h_tokens">>, required, raw},
+        {<<"ttl_30m_tokens">>, <<"ttl_30m_tokens">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_usage:OutputTokensDetails">>}) ->
+    [{<<"reasoning_tokens">>, <<"reasoning_tokens">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_skill_reference:BetaSkillReference">>}) ->
+    [
+        {<<"skill_id">>, <<"skill_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"version">>, <<"version">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_tool:CodeInterpreter">>}) ->
+    [
+        {<<"container">>, <<"container">>, required,
+            {json_union, [
+                raw,
+                {chat,
+                    <<"resource:types.beta.beta_tool:CodeInterpreterContainerCodeInterpreterToolAuto">>}
+            ]}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"allowed_callers">>, <<"allowed_callers">>, null, {list, raw}}
+    ];
+fields({chat, <<"resource:types.beta.beta_tool:CodeInterpreterContainerCodeInterpreterToolAuto">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"file_ids">>, <<"file_ids">>, null, {list, raw}},
+        {<<"memory_limit">>, <<"memory_limit">>, null, raw},
+        {<<"network_policy">>, <<"network_policy">>, null,
+            {resource_union, [
+                {<<"disabled">>,
+                    {chat,
+                        <<"resource:types.beta.beta_container_network_policy_disabled:BetaContainerNetworkPolicyDisabled">>}},
+                {<<"allowlist">>,
+                    {chat,
+                        <<"resource:types.beta.beta_container_network_policy_allowlist:BetaContainerNetworkPolicyAllowlist">>}}
+            ]}}
+    ];
+fields({chat, <<"resource:types.beta.beta_tool:ImageGeneration">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"action">>, <<"action">>, null, raw},
+        {<<"background">>, <<"background">>, null, raw},
+        {<<"complexity">>, <<"complexity">>, null, raw},
+        {<<"frame_count">>, <<"frame_count">>, null, raw},
+        {<<"frame_duration_ms">>, <<"frame_duration_ms">>, null, raw},
+        {<<"input_fidelity">>, <<"input_fidelity">>, null, raw},
+        {<<"input_image_mask">>, <<"input_image_mask">>, null,
+            {chat, <<"resource:types.beta.beta_tool:ImageGenerationInputImageMask">>}},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"moderation">>, <<"moderation">>, null, raw},
+        {<<"output_compression">>, <<"output_compression">>, null, raw},
+        {<<"output_format">>, <<"output_format">>, null, raw},
+        {<<"partial_images">>, <<"partial_images">>, null, raw},
+        {<<"quality">>, <<"quality">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw},
+        {<<"svg">>, <<"svg">>, null, {chat, <<"resource:types.beta.beta_tool:ImageGenerationSvg">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_tool:ImageGenerationInputImageMask">>}) ->
+    [
+        {<<"file_id">>, <<"file_id">>, null, raw},
+        {<<"image_url">>, <<"image_url">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_tool:ImageGenerationSvg">>}) ->
+    [
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"reasoning">>, <<"reasoning">>, null,
+            {chat, <<"resource:types.beta.beta_tool:ImageGenerationSvgReasoning">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_tool:ImageGenerationSvgReasoning">>}) ->
+    [{<<"effort">>, <<"effort">>, null, raw}];
+fields({chat, <<"resource:types.beta.beta_tool:LocalShell">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_tool:Mcp">>}) ->
+    [
+        {<<"server_label">>, <<"server_label">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"allowed_callers">>, <<"allowed_callers">>, null, {list, raw}},
+        {<<"allowed_tools">>, <<"allowed_tools">>, null,
+            {json_union, [
+                {list, raw},
+                {chat, <<"resource:types.beta.beta_tool:McpAllowedToolsMcpToolFilter">>}
+            ]}},
+        {<<"authorization">>, <<"authorization">>, null, raw},
+        {<<"connector_id">>, <<"connector_id">>, null, raw},
+        {<<"defer_loading">>, <<"defer_loading">>, null, raw},
+        {<<"headers">>, <<"headers">>, null, raw},
+        {<<"require_approval">>, <<"require_approval">>, null,
+            {json_union, [
+                {chat, <<"resource:types.beta.beta_tool:McpRequireApprovalMcpToolApprovalFilter">>},
+                raw
+            ]}},
+        {<<"server_description">>, <<"server_description">>, null, raw},
+        {<<"server_url">>, <<"server_url">>, null, raw},
+        {<<"tunnel_id">>, <<"tunnel_id">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_tool:McpAllowedToolsMcpToolFilter">>}) ->
+    [
+        {<<"read_only">>, <<"read_only">>, null, raw},
+        {<<"tool_names">>, <<"tool_names">>, null, {list, raw}}
+    ];
+fields({chat, <<"resource:types.beta.beta_tool:McpRequireApprovalMcpToolApprovalFilter">>}) ->
+    [
+        {<<"always">>, <<"always">>, null,
+            {chat,
+                <<"resource:types.beta.beta_tool:McpRequireApprovalMcpToolApprovalFilterAlways">>}},
+        {<<"never">>, <<"never">>, null,
+            {chat,
+                <<"resource:types.beta.beta_tool:McpRequireApprovalMcpToolApprovalFilterNever">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_tool:McpRequireApprovalMcpToolApprovalFilterAlways">>}) ->
+    [
+        {<<"read_only">>, <<"read_only">>, null, raw},
+        {<<"tool_names">>, <<"tool_names">>, null, {list, raw}}
+    ];
+fields({chat, <<"resource:types.beta.beta_tool:McpRequireApprovalMcpToolApprovalFilterNever">>}) ->
+    [
+        {<<"read_only">>, <<"read_only">>, null, raw},
+        {<<"tool_names">>, <<"tool_names">>, null, {list, raw}}
+    ];
+fields({chat, <<"resource:types.beta.beta_tool:ProgrammaticToolCalling">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_tool_choice_allowed:BetaToolChoiceAllowed">>}) ->
+    [
+        {<<"mode">>, <<"mode">>, required, raw},
+        {<<"tools">>, <<"tools">>, required, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_tool_choice_apply_patch:BetaToolChoiceApplyPatch">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_tool_choice_custom:BetaToolChoiceCustom">>}) ->
+    [
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_tool_choice_function:BetaToolChoiceFunction">>}) ->
+    [
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_tool_choice_mcp:BetaToolChoiceMcp">>}) ->
+    [
+        {<<"server_label">>, <<"server_label">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"name">>, <<"name">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_tool_choice_shell:BetaToolChoiceShell">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_tool_choice_types:BetaToolChoiceTypes">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_tool_search_tool:BetaToolSearchTool">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"description">>, <<"description">>, null, raw},
+        {<<"execution">>, <<"execution">>, null, raw},
+        {<<"parameters">>, <<"parameters">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_web_search_preview_tool:BetaWebSearchPreviewTool">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"search_content_types">>, <<"search_content_types">>, null, {list, raw}},
+        {<<"search_context_size">>, <<"search_context_size">>, null, raw},
+        {<<"user_location">>, <<"user_location">>, null,
+            {chat, <<"resource:types.beta.beta_web_search_preview_tool:UserLocation">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_web_search_preview_tool:UserLocation">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"city">>, <<"city">>, null, raw},
+        {<<"country">>, <<"country">>, null, raw},
+        {<<"region">>, <<"region">>, null, raw},
+        {<<"timezone">>, <<"timezone">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_web_search_tool:BetaWebSearchTool">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"external_web_access">>, <<"external_web_access">>, null, raw},
+        {<<"filters">>, <<"filters">>, null,
+            {chat, <<"resource:types.beta.beta_web_search_tool:Filters">>}},
+        {<<"search_context_size">>, <<"search_context_size">>, null, raw},
+        {<<"user_location">>, <<"user_location">>, null,
+            {chat, <<"resource:types.beta.beta_web_search_tool:UserLocation">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_web_search_tool:Filters">>}) ->
+    [{<<"allowed_domains">>, <<"allowed_domains">>, null, {list, raw}}];
+fields({chat, <<"resource:types.beta.beta_web_search_tool:UserLocation">>}) ->
+    [
+        {<<"city">>, <<"city">>, null, raw},
+        {<<"country">>, <<"country">>, null, raw},
+        {<<"region">>, <<"region">>, null, raw},
+        {<<"timezone">>, <<"timezone">>, null, raw},
+        {<<"type">>, <<"type">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit.chat_session:ChatSession">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"chatkit_configuration">>, <<"chatkit_configuration">>, required,
+            {chat,
+                <<"resource:types.beta.chatkit.chat_session_chatkit_configuration:ChatSessionChatKitConfiguration">>}},
+        {<<"client_secret">>, <<"client_secret">>, required, raw},
+        {<<"expires_at">>, <<"expires_at">>, required, raw},
+        {<<"max_requests_per_1_minute">>, <<"max_requests_per_1_minute">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"rate_limits">>, <<"rate_limits">>, required,
+            {chat,
+                <<"resource:types.beta.chatkit.chat_session_rate_limits:ChatSessionRateLimits">>}},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"user">>, <<"user">>, required, raw},
+        {<<"workflow">>, <<"workflow">>, required,
+            {chat, <<"resource:types.beta.chatkit_workflow:ChatKitWorkflow">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.chatkit.chat_session_automatic_thread_titling:ChatSessionAutomaticThreadTitling">>}
+) ->
+    [{<<"enabled">>, <<"enabled">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.chatkit.chat_session_chatkit_configuration:ChatSessionChatKitConfiguration">>}
+) ->
+    [
+        {<<"automatic_thread_titling">>, <<"automatic_thread_titling">>, required,
+            {chat,
+                <<"resource:types.beta.chatkit.chat_session_automatic_thread_titling:ChatSessionAutomaticThreadTitling">>}},
+        {<<"file_upload">>, <<"file_upload">>, required,
+            {chat,
+                <<"resource:types.beta.chatkit.chat_session_file_upload:ChatSessionFileUpload">>}},
+        {<<"history">>, <<"history">>, required,
+            {chat, <<"resource:types.beta.chatkit.chat_session_history:ChatSessionHistory">>}}
+    ];
+fields({chat, <<"resource:types.beta.chatkit.chat_session_file_upload:ChatSessionFileUpload">>}) ->
+    [
+        {<<"enabled">>, <<"enabled">>, required, raw},
+        {<<"max_file_size">>, <<"max_file_size">>, null, raw},
+        {<<"max_files">>, <<"max_files">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit.chat_session_history:ChatSessionHistory">>}) ->
+    [
+        {<<"enabled">>, <<"enabled">>, required, raw},
+        {<<"recent_threads">>, <<"recent_threads">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit.chat_session_rate_limits:ChatSessionRateLimits">>}) ->
+    [{<<"max_requests_per_1_minute">>, <<"max_requests_per_1_minute">>, required, raw}];
+fields({chat, <<"resource:types.beta.chatkit.chatkit_attachment:ChatKitAttachment">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"mime_type">>, <<"mime_type">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"preview_url">>, <<"preview_url">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit.chatkit_response_output_text:AnnotationFile">>}) ->
+    [
+        {<<"source">>, <<"source">>, required,
+            {chat,
+                <<"resource:types.beta.chatkit.chatkit_response_output_text:AnnotationFileSource">>}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit.chatkit_response_output_text:AnnotationFileSource">>}) ->
+    [
+        {<<"filename">>, <<"filename">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit.chatkit_response_output_text:AnnotationURL">>}) ->
+    [
+        {<<"source">>, <<"source">>, required,
+            {chat,
+                <<"resource:types.beta.chatkit.chatkit_response_output_text:AnnotationURLSource">>}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit.chatkit_response_output_text:AnnotationURLSource">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"url">>, <<"url">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.chatkit.chatkit_response_output_text:ChatKitResponseOutputText">>}
+) ->
+    [
+        {<<"annotations">>, <<"annotations">>, required,
+            {list,
+                {resource_union, [
+                    {<<"file">>,
+                        {chat,
+                            <<"resource:types.beta.chatkit.chatkit_response_output_text:AnnotationFile">>}},
+                    {<<"url">>,
+                        {chat,
+                            <<"resource:types.beta.chatkit.chatkit_response_output_text:AnnotationURL">>}}
+                ]}}},
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit.chatkit_thread:ChatKitThread">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"status">>, <<"status">>, required,
+            {resource_union, [
+                {<<"active">>,
+                    {chat, <<"resource:types.beta.chatkit.chatkit_thread:StatusActive">>}},
+                {<<"locked">>,
+                    {chat, <<"resource:types.beta.chatkit.chatkit_thread:StatusLocked">>}},
+                {<<"closed">>,
+                    {chat, <<"resource:types.beta.chatkit.chatkit_thread:StatusClosed">>}}
+            ]}},
+        {<<"title">>, <<"title">>, null, raw},
+        {<<"user">>, <<"user">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit.chatkit_thread:StatusActive">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.chatkit.chatkit_thread:StatusClosed">>}) ->
+    [
+        {<<"reason">>, <<"reason">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit.chatkit_thread:StatusLocked">>}) ->
+    [
+        {<<"reason">>, <<"reason">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.chatkit.chatkit_thread_assistant_message_item:ChatKitThreadAssistantMessageItem">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"content">>, <<"content">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.beta.chatkit.chatkit_response_output_text:ChatKitResponseOutputText">>}}},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"thread_id">>, <<"thread_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.chatkit.chatkit_thread_item_list:DataChatKitClientToolCall">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"output">>, <<"output">>, null, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"thread_id">>, <<"thread_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit.chatkit_thread_item_list:DataChatKitTask">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"heading">>, <<"heading">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"summary">>, <<"summary">>, null, raw},
+        {<<"task_type">>, <<"task_type">>, required, raw},
+        {<<"thread_id">>, <<"thread_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit.chatkit_thread_item_list:DataChatKitTaskGroup">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"tasks">>, <<"tasks">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.beta.chatkit.chatkit_thread_item_list:DataChatKitTaskGroupTask">>}}},
+        {<<"thread_id">>, <<"thread_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit.chatkit_thread_item_list:DataChatKitTaskGroupTask">>}) ->
+    [
+        {<<"heading">>, <<"heading">>, null, raw},
+        {<<"summary">>, <<"summary">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:ChatKitThreadUserMessageItem">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"attachments">>, <<"attachments">>, required,
+            {list, {chat, <<"resource:types.beta.chatkit.chatkit_attachment:ChatKitAttachment">>}}},
+        {<<"content">>, <<"content">>, required,
+            {list,
+                {resource_union, [
+                    {<<"input_text">>,
+                        {chat,
+                            <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:ContentInputText">>}},
+                    {<<"quoted_text">>,
+                        {chat,
+                            <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:ContentQuotedText">>}}
+                ]}}},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"inference_options">>, <<"inference_options">>, null,
+            {chat,
+                <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:InferenceOptions">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"thread_id">>, <<"thread_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:ContentInputText">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:ContentQuotedText">>}
+) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:InferenceOptions">>}) ->
+    [
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"tool_choice">>, <<"tool_choice">>, null,
+            {chat,
+                <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:InferenceOptionsToolChoice">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.chatkit.chatkit_thread_user_message_item:InferenceOptionsToolChoice">>}
+) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields({chat, <<"resource:types.beta.chatkit.chatkit_widget_item:ChatKitWidgetItem">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"thread_id">>, <<"thread_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"widget">>, <<"widget">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit.thread_delete_response:ThreadDeleteResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit_workflow:ChatKitWorkflow">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"state_variables">>, <<"state_variables">>, null,
+            {json_object, {json_union, [raw, chat_float]}}},
+        {<<"tracing">>, <<"tracing">>, required,
+            {chat, <<"resource:types.beta.chatkit_workflow:Tracing">>}},
+        {<<"version">>, <<"version">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.chatkit_workflow:Tracing">>}) ->
+    [{<<"enabled">>, <<"enabled">>, required, raw}];
+fields({chat, <<"resource:types.beta.environment:EnvironmentResourceNone">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.environment:EnvironmentResourceOpenAIHosted">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"capability_directories">>, <<"capability_directories">>, required, {list, raw}},
+        {<<"files">>, <<"files">>, required,
+            {list,
+                {resource_union, [
+                    {<<"file_id">>,
+                        {chat,
+                            <<"resource:types.beta.hosted_environment_file_id:HostedEnvironmentFileID">>}},
+                    {<<"inline">>,
+                        {chat,
+                            <<"resource:types.beta.hosted_environment_file:HostedEnvironmentFileResourceInline">>}}
+                ]}}},
+        {<<"network">>, <<"network">>, required,
+            {chat, <<"resource:types.beta.environment:EnvironmentResourceOpenAIHostedNetwork">>}},
+        {<<"packages">>, <<"packages">>, required,
+            {chat, <<"resource:types.beta.environment:EnvironmentResourceOpenAIHostedPackages">>}},
+        {<<"plugins">>, <<"plugins">>, required,
+            {list, {chat, <<"resource:types.beta.hosted_plugin:HostedPlugin">>}}},
+        {<<"skills">>, <<"skills">>, required,
+            {list,
+                {resource_union, [
+                    {<<"skill_reference">>,
+                        {chat,
+                            <<"resource:types.beta.hosted_skill_reference:HostedSkillReference">>}},
+                    {<<"inline">>,
+                        {chat, <<"resource:types.beta.hosted_skill:HostedSkillResourceInline">>}}
+                ]}}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"container_size">>, <<"container_size">>, null, raw},
+        {<<"desktop">>, <<"desktop">>, null,
+            {chat, <<"resource:types.beta.environment:EnvironmentResourceOpenAIHostedDesktop">>}}
+    ];
+fields({chat, <<"resource:types.beta.environment:EnvironmentResourceOpenAIHostedDesktop">>}) ->
+    [{<<"enabled">>, <<"enabled">>, required, raw}];
+fields({chat, <<"resource:types.beta.environment:EnvironmentResourceOpenAIHostedNetwork">>}) ->
+    [
+        {<<"access">>, <<"access">>, required, raw},
+        {<<"allowed_domains">>, <<"allowed_domains">>, required, {list, raw}}
+    ];
+fields({chat, <<"resource:types.beta.environment:EnvironmentResourceOpenAIHostedPackages">>}) ->
+    [
+        {<<"npm">>, <<"npm">>, required, {list, raw}},
+        {<<"python">>, <<"python">>, required, {list, raw}},
+        {<<"system">>, <<"system">>, required, {list, raw}}
+    ];
+fields({chat, <<"resource:types.beta.environment:EnvironmentResourceSelfHosted">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"capability_directories">>, <<"capability_directories">>, required, {list, raw}},
+        {<<"remote_url">>, <<"remote_url">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"workspace_directory">>, <<"workspace_directory">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.hosted_environment_file:HostedEnvironmentFileResourceInline">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"path">>, <<"path">>, required, raw},
+        {<<"size_bytes">>, <<"size_bytes">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.hosted_environment_file_id:HostedEnvironmentFileID">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"file_id">>, <<"file_id">>, required, raw},
+        {<<"path">>, <<"path">>, required, raw},
+        {<<"size_bytes">>, <<"size_bytes">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.hosted_plugin:HostedPlugin">>}) ->
+    [
+        {<<"description">>, <<"description">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.hosted_skill:HostedSkillResourceInline">>}) ->
+    [
+        {<<"description">>, <<"description">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.hosted_skill_reference:HostedSkillReference">>}) ->
+    [
+        {<<"description">>, <<"description">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"skill_id">>, <<"skill_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"version">>, <<"version">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.input_content:InputContentResourceInputImage">>}) ->
+    [
+        {<<"image_url">>, <<"image_url">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.input_content:InputContentResourceInputText">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.mcp_transport:McpTransportResourceHTTP">>}) ->
+    [
+        {<<"server_url">>, <<"server_url">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.mcp_transport:McpTransportResourceStdio">>}) ->
+    [
+        {<<"args">>, <<"args">>, required, {list, raw}},
+        {<<"command">>, <<"command">>, required, raw},
+        {<<"cwd">>, <<"cwd">>, required, raw},
+        {<<"env_vars">>, <<"env_vars">>, required, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.multi_agent_config:MultiAgentConfig">>}) ->
+    [
+        {<<"enabled">>, <<"enabled">>, required, raw},
+        {<<"max_concurrent_subagents">>, <<"max_concurrent_subagents">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.output_text:OutputText">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceAutomations">>}
+) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields(
+    {chat, <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceComputerUse">>}
+) ->
+    [
+        {<<"include_screenshots">>, <<"include_screenshots">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceFunction">>}) ->
+    [
+        {<<"defer_loading">>, <<"defer_loading">>, required, raw},
+        {<<"description">>, <<"description">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"parameters">>, <<"parameters">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"async">>, <<"async_">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceMcp">>}) ->
+    [
+        {<<"allowed_tools">>, <<"allowed_tools">>, null, {list, raw}},
+        {<<"connection_origin">>, <<"connection_origin">>, required, raw},
+        {<<"credential_id">>, <<"credential_id">>, null, raw},
+        {<<"request_metadata">>, <<"request_metadata">>, required, raw},
+        {<<"required">>, <<"required">>, required, raw},
+        {<<"server_label">>, <<"server_label">>, required, raw},
+        {<<"transport">>, <<"transport">>, required,
+            {resource_union, [
+                {<<"http">>,
+                    {chat,
+                        <<"resource:types.beta.persisted_mcp_transport:PersistedMcpTransportResourceHTTP">>}},
+                {<<"stdio">>,
+                    {chat,
+                        <<"resource:types.beta.persisted_mcp_transport:PersistedMcpTransportResourceStdio">>}}
+            ]}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceProgrammaticToolCalling">>}
+) ->
+    [
+        {<<"enabled">>, <<"enabled">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceToolSearch">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceWebSearch">>}) ->
+    [
+        {<<"allowed_domains">>, <<"allowed_domains">>, null, {list, raw}},
+        {<<"context_size">>, <<"context_size">>, required, raw},
+        {<<"location">>, <<"location">>, null,
+            {chat,
+                <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceWebSearchLocation">>}},
+        {<<"mode">>, <<"mode">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceWebSearchLocation">>}
+) ->
+    [
+        {<<"city">>, <<"city">>, null, raw},
+        {<<"country">>, <<"country">>, null, raw},
+        {<<"region">>, <<"region">>, null, raw},
+        {<<"timezone">>, <<"timezone">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.persisted_mcp_transport:PersistedMcpTransportResourceHTTP">>}) ->
+    [
+        {<<"headers">>, <<"headers">>, required, raw},
+        {<<"server_url">>, <<"server_url">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.persisted_mcp_transport:PersistedMcpTransportResourceStdio">>}
+) ->
+    [
+        {<<"args">>, <<"args">>, required, {list, raw}},
+        {<<"command">>, <<"command">>, required, raw},
+        {<<"cwd">>, <<"cwd">>, required, raw},
+        {<<"env_vars">>, <<"env_vars">>, required, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.beta.responses.input_token_count_response:InputTokenCountResponse">>}
+) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.session_error:SessionError">>}) ->
+    [
+        {<<"code">>, <<"code">>, null, raw},
+        {<<"message">>, <<"message">>, required, raw},
+        {<<"param">>, <<"param">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.session_turn_error:SessionTurnError">>}) ->
+    [
+        {<<"code">>, <<"code">>, required, raw},
+        {<<"message">>, <<"message">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.subagent:Subagent">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"closed_at">>, <<"closed_at">>, null, raw},
+        {<<"instructions">>, <<"instructions">>, null,
+            {list,
+                {resource_union, [
+                    {<<"output_text">>, {chat, <<"resource:types.beta.output_text:OutputText">>}},
+                    {<<"encrypted_content">>,
+                        {chat, <<"resource:types.beta.agent_content:EncryptedContentResource">>}}
+                ]}}},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"opened_at">>, <<"opened_at">>, required, raw},
+        {<<"parent_agent_id">>, <<"parent_agent_id">>, required, raw},
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.summary_text:SummaryText">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.text_format:TextFormatResourceJSONSchema">>}) ->
+    [
+        {<<"schema">>, <<"schema_">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.text_format:TextFormatResourceText">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.token_usage:InputTokensDetails">>}) ->
+    [{<<"cached_tokens">>, <<"cached_tokens">>, required, raw}];
+fields({chat, <<"resource:types.beta.token_usage:OutputTokensDetails">>}) ->
+    [{<<"reasoning_tokens">>, <<"reasoning_tokens">>, required, raw}];
+fields({chat, <<"resource:types.beta.token_usage:TokenUsage">>}) ->
+    [
+        {<<"input_tokens">>, <<"input_tokens">>, required, raw},
+        {<<"input_tokens_details">>, <<"input_tokens_details">>, required,
+            {chat, <<"resource:types.beta.token_usage:InputTokensDetails">>}},
+        {<<"output_tokens">>, <<"output_tokens">>, required, raw},
+        {<<"output_tokens_details">>, <<"output_tokens_details">>, required,
+            {chat, <<"resource:types.beta.token_usage:OutputTokensDetails">>}},
+        {<<"total_tokens">>, <<"total_tokens">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.web_search_action:WebSearchActionResourceFindInPage">>}) ->
+    [
+        {<<"pattern">>, <<"pattern">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"url">>, <<"url">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.web_search_action:WebSearchActionResourceOpenPage">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"url">>, <<"url">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.web_search_action:WebSearchActionResourceOther">>}) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.web_search_action:WebSearchActionResourceSearch">>}) ->
+    [
+        {<<"queries">>, <<"queries">>, null, {list, raw}},
+        {<<"query">>, <<"query">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_audio_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat, <<"resource:types.beta.beta_response_audio_delta_event:BetaResponseAudioDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, <<"delta">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_audio_delta_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_audio_done_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_audio_done_event:BetaResponseAudioDoneEvent">>}) ->
+    [
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_audio_done_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_audio_transcript_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_audio_transcript_delta_event:BetaResponseAudioTranscriptDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, <<"delta">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_audio_transcript_delta_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_audio_transcript_done_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_audio_transcript_done_event:BetaResponseAudioTranscriptDoneEvent">>}
+) ->
+    [
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_audio_transcript_done_event:Agent">>}}
+    ];
+fields(
+    {chat, <<"resource:types.beta.beta_response_code_interpreter_call_code_delta_event:Agent">>}
+) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_code_interpreter_call_code_delta_event:BetaResponseCodeInterpreterCallCodeDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, <<"delta">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_code_interpreter_call_code_delta_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_code_interpreter_call_code_done_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_code_interpreter_call_code_done_event:BetaResponseCodeInterpreterCallCodeDoneEvent">>}
+) ->
+    [
+        {<<"code">>, <<"code">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_code_interpreter_call_code_done_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_code_interpreter_call_completed_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_code_interpreter_call_completed_event:BetaResponseCodeInterpreterCallCompletedEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_code_interpreter_call_completed_event:Agent">>}}
+    ];
+fields(
+    {chat, <<"resource:types.beta.beta_response_code_interpreter_call_in_progress_event:Agent">>}
+) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_code_interpreter_call_in_progress_event:BetaResponseCodeInterpreterCallInProgressEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_code_interpreter_call_in_progress_event:Agent">>}}
+    ];
+fields(
+    {chat, <<"resource:types.beta.beta_response_code_interpreter_call_interpreting_event:Agent">>}
+) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_code_interpreter_call_interpreting_event:BetaResponseCodeInterpreterCallInterpretingEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_code_interpreter_call_interpreting_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_compaction_compacting_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_compaction_compacting_event:BetaResponseCompactionCompactingEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_compaction_compacting_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_completed_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_completed_event:BetaResponseCompletedEvent">>}) ->
+    [
+        {<<"response">>, <<"response">>, required,
+            {chat, <<"resource:types.beta.beta_response:BetaResponse">>}},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_completed_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_content_part_added_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_content_part_added_event:BetaResponseContentPartAddedEvent">>}
+) ->
+    [
+        {<<"content_index">>, <<"content_index">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"part">>, <<"part">>, required,
+            {resource_union, [
+                {<<"output_text">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_output_text:BetaResponseOutputText">>}},
+                {<<"refusal">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_output_refusal:BetaResponseOutputRefusal">>}},
+                {<<"reasoning_text">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_content_part_added_event:PartReasoningText">>}}
+            ]}},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_content_part_added_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_content_part_added_event:PartReasoningText">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_content_part_done_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_content_part_done_event:BetaResponseContentPartDoneEvent">>}
+) ->
+    [
+        {<<"content_index">>, <<"content_index">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"part">>, <<"part">>, required,
+            {resource_union, [
+                {<<"output_text">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_output_text:BetaResponseOutputText">>}},
+                {<<"refusal">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_output_refusal:BetaResponseOutputRefusal">>}},
+                {<<"reasoning_text">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_content_part_done_event:PartReasoningText">>}}
+            ]}},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_content_part_done_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_content_part_done_event:PartReasoningText">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_created_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_created_event:BetaResponseCreatedEvent">>}) ->
+    [
+        {<<"response">>, <<"response">>, required,
+            {chat, <<"resource:types.beta.beta_response:BetaResponse">>}},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_created_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_custom_tool_call_input_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_custom_tool_call_input_delta_event:BetaResponseCustomToolCallInputDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, <<"delta">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_custom_tool_call_input_delta_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_custom_tool_call_input_done_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_custom_tool_call_input_done_event:BetaResponseCustomToolCallInputDoneEvent">>}
+) ->
+    [
+        {<<"input">>, <<"input">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_custom_tool_call_input_done_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_error_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_error_event:BetaResponseErrorEvent">>}) ->
+    [
+        {<<"code">>, <<"code">>, null, raw},
+        {<<"message">>, <<"message">>, required, raw},
+        {<<"param">>, <<"param">>, null, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_error_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_failed_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_failed_event:BetaResponseFailedEvent">>}) ->
+    [
+        {<<"response">>, <<"response">>, required,
+            {chat, <<"resource:types.beta.beta_response:BetaResponse">>}},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_failed_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_file_search_call_completed_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_file_search_call_completed_event:BetaResponseFileSearchCallCompletedEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_file_search_call_completed_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_file_search_call_in_progress_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_file_search_call_in_progress_event:BetaResponseFileSearchCallInProgressEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_file_search_call_in_progress_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_file_search_call_searching_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_file_search_call_searching_event:BetaResponseFileSearchCallSearchingEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_file_search_call_searching_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_function_call_arguments_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_function_call_arguments_delta_event:BetaResponseFunctionCallArgumentsDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, <<"delta">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_function_call_arguments_delta_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_function_call_arguments_done_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_function_call_arguments_done_event:BetaResponseFunctionCallArgumentsDoneEvent">>}
+) ->
+    [
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_function_call_arguments_done_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_image_gen_call_completed_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_image_gen_call_completed_event:BetaResponseImageGenCallCompletedEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_image_gen_call_completed_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_image_gen_call_generating_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_image_gen_call_generating_event:BetaResponseImageGenCallGeneratingEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_image_gen_call_generating_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_image_gen_call_in_progress_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_image_gen_call_in_progress_event:BetaResponseImageGenCallInProgressEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_image_gen_call_in_progress_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_image_gen_call_partial_image_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_image_gen_call_partial_image_event:BetaResponseImageGenCallPartialImageEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"partial_image_b64">>, <<"partial_image_b64">>, required, raw},
+        {<<"partial_image_index">>, <<"partial_image_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_image_gen_call_partial_image_event:Agent">>}},
+        {<<"background">>, <<"background">>, null, raw},
+        {<<"output_format">>, <<"output_format">>, null, raw},
+        {<<"quality">>, <<"quality">>, null, raw},
+        {<<"size">>, <<"size">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_in_progress_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat, <<"resource:types.beta.beta_response_in_progress_event:BetaResponseInProgressEvent">>}
+) ->
+    [
+        {<<"response">>, <<"response">>, required,
+            {chat, <<"resource:types.beta.beta_response:BetaResponse">>}},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_in_progress_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_incomplete_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat, <<"resource:types.beta.beta_response_incomplete_event:BetaResponseIncompleteEvent">>}
+) ->
+    [
+        {<<"response">>, <<"response">>, required,
+            {chat, <<"resource:types.beta.beta_response:BetaResponse">>}},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_incomplete_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_mcp_call_arguments_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_mcp_call_arguments_delta_event:BetaResponseMcpCallArgumentsDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, <<"delta">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_mcp_call_arguments_delta_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_mcp_call_arguments_done_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_mcp_call_arguments_done_event:BetaResponseMcpCallArgumentsDoneEvent">>}
+) ->
+    [
+        {<<"arguments">>, <<"arguments">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_mcp_call_arguments_done_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_mcp_call_completed_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_mcp_call_completed_event:BetaResponseMcpCallCompletedEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_mcp_call_completed_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_mcp_call_failed_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_mcp_call_failed_event:BetaResponseMcpCallFailedEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_mcp_call_failed_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_mcp_call_in_progress_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_mcp_call_in_progress_event:BetaResponseMcpCallInProgressEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_mcp_call_in_progress_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_mcp_list_tools_completed_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_mcp_list_tools_completed_event:BetaResponseMcpListToolsCompletedEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_mcp_list_tools_completed_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_mcp_list_tools_failed_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_mcp_list_tools_failed_event:BetaResponseMcpListToolsFailedEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_mcp_list_tools_failed_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_mcp_list_tools_in_progress_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_mcp_list_tools_in_progress_event:BetaResponseMcpListToolsInProgressEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_mcp_list_tools_in_progress_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item_added_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_output_item_added_event:BetaResponseOutputItemAddedEvent">>}
+) ->
+    [
+        {<<"item">>, <<"item">>, required,
+            {resource_union, [
+                {<<"message">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_output_message:BetaResponseOutputMessage">>}},
+                {<<"file_search_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_file_search_tool_call:BetaResponseFileSearchToolCall">>}},
+                {<<"function_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_tool_call:BetaResponseFunctionToolCall">>}},
+                {<<"function_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_tool_call_output_item:BetaResponseFunctionToolCallOutputItem">>}},
+                {<<"agent_message">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:AgentMessage">>}},
+                {<<"multi_agent_call">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:MultiAgentCall">>}},
+                {<<"multi_agent_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_output_item:MultiAgentCallOutput">>}},
+                {<<"web_search_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_web_search:BetaResponseFunctionWebSearch">>}},
+                {<<"computer_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_computer_tool_call:BetaResponseComputerToolCall">>}},
+                {<<"computer_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_computer_tool_call_output_item:BetaResponseComputerToolCallOutputItem">>}},
+                {<<"reasoning">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_reasoning_item:BetaResponseReasoningItem">>}},
+                {<<"program">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:Program">>}},
+                {<<"program_output">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:ProgramOutput">>}},
+                {<<"tool_search_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_tool_search_call:BetaResponseToolSearchCall">>}},
+                {<<"tool_search_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_tool_search_output_item:BetaResponseToolSearchOutputItem">>}},
+                {<<"additional_tools">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:AdditionalTools">>}},
+                {<<"compaction">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_compaction_item:BetaResponseCompactionItem">>}},
+                {<<"image_generation_call">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:ImageGenerationCall">>}},
+                {<<"code_interpreter_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_code_interpreter_tool_call:BetaResponseCodeInterpreterToolCall">>}},
+                {<<"local_shell_call">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:LocalShellCall">>}},
+                {<<"local_shell_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_output_item:LocalShellCallOutput">>}},
+                {<<"shell_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call:BetaResponseFunctionShellToolCall">>}},
+                {<<"shell_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call_output:BetaResponseFunctionShellToolCallOutput">>}},
+                {<<"apply_patch_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call:BetaResponseApplyPatchToolCall">>}},
+                {<<"apply_patch_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call_output:BetaResponseApplyPatchToolCallOutput">>}},
+                {<<"mcp_call">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:McpCall">>}},
+                {<<"mcp_list_tools">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:McpListTools">>}},
+                {<<"mcp_approval_request">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:McpApprovalRequest">>}},
+                {<<"mcp_approval_response">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:McpApprovalResponse">>}},
+                {<<"custom_tool_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>}},
+                {<<"custom_tool_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}}
+            ]}},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_item_added_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_item_done_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_output_item_done_event:BetaResponseOutputItemDoneEvent">>}
+) ->
+    [
+        {<<"item">>, <<"item">>, required,
+            {resource_union, [
+                {<<"message">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_output_message:BetaResponseOutputMessage">>}},
+                {<<"file_search_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_file_search_tool_call:BetaResponseFileSearchToolCall">>}},
+                {<<"function_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_tool_call:BetaResponseFunctionToolCall">>}},
+                {<<"function_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_tool_call_output_item:BetaResponseFunctionToolCallOutputItem">>}},
+                {<<"agent_message">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:AgentMessage">>}},
+                {<<"multi_agent_call">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:MultiAgentCall">>}},
+                {<<"multi_agent_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_output_item:MultiAgentCallOutput">>}},
+                {<<"web_search_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_web_search:BetaResponseFunctionWebSearch">>}},
+                {<<"computer_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_computer_tool_call:BetaResponseComputerToolCall">>}},
+                {<<"computer_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_computer_tool_call_output_item:BetaResponseComputerToolCallOutputItem">>}},
+                {<<"reasoning">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_reasoning_item:BetaResponseReasoningItem">>}},
+                {<<"program">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:Program">>}},
+                {<<"program_output">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:ProgramOutput">>}},
+                {<<"tool_search_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_tool_search_call:BetaResponseToolSearchCall">>}},
+                {<<"tool_search_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_tool_search_output_item:BetaResponseToolSearchOutputItem">>}},
+                {<<"additional_tools">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:AdditionalTools">>}},
+                {<<"compaction">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_compaction_item:BetaResponseCompactionItem">>}},
+                {<<"image_generation_call">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:ImageGenerationCall">>}},
+                {<<"code_interpreter_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_code_interpreter_tool_call:BetaResponseCodeInterpreterToolCall">>}},
+                {<<"local_shell_call">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:LocalShellCall">>}},
+                {<<"local_shell_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_output_item:LocalShellCallOutput">>}},
+                {<<"shell_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call:BetaResponseFunctionShellToolCall">>}},
+                {<<"shell_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_function_shell_tool_call_output:BetaResponseFunctionShellToolCallOutput">>}},
+                {<<"apply_patch_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call:BetaResponseApplyPatchToolCall">>}},
+                {<<"apply_patch_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_apply_patch_tool_call_output:BetaResponseApplyPatchToolCallOutput">>}},
+                {<<"mcp_call">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:McpCall">>}},
+                {<<"mcp_list_tools">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:McpListTools">>}},
+                {<<"mcp_approval_request">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:McpApprovalRequest">>}},
+                {<<"mcp_approval_response">>,
+                    {chat, <<"resource:types.beta.beta_response_output_item:McpApprovalResponse">>}},
+                {<<"custom_tool_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>}},
+                {<<"custom_tool_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}}
+            ]}},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_output_item_done_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_output_text_annotation_added_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_output_text_annotation_added_event:AnnotationContainerFileCitation">>}
+) ->
+    [
+        {<<"container_id">>, <<"container_id">>, required, raw},
+        {<<"end_index">>, <<"end_index">>, required, raw},
+        {<<"file_id">>, <<"file_id">>, required, raw},
+        {<<"filename">>, <<"filename">>, required, raw},
+        {<<"start_index">>, <<"start_index">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_output_text_annotation_added_event:AnnotationFileCitation">>}
+) ->
+    [
+        {<<"file_id">>, <<"file_id">>, required, raw},
+        {<<"filename">>, <<"filename">>, required, raw},
+        {<<"index">>, <<"index">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_output_text_annotation_added_event:AnnotationFilePath">>}
+) ->
+    [
+        {<<"file_id">>, <<"file_id">>, required, raw},
+        {<<"index">>, <<"index">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_output_text_annotation_added_event:AnnotationURLCitation">>}
+) ->
+    [
+        {<<"end_index">>, <<"end_index">>, required, raw},
+        {<<"start_index">>, <<"start_index">>, required, raw},
+        {<<"title">>, <<"title">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"url">>, <<"url">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_output_text_annotation_added_event:BetaResponseOutputTextAnnotationAddedEvent">>}
+) ->
+    [
+        {<<"annotation">>, <<"annotation">>, null,
+            {resource_union, [
+                {<<"file_citation">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_output_text_annotation_added_event:AnnotationFileCitation">>}},
+                {<<"url_citation">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_output_text_annotation_added_event:AnnotationURLCitation">>}},
+                {<<"container_file_citation">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_output_text_annotation_added_event:AnnotationContainerFileCitation">>}},
+                {<<"file_path">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_output_text_annotation_added_event:AnnotationFilePath">>}}
+            ]}},
+        {<<"annotation_index">>, <<"annotation_index">>, required, raw},
+        {<<"content_index">>, <<"content_index">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_output_text_annotation_added_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_queued_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_queued_event:BetaResponseQueuedEvent">>}) ->
+    [
+        {<<"response">>, <<"response">>, required,
+            {chat, <<"resource:types.beta.beta_response:BetaResponse">>}},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_queued_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_reasoning_summary_part_added_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_reasoning_summary_part_added_event:BetaResponseReasoningSummaryPartAddedEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"part">>, <<"part">>, required,
+            {chat, <<"resource:types.beta.beta_response_reasoning_summary_part_added_event:Part">>}},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"summary_index">>, <<"summary_index">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_reasoning_summary_part_added_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_reasoning_summary_part_added_event:Part">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_reasoning_summary_part_done_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_reasoning_summary_part_done_event:BetaResponseReasoningSummaryPartDoneEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"part">>, <<"part">>, required,
+            {chat, <<"resource:types.beta.beta_response_reasoning_summary_part_done_event:Part">>}},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"summary_index">>, <<"summary_index">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_reasoning_summary_part_done_event:Agent">>}},
+        {<<"status">>, <<"status">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_reasoning_summary_part_done_event:Part">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_reasoning_summary_text_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_reasoning_summary_text_delta_event:BetaResponseReasoningSummaryTextDeltaEvent">>}
+) ->
+    [
+        {<<"delta">>, <<"delta">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"summary_index">>, <<"summary_index">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_reasoning_summary_text_delta_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_reasoning_summary_text_done_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_reasoning_summary_text_done_event:BetaResponseReasoningSummaryTextDoneEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"summary_index">>, <<"summary_index">>, required, raw},
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_reasoning_summary_text_done_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_reasoning_text_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_reasoning_text_delta_event:BetaResponseReasoningTextDeltaEvent">>}
+) ->
+    [
+        {<<"content_index">>, <<"content_index">>, required, raw},
+        {<<"delta">>, <<"delta">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_reasoning_text_delta_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_reasoning_text_done_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_reasoning_text_done_event:BetaResponseReasoningTextDoneEvent">>}
+) ->
+    [
+        {<<"content_index">>, <<"content_index">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_reasoning_text_done_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_refusal_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_refusal_delta_event:BetaResponseRefusalDeltaEvent">>}
+) ->
+    [
+        {<<"content_index">>, <<"content_index">>, required, raw},
+        {<<"delta">>, <<"delta">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_refusal_delta_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_refusal_done_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat, <<"resource:types.beta.beta_response_refusal_done_event:BetaResponseRefusalDoneEvent">>}
+) ->
+    [
+        {<<"content_index">>, <<"content_index">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"refusal">>, <<"refusal">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_refusal_done_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_shell_call_command_added_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_shell_call_command_added_event:BetaResponseShellCallCommandAddedEvent">>}
+) ->
+    [
+        {<<"command">>, <<"command">>, required, raw},
+        {<<"command_index">>, <<"command_index">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_shell_call_command_added_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_shell_call_command_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_shell_call_command_delta_event:BetaResponseShellCallCommandDeltaEvent">>}
+) ->
+    [
+        {<<"command_index">>, <<"command_index">>, required, raw},
+        {<<"delta">>, <<"delta">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_shell_call_command_delta_event:Agent">>}},
+        {<<"obfuscation">>, <<"obfuscation">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_shell_call_command_done_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_shell_call_command_done_event:BetaResponseShellCallCommandDoneEvent">>}
+) ->
+    [
+        {<<"command">>, <<"command">>, required, raw},
+        {<<"command_index">>, <<"command_index">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_shell_call_command_done_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_shell_call_output_content_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_shell_call_output_content_delta_event:BetaResponseShellCallOutputContentDeltaEvent">>}
+) ->
+    [
+        {<<"command_index">>, <<"command_index">>, required, raw},
+        {<<"delta">>, <<"delta">>, required,
+            {chat,
+                <<"resource:types.beta.beta_response_shell_call_output_content_delta_event:Delta">>}},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_shell_call_output_content_delta_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_shell_call_output_content_delta_event:Delta">>}) ->
+    [
+        {<<"stderr">>, <<"stderr">>, null, raw},
+        {<<"stdout">>, <<"stdout">>, null, raw}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_shell_call_output_content_done_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_shell_call_output_content_done_event:BetaResponseShellCallOutputContentDoneEvent">>}
+) ->
+    [
+        {<<"command_index">>, <<"command_index">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output">>, <<"output">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.beta.beta_response_shell_call_output_content_done_event:Output">>}}},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_shell_call_output_content_done_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_shell_call_output_content_done_event:Output">>}) ->
+    [
+        {<<"outcome">>, <<"outcome">>, required,
+            {resource_union, [
+                {<<"timeout">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_shell_call_output_content_done_event:OutputOutcomeTimeout">>}},
+                {<<"exit">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_shell_call_output_content_done_event:OutputOutcomeExit">>}}
+            ]}},
+        {<<"stderr">>, <<"stderr">>, required, raw},
+        {<<"stdout">>, <<"stdout">>, required, raw},
+        {<<"created_by">>, <<"created_by">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_shell_call_output_content_done_event:OutputOutcomeExit">>}
+) ->
+    [
+        {<<"exit_code">>, <<"exit_code">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_shell_call_output_content_done_event:OutputOutcomeTimeout">>}
+) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_text_delta_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_text_delta_event:BetaResponseTextDeltaEvent">>}) ->
+    [
+        {<<"content_index">>, <<"content_index">>, required, raw},
+        {<<"delta">>, <<"delta">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"logprobs">>, <<"logprobs">>, required,
+            {list, {chat, <<"resource:types.beta.beta_response_text_delta_event:Logprob">>}}},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_text_delta_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_text_delta_event:Logprob">>}) ->
+    [
+        {<<"token">>, <<"token">>, required, raw},
+        {<<"logprob">>, <<"logprob">>, required, chat_float},
+        {<<"top_logprobs">>, <<"top_logprobs">>, null,
+            {list,
+                {chat, <<"resource:types.beta.beta_response_text_delta_event:LogprobTopLogprob">>}}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_text_delta_event:LogprobTopLogprob">>}) ->
+    [
+        {<<"token">>, <<"token">>, null, raw},
+        {<<"logprob">>, <<"logprob">>, null, chat_float}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_text_done_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields({chat, <<"resource:types.beta.beta_response_text_done_event:BetaResponseTextDoneEvent">>}) ->
+    [
+        {<<"content_index">>, <<"content_index">>, required, raw},
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"logprobs">>, <<"logprobs">>, required,
+            {list, {chat, <<"resource:types.beta.beta_response_text_done_event:Logprob">>}}},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_text_done_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_text_done_event:Logprob">>}) ->
+    [
+        {<<"token">>, <<"token">>, required, raw},
+        {<<"logprob">>, <<"logprob">>, required, chat_float},
+        {<<"top_logprobs">>, <<"top_logprobs">>, null,
+            {list,
+                {chat, <<"resource:types.beta.beta_response_text_done_event:LogprobTopLogprob">>}}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_text_done_event:LogprobTopLogprob">>}) ->
+    [
+        {<<"token">>, <<"token">>, null, raw},
+        {<<"logprob">>, <<"logprob">>, null, chat_float}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_web_search_call_completed_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_web_search_call_completed_event:BetaResponseWebSearchCallCompletedEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_web_search_call_completed_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_web_search_call_in_progress_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_web_search_call_in_progress_event:BetaResponseWebSearchCallInProgressEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_web_search_call_in_progress_event:Agent">>}}
+    ];
+fields({chat, <<"resource:types.beta.beta_response_web_search_call_searching_event:Agent">>}) ->
+    [{<<"agent_name">>, <<"agent_name">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_web_search_call_searching_event:BetaResponseWebSearchCallSearchingEvent">>}
+) ->
+    [
+        {<<"item_id">>, <<"item_id">>, required, raw},
+        {<<"output_index">>, <<"output_index">>, required, raw},
+        {<<"sequence_number">>, <<"sequence_number">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"agent">>, <<"agent">>, null,
+            {chat, <<"resource:types.beta.beta_response_web_search_call_searching_event:Agent">>}}
     ];
 fields(compaction) ->
     required([<<"id">>, <<"created_at">>, <<"object">>]) ++

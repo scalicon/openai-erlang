@@ -38,9 +38,10 @@ for Erlang/OTP applications using the OpenAI API.
   Stream are resource handles with ownership and cleanup rules. Public helpers
   compose parsing, polling, upload and iteration workflows.
 
-See the [API reference](API.md), [public helpers](HELPERS.md),
-[Python/Erlang mapping](PYTHON-ERLANG-API-MAPPING.md) and
-[runnable examples](../examples/README.md) for supported methods and usage.
+See the [API reference](https://scalicon.github.io/openai-erlang/sdk/0.1.0/docs/API/),
+[public helpers](https://scalicon.github.io/openai-erlang/sdk/0.1.0/docs/HELPERS/),
+[Python/Erlang mapping](https://scalicon.github.io/openai-erlang/sdk/0.1.0/docs/PYTHON-ERLANG-API-MAPPING/) and
+[runnable examples](https://scalicon.github.io/openai-erlang/sdk/0.1.0/examples/) for supported methods and usage.
 
 ### Installation and requirements
 
@@ -48,7 +49,7 @@ Erlang/OTP **27 or later** is required, including the built-in `json` module.
 The configured CI matrix covers **OTP 27, 28 and 29**.
 
 The Hex package name is **`openai_erlang`**; the OTP application is **`openai`**
-and the module prefix is **`openai`**. See [installation](../README.md#installation)
+and the module prefix is **`openai`**. See [installation](https://scalicon.github.io/openai-erlang/sdk/0.1.0/#installation)
 for rebar3, Erlang.mk and Mix configuration.
 
 ### Compatibility and verification
@@ -65,8 +66,8 @@ Speech generation and audio transcriptions have been checked live. This does not
 establish positive live coverage of all custom voice/consent methods or a complete
 Realtime voice conversation.
 
-See [Compatibility](../README.md#compatibility) and
-[contracts](CONTRACTS.md#reference-scope-and-openapi-differences) for intentional
+See [Compatibility](https://scalicon.github.io/openai-erlang/sdk/0.1.0/#compatibility) and
+[contracts](https://scalicon.github.io/openai-erlang/sdk/0.1.0/docs/CONTRACTS/#reference-scope-and-openapi-differences) for intentional
 differences and the limits of the OpenAPI comparison.
 
 ### Significant limitations
@@ -78,37 +79,37 @@ differences and the limits of the OpenAPI comparison.
   or cursor alone does not retain it after confirmed network cleanup. Idle
   connections still count toward the separate connection-entry budget. This is
   not a limit of eight chats or eight Clients across an application. See
-  [HTTP context capacity](CONTRACTS.md#http-context-capacity) for sharing,
+  [HTTP context capacity](https://scalicon.github.io/openai-erlang/sdk/0.1.0/docs/CONTRACTS/#http-context-capacity) for sharing,
   cleanup and connection-reuse rules.
 - **Shared Client lifetime:** `openai:copy/2` and `openai:with_options/2` share
   their originating HTTP context. Closing one of these handles closes that shared
   context. Use `openai:new/1` for an independent context; see
-  [lifetime and ownership](CONTRACTS.md#lifetime-ownership-and-cleanup).
+  [lifetime and ownership](https://scalicon.github.io/openai-erlang/sdk/0.1.0/docs/CONTRACTS/#lifetime-ownership-and-cleanup).
 - **Buffered-body boundaries:** legacy buffered normal/raw paths, including
   Responses create and generic buffered list Pages, retain an internal **1 MiB**
   body/decoder limit. Explicit `body_limits` do not behave identically on every
   path. Supported Body paths allow progressive reads without a default aggregate
   byte cap; full read/parse still materializes the body. Media paths can use Body
-  internally. See [bytes and limits](CONTRACTS.md#bytes-decoding-and-limits) rather
+  internally. See [bytes and limits](https://scalicon.github.io/openai-erlang/sdk/0.1.0/docs/CONTRACTS/#bytes-decoding-and-limits) rather
   than assuming one limit for all modes.
 - **Realtime scope:** raw WSS has no typed event models/helpers or automatic
   reconnect. HTTP signaling does not provide a WebRTC media engine or a complete
-  typed Realtime/WebRTC/SIP workflow. See [raw WSS](API.md#realtime-raw-wss) and
-  [platform operations](API.md#platform-resources).
+  typed Realtime/WebRTC/SIP workflow. See [raw WSS](https://scalicon.github.io/openai-erlang/sdk/0.1.0/docs/API/#realtime-raw-wss) and
+  [platform operations](https://scalicon.github.io/openai-erlang/sdk/0.1.0/docs/API/#platform-resources).
 - **Webhook scope:** signature verification is available; `unwrap` and typed
-  webhook event models are not. See [webhooks](API.md#webhooks).
+  webhook event models are not. See [webhooks](https://scalicon.github.io/openai-erlang/sdk/0.1.0/docs/API/#webhooks).
 - **Authentication and providers:** executable AWS `credential_process` and
   Google executable sources, AWS AssumeRole with MFA, and automatic provider/
   workload authentication for WebSocket connections are not implemented.
   Application credential callbacks, ordinary AssumeRole and the documented
   Kubernetes/Azure/GCP workload identity flows are separate supported facilities.
   A dedicated Azure OpenAI client with deployment/API-version routing is absent.
-  See [authentication](CONTRACTS.md#authentication) and
-  [Azure OpenAI](../README.md#microsoft-azure-openai).
+  See [authentication](https://scalicon.github.io/openai-erlang/sdk/0.1.0/docs/CONTRACTS/#authentication) and
+  [Azure OpenAI](https://scalicon.github.io/openai-erlang/sdk/0.1.0/#microsoft-azure-openai).
 - **Service coverage:** implementation and local tests do not guarantee account
   access or positive live coverage. Some operations require administrative scopes,
   cloud infrastructure, consent recordings or an available service. See
-  [remaining limitations](CONTRACTS.md#remaining-limitations).
+  [remaining limitations](https://scalicon.github.io/openai-erlang/sdk/0.1.0/docs/CONTRACTS/#remaining-limitations).
 
 ### 0.1.0 scope — deprecated API exclusion
 
@@ -131,13 +132,13 @@ service-availability or live-verification limitations.
 
 ### Documentation and contributions
 
-Start with the [README](../README.md) and
-[examples guide](../examples/README.md), then consult the [API](API.md),
-[helpers](HELPERS.md), [contracts](CONTRACTS.md) and
-[mapping](PYTHON-ERLANG-API-MAPPING.md).
+Start with the [README](https://scalicon.github.io/openai-erlang/sdk/0.1.0/) and
+[examples guide](https://scalicon.github.io/openai-erlang/sdk/0.1.0/examples/), then consult the [API](https://scalicon.github.io/openai-erlang/sdk/0.1.0/docs/API/),
+[helpers](https://scalicon.github.io/openai-erlang/sdk/0.1.0/docs/HELPERS/), [contracts](https://scalicon.github.io/openai-erlang/sdk/0.1.0/docs/CONTRACTS/) and
+[mapping](https://scalicon.github.io/openai-erlang/sdk/0.1.0/docs/PYTHON-ERLANG-API-MAPPING/).
 
 Scalicon welcomes bug reports and community contributions. Read the
-[contribution guide](CONTRIBUTING.md) and use
+[contribution guide](https://scalicon.github.io/openai-erlang/sdk/0.1.0/docs/CONTRIBUTING/) and use
 [GitHub Issues](https://github.com/scalicon/openai-erlang/issues) to report bugs or
 request features. Scalicon is committed to reviewing issues and pull requests
 and merging suitable contributions.

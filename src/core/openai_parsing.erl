@@ -6,6 +6,7 @@
 -moduledoc "Finite buffered structured parsing shared by public resource helpers. No tool execution.".
 
 -export([request/4]).
+-export([validate_json_value/1]).
 
 -export_type([descriptor/0, validator/0, options/0, result/0]).
 
@@ -564,6 +565,11 @@ json_value(_) ->
 
 utf8(B) ->
     is_binary(unicode:characters_to_binary(B, utf8, utf8)).
+
+-doc false.
+-spec validate_json_value(term()) -> boolean().
+validate_json_value(Value) ->
+    json_value(Value).
 
 truthy(V) when V =:= null; V =:= false; V =:= undefined; V =:= <<>>; V =:= []; V =:= #{} ->
     false;

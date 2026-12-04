@@ -59,14 +59,13 @@ images and organization administration.
 - [Python → Erlang API mapping](docs/PYTHON-ERLANG-API-MAPPING.md): resource
   operations, public helpers and common SDK APIs.
 - [Runnable examples](examples/README.md), including controlled local fixtures.
-- Documentation website: **planned, not published** at
-  <https://scalicon.github.io/sdk/openai/>.
+- [Documentation website — 0.1.0](https://scalicon.github.io/openai-erlang/sdk/0.1.0/).
 
 ## Installation
 
-**Hex installation will be available after publication of version 0.1.0.**
-These configurations describe that release; Hex installation has not been
-verified because the package is not published yet.
+Version 0.1.0 is available on [Hex](https://hex.pm/packages/openai_erlang).
+The published package has been checked in a separate consumer application and
+an unpacked relx release, including real Responses requests and Client cleanup.
 
 The Hex package is `openai_erlang`; the OTP application and module prefix
 remain `openai`.
@@ -111,8 +110,7 @@ command. Preserve `kernel`, `stdlib` and all your other applications:
 ]}
 ```
 
-Before publication, build and try the SDK from a local checkout. Run these
-commands from the root of that checkout:
+To build and try a source checkout, run these commands from its root:
 
 ```sh
 rebar3 compile
@@ -196,10 +194,13 @@ other outcomes. Additional SDK-specific examples use the same Client:
 | Batches, fine-tuning, Vector Stores | [Upload/poll workflows](docs/HELPERS.md#vector-store-workflows), [example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/vector_stores.erl), [API](docs/API.md#batches-fine-tuning-and-vector-stores) |
 | Containers, Conversations, Decisions, Skills, Safety, signaling and provenance | [Platform examples](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/platform_resources.erl), [API](docs/API.md#platform-resources) |
 | Organization administration | [Admin example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/admin_organization.erl), [API](docs/API.md#organization-administration) |
+| Agents, ChatKit and Beta Responses — development only, not in 0.1.0 | [API](docs/API.md#agents-chatkit-and-beta-responses-unreleased), [helpers](docs/HELPERS.md#agents-workflows-unreleased), [example](examples/README.md#agents-workflows-unreleased). ChatKit positive live coverage remains unverified. |
 
-Polling/upload helpers can make multiple requests; they do not automatically
-execute tools or roll back remote uploads. Retired endpoints retain their pinned
-request contract; that does not make the remote service available.
+Polling/upload helpers can make multiple requests and do not roll back remote
+uploads. Ordinary Responses/Chat calls expose tool calls without executing them;
+development Agents helpers invoke only explicitly registered handlers.
+Deprecated endpoints are excluded under the release policy described in the
+[release notes](docs/RELEASE_NOTES.md#010-scope--deprecated-api-exclusion).
 Admin methods use `admin_api_key` / `OPENAI_ADMIN_KEY`; an admin-only Client is
 allowed. An admin key is not a fallback for ordinary bearer-only resources.
 
@@ -695,8 +696,9 @@ With an open `Client`, the pinned nested-parameter example becomes:
 }).
 ```
 
-Function tools are likewise nested data; the application explicitly handles
-returned tool calls. The SDK never executes them automatically.
+Function tools are likewise nested data; ordinary Responses/Chat calls leave
+execution to the application. Development Agents helpers invoke only explicitly
+registered tool handlers.
 
 ## File uploads
 
@@ -1205,8 +1207,8 @@ for supported behavior, intentional differences and known limitations.
 
 ## Versioning
 
-Version 0.1.0 is the planned first Hex release; public API changes are still
-possible before release. Inspect the loaded OTP application version with:
+Version 0.1.0 is the first published Hex release. The development tree can contain
+APIs not included in that release. Inspect the loaded OTP application version with:
 
 ```erlang
 application:get_key(openai, vsn).

@@ -1,0 +1,48 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+
+-module(openai_beta_agents_sessions_traces).
+
+-moduledoc "Finite beta.agents.sessions.traces resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+
+-export([list/3, list/4]).
+
+-export_type([options/0, list_params/0]).
+
+-type options() :: openai_request:resource_options().
+
+%% Wire enum values: ["asc", "desc"]. Erlang specs express JSON strings as binary().
+%% Required across atom/binary spellings: none.
+-type list_params() :: #{
+    'after' => binary() | omit | undefined,
+    limit => integer() | omit | undefined,
+    order => binary() | omit | undefined,
+    binary() => openai_request:named_value()
+}.
+
+-spec list(openai:client(), binary(), list_params()) -> openai_page:result().
+list(Client, SessionId, Params) ->
+    list(Client, SessionId, Params, #{}).
+
+-doc "GET /agents/sessions/{session_id}/traces; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-spec list(openai:client(), binary(), list_params(), options()) -> openai_page:result().
+list(Client, SessionId, Params, Options) ->
+    openai_request:resource_call(
+        Client,
+        #{
+            method => get,
+            path => [<<"/agents/sessions/">>, #{id => SessionId}, <<"/traces">>],
+            keys => ['after', limit, order],
+            required => [],
+            schema => <<"openai.types.beta.agents.sessions.trace_list_params:TraceListParams">>,
+            required_param_sets => [[]],
+            mode => beta_agents_sessions_traces_list,
+            page_kind => cursor,
+            beta => <<"agents=v1">>,
+            stream => false,
+            query_keys => ['after', limit, order],
+            encoding => json
+        },
+        Params,
+        Options
+    ).

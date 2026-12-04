@@ -10,6 +10,11 @@
     as_responses/1,
     as_chat/1,
     as_media/2,
+    as_resource/2,
+    as_agents/2,
+    agent_runtime/1,
+    configure_agent_stream/2,
+    finish_io/1,
     next/1,
     raw_next/1,
     send_next/1,
@@ -33,8 +38,11 @@
         raw
         | responses
         | chat
-        | {media, completion | transcription_event | image_gen_event | image_edit_event},
-    metadata := openai_response:metadata()
+        | {media, completion | transcription_event | image_gen_event | image_edit_event}
+        | {resource, openai_response:resource_mode()}
+        | agents,
+    metadata := openai_response:metadata(),
+    agent_runtime => openai_agent_stream:runtime()
 }.
 -type result() ::
     {ok, openai_request:json_value() | openai_response:response()} | eos | {error, openai:error()}.
@@ -60,12 +68,51 @@ as_chat(Stream) ->
 as_media(Stream, Mode) ->
     Stream#{kind := {media, Mode}}.
 
+%% Reuse the existing cursor and its protocol state; no new owner or I/O.
+-doc false.
+-spec as_resource(stream(), openai_response:resource_mode()) -> stream().
+as_resource(Stream, Mode) ->
+    Stream#{kind := {resource, Mode}}.
+
+-doc false.
+-spec as_agents(stream(), openai_agent_stream:runtime()) -> stream().
+as_agents(Stream, Runtime) ->
+    Stream#{kind := agents, agent_runtime => Runtime}.
+
+-doc false.
+-spec agent_runtime(stream()) -> {ok, openai_agent_stream:runtime()} | {error, openai:error()}.
+agent_runtime(#{agent_runtime := Runtime}) ->
+    {ok, Runtime};
+agent_runtime(_) ->
+    failure(invalid_argument).
+
+-doc false.
+-spec configure_agent_stream(openai:result(), openai_agent_stream:runtime()) -> openai:result().
+configure_agent_stream({ok, #{'$openai_stream' := true} = Stream}, Runtime) ->
+    {ok, openai_agent_stream:bind(Stream, Runtime)};
+configure_agent_stream({error, _} = Error, _) ->
+    Error;
+configure_agent_stream(_, _) ->
+    failure(invalid_response).
+
+%% Finish only network I/O, retaining the existing cursor protocol cache.
+%% Explicit close/1 still terminates the cursor and discards that cache.
+-doc false.
+-spec finish_io(stream()) -> ok | {error, openai:error()}.
+finish_io(Stream) ->
+    case call(Stream, finish_io) of
+        eos -> ok;
+        Result -> Result
+    end.
+
 -doc "Read one JSON-native event. Only the creating process may consume the cursor.".
 -spec next(stream()) -> result().
 next(#{'$openai_stream' := true, kind := responses} = Stream) ->
     openai_responses_stream:next(Stream);
 next(#{'$openai_stream' := true, kind := chat} = Stream) ->
     openai_chat_completions_stream:next(Stream);
+next(#{'$openai_stream' := true, kind := agents} = Stream) ->
+    openai_agent_stream:next(Stream);
 next(#{kind := {media, Mode}} = Stream) ->
     case raw_next(Stream) of
         {ok, Data} when is_map(Data) ->
@@ -75,18 +122,33 @@ next(#{kind := {media, Mode}} = Stream) ->
         Other ->
             Other
     end;
+next(#{kind := {resource, Mode}} = Stream) ->
+    case raw_next(Stream) of
+        {ok, Data} when is_map(Data) ->
+            openai_response:from_media_stream(Data, Mode, metadata(Stream));
+        Other ->
+            Other
+    end;
 next(Stream) ->
     raw_next(Stream).
 
 -doc false.
 -spec raw_next(stream()) -> result().
 raw_next(Stream) ->
-    call(Stream, next).
+    call(Stream, next_action(Stream)).
 
 -doc false.
 -spec send_next(stream()) -> gen_server:request_id().
-send_next(#{'$openai_stream' := true, pid := Pid, ref := Ref}) ->
-    gen_server:send_request(Pid, {sse, Ref, next}).
+send_next(#{'$openai_stream' := true, pid := Pid, ref := Ref} = Stream) ->
+    gen_server:send_request(Pid, {sse, Ref, next_action(Stream)}).
+
+-spec next_action(stream()) -> next | {next, agent_events}.
+next_action(#{kind := agents}) ->
+    {next, agent_events};
+next_action(#{kind := {resource, beta_agent_event}}) ->
+    {next, agent_events};
+next_action(_) ->
+    next.
 
 -doc "Close owned I/O and confirm bounded cleanup; may be called from another process.".
 -spec close(stream()) -> ok | {error, openai:error()}.

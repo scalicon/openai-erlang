@@ -48,6 +48,7 @@ and any additional prerequisites. Real endpoints require explicit configuration.
 | Load your own TLS files (optional) | [api_key.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/api_key.erl) | Local; no HTTP | Client lifecycle build steps and your three PEM paths | [Run](#using-your-own-pem-files) |
 | Admin request security | [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/public_requests.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-admin-security) |
 | Count, compact, cancel | [response_operations.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/response_operations.erl) | Local public API fixture | Test profile/Cowboy | [Run](#count-compaction-and-background-cancellation) |
+| Agents workflows (unreleased) | `agents.erl` | Local public API fixture | Test profile and repository reference data | [Run](#agents-workflows-unreleased) |
 
 ## Organization administration
 
@@ -1431,3 +1432,23 @@ These describe cleanup statements, not a fresh execution result. Cleanup can
 leave files if setup fails before reaching its `after`, cleanup itself fails, or
 the VM is interrupted. Compiled `_build` artifacts also remain. Local teardown
 does not establish cloud cleanup; these fixture commands create no real API objects.
+
+## Agents workflows (unreleased)
+
+`agents:run_local/0` uses the repository HTTPS fixture, fake credentials and saved
+offline reference event data. Run from the checkout root after test-profile compile;
+no cloud permission or API key is needed. `agents:run/2` instead requires a caller-owned
+idle Agents session and can submit billable work; it is not run by the local command.
+Local close does not delete or cancel remote resources.
+
+```sh
+mkdir -p _checkout/examples/agents
+./rebar3 as test compile
+erlc -Werror -o _checkout/examples/agents examples/agents.erl
+erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
+    _checkout/examples/agents -eval 'ok = agents:run_local(), halt().'
+```
+
+Test certificates are generated in memory by the existing fixture; no manual PEM
+or OpenSSL step is required. Compiled example BEAM remains in `_checkout/examples/agents`.
+See [Agents helper contracts](../docs/HELPERS.md#agents-workflows-unreleased).

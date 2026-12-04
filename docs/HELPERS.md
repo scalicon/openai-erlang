@@ -7,6 +7,7 @@ and Page accessors remain in API.md. A name containing `parse`, `stream` or
 `fold` alone does not determine the classification: `files:retrieve_content`
 performs one direct HTTP operation.
 
+- [Agents workflows (unreleased)](#agents-workflows-unreleased)
 - [Buffered structured parsing](#buffered-structured-parsing)
 - [Responses SSE streams](#responses-sse-streams)
 - [Chat streaming helpers](#chat-streaming-helpers)
@@ -25,7 +26,7 @@ caller-supplied valid parameter map for that method; IDs must name accessible
 resources, paths must exist, and download directories must already exist.
 Examples are independent, not one sequence to run against the same objects.
 They can create chargeable remote resources; local cleanup never implies
-remote deletion. No examples execute tools automatically.
+remote deletion. Tools execute only when the application explicitly registers handlers.
 
 Helpers return safe `{error, openai:error()}` tuples for SDK failures unless
 otherwise stated. Application iteration callback exceptions propagate when
@@ -645,3 +646,120 @@ responses_stream, chat_completions_stream, pagination, http_body,
 uploads_chunked and vector_stores. Controlled fixtures and pinned comparisons
 are local evidence, not live E2E. Service availability and existing live gaps
 remain recorded separately; a live NOT RUN does not mean unimplemented.
+
+## Agents workflows (unreleased)
+
+These development APIs require the unreleased resource methods in the
+[API catalogue](API.md#agents-chatkit-and-beta-responses-unreleased). They use the
+existing Client, HTTP, multipart, Page, Body and Stream mechanisms.
+
+| Helper | Base operations and ownership |
+|---|---|
+| `openai_beta_agents_environments_files:prepare/2,3` | Destination-to-local-path map; one Files create per entry, sequentially. Returns `#{files := [...], uploaded_file_ids := [...]}`. Stops on the first error; successful uploads remain caller-owned. |
+| `openai_beta_agents_environments_files:prepare_directory/2,3` | `#{root := Path, destination := <<"/workspace/input">>, include := [<<"*.txt">>]}`; `Path` accepts a string or binary filesystem path, including Unicode names. Explicit relative include patterns select regular files, then prepare; symlinks are rejected and source identity is checked before upload. No implicit recursive inclusion or new count cap. |
+| `openai_beta_agents_environments_files:upload/3,4` | Environment ID and `#{file := Part, path := <<"/workspace/input.txt">>}`. Files create followed by environment files create; returns `#{uploaded_file_id := ID, file := Response}`. No automatic deletion. |
+| `openai_beta_agents_sessions:stream/3,4` | Existing idle Session ID and `#{input := BinaryOrMessages}`. GET session, subscribe GET events, then POST input. Requires a single input writer. No polling or reconnect. |
+| `openai_beta_agents_sessions_artifacts:for_result/2,3` | Local immutable selector from `#{turn := #{<<"id">> := TurnID, <<"session_id">> := SessionID}}`. No HTTP and no new process. |
+| `openai_beta_agents_result_artifacts:content/2,3` | Selector plus exact path: scan all artifact list pages, require exactly one session/turn/path match, then one content GET. Binary/raw/Body follow content options. |
+| `openai_beta_agents_result_artifacts:download/3,4` | Selector, exact path and explicit destination: same full-page lookup, then Body streaming to file. Returns the artifact Response. Destination remains caller-owned, including partial files on failure. |
+| `openai_agent_stream:with_result_collection/1` | Enable collection before consuming events; no HTTP. Enabling after iteration started fails with `collection_started_late`. |
+| `openai_agent_stream:get_final_result/1` | Drain the current turn, executing only explicitly registered callbacks; return immutable `#{turn, messages, output_text, parsed}`. Successful results are cached in the existing cursor; no HTTP/validation on a cache hit. |
+| `openai_agent_stream:parse/2` | Parse an immutable result with an application descriptor. No HTTP or handle is needed; each explicit call runs the validator again, including after Stream close. Corresponds to the reference result object's `parse` method. |
+
+Artifact download returns the selected artifact value from a Page, not the content
+HTTP response. Its per-item HTTP metadata may be absent. Use explicit raw/Body
+content when content-response metadata is needed; release a returned Body.
+
+Preparation validates targets under `/workspace/`, reserved/conflicting paths,
+regular files, symlinks and selected-file identity/size. It snapshots bytes for
+upload and closes local files before returning. Multiple uploads cannot reuse one
+effective Idempotency-Key. The Files purpose is `user_data`. Parent IDs and targets
+are checked before opening sources, credentials or HTTP. A preparation error retains
+the original safe error, `prepared`, and `upload_summary` with confirmed File IDs,
+unknown outcomes and local cleanup status. A staging error preserves its uploaded
+File ID. No helper performs remote rollback; use Files delete explicitly when safe.
+Do not infer remote success from an unknown outcome.
+An unreadable successful upload response or a server-side 5xx can leave the File ID
+unknown; its destination remains in `unknown_outcomes` alongside the original error.
+An explicit 4xx rejection is reported as failure rather than an unknown upload.
+Erlang maps have no insertion-order contract: preparation uploads in sorted
+destination order. Each file is snapshotted just before its upload, rather than
+retaining the reference implementation's open file objects across the workflow.
+Request overrides follow the underlying Files method's buffered-body rules;
+these file preparation/upload workflows reject the `response_mode` option.
+
+```erlang
+{ok, Prepared} = openai_beta_agents_environments_files:prepare(
+    Client, #{<<"/workspace/input.txt">> => <<"input.txt">>}
+).
+```
+
+Session create accepts `text_format => #{name := Binary, schema := Map, parse := Fun}`
+as the Erlang mapping for reference output types. It writes the nested `format` key
+inside `text` inside `agent`
+with a JSON schema and rejects an existing non-null format. It does not parse a
+nonstream Session into a turn result. On an existing session, stream's text_format
+only parses final output; it does not change remote configuration. Validators
+return JSON-native values, including false/0/empty/null, with valid UTF-8 keys and
+strings. Derived values occupy the result's `parsed` sidecar, separate from the
+original turn/messages and their extras. Validation errors are safe and not cached;
+a later success is cached without revalidation.
+
+```erlang
+{ok, Stream} = openai_beta_agents_sessions:stream(
+    Client, <<"session_example">>, #{input => <<"Summarize the supplied document.">>}
+),
+try
+    {ok, Result} = openai_agent_stream:get_final_result(Stream),
+    Text = maps:get(output_text, Result),
+    Metadata = openai_stream:metadata(Stream)
+after
+    ok = openai_stream:close(Stream)
+end.
+```
+
+Only completed, non-commentary messages of the root turn are collected, ordered
+by output index. Initial idle and subagent terminal events do not end the turn.
+Failure, cancellation, unhandled required actions and premature EOF retain available
+partial data in safe errors. Premature EOF gives `incomplete` for creation streams
+and `observation_failed` for the existing-session helper; an observation failure
+does not establish backend failure.
+Local close does not cancel the backend turn. No hidden HTTP deadline is added.
+Timeout overrides remain per HTTP request, rather than adding a turn-wide deadline.
+
+Optional `tool_handlers` maps binary names to `fun(ArgumentsMap)`. Callbacks run
+sequentially in the consumer process after yielding the call event and resuming
+iteration. Closing before resumption does not execute the pending callback.
+Unknown tools remain caller-owned. Outputs may be binary, JSON-native map, finite
+content list or null. Maps become compact JSON strings using the Erlang serializer;
+Unicode escaping, key order and float spelling need not be byte-identical to
+Python json.dumps. No Python object framework or tool introspection is provided.
+Callback argument/execution/output errors submit only `Tool handler failed.`.
+Callbacks are application code in the consuming process; closing the Client
+does not forcibly interrupt a running callback. The helper checks the cursor
+again before submitting its result, and closed Clients reject new HTTP work.
+The high-level stream's explicit `on_tool_error` observer may inspect the original
+local failure; observer failures do not replace the result. HTTP errors propagate.
+
+Tool-result registration has at most four POST attempts, with 100/300/600 ms delays
+only for the exact matching `Unknown pending tool call: ID` HTTP400 race. One result
+idempotency key is retained across those attempts and transport retries, distinct
+from input and other calls. These are tool-result attempts, not HTTP max_retries;
+max_retries=0 does not disable this pinned bounded rule. No other HTTP400 is retried.
+Dispatcher subrequests inherit headers/timeouts and explicit Erlang transport
+overrides; input extra_body/extra_query and raw-marker/idempotency headers are not
+copied into tool results. No automatic backend cancellation is added.
+Internal existing-session and tool-result requests also suppress an inherited
+Client raw-marker header, so their acknowledgement parsing cannot change into a
+raw wrapper. Outer session creation still honors its requested raw/Body mode.
+Artifact helpers likewise force ordinary Page parsing for lookup; content retains
+the caller's raw/Body selection, while download always owns and releases a Body.
+
+Unlike the reference object's finalizer, `openai_agent_stream:get_final_result/1` releases I/O and request
+admission but retains successful cache in the existing cursor until explicit
+`openai_stream:close/1` (or owner/application termination). It remains readable after
+Client close. The immutable returned map remains usable after Stream close.
+Body-backed cursors additionally require `openai_body:release/1`; no new process
+type or registry is introduced. Cleanup failures are errors, not confirmed success.
+Artifact download reports release failure with the original result retained; the
+older general Body helper exception contract is unchanged.

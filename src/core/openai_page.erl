@@ -33,7 +33,76 @@
 
 -type kind() :: single | cursor | conversation_cursor | next_cursor | token.
 -type item_mode() ::
-    json
+    beta_agent_event
+    | beta_response_event
+    | beta_agents_create
+    | beta_agents_delete
+    | beta_agents_list
+    | beta_agents_retrieve
+    | beta_agents_update
+    | beta_agents_automations_create
+    | beta_agents_automations_delete
+    | beta_agents_automations_list
+    | beta_agents_automations_pause
+    | beta_agents_automations_resume
+    | beta_agents_automations_retrieve
+    | beta_agents_automations_update
+    | beta_agents_automations_invocations_create
+    | beta_agents_automations_invocations_list
+    | beta_agents_automations_invocations_retrieve
+    | beta_agents_environments_create
+    | beta_agents_environments_list
+    | beta_agents_environments_retrieve
+    | beta_agents_environments_files_create
+    | beta_agents_environments_files_list
+    | beta_agents_environments_templates_create
+    | beta_agents_environments_templates_delete
+    | beta_agents_environments_templates_list
+    | beta_agents_environments_templates_retrieve
+    | beta_agents_environments_templates_update
+    | beta_agents_sessions_create
+    | beta_agents_sessions_delete
+    | beta_agents_sessions_list
+    | beta_agents_sessions_retrieve
+    | beta_agents_sessions_update
+    | beta_agents_sessions_artifacts_delete
+    | beta_agents_sessions_artifacts_list
+    | beta_agents_sessions_artifacts_retrieve
+    | beta_agents_sessions_events_stream
+    | beta_agents_sessions_items_list
+    | beta_agents_sessions_subagents_list
+    | beta_agents_sessions_subagents_retrieve
+    | beta_agents_sessions_subagents_items_list
+    | beta_agents_sessions_subagents_turns_list
+    | beta_agents_sessions_subagents_turns_retrieve
+    | beta_agents_sessions_subagents_turns_items_list
+    | beta_agents_sessions_traces_list
+    | beta_agents_sessions_turns_list
+    | beta_agents_sessions_turns_retrieve
+    | beta_agents_sessions_turns_items_list
+    | beta_agents_vaults_create
+    | beta_agents_vaults_delete
+    | beta_agents_vaults_list
+    | beta_agents_vaults_retrieve
+    | beta_agents_vaults_update
+    | beta_agents_vaults_credentials_create
+    | beta_agents_vaults_credentials_delete
+    | beta_agents_vaults_credentials_list
+    | beta_agents_vaults_credentials_retrieve
+    | beta_agents_vaults_credentials_update
+    | beta_chatkit_sessions_cancel
+    | beta_chatkit_sessions_create
+    | beta_chatkit_threads_delete
+    | beta_chatkit_threads_list
+    | beta_chatkit_threads_list_items
+    | beta_chatkit_threads_retrieve
+    | beta_responses_cancel
+    | beta_responses_compact
+    | beta_responses_create
+    | beta_responses_retrieve
+    | beta_responses_input_items_list
+    | beta_responses_input_tokens_count
+    | json
     | chat_completion
     | chat_completion_store_message
     | response_item
@@ -314,6 +383,75 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
             skill,
             deleted_skill,
             skill_version,
+            beta_agents_create,
+            beta_agents_delete,
+            beta_agents_list,
+            beta_agents_retrieve,
+            beta_agents_update,
+            beta_agents_automations_create,
+            beta_agents_automations_delete,
+            beta_agents_automations_list,
+            beta_agents_automations_pause,
+            beta_agents_automations_resume,
+            beta_agents_automations_retrieve,
+            beta_agents_automations_update,
+            beta_agents_automations_invocations_create,
+            beta_agents_automations_invocations_list,
+            beta_agents_automations_invocations_retrieve,
+            beta_agents_environments_create,
+            beta_agents_environments_list,
+            beta_agents_environments_retrieve,
+            beta_agents_environments_files_create,
+            beta_agents_environments_files_list,
+            beta_agents_environments_templates_create,
+            beta_agents_environments_templates_delete,
+            beta_agents_environments_templates_list,
+            beta_agents_environments_templates_retrieve,
+            beta_agents_environments_templates_update,
+            beta_agents_sessions_create,
+            beta_agents_sessions_delete,
+            beta_agents_sessions_list,
+            beta_agents_sessions_retrieve,
+            beta_agents_sessions_update,
+            beta_agents_sessions_artifacts_delete,
+            beta_agents_sessions_artifacts_list,
+            beta_agents_sessions_artifacts_retrieve,
+            beta_agents_sessions_events_stream,
+            beta_agents_sessions_items_list,
+            beta_agents_sessions_subagents_list,
+            beta_agents_sessions_subagents_retrieve,
+            beta_agents_sessions_subagents_items_list,
+            beta_agents_sessions_subagents_turns_list,
+            beta_agents_sessions_subagents_turns_retrieve,
+            beta_agents_sessions_subagents_turns_items_list,
+            beta_agents_sessions_traces_list,
+            beta_agents_sessions_turns_list,
+            beta_agents_sessions_turns_retrieve,
+            beta_agents_sessions_turns_items_list,
+            beta_agents_vaults_create,
+            beta_agents_vaults_delete,
+            beta_agents_vaults_list,
+            beta_agents_vaults_retrieve,
+            beta_agents_vaults_update,
+            beta_agents_vaults_credentials_create,
+            beta_agents_vaults_credentials_delete,
+            beta_agents_vaults_credentials_list,
+            beta_agents_vaults_credentials_retrieve,
+            beta_agents_vaults_credentials_update,
+            beta_chatkit_sessions_cancel,
+            beta_chatkit_sessions_create,
+            beta_chatkit_threads_delete,
+            beta_chatkit_threads_list,
+            beta_chatkit_threads_list_items,
+            beta_chatkit_threads_retrieve,
+            beta_responses_cancel,
+            beta_responses_compact,
+            beta_responses_create,
+            beta_responses_retrieve,
+            beta_responses_input_items_list,
+            beta_responses_input_tokens_count,
+            beta_agent_event,
+            beta_response_event,
             deleted_skill_version,
             admin_admin_api_keys_create,
             admin_admin_api_keys_delete,
