@@ -686,6 +686,14 @@ rather than text/markdown. Explicit part headers override tuple MIME; null/empty
 filename omits inferred Content-Type, unknown suffix uses octet-stream. Ordered
 file pairs retain order/repetition; map form fields have Erlang map order.
 
+Local filesystem paths follow the Erlang VM's filename encoding. Full Unicode
+path support requires `file:native_name_encoding/0` to return `utf8`; start the
+VM with `+fnu` (for example, `ERL_FLAGS="+fnu"`) when the locale does not select it.
+The SDK does not change the VM setting. Under `latin1`, ASCII paths remain usable,
+but UTF-8 binary paths and Unicode directory patterns are not a portable substitute
+for UTF-8 filename mode. This filesystem requirement is separate from UTF-8 JSON
+strings, multipart names and the unchanged bytes of uploaded file contents.
+
 The effective multipart Content-Type marker is selected after header merge.
 Without a boundary it generates one; explicit boundary stays. Only that marker
 converts an ordinary JSON map into form fields, even without files. Raw body plus

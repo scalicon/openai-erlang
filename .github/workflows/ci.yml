@@ -10,6 +10,9 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      # Minimal Erlang images may default to latin1; Unicode path tests require UTF-8 filenames.
+      ERL_FLAGS: "+fnu"
     strategy:
       fail-fast: false
       matrix:

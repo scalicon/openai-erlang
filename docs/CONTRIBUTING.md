@@ -46,9 +46,17 @@ behavioral reference documented in [README](../README.md#compatibility).
 Use Erlang/OTP 27 or later and rebar3. Run commands from the repository root.
 CI checks OTP 27, 28 and 29.
 
-Format changed Erlang files with `rebar3 fmt`. The current CI checks are:
+Unicode filesystem paths require UTF-8 filename mode. If
+`file:native_name_encoding/0` returns `latin1`, use `+fnu` when Unicode paths are
+needed. ASCII paths work without it. If the VM already reports `utf8`, no extra
+configuration is required. The full test suite includes a Unicode filesystem
+regression, so CI explicitly sets `ERL_FLAGS: "+fnu"` for the entire job.
+
+Format changed Erlang files with `rebar3 fmt`. To run the full checks locally:
 
 ```sh
+# Needed for Unicode paths only if the VM otherwise selects latin1.
+export ERL_FLAGS="${ERL_FLAGS:-} +fnu"
 rebar3 fmt --check
 rebar3 as test do check, ct
 escript tools/test_inventory.escript
