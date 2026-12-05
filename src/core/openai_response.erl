@@ -41,7 +41,16 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
 -type chat_mode() ::
     chat_completion | chat_completion_deleted | chat_chunk | chat_event | parsed_chat_completion.
 -type resource_mode() ::
-    beta_agent_event
+    webhooks_create
+    | webhooks_delete
+    | webhooks_list
+    | webhooks_retrieve
+    | webhooks_rotate_secret
+    | webhooks_test
+    | webhooks_update
+    | webhooks_event_types_list
+    | webhook_event
+    | beta_agent_event
     | beta_response_event
     | beta_agents_create
     | beta_agents_delete
@@ -410,6 +419,15 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
         (M) =:= beta_responses_retrieve orelse
         (M) =:= beta_responses_input_items_list orelse
         (M) =:= beta_responses_input_tokens_count orelse
+        (M) =:= webhooks_create orelse
+        (M) =:= webhooks_delete orelse
+        (M) =:= webhooks_list orelse
+        (M) =:= webhooks_retrieve orelse
+        (M) =:= webhooks_rotate_secret orelse
+        (M) =:= webhooks_test orelse
+        (M) =:= webhooks_update orelse
+        (M) =:= webhooks_event_types_list orelse
+        (M) =:= webhook_event orelse
         (M) =:= completion orelse (M) =:= container_create_response orelse
         (M) =:= container_list_response orelse (M) =:= container_retrieve_response orelse
         (M) =:= file_create_response orelse (M) =:= file_list_response orelse
@@ -853,6 +871,17 @@ raw_mode(_, _) ->
 
 adapt(Bytes, Mode, _) when Mode =:= file_bytes; Mode =:= media_bytes ->
     {ok, Bytes};
+adapt(Bytes, webhook_event, Meta) ->
+    %% unwrap has already authenticated these exact bytes. Unlike an HTTP resource
+    %% this always decodes JSON, without Content-Type fallback; even scalar JSON
+    %% stays inside the immutable Response returned by the local helper.
+    Data =
+        try
+            json:decode(openai_text:json_bytes(Bytes))
+        catch
+            error:_ -> throw(invalid_response)
+        end,
+    {ok, value(Bytes, webhook_event, Data, Meta)};
 adapt(Bytes, Mode, Meta) when ?RESOURCE_MODE(Mode) ->
     case model_data(Bytes, Meta) of
         {json, Data} when is_map(Data) ->
@@ -955,12 +984,12 @@ parse_buffer(Bytes, Mode, #{status := Status, headers := Headers, request_id := 
     end.
 
 -doc "Returns API data, e.g. #{<<\"id\">> => <<\"resp_1\">>}; metadata is excluded.".
--spec to_map(response()) -> map() | {error, openai:error()}.
+-spec to_map(response()) -> openai_partial_json:value() | {error, openai:error()}.
 to_map(Response) ->
     to_map(Response, #{}).
 
 -doc "Serialization defaults: API names, exclude unset; retain explicit nulls and defaults.".
--spec to_map(response(), options()) -> map() | {error, openai:error()}.
+-spec to_map(response(), options()) -> openai_partial_json:value() | {error, openai:error()}.
 to_map(#{'$openai_response' := true, mode := Mode, data := Data}, Options) when
     Mode =:= responses; Mode =:= compaction; Mode =:= input_token_count; Mode =:= stream_event
 ->
@@ -1385,6 +1414,118 @@ model_resource(Data, Mode, Opts) ->
             model(Data, Type, Opts#{unchecked => true, resource_model => true})
     end.
 
+media_type(webhooks_create) ->
+    {chat, <<"resource:types.webhooks.webhook_endpoint_with_secret:WebhookEndpointWithSecret">>};
+media_type(webhooks_delete) ->
+    {chat, <<"resource:types.webhooks.deleted_webhook_endpoint:DeletedWebhookEndpoint">>};
+media_type(webhooks_list) ->
+    {chat, <<"resource:types.webhooks.webhook_endpoint:WebhookEndpoint">>};
+media_type(webhooks_retrieve) ->
+    {chat, <<"resource:types.webhooks.webhook_endpoint:WebhookEndpoint">>};
+media_type(webhooks_rotate_secret) ->
+    {chat, <<"resource:types.webhooks.webhook_endpoint_with_secret:WebhookEndpointWithSecret">>};
+media_type(webhooks_test) ->
+    {chat, <<"resource:types.webhooks.webhook_endpoint_test_result:WebhookEndpointTestResult">>};
+media_type(webhooks_update) ->
+    {chat, <<"resource:types.webhooks.webhook_endpoint:WebhookEndpoint">>};
+media_type(webhooks_event_types_list) ->
+    {chat, <<"resource:types.webhooks.webhook_event_type_list:WebhookEventTypeList">>};
+media_type(webhook_event) ->
+    {chat_union, [
+        {<<"agent.environment.expired">>,
+            {chat,
+                <<"resource:types.webhooks.agent_environment_expired_webhook_event:AgentEnvironmentExpiredWebhookEvent">>}},
+        {<<"agent.environment.failed">>,
+            {chat,
+                <<"resource:types.webhooks.agent_environment_failed_webhook_event:AgentEnvironmentFailedWebhookEvent">>}},
+        {<<"agent.environment.ready">>,
+            {chat,
+                <<"resource:types.webhooks.agent_environment_ready_webhook_event:AgentEnvironmentReadyWebhookEvent">>}},
+        {<<"agent.environment.suspended">>,
+            {chat,
+                <<"resource:types.webhooks.agent_environment_suspended_webhook_event:AgentEnvironmentSuspendedWebhookEvent">>}},
+        {<<"agent.session.action_required">>,
+            {chat,
+                <<"resource:types.webhooks.agent_session_action_required_webhook_event:AgentSessionActionRequiredWebhookEvent">>}},
+        {<<"agent.session.created">>,
+            {chat,
+                <<"resource:types.webhooks.agent_session_created_webhook_event:AgentSessionCreatedWebhookEvent">>}},
+        {<<"agent.session.failed">>,
+            {chat,
+                <<"resource:types.webhooks.agent_session_failed_webhook_event:AgentSessionFailedWebhookEvent">>}},
+        {<<"agent.session.idle">>,
+            {chat,
+                <<"resource:types.webhooks.agent_session_idle_webhook_event:AgentSessionIdleWebhookEvent">>}},
+        {<<"agent.session.in_progress">>,
+            {chat,
+                <<"resource:types.webhooks.agent_session_in_progress_webhook_event:AgentSessionInProgressWebhookEvent">>}},
+        {<<"batch.cancelled">>,
+            {chat,
+                <<"resource:types.webhooks.batch_cancelled_webhook_event:BatchCancelledWebhookEvent">>}},
+        {<<"batch.completed">>,
+            {chat,
+                <<"resource:types.webhooks.batch_completed_webhook_event:BatchCompletedWebhookEvent">>}},
+        {<<"batch.expired">>,
+            {chat,
+                <<"resource:types.webhooks.batch_expired_webhook_event:BatchExpiredWebhookEvent">>}},
+        {<<"batch.failed">>,
+            {chat,
+                <<"resource:types.webhooks.batch_failed_webhook_event:BatchFailedWebhookEvent">>}},
+        {<<"eval.run.canceled">>,
+            {chat,
+                <<"resource:types.webhooks.eval_run_canceled_webhook_event:EvalRunCanceledWebhookEvent">>}},
+        {<<"eval.run.failed">>,
+            {chat,
+                <<"resource:types.webhooks.eval_run_failed_webhook_event:EvalRunFailedWebhookEvent">>}},
+        {<<"eval.run.succeeded">>,
+            {chat,
+                <<"resource:types.webhooks.eval_run_succeeded_webhook_event:EvalRunSucceededWebhookEvent">>}},
+        {<<"fine_tuning.job.cancelled">>,
+            {chat,
+                <<"resource:types.webhooks.fine_tuning_job_cancelled_webhook_event:FineTuningJobCancelledWebhookEvent">>}},
+        {<<"fine_tuning.job.failed">>,
+            {chat,
+                <<"resource:types.webhooks.fine_tuning_job_failed_webhook_event:FineTuningJobFailedWebhookEvent">>}},
+        {<<"fine_tuning.job.succeeded">>,
+            {chat,
+                <<"resource:types.webhooks.fine_tuning_job_succeeded_webhook_event:FineTuningJobSucceededWebhookEvent">>}},
+        {<<"live.call.incoming">>,
+            {chat,
+                <<"resource:types.webhooks.live_call_incoming_webhook_event:LiveCallIncomingWebhookEvent">>}},
+        {<<"live.transport.connected">>,
+            {chat,
+                <<"resource:types.webhooks.live_transport_connected_webhook_event:LiveTransportConnectedWebhookEvent">>}},
+        {<<"live.transport.incoming">>,
+            {chat,
+                <<"resource:types.webhooks.live_transport_incoming_webhook_event:LiveTransportIncomingWebhookEvent">>}},
+        {<<"realtime.call.incoming">>,
+            {chat,
+                <<"resource:types.webhooks.realtime_call_incoming_webhook_event:RealtimeCallIncomingWebhookEvent">>}},
+        {<<"response.cancelled">>,
+            {chat,
+                <<"resource:types.webhooks.response_cancelled_webhook_event:ResponseCancelledWebhookEvent">>}},
+        {<<"response.completed">>,
+            {chat,
+                <<"resource:types.webhooks.response_completed_webhook_event:ResponseCompletedWebhookEvent">>}},
+        {<<"response.failed">>,
+            {chat,
+                <<"resource:types.webhooks.response_failed_webhook_event:ResponseFailedWebhookEvent">>}},
+        {<<"response.incomplete">>,
+            {chat,
+                <<"resource:types.webhooks.response_incomplete_webhook_event:ResponseIncompleteWebhookEvent">>}},
+        {<<"safety.alert.created">>,
+            {chat,
+                <<"resource:types.webhooks.safety_alert_created_webhook_event:SafetyAlertCreatedWebhookEvent">>}},
+        {<<"safety.deactivation_issued">>,
+            {chat,
+                <<"resource:types.webhooks.safety_deactivation_issued_webhook_event:SafetyDeactivationIssuedWebhookEvent">>}},
+        {<<"safety.org_alert.created">>,
+            {chat,
+                <<"resource:types.webhooks.safety_org_alert_created_webhook_event:SafetyOrgAlertCreatedWebhookEvent">>}},
+        {<<"safety.warning_issued">>,
+            {chat,
+                <<"resource:types.webhooks.safety_warning_issued_webhook_event:SafetyWarningIssuedWebhookEvent">>}}
+    ]};
 media_type(beta_agents_create) ->
     {chat, <<"resource:types.beta.agent:Agent">>};
 media_type(beta_agents_delete) ->
@@ -25626,6 +25767,545 @@ checks(
                 null
             ]}}
     ];
+checks(
+    {chat,
+        <<"resource:types.webhooks.agent_environment_expired_webhook_event:AgentEnvironmentExpiredWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.agent_environment_expired_webhook_event:Data">>}},
+        {<<"object">>, {enum, [<<"event">>]}},
+        {<<"type">>, {enum, [<<"agent.environment.expired">>]}}
+    ];
+checks({chat, <<"resource:types.webhooks.agent_environment_expired_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.agent_environment_failed_webhook_event:AgentEnvironmentFailedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.agent_environment_failed_webhook_event:Data">>}},
+        {<<"object">>, {enum, [<<"event">>]}},
+        {<<"type">>, {enum, [<<"agent.environment.failed">>]}}
+    ];
+checks({chat, <<"resource:types.webhooks.agent_environment_failed_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.agent_environment_ready_webhook_event:AgentEnvironmentReadyWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.agent_environment_ready_webhook_event:Data">>}},
+        {<<"object">>, {enum, [<<"event">>]}},
+        {<<"type">>, {enum, [<<"agent.environment.ready">>]}}
+    ];
+checks({chat, <<"resource:types.webhooks.agent_environment_ready_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.agent_environment_suspended_webhook_event:AgentEnvironmentSuspendedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.agent_environment_suspended_webhook_event:Data">>}},
+        {<<"object">>, {enum, [<<"event">>]}},
+        {<<"type">>, {enum, [<<"agent.environment.suspended">>]}}
+    ];
+checks({chat, <<"resource:types.webhooks.agent_environment_suspended_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.agent_session_action_required_webhook_event:AgentSessionActionRequiredWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.agent_session_action_required_webhook_event:Data">>}},
+        {<<"object">>, {enum, [<<"event">>]}},
+        {<<"type">>, {enum, [<<"agent.session.action_required">>]}}
+    ];
+checks({chat, <<"resource:types.webhooks.agent_session_action_required_webhook_event:Data">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"required_action">>,
+            {model,
+                <<"resource:types.webhooks.agent_session_action_required_webhook_event:DataRequiredAction">>}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.webhooks.agent_session_action_required_webhook_event:DataRequiredAction">>}
+) ->
+    [
+        {<<"type">>,
+            {enum, [
+                <<"computer_use_approval_request">>,
+                <<"mcp_approval_request">>,
+                <<"function_call">>,
+                <<"environment_connection">>
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.webhooks.agent_session_created_webhook_event:AgentSessionCreatedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.agent_session_created_webhook_event:Data">>}},
+        {<<"object">>, {enum, [<<"event">>]}},
+        {<<"type">>, {enum, [<<"agent.session.created">>]}}
+    ];
+checks({chat, <<"resource:types.webhooks.agent_session_created_webhook_event:Data">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"environment_type">>, string},
+        {<<"connect">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.webhooks.agent_session_created_webhook_event:DataConnect">>},
+                null
+            ]}},
+        {<<"environment_id">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.agent_session_created_webhook_event:DataConnect">>}) ->
+    [{<<"remote_url">>, string}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.agent_session_failed_webhook_event:AgentSessionFailedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.agent_session_failed_webhook_event:Data">>}},
+        {<<"object">>, {enum, [<<"event">>]}},
+        {<<"type">>, {enum, [<<"agent.session.failed">>]}}
+    ];
+checks({chat, <<"resource:types.webhooks.agent_session_failed_webhook_event:Data">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"environment_type">>, string},
+        {<<"environment_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.webhooks.agent_session_idle_webhook_event:AgentSessionIdleWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>, {model, <<"resource:types.webhooks.agent_session_idle_webhook_event:Data">>}},
+        {<<"object">>, {enum, [<<"event">>]}},
+        {<<"type">>, {enum, [<<"agent.session.idle">>]}}
+    ];
+checks({chat, <<"resource:types.webhooks.agent_session_idle_webhook_event:Data">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"environment_type">>, string},
+        {<<"environment_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.webhooks.agent_session_in_progress_webhook_event:AgentSessionInProgressWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.agent_session_in_progress_webhook_event:Data">>}},
+        {<<"object">>, {enum, [<<"event">>]}},
+        {<<"type">>, {enum, [<<"agent.session.in_progress">>]}}
+    ];
+checks({chat, <<"resource:types.webhooks.agent_session_in_progress_webhook_event:Data">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"environment_type">>, string},
+        {<<"environment_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.webhooks.batch_cancelled_webhook_event:BatchCancelledWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>, {model, <<"resource:types.webhooks.batch_cancelled_webhook_event:Data">>}},
+        {<<"type">>, {enum, [<<"batch.cancelled">>]}},
+        {<<"object">>, {one_of, [{enum, [<<"event">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.batch_cancelled_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat, <<"resource:types.webhooks.batch_completed_webhook_event:BatchCompletedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>, {model, <<"resource:types.webhooks.batch_completed_webhook_event:Data">>}},
+        {<<"type">>, {enum, [<<"batch.completed">>]}},
+        {<<"object">>, {one_of, [{enum, [<<"event">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.batch_completed_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks({chat, <<"resource:types.webhooks.batch_expired_webhook_event:BatchExpiredWebhookEvent">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>, {model, <<"resource:types.webhooks.batch_expired_webhook_event:Data">>}},
+        {<<"type">>, {enum, [<<"batch.expired">>]}},
+        {<<"object">>, {one_of, [{enum, [<<"event">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.batch_expired_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks({chat, <<"resource:types.webhooks.batch_failed_webhook_event:BatchFailedWebhookEvent">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>, {model, <<"resource:types.webhooks.batch_failed_webhook_event:Data">>}},
+        {<<"type">>, {enum, [<<"batch.failed">>]}},
+        {<<"object">>, {one_of, [{enum, [<<"event">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.batch_failed_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks({chat, <<"resource:types.webhooks.deleted_webhook_endpoint:DeletedWebhookEndpoint">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"webhook_endpoint.deleted">>]}}
+    ];
+checks({chat, <<"resource:types.webhooks.eval_run_canceled_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.eval_run_canceled_webhook_event:EvalRunCanceledWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>, {model, <<"resource:types.webhooks.eval_run_canceled_webhook_event:Data">>}},
+        {<<"type">>, {enum, [<<"eval.run.canceled">>]}},
+        {<<"object">>, {one_of, [{enum, [<<"event">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.eval_run_failed_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat, <<"resource:types.webhooks.eval_run_failed_webhook_event:EvalRunFailedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>, {model, <<"resource:types.webhooks.eval_run_failed_webhook_event:Data">>}},
+        {<<"type">>, {enum, [<<"eval.run.failed">>]}},
+        {<<"object">>, {one_of, [{enum, [<<"event">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.eval_run_succeeded_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.eval_run_succeeded_webhook_event:EvalRunSucceededWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>, {model, <<"resource:types.webhooks.eval_run_succeeded_webhook_event:Data">>}},
+        {<<"type">>, {enum, [<<"eval.run.succeeded">>]}},
+        {<<"object">>, {one_of, [{enum, [<<"event">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.fine_tuning_job_cancelled_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.fine_tuning_job_cancelled_webhook_event:FineTuningJobCancelledWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.fine_tuning_job_cancelled_webhook_event:Data">>}},
+        {<<"type">>, {enum, [<<"fine_tuning.job.cancelled">>]}},
+        {<<"object">>, {one_of, [{enum, [<<"event">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.fine_tuning_job_failed_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.fine_tuning_job_failed_webhook_event:FineTuningJobFailedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.fine_tuning_job_failed_webhook_event:Data">>}},
+        {<<"type">>, {enum, [<<"fine_tuning.job.failed">>]}},
+        {<<"object">>, {one_of, [{enum, [<<"event">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.fine_tuning_job_succeeded_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.fine_tuning_job_succeeded_webhook_event:FineTuningJobSucceededWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.fine_tuning_job_succeeded_webhook_event:Data">>}},
+        {<<"type">>, {enum, [<<"fine_tuning.job.succeeded">>]}},
+        {<<"object">>, {one_of, [{enum, [<<"event">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.live_call_incoming_webhook_event:Data">>}) ->
+    [
+        {<<"session_id">>, string},
+        {<<"sip_headers">>,
+            {array,
+                {model,
+                    <<"resource:types.webhooks.live_call_incoming_webhook_event:DataSipHeader">>}}},
+        {<<"sip_media_security">>, {one_of, [{enum, [<<"rtp">>, <<"srtp">>]}, string, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.live_call_incoming_webhook_event:DataSipHeader">>}) ->
+    [
+        {<<"name">>, string},
+        {<<"value">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.webhooks.live_call_incoming_webhook_event:LiveCallIncomingWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>, {model, <<"resource:types.webhooks.live_call_incoming_webhook_event:Data">>}},
+        {<<"type">>, {enum, [<<"live.call.incoming">>]}},
+        {<<"object">>, {one_of, [{enum, [<<"event">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.live_transport_connected_webhook_event:Data">>}) ->
+    [
+        {<<"session_id">>, string},
+        {<<"type">>, {enum, [<<"webrtc">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.webhooks.live_transport_connected_webhook_event:LiveTransportConnectedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.live_transport_connected_webhook_event:Data">>}},
+        {<<"object">>, {enum, [<<"event">>]}},
+        {<<"type">>, {enum, [<<"live.transport.connected">>]}}
+    ];
+checks({chat, <<"resource:types.webhooks.live_transport_incoming_webhook_event:Data">>}) ->
+    [
+        {<<"session_id">>, string},
+        {<<"sip_headers">>,
+            {array,
+                {model,
+                    <<"resource:types.webhooks.live_transport_incoming_webhook_event:DataSipHeader">>}}},
+        {<<"type">>, {enum, [<<"sip">>]}},
+        {<<"sip_media_security">>, {one_of, [{enum, [<<"rtp">>, <<"srtp">>]}, string, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.live_transport_incoming_webhook_event:DataSipHeader">>}) ->
+    [
+        {<<"name">>, string},
+        {<<"value">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.webhooks.live_transport_incoming_webhook_event:LiveTransportIncomingWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.live_transport_incoming_webhook_event:Data">>}},
+        {<<"type">>, {enum, [<<"live.transport.incoming">>]}},
+        {<<"object">>, {one_of, [{enum, [<<"event">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.realtime_call_incoming_webhook_event:Data">>}) ->
+    [
+        {<<"call_id">>, string},
+        {<<"sip_headers">>,
+            {array,
+                {model,
+                    <<"resource:types.webhooks.realtime_call_incoming_webhook_event:DataSipHeader">>}}},
+        {<<"sip_media_security">>, {one_of, [{enum, [<<"rtp">>, <<"srtp">>]}, string, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.realtime_call_incoming_webhook_event:DataSipHeader">>}) ->
+    [
+        {<<"name">>, string},
+        {<<"value">>, string}
+    ];
+checks(
+    {chat,
+        <<"resource:types.webhooks.realtime_call_incoming_webhook_event:RealtimeCallIncomingWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.realtime_call_incoming_webhook_event:Data">>}},
+        {<<"type">>, {enum, [<<"realtime.call.incoming">>]}},
+        {<<"object">>, {one_of, [{enum, [<<"event">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.response_cancelled_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.response_cancelled_webhook_event:ResponseCancelledWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>, {model, <<"resource:types.webhooks.response_cancelled_webhook_event:Data">>}},
+        {<<"type">>, {enum, [<<"response.cancelled">>]}},
+        {<<"object">>, {one_of, [{enum, [<<"event">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.response_completed_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.response_completed_webhook_event:ResponseCompletedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>, {model, <<"resource:types.webhooks.response_completed_webhook_event:Data">>}},
+        {<<"type">>, {enum, [<<"response.completed">>]}},
+        {<<"object">>, {one_of, [{enum, [<<"event">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.response_failed_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat, <<"resource:types.webhooks.response_failed_webhook_event:ResponseFailedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>, {model, <<"resource:types.webhooks.response_failed_webhook_event:Data">>}},
+        {<<"type">>, {enum, [<<"response.failed">>]}},
+        {<<"object">>, {one_of, [{enum, [<<"event">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.response_incomplete_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.response_incomplete_webhook_event:ResponseIncompleteWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>, {model, <<"resource:types.webhooks.response_incomplete_webhook_event:Data">>}},
+        {<<"type">>, {enum, [<<"response.incomplete">>]}},
+        {<<"object">>, {one_of, [{enum, [<<"event">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.safety_alert_created_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.safety_alert_created_webhook_event:SafetyAlertCreatedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.safety_alert_created_webhook_event:Data">>}},
+        {<<"object">>, {enum, [<<"event">>]}},
+        {<<"type">>, {enum, [<<"safety.alert.created">>]}}
+    ];
+checks({chat, <<"resource:types.webhooks.safety_deactivation_issued_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.safety_deactivation_issued_webhook_event:SafetyDeactivationIssuedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.safety_deactivation_issued_webhook_event:Data">>}},
+        {<<"object">>, {enum, [<<"event">>]}},
+        {<<"type">>, {enum, [<<"safety.deactivation_issued">>]}}
+    ];
+checks({chat, <<"resource:types.webhooks.safety_org_alert_created_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.safety_org_alert_created_webhook_event:SafetyOrgAlertCreatedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.safety_org_alert_created_webhook_event:Data">>}},
+        {<<"object">>, {enum, [<<"event">>]}},
+        {<<"type">>, {enum, [<<"safety.org_alert.created">>]}}
+    ];
+checks({chat, <<"resource:types.webhooks.safety_warning_issued_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.safety_warning_issued_webhook_event:SafetyWarningIssuedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.safety_warning_issued_webhook_event:Data">>}},
+        {<<"object">>, {enum, [<<"event">>]}},
+        {<<"type">>, {enum, [<<"safety.warning_issued">>]}}
+    ];
+checks({chat, <<"resource:types.webhooks.webhook_endpoint:WebhookEndpoint">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"event_types">>, {array, string}},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"webhook_endpoint">>]}},
+        {<<"signing_secret_hint">>, {one_of, [string, null]}},
+        {<<"url">>, string},
+        {<<"updated_at">>, {one_of, [integer, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.webhooks.webhook_endpoint_test_result:WebhookEndpointTestResult">>}
+) ->
+    [
+        {<<"event_type">>, string},
+        {<<"object">>, {enum, [<<"webhook_endpoint.test">>]}},
+        {<<"status_code">>, integer},
+        {<<"success">>, {enum, [true]}},
+        {<<"webhook_endpoint_id">>, string}
+    ];
+checks(
+    {chat, <<"resource:types.webhooks.webhook_endpoint_with_secret:WebhookEndpointWithSecret">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"event_types">>, {array, string}},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"webhook_endpoint">>]}},
+        {<<"signing_secret">>, string},
+        {<<"signing_secret_hint">>, {one_of, [string, null]}},
+        {<<"url">>, string},
+        {<<"updated_at">>, {one_of, [integer, null]}}
+    ];
+checks({chat, <<"resource:types.webhooks.webhook_event_type_list:WebhookEventTypeList">>}) ->
+    [
+        {<<"data">>, {array, string}},
+        {<<"object">>, {enum, [<<"list">>]}}
+    ];
 checks(_) ->
     [].
 
@@ -47049,6 +47729,546 @@ fields(
         {<<"type">>, <<"type">>, required, raw},
         {<<"agent">>, <<"agent">>, null,
             {chat, <<"resource:types.beta.beta_response_web_search_call_searching_event:Agent">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.webhooks.agent_environment_expired_webhook_event:AgentEnvironmentExpiredWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.agent_environment_expired_webhook_event:Data">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.agent_environment_expired_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.agent_environment_failed_webhook_event:AgentEnvironmentFailedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.agent_environment_failed_webhook_event:Data">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.agent_environment_failed_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.agent_environment_ready_webhook_event:AgentEnvironmentReadyWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.agent_environment_ready_webhook_event:Data">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.agent_environment_ready_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.agent_environment_suspended_webhook_event:AgentEnvironmentSuspendedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.agent_environment_suspended_webhook_event:Data">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.agent_environment_suspended_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.agent_session_action_required_webhook_event:AgentSessionActionRequiredWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.agent_session_action_required_webhook_event:Data">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.agent_session_action_required_webhook_event:Data">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"required_action">>, <<"required_action">>, required,
+            {chat,
+                <<"resource:types.webhooks.agent_session_action_required_webhook_event:DataRequiredAction">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.webhooks.agent_session_action_required_webhook_event:DataRequiredAction">>}
+) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.agent_session_created_webhook_event:AgentSessionCreatedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.agent_session_created_webhook_event:Data">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.agent_session_created_webhook_event:Data">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"environment_type">>, <<"environment_type">>, required, raw},
+        {<<"connect">>, <<"connect">>, null,
+            {chat, <<"resource:types.webhooks.agent_session_created_webhook_event:DataConnect">>}},
+        {<<"environment_id">>, <<"environment_id">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.agent_session_created_webhook_event:DataConnect">>}) ->
+    [{<<"remote_url">>, <<"remote_url">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.agent_session_failed_webhook_event:AgentSessionFailedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.agent_session_failed_webhook_event:Data">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.agent_session_failed_webhook_event:Data">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"environment_type">>, <<"environment_type">>, required, raw},
+        {<<"environment_id">>, <<"environment_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.webhooks.agent_session_idle_webhook_event:AgentSessionIdleWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.agent_session_idle_webhook_event:Data">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.agent_session_idle_webhook_event:Data">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"environment_type">>, <<"environment_type">>, required, raw},
+        {<<"environment_id">>, <<"environment_id">>, null, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.webhooks.agent_session_in_progress_webhook_event:AgentSessionInProgressWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.agent_session_in_progress_webhook_event:Data">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.agent_session_in_progress_webhook_event:Data">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"environment_type">>, <<"environment_type">>, required, raw},
+        {<<"environment_id">>, <<"environment_id">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.webhooks.batch_cancelled_webhook_event:BatchCancelledWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.batch_cancelled_webhook_event:Data">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"object">>, <<"object">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.batch_cancelled_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat, <<"resource:types.webhooks.batch_completed_webhook_event:BatchCompletedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.batch_completed_webhook_event:Data">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"object">>, <<"object">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.batch_completed_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields({chat, <<"resource:types.webhooks.batch_expired_webhook_event:BatchExpiredWebhookEvent">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.batch_expired_webhook_event:Data">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"object">>, <<"object">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.batch_expired_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields({chat, <<"resource:types.webhooks.batch_failed_webhook_event:BatchFailedWebhookEvent">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.batch_failed_webhook_event:Data">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"object">>, <<"object">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.batch_failed_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields({chat, <<"resource:types.webhooks.deleted_webhook_endpoint:DeletedWebhookEndpoint">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.eval_run_canceled_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.eval_run_canceled_webhook_event:EvalRunCanceledWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.eval_run_canceled_webhook_event:Data">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"object">>, <<"object">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.eval_run_failed_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat, <<"resource:types.webhooks.eval_run_failed_webhook_event:EvalRunFailedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.eval_run_failed_webhook_event:Data">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"object">>, <<"object">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.eval_run_succeeded_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.eval_run_succeeded_webhook_event:EvalRunSucceededWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.eval_run_succeeded_webhook_event:Data">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"object">>, <<"object">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.fine_tuning_job_cancelled_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.fine_tuning_job_cancelled_webhook_event:FineTuningJobCancelledWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.fine_tuning_job_cancelled_webhook_event:Data">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"object">>, <<"object">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.fine_tuning_job_failed_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.fine_tuning_job_failed_webhook_event:FineTuningJobFailedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.fine_tuning_job_failed_webhook_event:Data">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"object">>, <<"object">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.fine_tuning_job_succeeded_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.fine_tuning_job_succeeded_webhook_event:FineTuningJobSucceededWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.fine_tuning_job_succeeded_webhook_event:Data">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"object">>, <<"object">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.live_call_incoming_webhook_event:Data">>}) ->
+    [
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"sip_headers">>, <<"sip_headers">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.webhooks.live_call_incoming_webhook_event:DataSipHeader">>}}},
+        {<<"sip_media_security">>, <<"sip_media_security">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.live_call_incoming_webhook_event:DataSipHeader">>}) ->
+    [
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"value">>, <<"value">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.webhooks.live_call_incoming_webhook_event:LiveCallIncomingWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.live_call_incoming_webhook_event:Data">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"object">>, <<"object">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.live_transport_connected_webhook_event:Data">>}) ->
+    [
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.webhooks.live_transport_connected_webhook_event:LiveTransportConnectedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.live_transport_connected_webhook_event:Data">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.live_transport_incoming_webhook_event:Data">>}) ->
+    [
+        {<<"session_id">>, <<"session_id">>, required, raw},
+        {<<"sip_headers">>, <<"sip_headers">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.webhooks.live_transport_incoming_webhook_event:DataSipHeader">>}}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"sip_media_security">>, <<"sip_media_security">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.live_transport_incoming_webhook_event:DataSipHeader">>}) ->
+    [
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"value">>, <<"value">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.webhooks.live_transport_incoming_webhook_event:LiveTransportIncomingWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.live_transport_incoming_webhook_event:Data">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"object">>, <<"object">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.realtime_call_incoming_webhook_event:Data">>}) ->
+    [
+        {<<"call_id">>, <<"call_id">>, required, raw},
+        {<<"sip_headers">>, <<"sip_headers">>, required,
+            {list,
+                {chat,
+                    <<"resource:types.webhooks.realtime_call_incoming_webhook_event:DataSipHeader">>}}},
+        {<<"sip_media_security">>, <<"sip_media_security">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.realtime_call_incoming_webhook_event:DataSipHeader">>}) ->
+    [
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"value">>, <<"value">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.webhooks.realtime_call_incoming_webhook_event:RealtimeCallIncomingWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.realtime_call_incoming_webhook_event:Data">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"object">>, <<"object">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.response_cancelled_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.response_cancelled_webhook_event:ResponseCancelledWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.response_cancelled_webhook_event:Data">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"object">>, <<"object">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.response_completed_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.response_completed_webhook_event:ResponseCompletedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.response_completed_webhook_event:Data">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"object">>, <<"object">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.response_failed_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat, <<"resource:types.webhooks.response_failed_webhook_event:ResponseFailedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.response_failed_webhook_event:Data">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"object">>, <<"object">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.response_incomplete_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.response_incomplete_webhook_event:ResponseIncompleteWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.response_incomplete_webhook_event:Data">>}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"object">>, <<"object">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.safety_alert_created_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.safety_alert_created_webhook_event:SafetyAlertCreatedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.safety_alert_created_webhook_event:Data">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.safety_deactivation_issued_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.safety_deactivation_issued_webhook_event:SafetyDeactivationIssuedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.safety_deactivation_issued_webhook_event:Data">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.safety_org_alert_created_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.safety_org_alert_created_webhook_event:SafetyOrgAlertCreatedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.safety_org_alert_created_webhook_event:Data">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.safety_warning_issued_webhook_event:Data">>}) ->
+    [{<<"id">>, <<"id">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.webhooks.safety_warning_issued_webhook_event:SafetyWarningIssuedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"data">>, <<"data">>, required,
+            {chat, <<"resource:types.webhooks.safety_warning_issued_webhook_event:Data">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.webhook_endpoint:WebhookEndpoint">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"event_types">>, <<"event_types">>, required, {list, raw}},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"signing_secret_hint">>, <<"signing_secret_hint">>, null, raw},
+        {<<"url">>, <<"url">>, required, raw},
+        {<<"updated_at">>, <<"updated_at">>, null, raw}
+    ];
+fields(
+    {chat, <<"resource:types.webhooks.webhook_endpoint_test_result:WebhookEndpointTestResult">>}
+) ->
+    [
+        {<<"event_type">>, <<"event_type">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"status_code">>, <<"status_code">>, required, raw},
+        {<<"success">>, <<"success">>, required, raw},
+        {<<"webhook_endpoint_id">>, <<"webhook_endpoint_id">>, required, raw}
+    ];
+fields(
+    {chat, <<"resource:types.webhooks.webhook_endpoint_with_secret:WebhookEndpointWithSecret">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"event_types">>, <<"event_types">>, required, {list, raw}},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"signing_secret">>, <<"signing_secret">>, required, raw},
+        {<<"signing_secret_hint">>, <<"signing_secret_hint">>, null, raw},
+        {<<"url">>, <<"url">>, required, raw},
+        {<<"updated_at">>, <<"updated_at">>, null, raw}
+    ];
+fields({chat, <<"resource:types.webhooks.webhook_event_type_list:WebhookEventTypeList">>}) ->
+    [
+        {<<"data">>, <<"data">>, required, {list, raw}},
+        {<<"object">>, <<"object">>, required, raw}
     ];
 fields(compaction) ->
     required([<<"id">>, <<"created_at">>, <<"object">>]) ++

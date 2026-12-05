@@ -9228,6 +9228,27 @@ fields(
     <<"openai.types.beta.response_create_params:ToolChoiceBetaSpecificProgrammaticToolCallingParam">>
 ) ->
     #{<<"type">> => raw};
+fields(<<"openai.types.webhooks.webhook_create_params:WebhookCreateParams">>) ->
+    #{
+        <<"event_types">> => {list, raw},
+        <<"name">> => raw,
+        <<"url">> => raw
+    };
+fields(<<"openai.types.webhooks.webhook_list_params:WebhookListParams">>) ->
+    #{
+        <<"after">> => raw,
+        <<"limit">> => raw
+    };
+fields(<<"openai.types.webhooks.webhook_rotate_secret_params:WebhookRotateSecretParams">>) ->
+    #{<<"keep_old_secret_active_for_24_hours">> => raw};
+fields(<<"openai.types.webhooks.webhook_test_params:WebhookTestParams">>) ->
+    #{<<"event_type">> => raw};
+fields(<<"openai.types.webhooks.webhook_update_params:WebhookUpdateParams">>) ->
+    #{
+        <<"event_types">> => {list, raw},
+        <<"name">> => raw,
+        <<"url">> => raw
+    };
 fields(_) ->
     #{}.
 
@@ -9344,6 +9365,15 @@ materializes(Mode) ->
         beta_responses_input_tokens_count,
         beta_agent_event,
         beta_response_event,
+        webhooks_create,
+        webhooks_delete,
+        webhooks_list,
+        webhooks_retrieve,
+        webhooks_rotate_secret,
+        webhooks_test,
+        webhooks_update,
+        webhooks_event_types_list,
+        webhook_event,
         deleted_skill_version,
         admin_admin_api_keys_create,
         admin_admin_api_keys_delete,

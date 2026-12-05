@@ -195,6 +195,7 @@ other outcomes. Additional SDK-specific examples use the same Client:
 | Containers, Conversations, Decisions, Skills, Safety, signaling and provenance | [Platform examples](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/platform_resources.erl), [API](docs/API.md#platform-resources) |
 | Organization administration | [Admin example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/admin_organization.erl), [API](docs/API.md#organization-administration) |
 | Agents, ChatKit and Beta Responses — development only, not in 0.1.0 | [API](docs/API.md#agents-chatkit-and-beta-responses-unreleased), [helpers](docs/HELPERS.md#agents-workflows-unreleased), [example](examples/README.md#agents-workflows-unreleased). ChatKit positive live coverage remains unverified. |
+| Webhook endpoint management and event unwrap — development only, not in 0.1.0 | [API](docs/API.md#webhook-endpoints-and-events-development), [helpers](docs/HELPERS.md#webhook-unwrap-development), [example](examples/README.md#local-webhook-verification) |
 
 Polling/upload helpers can make multiple requests and do not roll back remote
 uploads. Ordinary Responses/Chat calls expose tool calls without executing them;
@@ -760,7 +761,11 @@ The result is `ok` or `{error, Error}`. Tolerance is in **seconds**, default 300
 The secret snapshot works after Client close and is never an API credential.
 See [webhooks](docs/API.md#webhooks) and the [synthetic local example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/webhook_signature.erl).
 
-**TODO: webhook `unwrap` and typed event models are not implemented.**
+Development adds `openai_webhooks:unwrap/3,4`, pinned event schemas and project
+webhook endpoint management; these additions are not in published 0.1.0.
+See the [API](docs/API.md#webhook-endpoints-and-events-development) and
+[unwrap helper](docs/HELPERS.md#webhook-unwrap-development). Local verification
+and synthetic fixtures do not establish authentic delivery coverage.
 
 ## Handling errors
 

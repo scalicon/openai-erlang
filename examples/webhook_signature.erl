@@ -35,6 +35,11 @@ run() ->
             {<<"webhook-signature">>, <<"v1,", Signature/binary>>}
         ],
         ok = openai_webhooks:verify_signature(Client, Body, Headers),
+        %% Development unwrap is local too; these are synthetic bytes, not a
+        %% live delivery. The immutable Response has no close/release operation.
+        {ok, Event} = openai_webhooks:unwrap(Client, Body, Headers),
+        #{<<"message">> := <<"hello">>} = openai_response:to_map(Event),
+        Body = openai_response:body(Event),
         {ok, Derived} = openai:copy(Client, #{webhook_secret => <<"other-synthetic-secret">>}),
         ok = openai_webhooks:verify_signature(Derived, Body, Headers, #{secret => Secret}),
         {error, #{kind := invalid_webhook_signature}} =

@@ -8,6 +8,7 @@ and Page accessors remain in API.md. A name containing `parse`, `stream` or
 performs one direct HTTP operation.
 
 - [Agents workflows (unreleased)](#agents-workflows-unreleased)
+- [Webhook unwrap (development)](#webhook-unwrap-development)
 - [Buffered structured parsing](#buffered-structured-parsing)
 - [Responses SSE streams](#responses-sse-streams)
 - [Chat streaming helpers](#chat-streaming-helpers)
@@ -17,6 +18,43 @@ performs one direct HTTP operation.
 - [Vector-store workflows](#vector-store-workflows)
 - [Iteration and lifetime helpers](#iteration-and-lifetime-helpers)
 - [Pure accumulators](#pure-accumulators)
+
+## Webhook unwrap (development)
+
+`openai_webhooks:unwrap(Client, OriginalBytes, Headers)` and `/4` with
+`#{secret => Secret}` verify the original signed UTF-8 bytes **before** JSON
+parsing. They return `{ok, Response}` or a safe error. No HTTP requests, callbacks,
+polling, retries, additional processes or remote resources are involved. This
+development helper is not in published 0.1.0; signature verification already is.
+
+```erlang
+{ok, Event} = openai_webhooks:unwrap(Client, OriginalBytes, IncomingHeaders),
+openai_response:to_map(Event).
+```
+
+The receiver supplies the untouched body and ordered header pairs. The only unwrap
+option is `secret`; absent/null/undefined inherits the Client snapshot, and an
+explicit binary overrides it. There is no tolerance override here; the existing
+`openai_webhooks:verify_signature/4` separately supports tolerance in seconds.
+Invalid signatures retain the verifier's safe errors and take precedence over
+malformed JSON. Signed malformed JSON returns `invalid_response`, intentionally
+mapping Python's JSON decoding exception to an SDK error tuple.
+
+Response is immutable, needs no close, retains the original bytes via
+`openai_response:body/1`, and remains usable after Client close. Its metadata has
+undefined status/request_id and empty HTTP response headers: an inbound event is
+not an outbound API response. Repeating unwrap does local verification/parsing,
+not an HTTP request or a shared cache. Do not call the raw-response parser on this
+already-parsed Response. The local helper also works after Client close.
+
+The pinned event model union preserves extras, including passive events from
+deprecated producers; it does not restore their removed HTTP endpoints. Unknown
+events and JSON values follow pinned construction behavior without strict Pydantic
+validation or automatic tool execution. Webhook receiver hosting and persistent
+event-ID deduplication are application responsibilities, not provided helpers.
+For a signed non-object JSON value, `openai_response:to_map/1` returns that value
+(including false, zero, empty or null). Python can return the bare scalar/list;
+Erlang keeps it inside the agreed immutable Response, with its original bytes.
 
 ## Shared rules
 

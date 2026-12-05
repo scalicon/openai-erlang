@@ -1339,7 +1339,59 @@ See the [runnable synthetic example](https://github.com/scalicon/openai-erlang/b
 [detailed contract](CONTRACTS.md#webhook-verification).
 Python counterparts: synchronous `client.webhooks.verify_signature(...)` on both
 [`OpenAI` and `AsyncOpenAI`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/webhooks/webhooks.py#L505).
-`unwrap` and webhook event models are not implemented.
+### Webhook endpoints and events (development)
+
+The following additions are development APIs, not part of published 0.1.0.
+They use an ordinary project bearer credential; no automatic Admin-key fallback.
+Endpoint IDs are nonempty binaries. Params accept known atom or binary keys;
+unknown keys are rejected, with `extra_body` available for explicit wire extras.
+
+| Erlang API | Required/optional Params | HTTP / normal result |
+|---|---|---|
+| `openai_webhooks:create/2,3` | Required `name`, `url`, `event_types` | POST `/webhook_endpoints`; Response with signing secret |
+| `openai_webhooks:retrieve/2,3` | Endpoint ID | GET `/webhook_endpoints/{id}`; Response |
+| `openai_webhooks:update/3,4` | Endpoint ID, optional `name`, `url`, `event_types` | POST `/webhook_endpoints/{id}`; Response |
+| `openai_webhooks:list/1,2,3` | Optional `'after'` (binary/null), `limit` (integer) | GET `/webhook_endpoints`; cursor Page |
+| `openai_webhooks:delete/2,3` | Endpoint ID | DELETE `/webhook_endpoints/{id}`; deleted-object Response |
+| `openai_webhooks:rotate_secret/2,3,4` | Endpoint ID, optional `keep_old_secret_active_for_24_hours` | POST `/webhook_endpoints/{id}/rotate_secret`; Response with new secret |
+| `openai_webhooks:test/3,4` | Endpoint ID, required `event_type` | POST `/webhook_endpoints/{id}/test`; test-result Response |
+| `openai_webhooks_event_types:list/1,2` | No Params | GET `/webhook_event_types`; ordinary Response, not Page |
+
+Signatures put Client first, endpoint ID next where needed, Params next where
+listed, Options last. For `list/2` and `rotate_secret/3` the last map is Params;
+use `/3` and `/4` respectively for request Options. No-Params overloads omit server
+defaults. List has a server default limit of 20; the SDK does not inject it.
+Update replaces the entire supplied event-types set. Rotation defaults to immediate
+old-secret invalidation; explicit true keeps it valid for 24 hours.
+
+Each method supports normal, raw and Body through `request_options()` with its
+finite `response_mode`: `webhooks_create`, `webhooks_retrieve`, `webhooks_update`,
+`webhooks_delete`, `webhooks_rotate_secret`, `webhooks_test`,
+`webhooks_event_types_list`, and `page` for endpoint lists. For example:
+
+```erlang
+{ok, EndpointBody} = openai_webhooks:retrieve(
+    Client,
+    <<"whe_owned_example">>,
+    #{response_mode => {body, webhooks_retrieve}}
+),
+try
+    {ok, Endpoint} = openai_body:parse(EndpointBody),
+    openai_response:to_map(Endpoint)
+after
+    ok = openai_body:release(EndpointBody)
+end.
+```
+
+Options, limits, errors and lifecycle follow the existing per-resource contracts:
+normal returns immutable Response/Page; raw parses without a second HTTP request;
+Body requires release. These JSON endpoints do not return semantic SSE streams.
+Webhook testing returns `success=true` when the test completed, even if the receiver
+returned an error status; inspect `status_code` and the actual delivery separately.
+Create/rotation return sensitive signing secrets: never log their bodies or persist
+unredacted captures. Deleting an endpoint is a remote operation, not Client cleanup.
+
+Local event parsing is described under [webhook unwrap](HELPERS.md#webhook-unwrap-development).
 
 ## Response values
 

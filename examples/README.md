@@ -797,6 +797,11 @@ No environment key is required. Each example closes its Client in `try/after`.
 
 ## Local webhook verification
 
+The checkout example also exercises development `openai_webhooks:unwrap/3` and
+retains original bytes in an immutable Response. This addition is not in published
+0.1.0. It signs synthetic data locally; no public receiver, real key or authentic
+OpenAI delivery is involved. No remote objects are created.
+
 This example signs synthetic bytes and verifies them through the public API,
 including an override, tampering and verification after Client close. It makes
 no network request and is not evidence of an authentic OpenAI webhook delivery.

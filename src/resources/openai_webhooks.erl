@@ -3,11 +3,37 @@
 
 -module(openai_webhooks).
 
--moduledoc "Local verification of original webhook bytes; no JSON parsing or HTTP request.".
+-moduledoc "Project webhook endpoints and local verification/parsing of original signed bytes.".
 
 -export([verify_signature/3, verify_signature/4]).
+-export([unwrap/3, unwrap/4]).
+-export([list/1, rotate_secret/2]).
 
+-export_type([unwrap_options/0]).
 -export_type([headers/0, options/0]).
+
+%% Local only: null/undefined inherit the immutable Client secret. There is no
+%% tolerance override here; verify_signature/4 retains its separate contract.
+-type unwrap_options() :: #{secret => binary() | null | undefined}.
+
+-export([
+    create/2, create/3,
+    delete/2, delete/3,
+    list/2, list/3,
+    retrieve/2, retrieve/3,
+    rotate_secret/3, rotate_secret/4,
+    test/3, test/4,
+    update/3, update/4
+]).
+
+-export_type([
+    request_options/0,
+    create_params/0,
+    list_params/0,
+    rotate_secret_params/0,
+    test_params/0,
+    update_params/0
+]).
 
 -ifdef(TEST).
 
@@ -294,3 +320,252 @@ utf8(_) ->
 -spec failure(invalid_argument | invalid_webhook_signature) -> {error, openai:error()}.
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Webhook verification failed">>}}.
+
+-type request_options() :: openai_request:resource_options().
+
+%% Wire enum values: ["batch.completed", "batch.failed", "batch.expired", "batch.cancelled", "response.completed", "response.failed", "response.cancelled", "response.incomplete", "eval.run.succeeded", "eval.run.failed", "eval.run.canceled", "fine_tuning.job.succeeded", "fine_tuning.job.failed", "fine_tuning.job.cancelled", "realtime.call.incoming", "video.completed", "video.failed", "agent.environment.ready", "agent.environment.failed", "agent.environment.suspended", "agent.environment.expired", "agent.session.created", "agent.session.action_required", "agent.session.in_progress", "agent.session.idle", "agent.session.failed", "safety.alert.created"]. Erlang specs express JSON strings as binary().
+%% Required across atom/binary spellings: event_types, name, url.
+-type create_params() :: #{
+    event_types => [binary()] | omit | undefined,
+    name => binary() | omit | undefined,
+    url => binary() | omit | undefined,
+    binary() => openai_request:named_value()
+}.
+%% Required across atom/binary spellings: none.
+-type list_params() :: #{
+    'after' => binary() | null | omit | undefined,
+    limit => integer() | omit | undefined,
+    binary() => openai_request:named_value()
+}.
+%% Required across atom/binary spellings: none.
+-type rotate_secret_params() :: #{
+    keep_old_secret_active_for_24_hours => boolean() | omit | undefined,
+    binary() => openai_request:named_value()
+}.
+%% Wire enum values: ["batch.completed", "batch.failed", "batch.expired", "batch.cancelled", "response.completed", "response.failed", "response.cancelled", "response.incomplete", "eval.run.succeeded", "eval.run.failed", "eval.run.canceled", "fine_tuning.job.succeeded", "fine_tuning.job.failed", "fine_tuning.job.cancelled", "realtime.call.incoming", "video.completed", "video.failed", "agent.environment.ready", "agent.environment.failed", "agent.environment.suspended", "agent.environment.expired", "agent.session.created", "agent.session.action_required", "agent.session.in_progress", "agent.session.idle", "agent.session.failed", "safety.alert.created"]. Erlang specs express JSON strings as binary().
+%% Required across atom/binary spellings: event_type.
+-type test_params() :: #{
+    event_type => binary() | omit | undefined,
+    binary() => openai_request:named_value()
+}.
+%% Wire enum values: ["batch.completed", "batch.failed", "batch.expired", "batch.cancelled", "response.completed", "response.failed", "response.cancelled", "response.incomplete", "eval.run.succeeded", "eval.run.failed", "eval.run.canceled", "fine_tuning.job.succeeded", "fine_tuning.job.failed", "fine_tuning.job.cancelled", "realtime.call.incoming", "video.completed", "video.failed", "agent.environment.ready", "agent.environment.failed", "agent.environment.suspended", "agent.environment.expired", "agent.session.created", "agent.session.action_required", "agent.session.in_progress", "agent.session.idle", "agent.session.failed", "safety.alert.created"]. Erlang specs express JSON strings as binary().
+%% Required across atom/binary spellings: none.
+-type update_params() :: #{
+    event_types => [binary()] | omit | undefined,
+    name => binary() | omit | undefined,
+    url => binary() | omit | undefined,
+    binary() => openai_request:named_value()
+}.
+
+-spec create(openai:client(), create_params()) -> openai:result().
+create(Client, Params) ->
+    create(Client, Params, #{}).
+
+-doc "POST /webhook_endpoints; required Params event_types, name, url; bearer-only. Normal/raw/Body share existing lifecycle.".
+-spec create(openai:client(), create_params(), request_options()) -> openai:result().
+create(Client, Params, Options) ->
+    openai_request:resource_call(
+        Client,
+        #{
+            method => post,
+            path => [<<"/webhook_endpoints">>],
+            keys => [event_types, name, url],
+            required => [event_types, name, url],
+            schema => <<"openai.types.webhooks.webhook_create_params:WebhookCreateParams">>,
+            mode => webhooks_create,
+            page_kind => none,
+            beta => false,
+            query_keys => [],
+            encoding => json
+        },
+        Params,
+        Options
+    ).
+
+-spec delete(openai:client(), binary()) -> openai:result().
+delete(Client, WebhookEndpointId) ->
+    delete(Client, WebhookEndpointId, #{}).
+
+-doc "DELETE /webhook_endpoints/{webhook_endpoint_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-spec delete(openai:client(), binary(), request_options()) -> openai:result().
+delete(Client, WebhookEndpointId, Options) ->
+    openai_request:resource_call(
+        Client,
+        #{
+            method => delete,
+            path => [<<"/webhook_endpoints/">>, #{id => WebhookEndpointId}],
+            keys => [],
+            required => [],
+            schema => raw,
+            mode => webhooks_delete,
+            page_kind => none,
+            beta => false,
+            query_keys => [],
+            encoding => json
+        },
+        #{},
+        Options
+    ).
+
+-spec list(openai:client(), list_params()) -> openai_page:result().
+list(Client, Params) ->
+    list(Client, Params, #{}).
+
+-doc "GET /webhook_endpoints; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-spec list(openai:client(), list_params(), request_options()) -> openai_page:result().
+list(Client, Params, Options) ->
+    openai_request:resource_call(
+        Client,
+        #{
+            method => get,
+            path => [<<"/webhook_endpoints">>],
+            keys => ['after', limit],
+            required => [],
+            schema => <<"openai.types.webhooks.webhook_list_params:WebhookListParams">>,
+            mode => webhooks_list,
+            page_kind => cursor,
+            beta => false,
+            query_keys => ['after', limit],
+            encoding => json
+        },
+        Params,
+        Options
+    ).
+
+-spec retrieve(openai:client(), binary()) -> openai:result().
+retrieve(Client, WebhookEndpointId) ->
+    retrieve(Client, WebhookEndpointId, #{}).
+
+-doc "GET /webhook_endpoints/{webhook_endpoint_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-spec retrieve(openai:client(), binary(), request_options()) -> openai:result().
+retrieve(Client, WebhookEndpointId, Options) ->
+    openai_request:resource_call(
+        Client,
+        #{
+            method => get,
+            path => [<<"/webhook_endpoints/">>, #{id => WebhookEndpointId}],
+            keys => [],
+            required => [],
+            schema => raw,
+            mode => webhooks_retrieve,
+            page_kind => none,
+            beta => false,
+            query_keys => [],
+            encoding => json
+        },
+        #{},
+        Options
+    ).
+
+-spec rotate_secret(openai:client(), binary(), rotate_secret_params()) -> openai:result().
+rotate_secret(Client, WebhookEndpointId, Params) ->
+    rotate_secret(Client, WebhookEndpointId, Params, #{}).
+
+-doc "POST /webhook_endpoints/{webhook_endpoint_id}/rotate_secret; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-spec rotate_secret(openai:client(), binary(), rotate_secret_params(), request_options()) ->
+    openai:result().
+rotate_secret(Client, WebhookEndpointId, Params, Options) ->
+    openai_request:resource_call(
+        Client,
+        #{
+            method => post,
+            path => [<<"/webhook_endpoints/">>, #{id => WebhookEndpointId}, <<"/rotate_secret">>],
+            keys => [keep_old_secret_active_for_24_hours],
+            required => [],
+            schema =>
+                <<"openai.types.webhooks.webhook_rotate_secret_params:WebhookRotateSecretParams">>,
+            mode => webhooks_rotate_secret,
+            page_kind => none,
+            beta => false,
+            query_keys => [],
+            encoding => json
+        },
+        Params,
+        Options
+    ).
+
+-spec test(openai:client(), binary(), test_params()) -> openai:result().
+test(Client, WebhookEndpointId, Params) ->
+    test(Client, WebhookEndpointId, Params, #{}).
+
+-doc "POST /webhook_endpoints/{webhook_endpoint_id}/test; required Params event_type; bearer-only. Normal/raw/Body share existing lifecycle.".
+-spec test(openai:client(), binary(), test_params(), request_options()) -> openai:result().
+test(Client, WebhookEndpointId, Params, Options) ->
+    openai_request:resource_call(
+        Client,
+        #{
+            method => post,
+            path => [<<"/webhook_endpoints/">>, #{id => WebhookEndpointId}, <<"/test">>],
+            keys => [event_type],
+            required => [event_type],
+            schema => <<"openai.types.webhooks.webhook_test_params:WebhookTestParams">>,
+            mode => webhooks_test,
+            page_kind => none,
+            beta => false,
+            query_keys => [],
+            encoding => json
+        },
+        Params,
+        Options
+    ).
+
+-spec update(openai:client(), binary(), update_params()) -> openai:result().
+update(Client, WebhookEndpointId, Params) ->
+    update(Client, WebhookEndpointId, Params, #{}).
+
+-doc "POST /webhook_endpoints/{webhook_endpoint_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-spec update(openai:client(), binary(), update_params(), request_options()) -> openai:result().
+update(Client, WebhookEndpointId, Params, Options) ->
+    openai_request:resource_call(
+        Client,
+        #{
+            method => post,
+            path => [<<"/webhook_endpoints/">>, #{id => WebhookEndpointId}],
+            keys => [event_types, name, url],
+            required => [],
+            schema => <<"openai.types.webhooks.webhook_update_params:WebhookUpdateParams">>,
+            mode => webhooks_update,
+            page_kind => none,
+            beta => false,
+            query_keys => [],
+            encoding => json
+        },
+        Params,
+        Options
+    ).
+
+-doc "Verify original signed bytes, then return an immutable event Response. No HTTP or owned handle.".
+-spec unwrap(openai:client(), binary(), headers()) ->
+    {ok, openai_response:response()} | {error, openai:error()}.
+unwrap(Client, Payload, Headers) ->
+    unwrap(Client, Payload, Headers, #{}).
+
+-doc "Signature errors precede JSON parsing. Signed malformed JSON returns invalid_response. No tolerance option.".
+-spec unwrap(openai:client(), binary(), headers(), unwrap_options()) ->
+    {ok, openai_response:response()} | {error, openai:error()}.
+unwrap(Client, Payload, Headers, Options) when is_map(Options) ->
+    case maps:keys(maps:without([secret], Options)) of
+        [] ->
+            case verify_signature(Client, Payload, Headers, Options) of
+                ok ->
+                    openai_response:from_decoded(Payload, Payload, webhook_event, #{
+                        status => undefined, headers => [], request_id => undefined
+                    });
+                Error ->
+                    Error
+            end;
+        _ ->
+            failure(invalid_argument)
+    end;
+unwrap(_, _, _, _) ->
+    failure(invalid_argument).
+
+-doc "List the first endpoint Page with omitted server pagination defaults; no prefetch.".
+-spec list(openai:client()) -> openai_page:result().
+list(Client) ->
+    list(Client, #{}).
+
+-doc "Rotate an owned endpoint secret with omitted server defaults (old secret invalidated immediately).".
+-spec rotate_secret(openai:client(), binary()) -> openai:result().
+rotate_secret(Client, EndpointId) ->
+    rotate_secret(Client, EndpointId, #{}).

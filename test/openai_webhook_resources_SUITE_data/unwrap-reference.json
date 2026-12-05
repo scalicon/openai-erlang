@@ -1,0 +1,1552 @@
+[
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.environment.expired",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.environment.expired",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.environment.failed",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.environment.failed",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.environment.ready",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.environment.ready",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.environment.suspended",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.environment.suspended",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "required_action": {
+          "type": "computer_use_approval_request",
+          "unknown_extra": {
+            "enabled": true,
+            "zero": 0,
+            "empty": "",
+            "null": null
+          }
+        },
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.session.action_required",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "required_action": {
+          "type": "computer_use_approval_request",
+          "unknown_extra": {
+            "enabled": true,
+            "zero": 0,
+            "empty": "",
+            "null": null
+          }
+        },
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.session.action_required",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "environment_type": "fixture",
+        "connect": {
+          "remote_url": "fixture",
+          "unknown_extra": {
+            "enabled": true,
+            "zero": 0,
+            "empty": "",
+            "null": null
+          }
+        },
+        "environment_id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.session.created",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "environment_type": "fixture",
+        "connect": {
+          "remote_url": "fixture",
+          "unknown_extra": {
+            "enabled": true,
+            "zero": 0,
+            "empty": "",
+            "null": null
+          }
+        },
+        "environment_id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.session.created",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "environment_type": "fixture",
+        "environment_id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.session.failed",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "environment_type": "fixture",
+        "environment_id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.session.failed",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "environment_type": "fixture",
+        "environment_id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.session.idle",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "environment_type": "fixture",
+        "environment_id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.session.idle",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "environment_type": "fixture",
+        "environment_id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.session.in_progress",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "environment_type": "fixture",
+        "environment_id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "agent.session.in_progress",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "batch.cancelled",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "batch.cancelled",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "batch.completed",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "batch.completed",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "batch.expired",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "batch.expired",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "batch.failed",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "batch.failed",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "eval.run.canceled",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "eval.run.canceled",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "eval.run.failed",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "eval.run.failed",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "eval.run.succeeded",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "eval.run.succeeded",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "fine_tuning.job.cancelled",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "fine_tuning.job.cancelled",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "fine_tuning.job.failed",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "fine_tuning.job.failed",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "fine_tuning.job.succeeded",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "fine_tuning.job.succeeded",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "session_id": "fixture",
+        "sip_headers": [
+          {
+            "name": "fixture",
+            "value": "fixture",
+            "unknown_extra": {
+              "enabled": true,
+              "zero": 0,
+              "empty": "",
+              "null": null
+            }
+          }
+        ],
+        "sip_media_security": "rtp",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "live.call.incoming",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "session_id": "fixture",
+        "sip_headers": [
+          {
+            "name": "fixture",
+            "value": "fixture",
+            "unknown_extra": {
+              "enabled": true,
+              "zero": 0,
+              "empty": "",
+              "null": null
+            }
+          }
+        ],
+        "sip_media_security": "rtp",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "live.call.incoming",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "session_id": "fixture",
+        "type": "webrtc",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "live.transport.connected",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "session_id": "fixture",
+        "type": "webrtc",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "live.transport.connected",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "session_id": "fixture",
+        "sip_headers": [
+          {
+            "name": "fixture",
+            "value": "fixture",
+            "unknown_extra": {
+              "enabled": true,
+              "zero": 0,
+              "empty": "",
+              "null": null
+            }
+          }
+        ],
+        "type": "sip",
+        "sip_media_security": "rtp",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "live.transport.incoming",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "session_id": "fixture",
+        "sip_headers": [
+          {
+            "name": "fixture",
+            "value": "fixture",
+            "unknown_extra": {
+              "enabled": true,
+              "zero": 0,
+              "empty": "",
+              "null": null
+            }
+          }
+        ],
+        "type": "sip",
+        "sip_media_security": "rtp",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "live.transport.incoming",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "call_id": "fixture",
+        "sip_headers": [
+          {
+            "name": "fixture",
+            "value": "fixture",
+            "unknown_extra": {
+              "enabled": true,
+              "zero": 0,
+              "empty": "",
+              "null": null
+            }
+          }
+        ],
+        "sip_media_security": "rtp",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "realtime.call.incoming",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "call_id": "fixture",
+        "sip_headers": [
+          {
+            "name": "fixture",
+            "value": "fixture",
+            "unknown_extra": {
+              "enabled": true,
+              "zero": 0,
+              "empty": "",
+              "null": null
+            }
+          }
+        ],
+        "sip_media_security": "rtp",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "realtime.call.incoming",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "response.cancelled",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "response.cancelled",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "response.completed",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "response.completed",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "response.failed",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "response.failed",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "response.incomplete",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "type": "response.incomplete",
+      "object": "event",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "safety.alert.created",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "safety.alert.created",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "safety.deactivation_issued",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "safety.deactivation_issued",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "safety.org_alert.created",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "safety.org_alert.created",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "safety.warning_issued",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "data": {
+        "id": "fixture",
+        "unknown_extra": {
+          "enabled": true,
+          "zero": 0,
+          "empty": "",
+          "null": null
+        }
+      },
+      "object": "event",
+      "type": "safety.warning_issued",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    }
+  },
+  {
+    "data": {
+      "type": "future.event",
+      "unknown_extra": {
+        "false": false,
+        "zero": 0
+      }
+    },
+    "expected": {
+      "type": "future.event",
+      "unknown_extra": {
+        "false": false,
+        "zero": 0
+      }
+    }
+  },
+  {
+    "data": {},
+    "expected": {}
+  },
+  {
+    "data": null,
+    "expected": null
+  },
+  {
+    "data": false,
+    "expected": false
+  },
+  {
+    "data": 0,
+    "expected": 0
+  },
+  {
+    "data": "",
+    "expected": ""
+  },
+  {
+    "data": [],
+    "expected": []
+  },
+  {
+    "data": [
+      false,
+      0,
+      null
+    ],
+    "expected": [
+      false,
+      0,
+      null
+    ]
+  }
+]

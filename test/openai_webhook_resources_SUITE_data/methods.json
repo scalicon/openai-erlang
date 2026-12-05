@@ -1,0 +1,870 @@
+[
+  {
+    "name": "webhooks.create",
+    "probe_case": "minimal",
+    "module": "openai_webhooks",
+    "method": "create",
+    "path_ids": [],
+    "keys": [
+      "event_types",
+      "name",
+      "url"
+    ],
+    "required_fields": [
+      "event_types",
+      "name",
+      "url"
+    ],
+    "kwargs": {
+      "name": "stage57",
+      "url": "https://fixture.invalid/hook",
+      "event_types": [
+        "response.completed"
+      ]
+    },
+    "mode": "webhooks_create",
+    "page": null,
+    "streaming": false,
+    "body": "{\"id\": \"fixture\", \"created_at\": 2, \"event_types\": [\"fixture\"], \"name\": \"fixture\", \"object\": \"webhook_endpoint\", \"signing_secret\": \"fixture\", \"signing_secret_hint\": \"fixture\", \"url\": \"fixture\", \"updated_at\": 2, \"unknown_extra\": {\"enabled\": true, \"zero\": 0, \"empty\": \"\", \"null\": null}}",
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "event_types": [
+        "fixture"
+      ],
+      "name": "fixture",
+      "object": "webhook_endpoint",
+      "signing_secret": "fixture",
+      "signing_secret_hint": "fixture",
+      "url": "fixture",
+      "updated_at": 2,
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/webhook_endpoints",
+      "headers": {
+        "host": "fixture.invalid",
+        "accept-encoding": "gzip, deflate",
+        "connection": "keep-alive",
+        "authorization": "Bearer fake-stage57",
+        "accept": "application/json",
+        "content-type": "application/json",
+        "user-agent": "OpenAI/Python 3.52.0",
+        "x-stainless-lang": "python",
+        "x-stainless-package-version": "3.52.0",
+        "x-stainless-os": "MacOS",
+        "x-stainless-arch": "arm64",
+        "x-stainless-runtime": "CPython",
+        "x-stainless-runtime-version": "3.12.16",
+        "x-stainless-async": "false",
+        "x-stainless-retry-count": "0",
+        "x-stainless-read-timeout": "600",
+        "content-length": "92"
+      },
+      "body": "{\"event_types\":[\"response.completed\"],\"name\":\"stage57\",\"url\":\"https://fixture.invalid/hook\"}"
+    },
+    "pinned_captures": [
+      {
+        "method": "POST",
+        "path": "/v1/webhook_endpoints",
+        "headers": {
+          "host": "fixture.invalid",
+          "accept-encoding": "gzip, deflate",
+          "connection": "keep-alive",
+          "authorization": "Bearer fake-stage57",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "x-stainless-retry-count": "0",
+          "x-stainless-read-timeout": "600",
+          "content-length": "92"
+        },
+        "body": "{\"event_types\":[\"response.completed\"],\"name\":\"stage57\",\"url\":\"https://fixture.invalid/hook\"}"
+      },
+      {
+        "method": "POST",
+        "path": "/v1/webhook_endpoints",
+        "headers": {
+          "host": "fixture.invalid",
+          "accept-encoding": "gzip, deflate",
+          "connection": "keep-alive",
+          "authorization": "Bearer fake-stage57",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "x-stainless-retry-count": "0",
+          "x-stainless-read-timeout": "600",
+          "content-length": "92"
+        },
+        "body": "{\"event_types\":[\"response.completed\"],\"name\":\"stage57\",\"url\":\"https://fixture.invalid/hook\"}"
+      }
+    ]
+  },
+  {
+    "name": "webhooks.delete",
+    "probe_case": "minimal",
+    "module": "openai_webhooks",
+    "method": "delete",
+    "path_ids": [
+      "webhook_endpoint_id"
+    ],
+    "keys": [],
+    "required_fields": [],
+    "kwargs": {
+      "webhook_endpoint_id": "whe_owned"
+    },
+    "mode": "webhooks_delete",
+    "page": null,
+    "streaming": false,
+    "body": "{\"id\": \"fixture\", \"deleted\": true, \"object\": \"webhook_endpoint.deleted\", \"unknown_extra\": {\"enabled\": true, \"zero\": 0, \"empty\": \"\", \"null\": null}}",
+    "expected": {
+      "id": "fixture",
+      "deleted": true,
+      "object": "webhook_endpoint.deleted",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/webhook_endpoints/whe_owned",
+      "headers": {
+        "host": "fixture.invalid",
+        "accept-encoding": "gzip, deflate",
+        "connection": "keep-alive",
+        "authorization": "Bearer fake-stage57",
+        "accept": "application/json",
+        "content-type": "application/json",
+        "user-agent": "OpenAI/Python 3.52.0",
+        "x-stainless-lang": "python",
+        "x-stainless-package-version": "3.52.0",
+        "x-stainless-os": "MacOS",
+        "x-stainless-arch": "arm64",
+        "x-stainless-runtime": "CPython",
+        "x-stainless-runtime-version": "3.12.16",
+        "x-stainless-async": "false",
+        "x-stainless-retry-count": "0",
+        "x-stainless-read-timeout": "600"
+      },
+      "body": ""
+    },
+    "pinned_captures": [
+      {
+        "method": "DELETE",
+        "path": "/v1/webhook_endpoints/whe_owned",
+        "headers": {
+          "host": "fixture.invalid",
+          "accept-encoding": "gzip, deflate",
+          "connection": "keep-alive",
+          "authorization": "Bearer fake-stage57",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "x-stainless-retry-count": "0",
+          "x-stainless-read-timeout": "600"
+        },
+        "body": ""
+      },
+      {
+        "method": "DELETE",
+        "path": "/v1/webhook_endpoints/whe_owned",
+        "headers": {
+          "host": "fixture.invalid",
+          "accept-encoding": "gzip, deflate",
+          "connection": "keep-alive",
+          "authorization": "Bearer fake-stage57",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "x-stainless-retry-count": "0",
+          "x-stainless-read-timeout": "600"
+        },
+        "body": ""
+      }
+    ]
+  },
+  {
+    "name": "webhooks.list",
+    "probe_case": "minimal",
+    "module": "openai_webhooks",
+    "method": "list",
+    "path_ids": [],
+    "keys": [
+      "after",
+      "limit"
+    ],
+    "required_fields": [],
+    "kwargs": {
+      "after": null,
+      "limit": 1
+    },
+    "mode": "webhooks_list",
+    "page": "cursor",
+    "streaming": false,
+    "body": "{\"data\": [{\"id\": \"fixture\", \"created_at\": 2, \"event_types\": [\"fixture\"], \"name\": \"fixture\", \"object\": \"webhook_endpoint\", \"signing_secret_hint\": \"fixture\", \"url\": \"fixture\", \"updated_at\": 2, \"unknown_extra\": {\"enabled\": true, \"zero\": 0, \"empty\": \"\", \"null\": null}}], \"has_more\": false, \"object\": \"list\"}",
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "event_types": [
+        "fixture"
+      ],
+      "name": "fixture",
+      "object": "webhook_endpoint",
+      "signing_secret_hint": "fixture",
+      "url": "fixture",
+      "updated_at": 2,
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/webhook_endpoints?limit=1",
+      "headers": {
+        "host": "fixture.invalid",
+        "accept-encoding": "gzip, deflate",
+        "connection": "keep-alive",
+        "authorization": "Bearer fake-stage57",
+        "accept": "application/json",
+        "user-agent": "OpenAI/Python 3.52.0",
+        "x-stainless-lang": "python",
+        "x-stainless-package-version": "3.52.0",
+        "x-stainless-os": "MacOS",
+        "x-stainless-arch": "arm64",
+        "x-stainless-runtime": "CPython",
+        "x-stainless-runtime-version": "3.12.16",
+        "x-stainless-async": "false",
+        "x-stainless-retry-count": "0",
+        "x-stainless-read-timeout": "600"
+      },
+      "body": ""
+    },
+    "pinned_captures": [
+      {
+        "method": "GET",
+        "path": "/v1/webhook_endpoints?limit=1",
+        "headers": {
+          "host": "fixture.invalid",
+          "accept-encoding": "gzip, deflate",
+          "connection": "keep-alive",
+          "authorization": "Bearer fake-stage57",
+          "accept": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "x-stainless-retry-count": "0",
+          "x-stainless-read-timeout": "600"
+        },
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "path": "/v1/webhook_endpoints?limit=1",
+        "headers": {
+          "host": "fixture.invalid",
+          "accept-encoding": "gzip, deflate",
+          "connection": "keep-alive",
+          "authorization": "Bearer fake-stage57",
+          "accept": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "x-stainless-retry-count": "0",
+          "x-stainless-read-timeout": "600"
+        },
+        "body": ""
+      }
+    ]
+  },
+  {
+    "name": "webhooks.retrieve",
+    "probe_case": "minimal",
+    "module": "openai_webhooks",
+    "method": "retrieve",
+    "path_ids": [
+      "webhook_endpoint_id"
+    ],
+    "keys": [],
+    "required_fields": [],
+    "kwargs": {
+      "webhook_endpoint_id": "whe_owned"
+    },
+    "mode": "webhooks_retrieve",
+    "page": null,
+    "streaming": false,
+    "body": "{\"id\": \"fixture\", \"created_at\": 2, \"event_types\": [\"fixture\"], \"name\": \"fixture\", \"object\": \"webhook_endpoint\", \"signing_secret_hint\": \"fixture\", \"url\": \"fixture\", \"updated_at\": 2, \"unknown_extra\": {\"enabled\": true, \"zero\": 0, \"empty\": \"\", \"null\": null}}",
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "event_types": [
+        "fixture"
+      ],
+      "name": "fixture",
+      "object": "webhook_endpoint",
+      "signing_secret_hint": "fixture",
+      "url": "fixture",
+      "updated_at": 2,
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/webhook_endpoints/whe_owned",
+      "headers": {
+        "host": "fixture.invalid",
+        "accept-encoding": "gzip, deflate",
+        "connection": "keep-alive",
+        "authorization": "Bearer fake-stage57",
+        "accept": "application/json",
+        "user-agent": "OpenAI/Python 3.52.0",
+        "x-stainless-lang": "python",
+        "x-stainless-package-version": "3.52.0",
+        "x-stainless-os": "MacOS",
+        "x-stainless-arch": "arm64",
+        "x-stainless-runtime": "CPython",
+        "x-stainless-runtime-version": "3.12.16",
+        "x-stainless-async": "false",
+        "x-stainless-retry-count": "0",
+        "x-stainless-read-timeout": "600"
+      },
+      "body": ""
+    },
+    "pinned_captures": [
+      {
+        "method": "GET",
+        "path": "/v1/webhook_endpoints/whe_owned",
+        "headers": {
+          "host": "fixture.invalid",
+          "accept-encoding": "gzip, deflate",
+          "connection": "keep-alive",
+          "authorization": "Bearer fake-stage57",
+          "accept": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "x-stainless-retry-count": "0",
+          "x-stainless-read-timeout": "600"
+        },
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "path": "/v1/webhook_endpoints/whe_owned",
+        "headers": {
+          "host": "fixture.invalid",
+          "accept-encoding": "gzip, deflate",
+          "connection": "keep-alive",
+          "authorization": "Bearer fake-stage57",
+          "accept": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "x-stainless-retry-count": "0",
+          "x-stainless-read-timeout": "600"
+        },
+        "body": ""
+      }
+    ]
+  },
+  {
+    "name": "webhooks.rotate_secret",
+    "probe_case": "minimal",
+    "module": "openai_webhooks",
+    "method": "rotate_secret",
+    "path_ids": [
+      "webhook_endpoint_id"
+    ],
+    "keys": [
+      "keep_old_secret_active_for_24_hours"
+    ],
+    "required_fields": [],
+    "kwargs": {
+      "webhook_endpoint_id": "whe_owned",
+      "keep_old_secret_active_for_24_hours": false
+    },
+    "mode": "webhooks_rotate_secret",
+    "page": null,
+    "streaming": false,
+    "body": "{\"id\": \"fixture\", \"created_at\": 2, \"event_types\": [\"fixture\"], \"name\": \"fixture\", \"object\": \"webhook_endpoint\", \"signing_secret\": \"fixture\", \"signing_secret_hint\": \"fixture\", \"url\": \"fixture\", \"updated_at\": 2, \"unknown_extra\": {\"enabled\": true, \"zero\": 0, \"empty\": \"\", \"null\": null}}",
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "event_types": [
+        "fixture"
+      ],
+      "name": "fixture",
+      "object": "webhook_endpoint",
+      "signing_secret": "fixture",
+      "signing_secret_hint": "fixture",
+      "url": "fixture",
+      "updated_at": 2,
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/webhook_endpoints/whe_owned/rotate_secret",
+      "headers": {
+        "host": "fixture.invalid",
+        "accept-encoding": "gzip, deflate",
+        "connection": "keep-alive",
+        "authorization": "Bearer fake-stage57",
+        "accept": "application/json",
+        "content-type": "application/json",
+        "user-agent": "OpenAI/Python 3.52.0",
+        "x-stainless-lang": "python",
+        "x-stainless-package-version": "3.52.0",
+        "x-stainless-os": "MacOS",
+        "x-stainless-arch": "arm64",
+        "x-stainless-runtime": "CPython",
+        "x-stainless-runtime-version": "3.12.16",
+        "x-stainless-async": "false",
+        "x-stainless-retry-count": "0",
+        "x-stainless-read-timeout": "600",
+        "content-length": "45"
+      },
+      "body": "{\"keep_old_secret_active_for_24_hours\":false}"
+    },
+    "pinned_captures": [
+      {
+        "method": "POST",
+        "path": "/v1/webhook_endpoints/whe_owned/rotate_secret",
+        "headers": {
+          "host": "fixture.invalid",
+          "accept-encoding": "gzip, deflate",
+          "connection": "keep-alive",
+          "authorization": "Bearer fake-stage57",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "x-stainless-retry-count": "0",
+          "x-stainless-read-timeout": "600",
+          "content-length": "45"
+        },
+        "body": "{\"keep_old_secret_active_for_24_hours\":false}"
+      },
+      {
+        "method": "POST",
+        "path": "/v1/webhook_endpoints/whe_owned/rotate_secret",
+        "headers": {
+          "host": "fixture.invalid",
+          "accept-encoding": "gzip, deflate",
+          "connection": "keep-alive",
+          "authorization": "Bearer fake-stage57",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "x-stainless-retry-count": "0",
+          "x-stainless-read-timeout": "600",
+          "content-length": "45"
+        },
+        "body": "{\"keep_old_secret_active_for_24_hours\":false}"
+      }
+    ]
+  },
+  {
+    "name": "webhooks.test",
+    "probe_case": "minimal",
+    "module": "openai_webhooks",
+    "method": "test",
+    "path_ids": [
+      "webhook_endpoint_id"
+    ],
+    "keys": [
+      "event_type"
+    ],
+    "required_fields": [
+      "event_type"
+    ],
+    "kwargs": {
+      "webhook_endpoint_id": "whe_owned",
+      "event_type": "response.completed"
+    },
+    "mode": "webhooks_test",
+    "page": null,
+    "streaming": false,
+    "body": "{\"event_type\": \"fixture\", \"object\": \"webhook_endpoint.test\", \"status_code\": 2, \"success\": true, \"webhook_endpoint_id\": \"fixture\", \"unknown_extra\": {\"enabled\": true, \"zero\": 0, \"empty\": \"\", \"null\": null}}",
+    "expected": {
+      "event_type": "fixture",
+      "object": "webhook_endpoint.test",
+      "status_code": 2,
+      "success": true,
+      "webhook_endpoint_id": "fixture",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/webhook_endpoints/whe_owned/test",
+      "headers": {
+        "host": "fixture.invalid",
+        "accept-encoding": "gzip, deflate",
+        "connection": "keep-alive",
+        "authorization": "Bearer fake-stage57",
+        "accept": "application/json",
+        "content-type": "application/json",
+        "user-agent": "OpenAI/Python 3.52.0",
+        "x-stainless-lang": "python",
+        "x-stainless-package-version": "3.52.0",
+        "x-stainless-os": "MacOS",
+        "x-stainless-arch": "arm64",
+        "x-stainless-runtime": "CPython",
+        "x-stainless-runtime-version": "3.12.16",
+        "x-stainless-async": "false",
+        "x-stainless-retry-count": "0",
+        "x-stainless-read-timeout": "600",
+        "content-length": "35"
+      },
+      "body": "{\"event_type\":\"response.completed\"}"
+    },
+    "pinned_captures": [
+      {
+        "method": "POST",
+        "path": "/v1/webhook_endpoints/whe_owned/test",
+        "headers": {
+          "host": "fixture.invalid",
+          "accept-encoding": "gzip, deflate",
+          "connection": "keep-alive",
+          "authorization": "Bearer fake-stage57",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "x-stainless-retry-count": "0",
+          "x-stainless-read-timeout": "600",
+          "content-length": "35"
+        },
+        "body": "{\"event_type\":\"response.completed\"}"
+      },
+      {
+        "method": "POST",
+        "path": "/v1/webhook_endpoints/whe_owned/test",
+        "headers": {
+          "host": "fixture.invalid",
+          "accept-encoding": "gzip, deflate",
+          "connection": "keep-alive",
+          "authorization": "Bearer fake-stage57",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "x-stainless-retry-count": "0",
+          "x-stainless-read-timeout": "600",
+          "content-length": "35"
+        },
+        "body": "{\"event_type\":\"response.completed\"}"
+      }
+    ]
+  },
+  {
+    "name": "webhooks.update",
+    "probe_case": "minimal",
+    "module": "openai_webhooks",
+    "method": "update",
+    "path_ids": [
+      "webhook_endpoint_id"
+    ],
+    "keys": [
+      "event_types",
+      "name",
+      "url"
+    ],
+    "required_fields": [],
+    "kwargs": {
+      "webhook_endpoint_id": "whe_owned",
+      "name": "renamed",
+      "url": "https://fixture.invalid/updated",
+      "event_types": [
+        "batch.completed"
+      ]
+    },
+    "mode": "webhooks_update",
+    "page": null,
+    "streaming": false,
+    "body": "{\"id\": \"fixture\", \"created_at\": 2, \"event_types\": [\"fixture\"], \"name\": \"fixture\", \"object\": \"webhook_endpoint\", \"signing_secret_hint\": \"fixture\", \"url\": \"fixture\", \"updated_at\": 2, \"unknown_extra\": {\"enabled\": true, \"zero\": 0, \"empty\": \"\", \"null\": null}}",
+    "expected": {
+      "id": "fixture",
+      "created_at": 2,
+      "event_types": [
+        "fixture"
+      ],
+      "name": "fixture",
+      "object": "webhook_endpoint",
+      "signing_secret_hint": "fixture",
+      "url": "fixture",
+      "updated_at": 2,
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/webhook_endpoints/whe_owned",
+      "headers": {
+        "host": "fixture.invalid",
+        "accept-encoding": "gzip, deflate",
+        "connection": "keep-alive",
+        "authorization": "Bearer fake-stage57",
+        "accept": "application/json",
+        "content-type": "application/json",
+        "user-agent": "OpenAI/Python 3.52.0",
+        "x-stainless-lang": "python",
+        "x-stainless-package-version": "3.52.0",
+        "x-stainless-os": "MacOS",
+        "x-stainless-arch": "arm64",
+        "x-stainless-runtime": "CPython",
+        "x-stainless-runtime-version": "3.12.16",
+        "x-stainless-async": "false",
+        "x-stainless-retry-count": "0",
+        "x-stainless-read-timeout": "600",
+        "content-length": "92"
+      },
+      "body": "{\"event_types\":[\"batch.completed\"],\"name\":\"renamed\",\"url\":\"https://fixture.invalid/updated\"}"
+    },
+    "pinned_captures": [
+      {
+        "method": "POST",
+        "path": "/v1/webhook_endpoints/whe_owned",
+        "headers": {
+          "host": "fixture.invalid",
+          "accept-encoding": "gzip, deflate",
+          "connection": "keep-alive",
+          "authorization": "Bearer fake-stage57",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "x-stainless-retry-count": "0",
+          "x-stainless-read-timeout": "600",
+          "content-length": "92"
+        },
+        "body": "{\"event_types\":[\"batch.completed\"],\"name\":\"renamed\",\"url\":\"https://fixture.invalid/updated\"}"
+      },
+      {
+        "method": "POST",
+        "path": "/v1/webhook_endpoints/whe_owned",
+        "headers": {
+          "host": "fixture.invalid",
+          "accept-encoding": "gzip, deflate",
+          "connection": "keep-alive",
+          "authorization": "Bearer fake-stage57",
+          "accept": "application/json",
+          "content-type": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "x-stainless-retry-count": "0",
+          "x-stainless-read-timeout": "600",
+          "content-length": "92"
+        },
+        "body": "{\"event_types\":[\"batch.completed\"],\"name\":\"renamed\",\"url\":\"https://fixture.invalid/updated\"}"
+      }
+    ]
+  },
+  {
+    "name": "webhooks.event_types.list",
+    "probe_case": "minimal",
+    "module": "openai_webhooks_event_types",
+    "method": "list",
+    "path_ids": [],
+    "keys": [],
+    "required_fields": [],
+    "kwargs": {},
+    "mode": "webhooks_event_types_list",
+    "page": null,
+    "streaming": false,
+    "body": "{\"data\": [\"fixture\"], \"object\": \"list\", \"unknown_extra\": {\"enabled\": true, \"zero\": 0, \"empty\": \"\", \"null\": null}}",
+    "expected": {
+      "data": [
+        "fixture"
+      ],
+      "object": "list",
+      "unknown_extra": {
+        "enabled": true,
+        "zero": 0,
+        "empty": "",
+        "null": null
+      }
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/webhook_event_types",
+      "headers": {
+        "host": "fixture.invalid",
+        "accept-encoding": "gzip, deflate",
+        "connection": "keep-alive",
+        "authorization": "Bearer fake-stage57",
+        "accept": "application/json",
+        "user-agent": "OpenAI/Python 3.52.0",
+        "x-stainless-lang": "python",
+        "x-stainless-package-version": "3.52.0",
+        "x-stainless-os": "MacOS",
+        "x-stainless-arch": "arm64",
+        "x-stainless-runtime": "CPython",
+        "x-stainless-runtime-version": "3.12.16",
+        "x-stainless-async": "false",
+        "x-stainless-retry-count": "0",
+        "x-stainless-read-timeout": "600"
+      },
+      "body": ""
+    },
+    "pinned_captures": [
+      {
+        "method": "GET",
+        "path": "/v1/webhook_event_types",
+        "headers": {
+          "host": "fixture.invalid",
+          "accept-encoding": "gzip, deflate",
+          "connection": "keep-alive",
+          "authorization": "Bearer fake-stage57",
+          "accept": "application/json",
+          "user-agent": "OpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "false",
+          "x-stainless-retry-count": "0",
+          "x-stainless-read-timeout": "600"
+        },
+        "body": ""
+      },
+      {
+        "method": "GET",
+        "path": "/v1/webhook_event_types",
+        "headers": {
+          "host": "fixture.invalid",
+          "accept-encoding": "gzip, deflate",
+          "connection": "keep-alive",
+          "authorization": "Bearer fake-stage57",
+          "accept": "application/json",
+          "user-agent": "AsyncOpenAI/Python 3.52.0",
+          "x-stainless-lang": "python",
+          "x-stainless-package-version": "3.52.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "CPython",
+          "x-stainless-runtime-version": "3.12.16",
+          "x-stainless-async": "async:asyncio",
+          "x-stainless-retry-count": "0",
+          "x-stainless-read-timeout": "600"
+        },
+        "body": ""
+      }
+    ]
+  }
+]

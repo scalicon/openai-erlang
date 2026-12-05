@@ -1048,7 +1048,26 @@ bare/other-version candidates are still compared. Equal-length ASCII content
 uses crypto:hash_equals/2; a reached non-ASCII candidate is an input error.
 Mismatch/window/timestamp failure is invalid_webhook_signature; missing/malformed
 inputs or unknown options invalid_argument, never private diagnostics. This is
-local verification, not unwrap, typed events, an HTTP receiver or proof of delivery.
+local verification, not an HTTP receiver or proof of delivery.
+
+Development `openai_webhooks:unwrap/3,4` authenticates the exact original bytes
+before decoding JSON and returns an immutable Response, without a new process or
+HTTP operation. Existing signature errors precede JSON errors; signed malformed
+JSON returns `invalid_response`. It accepts only an optional secret override,
+not a tolerance option. The Response retains original bytes, has no outbound HTTP
+metadata and requires no cleanup; it and local verification remain usable after
+Client close. Passive pinned event schemas, including deprecated producers, do not
+reintroduce deprecated HTTP operations. Synthetic samples and authentic production
+deliveries are different evidence, and local fixtures prove neither cloud behavior
+nor production delivery. See [unwrap](HELPERS.md#webhook-unwrap-development).
+
+Endpoint create/rotation return signing secrets; applications must protect these
+values and avoid unredacted logs/captures. `openai_webhooks:test/3,4` sends a sample
+to an existing endpoint; `success=true` does not guarantee a successful receiver
+status. It is not model inference. Client/Body cleanup never deletes endpoints or
+proves cancellation of already queued deliveries. Endpoint registration, update,
+rotation and deletion require explicit application intent; there is no automatic
+remote rollback. Endpoint list is cursor-paginated; event-type discovery is not.
 
 ## Raw Realtime WebSockets
 

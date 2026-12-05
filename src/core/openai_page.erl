@@ -33,7 +33,8 @@
 
 -type kind() :: single | cursor | conversation_cursor | next_cursor | token.
 -type item_mode() ::
-    beta_agent_event
+    webhooks_list
+    | beta_agent_event
     | beta_response_event
     | beta_agents_create
     | beta_agents_delete
@@ -452,6 +453,7 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
             beta_responses_input_tokens_count,
             beta_agent_event,
             beta_response_event,
+            webhooks_list,
             deleted_skill_version,
             admin_admin_api_keys_create,
             admin_admin_api_keys_delete,
