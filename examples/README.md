@@ -42,6 +42,7 @@ and any additional prerequisites. Real endpoints require explicit configuration.
 | Webhook signatures | [webhook_signature.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/webhook_signature.erl) | Local; no HTTP | None | [Run](#local-webhook-verification) |
 | Raw WSS | [realtime_raw.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/realtime_raw.erl) | Local public API fixture | Test profile/TLS fixture | [Run](#local-raw-realtime-wss) |
 | Credential providers | [providers.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/providers.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-provider-and-subject-authentication) |
+| Azure/legacy Bedrock adapters (development) | `providers:run_clients/2` | Local public API fixture | Current checkout/test profile/Cowboy | [Run](#provider-client-adapters-development) |
 | X.509 and Google file flow | [workload_identity.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/workload_identity.erl) | Local constructors/fixture | Test profile; generated test PEMs | [Run](#local-protected-x509-and-google-file-flow) |
 | Sequential/concurrent requests | [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/public_requests.erl) | Local public API fixture | Test profile/Cowboy | [Run](#sequential-and-concurrent-public-requests) |
 | Stored Responses | [responses_create.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/responses_create.erl) | Local public API fixture | Test profile/Cowboy | [Run](#stored-responses-lifecycle) |
@@ -916,6 +917,53 @@ halt().
 ```
 
 </details>
+
+## Provider client adapters (development)
+
+This current-checkout example sends two local Responses requests, using
+`openai_azure:new/1` and `openai_bedrock:new/1`. It requires the repository test
+profile and HTTPS fixture. It does not require cloud credentials or demonstrate
+Azure/AWS service access. These adapters are not in published 0.1.0.
+
+The command creates its output directory and test CA PEM before use; the fixture
+generates the certificates with Erlang/OTP. The PEM is deleted in `after`;
+compiled example BEAM files remain in `_checkout/tmp/provider-client-example`.
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/provider-client-example
+erlc -Werror -o _checkout/tmp/provider-client-example examples/providers.erl
+OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
+  _build/test/lib/openai/test _checkout/tmp/provider-client-example -eval '
+{ok, _} = application:ensure_all_started(openai),
+{ok, _} = application:ensure_all_started(cowboy),
+ResponseStep = #{
+    response => #{
+        status => 200,
+        headers => #{<<"content-type">> => <<"application/json">>},
+        body => <<"{\"id\":\"fixture-response\",\"object\":\"response\",\"output\":[]}">>
+    }
+},
+Fixture = openai_https_fixture:start(#{
+    routes => #{<<"/v1/responses">> => [ResponseStep, ResponseStep]}
+}),
+CAFile = <<"_checkout/tmp/provider-client-example/ca.pem">>,
+try
+    PEM = public_key:pem_encode([
+        {list_to_existing_atom("Certificate"), Certificate, not_encrypted}
+     || Certificate <- maps:get(cacerts, Fixture)
+    ]),
+    ok = file:write_file(CAFile, PEM),
+    ok = providers:run_clients(<<(maps:get(url, Fixture))/binary, "v1">>, CAFile),
+    ok = openai_https_fixture:assert_complete(Fixture)
+after
+    ok = file:delete(CAFile),
+    ok = openai_https_fixture:stop(Fixture)
+end,
+ok = application:stop(openai),
+halt().
+'
+```
 
 ## Local protected X.509 and Google file flow
 

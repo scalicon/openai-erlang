@@ -1,0 +1,497 @@
+[
+  {
+    "name": "azure-get",
+    "adapter": "azure",
+    "method": "get",
+    "path": "/probe",
+    "options": {},
+    "copy": null,
+    "headers": {},
+    "expected": {
+      "method": "GET",
+      "path": "/openai/probe",
+      "query": {
+        "api-version": "test-version"
+      },
+      "headers": {
+        "api-key": "fake-key"
+      },
+      "json": null
+    }
+  },
+  {
+    "name": "azure-post",
+    "adapter": "azure",
+    "method": "post",
+    "path": "/probe",
+    "options": {},
+    "copy": null,
+    "headers": {},
+    "expected": {
+      "method": "POST",
+      "path": "/openai/probe",
+      "query": {
+        "api-version": "test-version"
+      },
+      "headers": {
+        "api-key": "fake-key"
+      },
+      "json": null
+    }
+  },
+  {
+    "name": "azure-put",
+    "adapter": "azure",
+    "method": "put",
+    "path": "/probe",
+    "options": {},
+    "copy": null,
+    "headers": {},
+    "expected": {
+      "method": "PUT",
+      "path": "/openai/probe",
+      "query": {
+        "api-version": "test-version"
+      },
+      "headers": {
+        "api-key": "fake-key"
+      },
+      "json": null
+    }
+  },
+  {
+    "name": "azure-patch",
+    "adapter": "azure",
+    "method": "patch",
+    "path": "/probe",
+    "options": {},
+    "copy": null,
+    "headers": {},
+    "expected": {
+      "method": "PATCH",
+      "path": "/openai/probe",
+      "query": {
+        "api-version": "test-version"
+      },
+      "headers": {
+        "api-key": "fake-key"
+      },
+      "json": null
+    }
+  },
+  {
+    "name": "azure-delete",
+    "adapter": "azure",
+    "method": "delete",
+    "path": "/probe",
+    "options": {},
+    "copy": null,
+    "headers": {},
+    "expected": {
+      "method": "DELETE",
+      "path": "/openai/probe",
+      "query": {
+        "api-version": "test-version"
+      },
+      "headers": {
+        "api-key": "fake-key"
+      },
+      "json": null
+    }
+  },
+  {
+    "name": "azure-request",
+    "adapter": "azure",
+    "method": "request",
+    "path": "/probe",
+    "options": {},
+    "copy": null,
+    "headers": {},
+    "expected": {
+      "method": "GET",
+      "path": "/openai/probe",
+      "query": {
+        "api-version": "test-version"
+      },
+      "headers": {
+        "api-key": "fake-key"
+      },
+      "json": null
+    }
+  },
+  {
+    "name": "bedrock-get",
+    "adapter": "bedrock",
+    "method": "get",
+    "path": "/probe",
+    "options": {},
+    "copy": null,
+    "headers": {},
+    "expected": {
+      "method": "GET",
+      "path": "/v1/probe",
+      "query": {},
+      "headers": {
+        "authorization": "Bearer fake-key"
+      },
+      "json": null
+    }
+  },
+  {
+    "name": "bedrock-post",
+    "adapter": "bedrock",
+    "method": "post",
+    "path": "/probe",
+    "options": {},
+    "copy": null,
+    "headers": {},
+    "expected": {
+      "method": "POST",
+      "path": "/v1/probe",
+      "query": {},
+      "headers": {
+        "authorization": "Bearer fake-key"
+      },
+      "json": null
+    }
+  },
+  {
+    "name": "bedrock-put",
+    "adapter": "bedrock",
+    "method": "put",
+    "path": "/probe",
+    "options": {},
+    "copy": null,
+    "headers": {},
+    "expected": {
+      "method": "PUT",
+      "path": "/v1/probe",
+      "query": {},
+      "headers": {
+        "authorization": "Bearer fake-key"
+      },
+      "json": null
+    }
+  },
+  {
+    "name": "bedrock-patch",
+    "adapter": "bedrock",
+    "method": "patch",
+    "path": "/probe",
+    "options": {},
+    "copy": null,
+    "headers": {},
+    "expected": {
+      "method": "PATCH",
+      "path": "/v1/probe",
+      "query": {},
+      "headers": {
+        "authorization": "Bearer fake-key"
+      },
+      "json": null
+    }
+  },
+  {
+    "name": "bedrock-delete",
+    "adapter": "bedrock",
+    "method": "delete",
+    "path": "/probe",
+    "options": {},
+    "copy": null,
+    "headers": {},
+    "expected": {
+      "method": "DELETE",
+      "path": "/v1/probe",
+      "query": {},
+      "headers": {
+        "authorization": "Bearer fake-key"
+      },
+      "json": null
+    }
+  },
+  {
+    "name": "bedrock-request",
+    "adapter": "bedrock",
+    "method": "request",
+    "path": "/probe",
+    "options": {},
+    "copy": null,
+    "headers": {},
+    "expected": {
+      "method": "GET",
+      "path": "/v1/probe",
+      "query": {},
+      "headers": {
+        "authorization": "Bearer fake-key"
+      },
+      "json": null
+    }
+  },
+  {
+    "adapter": "azure",
+    "path": "/probe",
+    "copy": null,
+    "headers": {},
+    "name": "azure-deployment-chat",
+    "method": "chat",
+    "options": {
+      "azure_deployment": "fixed"
+    },
+    "expected": {
+      "method": "POST",
+      "path": "/openai/deployments/fixed/chat/completions",
+      "query": {
+        "api-version": "test-version"
+      },
+      "headers": {
+        "api-key": "fake-key"
+      },
+      "json": {
+        "model": "model name",
+        "messages": []
+      }
+    }
+  },
+  {
+    "adapter": "azure",
+    "path": "/probe",
+    "copy": null,
+    "headers": {},
+    "name": "azure-model-chat",
+    "method": "chat",
+    "options": {},
+    "expected": {
+      "method": "POST",
+      "path": "/openai/deployments/model%20name/chat/completions",
+      "query": {
+        "api-version": "test-version"
+      },
+      "headers": {
+        "api-key": "fake-key"
+      },
+      "json": {
+        "model": "model name",
+        "messages": []
+      }
+    }
+  },
+  {
+    "adapter": "azure",
+    "path": "/probe",
+    "copy": null,
+    "headers": {},
+    "name": "azure-deployment-responses",
+    "method": "responses",
+    "options": {
+      "azure_deployment": "fixed"
+    },
+    "expected": {
+      "method": "POST",
+      "path": "/openai/responses",
+      "query": {
+        "api-version": "test-version"
+      },
+      "headers": {
+        "api-key": "fake-key"
+      },
+      "json": {
+        "model": "model",
+        "input": "hello"
+      }
+    }
+  },
+  {
+    "adapter": "azure",
+    "path": "/probe",
+    "copy": {
+      "api_version": "next"
+    },
+    "headers": {},
+    "name": "azure-copy-routing",
+    "method": "responses",
+    "options": {
+      "azure_deployment": "fixed"
+    },
+    "expected": {
+      "method": "POST",
+      "path": "/openai/responses",
+      "query": {
+        "api-version": "next"
+      },
+      "headers": {
+        "api-key": "fake-key"
+      },
+      "json": {
+        "model": "model",
+        "input": "hello"
+      }
+    }
+  },
+  {
+    "adapter": "azure",
+    "path": "/probe",
+    "copy": {
+      "default_query": {
+        "copy": 2,
+        "api-version": "ignored"
+      }
+    },
+    "headers": {},
+    "name": "azure-copy-query",
+    "method": "responses",
+    "options": {
+      "default_query": {
+        "original": 1
+      }
+    },
+    "expected": {
+      "method": "POST",
+      "path": "/openai/responses",
+      "query": {
+        "original": "1",
+        "api-version": "test-version",
+        "copy": "2"
+      },
+      "headers": {
+        "api-key": "fake-key"
+      },
+      "json": {
+        "model": "model",
+        "input": "hello"
+      }
+    }
+  },
+  {
+    "adapter": "azure",
+    "path": "/probe",
+    "copy": null,
+    "headers": {},
+    "name": "azure-static-ad",
+    "method": "responses",
+    "options": {
+      "api_key": null,
+      "azure_ad_token": "fake-ad"
+    },
+    "expected": {
+      "method": "POST",
+      "path": "/openai/responses",
+      "query": {
+        "api-version": "test-version"
+      },
+      "headers": {
+        "authorization": "Bearer fake-ad"
+      },
+      "json": {
+        "model": "model",
+        "input": "hello"
+      }
+    }
+  },
+  {
+    "adapter": "azure",
+    "path": "/probe",
+    "copy": null,
+    "headers": {
+      "API-KEY": "override"
+    },
+    "name": "azure-custom-auth",
+    "method": "responses",
+    "options": {},
+    "expected": {
+      "method": "POST",
+      "path": "/openai/responses",
+      "query": {
+        "api-version": "test-version"
+      },
+      "headers": {
+        "api-key": "override"
+      },
+      "json": {
+        "model": "model",
+        "input": "hello"
+      }
+    }
+  },
+  {
+    "adapter": "azure",
+    "path": "/probe",
+    "copy": null,
+    "headers": {},
+    "name": "azure-default-auth",
+    "method": "responses",
+    "options": {
+      "default_headers": {
+        "api-key": "default"
+      }
+    },
+    "expected": {
+      "method": "POST",
+      "path": "/openai/responses",
+      "query": {
+        "api-version": "test-version"
+      },
+      "headers": {
+        "api-key": "fake-key"
+      },
+      "json": {
+        "model": "model",
+        "input": "hello"
+      }
+    }
+  },
+  {
+    "adapter": "bedrock",
+    "path": "/probe",
+    "copy": {
+      "api_key": "copy-key"
+    },
+    "headers": {},
+    "name": "bedrock-copy-key",
+    "method": "responses",
+    "options": {},
+    "expected": {
+      "method": "POST",
+      "path": "/v1/responses",
+      "query": {},
+      "headers": {
+        "authorization": "Bearer copy-key"
+      },
+      "json": {
+        "model": "model",
+        "input": "hello"
+      }
+    }
+  },
+  {
+    "adapter": "bedrock",
+    "path": "/probe",
+    "copy": {
+      "default_query": {
+        "copy": 2
+      }
+    },
+    "headers": {},
+    "name": "bedrock-copy-query",
+    "method": "responses",
+    "options": {
+      "default_query": {
+        "original": 1
+      }
+    },
+    "expected": {
+      "method": "POST",
+      "path": "/v1/responses",
+      "query": {
+        "original": "1",
+        "copy": "2"
+      },
+      "headers": {
+        "authorization": "Bearer fake-key"
+      },
+      "json": {
+        "model": "model",
+        "input": "hello"
+      }
+    }
+  }
+]

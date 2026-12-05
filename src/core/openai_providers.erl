@@ -6,8 +6,9 @@
 -moduledoc "Immutable Vertex and Bedrock provider definitions; factories perform no discovery.".
 
 -export([vertex/1, bedrock/1, definition/1, configure/1, preflight/2, authorize/3]).
+-export([adapter/1, root_url/1]).
 
--export_type([provider/0, vertex_options/0, bedrock_options/0, definition/0]).
+-export_type([provider/0, vertex_options/0, bedrock_options/0, definition/0, mfa_token_provider/0]).
 
 -type optional_binary() :: binary() | null | undefined.
 -type vertex_options() :: #{
@@ -17,7 +18,10 @@
     token_provider => fun(() -> binary()) | null | undefined,
     credentials => map() | openai_auth:auth() | null | undefined
 }.
+%% Opt-in, noninteractive MFA: device ARN in; secret token binary out.
+-type mfa_token_provider() :: fun((binary()) -> binary()).
 -type bedrock_options() :: #{
+    mfa_token_provider => mfa_token_provider() | null | undefined,
     endpoint => mantle | runtime | null | undefined,
     region => optional_binary(),
     base_url => optional_binary(),
@@ -30,7 +34,13 @@
     credential_provider => fun(() -> openai_sigv4:credentials()) | null | undefined
 }.
 -type definition() :: #{
-    name := vertex | bedrock,
+    name := vertex | bedrock | azure,
+    adapter_options => map(),
+    legacy_region_explicit => boolean(),
+    legacy_region_derived => boolean(),
+    azure_endpoint => binary() | null,
+    azure_deployment => binary() | null,
+    api_version => binary(),
     base_url := binary() | null,
     source := map(),
     endpoint => mantle | runtime,
@@ -85,7 +95,8 @@ bedrock(Options) ->
             secret_access_key,
             session_token,
             profile,
-            credential_provider
+            credential_provider,
+            mfa_token_provider
         ]),
         Base = bedrock_base(Options),
         Canonical = canonical_endpoint(Base),
@@ -100,7 +111,17 @@ bedrock(Options) ->
                     check(Given =:= mantle orelse Given =:= runtime),
                     Given
             end,
-        Source = bedrock_source(Options),
+        Source0 = bedrock_source(Options),
+        MFA = optional(mfa_token_provider, Options),
+        check(MFA =:= null orelse is_function(MFA, 1)),
+        Source =
+            case MFA of
+                null ->
+                    Source0;
+                _ ->
+                    check(lists:member(maps:get(type, Source0), [aws_default, aws_profile])),
+                    Source0#{mfa_token_provider => MFA}
+            end,
         {Region, RegionSource} = bedrock_region(Options, Base, Source),
         case Canonical of
             null -> ok;
@@ -124,10 +145,16 @@ bedrock(Options) ->
             }}}
     end).
 
+%% Internal constructor/copy adapters retain opaque ownership in this module.
+-doc false.
+-spec adapter(definition()) -> provider().
+adapter(Definition) ->
+    {openai_provider, make_ref(), Definition}.
+
 %% Internal decomposition of an opaque factory value, never an extensible hook.
 -spec definition(provider()) -> {ok, definition()} | {error, openai:error()}.
 definition({openai_provider, Ref, #{name := Name, base_url := _, source := _} = Definition}) when
-    is_reference(Ref), (Name =:= vertex orelse Name =:= bedrock)
+    is_reference(Ref), (Name =:= vertex orelse Name =:= bedrock orelse Name =:= azure)
 ->
     {ok, Definition};
 definition(_) ->
@@ -177,6 +204,8 @@ preflight(#{name := Name, base_url := Base}, #{url := URL, headers := Headers}) 
         check(origin(Base) =:= origin(URL)),
         Forbidden =
             case Name of
+                azure ->
+                    [];
                 vertex ->
                     [
                         <<"authorization">>,
@@ -472,6 +501,7 @@ canonical_endpoint(Base) ->
             null
     end.
 
+-doc false.
 -spec root_url(binary()) -> binary().
 root_url(Value) ->
     #{scheme := Scheme, host := Host} = URL = uri_string:parse(Value),

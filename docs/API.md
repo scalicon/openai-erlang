@@ -42,6 +42,7 @@
 - [Response values](#response-values)
 - [Options](#options)
 - [HTTP providers](#http-providers)
+  - [Azure and legacy Bedrock clients (development)](#azure-and-legacy-bedrock-clients-development)
 - [Subject workload authentication](#subject-workload-authentication)
   - [X.509 workload authentication](#x509-workload-authentication)
 - [TLS, proxy and redirects](#tls-proxy-and-redirects)
@@ -356,7 +357,7 @@ Supervisor startup has no hard overall deadline; see the lifecycle contract.
 
 ## openai:with_options/2
 
-Signature: `openai:with_options(openai:client(), openai:options()) -> {ok, openai:client()} | {error, openai:error()}`.
+Signature: `openai:with_options(openai:client(), openai:copy_options()) -> {ok, openai:client()} | {error, openai:error()}`.
 
 Return a derived handle with immutable overrides. It shares the original
 context's lifecycle; it does not mutate the original or other derived handles.
@@ -365,7 +366,9 @@ documented environment rules: custom headers are re-read, and absent/`null`
 organization/project or an inherited null admin key/webhook secret may read their environment again. This can change the
 derived configuration or produce a validation error. API-key/base-URL environment
 is not re-read. An explicit API key replaces an inherited binary or callback;
-absent/`undefined` preserves it. See [Options](#options) and
+absent/`undefined` preserves it. These are the ordinary Client rules; development
+Azure/Bedrock Clients also accept their [provider-specific copy options](#azure-and-legacy-bedrock-clients-development).
+See [Options](#options) and
 [CONTRACTS](CONTRACTS.md#lifetime-ownership-and-cleanup).
 
 ```erlang
@@ -384,7 +387,7 @@ Errors include `invalid_argument` for an invalid handle/value,
 
 ## openai:copy/2
 
-Signature: `openai:copy(openai:client(), openai:options()) -> {ok, openai:client()} | {error, openai:error()}`.
+Signature: `openai:copy(openai:client(), openai:copy_options()) -> {ok, openai:client()} | {error, openai:error()}`.
 
 Alias of [with_options/2](#openaiwith_options2), including validation, environment
 re-read rules and errors. It creates no new context or process. For example,
@@ -1695,8 +1698,8 @@ Implemented request modes:
 | Vertex Google file subset | `credentials => #{file => Path}` or `#{info => JSONMap}`; optional separate `tls`, `trust_env`, `proxy` in that descriptor | Authorized-user refresh, service-account JWT, external-account file/HTTPS/certificate/AWS subjects, external authorized user, impersonation and GDCH exchanges |
 
 Native executable discovery remains unsupported; supplied callbacks are a
-separate mechanism. MFA is not implemented, and a configured mfa_serial is
-rejected before STS without a prompt. Advanced native configuration remains
+separate mechanism. MFA requires an explicit `mfa_token_provider` application callback; without it,
+a configured `mfa_serial` is rejected before STS without a prompt. Advanced native configuration remains
 limited; see [CONTRACTS](CONTRACTS.md#authentication).
 Google explicit-file or `GOOGLE_APPLICATION_CREDENTIALS`/Cloud SDK/GCE discovery
 is lazy. The configured Google file types have the subset described in
@@ -1730,6 +1733,85 @@ Close `Client` in `try/after` when using it. See the
 [detailed auth contract](CONTRACTS.md#authentication),
 and pinned [Vertex](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/providers/vertex.py)
 and [Bedrock](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/providers/bedrock.py).
+
+### Azure and legacy Bedrock clients (development)
+
+These constructors are development APIs, not part of the published 0.1.0 package.
+`openai_azure:new/1` and `openai_bedrock:new/1` return the existing
+`{ok, Client} | {error, Error}`. Resource calls use the same modules as ordinary
+Clients; there are no duplicate Azure resource endpoints or async client classes.
+Both adapters expose `copy/2` and `with_options/2`; `openai:copy/2` and
+`openai:with_options/2` also dispatch the provider-specific options for these Clients.
+Copies share the HTTP context and close lifecycle. Errors do not contain callback
+values or exception details. New constructors invoke no credential callback or HTTP.
+
+| Client | Provider-specific options | Defaults and omission |
+|---|---|---|
+| Azure | `azure_endpoint`, `azure_deployment`, `api_version`, `api_key`, `azure_ad_token`, `azure_ad_token_provider` | Version from `OPENAI_API_VERSION`; endpoint from `AZURE_OPENAI_ENDPOINT`; with no explicit credential, `AZURE_OPENAI_AD_TOKEN` precedes `AZURE_OPENAI_API_KEY` |
+| Legacy Bedrock | `api_key`, `bedrock_token_provider`, `aws_region`, `aws_profile`, `aws_access_key_id`, `aws_secret_access_key`, `aws_session_token`, `aws_credentials_provider` | Existing Bedrock provider selection; environment bearer is captured at construction, unlike the modern factory's per-request environment source |
+
+Known option names are atom keys. `undefined` is omitted. Provider-specific
+credential/routing `null` values inherit/default as described above. Common
+settings retain their key-specific Client contract: `timeout => null` disables
+phase timeouts, `total_timeout_ms => null` disables the total deadline, and
+`proxy => null` selects a direct connection, including when copying a Client.
+`null` is invalid for `max_retries`, `max_redirects`, `follow_redirects`, `trust_env`
+and `tls`; it is not an omission for these settings. Unknown keys, including
+unknown null keys, are invalid. Both clients reuse timeout/retry/TLS/proxy, organization/project,
+webhook_secret, websocket_base_url and default header/query options from
+[Client options](#options). `http_client => null` or `undefined` selects the
+existing transport; custom HTTP client objects are unsupported. This does not
+provide HTTPX injection or provider WSS auto-auth. Non-null Azure
+`workload_identity` returns `unsupported_option`, intentionally differing from the
+pinned Python argument that can be ignored. Azure `admin_api_key` is validated and
+retained as configuration, but never replaces the Azure inference credential.
+Bedrock rejects non-null workload/admin/data-residency options and replacement
+`provider` options. Request modes remain method-specific.
+
+Azure requires at most one explicit key/static AD token/AD callback. Callbacks run
+per HTTP attempt, before admission. `azure_endpoint` and `base_url` are mutually
+exclusive; deployment-based calls add the model path when no deployment is already
+in the base URL path; a hostname containing `deployments` does not select one.
+Non-deployment resources such as Responses use the resource's
+`/openai` root even when the Client has a fixed deployment. The constructor's
+`api_version` wins over the `api-version` key in its default query; request query
+merging still follows the existing request precedence. Copy preserves the Azure
+endpoint/deployment context unless `base_url` is overridden. Default headers/query
+merge; query values of `undefined` inherit, while `omit` suppresses the parameter
+in the request. `set_default_query` starts a replacement set, so its `undefined`
+entries do not restore earlier defaults. Azure still applies its configured
+`api_version` after either default-query operation. `set_default_headers`/`set_default_query` replace and cannot accompany their
+merge alternatives. Cross-origin redirects strip the Azure API key.
+
+```erlang
+{ok, Client} = openai_azure:new(#{
+    azure_endpoint => <<"https://OWNER-RESOURCE.openai.azure.com">>,
+    azure_deployment => <<"OWNER-DEPLOYMENT">>,
+    api_version => <<"OWNER-SUPPORTED-VERSION">>,
+    api_key => AzureKey,
+    max_retries => 0
+}),
+try
+    {ok, Response} = openai_chat_completions:create(Client, #{
+        model => <<"OWNER-DEPLOYMENT">>,
+        messages => [#{role => <<"user">>, content => <<"Say exactly OK.">>}],
+        max_completion_tokens => 64
+    }),
+    io:format("~p~n", [openai_response:to_map(Response)])
+after
+    ok = openai:close(Client)
+end.
+```
+
+Prerequisites: an existing Azure resource, active API version, deployed model and
+an owner-provided key bound as `AzureKey`. This template does not establish access.
+For Bedrock use `openai_bedrock:new(#{aws_region => <<"us-east-1">>,
+api_key => BedrockKey})`; use `bedrock_token_provider`, not a callable `api_key`.
+Existing modern factory options remain unchanged. Both constructors reuse the
+existing native source/cache pipeline. No deprecated resource is restored.
+See [provider contracts](CONTRACTS.md#authentication),
+[copy helpers](HELPERS.md#provider-client-copies-development) and the
+[local example](../examples/README.md#provider-client-adapters-development).
 
 ## Subject workload authentication
 

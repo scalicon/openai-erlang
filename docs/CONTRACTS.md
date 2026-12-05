@@ -730,6 +730,46 @@ not resolve the separate blocked-send cleanup limitations.
 
 ## Authentication
 
+### Provider adapters and MFA (development)
+
+Azure and legacy Bedrock constructors/copies reuse the existing Client context,
+request admission and resource implementations. They add no endpoint, independent
+async API, automatic polling or new deadline. Azure rejects non-null workload
+identity instead of ignoring it as pinned Python can. Azure AD/API-key callbacks
+are evaluated per attempt before connection checkout; custom request headers use
+existing case-insensitive ordered override, undefined-inheritance and omission
+rules. Empty AD callback results fail even with a custom Authorization header.
+An empty API-key callback can use an explicitly supplied/omitted auth header or a
+configured default API key; it never inherits the previous request's token.
+Cross-origin redirects remove Azure API keys. Initial provider requests remain
+origin-bound under the existing Erlang provider security policy.
+
+Legacy Bedrock captures the selected environment bearer at construction. Explicit
+copy auth overrides replace the previous mode and discard an unused inherited MFA
+callback when selecting bearer/static/callback credentials. An explicitly supplied
+MFA callback still requires a native profile/default source. Routing/region overrides preserve
+legacy precedence. Modern Bedrock factory behavior is unchanged. Azure/Bedrock
+copies share close lifetime but preserve independent auth-view/cache semantics.
+Their common settings preserve explicit `null`: phase timeouts and the total
+deadline can be disabled, and a copied proxy can be cleared for direct connection.
+Invalid `null` retry/redirect counts, booleans and TLS settings are rejected by
+the existing Client validator. Provider-specific credential/routing null inheritance
+is separate. Azure deployment detection examines the URL path, not its hostname.
+Custom HTTP client injection and automatic provider WSS authentication are not
+implemented by storing constructor options. Azure's admin option is not a fallback
+inference principal. Configuration rejects unsupported combinations before callbacks.
+
+Native AWS MFA uses an explicit application callback with a binary device ARN and
+nonempty UTF-8 token result. No terminal prompt is opened. The existing auth job
+owns callback execution and cancellation. Once attempted, it cannot automatically
+reprompt on failure, cancellation or expiry; cached credentials keep their existing
+refresh rules. Exceptions and private callback values are excluded from diagnostics.
+Executable credential programs remain disabled until OS descendant cleanup can be
+proved; application callbacks are a different, already supported mechanism.
+See [construction/options](API.md#azure-and-legacy-bedrock-clients-development) and
+[copy/MFA helpers](HELPERS.md#provider-client-copies-development).
+
+
 ### API keys, admin credentials and callbacks
 
 Construction requires a regular or admin credential. Admin-only Client is valid;
@@ -799,7 +839,8 @@ Native service retries are separate from OpenAI retries: legacy five attempts,
 standard three with per-client quota, configurable native settings. Adaptive and
 AWS_NEW_RETRIES_2026 reject. Service endpoint/environment, STS regional/legacy
 signing region, partition/FIPS/dual-stack selection remain source-specific.
-MFA and executable AWS/Google discovery return unsupported_option before STS/input
+Executable AWS/Google discovery returns unsupported_option before execution;
+MFA without an explicit application callback returns unsupported_option before STS/input
 or process launch; supplied callbacks are separate, not native discovery.
 No terminal prompt, native helper or OS-child cleanup guarantee is implied.
 OTP port DOWN alone would not prove OS-child exit.
@@ -1184,9 +1225,10 @@ leniency and charset aliases retain their current behavior. Optional codecs and
 buffered limits remain CAP-0041/CAP-0042 boundaries. CONNECT write validation and
 direct blocked-TLS cleanup remain separate CAP-0039/CAP-0040 concerns.
 
-Typed Realtime events/helpers/reconnect, webhook unwrap/event models, a dedicated
-Azure OpenAI client, native executable/MFA discovery and provider/workload WSS
-authentication are not implemented. Supplying credential callbacks is separate.
+Typed Realtime events/helpers/reconnect, native executable discovery and
+provider/workload WSS authentication are not implemented. Supplying credential
+callbacks is separate. Webhook unwrap/event models and Azure/legacy Bedrock
+adapters are development APIs, separate from published 0.1.0 and cloud coverage.
 No planned interface should be treated as an available call.
 
 Positive service coverage can require permissions, real consent recordings,

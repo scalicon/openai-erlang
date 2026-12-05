@@ -388,10 +388,9 @@ See [subject authentication](docs/API.md#subject-workload-authentication) and
 Vertex supports supplied callbacks and native Google credential subsets through
 `openai_providers:vertex/1`; see [provider options](docs/API.md#http-providers).
 
-**TODO: executable credential providers (AWS `credential_process`
-and Google executable sources), AWS AssumeRole with MFA, and
-automatic provider/workload authentication for WebSocket connections
-are not implemented.**
+**TODO: executable credential providers (AWS `credential_process` and Google
+executable sources) and automatic provider/workload authentication for WebSocket
+connections are not implemented.**
 
 Application-supplied credential callbacks are supported separately.
 
@@ -1134,10 +1133,12 @@ remote Files, Vector Stores or other API objects.
 
 ## Microsoft Azure OpenAI
 
-**TODO: a dedicated Azure OpenAI client with deployment routing, API-version
-handling and Azure-specific authentication options is not implemented.** Azure
-managed identity as a workload subject provider is available; it is not an
-Azure OpenAI client.
+The development tree adds `openai_azure:new/1` with deployment routing,
+API-version and Azure key/AD authentication options. Resource methods use the
+existing modules; see [provider clients](docs/API.md#azure-and-legacy-bedrock-clients-development)
+and [copy helpers](docs/HELPERS.md#provider-client-copies-development).
+These adapters are not in published 0.1.0 and have no positive Azure cloud coverage.
+Azure managed identity as a workload subject provider remains a separate mechanism.
 
 ## Amazon Bedrock
 
@@ -1180,7 +1181,10 @@ end.
 
 Supported modes include supplied bearer credentials, SigV4 static/callback
 credentials and native AWS discovery subsets. Executable credential discovery
-and AssumeRole MFA remain unsupported. AWS controls endpoint/model availability.
+remains unsupported. The development tree adds legacy `openai_bedrock:new/1`
+mapping and explicit application-callback AssumeRole MFA; neither is in published
+0.1.0. See [development provider clients](docs/API.md#azure-and-legacy-bedrock-clients-development).
+AWS controls endpoint/model availability.
 Routing/credentials belong inside the factory, not top-level `api_key`/`base_url`.
 See [provider limits](docs/API.md#http-providers) and [examples](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/providers.erl).
 

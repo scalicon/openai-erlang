@@ -8,6 +8,7 @@
 -behaviour(gen_server).
 
 -export([new/1, with_options/2, close/1, is_closed/1, config/1, start_link/2]).
+-export([provider_adapter/2, with_provider_options/2]).
 -export([webhook_secret/1]).
 -export([acquire/4, release/1, cancel/2]).
 -export([http_target/1, http_cancel/3, http_await_cleanup/3]).
@@ -214,7 +215,12 @@
     default_headers => openai_request:headers(),
     default_query => openai_request:query_defaults()
 }.
--opaque client() :: #{coordinator := pid(), context := reference(), overrides := overrides()}.
+-opaque client() :: #{
+    coordinator := pid(),
+    context := reference(),
+    overrides := overrides(),
+    provider_adapter => openai_azure | openai_bedrock
+}.
 -type lease() :: #{
     coordinator := pid(),
     context := reference(),
@@ -411,8 +417,21 @@ new(Options) ->
     end.
 
 -doc "Derive immutable overrides without registering them in the coordinator.".
--spec with_options(client(), options()) -> {ok, client()} | failure().
+-spec with_options(client(), openai:copy_options()) -> {ok, client()} | failure().
+with_options(#{provider_adapter := Adapter} = Client, Options) when
+    Adapter =:= openai_azure; Adapter =:= openai_bedrock
+->
+    Adapter:copy(Client, Options);
 with_options(Client, Options) ->
+    with_provider_options(Client, Options).
+
+%% Internal adapter delegation bypasses dispatch only after facade validation.
+-spec provider_adapter(client(), openai_azure | openai_bedrock) -> client().
+provider_adapter(Client, Adapter) ->
+    Client#{provider_adapter => Adapter}.
+
+-spec with_provider_options(client(), options()) -> {ok, client()} | failure().
+with_provider_options(Client, Options) ->
     case options(Options) of
         {ok, Normalized} ->
             derive(

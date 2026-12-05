@@ -18,6 +18,7 @@ performs one direct HTTP operation.
 - [Vector-store workflows](#vector-store-workflows)
 - [Iteration and lifetime helpers](#iteration-and-lifetime-helpers)
 - [Pure accumulators](#pure-accumulators)
+- [Provider client copies (development)](#provider-client-copies-development)
 
 ## Webhook unwrap (development)
 
@@ -801,3 +802,44 @@ Body-backed cursors additionally require `openai_body:release/1`; no new process
 type or registry is introduced. Cleanup failures are errors, not confirmed success.
 Artifact download reports release failure with the original result retained; the
 older general Body helper exception contract is unchanged.
+
+## Provider client copies (development)
+
+`openai_azure:copy/2`, `openai_bedrock:copy/2` and their `with_options/2` aliases
+preserve the existing Client context. General `openai:copy/2` dispatches these
+provider-specific overrides too. Construction/copy creates no remote object and
+makes no HTTP request; profile region discovery can read local configuration.
+Requests through the new view use the ordinary resource API and request retry
+budget, not an extra adapter retry loop. Closing any view closes the shared context.
+Used auth views follow the existing cache/refresh ownership rules; copy does not
+transfer ownership of an application-supplied callback's external resources.
+
+```erlang
+{ok, DerivedClient} = openai:copy(AzureClient, #{
+    azure_ad_token_provider => fun() -> GetAzureToken() end,
+    default_headers => [{<<"x-purpose">>, <<"example">>}]
+}),
+{ok, Response} = openai_responses:create(DerivedClient, #{
+    model => <<"OWNER-DEPLOYMENT">>, input => <<"Say exactly OK.">>
+}).
+```
+
+Prerequisites: an existing Azure Client and a noninteractive `GetAzureToken/0`
+application callback bound as `GetAzureToken`. The Response is an immutable value;
+close the shared Client context after all its users finish, not after each copy.
+This is pinned constructor/copy behavior mapped to immutable Erlang handles,
+without mutable Python client properties or a separate async API. Azure rejects
+non-null workload identity instead of silently ignoring it. See
+[options and construction](API.md#azure-and-legacy-bedrock-clients-development).
+
+MFA for native AWS AssumeRole is opt-in:
+`mfa_token_provider => fun(DeviceARN) -> ApplicationTokenCallback(DeviceARN) end`
+is accepted by `openai_providers:bedrock/1` and `openai_bedrock:new/1`. It takes the
+binary device ARN and must return a nonempty UTF-8 token binary. Never print that
+value. It runs in the existing owned auth job, not the request caller or a terminal.
+The callback attempt is consumed before application code/STS; errors and
+cancellation do not silently invoke it again on the same view. Cached credentials
+can serve later requests; refresh after this attempt cannot reprompt. A new copy
+has an independent auth view. Each source exchange still has its existing native
+retry policy; those HTTP attempts are distinct from another MFA callback or an API
+inference retry. No remote credential rollback/revocation is implied by local close.

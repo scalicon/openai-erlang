@@ -27,6 +27,7 @@ See docs/CONTRACTS.md.
 -export_type([
     client/0,
     options/0,
+    copy_options/0,
     error/0,
     request_timeout/0,
     duration_ms/0,
@@ -43,6 +44,7 @@ See docs/CONTRACTS.md.
 -type client() :: openai_client:client().
 -type security() :: openai_request:security().
 -type options() :: openai_client:options().
+-type copy_options() :: options() | openai_azure:options() | openai_bedrock:options().
 -type error() :: openai_client:error().
 -type request_timeout() :: openai_timeout:request_timeout().
 -type duration_ms() :: openai_timeout:duration().
@@ -95,12 +97,12 @@ new(Options) ->
     openai_client:new(Options).
 
 -doc "Derives immutable overrides sharing the original client context and close lifecycle.".
--spec with_options(client(), options()) -> {ok, client()} | {error, error()}.
+-spec with_options(client(), copy_options()) -> {ok, client()} | {error, error()}.
 with_options(Client, Options) ->
     openai_client:with_options(Client, Options).
 
 -doc "Alias of with_options/2: immutable overrides, shared lifecycle, no new context or process.".
--spec copy(client(), options()) -> {ok, client()} | {error, error()}.
+-spec copy(client(), copy_options()) -> {ok, client()} | {error, error()}.
 copy(Client, Options) ->
     with_options(Client, Options).
 

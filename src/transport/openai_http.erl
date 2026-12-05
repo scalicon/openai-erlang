@@ -954,18 +954,38 @@ workload_token(Source, #{
         view => View, total_deadline => Deadline, request_ref => Ref
     }).
 
+-spec provider_credentials(openai_providers:provider(), openai_client:config(), state()) -> state().
 provider_credentials(Provider, Config, State) ->
     {ok, Fallback} = openai_providers:definition(Provider),
     Definition = maps:get(provider_runtime, Config, Fallback),
+    Prepared =
+        case Definition of
+            #{name := azure} -> openai_azure:prepare(Definition, Config, maps:get(request, State));
+            _ -> {maps:get(base_url, Config), maps:get(request, State)}
+        end,
+    case Prepared of
+        {error, _} = Error ->
+            finish(Error, false, State);
+        {Base, Request} ->
+            provider_wire(Definition, Config, State, #{base_url => Base, request => Request})
+    end.
+
+%% Provider URL selection is pure and precedes every credential callback.
+-type provider_wire_input() :: #{base_url := binary(), request := openai_request:prepared()}.
+
+-spec provider_wire(
+    openai_providers:definition(), openai_client:config(), state(), provider_wire_input()
+) -> state().
+provider_wire(Definition, Config, State, #{base_url := ProviderBase, request := ProviderRequest}) ->
     case
         openai_request:build_unsigned(
             #{
-                base_url => maps:get(base_url, Config),
+                base_url => ProviderBase,
                 client_headers => client_headers(Config),
                 default_query => maps:get(default_query, Config, #{}),
                 sdk_headers => openai_headers:defaults()
             },
-            maps:get(request, State)
+            ProviderRequest
         )
     of
         {error, _} = Error ->
@@ -1069,11 +1089,22 @@ provider_authorized(Definition, Credential, State) ->
         {_, {stop, Reason}} ->
             interrupt(Reason, State);
         {_, continue} ->
-            case openai_providers:authorize(Definition, maps:get(wire, State), Credential) of
+            case provider_authorization(Definition, Credential, State) of
                 {ok, Wire} -> acquire(maps:get(config, State), State#{wire := Wire});
                 Error -> finish(Error, false, State)
             end
     end.
+
+-spec provider_authorization(
+    openai_providers:definition(),
+    binary() | openai_sigv4:credentials() | openai_google_auth:credential(),
+    state()
+) ->
+    {ok, openai_request:wire()} | {error, openai:error()}.
+provider_authorization(#{name := azure} = Definition, Credential, State) ->
+    openai_azure:authorize(Definition, maps:get(wire, State), Credential, maps:get(request, State));
+provider_authorization(Definition, Credential, State) ->
+    openai_providers:authorize(Definition, maps:get(wire, State), Credential).
 
 -spec selected_key(openai_client:config(), state()) -> binary() | null.
 selected_key(Config, State) ->
@@ -1566,12 +1597,19 @@ redirect_headers(#{url := URL, headers := Headers} = Wire, Config) ->
             Wire;
         true ->
             ClientNames = [string:lowercase(K) || {K, _} <- maps:get(default_headers, Config, [])],
-            Names = [
-                <<"openai-organization">>,
-                <<"openai-project">>,
-                <<"proxy-authorization">>
-                | ClientNames
-            ],
+            ProviderNames =
+                case maps:get(provider_runtime, Config, undefined) of
+                    #{name := azure} -> [<<"api-key">>];
+                    _ -> []
+                end,
+            Names =
+                ProviderNames ++
+                    [
+                        <<"openai-organization">>,
+                        <<"openai-project">>,
+                        <<"proxy-authorization">>
+                        | ClientNames
+                    ],
             Wire#{headers := [{K, V} || {K, V} <- Headers, not lists:member(K, Names)]}
     end.
 

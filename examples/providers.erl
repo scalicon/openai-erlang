@@ -5,7 +5,7 @@
 
 -moduledoc "Public provider requests to a supplied local HTTPS fixture, with fake credentials.".
 
--export([run/2, run_google/3, run_shared_google/3, run_native_aws/3]).
+-export([run/2, run_google/3, run_shared_google/3, run_native_aws/3, run_clients/2]).
 
 -doc "One public local signed GET using a deliberately configured fake AWS profile.".
 -spec run_native_aws(binary(), binary(), binary()) -> ok.
@@ -125,3 +125,38 @@ run_shared_google(BaseURL, CAFile, Info) ->
     after
         ok = openai_auth:close(Auth)
     end.
+
+-doc "Two Responses requests through development Azure/legacy Bedrock adapters to a supplied local fixture.".
+-spec run_clients(binary(), binary()) -> ok.
+run_clients(BaseURL, CAFile) ->
+    lists:foreach(
+        fun(Adapter) ->
+            Options = #{
+                base_url => BaseURL,
+                api_key => <<"fake-local-only">>,
+                tls => #{cacertfile => CAFile},
+                trust_env => false,
+                max_retries => 0,
+                total_timeout_ms => 5000
+            },
+            ProviderOptions =
+                case Adapter of
+                    openai_azure -> Options#{api_version => <<"fixture-version">>};
+                    openai_bedrock -> Options
+                end,
+            {ok, Client} = Adapter:new(ProviderOptions),
+            try
+                {ok, Response} = openai_responses:create(Client, #{
+                    model => <<"fixture-model">>,
+                    input => <<"Say exactly OK.">>,
+                    max_output_tokens => 64,
+                    store => false
+                }),
+                #{<<"id">> := <<"fixture-response">>} = openai_response:to_map(Response),
+                io:format("~p local Responses: ok~n", [Adapter])
+            after
+                ok = openai:close(Client)
+            end
+        end,
+        [openai_azure, openai_bedrock]
+    ).

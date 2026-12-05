@@ -32,6 +32,8 @@
     vertex_callback_read/1,
     native_retry/1,
     native_ini/1,
+    mfa_cancel/1,
+    mfa_callback/1,
     mfa_gated/1
 ]).
 
@@ -63,8 +65,156 @@ all() ->
         vertex_callback_read,
         native_retry,
         native_ini,
+        mfa_cancel,
+        mfa_callback,
         mfa_gated
     ].
+
+mfa_callback(_) ->
+    lists:foreach(
+        fun(Fails) ->
+            native_files(fun(Directory) ->
+                ok = file:write_file(
+                    filename:join(Directory, "config"),
+                    <<"[profile gated]\nrole_arn=arn:aws:iam::000000000000:role/fake\nsource_profile=base\nmfa_serial=arn:aws:iam::000000000000:mfa/fake\n">>
+                ),
+                ok = file:write_file(
+                    filename:join(Directory, "credentials"),
+                    <<"[base]\naws_access_key_id=FAKEBASE\naws_secret_access_key=fake-secret\n">>
+                ),
+                Responses =
+                    case Fails of
+                        true -> [];
+                        false -> lists:duplicate(2, sts_response(<<"MFA_FAKE">>))
+                    end,
+                APIRequests =
+                    case Fails of
+                        true -> 0;
+                        false -> 3
+                    end,
+                with_sts(Directory, Responses, APIRequests, fun(Fixture) ->
+                    Parent = self(),
+                    Callback = fun(Serial) ->
+                        Parent ! {mfa_called, Serial},
+                        case Fails of
+                            true -> error({private_callback_data, <<"never-log">>});
+                            false -> <<"123456">>
+                        end
+                    end,
+                    Provider = provider(bedrock, Fixture, #{
+                        region => <<"us-east-1">>,
+                        profile => <<"gated">>,
+                        api_key => null,
+                        mfa_token_provider => Callback
+                    }),
+                    with_client(Provider, Fixture, #{}, fun(Client, _) ->
+                        First = probe(Client),
+                        receive
+                            {mfa_called, Serial} ->
+                                ?assertEqual(<<"arn:aws:iam::000000000000:mfa/fake">>, Serial)
+                        after 2000 -> error(no_mfa_callback)
+                        end,
+                        case Fails of
+                            true ->
+                                ?assertMatch({error, #{kind := credential_provider_failed}}, First),
+                                ?assertEqual(
+                                    nomatch, binary:match(term_to_binary(First), <<"never-log">>)
+                                ),
+                                ?assertMatch(
+                                    {error, #{kind := credential_provider_failed}}, probe(Client)
+                                );
+                            false ->
+                                ?assertMatch({ok, #{}}, First),
+                                STSRequest = observed(),
+                                ?assertNotEqual(
+                                    nomatch,
+                                    binary:match(maps:get(body, STSRequest), <<"TokenCode=123456">>)
+                                ),
+                                ?assertNotEqual(
+                                    nomatch,
+                                    binary:match(maps:get(body, STSRequest), <<"SerialNumber=arn">>)
+                                ),
+                                assert_access(observed(), <<"MFA_FAKE">>),
+                                ?assertMatch({ok, #{}}, probe(Client)),
+                                assert_access(observed(), <<"MFA_FAKE">>),
+                                {ok, Config} = openai_client:config(Client),
+                                ok = openai_client:auth_invalidate(
+                                    Client, maps:get(auth_view, Config), null
+                                ),
+                                ?assertMatch(
+                                    {error, #{kind := credential_provider_failed}}, probe(Client)
+                                ),
+                                {ok, Copy} = openai:copy(Client, #{}),
+                                ?assertMatch({ok, #{}}, probe(Copy)),
+                                receive
+                                    {mfa_called, _} -> ok
+                                after 2000 -> error(no_copy_mfa_callback)
+                                end,
+                                _ = observed(),
+                                assert_access(observed(), <<"MFA_FAKE">>)
+                        end,
+                        receive
+                            {mfa_called, _} -> error(unexpected_mfa_repeat)
+                        after 0 -> ok
+                        end
+                    end)
+                end)
+            end)
+        end,
+        [false, true]
+    ).
+
+mfa_cancel(_) ->
+    native_files(fun(Directory) ->
+        ok = file:write_file(
+            filename:join(Directory, "config"),
+            <<"[profile gated]\nrole_arn=arn:aws:iam::000000000000:role/fake\nsource_profile=base\nmfa_serial=arn:aws:iam::000000000000:mfa/fake\n">>
+        ),
+        ok = file:write_file(
+            filename:join(Directory, "credentials"),
+            <<"[base]\naws_access_key_id=FAKEBASE\naws_secret_access_key=fake-secret\n">>
+        ),
+        with_sts(Directory, [], 0, fun(Fixture) ->
+            Parent = self(),
+            Callback = fun(_) ->
+                Parent ! {mfa_entered, self()},
+                receive
+                    never -> <<"unused">>
+                end
+            end,
+            Provider = provider(bedrock, Fixture, #{
+                region => <<"us-east-1">>,
+                profile => <<"gated">>,
+                api_key => null,
+                mfa_token_provider => Callback
+            }),
+            with_client(Provider, Fixture, #{}, fun(Client, _) ->
+                {Caller, CallerMonitor} = spawn_monitor(fun() ->
+                    probe(Client)
+                end),
+                Worker =
+                    receive
+                        {mfa_entered, Pid} -> Pid
+                    after 2000 -> error(no_mfa_entry)
+                    end,
+                WorkerMonitor = monitor(process, Worker),
+                exit(Caller, kill),
+                receive
+                    {'DOWN', CallerMonitor, process, Caller, _} -> ok
+                after 2000 -> error(caller_not_down)
+                end,
+                receive
+                    {'DOWN', WorkerMonitor, process, Worker, _} -> ok
+                after 2000 -> error(mfa_not_down)
+                end,
+                ?assertMatch({error, #{kind := credential_provider_failed}}, probe(Client)),
+                receive
+                    {mfa_entered, _} -> error(mfa_repeated_after_cancel)
+                after 0 -> ok
+                end
+            end)
+        end)
+    end).
 
 mfa_gated(_) ->
     native_files(fun(Dir) ->

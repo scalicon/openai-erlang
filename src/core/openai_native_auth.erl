@@ -194,7 +194,10 @@ profile_credentials(Profile, Config, #{target := Target, view := View}, Visited)
 -spec role(binary(), map(), auth_owner(), [binary()]) ->
     {ok, acquired()} | {error, openai:error()}.
 role(Profile, Full, #{target := Target, view := View}, Visited) ->
-    case maps:is_key(<<"mfa_serial">>, Full) of
+    case
+        maps:is_key(<<"mfa_serial">>, Full) andalso
+            not is_function(maps:get(mfa_token_provider, Full, undefined), 1)
+    of
         true ->
             failure(unsupported_option);
         false ->
@@ -343,7 +346,8 @@ remote_state(#{mode := Mode, config := C} = State, {_, _} = Target, View) ->
                 openai_auth_cache:publish(
                     maps:get(source_sink, State, maps:get(source_sink, C, undefined)), UpdatedState
                 ),
-                {<<"AssumeRole">>, maps:get(credentials, Current), [], UpdatedState}
+                {MFAFields, FinalState} = mfa_fields(C, UpdatedState),
+                {<<"AssumeRole">>, maps:get(credentials, Current), MFAFields, FinalState}
         end,
     Optional =
         case Mode of
@@ -366,6 +370,23 @@ remote_state(#{mode := Mode, config := C} = State, {_, _} = Target, View) ->
         {ok, Value} -> {ok, Value#{state => New}};
         Error -> Error
     end.
+
+%% Publish the once-only state before application code or STS. Failure and
+%% cancellation must not cause an automatic second token request on this view.
+-spec mfa_fields(map(), map()) -> {[{binary(), binary()}], map()}.
+mfa_fields(#{<<"mfa_serial">> := Serial, mfa_token_provider := Callback} = Config, State) ->
+    false = maps:get(mfa_attempted, State, false),
+    Attempted = State#{mfa_attempted => true},
+    openai_auth_cache:publish(
+        maps:get(source_sink, State, maps:get(source_sink, Config, undefined)), Attempted
+    ),
+    Token = Callback(Serial),
+    true = is_binary(Token) andalso byte_size(Token) > 0,
+    true = unicode:characters_to_binary(Token) =:= Token,
+    nomatch = binary:match(Token, [<<0>>, <<"\r">>, <<"\n">>]),
+    {[{<<"SerialNumber">>, Serial}, {<<"TokenCode">>, Token}], Attempted};
+mfa_fields(_, State) ->
+    {[], State}.
 
 optional_fields(C, Keys) ->
     [{Wire, V} || {Key, Wire} <- Keys, V <- [maps:get(Key, C, null)], is_binary(V)].
@@ -410,7 +431,9 @@ sso(Full, Target, View) ->
 -ifdef(TEST).
 
 source_config(Source, Config) ->
-    maps:merge(Config, maps:with([test_home, test_metadata_peer, source_sink], Source)).
+    maps:merge(
+        Config, maps:with([test_home, test_metadata_peer, source_sink, mfa_token_provider], Source)
+    ).
 
 sso_home(Config) ->
     maps:get(test_home, Config, default_home()).
@@ -418,7 +441,7 @@ sso_home(Config) ->
 -else.
 
 source_config(Source, Config) ->
-    maps:merge(Config, maps:with([source_sink], Source)).
+    maps:merge(Config, maps:with([source_sink, mfa_token_provider], Source)).
 
 sso_home(_) ->
     default_home().
