@@ -8,6 +8,7 @@
 -include_lib("stdlib/include/assert.hrl").
 
 -export([all/0, suite/0, init_per_testcase/2, end_per_testcase/2]).
+-export([diagnostic_traces/1]).
 -export([
     decisions_handle_kind/1,
     decisions_lifecycle/1,
@@ -19,6 +20,7 @@
 
 all() ->
     [
+        diagnostic_traces,
         decisions_handle_kind,
         decisions_lifecycle,
         decisions_busy_close,
@@ -37,6 +39,95 @@ init_per_testcase(_, Config) ->
 
 end_per_testcase(_, _) ->
     ok = application:stop(openai).
+
+-doc "Decisions diagnostics match pinned sync/async all-done verification without HTTP, expose only numeric usage and ignore observer return/exception without changing lifecycle.".
+diagnostic_traces(Config) ->
+    {ok, Bytes} = file:read_file(
+        filename:join(proplists:get_value(data_dir, Config), "diagnostics-reference.json")
+    ),
+    Reference = json:decode(Bytes),
+    Tag = make_ref(),
+    {ok, Client} = openai:new(#{
+        api_key => fun private_handler_failure/0,
+        trust_env => false
+    }),
+    {ok, Runner} = openai_decisions_runner:new(Client, #{
+        observe => fun() ->
+            <<"state">>
+        end,
+        candidates => fun(_) ->
+            [#{id => <<"done">>, description => <<"Finished">>, done => true}]
+        end,
+        verify => fun(_) ->
+            true
+        end
+    }),
+    try
+        {ok, #{status := verified}} = openai_decisions_runner:run(
+            Runner,
+            #{model => <<"fixture">>, input => <<"Finish">>},
+            #{
+                on_diagnostic => fun(Event) ->
+                    self() ! {Tag, Event},
+                    case maps:get(reason, Event) of
+                        completed -> private_handler_failure();
+                        _ -> ignored
+                    end
+                end
+            }
+        ),
+        Events = diagnostic_events(Tag, []),
+        ?assertEqual(maps:get(<<"decisions_verified">>, Reference), [
+            normalize_diagnostic(Event)
+         || Event <- Events
+        ]),
+        Snapshot = make_ref(),
+        openai_tool_diagnostics:emit(
+            fun(Event) ->
+                self() ! {Snapshot, Event}
+            end,
+            #{
+                api => decisions,
+                stage => request,
+                reason => completed,
+                usage => #{
+                    <<"input_tokens">> => 1,
+                    <<"output_tokens">> => 2,
+                    <<"total_tokens">> => 3,
+                    <<"private">> => self()
+                },
+                private => self()
+            },
+            erlang:monotonic_time(microsecond)
+        ),
+        [Safe] = diagnostic_events(Snapshot, []),
+        ?assertNot(maps:is_key(private, Safe)),
+        ?assertEqual(
+            #{input_tokens => 1, output_tokens => 2, total_tokens => 3}, maps:get(usage, Safe)
+        )
+    after
+        _ = openai_decisions_runner:close(Runner),
+        ok = openai:close(Client)
+    end.
+
+diagnostic_events(Tag, Acc) ->
+    receive
+        {Tag, Event} -> diagnostic_events(Tag, [Event | Acc])
+    after 0 -> lists:reverse(Acc)
+    end.
+
+normalize_diagnostic(Event) ->
+    maps:from_list([
+        {
+            atom_to_binary(Key),
+            case Value of
+                null -> null;
+                Atom when is_atom(Atom) -> atom_to_binary(Atom);
+                _ -> Value
+            end
+        }
+     || {Key, Value} <- maps:to_list(maps:remove(duration_ms, Event))
+    ]).
 
 -doc "Public Decisions runner validates local done/verification/cancellation and immutable results without HTTP; all Client resources are closed.".
 decisions_lifecycle(_) ->

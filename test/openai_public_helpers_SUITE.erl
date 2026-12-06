@@ -11,9 +11,19 @@
 -export([query_formats/1, buffered_reads/1, tool_descriptors/1, query_reference/1]).
 
 -export([schema_pointer_segments/1]).
+-export([encoding_accessors/1, computed_properties/1, stream_computed/1]).
 
 all() ->
-    [schema_pointer_segments, query_formats, buffered_reads, tool_descriptors, query_reference].
+    [
+        encoding_accessors,
+        stream_computed,
+        computed_properties,
+        schema_pointer_segments,
+        query_formats,
+        buffered_reads,
+        tool_descriptors,
+        query_reference
+    ].
 
 suite() ->
     [{timetrap, {seconds, 60}}].
@@ -25,6 +35,298 @@ init_per_testcase(_, Config) ->
 
 end_per_testcase(_, _) ->
     ok = application:stop(openai).
+
+-doc "Public structured SSE properties retain typed native values but serialize the original API fields; repeated final access never reruns parsing, and metadata, neighbor HTTP and cleanup remain valid.".
+stream_computed(_) ->
+    Part = #{
+        <<"type">> => <<"output_text">>,
+        <<"text">> => <<"{\"answer\":42}">>,
+        <<"annotations">> => [],
+        <<"parsed">> => <<"ordinary service field">>
+    },
+    Message = #{
+        <<"type">> => <<"message">>,
+        <<"id">> => <<"message_stream">>,
+        <<"role">> => <<"assistant">>,
+        <<"status">> => <<"completed">>,
+        <<"content">> => [Part]
+    },
+    Data = #{
+        <<"id">> => <<"resp_stream">>, <<"status">> => <<"completed">>, <<"output">> => [Message]
+    },
+    Events = [
+        #{
+            <<"type">> => <<"response.created">>,
+            <<"sequence_number">> => 0,
+            <<"response">> => Data#{<<"output">> := [], <<"status">> := <<"in_progress">>}
+        },
+        #{
+            <<"type">> => <<"response.completed">>,
+            <<"sequence_number">> => 1,
+            <<"response">> => Data
+        }
+    ],
+    Wire = iolist_to_binary([
+        [<<"event: ">>, maps:get(<<"type">>, Event), <<"\ndata: ">>, json:encode(Event), <<"\n\n">>]
+     || Event <- Events
+    ]),
+    Fixture = openai_https_fixture:start(#{
+        routes => #{
+            <<"/v1/responses">> => [
+                #{
+                    response => #{
+                        status => 200,
+                        headers => #{
+                            <<"content-type">> => <<"text/event-stream">>,
+                            <<"x-request-id">> => <<"req_computed_stream">>
+                        },
+                        body => Wire
+                    }
+                }
+            ],
+            <<"/v1/neighbor">> => [
+                #{response => #{status => 200, headers => #{}, body => <<"OK">>}}
+            ]
+        }
+    }),
+    {ok, Client} = openai:new(#{
+        api_key => <<"fake">>,
+        trust_env => false,
+        max_retries => 0,
+        base_url => <<(maps:get(url, Fixture))/binary, "v1">>,
+        tls => #{cacerts => maps:get(cacerts, Fixture)}
+    }),
+    Tag = make_ref(),
+    put(Tag, 0),
+    Descriptor = #{
+        name => <<"answer">>,
+        schema => #{},
+        parse => fun(Bytes) ->
+            put(Tag, get(Tag) + 1),
+            {ok, json:decode(Bytes)}
+        end
+    },
+    try
+        {ok, Stream} = openai_responses:stream(
+            Client, #{model => <<"fixture">>, input => <<"hello">>, text_format => Descriptor}, #{}
+        ),
+        try
+            {ok, Response} = openai_responses_stream:get_final_response(Stream),
+            ?assertEqual({ok, #{<<"answer">> => 42}}, openai_response:output_parsed(Response)),
+            ?assertEqual(Data, json:decode(openai_response:to_json(Response))),
+            {ok, Repeated} = openai_responses_stream:get_final_response(Stream),
+            ?assertEqual({ok, #{<<"answer">> => 42}}, openai_response:output_parsed(Repeated)),
+            ?assertEqual(1, get(Tag)),
+            #{request_id := <<"req_computed_stream">>} = openai_response:metadata(Response),
+            ok = openai_stream:close(Stream),
+            ?assertEqual(Data, json:decode(openai_response:to_json(Response))),
+            ?assertMatch({ok, _}, openai:get(Client, <<"/neighbor">>, #{response_mode => binary})),
+            ok = openai_https_fixture:assert_complete(Fixture)
+        after
+            ok = openai_stream:close(Stream)
+        end
+    after
+        erase(Tag),
+        ok = openai:close(Client),
+        ok = openai_https_fixture:stop(Fixture)
+    end.
+
+-doc "Pinned charset/effective encoding metadata through public normal/raw/Body requests does not consume a lazy Body, change bytes or metadata; repeated parse and neighbor cleanup remain valid.".
+encoding_accessors(Config) ->
+    {ok, ReferenceBytes} = file:read_file(
+        filename:join(proplists:get_value(data_dir, Config), "encoding-reference.json")
+    ),
+    Reference = json:decode(ReferenceBytes),
+    lists:foreach(
+        fun(Row) ->
+            Type = maps:get(<<"content_type">>, Row),
+            Headers =
+                case Type of
+                    null -> #{};
+                    _ -> #{<<"content-type">> => Type}
+                end,
+            Step = #{
+                response => #{
+                    status => 200,
+                    headers => Headers#{<<"x-request-id">> => <<"req_encoding">>},
+                    body => <<"{}">>
+                }
+            },
+            Fixture = openai_https_fixture:start(#{
+                routes => #{
+                    <<"/v1/probe">> => [Step, Step, Step],
+                    <<"/v1/neighbor">> => [
+                        #{response => #{status => 200, headers => #{}, body => <<"OK">>}}
+                    ]
+                }
+            }),
+            {ok, Client} = openai:new(#{
+                api_key => <<"fake">>,
+                trust_env => false,
+                max_retries => 0,
+                base_url => <<(maps:get(url, Fixture))/binary, "v1">>,
+                tls => #{cacerts => maps:get(cacerts, Fixture)}
+            }),
+            try
+                lists:foreach(
+                    fun(Mode) ->
+                        {ok, Value} = openai:request(
+                            Client, #{method => get, path => <<"/probe">>}, #{response_mode => Mode}
+                        ),
+                        case Mode of
+                            {body, binary} ->
+                                Before = openai_body:content(Value),
+                                ?assertEqual(
+                                    {ok, maps:get(<<"encoding">>, Row)}, openai_body:encoding(Value)
+                                ),
+                                ?assertEqual(
+                                    {ok, maps:get(<<"charset_encoding">>, Row)},
+                                    openai_body:charset_encoding(Value)
+                                ),
+                                ?assertEqual(Before, openai_body:content(Value)),
+                                ?assertEqual({ok, <<"{}">>}, openai_body:read(Value)),
+                                {ok, Parsed} = openai_body:parse(Value),
+                                ?assertEqual({ok, Parsed}, openai_body:parse(Value)),
+                                ?assertEqual(
+                                    {ok, maps:get(<<"encoding">>, Row)},
+                                    openai_response:encoding(Parsed)
+                                ),
+                                ok = openai_body:release(Value);
+                            _ ->
+                                Before = openai_response:metadata(Value),
+                                ?assertEqual(
+                                    {ok, maps:get(<<"encoding">>, Row)},
+                                    openai_response:encoding(Value)
+                                ),
+                                ?assertEqual(
+                                    {ok, maps:get(<<"charset_encoding">>, Row)},
+                                    openai_response:charset_encoding(Value)
+                                ),
+                                ?assertEqual(Before, openai_response:metadata(Value)),
+                                ?assertEqual(<<"{}">>, openai_response:body(Value))
+                        end
+                    end,
+                    [binary, {raw, binary}, {body, binary}]
+                ),
+                ?assertMatch(
+                    {ok, _}, openai:get(Client, <<"/neighbor">>, #{response_mode => binary})
+                ),
+                ok = openai_https_fixture:assert_complete(Fixture)
+            after
+                ok = openai:close(Client),
+                ok = openai_https_fixture:stop(Fixture)
+            end
+        end,
+        maps:get(<<"headers">>, Reference)
+    ).
+
+-doc "All four pinned computed properties retain output order/truthiness and standalone message semantics; parser-derived values are excluded from API serialization while ordinary JSON keys survive in normal/raw/Body, repeated parse and immutable results after close.".
+computed_properties(_) ->
+    Values = [false, 0, <<>>, [], #{}, null, #{<<"n">> => 0}, #{<<"n">> => 1}],
+    Message = #{
+        <<"type">> => <<"message">>,
+        <<"role">> => <<"assistant">>,
+        <<"content">> => [
+            #{
+                <<"type">> => <<"output_text">>,
+                <<"text">> => iolist_to_binary(json:encode(Value)),
+                <<"annotations">> => []
+            }
+         || Value <- Values
+        ]
+    },
+    Data = #{
+        <<"id">> => <<"resp_computed">>,
+        <<"object">> => <<"response">>,
+        <<"status">> => <<"completed">>,
+        <<"output">> => [Message],
+        <<"metadata">> => #{<<"parsed">> => <<"ordinary wire field">>}
+    },
+    Bytes = iolist_to_binary(json:encode(Data)),
+    Step = #{
+        response => #{
+            status => 200,
+            headers => #{
+                <<"content-type">> => <<"application/json">>,
+                <<"x-request-id">> => <<"req_computed">>
+            },
+            body => Bytes
+        }
+    },
+    lists:foreach(
+        fun(Mode) ->
+            Fixture = openai_https_fixture:start(#{routes => #{<<"/v1/responses">> => [Step]}}),
+            {ok, Client} = openai:new(#{
+                api_key => <<"fake">>,
+                trust_env => false,
+                max_retries => 0,
+                base_url => <<(maps:get(url, Fixture))/binary, "v1">>,
+                tls => #{cacerts => maps:get(cacerts, Fixture)}
+            }),
+            Descriptor = #{
+                name => <<"value">>,
+                schema => #{},
+                parse => fun(Input) ->
+                    {ok, json:decode(Input)}
+                end
+            },
+            Options =
+                case Mode of
+                    normal -> #{};
+                    raw -> #{response_mode => {raw, parsed_responses}};
+                    body -> #{response_mode => {body, responses}}
+                end,
+            try
+                {ok, Wrapped} =
+                    case Mode of
+                        body -> openai_responses:create(Client, #{}, Options);
+                        _ -> openai_responses:parse(Client, #{text_format => Descriptor}, Options)
+                    end,
+                Response =
+                    case Mode of
+                        normal ->
+                            Wrapped;
+                        _ ->
+                            {ok, Parsed} = openai_body:parse(Wrapped),
+                            ?assertEqual({ok, Parsed}, openai_body:parse(Wrapped)),
+                            ok = openai_body:release(Wrapped),
+                            Parsed
+                    end,
+                ExpectedAggregate =
+                    case Mode of
+                        body -> null;
+                        _ -> #{<<"n">> => 0}
+                    end,
+                ?assertEqual({ok, ExpectedAggregate}, openai_response:output_parsed(Response)),
+                {ok, #{values := ParsedValues}} = openai_response:parsed(Response),
+                ?assertEqual(
+                    case Mode of
+                        body -> [];
+                        _ -> Values
+                    end,
+                    [Value || {_, Value} <- ParsedValues]
+                ),
+                ExpectedText = iolist_to_binary([json:encode(Value) || Value <- Values]),
+                ?assertEqual(ExpectedText, openai_response:message_output_text(Message)),
+                ?assertEqual(ExpectedText, openai_response:output_text(Response)),
+                Native = openai_response:to_map(Response),
+                ?assertEqual(
+                    #{<<"parsed">> => <<"ordinary wire field">>}, maps:get(<<"metadata">>, Native)
+                ),
+                ?assertEqual(
+                    Native, json:decode(openai_response:to_json(Response, #{indent => compact}))
+                ),
+                ?assertEqual(<<"req_computed">>, openai_response:request_id(Response)),
+                ok = openai:close(Client),
+                ?assertEqual({ok, ExpectedAggregate}, openai_response:output_parsed(Response)),
+                ok = openai_https_fixture:assert_complete(Fixture)
+            after
+                ok = openai:close(Client),
+                ok = openai_https_fixture:stop(Fixture)
+            end
+        end,
+        [normal, raw, body]
+    ).
 
 -doc "Pure query formats preserve omission/false/zero and reject unsupported options without HTTP or cleanup handles.".
 query_formats(_) ->

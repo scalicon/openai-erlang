@@ -6,6 +6,7 @@
 -moduledoc "Explicit application computer callbacks and foreground Responses loop; no native backend or device discovery.".
 
 -export([new/2, execute/3, run/3, close/1]).
+-export([validate_call/1]).
 
 -export_type([toolset/0, driver/0, definition/0, options/0, output/0]).
 
@@ -38,7 +39,8 @@
     options := options(),
     attempted := [binary()],
     completed := [binary()],
-    responses := [openai_response:response()]
+    responses := [openai_response:response()],
+    diagnostic_identity => #{call_id := binary(), member => binary()}
 }.
 -type failure() :: {error, openai:error()}.
 -type prepared_request() :: #{
@@ -338,8 +340,9 @@ dispatch_state(Call, State) ->
     Resolved = resolve_call(Call),
     case validated_call(Resolved) of
         {ok, Actions, Checks, ID} ->
-            case approve(approve_safety_checks, Resolved, Checks =/= [], State) of
-                ok -> actions(Actions, #{call_id => ID, checks => Checks}, State);
+            Identified = State#{diagnostic_identity => #{call_id => ID}},
+            case approve(approve_safety_checks, Resolved, Checks =/= [], Identified) of
+                ok -> actions(Actions, #{call_id => ID, checks => Checks}, Identified);
                 Error -> Error
             end;
         {error, Reason} ->
@@ -363,6 +366,14 @@ resolve_call(#{response := Response, call_id := ID}) ->
     end;
 resolve_call(Call) ->
     Call.
+
+-doc false.
+-spec validate_call(term()) -> ok | {error, invalid_call}.
+validate_call(Call) ->
+    case validated_call(Call) of
+        {ok, _, _, _} -> ok;
+        Error -> Error
+    end.
 
 -spec validated_call(term()) -> {ok, nonempty_list(map()), [map()], binary()} | {error, atom()}.
 validated_call(
@@ -415,7 +426,11 @@ actions(Actions, Identity, State) ->
 action_list([], _, State) ->
     {ok, State};
 action_list([#{<<"type">> := Type} = Action | Rest], #{call_id := ID} = Identity, State) ->
-    case approve(before_action, Action, false, State) of
+    case
+        approve(before_action, Action, false, State#{
+            diagnostic_identity => #{call_id => ID, member => Type}
+        })
+    of
         ok when Type =:= <<"screenshot">> -> action_list(Rest, Identity, State);
         ok ->
             Member = member(Type),
@@ -431,13 +446,31 @@ action_list([#{<<"type">> := Type} = Action | Rest], #{call_id := ID} = Identity
                 )
             of
                 {ok, _} ->
-                    diagnostic(
-                        #{member => Member, reason => completed, call_id => ID}, Started, State
-                    ),
-                    action_list(Rest, Identity, Next);
+                    case checked(Next) of
+                        ok ->
+                            diagnostic(
+                                #{member => Member, reason => completed, call_id => ID},
+                                Started,
+                                State
+                            ),
+                            action_list(Rest, Identity, Next);
+                        Error ->
+                            diagnostic(
+                                #{
+                                    member => Member,
+                                    reason => diagnostic_failure(Error),
+                                    call_id => ID
+                                },
+                                Started,
+                                State
+                            ),
+                            Error
+                    end;
                 Error ->
                     diagnostic(
-                        #{member => Member, reason => driver_failed, call_id => ID}, Started, State
+                        #{member => Member, reason => diagnostic_failure(Error), call_id => ID},
+                        Started,
+                        State
                     ),
                     Error
             end;
@@ -447,6 +480,7 @@ action_list([#{<<"type">> := Type} = Action | Rest], #{call_id := ID} = Identity
 
 -spec screenshot(map(), state()) -> {ok, output(), state()} | failure().
 screenshot(#{call_id := ID, checks := Checks}, #{driver := #{screenshot := Screenshot}} = State) ->
+    Started = erlang:monotonic_time(microsecond),
     Next = State#{attempted := lists:uniq(maps:get(attempted, State) ++ [ID])},
     case invoke(Screenshot, Next) of
         {ok, Image} ->
@@ -455,6 +489,11 @@ screenshot(#{call_id := ID, checks := Checks}, #{driver := #{screenshot := Scree
                     Completed = Next#{completed := lists:uniq(maps:get(completed, Next) ++ [ID])},
                     case checked(Completed) of
                         ok ->
+                            diagnostic(
+                                #{member => screenshot, reason => completed, call_id => ID},
+                                Started,
+                                State
+                            ),
                             {ok,
                                 #{
                                     <<"type">> => <<"computer_call_output">>,
@@ -471,12 +510,27 @@ screenshot(#{call_id := ID, checks := Checks}, #{driver := #{screenshot := Scree
                                 },
                                 Completed};
                         Error ->
+                            diagnostic(
+                                #{member => screenshot, reason => cancelled, call_id => ID},
+                                Started,
+                                State
+                            ),
                             Error
                     end;
                 error ->
+                    diagnostic(
+                        #{member => screenshot, reason => driver_failed, call_id => ID},
+                        Started,
+                        State
+                    ),
                     failure(invalid_screenshot, Next)
             end;
         Error ->
+            diagnostic(
+                #{member => screenshot, reason => diagnostic_failure(Error), call_id => ID},
+                Started,
+                State
+            ),
             Error
     end.
 
@@ -503,8 +557,11 @@ screenshot_output(_) ->
 
 -spec approve(atom(), map(), boolean(), state()) -> ok | failure().
 approve(Key, Value, Required, #{options := Options} = State) ->
+    Started = erlang:monotonic_time(microsecond),
     case maps:find(Key, Options) of
-        error when Required -> failure(approval_required, State);
+        error when Required ->
+            approval_diagnostic(refused, Started, State),
+            failure(approval_required, State);
         error ->
             checked(State);
         {ok, Callback} ->
@@ -518,14 +575,39 @@ approve(Key, Value, Required, #{options := Options} = State) ->
             of
                 {ok, Approved} ->
                     case checked(State) of
-                        ok when Approved =:= true -> ok;
-                        ok -> failure(approval_refused, State);
-                        Error -> Error
+                        ok when Approved =:= true ->
+                            approval_diagnostic(completed, Started, State),
+                            ok;
+                        ok ->
+                            approval_diagnostic(refused, Started, State),
+                            failure(approval_refused, State);
+                        Error ->
+                            approval_cancel_diagnostic(Error, Started, State),
+                            Error
                     end;
                 Error ->
+                    approval_cancel_diagnostic(Error, Started, State),
                     Error
             end
     end.
+
+approval_diagnostic(Reason, Started, #{options := Options} = State) ->
+    Identity = maps:get(diagnostic_identity, State, #{}),
+    openai_tool_diagnostics:emit(
+        maps:get(on_diagnostic, Options, undefined),
+        Identity#{api => computer, stage => approval, reason => Reason},
+        Started
+    ).
+
+approval_cancel_diagnostic({error, #{kind := cancelled}}, Started, State) ->
+    approval_diagnostic(cancelled, Started, State);
+approval_cancel_diagnostic(_, _, _) ->
+    ok.
+
+diagnostic_failure({error, #{kind := cancelled}}) ->
+    cancelled;
+diagnostic_failure(_) ->
+    driver_failed.
 
 -spec checked(state()) -> ok | failure().
 checked(#{client := Client} = State) ->
@@ -562,7 +644,11 @@ invoke(Callback, State) ->
             try
                 {ok, Callback()}
             catch
-                _:_ -> failure(callback_failed, State)
+                _:_ ->
+                    case checked(State) of
+                        ok -> failure(callback_failed, State);
+                        Stopped -> Stopped
+                    end
             end;
         Error ->
             Error

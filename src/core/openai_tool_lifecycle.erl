@@ -6,6 +6,17 @@
 -moduledoc false.
 
 -export([new/3, enter/2, finish/3, close/2, dispatch/3, down/2, request_options/3, new_records/0]).
+-export([
+    cursor/3,
+    cursor_call/3,
+    attach_worker/3,
+    has_workers/1,
+    cancelled_owners/1,
+    owner_down_scopes/2,
+    request_scopes/2,
+    cancelled_scopes/1
+]).
+-export([validate/2]).
 
 -export_type([handle/0, records/0]).
 
@@ -14,7 +25,19 @@
     data := map(),
     kind := atom(),
     closed := boolean(),
-    active := undefined | #{token := reference(), owner := pid(), monitor := reference()}
+    active :=
+        undefined
+        | #{
+            token := reference(),
+            owner := pid(),
+            monitor := reference(),
+            cursor => map(),
+            generation => non_neg_integer(),
+            stepping => boolean(),
+            cancelled => boolean(),
+            orphaned => boolean(),
+            workers => #{reference() => pid()}
+        }
 }.
 -type records() :: #{
     entries := #{reference() => entry()}, monitors := #{reference() => reference()}
@@ -46,10 +69,36 @@ finish(#{client := Client, ref := Ref}, Token, Data) when is_reference(Ref), is_
 finish(_, _, _) ->
     failure(invalid_argument).
 
+%% Cursor state and workers live in the existing context record. These internal
+%% messages contain values only; the coordinator never executes a user callback.
+-spec cursor(handle(), reference(), map()) -> term().
+cursor(Handle, Token, State) ->
+    cursor_call(Handle, Token, {start, State}).
+
+-spec cursor_call(handle(), reference(), term()) -> term().
+cursor_call(#{client := Client, ref := Ref, kind := responses_runner}, Token, Action) when
+    is_reference(Token)
+->
+    call(Client, {cursor, Ref, Token, Action});
+cursor_call(_, _, _) ->
+    failure(invalid_argument).
+
+-spec attach_worker(handle(), reference(), pid()) -> term().
+attach_worker(Handle, Token, Worker) ->
+    cursor_call(Handle, Token, {worker, Worker}).
+
 -spec close(handle(), atom()) -> {ok, #{status := closed | draining}} | failure().
 close(#{client := Client, ref := Ref, kind := Kind}, Kind) when is_reference(Ref), is_atom(Kind) ->
     call(Client, {close, Ref, Kind});
 close(_, _) ->
+    failure(invalid_argument).
+
+-spec validate(handle(), atom()) -> ok | failure().
+validate(#{client := Client, ref := Ref, kind := Kind}, Kind) when
+    is_reference(Ref), is_atom(Kind)
+->
+    call(Client, {validate, Ref, Kind});
+validate(_, _) ->
     failure(invalid_argument).
 
 -spec call(openai:client(), term()) -> term().
@@ -94,18 +143,40 @@ dispatch({enter, Ref, Kind}, Owner, #{entries := Entries, monitors := Monitors} 
         _ ->
             {failure(invalid_argument), Records}
     end;
+dispatch({validate, Ref, Kind}, _, #{entries := Entries} = Records) ->
+    case maps:find(Ref, Entries) of
+        {ok, #{kind := Kind, closed := false}} -> {ok, Records};
+        {ok, #{kind := Kind}} -> {failure(closed), Records};
+        error -> {failure(closed), Records};
+        _ -> {failure(invalid_argument), Records}
+    end;
 dispatch(
     {finish, Ref, Token, Data}, Owner, #{entries := Entries, monitors := Monitors} = Records
 ) when is_map(Data) ->
     case maps:find(Ref, Entries) of
         {ok, #{active := #{token := Token, owner := Owner, monitor := Monitor}} = Entry} ->
-            demonitor(Monitor, [flush]),
-            Kept =
-                case maps:get(closed, Entry) of
-                    true -> maps:remove(Ref, Entries);
-                    false -> Entries#{Ref := Entry#{active := undefined, data := Data}}
-                end,
-            {ok, Records#{entries := Kept, monitors := maps:remove(Monitor, Monitors)}};
+            Workers = maps:get(workers, maps:get(active, Entry), #{}),
+            case lists:any(fun is_process_alive/1, maps:values(Workers)) of
+                true ->
+                    {failure(busy), Records};
+                false ->
+                    demonitor(Monitor, [flush]),
+                    lists:foreach(
+                        fun(WorkerMonitor) ->
+                            demonitor(WorkerMonitor, [flush])
+                        end,
+                        maps:keys(Workers)
+                    ),
+                    Kept =
+                        case maps:get(closed, Entry) of
+                            true -> maps:remove(Ref, Entries);
+                            false -> Entries#{Ref := Entry#{active := undefined, data := Data}}
+                        end,
+                    {ok, Records#{
+                        entries := Kept,
+                        monitors := maps:without([Monitor | maps:keys(Workers)], Monitors)
+                    }}
+            end;
         _ ->
             {failure(invalid_argument), Records}
     end;
@@ -122,17 +193,209 @@ dispatch({close, Ref, Kind}, _, #{entries := Entries} = Records) ->
         _ ->
             {failure(invalid_argument), Records}
     end;
+dispatch({cursor, Ref, Token, Action}, Owner, #{entries := Entries} = Records) ->
+    case maps:find(Ref, Entries) of
+        {ok, #{kind := responses_runner, active := #{token := Token} = Active} = Entry} ->
+            case
+                maps:get(owner, Active) =:= Owner orelse Action =:= cancel orelse Action =:= check
+            of
+                true ->
+                    cursor_action(Action, #{ref => Ref, owner => Owner, entry => Entry}, Records);
+                false ->
+                    {failure(not_owner), Records}
+            end;
+        _ ->
+            {failure(invalid_argument), Records}
+    end;
 dispatch(_, _, Records) ->
     {failure(invalid_argument), Records}.
+
+cursor_action({start, State}, Identity, Records) when is_map(State) ->
+    #{entry := #{active := Active}} = Identity,
+    case maps:is_key(cursor, Active) of
+        true ->
+            {failure(busy), Records};
+        false ->
+            cursor_reply(
+                ok,
+                Active#{
+                    cursor => State,
+                    generation => 0,
+                    stepping => false,
+                    cancelled => false,
+                    workers => #{}
+                },
+                Identity,
+                Records
+            )
+    end;
+cursor_action(
+    {worker, Worker},
+    #{ref := Ref, entry := #{active := Active}} = Identity,
+    #{monitors := Monitors} = Records
+) when is_pid(Worker), node(Worker) =:= node() ->
+    case maps:get(cancelled, Active, false) of
+        true ->
+            {failure(cancelled), Records};
+        false ->
+            Monitor = monitor(process, Worker),
+            Workers = maps:get(workers, Active, #{}),
+            cursor_reply(ok, Active#{workers => Workers#{Monitor => Worker}}, Identity, Records#{
+                monitors := Monitors#{Monitor => Ref}
+            })
+    end;
+cursor_action(cancel, #{entry := #{active := Active}} = Identity, Records) ->
+    cursor_reply(ok, Active#{cancelled => true}, Identity, Records);
+cursor_action(check, #{entry := #{active := Active}}, Records) ->
+    {{ok, maps:get(cancelled, Active, false)}, Records};
+cursor_action(
+    {take, Generation},
+    #{
+        entry := #{
+            active := #{generation := Generation, cursor := State, stepping := false} = Active
+        }
+    } = Identity,
+    Records
+) ->
+    cursor_reply({ok, State}, Active#{stepping := true}, Identity, Records);
+cursor_action(
+    {store, Generation, State},
+    #{entry := #{active := #{generation := Generation, stepping := true} = Active}} = Identity,
+    Records
+) when is_map(State) ->
+    cursor_reply(
+        {ok, Generation + 1},
+        Active#{cursor := State, generation := Generation + 1, stepping := false},
+        Identity,
+        Records
+    );
+cursor_action(
+    {peek, Generation},
+    #{entry := #{active := #{generation := Generation, cursor := State, stepping := false}}},
+    Records
+) ->
+    {{ok, State}, Records};
+cursor_action(
+    {edit, Generation, Patch},
+    #{
+        entry := #{
+            active := #{generation := Generation, cursor := State, stepping := false} = Active
+        }
+    } = Identity,
+    Records
+) when is_map(Patch) ->
+    case maps:without([supplied, user_text], Patch) =:= #{} of
+        true -> cursor_reply(ok, Active#{cursor := maps:merge(State, Patch)}, Identity, Records);
+        false -> {failure(invalid_argument), Records}
+    end;
+cursor_action(_, _, Records) ->
+    {failure(invalid_argument), Records}.
+
+cursor_reply(Reply, Active, #{ref := Ref, entry := Entry}, #{entries := Entries} = Records) ->
+    {Reply, Records#{entries := Entries#{Ref := Entry#{active := Active}}}}.
 
 -spec down(reference(), records()) -> records().
 down(Monitor, #{entries := Entries, monitors := Monitors} = Records) ->
     case maps:take(Monitor, Monitors) of
-        error -> Records;
-        {Ref, Remaining} -> Records#{entries := maps:remove(Ref, Entries), monitors := Remaining}
+        error ->
+            Records;
+        {Ref, Remaining} ->
+            case maps:find(Ref, Entries) of
+                {ok, #{active := #{monitor := Monitor} = Active} = Entry} ->
+                    Workers = maps:get(workers, Active, #{}),
+                    case map_size(Workers) of
+                        0 ->
+                            Records#{entries := maps:remove(Ref, Entries), monitors := Remaining};
+                        _ ->
+                            Records#{
+                                entries := Entries#{
+                                    Ref := Entry#{
+                                        closed := true,
+                                        active := Active#{orphaned => true, cancelled => true}
+                                    }
+                                },
+                                monitors := Remaining
+                            }
+                    end;
+                {ok, #{active := Active} = Entry} when is_map(Active) ->
+                    Workers = maps:remove(Monitor, maps:get(workers, Active, #{})),
+                    case map_size(Workers) =:= 0 andalso maps:get(orphaned, Active, false) of
+                        true ->
+                            Records#{entries := maps:remove(Ref, Entries), monitors := Remaining};
+                        false ->
+                            Records#{
+                                entries := Entries#{
+                                    Ref := Entry#{active := Active#{workers => Workers}}
+                                },
+                                monitors := Remaining
+                            }
+                    end;
+                _ ->
+                    Records#{monitors := Remaining}
+            end
     end.
 
--spec failure(invalid_argument | busy | closed) -> failure().
+-spec has_workers(records()) -> boolean().
+has_workers(#{entries := Entries}) ->
+    lists:any(
+        fun
+            (#{active := Active}) when is_map(Active) ->
+                map_size(maps:get(workers, Active, #{})) > 0;
+            (_) ->
+                false
+        end,
+        maps:values(Entries)
+    ).
+
+-spec cancelled_owners(records()) -> [pid()].
+cancelled_owners(#{entries := Entries}) ->
+    lists:append([
+        case
+            maps:get(cancelled, Active, false) andalso
+                (maps:get(stepping, Active, false) orelse maps:get(orphaned, Active, false))
+        of
+            true -> [maps:get(owner, Active) | maps:values(maps:get(workers, Active, #{}))];
+            false -> []
+        end
+     || #{active := Active} <- maps:values(Entries), is_map(Active)
+    ]).
+
+-spec request_scopes(pid(), records()) -> [reference()].
+request_scopes(Owner, #{entries := Entries}) ->
+    [
+        maps:get(token, Active)
+     || #{active := Active} <- maps:values(Entries),
+        is_map(Active),
+        maps:get(stepping, Active, false) orelse maps:get(orphaned, Active, false),
+        maps:get(owner, Active) =:= Owner orelse
+            lists:member(Owner, maps:values(maps:get(workers, Active, #{})))
+    ].
+
+-spec cancelled_scopes(records()) -> [reference()].
+cancelled_scopes(#{entries := Entries}) ->
+    [
+        maps:get(token, Active)
+     || #{active := Active} <- maps:values(Entries),
+        is_map(Active),
+        maps:get(cancelled, Active, false),
+        maps:get(stepping, Active, false) orelse maps:get(orphaned, Active, false)
+    ].
+
+-spec owner_down_scopes(reference(), records()) -> [reference()].
+owner_down_scopes(Monitor, #{entries := Entries, monitors := Monitors}) ->
+    case maps:find(Monitor, Monitors) of
+        {ok, Ref} ->
+            case maps:find(Ref, Entries) of
+                {ok, #{active := #{monitor := Monitor, token := Token}}} ->
+                    [Token];
+                _ ->
+                    []
+            end;
+        error ->
+            []
+    end.
+
+-spec failure(invalid_argument | busy | closed | not_owner | cancelled) -> failure().
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Tool handle is unavailable for this operation">>}}.
 

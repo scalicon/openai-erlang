@@ -194,14 +194,15 @@ other outcomes. Additional SDK-specific examples use the same Client:
 | Batches, fine-tuning, Vector Stores | [Upload/poll workflows](docs/HELPERS.md#vector-store-workflows), [example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/vector_stores.erl), [API](docs/API.md#batches-fine-tuning-and-vector-stores) |
 | Containers, Conversations, Decisions, Skills, Safety, signaling and provenance | [Platform examples](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/platform_resources.erl), [API](docs/API.md#platform-resources) |
 | Organization administration | [Admin example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/admin_organization.erl), [API](docs/API.md#organization-administration) |
-| Agents, ChatKit and Beta Responses — development only, not in 0.1.0 | [API](docs/API.md#agents-chatkit-and-beta-responses-unreleased), [helpers](docs/HELPERS.md#agents-workflows-unreleased), [example](examples/README.md#agents-workflows-unreleased). ChatKit positive live coverage remains unverified. |
-| Webhook endpoint management and event unwrap — development only, not in 0.1.0 | [API](docs/API.md#webhook-endpoints-and-events-development), [helpers](docs/HELPERS.md#webhook-unwrap-development), [example](examples/README.md#local-webhook-verification) |
-| Shared cookies, bounded pool waiting, observational hooks and opt-in HTTP/2 — development only, not in 0.1.0 | [Transport options](docs/API.md#transport-extensions-development) and [contracts](docs/CONTRACTS.md#http-context-capacity). HTTP/2 leases remain exclusive; multiplexing is not implemented. |
-| Explicit Decisions/computer callbacks and pure query/tool builders — development candidates, not in 0.1.0 | [Application tool workflows](docs/HELPERS.md#application-tool-workflows-development) and [pure builders](docs/HELPERS.md#query-and-tool-builders-development); no native browser/device backend is provided. |
+| Agents, ChatKit and Beta Responses | [API](docs/API.md#agents-chatkit-and-beta-responses), [helpers](docs/HELPERS.md#agents-workflows), [example](examples/README.md#agents-workflows). ChatKit positive live coverage remains unverified. |
+| Webhook endpoint management and event unwrap | [API](docs/API.md#webhook-endpoints-and-events), [helpers](docs/HELPERS.md#webhook-unwrap), [example](examples/README.md#local-webhook-verification) |
+| Shared cookies, bounded pool waiting, observational hooks and opt-in HTTP/2 | [Transport options](docs/API.md#transport-extensions) and [contracts](docs/CONTRACTS.md#http-context-capacity). HTTP/2 leases remain exclusive; multiplexing is not implemented. |
+| Explicit Decisions/computer callbacks and pure query/tool builders | [Application tool workflows](docs/HELPERS.md#application-tool-workflows) and [pure builders](docs/HELPERS.md#query-and-tool-builders); no native browser/device backend is provided. |
+| Browser callback toolsets and foreground Responses runner | [Browser helpers](docs/HELPERS.md#browser-callback-toolsets), [pull cursor and ledger](docs/HELPERS.md#foreground-responses-runner), [local callback example](examples/README.md#browser-callbacks). |
 
 Polling/upload helpers can make multiple requests and do not roll back remote
 uploads. Ordinary Responses/Chat calls expose tool calls without executing them;
-development Agents helpers invoke only explicitly registered handlers.
+Agents helpers invoke only explicitly registered handlers.
 Deprecated endpoints are excluded under the release policy described in the
 [release notes](docs/RELEASE_NOTES.md#010-scope--deprecated-api-exclusion).
 Admin methods use `admin_api_key` / `OPENAI_ADMIN_KEY`; an admin-only Client is
@@ -699,7 +700,7 @@ With an open `Client`, the pinned nested-parameter example becomes:
 ```
 
 Function tools are likewise nested data; ordinary Responses/Chat calls leave
-execution to the application. Development Agents helpers invoke only explicitly
+execution to the application. Agents helpers invoke only explicitly
 registered tool handlers.
 
 ## File uploads
@@ -762,10 +763,10 @@ The result is `ok` or `{error, Error}`. Tolerance is in **seconds**, default 300
 The secret snapshot works after Client close and is never an API credential.
 See [webhooks](docs/API.md#webhooks) and the [synthetic local example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/webhook_signature.erl).
 
-Development adds `openai_webhooks:unwrap/3,4`, pinned event schemas and project
-webhook endpoint management; these additions are not in published 0.1.0.
-See the [API](docs/API.md#webhook-endpoints-and-events-development) and
-[unwrap helper](docs/HELPERS.md#webhook-unwrap-development). Local verification
+The SDK provides `openai_webhooks:unwrap/3,4`, pinned event schemas and project
+webhook endpoint management.
+See the [API](docs/API.md#webhook-endpoints-and-events) and
+[unwrap helper](docs/HELPERS.md#webhook-unwrap). Local verification
 and synthetic fixtures do not establish authentic delivery coverage.
 
 ## Handling errors
@@ -1038,9 +1039,8 @@ transport options are unsupported. Configure typed `tls`, `proxy`, `base_url`,
 `default_headers` and `default_query` settings instead. HTTPS peer/hostname
 verification remains enabled.
 
-The example retains the reference test addresses and uses HTTPS. Published 0.1.0
-supports HTTPS proxies; the development HTTP CONNECT control-leg exception is
-described in the [transport contract](docs/CONTRACTS.md#tls-and-proxy-isolation).
+The example retains the reference test addresses and uses HTTPS. HTTP CONNECT
+control-leg restrictions are described in the [transport contract](docs/CONTRACTS.md#tls-and-proxy-isolation).
 Targets remain HTTPS. This snippet configures Clients only; requests need
 reachable servers/proxy and trusted certificates at those addresses. Foreign
 `local_address`/HTTP transport objects are intentionally not translated:
@@ -1137,11 +1137,11 @@ remote Files, Vector Stores or other API objects.
 
 ## Microsoft Azure OpenAI
 
-The development tree adds `openai_azure:new/1` with deployment routing,
+`openai_azure:new/1` supports deployment routing,
 API-version and Azure key/AD authentication options. Resource methods use the
-existing modules; see [provider clients](docs/API.md#azure-and-legacy-bedrock-clients-development)
-and [copy helpers](docs/HELPERS.md#provider-client-copies-development).
-These adapters are not in published 0.1.0 and have no positive Azure cloud coverage.
+existing modules; see [provider clients](docs/API.md#azure-and-legacy-bedrock-clients)
+and [copy helpers](docs/HELPERS.md#provider-client-copies).
+Positive Azure cloud coverage remains unverified.
 Azure managed identity as a workload subject provider remains a separate mechanism.
 
 ## Amazon Bedrock
@@ -1185,9 +1185,8 @@ end.
 
 Supported modes include supplied bearer credentials, SigV4 static/callback
 credentials and native AWS discovery subsets. Executable credential discovery
-remains unsupported. The development tree adds legacy `openai_bedrock:new/1`
-mapping and explicit application-callback AssumeRole MFA; neither is in published
-0.1.0. See [development provider clients](docs/API.md#azure-and-legacy-bedrock-clients-development).
+remains unsupported. The SDK supports legacy `openai_bedrock:new/1` mapping
+and explicit application-callback AssumeRole MFA. See [provider clients](docs/API.md#azure-and-legacy-bedrock-clients).
 AWS controls endpoint/model availability.
 Routing/credentials belong inside the factory, not top-level `api_key`/`base_url`.
 See [provider limits](docs/API.md#http-providers) and [examples](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/providers.erl).
@@ -1220,15 +1219,15 @@ for supported behavior, intentional differences and known limitations.
 
 ## Versioning
 
-Version 0.1.0 is the first published Hex release. The development tree can contain
-APIs not included in that release. Inspect the loaded OTP application version with:
+Version 0.1.0 is the first published Hex release. Inspect the loaded OTP
+application version with:
 
 ```erlang
 application:get_key(openai, vsn).
 ```
 
-Source checkouts derive their version from Git; that is not a published Hex
-release. Endpoint availability and model access are controlled by OpenAI.
+Source checkouts derive their version from Git. Endpoint availability and model
+access are controlled by OpenAI.
 
 ## Requirements
 

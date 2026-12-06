@@ -1,0 +1,80 @@
+{
+  "computer_approved": [
+    {
+      "api": "computer",
+      "stage": "approval",
+      "reason": "completed",
+      "call_id": "call_computer",
+      "member": "click",
+      "usage": null
+    },
+    {
+      "api": "computer",
+      "stage": "action",
+      "reason": "completed",
+      "call_id": "call_computer",
+      "member": "click",
+      "usage": null
+    },
+    {
+      "api": "computer",
+      "stage": "approval",
+      "reason": "completed",
+      "call_id": "call_computer",
+      "member": "wait",
+      "usage": null
+    },
+    {
+      "api": "computer",
+      "stage": "action",
+      "reason": "completed",
+      "call_id": "call_computer",
+      "member": "wait",
+      "usage": null
+    },
+    {
+      "api": "computer",
+      "stage": "approval",
+      "reason": "completed",
+      "call_id": "call_computer",
+      "member": "screenshot",
+      "usage": null
+    },
+    {
+      "api": "computer",
+      "stage": "action",
+      "reason": "completed",
+      "call_id": "call_computer",
+      "member": "screenshot",
+      "usage": null
+    }
+  ],
+  "computer_refused": [
+    {
+      "api": "computer",
+      "stage": "approval",
+      "reason": "refused",
+      "call_id": "call_computer",
+      "member": "click",
+      "usage": null
+    }
+  ],
+  "decisions_verified": [
+    {
+      "api": "decisions",
+      "stage": "selection",
+      "reason": "completed",
+      "call_id": "done",
+      "member": null,
+      "usage": null
+    },
+    {
+      "api": "decisions",
+      "stage": "verification",
+      "reason": "completed",
+      "call_id": "done",
+      "member": null,
+      "usage": null
+    }
+  ]
+}

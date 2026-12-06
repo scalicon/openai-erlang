@@ -26,6 +26,7 @@ Implementation, local/reference checks and positive live coverage are distinct.
 - [Resource-specific behavior](#resource-specific-behavior)
 - [Webhook verification](#webhook-verification)
 - [Raw Realtime WebSockets](#raw-realtime-websockets)
+- [Callback toolset and runner lifetime](#callback-toolset-and-runner-lifetime)
 - [Remaining limitations](#remaining-limitations)
 
 ## Reference scope and OpenAPI differences
@@ -83,10 +84,10 @@ nor historical cleanup confirmation; invalid/unconfirmed queries fail safely.
 
 ### HTTP context capacity
 
-Published 0.1.0 fixes `MAX_LEASES` at 8 ordinary requests and 8 connection entries.
-The development version retains those defaults and adds new-only
-[`transport_limits`](API.md#transport-extensions-development); 8 is no longer a
-hard ceiling. By default exhaustion returns `capacity_exceeded` immediately.
+Each shared HTTP context defaults to 8 ordinary request slots and 8 connection
+entries. New-only [`transport_limits`](API.md#transport-extensions)
+configure these capacities; 8 is a default, not a hard ceiling. By default
+exhaustion returns `capacity_exceeded` immediately.
 This is not a limit on conversations or on the number
 of Clients in an application. `openai:copy/2` and `openai:with_options/2` share
 these budgets with the original Client; each `openai:new/1` creates a separate
@@ -116,7 +117,7 @@ Gun process termination are confirmed. Internal authentication I/O has separate
 request-admission accounting to avoid deadlock behind ordinary requests; it does
 not increase the public request budget or remove the connection-entry limit.
 
-Development pool waiting uses a finite context-owned queue and separate FIFO
+Opt-in pool waiting uses a finite context-owned queue and separate FIFO
 request/connection admission lanes. An older connection waiter cannot be starved
 by younger requests that could reuse an idle connection. Queue overflow returns
 `pool_queue_full`; an elapsed pool budget returns `timeout` with `phase => pool`,
@@ -131,7 +132,7 @@ delivery never makes an expired connection reusable. Retirement still occupies
 connection capacity until worker/Gun termination is confirmed. Without waiting,
 that interval can return `capacity_exceeded`; with waiting, FIFO resumes after cleanup.
 
-HTTP/2 is an opt-in ALPN preference in development. Leases remain exclusive even
+HTTP/2 is an opt-in ALPN preference. Leases remain exclusive even
 when HTTP/2 is negotiated; multiplexing is not implemented or inferred from an
 ALPN/fallback test.
 
@@ -338,12 +339,12 @@ inherited custom headers are stripped and not restored on return to the original
 origin; target client certificates are removed. The preceding connection is
 released with confirmation before acquiring another. Invalid/downgrade Location
 fails with `invalid_redirect`, exhausted hops with `too_many_redirects`. Redirects
-share the original total deadline; they are not transport retries. Development
-cookie processing is described below; published 0.1.0 has no context cookie jar.
+share the original total deadline; they are not transport retries. Cookie
+processing is described below.
 
 ### Cookies and observational hooks
 
-The development jar belongs to the HTTP context. Copies share it; independent
+The cookie jar belongs to the HTTP context. Copies share it; independent
 Clients do not. The context serializes response commits, selection, metadata reads
 and clear operations. A clear ordered after a commit removes it; a later response
 can set a cookie again. Clear does not cancel requests or rewrite cookie headers
@@ -390,7 +391,7 @@ HTTPS CONNECT proxies have independent trust, client certificates, headers/auth.
 Proxy credentials go only to CONNECT; API credentials go only inside target TLS.
 Proxy `gun_up` is not target readiness: a correlated tunnel-up is required.
 Reuse is confined to the same context, origin and effective target/proxy TLS/auth
-identity. There is no direct fallback or automatic reconnect. Development HTTP
+identity. There is no direct fallback or automatic reconnect. HTTP
 CONNECT uses an explicitly plaintext control leg: proxy authentication and target
 address are exposed on that leg; API keys, target headers and body are sent only
 after verified target TLS. HTTPS CONNECT retains separate proxy/target TLS trust,
@@ -516,7 +517,7 @@ CAP-0041 boundaries, not a full codec registry or total-memory guarantee.
 | Body / materialized media | No default aggregate byte cap; full read/text/json/parse intentionally materializes. Media wire normal/raw/header-raw can use Body internally without changing generic text paths. |
 | Request `body_limits` | Optional cumulative raw_bytes before coding, decoded_bytes after coding, line_bytes in returned UTF-8 excluding delimiters. Missing/undefined/null is unbounded; zero permits zero bytes. Invalid key/type/negative rejects before credentials/HTTP on supported paths. |
 | SSE `stream_limits` | Optional UTF-8 line bytes excluding terminators, retained event field/data bytes, and snapshot budgets; no default queue or byte cap. Snapshot bound applies independently to each retained snapshot, final Response and ordered completed-item collection, including parsed values/extras but excluding metadata; duplicate representations are not summed. Zero rejects nonempty values. |
-| HTTP context admission | Defaults of 8 ordinary requests and 8 connection entries per shared context. Development new-only capacities and bounded opt-in waiting retain separate release/reuse rules. See [HTTP context capacity](#http-context-capacity). |
+| HTTP context admission | Defaults of 8 ordinary requests and 8 connection entries per shared context. New-only capacities and bounded opt-in waiting retain separate release/reuse rules. See [HTTP context capacity](#http-context-capacity). |
 
 Body overflow returns `body_too_large`; SSE overflow `stream_limit_exceeded`.
 Neither retries nor fabricates complete results. Final non-2xx bodies are fully
@@ -583,7 +584,7 @@ Zero expires at phase entry; a reused ready connection skips connect. Credential
 callbacks precede phases, so only an enabled total deadline/lifecycle cancellation
 bounds arbitrary callback code. With all timers disabled a request can wait
 indefinitely. Pool timeout is inapplicable to HTTP admission without a queue;
-capacity refusal is not PoolTimeout. Development opt-in pool waiting uses the
+capacity refusal is not PoolTimeout. Opt-in pool waiting uses the
 pool phase budget. Native Google refresh-lock waiting is a
 separate documented use of that setting. Timeout errors expose phase
 connect/read/write/pool/total, not private callback/peer state. Cleanup has its own
@@ -791,7 +792,7 @@ not resolve the separate blocked-send cleanup limitations.
 
 ## Authentication
 
-### Provider adapters and MFA (development)
+### Provider adapters and MFA
 
 Azure and legacy Bedrock constructors/copies reuse the existing Client context,
 request admission and resource implementations. They add no endpoint, independent
@@ -827,8 +828,8 @@ reprompt on failure, cancellation or expiry; cached credentials keep their exist
 refresh rules. Exceptions and private callback values are excluded from diagnostics.
 Executable credential programs remain disabled until OS descendant cleanup can be
 proved; application callbacks are a different, already supported mechanism.
-See [construction/options](API.md#azure-and-legacy-bedrock-clients-development) and
-[copy/MFA helpers](HELPERS.md#provider-client-copies-development).
+See [construction/options](API.md#azure-and-legacy-bedrock-clients) and
+[copy/MFA helpers](HELPERS.md#provider-client-copies).
 
 
 ### API keys, admin credentials and callbacks
@@ -1152,7 +1153,7 @@ Mismatch/window/timestamp failure is invalid_webhook_signature; missing/malforme
 inputs or unknown options invalid_argument, never private diagnostics. This is
 local verification, not an HTTP receiver or proof of delivery.
 
-Development `openai_webhooks:unwrap/3,4` authenticates the exact original bytes
+`openai_webhooks:unwrap/3,4` authenticates the exact original bytes
 before decoding JSON and returns an immutable Response, without a new process or
 HTTP operation. Existing signature errors precede JSON errors; signed malformed
 JSON returns `invalid_response`. It accepts only an optional secret override,
@@ -1161,7 +1162,7 @@ metadata and requires no cleanup; it and local verification remain usable after
 Client close. Passive pinned event schemas, including deprecated producers, do not
 reintroduce deprecated HTTP operations. Synthetic samples and authentic production
 deliveries are different evidence, and local fixtures prove neither cloud behavior
-nor production delivery. See [unwrap](HELPERS.md#webhook-unwrap-development).
+nor production delivery. See [unwrap](HELPERS.md#webhook-unwrap).
 
 Endpoint create/rotation return signing secrets; applications must protect these
 values and avoid unredacted logs/captures. `openai_webhooks:test/3,4` sends a sample
@@ -1244,9 +1245,9 @@ fragmentation/heartbeat/pong-timeout parity is unverified. No typed iterator,
 automatic reconnect/replay, cookies or other WS namespaces are implied.
 
 
-### Agents and beta resources (unreleased)
+### Agents and beta resources
 
-The [new resource catalogue](API.md#agents-chatkit-and-beta-responses-unreleased)
+The [new resource catalogue](API.md#agents-chatkit-and-beta-responses)
 preserves shared admission, phase timeout, retry, presence and byte-limit rules.
 Its finite beta schemas are independent of ordinary Responses; beta Chat reuses
 the canonical Chat API. ChatKit's six methods are JSON operations, not a new
@@ -1269,13 +1270,56 @@ Partial failure preserves known IDs/data; it is not a claim about an unknown rem
 outcome. Uploaded Files and local download destinations remain caller-owned.
 Preparation stops on first failure rather than finishing the Vector Store upload
 queue; neither workflow rolls back remote resources. Full artifact lookup scans
-every page to detect duplicates before downloading. See [helper details](HELPERS.md#agents-workflows-unreleased).
+every page to detect duplicates before downloading. See [helper details](HELPERS.md#agents-workflows).
 
 Application schema/validator descriptors replace Python model classes, without
 Pydantic coercion or runtime dependencies. Derived values do not overwrite server
 extras. Map tool outputs use native compact JSON strings; JSON data is preserved,
 but Python Unicode escaping/key order/float byte spelling is not promised.
 New service live remains a separate prerequisite; local implementation is not live PASS.
+
+## Callback toolset and runner lifetime
+
+Browser, Computer, Decisions and Responses runner handles have separate opaque
+kinds. Operations validate the expected kind before admission or close; a foreign
+handle cannot execute callbacks, do HTTP or change another handle's lifecycle.
+Definitions borrow drivers/toolsets. Closing a handle denies new operations and
+returns `draining` while admitted work remains; it never closes a borrowed driver.
+Repeated close is idempotent. Arbitrary application callback I/O is not preempted.
+
+Responses pull iteration belongs to its creator process. Canonical cursor state,
+generation and worker monitors reside in the existing Client context; there is
+no separate registry or lifecycle process. Stale generations and foreign-owner
+edits/advances fail. Explicit cancel stops new effects and owned HTTP, without
+cancelling unrelated requests; admitted callbacks settle before cleanup can be
+confirmed. Owner death cancels owned requests and keeps admitted worker records
+until they terminate. Client close can remain unconfirmed while a borrowed
+callback has not returned. No implicit callback timeout or forced OS termination
+is added. Final buffered Responses and detached outputs survive handle close;
+the terminal cursor returns `eos` without further I/O.
+
+Non-eager runner turns validate all pending calls before local effects. Explicit
+eager SSE execution can produce an effect before a later streamed validation
+failure. Errors preserve attempted/completed/unknown call IDs and buffered
+partial Responses, without private callback data. Durable ledger acknowledgement
+belongs to the application: a pending/unknown checkpoint cannot be replayed as
+an ordinary boundary resume. Context compaction changes only the next request's
+input, not full history or receipts. See the
+[runner contract](HELPERS.md#foreground-responses-runner) for defaults and limits.
+
+Browser state/report projections remove private fields, credentials and URL
+paths/queries from tab state. Modern state accepts ASCII DNS/A-labels and
+canonical IP literals; Unicode IDNA conversion differs from the pinned backend.
+The application driver remains responsible for current tab/version/DOM refs,
+scope separation, task-scoped file grants, URL/network isolation and effect
+cleanup. A synthetic callback does not establish native browser/backend E2E.
+See [Browser helpers](HELPERS.md#browser-callback-toolsets).
+
+Diagnostics are observational snapshots: observer return values and exceptions
+do not change outputs or authorize effects. Snapshots contain only declared
+stage/reason/member/call-ID/timing fields and validated token counts, never
+private callback state. Computer action/screenshot/approval and Decisions
+request/selection/action/verification/run diagnostics remain distinct protocols.
 
 ## Remaining limitations
 
@@ -1288,8 +1332,8 @@ direct blocked-TLS cleanup remain separate CAP-0039/CAP-0040 concerns.
 
 Typed Realtime events/helpers/reconnect, native executable discovery and
 provider/workload WSS authentication are not implemented. Supplying credential
-callbacks is separate. Webhook unwrap/event models and Azure/legacy Bedrock
-adapters are development APIs, separate from published 0.1.0 and cloud coverage.
+callbacks is separate. Implementing webhook unwrap/event models and Azure/legacy
+Bedrock adapters does not establish authentic-delivery or cloud coverage.
 No planned interface should be treated as an available call.
 
 Positive service coverage can require permissions, real consent recordings,

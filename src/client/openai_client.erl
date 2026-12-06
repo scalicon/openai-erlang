@@ -68,6 +68,8 @@
 %% Absolute monotonic total deadline; capacity is computed at registration, not
 %% a pool timeout. The coordinator owns links/monitors until confirmed cleanup.
 -type request_admission() :: #{
+    owner_pid => pid(),
+    tool_scopes => [reference()],
     config := config(),
     request_ref := reference(),
     total_deadline := openai_timeout:deadline(),
@@ -269,6 +271,8 @@
     waiters := [gen_server:from()]
 }.
 -type driver() :: #{
+    owner_pid => pid(),
+    tool_scopes => [reference()],
     auth_io => reference(),
     auth_view => reference(),
     pid := pid(),
@@ -374,6 +378,13 @@
     completed_ids => [binary()],
     unknown_ids => [binary()],
     partial_results => [openai_response:response()],
+    attempted_call_ids => [binary()],
+    completed_call_ids => [binary()],
+    unknown_call_ids => [binary()],
+    partial_responses => [openai_response:response()],
+    partial_browser_state => map() | null,
+    partial_browser_result => openai_request:json_value(),
+    returned_outputs => [#{binary() => openai_request:json_value()}],
     headers => [{binary(), binary()}],
     body => openai_request:json_value(),
     raw_body => binary(),
@@ -426,6 +437,8 @@
     | {connection_started, reference(), reference(), pid(), pid()}
     | {http_register, reference(), overrides(), reference(), openai_timeout:deadline(),
         openai:duration_ms()}
+    | {http_register, reference(), overrides(), reference(), openai_timeout:deadline(),
+        openai:duration_ms(), pid()}
     | {tool_lifecycle, reference(), term()}
     | {cookies, reference(), entries | clear | {headers | store, binary(), [{binary(), binary()}]}}
     | {http_register, reference(), overrides(), reference(), openai_timeout:deadline()}
@@ -709,7 +722,14 @@ handle_call(
     #{context := Context, tool_handles := Handles} = State
 ) ->
     {Reply, NewHandles} = openai_tool_lifecycle:dispatch(Request, Owner, Handles),
-    {reply, Reply, State#{tool_handles := NewHandles}};
+    Updated = State#{tool_handles := NewHandles},
+    case Request of
+        {cursor, _, _, cancel} when Reply =:= ok ->
+            {reply, Reply,
+                cancel_tool_requests(openai_tool_lifecycle:cancelled_scopes(NewHandles), Updated)};
+        _ ->
+            {reply, Reply, Updated}
+    end;
 handle_call({cookies, Context, Action}, _, #{context := Context} = State) ->
     cookie_action(Action, State);
 handle_call({check, Context}, _, #{context := Context} = State) ->
@@ -776,6 +796,29 @@ handle_call(
         From,
         State
     );
+handle_call(
+    {http_register, Context, Overrides, Ref, Deadline, Pool, Owner},
+    From,
+    #{context := Context, config := Base} = State
+) when is_pid(Owner) ->
+    case
+        lists:member(Owner, openai_tool_lifecycle:cancelled_owners(maps:get(tool_handles, State)))
+    of
+        true ->
+            {reply, failure(cancelled, <<"Tool operation cancelled">>), State};
+        false ->
+            register_request(
+                #{
+                    config => maps:merge(Base, Overrides),
+                    request_ref => Ref,
+                    total_deadline => Deadline,
+                    pool_budget_ms => Pool,
+                    owner_pid => Owner
+                },
+                From,
+                State
+            )
+    end;
 handle_call(
     {http_register, Context, Overrides, Ref, Deadline, Pool},
     From,
@@ -868,16 +911,20 @@ handle_info({connection_timeout, Attempt, Lease, Worker, Phase}, #{connections :
 handle_info({connect_timeout, Attempt, Lease}, State) ->
     timeout_attempt(Attempt, Lease, State);
 handle_info({'DOWN', Monitor, process, _, _}, State) ->
-    resource_down(Monitor, (pool_drop(
-        fun(W) ->
-            maps:get(monitor, W) =:= Monitor
-        end,
-        State,
-        closed()
-    ))#{
-        auth := openai_auth_cache:down(Monitor, maps:get(auth, State)),
-        tool_handles := openai_tool_lifecycle:down(Monitor, maps:get(tool_handles, State))
-    });
+    Targets = openai_tool_lifecycle:owner_down_scopes(Monitor, maps:get(tool_handles, State)),
+    resource_down(
+        Monitor,
+        cancel_tool_requests(Targets, (pool_drop(
+            fun(W) ->
+                maps:get(monitor, W) =:= Monitor
+            end,
+            State,
+            closed()
+        ))#{
+            auth := openai_auth_cache:down(Monitor, maps:get(auth, State)),
+            tool_handles := openai_tool_lifecycle:down(Monitor, maps:get(tool_handles, State))
+        })
+    );
 handle_info({auth_source_selected, View, Pid, JobRef, Selected}, #{auth := Cache} = State) when
     is_map(Selected)
 ->
@@ -1526,7 +1573,10 @@ transition_complete(
 ) when map_size(Entries) =:= 0, map_size(Requests) =:= 0 ->
     %% Only this path certifies cleanup, including a context with no connections.
     %% All concurrent close monitors observe the same context-specific proof.
-    case openai_auth_cache:active(maps:get(auth, State)) of
+    case
+        openai_auth_cache:active(maps:get(auth, State)) orelse
+            openai_tool_lifecycle:has_workers(maps:get(tool_handles, State))
+    of
         false -> {stop, {shutdown, {client_closed, Context}}, State};
         true -> {noreply, State}
     end;
@@ -1672,6 +1722,12 @@ register_request(
     From,
     State
 ) ->
+    Owner = maps:get(owner_pid, Admission, element(1, From)),
+    Scopes = maps:get(
+        tool_scopes,
+        Admission,
+        openai_tool_lifecycle:request_scopes(Owner, maps:get(tool_handles, State))
+    ),
     IO = maps:get(auth_io, Config, undefined),
     Private =
         case IO of
@@ -1692,6 +1748,8 @@ register_request(
                     config => Config,
                     request_ref => Ref,
                     total_deadline => Deadline,
+                    owner_pid => maps:get(owner_pid, Admission, element(1, From)),
+                    tool_scopes => Scopes,
                     pool_budget_ms => maps:get(
                         pool_budget_ms,
                         Admission,
@@ -1735,6 +1793,8 @@ register_admitted(
             Pid = element(1, From),
             link(Pid),
             Driver0 = #{
+                owner_pid => maps:get(owner_pid, Admission, Pid),
+                tool_scopes => maps:get(tool_scopes, Admission, []),
                 pid => Pid,
                 monitor => monitor(process, Pid),
                 down => false,
@@ -1773,6 +1833,39 @@ cancel_request(Ref, From, #{requests := Requests} = State0) ->
         _ ->
             {reply, failure(unknown_request, <<"Request is not active">>), State}
     end.
+
+%% Cancel only the current tool invocation's request owners. Actual HTTP cleanup
+%% and admission release still belong to the existing driver/monitor protocol.
+-spec cancel_tool_requests([reference()], state()) -> state().
+cancel_tool_requests([], State) ->
+    State;
+cancel_tool_requests(Scopes, #{requests := Requests} = State) ->
+    maps:foreach(
+        fun(_, Driver) ->
+            case scope_matches(maps:get(tool_scopes, Driver, []), Scopes) of
+                true -> maps:get(pid, Driver) ! {http_stop, cancelled};
+                false -> ok
+            end
+        end,
+        Requests
+    ),
+    pool_drop(
+        fun(Waiter) ->
+            maps:get(kind, Waiter) =:= request andalso
+                scope_matches(maps:get(tool_scopes, maps:get(admission, Waiter), []), Scopes)
+        end,
+        State,
+        failure(cancelled, <<"Tool operation cancelled">>)
+    ).
+
+-spec scope_matches([reference()], [reference()]) -> boolean().
+scope_matches(Registered, Cancelled) ->
+    lists:any(
+        fun(Token) ->
+            lists:member(Token, Cancelled)
+        end,
+        Registered
+    ).
 
 finish_requests(#{requests := Requests} = State) ->
     Remaining = maps:filter(

@@ -8,6 +8,7 @@
 -include_lib("stdlib/include/assert.hrl").
 
 -export([all/0, suite/0, init_per_testcase/2, end_per_testcase/2]).
+-export([diagnostic_traces/1, diagnostic_cancellation/1]).
 -export([
     computer_handle_kind/1,
     computer_callbacks/1,
@@ -20,6 +21,8 @@
 
 all() ->
     [
+        diagnostic_traces,
+        diagnostic_cancellation,
         computer_handle_kind,
         computer_callbacks,
         computer_safety_errors,
@@ -39,6 +42,130 @@ init_per_testcase(_, Config) ->
 
 end_per_testcase(_, _) ->
     ok = application:stop(openai).
+
+-doc "Computer approval/action/screenshot diagnostics match pinned sync/async traces, including refusal and content-free detached snapshots; observer exceptions do not change execution or cleanup.".
+diagnostic_traces(Config) ->
+    {ok, Bytes} = file:read_file(
+        filename:join(proplists:get_value(data_dir, Config), "diagnostics-reference.json")
+    ),
+    Reference = json:decode(Bytes),
+    {ok, Client} = openai:new(#{api_key => <<"fake">>, trust_env => false}),
+    try
+        lists:foreach(
+            fun(Approved) ->
+                Tag = make_ref(),
+                Driver = computer_driver(fun(_, _) ->
+                    ok
+                end),
+                {ok, Toolset} = openai_computer_tools:new(Client, #{driver => Driver}),
+                try
+                    Result = openai_computer_tools:execute(
+                        Toolset,
+                        computer_call([
+                            #{
+                                <<"type">> => <<"click">>,
+                                <<"x">> => 1,
+                                <<"y">> => 2,
+                                <<"button">> => <<"left">>
+                            },
+                            #{<<"type">> => <<"wait">>}
+                        ]),
+                        #{
+                            before_action => fun(_) ->
+                                Approved
+                            end,
+                            on_diagnostic => fun(Event) ->
+                                self() ! {Tag, Event},
+                                ignored
+                            end
+                        }
+                    ),
+                    Key =
+                        case Approved of
+                            true ->
+                                ?assertMatch({ok, _}, Result),
+                                <<"computer_approved">>;
+                            false ->
+                                ?assertMatch({error, _}, Result),
+                                <<"computer_refused">>
+                        end,
+                    ?assertEqual(maps:get(Key, Reference), [
+                        normalize_diagnostic(Event)
+                     || Event <- workflow_events(Tag, [])
+                    ])
+                after
+                    _ = openai_computer_tools:close(Toolset)
+                end
+            end,
+            [true, false]
+        )
+    after
+        ok = openai:close(Client)
+    end.
+
+-doc "A synthetic action that requests cancellation and throws emits the pinned cancelled diagnostic, retains unknown effects and never captures a screenshot or exposes its exception data.".
+diagnostic_cancellation(Config) ->
+    {ok, Bytes} = file:read_file(
+        filename:join(proplists:get_value(data_dir, Config), "diagnostics-cancel-reference.json")
+    ),
+    Reference = json:decode(Bytes),
+    Tag = make_ref(),
+    {ok, Client} = openai:new(#{api_key => <<"fake">>, trust_env => false}),
+    Driver = computer_driver(fun(_, Action) ->
+        case maps:get(<<"type">>, Action) of
+            <<"click">> ->
+                put(Tag, true),
+                private_driver_failure(Action);
+            _ ->
+                ok
+        end
+    end),
+    {ok, Toolset} = openai_computer_tools:new(Client, #{driver => Driver}),
+    try
+        ?assertMatch(
+            {error, #{kind := cancelled, unknown_ids := [<<"call_computer">>]}},
+            openai_computer_tools:execute(
+                Toolset,
+                computer_call([
+                    #{
+                        <<"type">> => <<"click">>,
+                        <<"x">> => 1,
+                        <<"y">> => 2,
+                        <<"button">> => <<"left">>
+                    }
+                ]),
+                #{
+                    cancelled => fun() ->
+                        get(Tag) =:= true
+                    end,
+                    on_diagnostic => fun(Event) ->
+                        self() ! {Tag, Event}
+                    end
+                }
+            )
+        ),
+        ?assertEqual(
+            maps:get(<<"computer_cancelled">>, Reference),
+            [normalize_diagnostic(Event) || Event <- workflow_events(Tag, [])]
+        )
+    after
+        erase(Tag),
+        _ = openai_computer_tools:close(Toolset),
+        ok = openai:close(Client)
+    end.
+
+normalize_diagnostic(Event) ->
+    maps:from_list([
+        {
+            atom_to_binary(Key),
+            case Value of
+                null -> null;
+                Atom when is_atom(Atom) -> atom_to_binary(Atom);
+                _ -> Value
+            end
+        }
+     || {Key, Value} <- maps:to_list(maps:remove(duration_ms, Event))
+    ]).
 
 -doc "All registered computer callbacks execute only after explicit approval; final screenshot and borrowed-driver ownership are checked and the Client is closed.".
 computer_callbacks(_) ->

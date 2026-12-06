@@ -1,6 +1,6 @@
 # Public API reference
 
-- [Agents, ChatKit and Beta Responses (unreleased)](#agents-chatkit-and-beta-responses-unreleased)
+- [Agents, ChatKit and Beta Responses](#agents-chatkit-and-beta-responses)
 - [Pinned Python → Erlang API mapping](PYTHON-ERLANG-API-MAPPING.md)
 - [Public helpers](HELPERS.md)
 - [Reading the catalogue](#reading-the-catalogue)
@@ -39,15 +39,15 @@
   - [openai_realtime_connection](#openai_realtime_connection)
 - [Webhooks](#webhooks)
   - [openai_webhooks:verify_signature/3,4](#openai_webhooksverify_signature34)
-- [Responses WSS frames (development)](#responses-wss-frames-development)
+- [Responses WSS frames](#responses-wss-frames)
 - [Response values](#response-values)
 - [Options](#options)
 - [HTTP providers](#http-providers)
-  - [Azure and legacy Bedrock clients (development)](#azure-and-legacy-bedrock-clients-development)
+  - [Azure and legacy Bedrock clients](#azure-and-legacy-bedrock-clients)
 - [Subject workload authentication](#subject-workload-authentication)
   - [X.509 workload authentication](#x509-workload-authentication)
 - [TLS, proxy and redirects](#tls-proxy-and-redirects)
-- [Transport extensions (development)](#transport-extensions-development)
+- [Transport extensions](#transport-extensions)
 - [OpenAI and AsyncOpenAI](#openai-and-asyncopenai)
 - [Error values](#error-values)
 - [Media resources](#media-resources)
@@ -55,6 +55,7 @@
   - [Images](#images)
   - [Uploads](#uploads)
 - [Batches, fine-tuning and vector stores](#batches-fine-tuning-and-vector-stores)
+- [Computed and encoding accessors](#computed-and-encoding-accessors)
 
 This reference covers direct resource operations and common SDK APIs.
 [Public helpers](HELPERS.md) documents composed parsing, polling, uploads,
@@ -368,8 +369,8 @@ documented environment rules: custom headers are re-read, and absent/`null`
 organization/project or an inherited null admin key/webhook secret may read their environment again. This can change the
 derived configuration or produce a validation error. API-key/base-URL environment
 is not re-read. An explicit API key replaces an inherited binary or callback;
-absent/`undefined` preserves it. These are the ordinary Client rules; development
-Azure/Bedrock Clients also accept their [provider-specific copy options](#azure-and-legacy-bedrock-clients-development).
+absent/`undefined` preserves it. These are the ordinary Client rules;
+Azure/Bedrock Clients also accept their [provider-specific copy options](#azure-and-legacy-bedrock-clients).
 See [Options](#options) and
 [CONTRACTS](CONTRACTS.md#lifetime-ownership-and-cleanup).
 
@@ -1344,10 +1345,10 @@ See the [runnable synthetic example](https://github.com/scalicon/openai-erlang/b
 [detailed contract](CONTRACTS.md#webhook-verification).
 Python counterparts: synchronous `client.webhooks.verify_signature(...)` on both
 [`OpenAI` and `AsyncOpenAI`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/webhooks/webhooks.py#L505).
-### Webhook endpoints and events (development)
+### Webhook endpoints and events
 
-The following additions are development APIs, not part of published 0.1.0.
-They use an ordinary project bearer credential; no automatic Admin-key fallback.
+Webhook endpoint methods use an ordinary project bearer credential; no automatic
+Admin-key fallback.
 Endpoint IDs are nonempty binaries. Params accept known atom or binary keys;
 unknown keys are rejected, with `extra_body` available for explicit wire extras.
 
@@ -1396,12 +1397,12 @@ returned an error status; inspect `status_code` and the actual delivery separate
 Create/rotation return sensitive signing secrets: never log their bodies or persist
 unredacted captures. Deleting an endpoint is a remote operation, not Client cleanup.
 
-Local event parsing is described under [webhook unwrap](HELPERS.md#webhook-unwrap-development).
+Local event parsing is described under [webhook unwrap](HELPERS.md#webhook-unwrap).
 
-## Responses WSS frames (development)
+## Responses WSS frames
 
-These additions are not in published 0.1.0. `openai_responses_connection:connect/2`
-and `openai_beta_responses_connection:connect/2` reuse the direct verified WSS
+`openai_responses_connection:connect/2` and
+`openai_beta_responses_connection:connect/2` reuse the direct verified WSS
 transport at `/responses`. They return `{ok, Connection}` or a safe error; no
 new HTTP resource endpoint, automatic reconnect, replay or tool execution is added.
 
@@ -1447,9 +1448,9 @@ Response obtained through that pipeline. Values remain usable after Client close
 | `openai_response:metadata(Response)` | `openai_response:metadata() \| {error, openai:error()}` | `#{status => 200, headers => [], request_id => undefined}` |
 | `openai_response:request_id(Response)` | `binary() \| undefined \| {error, openai:error()}` | `<<"req_example">>` or `undefined` |
 | `openai_response:body(Response)` | `binary() \| {error, openai:error()}` | Original buffered bytes, including for a model value |
-| `openai_response:read(Response)` | Development: `{ok, binary()} \| {error, openai:error()}` | Decoded buffered bytes, without HTTP |
-| `openai_response:text(Response)` | Development: `{ok, binary()} \| {error, openai:error()}` | Existing content/charset decoding to text |
-| `openai_response:json(Response)` | Development: `{ok, JSONValue} \| {error, openai:error()}` | Decode JSON bytes, without inserting model defaults |
+| `openai_response:read(Response)` | `{ok, binary()} \| {error, openai:error()}` | Decoded buffered bytes, without HTTP |
+| `openai_response:text(Response)` | `{ok, binary()} \| {error, openai:error()}` | Existing content/charset decoding to text |
+| `openai_response:json(Response)` | `{ok, JSONValue} \| {error, openai:error()}` | Decode JSON bytes, without inserting model defaults |
 | `openai_response:parse(RawResponse)` | `{ok, Parsed} \| {error, openai:error()}` | A model/binary wrapper, JSON-native value or decoded UTF-8 binary text, according to the stored mode and non-strict rules |
 | `openai_response:output_text(Response)` | `binary() \| {error, openai:error()}` | `<<"hello">>` or `<<>>` when no output text exists |
 
@@ -1516,10 +1517,10 @@ HTTPX configuration parity. See [transport scope](CONTRACTS.md#requests-urls-and
 | `max_retries` | Nonnegative integer; booleans and `null` are invalid | `2` (up to three attempts) | Preserve inherited value; `0` disables retries |
 | `tls` | Typed TLS map; see below | System trust, subject to certificate environment | Preserve loaded settings; an explicit map replaces TLS settings |
 | `trust_env` | Boolean | `true` for certificate environment | Preserve; changing it resolves TLS settings again |
-| `proxy` | `null`, HTTP/HTTPS binary URL or typed proxy map; HTTP support is development-only | `null` (direct) | Preserve; `null` selects direct transport |
-| `transport_limits` | Development-only context settings; see [transport extensions](#transport-extensions-development) | Separate request/connection capacities of 8; no waiting | Absent/undefined inherits; an explicit value is rejected, even when equal; copies share settings |
-| `http2` | Development-only boolean | `false` (HTTP/1.1) | Preserve; explicit boolean replaces the protocol preference |
-| `event_hooks` | Development-only map of `request`/`response` callback lists | Empty map | Preserve; explicit map replaces the callbacks for that copy |
+| `proxy` | `null`, HTTP/HTTPS binary URL or typed proxy map | `null` (direct) | Preserve; `null` selects direct transport |
+| `transport_limits` | Context settings; see [transport extensions](#transport-extensions) | Separate request/connection capacities of 8; no waiting | Absent/undefined inherits; an explicit value is rejected, even when equal; copies share settings |
+| `http2` | Boolean | `false` (HTTP/1.1) | Preserve; explicit boolean replaces the protocol preference |
+| `event_hooks` | Map of `request`/`response` callback lists | Empty map | Preserve; explicit map replaces the callbacks for that copy |
 | `timeout` | Nonnegative integer milliseconds, `null`, or a complete phase map | `#{connect => 5000, read => 600000, write => 600000, pool => 600000}` | Preserve inherited value |
 | `total_timeout_ms` | Nonnegative integer milliseconds or `null` | `null` (disabled) | Preserve inherited value |
 
@@ -1567,7 +1568,7 @@ The complete value has type `openai:request_timeout()`. A scalar supplies all fo
 values; a map replaces the whole value. `null` disables phase timers, while
 `undefined` inherits. `total_timeout_ms` is a separate Erlang extension and is
 disabled by default; a scalar `timeout` does not create a total deadline.
-By default capacity refusal is immediate; development Clients can opt into bounded
+By default capacity refusal is immediate; Clients can opt into bounded
 pool waiting with `transport_limits`. Write-timeout
 guarantees through HTTPS CONNECT remain unverified. See the detailed
 [timeout contract](CONTRACTS.md#timeouts-and-retries) and Python
@@ -1766,9 +1767,8 @@ Close `Client` in `try/after` when using it. See the
 and pinned [Vertex](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/providers/vertex.py)
 and [Bedrock](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/providers/bedrock.py).
 
-### Azure and legacy Bedrock clients (development)
+### Azure and legacy Bedrock clients
 
-These constructors are development APIs, not part of the published 0.1.0 package.
 `openai_azure:new/1` and `openai_bedrock:new/1` return the existing
 `{ok, Client} | {error, Error}`. Resource calls use the same modules as ordinary
 Clients; there are no duplicate Azure resource endpoints or async client classes.
@@ -1842,8 +1842,8 @@ api_key => BedrockKey})`; use `bedrock_token_provider`, not a callable `api_key`
 Existing modern factory options remain unchanged. Both constructors reuse the
 existing native source/cache pipeline. No deprecated resource is restored.
 See [provider contracts](CONTRACTS.md#authentication),
-[copy helpers](HELPERS.md#provider-client-copies-development) and the
-[local example](../examples/README.md#provider-client-adapters-development).
+[copy helpers](HELPERS.md#provider-client-copies) and the
+[local example](../examples/README.md#provider-client-adapters).
 
 ## Subject workload authentication
 
@@ -1880,7 +1880,7 @@ confirm cleanup. It does not change the ordinary Client close budget.
 
 | Function | Result / parameters |
 |---|---|
-| `openai_auth:new(Identity)` / `new(Identity, Options)` | `{ok, auth()} | {error, openai:error()}`; options: HTTPS `token_exchange_url`, separate `tls`, `trust_env` and typed `proxy`; default exchange is `https://auth.openai.com/oauth/token`. Development HTTP proxy control-leg restrictions are described [below](#tls-proxy-and-redirects). |
+| `openai_auth:new(Identity)` / `new(Identity, Options)` | `{ok, auth()} | {error, openai:error()}`; options: HTTPS `token_exchange_url`, separate `tls`, `trust_env` and typed `proxy`; default exchange is `https://auth.openai.com/oauth/token`. HTTP proxy control-leg restrictions are described [below](#tls-proxy-and-redirects). |
 | `openai_auth:get_token(Auth)` / `get_token(Auth, #{total_timeout_ms => TimeoutMilliseconds})` | `{ok, binary()} | {error, openai:error()}`; `TimeoutMilliseconds` is nonnegative milliseconds or `null`; default `null`; source HTTP phases retain their separate 10-second budget |
 | `openai_auth:invalidate_token(Auth)` / `invalidate_token(Auth, Expected)` | `ok | {error, openai:error()}`; binary invalidates only that cached token, `null` always invalidates; no exchange |
 | `openai_auth:close(Auth)` | `ok | {error, openai:error()}`; confirmed owned-resource cleanup for an active context, safe dead-context no-op with the same historical-cleanup limit as Client close |
@@ -1980,8 +1980,8 @@ resolves it again. System trust is loaded lazily at connection time.
 The proxy map accepts `url`, optional `auth => {UserBinary, PasswordBinary}`,
 ordered binary `headers` pairs and a separate `tls` map for proxy verification
 or its client certificate. Proxy URL userinfo is also supported; explicit `auth`
-wins. Target TLS settings never become proxy TLS settings. The development version
-also accepts plaintext HTTP CONNECT control connections; the target remains verified
+wins. Target TLS settings never become proxy TLS settings. HTTP CONNECT supports
+plaintext control connections; the target remains verified
 HTTPS. Proxy credentials and target addresses on that control leg are unencrypted.
 SOCKS, proxy-environment/NO_PROXY handling and WSS proxy integration remain unsupported;
 `trust_env` currently
@@ -1990,10 +1990,10 @@ affects certificate settings only. This is not full HTTPX configuration parity.
 See [transport contracts](CONTRACTS.md#tls-and-proxy-isolation) for credential
 isolation, CA-directory differences, cleanup and compatibility limits.
 
-## Transport extensions (development)
+## Transport extensions
 
-These additions are not part of published 0.1.0. They reuse the existing shared
-HTTP context and do not add direct resource endpoints.
+Transport extensions reuse the shared HTTP context and do not add direct
+resource endpoints.
 
 `transport_limits` is accepted only by `openai:new/1`:
 
@@ -2324,11 +2324,10 @@ do not create training or inference jobs automatically. See the runnable
 [local vector-store example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/vector_stores.erl) and detailed
 [contracts](CONTRACTS.md#resource-specific-behavior).
 
-## Agents, ChatKit and Beta Responses (unreleased)
+## Agents, ChatKit and Beta Responses
 
-These APIs extend the development tree after 0.1.0. They are not part of the
-published 0.1.0 package. Service availability and permissions are separate from
-local implementation; no positive service coverage is implied here.
+Service availability and permissions are separate from local implementation;
+no positive service coverage is implied here.
 
 All methods below share [request options](#options), authentication, error values
 and [Body ownership](#lazy-http-bodies). Named top-level Params keys accept their
@@ -2458,6 +2457,30 @@ Python beta Chat's seven names reuse `openai_chat_completions:create/2,3`,
 `delete/2,3`, `list/2,3`, `retrieve/2,3`, `update/3,4`, `stream/2,3` and
 `openai_chat_completions_messages:list/3,4`. There is no second implementation or
 second set of lifecycle rules. The existing beta parse alias is unchanged.
-See [Agents workflows](HELPERS.md#agents-workflows-unreleased) for compound operations.
+See [Agents workflows](HELPERS.md#agents-workflows) for compound operations.
 Deprecated Assistants, Threads and old beta Realtime endpoints are excluded;
 their exclusive helpers and schemas are not exposed by this implementation.
+
+## Computed and encoding accessors
+
+| Public API | Result | I/O |
+|---|---|---|
+| `openai_response:output_parsed/1` | `{ok, Value}` for the first truthy explicitly parsed Responses text value, or `{ok, null}`; wrong Response kind returns an error | None. |
+| `openai_response:message_output_text/1` | Concatenated output text from a binary-key standalone message map; invalid shape returns an error | None. |
+| `openai_response:encoding/1`, `openai_response:charset_encoding/1` | `{ok, Encoding}` or error; declared charset can be `null`, effective encoding falls back to UTF-8 for an unknown codec name | Metadata only. |
+| `openai_body:encoding/1`, `openai_body:charset_encoding/1` | Same metadata results for a Body | Does not read, parse or release the Body. |
+
+`output_parsed/1` follows pinned truthiness, skipping false/zero/empty text,
+lists and maps; `openai_response:parsed/1` still retains all parsed values.
+Computed fields do not replace ordinary server JSON fields. Recognizing a codec
+name in metadata does not add a decoder or change existing decoding errors.
+Structured SSE final Responses retain local parsed fields in the native view;
+`openai_response:to_json/1,2` serializes the separately retained API form instead.
+Original wire fields are preserved, and repeated final access does not rerun the
+parser. Both cached forms remain subject to existing snapshot byte limits.
+See [bytes and decoding](CONTRACTS.md#bytes-decoding-and-limits).
+
+Browser and Responses runner APIs are compound callback workflows, described in
+[Browser helpers](HELPERS.md#browser-callback-toolsets) and
+[Responses runner](HELPERS.md#foreground-responses-runner); they introduce no
+resource endpoint or native backend.

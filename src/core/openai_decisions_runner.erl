@@ -23,6 +23,7 @@
 -type options() :: #{
     max_steps => pos_integer(),
     cancelled => fun(() -> boolean()),
+    on_diagnostic => fun((map()) -> term()),
     request_options => openai_decisions:options()
 }.
 -type result() :: #{
@@ -40,7 +41,8 @@
     max_steps := pos_integer(),
     decisions := [openai_response:response()],
     attempted := [binary()],
-    completed := [binary()]
+    completed := [binary()],
+    request_started => integer()
 }.
 -type failure() :: {error, openai:error()}.
 
@@ -111,11 +113,13 @@ valid(#{model := Model, input := Input} = Params, Options) ->
         ) andalso
         lists:all(
             fun(Key) ->
-                lists:member(Key, [max_steps, cancelled, request_options])
+                lists:member(Key, [max_steps, cancelled, on_diagnostic, request_options])
             end,
             maps:keys(Options)
         ) andalso
         (not maps:is_key(cancelled, Options) orelse is_function(maps:get(cancelled, Options), 0)) andalso
+        (not maps:is_key(on_diagnostic, Options) orelse
+            is_function(maps:get(on_diagnostic, Options), 1)) andalso
         request_options(maps:get(request_options, Options, #{})) andalso
         case maps:get(safety_identifier, Params, null) of
             null -> true;
@@ -173,6 +177,7 @@ observe(#{definition := #{observe := Observe}} = State) ->
 
 -spec select(observation(), [candidate()], state()) -> {ok, result()} | failure().
 select(_, [#{done := true} = Done], State) ->
+    event(selection, completed, #{call_id => maps:get(id, Done)}, State),
     apply_choice(Done, true, State);
 select(Observation, Candidates, #{client := Client, params := Params, options := Options} = State) ->
     Request0 = #{
@@ -207,16 +212,22 @@ select(Observation, Candidates, #{client := Client, params := Params, options :=
         }
     of
         {ok, {ok, RequestOptions}} ->
+            Started = erlang:monotonic_time(microsecond),
             case openai_decisions:create(Client, Request, RequestOptions) of
                 {ok, Value} ->
                     case openai_response:model(Value) of
                         {ok, Response} ->
-                            Next = State#{decisions := maps:get(decisions, State) ++ [Response]},
+                            Next = State#{
+                                decisions := maps:get(decisions, State) ++ [Response],
+                                request_started => Started
+                            },
                             choose(Response, Candidates, Next);
                         {error, _} ->
+                            event(request, api_failed, #{started => Started}, State),
                             failure(invalid_answer, State)
                     end;
                 {error, Error} ->
+                    event(request, api_failed, #{started => Started}, State),
                     failure({request_failed, Error}, State)
             end;
         {{error, _} = Error, _} ->
@@ -230,11 +241,16 @@ choose(Response, Candidates, State) ->
     Value = openai_response:to_map(Response),
     case valid_decision(Value) of
         false ->
+            event(request, api_failed, #{}, State),
             failure(invalid_answer, State);
         true ->
             [Answer] = maps:get(<<"answers">>, Value),
             case maps:get(<<"type">>, Answer) of
                 <<"refusal">> ->
+                    event(
+                        request, completed, #{usage => maps:get(<<"usage">>, Value, null)}, State
+                    ),
+                    event(selection, refused, #{}, State),
                     result(refused, State);
                 <<"choice">> ->
                     ID = maps:get(<<"choice">>, Answer),
@@ -244,8 +260,18 @@ choose(Response, Candidates, State) ->
                          || #{id := CandidateID} = Candidate <- Candidates, CandidateID =:= ID
                         ]
                     of
-                        [Candidate] -> apply_choice(Candidate, false, State);
-                        _ -> failure(invalid_answer, State)
+                        [Candidate] ->
+                            event(
+                                request,
+                                completed,
+                                #{usage => maps:get(<<"usage">>, Value, null)},
+                                State
+                            ),
+                            event(selection, completed, #{call_id => ID}, State),
+                            apply_choice(Candidate, false, State);
+                        _ ->
+                            event(request, api_failed, #{}, State),
+                            failure(invalid_answer, State)
                     end
             end
     end.
@@ -292,13 +318,14 @@ valid_decision(_) ->
     false.
 
 -spec apply_choice(candidate(), boolean(), state()) -> {ok, result()} | failure().
-apply_choice(#{done := true}, OnlyDone, #{definition := Definition} = State) ->
+apply_choice(#{done := true, id := ID}, OnlyDone, #{definition := Definition} = State) ->
     case maps:find(verify, Definition) of
         error ->
             result(unverified, State);
         {ok, Verify} ->
             case observe(State) of
                 {ok, Fresh} ->
+                    Started = erlang:monotonic_time(microsecond),
                     case
                         invoke(
                             fun() ->
@@ -307,11 +334,28 @@ apply_choice(#{done := true}, OnlyDone, #{definition := Definition} = State) ->
                             State
                         )
                     of
-                        {ok, true} -> result(verified, State);
-                        {ok, Value} when Value =/= false -> failure(invalid_verification, State);
-                        {ok, _} when OnlyDone -> failure(verification_failed, State);
-                        {ok, _} -> advance(State);
-                        Error -> Error
+                        {ok, true} ->
+                            event(
+                                verification, completed, #{call_id => ID, started => Started}, State
+                            ),
+                            result(verified, State);
+                        {ok, Value} when Value =/= false ->
+                            event(
+                                verification, refused, #{call_id => ID, started => Started}, State
+                            ),
+                            failure(invalid_verification, State);
+                        {ok, _} when OnlyDone ->
+                            event(
+                                verification, refused, #{call_id => ID, started => Started}, State
+                            ),
+                            failure(verification_failed, State);
+                        {ok, _} ->
+                            event(
+                                verification, refused, #{call_id => ID, started => Started}, State
+                            ),
+                            advance(State);
+                        Error ->
+                            Error
                     end;
                 Error ->
                     Error
@@ -323,9 +367,14 @@ apply_choice(#{id := ID, execute := Execute}, _, #{step := Step, max_steps := Ma
             failure(step_limit, State);
         true ->
             Next = State#{attempted := maps:get(attempted, State) ++ [ID]},
+            Started = erlang:monotonic_time(microsecond),
             case action(Execute, Next) of
-                {ok, _} -> advance(Next#{completed := maps:get(completed, Next) ++ [ID]});
-                Error -> Error
+                {ok, _} ->
+                    event(action, completed, #{call_id => ID, started => Started}, State),
+                    advance(Next#{completed := maps:get(completed, Next) ++ [ID]});
+                Error ->
+                    event(action, driver_failed, #{call_id => ID, started => Started}, State),
+                    Error
             end
     end.
 
@@ -466,6 +515,10 @@ result(Status, State) ->
 
 -spec failure(atom() | {request_failed, openai:error()}, state()) -> failure().
 failure(Reason, State) ->
+    case Reason of
+        step_limit -> event(run, step_limit, #{}, State);
+        _ -> ok
+    end,
     Base =
         case Reason of
             {request_failed, Error} ->
@@ -488,6 +541,23 @@ failure(Reason, State) ->
         unknown_ids => maps:get(attempted, State) -- maps:get(completed, State),
         partial_results => maps:get(decisions, State)
     }}.
+
+-spec event(atom(), atom(), map(), state()) -> ok.
+event(Stage, Reason, Details, #{options := Options} = State) ->
+    Now = erlang:monotonic_time(microsecond),
+    Started = maps:get(
+        started,
+        Details,
+        case Stage of
+            request -> maps:get(request_started, State, Now);
+            _ -> Now
+        end
+    ),
+    openai_tool_diagnostics:emit(
+        maps:get(on_diagnostic, Options, undefined),
+        (maps:remove(started, Details))#{api => decisions, stage => Stage, reason => Reason},
+        Started
+    ).
 
 -spec invalid() -> failure().
 invalid() ->

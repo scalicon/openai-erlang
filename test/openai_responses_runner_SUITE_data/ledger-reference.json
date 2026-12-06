@@ -1,0 +1,374 @@
+{
+  "requests": [
+    {
+      "model": "fixture",
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "role": "user",
+          "content": "hello"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "name": "echo",
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ]
+    },
+    {
+      "model": "fixture",
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "role": "user",
+          "content": "hello"
+        },
+        {
+          "arguments": "{\"value\":1}",
+          "call_id": "a",
+          "name": "echo",
+          "type": "function_call",
+          "id": "item_a",
+          "status": "completed"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "a",
+          "output": "done"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "name": "echo",
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ]
+    }
+  ],
+  "checkpoints": [
+    {
+      "version": 1,
+      "run_id": "local",
+      "revision": 1,
+      "phase": "boundary",
+      "max_steps": 20,
+      "consumed_requests": 1,
+      "tools": [
+        {
+          "type": "function",
+          "name": "echo",
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "output_override_names": [],
+      "history": [
+        {
+          "role": "user",
+          "content": "hello"
+        }
+      ],
+      "attempted_call_ids": [],
+      "returned_call_ids": [],
+      "pending_items": [],
+      "returned_outputs": [],
+      "final_response": null
+    },
+    {
+      "version": 1,
+      "run_id": "local",
+      "revision": 2,
+      "phase": "pending",
+      "max_steps": 20,
+      "consumed_requests": 1,
+      "tools": [
+        {
+          "type": "function",
+          "name": "echo",
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "output_override_names": [],
+      "history": [
+        {
+          "role": "user",
+          "content": "hello"
+        }
+      ],
+      "attempted_call_ids": [],
+      "returned_call_ids": [],
+      "pending_items": [
+        {
+          "arguments": "{\"value\":1}",
+          "call_id": "a",
+          "name": "echo",
+          "type": "function_call",
+          "id": "item_a",
+          "status": "completed"
+        }
+      ],
+      "returned_outputs": [],
+      "final_response": null
+    },
+    {
+      "version": 1,
+      "run_id": "local",
+      "revision": 3,
+      "phase": "pending",
+      "max_steps": 20,
+      "consumed_requests": 1,
+      "tools": [
+        {
+          "type": "function",
+          "name": "echo",
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "output_override_names": [],
+      "history": [
+        {
+          "role": "user",
+          "content": "hello"
+        }
+      ],
+      "attempted_call_ids": [
+        "a"
+      ],
+      "returned_call_ids": [],
+      "pending_items": [
+        {
+          "arguments": "{\"value\":1}",
+          "call_id": "a",
+          "name": "echo",
+          "type": "function_call",
+          "id": "item_a",
+          "status": "completed"
+        }
+      ],
+      "returned_outputs": [],
+      "final_response": null
+    },
+    {
+      "version": 1,
+      "run_id": "local",
+      "revision": 4,
+      "phase": "pending",
+      "max_steps": 20,
+      "consumed_requests": 1,
+      "tools": [
+        {
+          "type": "function",
+          "name": "echo",
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "output_override_names": [],
+      "history": [
+        {
+          "role": "user",
+          "content": "hello"
+        }
+      ],
+      "attempted_call_ids": [
+        "a"
+      ],
+      "returned_call_ids": [
+        "a"
+      ],
+      "pending_items": [
+        {
+          "arguments": "{\"value\":1}",
+          "call_id": "a",
+          "name": "echo",
+          "type": "function_call",
+          "id": "item_a",
+          "status": "completed"
+        }
+      ],
+      "returned_outputs": [
+        {
+          "type": "function_call_output",
+          "call_id": "a",
+          "output": "done"
+        }
+      ],
+      "final_response": null
+    },
+    {
+      "version": 1,
+      "run_id": "local",
+      "revision": 5,
+      "phase": "boundary",
+      "max_steps": 20,
+      "consumed_requests": 1,
+      "tools": [
+        {
+          "type": "function",
+          "name": "echo",
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "output_override_names": [],
+      "history": [
+        {
+          "role": "user",
+          "content": "hello"
+        },
+        {
+          "arguments": "{\"value\":1}",
+          "call_id": "a",
+          "name": "echo",
+          "type": "function_call",
+          "id": "item_a",
+          "status": "completed"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "a",
+          "output": "done"
+        }
+      ],
+      "attempted_call_ids": [
+        "a"
+      ],
+      "returned_call_ids": [
+        "a"
+      ],
+      "pending_items": [],
+      "returned_outputs": [],
+      "final_response": null
+    },
+    {
+      "version": 1,
+      "run_id": "local",
+      "revision": 6,
+      "phase": "boundary",
+      "max_steps": 20,
+      "consumed_requests": 2,
+      "tools": [
+        {
+          "type": "function",
+          "name": "echo",
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "output_override_names": [],
+      "history": [
+        {
+          "role": "user",
+          "content": "hello"
+        },
+        {
+          "arguments": "{\"value\":1}",
+          "call_id": "a",
+          "name": "echo",
+          "type": "function_call",
+          "id": "item_a",
+          "status": "completed"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "a",
+          "output": "done"
+        }
+      ],
+      "attempted_call_ids": [
+        "a"
+      ],
+      "returned_call_ids": [
+        "a"
+      ],
+      "pending_items": [],
+      "returned_outputs": [],
+      "final_response": null
+    },
+    {
+      "version": 1,
+      "run_id": "local",
+      "revision": 7,
+      "phase": "final",
+      "max_steps": 20,
+      "consumed_requests": 2,
+      "tools": [
+        {
+          "type": "function",
+          "name": "echo",
+          "parameters": {
+            "type": "object"
+          }
+        }
+      ],
+      "output_override_names": [],
+      "history": [
+        {
+          "role": "user",
+          "content": "hello"
+        },
+        {
+          "arguments": "{\"value\":1}",
+          "call_id": "a",
+          "name": "echo",
+          "type": "function_call",
+          "id": "item_a",
+          "status": "completed"
+        },
+        {
+          "type": "function_call_output",
+          "call_id": "a",
+          "output": "done"
+        }
+      ],
+      "attempted_call_ids": [
+        "a"
+      ],
+      "returned_call_ids": [
+        "a"
+      ],
+      "pending_items": [],
+      "returned_outputs": [],
+      "final_response": {
+        "id": "resp_fixture",
+        "object": "response",
+        "output": [
+          {
+            "id": "message_fixture",
+            "content": [
+              {
+                "annotations": [],
+                "text": "finished",
+                "type": "output_text"
+              }
+            ],
+            "role": "assistant",
+            "status": "completed",
+            "type": "message"
+          }
+        ],
+        "status": "completed"
+      }
+    }
+  ],
+  "output_text": "finished"
+}

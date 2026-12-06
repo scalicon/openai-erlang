@@ -31,6 +31,7 @@
     completed := map(),
     positions := map(),
     final := map() | undefined,
+    api_data => map(),
     format := text_format() | undefined,
     tools := [map()],
     starting_after := integer() | null,
@@ -160,10 +161,14 @@ get_final_response(Stream) ->
     case until_done(Stream) of
         ok ->
             case openai_stream:state(Stream) of
-                {ok, #{final := Final}} when is_map(Final) ->
+                {ok, #{final := Final} = State} when is_map(Final) ->
                     case openai_stream:metadata(Stream) of
-                        #{status := _} = Meta -> openai_response:from_stream(Final, Meta);
-                        Error -> Error
+                        #{status := _} = Meta ->
+                            openai_response:from_stream(
+                                Final, Meta, maps:get(api_data, State, Final)
+                            );
+                        Error ->
+                            Error
                     end;
                 {ok, _} ->
                     failure(response_not_completed);
@@ -293,6 +298,7 @@ check_retained(#{limits := Limits} = State) ->
                 [
                     maps:get(snapshot, State),
                     maps:get(final, State),
+                    maps:get(api_data, State, undefined),
                     sorted(maps:get(completed, State))
                 ]
             )
@@ -435,7 +441,7 @@ complete(#{<<"response">> := R}, State) ->
             _ -> Final
         end,
     Parsed = [parse_item(I, State) || I <- Output],
-    State#{final := R#{<<"output">> => Parsed}}.
+    State#{final := R#{<<"output">> => Parsed}, api_data => R#{<<"output">> => Output}}.
 
 parse_item(#{<<"type">> := <<"message">>} = Item, State) ->
     Phase = maps:get(<<"phase">>, Item, null),

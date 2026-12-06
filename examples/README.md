@@ -42,14 +42,14 @@ and any additional prerequisites. Real endpoints require explicit configuration.
 | Webhook signatures | [webhook_signature.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/webhook_signature.erl) | Local; no HTTP | None | [Run](#local-webhook-verification) |
 | Raw WSS | [realtime_raw.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/realtime_raw.erl) | Local public API fixture | Test profile/TLS fixture | [Run](#local-raw-realtime-wss) |
 | Credential providers | [providers.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/providers.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-provider-and-subject-authentication) |
-| Azure/legacy Bedrock adapters (development) | `providers:run_clients/2` | Local public API fixture | Current checkout/test profile/Cowboy | [Run](#provider-client-adapters-development) |
+| Azure/legacy Bedrock adapters | `providers:run_clients/2` | Local public API fixture | Current checkout/test profile/Cowboy | [Run](#provider-client-adapters) |
 | X.509 and Google file flow | [workload_identity.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/workload_identity.erl) | Local constructors/fixture | Test profile; generated test PEMs | [Run](#local-protected-x509-and-google-file-flow) |
 | Sequential/concurrent requests | [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/public_requests.erl) | Local public API fixture | Test profile/Cowboy | [Run](#sequential-and-concurrent-public-requests) |
 | Stored Responses | [responses_create.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/responses_create.erl) | Local public API fixture | Test profile/Cowboy | [Run](#stored-responses-lifecycle) |
 | Load your own TLS files (optional) | [api_key.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/api_key.erl) | Local; no HTTP | Client lifecycle build steps and your three PEM paths | [Run](#using-your-own-pem-files) |
 | Admin request security | [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/public_requests.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-admin-security) |
 | Count, compact, cancel | [response_operations.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/response_operations.erl) | Local public API fixture | Test profile/Cowboy | [Run](#count-compaction-and-background-cancellation) |
-| Agents workflows (unreleased) | `agents.erl` | Local public API fixture | Test profile and repository reference data | [Run](#agents-workflows-unreleased) |
+| Agents workflows | `agents.erl` | Local public API fixture | Test profile and repository reference data | [Run](#agents-workflows) |
 
 ## Organization administration
 
@@ -798,9 +798,9 @@ No environment key is required. Each example closes its Client in `try/after`.
 
 ## Local webhook verification
 
-The checkout example also exercises development `openai_webhooks:unwrap/3` and
-retains original bytes in an immutable Response. This addition is not in published
-0.1.0. It signs synthetic data locally; no public receiver, real key or authentic
+The checkout example also exercises `openai_webhooks:unwrap/3` and retains
+original bytes in an immutable Response. It signs synthetic data locally;
+no public receiver, real key or authentic
 OpenAI delivery is involved. No remote objects are created.
 
 This example signs synthetic bytes and verifies them through the public API,
@@ -918,12 +918,12 @@ halt().
 
 </details>
 
-## Provider client adapters (development)
+## Provider client adapters
 
 This current-checkout example sends two local Responses requests, using
 `openai_azure:new/1` and `openai_bedrock:new/1`. It requires the repository test
 profile and HTTPS fixture. It does not require cloud credentials or demonstrate
-Azure/AWS service access. These adapters are not in published 0.1.0.
+Azure/AWS service access.
 
 The command creates its output directory and test CA PEM before use; the fixture
 generates the certificates with Erlang/OTP. The PEM is deleted in `after`;
@@ -1486,7 +1486,7 @@ leave files if setup fails before reaching its `after`, cleanup itself fails, or
 the VM is interrupted. Compiled `_build` artifacts also remain. Local teardown
 does not establish cloud cleanup; these fixture commands create no real API objects.
 
-## Agents workflows (unreleased)
+## Agents workflows
 
 `agents:run_local/0` uses the repository HTTPS fixture, fake credentials and saved
 offline reference event data. Run from the checkout root after test-profile compile;
@@ -1504,4 +1504,22 @@ erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
 
 Test certificates are generated in memory by the existing fixture; no manual PEM
 or OpenSSL step is required. Compiled example BEAM remains in `_checkout/examples/agents`.
-See [Agents helper contracts](../docs/HELPERS.md#agents-workflows-unreleased).
+See [Agents helper contracts](../docs/HELPERS.md#agents-workflows).
+
+## Browser callbacks
+
+`browser_callbacks:run/0` is a standalone local callback example. It uses fake
+credentials and a synthetic `state/0` callback: no browser, HTTP, script, device
+or file transfer runs. Commands are from the checkout root; compiled BEAM stays
+in the directory created below. The example closes its toolset and Client and
+leaves application shutdown to the embedding caller.
+
+```sh
+mkdir -p _checkout/examples/browser-callbacks
+./rebar3 compile
+erlc -Werror -o _checkout/examples/browser-callbacks examples/browser_callbacks.erl
+erl -noshell -pa _build/default/lib/*/ebin _checkout/examples/browser-callbacks \
+    -eval 'Output = browser_callbacks:run(), io:format("~p~n", [Output]), halt().'
+```
+
+See [Browser callback contracts](../docs/HELPERS.md#browser-callback-toolsets).

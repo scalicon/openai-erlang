@@ -16,6 +16,7 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     from_decoded/4,
     construct/2,
     from_stream/2,
+    from_stream/3,
     from_media_stream/3,
     is_media_mode/1,
     configure_agent_stream/2,
@@ -37,7 +38,11 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     source_data/1,
     model/1,
     is_raw/1,
-    output_text/1
+    output_text/1,
+    output_parsed/1,
+    message_output_text/1,
+    encoding/1,
+    charset_encoding/1
 ]).
 
 -export_type([response/0, mode/0, resource_mode/0, options/0, json_options/0, metadata/0]).
@@ -594,6 +599,7 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     metadata := metadata(),
     stream_cursor => openai_stream:stream(),
     stream_model => true,
+    api_data => map(),
     page_config => map(),
     parsed_values => [{[binary() | non_neg_integer()], openai_partial_json:value()}]
 }.
@@ -612,6 +618,84 @@ parsed(_) ->
     {ok, response()}.
 with_parsed(#{'$openai_response' := true} = R, Values) ->
     {ok, R#{parsed_values => Values}}.
+
+-doc "First truthy parsed Responses text value in output order, or null. False/zero/empty values remain available through parsed/1; no I/O or validator call.".
+-spec output_parsed(response()) -> {ok, openai_partial_json:value()} | {error, openai:error()}.
+output_parsed(#{'$openai_response' := true, mode := responses} = Response) ->
+    Values =
+        case maps:get(stream_model, Response, false) of
+            false ->
+                maps:get(parsed_values, Response, []);
+            true ->
+                [
+                    {
+                        [<<"output">>, Index, <<"content">>, PartIndex, <<"text">>],
+                        maps:get(<<"parsed">>, Part, null)
+                    }
+                 || {Item, Index} <- lists:zip(
+                        maps:get(<<"output">>, maps:get(data, Response), []),
+                        lists:seq(
+                            0, length(maps:get(<<"output">>, maps:get(data, Response), [])) - 1
+                        )
+                    ),
+                    {Part, PartIndex} <- lists:zip(
+                        maps:get(<<"content">>, Item, []),
+                        lists:seq(0, length(maps:get(<<"content">>, Item, [])) - 1)
+                    ),
+                    maps:get(<<"type">>, Part, null) =:= <<"output_text">>
+                ]
+        end,
+    case
+        [
+            Value
+         || {[<<"output">>, _, <<"content">>, _, <<"text">>], Value} <- Values,
+            computed_truthy(Value)
+        ]
+    of
+        [First | _] -> {ok, First};
+        [] -> {ok, null}
+    end;
+output_parsed(_) ->
+    error_value(invalid_argument).
+
+computed_truthy(Value) when
+    Value =:= null;
+    Value =:= false;
+    Value == 0;
+    Value =:= <<>>;
+    Value =:= [];
+    Value =:= #{}
+->
+    false;
+computed_truthy(_) ->
+    true.
+
+-doc "Aggregate the output_text parts of one binary-key Agents message map. This is distinct from a whole turn's aggregate result.".
+-spec message_output_text(map()) -> binary() | {error, openai:error()}.
+message_output_text(#{<<"type">> := <<"message">>, <<"content">> := Parts} = Message) when
+    is_list(Parts)
+->
+    protect(fun() ->
+        iolist_to_binary(output_parts(Message))
+    end);
+message_output_text(_) ->
+    error_value(invalid_argument).
+
+-doc "Nominal effective HTTP text encoding; does not decode bytes or add a codec.".
+-spec encoding(response()) -> {ok, binary()} | {error, openai:error()}.
+encoding(Response) ->
+    case metadata(Response) of
+        #{headers := Headers} -> {ok, openai_text:encoding(Headers)};
+        Error -> Error
+    end.
+
+-doc "Declared HTTP charset, or null when absent; no byte consumption or cache mutation.".
+-spec charset_encoding(response()) -> {ok, binary() | null} | {error, openai:error()}.
+charset_encoding(Response) ->
+    case metadata(Response) of
+        #{headers := Headers} -> {ok, openai_text:charset_encoding(Headers)};
+        Error -> Error
+    end.
 
 -doc false.
 -spec model(openai:response_value()) -> {ok, response()} | {error, openai:error()}.
@@ -769,6 +853,14 @@ from_stream(Data, Meta) ->
     protect(fun() ->
         {ok, (value(<<>>, responses, Data, Meta))#{stream_model => true}}
     end).
+
+-doc false.
+-spec from_stream(map(), metadata(), map()) -> {ok, response()} | {error, openai:error()}.
+from_stream(Data, Meta, APIData) ->
+    case from_stream(Data, Meta) of
+        {ok, Response} -> {ok, Response#{api_data => APIData}};
+        Error -> Error
+    end.
 
 -doc false.
 -spec from_chat_stream(map(), metadata()) -> {ok, response()} | {error, openai:error()}.
@@ -1035,6 +1127,8 @@ to_json(Response) ->
 
 -doc "Use #{indent => compact} for compact JSON. Unknown options return an error.".
 -spec to_json(response(), json_options()) -> binary() | {error, openai:error()}.
+to_json(#{'$openai_response' := true, api_data := APIData} = Response, Options) ->
+    to_json(maps:remove(api_data, Response#{data := APIData}), Options);
 to_json(#{'$openai_response' := true, mode := Mode, data := Data}, Options) when
     Mode =:= responses; Mode =:= compaction; Mode =:= input_token_count; Mode =:= stream_event
 ->

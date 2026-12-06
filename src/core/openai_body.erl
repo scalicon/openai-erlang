@@ -19,6 +19,8 @@
     parse/1, parse/2,
     content/1,
     metadata/1,
+    encoding/1,
+    charset_encoding/1,
     is_closed/1,
     close/1,
     release/1,
@@ -230,6 +232,22 @@ content(Body) ->
 -spec metadata(body()) -> openai_response:metadata() | {error, openai:error()}.
 metadata(Body) ->
     call(Body, metadata).
+
+-doc "Nominal effective charset from metadata only; never reads the Body or adds codec support.".
+-spec encoding(body()) -> {ok, binary()} | {error, openai:error()}.
+encoding(Body) ->
+    case metadata(Body) of
+        #{headers := Headers} -> {ok, openai_text:encoding(Headers)};
+        Error -> Error
+    end.
+
+-doc "Declared charset or null; pure metadata lookup without changing reader/cache state.".
+-spec charset_encoding(body()) -> {ok, binary() | null} | {error, openai:error()}.
+charset_encoding(Body) ->
+    case metadata(Body) of
+        #{headers := Headers} -> {ok, openai_text:charset_encoding(Headers)};
+        Error -> Error
+    end.
 
 -doc "Whether network reading has closed; a completed cache may still be available.".
 -spec is_closed(body()) -> boolean() | {error, openai:error()}.

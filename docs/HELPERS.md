@@ -7,9 +7,9 @@ and Page accessors remain in API.md. A name containing `parse`, `stream` or
 `fold` alone does not determine the classification: `files:retrieve_content`
 performs one direct HTTP operation.
 
-- [Query and tool builders (development)](#query-and-tool-builders-development)
-- [Application tool workflows (development)](#application-tool-workflows-development)
-- [Webhook unwrap (development)](#webhook-unwrap-development)
+- [Query and tool builders](#query-and-tool-builders)
+- [Application tool workflows](#application-tool-workflows)
+- [Webhook unwrap](#webhook-unwrap)
 - [Buffered structured parsing](#buffered-structured-parsing)
 - [Responses SSE streams](#responses-sse-streams)
 - [Chat streaming helpers](#chat-streaming-helpers)
@@ -19,13 +19,15 @@ performs one direct HTTP operation.
 - [Vector-store workflows](#vector-store-workflows)
 - [Iteration and lifetime helpers](#iteration-and-lifetime-helpers)
 - [Pure accumulators](#pure-accumulators)
-- [Agents workflows (unreleased)](#agents-workflows-unreleased)
-- [Provider client copies (development)](#provider-client-copies-development)
+- [Agents workflows](#agents-workflows)
+- [Provider client copies](#provider-client-copies)
+- [Browser callback toolsets](#browser-callback-toolsets)
+- [Foreground Responses runner](#foreground-responses-runner)
 
-## Query and tool builders (development)
+## Query and tool builders
 
-These additions are not in published 0.1.0. They are local operations: no HTTP,
-retries, polling, processes or remote resources are created.
+These are local operations: no HTTP, retries, polling, processes or remote
+resources are created.
 
 ```erlang
 {ok, Query} = openai_query:stringify(
@@ -62,9 +64,9 @@ tool does not execute it. Ordinary Responses/Chat never run handlers automatical
 Local object-schema references decode JSON Pointer `~1` and `~0` segments;
 missing, malformed and cyclic targets return `invalid_argument`.
 
-## Application tool workflows (development)
+## Application tool workflows
 
-These candidates use the existing Client context and borrowed application
+These helpers use the existing Client context and borrowed application
 callbacks. They do not provide a browser, computer device, shell, OS process or
 native backend. Constructor and local fixture checks are not external backend
 or model live verification.
@@ -86,7 +88,12 @@ uses a fresh observation; false verification of a sole done candidate fails.
 Default `max_steps` is 20; exhaustion, cancellation, invalid callback data and
 action failures stop the loop. `cancelled` is a zero-argument predicate;
 `request_options` applies existing HTTP options, without raw/Body result modes.
-Diagnostic callback parity is not complete for this runner.
+`on_diagnostic/1` observes request, selection, action, verification and step-limit
+stages. Token usage is projected to validated numeric counts; callback state and
+private exception values are excluded.
+The exported `openai_tool_diagnostics:event()` and
+`openai_tool_diagnostics:observer()` types describe detached snapshots; they
+introduce no HTTP endpoint or callback registry.
 
 Computer execution validates call/action structure, invokes explicitly supplied
 `approve_safety_checks` and `before_action` predicates where required, then obtains
@@ -97,7 +104,7 @@ A screenshot supplies a computer_screenshot JSON
 map with a nonempty image URL or File ID; the SDK does not capture a device itself.
 `max_steps` defaults to 20. `cancelled`, `before_action`, `approve_safety_checks`,
 `on_diagnostic` and normal-mode `request_options` are explicit options. Diagnostic
-coverage is a subset of the pinned helper. Background, streaming, conversation
+events cover approval, action and final screenshot outcomes. Background, streaming, conversation
 and previous_response_id workflows are not supported by this loop.
 
 There is no workflow retry, hidden overall deadline or remote rollback. Each
@@ -132,13 +139,12 @@ certify cleanup of application-owned devices. Returned immutable results survive
 Browser tools and the general Responses runner/pull cursor are still unfinished;
 these helpers do not substitute for those contracts.
 
-## Webhook unwrap (development)
+## Webhook unwrap
 
 `openai_webhooks:unwrap(Client, OriginalBytes, Headers)` and `/4` with
 `#{secret => Secret}` verify the original signed UTF-8 bytes **before** JSON
 parsing. They return `{ok, Response}` or a safe error. No HTTP requests, callbacks,
-polling, retries, additional processes or remote resources are involved. This
-development helper is not in published 0.1.0; signature verification already is.
+polling, retries, additional processes or remote resources are involved.
 
 ```erlang
 {ok, Event} = openai_webhooks:unwrap(Client, OriginalBytes, IncomingHeaders),
@@ -798,11 +804,11 @@ uploads_chunked and vector_stores. Controlled fixtures and pinned comparisons
 are local evidence, not live E2E. Service availability and existing live gaps
 remain recorded separately; a live NOT RUN does not mean unimplemented.
 
-## Agents workflows (unreleased)
+## Agents workflows
 
-These development APIs require the unreleased resource methods in the
-[API catalogue](API.md#agents-chatkit-and-beta-responses-unreleased). They use the
-existing Client, HTTP, multipart, Page, Body and Stream mechanisms.
+These helpers use the resource methods in the
+[API catalogue](API.md#agents-chatkit-and-beta-responses) and the existing
+Client, HTTP, multipart, Page, Body and Stream mechanisms.
 
 | Helper | Base operations and ownership |
 |---|---|
@@ -915,7 +921,7 @@ type or registry is introduced. Cleanup failures are errors, not confirmed succe
 Artifact download reports release failure with the original result retained; the
 older general Body helper exception contract is unchanged.
 
-## Provider client copies (development)
+## Provider client copies
 
 `openai_azure:copy/2`, `openai_bedrock:copy/2` and their `with_options/2` aliases
 preserve the existing Client context. General `openai:copy/2` dispatches these
@@ -942,7 +948,7 @@ close the shared Client context after all its users finish, not after each copy.
 This is pinned constructor/copy behavior mapped to immutable Erlang handles,
 without mutable Python client properties or a separate async API. Azure rejects
 non-null workload identity instead of silently ignoring it. See
-[options and construction](API.md#azure-and-legacy-bedrock-clients-development).
+[options and construction](API.md#azure-and-legacy-bedrock-clients).
 
 MFA for native AWS AssumeRole is opt-in:
 `mfa_token_provider => fun(DeviceARN) -> ApplicationTokenCallback(DeviceARN) end`
@@ -955,3 +961,160 @@ can serve later requests; refresh after this attempt cannot reprompt. A new copy
 has an independent auth view. Each source exchange still has its existing native
 retry policy; those HTTP attempts are distinct from another MFA callback or an API
 inference retry. No remote credential rollback/revocation is implied by local close.
+
+## Browser callback toolsets
+
+`openai_browser_tools:new/2` binds a borrowed `driver` map to a Client. It does
+not start a browser or perform HTTP. The driver supplies `state/0` as a callback
+and each selected action as a one-argument callback taking binary-key JSON data.
+`openai_browser_tools:tools/1` returns strict Responses function definitions;
+`openai_browser_tools:execute/3` returns `{ok, FunctionCallOutput}` or a safe
+error. `openai_browser_tools:close/1` returns `{ok, #{status := closed | draining}}`.
+The complete local callback example is described in the
+[examples guide](../examples/README.md#browser-callbacks).
+
+The default selection includes implemented non-explicit members. `members`
+selects an exact list; `additional_members` extends defaults. These keys are
+mutually exclusive. Duplicate, unknown or unimplemented names are rejected.
+The following names describe callbacks, not additional HTTP endpoints:
+
+| Members | Purpose |
+|---|---|
+| `navigate`, `new_tab`, `list_tabs`, `switch_tab`, `close_tab` | Navigation and tab state. |
+| `read_page`, `get_page_text`, `find`, `read_page_scoped`, `read_diagnostics` | Projected page reports, scopes and diagnostics. |
+| `click`, `type`, `key`, `scroll`, `select_option`, `hover`, `scroll_to`, `wait_for` | Semantic controls and bounded waits. |
+| `screenshot`, `zoom`, `hover_at`, `click_at`, `drag_path`, `hold_keys`, `set_checked` | Explicit image, coordinate and control actions. |
+| `run_script`, `upload_file`, `download_file` | Explicit opt-in callbacks for application-controlled effects. |
+
+The ten explicit-only members are `click_at`, `download_file`, `drag_path`,
+`hold_keys`, `hover_at`, `read_diagnostics`, `read_page_scoped`, `run_script`,
+`set_checked` and `upload_file`. Selecting an action requires its callback;
+`list_tabs` is derived from `state`. Changing actions require `confirm/1`;
+navigation also requires `url_policy/2`. The confirmation context contains
+`member`, `arguments`, `state` and `call_id`. Members listed in `confirm_reads`
+require approval before any state/read callback, with `phase => before_read`
+and `state => null`. Refusal and policy exceptions do not run the action.
+
+All declared argument fields are required; nullable fields use JSON `null`.
+Null selection/callback options retain defaults or disable optional callbacks;
+unknown option names remain errors even when their value is null.
+Extra fields, invalid Unicode, enum/range violations and malformed JSON do not
+reach the driver. Wait timeouts are milliseconds, bounded to 1–30000; held-key
+duration is 1–3000. A drag path contains 2–100 points; coordinates remain relative
+to the full viewport after zoom. Grants are nonempty task-scoped opaque strings,
+not paths: the application owns their authorization, transfer and revocation.
+File outcomes distinguish completed/refused/unknown/interrupted effects and
+not_started/pending/completed cleanup; local close does not undo an effect.
+
+V1 state validates unique tabs, one active tab, observation sequence/history and
+UTF-8 title bounds. URLs are reduced to origins and private report fields are
+discarded. The driver must bind DOM/control/scope refs to the current tab and
+version and refuse stale or cross-scope refs; the SDK does not invent a DOM cache.
+The current V1 hostname validator accepts ASCII DNS labels/A-labels and canonical
+IP literals; it does not perform the pinned backend's Unicode IDNA conversion.
+Supply an ASCII A-label in driver state for internationalized hosts.
+
+`cancelled/0` and `on_diagnostic/1` are local options. Cancellation is checked
+around callbacks; arbitrary callback I/O cannot be preempted. Safe failures
+retain `attempted_call_ids`, `completed_call_ids`, `unknown_call_ids` and
+`partial_browser_state`, without private exception values. Browser, Computer and
+Decisions handles cannot substitute for one another. There are no HTTP retries,
+polling, automatic driver close or native-backend integration in this helper.
+
+## Foreground Responses runner
+
+`openai_responses_runner:registered_function/3` takes a binary-key Responses
+function definition (or an explicit local parsing descriptor), an `Execute/1`
+callback and `#{allow_output_override => false, independent => false}` options.
+The callback receives a JSON argument map and returns UTF-8 text or allowed
+`input_text`/`input_image`/`input_file` blocks. Arbitrary maps are not silently
+serialized as tool output.
+
+`openai_responses_runner:new/2` accepts optional borrowed `browser`, `computer`,
+`functions` and `early_execution`. It returns `{ok, Runner}` without HTTP.
+`openai_responses_runner:run/3` returns a final immutable Response or a partial
+error. `openai_responses_runner:iterate/3` returns an owner-bound pull cursor;
+`openai_responses_runner:next/1` returns `{ok, Turn, NextCursor}`, `eos` or an
+error. Turn contains `response`, `pending`, `final` and an opaque cursor reference.
+Advancing executes pending approved callbacks and makes the next Responses call.
+
+```erlang
+{ok, Echo} = openai_responses_runner:registered_function(
+    #{
+        <<"type">> => <<"function">>,
+        <<"name">> => <<"echo">>,
+        <<"parameters">> => #{<<"type">> => <<"object">>}
+    },
+    fun(Arguments) ->
+        maps:get(<<"text">>, Arguments, <<>>)
+    end,
+    #{}
+),
+{ok, Runner} = openai_responses_runner:new(Client, #{functions => [Echo]}),
+try
+    openai_responses_runner:run(Runner, #{model => <<"gpt-4.1-mini">>, input => <<"Say OK.">>}, #{})
+after
+    {ok, #{status := closed}} = openai_responses_runner:close(Runner)
+end.
+```
+
+Prerequisite: an open Client; this example makes real API requests. Ordinary
+Responses/Chat resource calls still execute no tools. Only explicitly registered
+handlers or borrowed Browser/Computer callbacks can run here.
+
+The runner requires parsed Responses internally. It removes the raw-response
+header from its requests, including a marker inherited from Client defaults;
+ordinary resource API raw modes are unchanged. A successful scalar, null or list
+JSON fallback is an `invalid_response` workflow error, and releases cursor
+admission so the Runner can be reused or closed. Cancellation callbacks cannot
+authorize work after closing Client: lifecycle is checked again after the callback
+returns, before the next driver/tool callback.
+
+Run options default to `max_steps => null` (20 new requests, or the checkpoint's
+limit), `stream => false`, `eager => false`, `max_concurrent_calls => 2`.
+Optional callbacks are `on_event`, `cancelled`, `approve_safety_checks`,
+`before_action`, `on_diagnostic`, `approve_mcp` and `before_early_call`.
+`request_options` uses existing HTTP override rules. With a ledger or MCP tool,
+the runner forces HTTP `max_retries => 0`; otherwise Client/request retries apply.
+Logical steps rotate an effective idempotency key; failed functions are never
+automatically retried. No hidden callback deadline or WSS fallback is added.
+
+The runner owns foreground explicit history: background, conversation,
+previous-response continuation and conflicting `extra_body` fields are rejected.
+Complete non-eager turns are preflighted before effects. SSE uses the existing
+Responses accumulator. Eager mode requires streaming and explicit selected
+`early_execution` functions/computer permission; `before_early_call` returns
+`execute | defer`. A server-tool declaration defers early effects. An early
+effect may precede a later malformed streamed item, so errors retain receipts.
+
+`openai_responses_runner:supply_outputs/2` replaces the entire supplied set for
+the current Turn, only for registered functions allowing overrides.
+`openai_responses_runner:append_user_text/2` appends nonblank UTF-8 text at the
+next boundary. Stale generations, foreign owners and duplicate/unknown output IDs
+are rejected before state changes. `openai_responses_runner:cancel/1` signals
+owned work; `openai_responses_runner:close_cursor/1` releases idle iteration.
+`openai_responses_runner:close/1` denies new work and drains active iteration;
+it never closes borrowed toolsets/drivers. Final Responses remain usable after close.
+
+An optional `ledger` is `#{run_id := Binary, save := Save, resume_from => Checkpoint}`.
+`Save/1` must durably acknowledge with `ok`; the SDK writes no file. Checkpoints
+contain full history, revision, consumed requests and attempted/returned IDs.
+MCP credentials are removed and server URLs fingerprinted. Only a validated
+boundary checkpoint with a fresh user observation can resume. Pending/unknown
+effects and final checkpoints require application reconciliation, never replay.
+Save failure stops work and preserves partial receipts.
+The consumed-request count is reserved and acknowledged before each HTTP call,
+including a failed call. Pending checkpoints retain model items and returned tool
+outputs separately from settled history; final checkpoints keep the final Response
+separately. Cancellation targets the cursor's admitted requests and workers, rather
+than unrelated Body/Stream handles owned by the same Erlang process.
+Errors preserve the underlying safe API/helper error in `original_result` and known
+tool receipts in `returned_outputs`, alongside attempted/completed/unknown IDs.
+
+`context_budget` requires `max_input_bytes` and `max_input_images`; optional
+`keep_recent_screenshots` defaults to 1. Its `compact/1` callback receives a
+detached history/eligible-ID snapshot and returns `#{drop_call_ids := IDs,
+summary => Text}`. Only eligible completed local call/output pairs may be removed;
+recent screenshots, latest Browser/Computer calls and safety evidence are protected.
+The projected next input must fit both limits. Full history/ledger is retained;
+automatic server truncation/context management is rejected.

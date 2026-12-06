@@ -7,6 +7,46 @@
 
 -export([emit/3]).
 
+-export_type([event/0, observer/0, usage/0]).
+
+-type usage() ::
+    null
+    | #{
+        input_tokens := non_neg_integer(),
+        output_tokens := non_neg_integer(),
+        total_tokens := non_neg_integer()
+    }.
+-type event() :: #{
+    api := browser | computer | decisions | responses,
+    stage := arguments | approval | action | output | request | selection | verification | run,
+    reason :=
+        completed
+        | refused
+        | cancelled
+        | driver_failed
+        | policy_failed
+        | invalid_input
+        | invalid_output
+        | api_failed
+        | step_limit,
+    call_id := binary() | null,
+    member :=
+        binary()
+        | click
+        | double_click
+        | drag
+        | keypress
+        | move
+        | scroll
+        | type
+        | wait
+        | screenshot
+        | null,
+    usage := usage(),
+    duration_ms := float()
+}.
+-type observer() :: fun((event()) -> term()).
+
 -spec emit(undefined | fun((map()) -> term()), map(), integer()) -> ok.
 emit(undefined, _, _) ->
     ok;
@@ -17,10 +57,36 @@ emit(Observer, Event, Started) ->
         usage => null,
         duration_ms => max(0, erlang:monotonic_time(microsecond) - Started) / 1000
     },
-    Safe = maps:merge(Base, maps:with([api, stage, reason, call_id, member], Event)),
+    Safe = (maps:merge(Base, maps:with([api, stage, reason, call_id, member], Event)))#{
+        usage := usage(maps:get(usage, Event, null))
+    },
     try
         _ = Observer(Safe),
         ok
     catch
         _:_ -> ok
     end.
+
+-spec usage(term()) ->
+    null
+    | #{
+        input_tokens := non_neg_integer(),
+        output_tokens := non_neg_integer(),
+        total_tokens := non_neg_integer()
+    }.
+usage(Value) when is_map(Value) ->
+    Keys = [input_tokens, output_tokens, total_tokens],
+    Numbers = [maps:get(Key, Value, maps:get(atom_to_binary(Key), Value, null)) || Key <- Keys],
+    case
+        lists:all(
+            fun(Number) ->
+                is_integer(Number) andalso Number >= 0
+            end,
+            Numbers
+        )
+    of
+        true -> maps:from_list(lists:zip(Keys, Numbers));
+        false -> null
+    end;
+usage(_) ->
+    null.

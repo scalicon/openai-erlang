@@ -1,0 +1,68 @@
+{
+  "kind": "offline actual pinned/backend metadata only; no HTTP or new codec support",
+  "headers": [
+    {
+      "content_type": null,
+      "encoding": "utf-8",
+      "charset_encoding": null
+    },
+    {
+      "content_type": "text/plain",
+      "encoding": "utf-8",
+      "charset_encoding": null
+    },
+    {
+      "content_type": "text/plain; charset=UTF-8",
+      "encoding": "utf-8",
+      "charset_encoding": "utf-8"
+    },
+    {
+      "content_type": "text/plain; charset=\"ISO-8859-1\"",
+      "encoding": "iso-8859-1",
+      "charset_encoding": "iso-8859-1"
+    },
+    {
+      "content_type": "text/plain; charset=cp1252",
+      "encoding": "cp1252",
+      "charset_encoding": "cp1252"
+    },
+    {
+      "content_type": "text/plain; charset=not-a-codec",
+      "encoding": "utf-8",
+      "charset_encoding": "not-a-codec"
+    },
+    {
+      "content_type": "text/plain; charset=\"\"",
+      "encoding": "utf-8",
+      "charset_encoding": ""
+    },
+    {
+      "content_type": "text/plain; charset=utf-16-le",
+      "encoding": "utf-16-le",
+      "charset_encoding": "utf-16-le"
+    },
+    {
+      "content_type": "text/plain; charset=ascii",
+      "encoding": "ascii",
+      "charset_encoding": "ascii"
+    }
+  ],
+  "computed_first": {
+    "n": 0
+  },
+  "computed_values": [
+    false,
+    0,
+    "",
+    [],
+    {},
+    null,
+    {
+      "n": 0
+    },
+    {
+      "n": 1
+    }
+  ],
+  "known_codec_names": 421
+}

@@ -1,0 +1,12 @@
+{
+  "computer_cancelled": [
+    {
+      "api": "computer",
+      "stage": "action",
+      "reason": "cancelled",
+      "call_id": "call_computer",
+      "member": "click",
+      "usage": null
+    }
+  ]
+}

@@ -31,6 +31,7 @@
     http1_only => boolean(),
     client_auth => boolean(),
     controlled_chat => boolean(),
+    controlled_responses => boolean(),
     controlled_media => boolean(),
     controlled_vector_upload => boolean()
 }.
@@ -72,6 +73,7 @@
     proxy => map(),
     client_auth => boolean(),
     controlled_chat => boolean(),
+    controlled_responses => boolean(),
     controlled_media => boolean(),
     controlled_vector_upload => boolean()
 }.
@@ -123,10 +125,12 @@ start(Options) ->
 -spec start_listener(reference(), list(), settings(), #{scenario => pid()}) -> fixture().
 start_listener(Name, TLS, Settings, Scenario) ->
     Routes =
-        case Scenario of
-            #{scenario := _} ->
+        case {maps:get(controlled_responses, Settings, false), Scenario} of
+            {true, _} ->
                 [];
-            #{} ->
+            {_, #{scenario := _}} ->
+                [];
+            {false, #{}} ->
                 [
                     {"/v1/ws", openai_wss_fixture_handler, Settings},
                     {"/v1/realtime", openai_wss_fixture_handler, Settings},
@@ -266,6 +270,10 @@ respond(<<"/v1/files">>, Req, _, #{controlled_vector_upload := true} = Settings)
     after 10000 -> cowboy_req:reply(504, Req)
     end;
 respond(<<"/v1/chat/completions">>, Req, _Body, #{controlled_chat := true} = Settings) ->
+    Stream = cowboy_req:stream_reply(200, #{<<"content-type">> => <<"text/event-stream">>}, Req),
+    notify(Settings, {fixture_stream, self()}),
+    chunks(Stream, Settings);
+respond(<<"/v1/responses">>, Req, _, #{controlled_responses := true} = Settings) ->
     Stream = cowboy_req:stream_reply(200, #{<<"content-type">> => <<"text/event-stream">>}, Req),
     notify(Settings, {fixture_stream, self()}),
     chunks(Stream, Settings);
@@ -430,6 +438,7 @@ validate_options(Options) ->
             is_boolean(maps:get(plain_http, Options, false)) andalso
             is_boolean(maps:get(plain_proxy, Options, false)) andalso
             is_boolean(maps:get(http1_only, Options, false)) andalso
+            is_boolean(maps:get(controlled_responses, Options, false)) andalso
             (not maps:get(plain_proxy, Options, false) orelse maps:is_key(proxy, Options)) andalso
             (not maps:get(plain_http, Options, false) orelse
                 (not maps:is_key(proxy, Options) andalso
@@ -449,6 +458,7 @@ validate_options(Options) ->
                         plain_proxy,
                         http1_only,
                         controlled_chat,
+                        controlled_responses,
                         controlled_media,
                         controlled_vector_upload
                     ])

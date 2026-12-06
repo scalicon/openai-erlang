@@ -11,6 +11,7 @@ One driver owns one operation while a connection worker remains the Gun owner.
 
 -export([request/3, request_async/3, cancel/2, init/1]).
 -export([request_async_owned/4]).
+-export([validate_options/1]).
 
 -export_type([request/0, response/0, options/0, result/0, headers/0]).
 
@@ -816,7 +817,8 @@ execute_request(
                 openai_timeout:phases(
                     option(timeout, maps:get(options, State), Overrides, openai_timeout:default())
                 )
-            )}
+            ),
+            maps:get(owner, State)}
     ),
     State#{from := From, pending => Pending, stage := registering}.
 
@@ -2208,6 +2210,14 @@ header(Name, Headers) ->
     case [V || {K, V} <- Headers, string:lowercase(K) =:= Name] of
         [Value | _] -> Value;
         [] -> undefined
+    end.
+
+-doc false.
+-spec validate_options(map()) -> ok | {error, openai:error()}.
+validate_options(Options) ->
+    case valid_options(Options) of
+        true -> ok;
+        false -> error_result(invalid_argument)
     end.
 
 valid_options(Options) when is_map(Options) ->

@@ -1,0 +1,139 @@
+{
+  "pinned_sha": "311924f055110122991cc23b988a1836793551a1",
+  "rows": [
+    {
+      "mode": "ordinary",
+      "requests": [
+        {
+          "model": "fixture",
+          "include": [
+            "reasoning.encrypted_content"
+          ],
+          "input": [
+            {
+              "role": "user",
+              "content": "hello"
+            }
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "name": "echo",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          ]
+        },
+        {
+          "model": "fixture",
+          "include": [
+            "reasoning.encrypted_content"
+          ],
+          "input": [
+            {
+              "role": "user",
+              "content": "hello"
+            },
+            {
+              "arguments": "{\"value\":1}",
+              "call_id": "a",
+              "name": "echo",
+              "type": "function_call",
+              "id": "item_a",
+              "status": "completed"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "a",
+              "output": "done"
+            }
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "name": "echo",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "value": 1
+        }
+      ],
+      "output_text": "finished"
+    },
+    {
+      "mode": "stream",
+      "requests": [
+        {
+          "model": "fixture",
+          "stream": true,
+          "include": [
+            "reasoning.encrypted_content"
+          ],
+          "input": [
+            {
+              "role": "user",
+              "content": "hello"
+            }
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "name": "echo",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          ]
+        },
+        {
+          "model": "fixture",
+          "stream": true,
+          "include": [
+            "reasoning.encrypted_content"
+          ],
+          "input": [
+            {
+              "role": "user",
+              "content": "hello"
+            },
+            {
+              "arguments": "{\"value\":1}",
+              "call_id": "a",
+              "name": "echo",
+              "type": "function_call",
+              "id": "item_a",
+              "status": "completed"
+            },
+            {
+              "type": "function_call_output",
+              "call_id": "a",
+              "output": "done"
+            }
+          ],
+          "tools": [
+            {
+              "type": "function",
+              "name": "echo",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "value": 1
+        }
+      ],
+      "output_text": "finished"
+    }
+  ]
+}
