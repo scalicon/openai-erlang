@@ -3681,13 +3681,13 @@
       "path": "/content_provenance_checks",
       "kwargs": {
         "file": {
-          "path": "/Users/vk/Work/Scalicon/git-repo/openai-erlang/_checkout/tmp/stage54-implementation-20261128/preflight-1795895132999657000/smoke.txt",
+          "path": "/Users/vk/Work/Scalicon/git-repo/openai-erlang/_checkout/tmp/platform_fixture-implementation-20261128/preflight-1795895132999657000/smoke.txt",
           "filename": "smoke.txt",
           "mime": "text/plain"
         }
       },
       "file": {
-        "path": "/Users/vk/Work/Scalicon/git-repo/openai-erlang/_checkout/tmp/stage54-implementation-20261128/preflight-1795895132999657000/smoke.txt",
+        "path": "/Users/vk/Work/Scalicon/git-repo/openai-erlang/_checkout/tmp/platform_fixture-implementation-20261128/preflight-1795895132999657000/smoke.txt",
         "filename": "smoke.txt",
         "mime": "text/plain"
       },

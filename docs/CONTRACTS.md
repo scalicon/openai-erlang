@@ -83,10 +83,11 @@ nor historical cleanup confirmation; invalid/unconfirmed queries fail safely.
 
 ### HTTP context capacity
 
-The current implementation fixes `MAX_LEASES` at 8: each HTTP context admits up
-to eight ordinary HTTP requests and tracks up to eight connection entries.
-Exhaustion returns `capacity_exceeded` immediately; there is no waiting pool or
-public capacity setting. This is not a limit on conversations or on the number
+Published 0.1.0 fixes `MAX_LEASES` at 8 ordinary requests and 8 connection entries.
+The development version retains those defaults and adds new-only
+[`transport_limits`](API.md#transport-extensions-development); 8 is no longer a
+hard ceiling. By default exhaustion returns `capacity_exceeded` immediately.
+This is not a limit on conversations or on the number
 of Clients in an application. `openai:copy/2` and `openai:with_options/2` share
 these budgets with the original Client; each `openai:new/1` creates a separate
 context.
@@ -108,11 +109,31 @@ prove admission has been released.
 Connection capacity is separate: connecting, busy, idle and stopping entries all
 count. Successful check-in makes a connection idle and reusable by a request with
 matching destination/transport settings; it does not remove that connection
-entry. An idle connection for different settings is not automatically evicted
-to make room. Destructive release removes the entry only after its worker and
+entry. With opt-in waiting, an older waiter for a different origin can retire an
+idle connection to make progress; later eligible requests cannot bypass it.
+Destructive release removes the entry only after its worker and
 Gun process termination are confirmed. Internal authentication I/O has separate
 request-admission accounting to avoid deadlock behind ordinary requests; it does
 not increase the public request budget or remove the connection-entry limit.
+
+Development pool waiting uses a finite context-owned queue and separate FIFO
+request/connection admission lanes. An older connection waiter cannot be starved
+by younger requests that could reuse an idle connection. Queue overflow returns
+`pool_queue_full`; an elapsed pool budget returns `timeout` with `phase => pool`,
+the total deadline uses `phase => total`, and Client closure returns `closed`.
+Pool/total budgets are measured from their original admission boundary and are
+not restarted by wakeups. `null` removes the phase limit; zero permits only an
+immediate admission attempt. Cancellation, owner death and close remove waiters.
+Occupied slots/entries are reusable only after the existing cleanup confirmation.
+Idle retention and expiry are separate settings, not extra request capacity.
+Checkout and queued eligibility check the idle deadline itself; delayed timer
+delivery never makes an expired connection reusable. Retirement still occupies
+connection capacity until worker/Gun termination is confirmed. Without waiting,
+that interval can return `capacity_exceeded`; with waiting, FIFO resumes after cleanup.
+
+HTTP/2 is an opt-in ALPN preference in development. Leases remain exclusive even
+when HTTP/2 is negotiated; multiplexing is not implemented or inferred from an
+ALPN/fallback test.
 
 ### Close confirmation and failures
 
@@ -317,8 +338,42 @@ inherited custom headers are stripped and not restored on return to the original
 origin; target client certificates are removed. The preceding connection is
 released with confirmation before acquiring another. Invalid/downgrade Location
 fails with `invalid_redirect`, exhausted hops with `too_many_redirects`. Redirects
-share the original total deadline; they are not transport retries. Cookie jars,
-Set-Cookie processing and redirect-cookie parity are absent.
+share the original total deadline; they are not transport retries. Development
+cookie processing is described below; published 0.1.0 has no context cookie jar.
+
+### Cookies and observational hooks
+
+The development jar belongs to the HTTP context. Copies share it; independent
+Clients do not. The context serializes response commits, selection, metadata reads
+and clear operations. A clear ordered after a commit removes it; a later response
+can set a cookie again. Clear does not cancel requests or rewrite cookie headers
+already selected for an in-flight request. Expired entries are collected before
+selection, commit and metadata reads. Gun's cookie store applies domain/path/Secure/expiry matching
+and finite eviction: at most 50 entries total and 20 per domain, with its 4096-byte
+name/value limit. Set-Cookie values over 8192 bytes are ignored. These bounds and
+metadata-only `openai_cookies:entries/1` are intentional Erlang restrictions.
+Cookie values are not included in SDK diagnostics. An explicit Cookie header wins
+for that request without changing the jar; redirect responses commit cookies
+before constructing the next request, with target matching applied again.
+
+Observational hooks are ordered lists on a Client configuration snapshot. Copies
+can replace them without changing the original. A request hook runs once per HTTP
+attempt after credential/cookie selection and before connection checkout/send.
+A response hook runs once on final response headers, after cookie commit and
+before body/SSE delivery, including responses that cause retries or redirects.
+Informational responses do not invoke it; internal authentication I/O bypasses
+these hooks. Ordered callbacks see only immutable redacted snapshots and cannot
+replace wire data or consume Body/Stream. Callback return values are ignored;
+exceptions return `hook_failed` without private callback data or an automatic
+retry. The existing cancellable worker bounds callbacks through total/lifecycle
+cancellation and confirms worker DOWN during cleanup. No hidden callback deadline
+is added. Phase timers are suspended during request/response hooks. After a
+response hook returns, a fresh read budget applies only to subsequent network
+waiting; the original total deadline is unchanged. This applies to both fin and
+nofin headers. This subset does not implement HTTPX hooks parity or HTTP-client injection.
+Expiry of the total deadline while confirming transport cleanup can take
+precedence over `hook_failed`. Hook-worker DOWN alone does not confirm that
+the HTTP driver and its connection have released their resources.
 
 ### TLS and proxy isolation
 
@@ -335,8 +390,13 @@ HTTPS CONNECT proxies have independent trust, client certificates, headers/auth.
 Proxy credentials go only to CONNECT; API credentials go only inside target TLS.
 Proxy `gun_up` is not target readiness: a correlated tunnel-up is required.
 Reuse is confined to the same context, origin and effective target/proxy TLS/auth
-identity. There is no direct fallback or automatic reconnect. HTTP/SOCKS proxies,
-proxy-environment/NO_PROXY routing and WSS proxy integration are unsupported.
+identity. There is no direct fallback or automatic reconnect. Development HTTP
+CONNECT uses an explicitly plaintext control leg: proxy authentication and target
+address are exposed on that leg; API keys, target headers and body are sent only
+after verified target TLS. HTTPS CONNECT retains separate proxy/target TLS trust,
+certificates and SNI. SOCKS remains blocked by upstream handshake fragmentation
+and sensitive crash-state defects; no full-frame assumption or retry workaround
+is used. Proxy-environment/NO_PROXY routing and WSS proxy integration are unsupported.
 Pending CONNECT cleanup can exceed close confirmation budget; no timeout proves
 tunnel-process termination. Blocked-send guarantees remain limited as stated below.
 
@@ -456,7 +516,7 @@ CAP-0041 boundaries, not a full codec registry or total-memory guarantee.
 | Body / materialized media | No default aggregate byte cap; full read/text/json/parse intentionally materializes. Media wire normal/raw/header-raw can use Body internally without changing generic text paths. |
 | Request `body_limits` | Optional cumulative raw_bytes before coding, decoded_bytes after coding, line_bytes in returned UTF-8 excluding delimiters. Missing/undefined/null is unbounded; zero permits zero bytes. Invalid key/type/negative rejects before credentials/HTTP on supported paths. |
 | SSE `stream_limits` | Optional UTF-8 line bytes excluding terminators, retained event field/data bytes, and snapshot budgets; no default queue or byte cap. Snapshot bound applies independently to each retained snapshot, final Response and ordered completed-item collection, including parsed values/extras but excluding metadata; duplicate representations are not summed. Zero rejects nonempty values. |
-| HTTP context admission | Fixed 8 ordinary requests and 8 connection entries per shared context; the two budgets have different release/reuse rules. Immediate `capacity_exceeded`, no waiting pool. See [HTTP context capacity](#http-context-capacity). |
+| HTTP context admission | Defaults of 8 ordinary requests and 8 connection entries per shared context. Development new-only capacities and bounded opt-in waiting retain separate release/reuse rules. See [HTTP context capacity](#http-context-capacity). |
 
 Body overflow returns `body_too_large`; SSE overflow `stream_limit_exceeded`.
 Neither retries nor fabricates complete results. Final non-2xx bodies are fully
@@ -523,9 +583,10 @@ Zero expires at phase entry; a reused ready connection skips connect. Credential
 callbacks precede phases, so only an enabled total deadline/lifecycle cancellation
 bounds arbitrary callback code. With all timers disabled a request can wait
 indefinitely. Pool timeout is inapplicable to HTTP admission without a queue;
-capacity refusal is not PoolTimeout. Native Google refresh-lock waiting is a
+capacity refusal is not PoolTimeout. Development opt-in pool waiting uses the
+pool phase budget. Native Google refresh-lock waiting is a
 separate documented use of that setting. Timeout errors expose phase
-connect/read/write/total, not private callback/peer state. Cleanup has its own
+connect/read/write/pool/total, not private callback/peer state. Cleanup has its own
 finite 2000ms budget; timeout is not cleanup confirmation.
 
 ### Retry decisions and replay

@@ -81,7 +81,7 @@
   },
   {
     "name": "conversations.items.create",
-    "body": "{\"object\":\"list\",\"data\":[{\"id\":\"msg_6b0b31c89ce081908bf6913712595f3b0ba14116a34850fb\",\"type\":\"message\",\"status\":\"completed\",\"content\":[{\"type\":\"input_text\",\"text\":\"stage54 beta\"}],\"role\":\"user\"}],\"first_id\":\"msg_6b0b31c89ce081908bf6913712595f3b0ba14116a34850fb\",\"has_more\":false,\"last_id\":\"msg_6b0b31c89ce081908bf6913712595f3b0ba14116a34850fb\"}",
+    "body": "{\"object\":\"list\",\"data\":[{\"id\":\"msg_6b0b31c89ce081908bf6913712595f3b0ba14116a34850fb\",\"type\":\"message\",\"status\":\"completed\",\"content\":[{\"type\":\"input_text\",\"text\":\"platform_fixture beta\"}],\"role\":\"user\"}],\"first_id\":\"msg_6b0b31c89ce081908bf6913712595f3b0ba14116a34850fb\",\"has_more\":false,\"last_id\":\"msg_6b0b31c89ce081908bf6913712595f3b0ba14116a34850fb\"}",
     "items": [
       {
         "native": {
@@ -90,7 +90,7 @@
               "id": "msg_6b0b31c89ce081908bf6913712595f3b0ba14116a34850fb",
               "content": [
                 {
-                  "text": "stage54 beta",
+                  "text": "platform_fixture beta",
                   "type": "input_text"
                 }
               ],
@@ -110,7 +110,7 @@
               "id": "msg_6b0b31c89ce081908bf6913712595f3b0ba14116a34850fb",
               "content": [
                 {
-                  "text": "stage54 beta",
+                  "text": "platform_fixture beta",
                   "type": "input_text"
                 }
               ],
@@ -129,14 +129,14 @@
   },
   {
     "name": "conversations.items.list",
-    "body": "{\"object\":\"list\",\"data\":[{\"id\":\"msg_6b0b31c4c9288190baff4a2efae92e930ba14116a34850fb\",\"type\":\"message\",\"status\":\"completed\",\"content\":[{\"type\":\"input_text\",\"text\":\"stage54 alpha\"}],\"role\":\"user\"}],\"first_id\":\"msg_6b0b31c4c9288190baff4a2efae92e930ba14116a34850fb\",\"has_more\":true,\"last_id\":\"msg_6b0b31c4c9288190baff4a2efae92e930ba14116a34850fb\"}",
+    "body": "{\"object\":\"list\",\"data\":[{\"id\":\"msg_6b0b31c4c9288190baff4a2efae92e930ba14116a34850fb\",\"type\":\"message\",\"status\":\"completed\",\"content\":[{\"type\":\"input_text\",\"text\":\"platform_fixture alpha\"}],\"role\":\"user\"}],\"first_id\":\"msg_6b0b31c4c9288190baff4a2efae92e930ba14116a34850fb\",\"has_more\":true,\"last_id\":\"msg_6b0b31c4c9288190baff4a2efae92e930ba14116a34850fb\"}",
     "items": [
       {
         "native": {
           "id": "msg_6b0b31c4c9288190baff4a2efae92e930ba14116a34850fb",
           "content": [
             {
-              "text": "stage54 alpha",
+              "text": "platform_fixture alpha",
               "type": "input_text"
             }
           ],
@@ -148,7 +148,7 @@
           "id": "msg_6b0b31c4c9288190baff4a2efae92e930ba14116a34850fb",
           "content": [
             {
-              "text": "stage54 alpha",
+              "text": "platform_fixture alpha",
               "type": "input_text"
             }
           ],
@@ -161,14 +161,14 @@
   },
   {
     "name": "conversations.items.retrieve",
-    "body": "{\"id\":\"msg_6b0b31c4c9288190baff4a2efae92e930ba14116a34850fb\",\"type\":\"message\",\"status\":\"completed\",\"content\":[{\"type\":\"input_text\",\"text\":\"stage54 alpha\"}],\"role\":\"user\"}",
+    "body": "{\"id\":\"msg_6b0b31c4c9288190baff4a2efae92e930ba14116a34850fb\",\"type\":\"message\",\"status\":\"completed\",\"content\":[{\"type\":\"input_text\",\"text\":\"platform_fixture alpha\"}],\"role\":\"user\"}",
     "items": [
       {
         "native": {
           "id": "msg_6b0b31c4c9288190baff4a2efae92e930ba14116a34850fb",
           "content": [
             {
-              "text": "stage54 alpha",
+              "text": "platform_fixture alpha",
               "type": "input_text"
             }
           ],
@@ -180,7 +180,7 @@
           "id": "msg_6b0b31c4c9288190baff4a2efae92e930ba14116a34850fb",
           "content": [
             {
-              "text": "stage54 alpha",
+              "text": "platform_fixture alpha",
               "type": "input_text"
             }
           ],
@@ -193,13 +193,13 @@
   },
   {
     "name": "containers.create",
-    "body": "{\"id\":\"fixture_2994b5ac72\",\"object\":\"container\",\"created_at\":1795895757,\"status\":\"running\",\"expires_after\":{\"anchor\":\"last_active_at\",\"minutes\":20},\"last_active_at\":1795895757,\"memory_limit\":\"1g\",\"name\":\"sdk-stage54-curl\"}",
+    "body": "{\"id\":\"fixture_2994b5ac72\",\"object\":\"container\",\"created_at\":1795895757,\"status\":\"running\",\"expires_after\":{\"anchor\":\"last_active_at\",\"minutes\":20},\"last_active_at\":1795895757,\"memory_limit\":\"1g\",\"name\":\"sdk-platform_fixture-curl\"}",
     "items": [
       {
         "native": {
           "id": "fixture_2994b5ac72",
           "created_at": 1795895757,
-          "name": "sdk-stage54-curl",
+          "name": "sdk-platform_fixture-curl",
           "object": "container",
           "status": "running",
           "expires_after": {
@@ -212,7 +212,7 @@
         "json": {
           "id": "fixture_2994b5ac72",
           "created_at": 1795895757,
-          "name": "sdk-stage54-curl",
+          "name": "sdk-platform_fixture-curl",
           "object": "container",
           "status": "running",
           "expires_after": {
@@ -227,13 +227,13 @@
   },
   {
     "name": "containers.retrieve",
-    "body": "{\"id\":\"fixture_2994b5ac72\",\"object\":\"container\",\"created_at\":1795895757,\"status\":\"running\",\"expires_after\":{\"anchor\":\"last_active_at\",\"minutes\":20},\"last_active_at\":1795895758,\"memory_limit\":\"1g\",\"name\":\"sdk-stage54-curl\"}",
+    "body": "{\"id\":\"fixture_2994b5ac72\",\"object\":\"container\",\"created_at\":1795895757,\"status\":\"running\",\"expires_after\":{\"anchor\":\"last_active_at\",\"minutes\":20},\"last_active_at\":1795895758,\"memory_limit\":\"1g\",\"name\":\"sdk-platform_fixture-curl\"}",
     "items": [
       {
         "native": {
           "id": "fixture_2994b5ac72",
           "created_at": 1795895757,
-          "name": "sdk-stage54-curl",
+          "name": "sdk-platform_fixture-curl",
           "object": "container",
           "status": "running",
           "expires_after": {
@@ -246,7 +246,7 @@
         "json": {
           "id": "fixture_2994b5ac72",
           "created_at": 1795895757,
-          "name": "sdk-stage54-curl",
+          "name": "sdk-platform_fixture-curl",
           "object": "container",
           "status": "running",
           "expires_after": {
@@ -344,7 +344,7 @@
   },
   {
     "name": "skills.create",
-    "body": "{\"id\":\"fixture_317b4b309d\",\"object\":\"skill\",\"created_at\":1795895767,\"default_version\":\"1\",\"description\":\"SDK integration smoke\",\"latest_version\":\"1\",\"name\":\"sdk-stage54\"}",
+    "body": "{\"id\":\"fixture_317b4b309d\",\"object\":\"skill\",\"created_at\":1795895767,\"default_version\":\"1\",\"description\":\"SDK integration smoke\",\"latest_version\":\"1\",\"name\":\"sdk-platform_fixture\"}",
     "items": [
       {
         "native": {
@@ -353,7 +353,7 @@
           "default_version": "1",
           "description": "SDK integration smoke",
           "latest_version": "1",
-          "name": "sdk-stage54",
+          "name": "sdk-platform_fixture",
           "object": "skill"
         },
         "json": {
@@ -362,7 +362,7 @@
           "default_version": "1",
           "description": "SDK integration smoke",
           "latest_version": "1",
-          "name": "sdk-stage54",
+          "name": "sdk-platform_fixture",
           "object": "skill"
         }
       }
@@ -370,7 +370,7 @@
   },
   {
     "name": "skills.retrieve",
-    "body": "{\"id\":\"fixture_317b4b309d\",\"object\":\"skill\",\"created_at\":1795895767,\"default_version\":\"1\",\"description\":\"SDK integration smoke\",\"latest_version\":\"1\",\"name\":\"sdk-stage54\"}",
+    "body": "{\"id\":\"fixture_317b4b309d\",\"object\":\"skill\",\"created_at\":1795895767,\"default_version\":\"1\",\"description\":\"SDK integration smoke\",\"latest_version\":\"1\",\"name\":\"sdk-platform_fixture\"}",
     "items": [
       {
         "native": {
@@ -379,7 +379,7 @@
           "default_version": "1",
           "description": "SDK integration smoke",
           "latest_version": "1",
-          "name": "sdk-stage54",
+          "name": "sdk-platform_fixture",
           "object": "skill"
         },
         "json": {
@@ -388,7 +388,7 @@
           "default_version": "1",
           "description": "SDK integration smoke",
           "latest_version": "1",
-          "name": "sdk-stage54",
+          "name": "sdk-platform_fixture",
           "object": "skill"
         }
       }
@@ -406,14 +406,14 @@
   },
   {
     "name": "skills.versions.retrieve",
-    "body": "{\"id\":\"skillver_6b0b31d779fc819191180464011b681307bda605d29578f5\",\"object\":\"skill.version\",\"created_at\":1795895767,\"description\":\"SDK integration smoke\",\"name\":\"sdk-stage54\",\"skill_id\":\"fixture_317b4b309d\",\"version\":\"1\"}",
+    "body": "{\"id\":\"skillver_6b0b31d779fc819191180464011b681307bda605d29578f5\",\"object\":\"skill.version\",\"created_at\":1795895767,\"description\":\"SDK integration smoke\",\"name\":\"sdk-platform_fixture\",\"skill_id\":\"fixture_317b4b309d\",\"version\":\"1\"}",
     "items": [
       {
         "native": {
           "id": "skillver_6b0b31d779fc819191180464011b681307bda605d29578f5",
           "created_at": 1795895767,
           "description": "SDK integration smoke",
-          "name": "sdk-stage54",
+          "name": "sdk-platform_fixture",
           "object": "skill.version",
           "skill_id": "fixture_317b4b309d",
           "version": "1"
@@ -422,7 +422,7 @@
           "id": "skillver_6b0b31d779fc819191180464011b681307bda605d29578f5",
           "created_at": 1795895767,
           "description": "SDK integration smoke",
-          "name": "sdk-stage54",
+          "name": "sdk-platform_fixture",
           "object": "skill.version",
           "skill_id": "fixture_317b4b309d",
           "version": "1"
@@ -432,14 +432,14 @@
   },
   {
     "name": "skills.versions.create",
-    "body": "{\"id\":\"skillver_6b0b31dd3fb48191b8f2c72dee84e12607bda605d29578f5\",\"object\":\"skill.version\",\"created_at\":1795895773,\"description\":\"SDK integration smoke\",\"name\":\"sdk-stage54\",\"skill_id\":\"fixture_317b4b309d\",\"version\":\"2\"}",
+    "body": "{\"id\":\"skillver_6b0b31dd3fb48191b8f2c72dee84e12607bda605d29578f5\",\"object\":\"skill.version\",\"created_at\":1795895773,\"description\":\"SDK integration smoke\",\"name\":\"sdk-platform_fixture\",\"skill_id\":\"fixture_317b4b309d\",\"version\":\"2\"}",
     "items": [
       {
         "native": {
           "id": "skillver_6b0b31dd3fb48191b8f2c72dee84e12607bda605d29578f5",
           "created_at": 1795895773,
           "description": "SDK integration smoke",
-          "name": "sdk-stage54",
+          "name": "sdk-platform_fixture",
           "object": "skill.version",
           "skill_id": "fixture_317b4b309d",
           "version": "2"
@@ -448,7 +448,7 @@
           "id": "skillver_6b0b31dd3fb48191b8f2c72dee84e12607bda605d29578f5",
           "created_at": 1795895773,
           "description": "SDK integration smoke",
-          "name": "sdk-stage54",
+          "name": "sdk-platform_fixture",
           "object": "skill.version",
           "skill_id": "fixture_317b4b309d",
           "version": "2"
@@ -458,7 +458,7 @@
   },
   {
     "name": "evals.retrieve",
-    "body": "{\"id\":\"fixture_714212beae\",\"object\":\"eval\",\"created_at\":1795895774,\"data_source_config\":{\"type\":\"custom\",\"max_items\":null,\"schema\":{\"type\":\"object\",\"properties\":{\"item\":{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"],\"additionalProperties\":false}},\"required\":[\"item\"]}},\"name\":\"sdk-stage54-curl\",\"testing_criteria\":[{\"id\":\"exact-1b15f7fd-e083-4302-ae22-96a974a4d5b9\",\"type\":\"string_check\",\"grdr_id\":null,\"inactive_at\":null,\"input\":\"{{item.text}}\",\"name\":\"exact\",\"operation\":\"eq\",\"reference\":\"violet-17\"}],\"metadata\":{}}",
+    "body": "{\"id\":\"fixture_714212beae\",\"object\":\"eval\",\"created_at\":1795895774,\"data_source_config\":{\"type\":\"custom\",\"max_items\":null,\"schema\":{\"type\":\"object\",\"properties\":{\"item\":{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"],\"additionalProperties\":false}},\"required\":[\"item\"]}},\"name\":\"sdk-platform_fixture-curl\",\"testing_criteria\":[{\"id\":\"exact-1b15f7fd-e083-4302-ae22-96a974a4d5b9\",\"type\":\"string_check\",\"grdr_id\":null,\"inactive_at\":null,\"input\":\"{{item.text}}\",\"name\":\"exact\",\"operation\":\"eq\",\"reference\":\"violet-17\"}],\"metadata\":{}}",
     "items": [
       {
         "native": {
@@ -489,7 +489,7 @@
             "max_items": null
           },
           "metadata": {},
-          "name": "sdk-stage54-curl",
+          "name": "sdk-platform_fixture-curl",
           "object": "eval",
           "testing_criteria": [
             {
@@ -532,7 +532,7 @@
             "max_items": null
           },
           "metadata": {},
-          "name": "sdk-stage54-curl",
+          "name": "sdk-platform_fixture-curl",
           "object": "eval",
           "testing_criteria": [
             {
@@ -557,7 +557,7 @@
   },
   {
     "name": "evals.update",
-    "body": "{\"id\":\"fixture_714212beae\",\"object\":\"eval\",\"created_at\":1795895774,\"data_source_config\":{\"type\":\"custom\",\"max_items\":null,\"schema\":{\"type\":\"object\",\"properties\":{\"item\":{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"],\"additionalProperties\":false}},\"required\":[\"item\"]}},\"name\":\"sdk-stage54-checked-curl\",\"testing_criteria\":[{\"id\":\"exact-1b15f7fd-e083-4302-ae22-96a974a4d5b9\",\"type\":\"string_check\",\"grdr_id\":null,\"inactive_at\":null,\"input\":\"{{item.text}}\",\"name\":\"exact\",\"operation\":\"eq\",\"reference\":\"violet-17\"}],\"metadata\":{\"checked\":\"yes\"}}",
+    "body": "{\"id\":\"fixture_714212beae\",\"object\":\"eval\",\"created_at\":1795895774,\"data_source_config\":{\"type\":\"custom\",\"max_items\":null,\"schema\":{\"type\":\"object\",\"properties\":{\"item\":{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}},\"required\":[\"text\"],\"additionalProperties\":false}},\"required\":[\"item\"]}},\"name\":\"sdk-platform_fixture-checked-curl\",\"testing_criteria\":[{\"id\":\"exact-1b15f7fd-e083-4302-ae22-96a974a4d5b9\",\"type\":\"string_check\",\"grdr_id\":null,\"inactive_at\":null,\"input\":\"{{item.text}}\",\"name\":\"exact\",\"operation\":\"eq\",\"reference\":\"violet-17\"}],\"metadata\":{\"checked\":\"yes\"}}",
     "items": [
       {
         "native": {
@@ -590,7 +590,7 @@
           "metadata": {
             "checked": "yes"
           },
-          "name": "sdk-stage54-checked-curl",
+          "name": "sdk-platform_fixture-checked-curl",
           "object": "eval",
           "testing_criteria": [
             {
@@ -635,7 +635,7 @@
           "metadata": {
             "checked": "yes"
           },
-          "name": "sdk-stage54-checked-curl",
+          "name": "sdk-platform_fixture-checked-curl",
           "object": "eval",
           "testing_criteria": [
             {

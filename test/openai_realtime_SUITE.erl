@@ -6,6 +6,7 @@
 -include_lib("stdlib/include/assert.hrl").
 
 -export([suite/0, all/0, init_per_testcase/2, end_per_testcase/2]).
+-export([responses_frames/1]).
 -export([
     pending_send_termination/1,
     pending_send_close/1,
@@ -46,6 +47,7 @@ suite() ->
 
 all() ->
     [
+        responses_frames,
         pending_send_termination,
         pending_send_close,
         message_boundaries,
@@ -1287,3 +1289,90 @@ await(Fun, Deadline) ->
                 false -> error(no_state_transition)
             end
     end.
+
+-doc "Public stable/Beta Responses WSS frames match pinned offline bytes; raw receive/timeout/neighbor behavior and correlated driver DOWN cleanup use a local TLS peer only.".
+responses_frames(Config) ->
+    {ok, Vectors} = file:read_file(
+        filename:join(proplists:get_value(data_dir, Config), "ws-reference.json")
+    ),
+    #{<<"rows">> := Rows} = json:decode(Vectors),
+    Fixture = openai_https_fixture:start(#{observer => self()}),
+    {ok, Client} = responses_fixture_client(Fixture),
+    try
+        lists:foreach(
+            fun(Row) ->
+                Module =
+                    case maps:get(<<"namespace">>, Row) of
+                        <<"stable">> -> openai_responses_connection;
+                        <<"beta">> -> openai_beta_responses_connection
+                    end,
+                BeforeDrivers = children(),
+                {ok, Connection} = responses_frame_connection(Module, Client),
+                [Driver] = children() -- BeforeDrivers,
+                Monitor = monitor(process, Driver),
+                receive
+                    {fixture_ws, _, {request, #{path := <<"/v1/responses">>, headers := Headers}}} ->
+                        ?assertEqual(<<"Bearer fake">>, maps:get(<<"authorization">>, Headers))
+                after 2000 -> error(no_responses_upgrade)
+                end,
+                Handler =
+                    receive
+                        {fixture_ws, Peer, ready} -> Peer
+                    after 2000 -> error(no_responses_ready)
+                    end,
+                try
+                    ?assertMatch(
+                        {error, #{kind := invalid_argument}},
+                        Module:create(Connection, #{unknown => false})
+                    ),
+                    Method = maps:get(<<"method">>, Row),
+                    Params = maps:get(<<"params">>, Row),
+                    ok =
+                        case Method of
+                            <<"create">> -> Module:create(Connection, Params);
+                            <<"steer">> -> Module:steer(Connection, Params);
+                            <<"inject">> -> Module:inject(Connection, Params)
+                        end,
+                    {ok, Bytes} = Module:recv_bytes(Connection, 2000),
+                    ?assertEqual(maps:get(<<"expected">>, Row), json:decode(Bytes)),
+                    receive
+                        {fixture_ws, Handler, {text, Observed}} -> ?assertEqual(Observed, Bytes)
+                    after 2000 -> error(no_observed_frame)
+                    end,
+                    ?assertMatch({error, #{kind := timeout}}, Module:recv_bytes(Connection, 0)),
+                    Neighbor = <<"{\"type\":\"fixture.neighbor\"}">>,
+                    ok = openai_realtime_connection:send_raw(Connection, {text, Neighbor}),
+                    ?assertEqual({ok, Neighbor}, Module:recv_bytes(Connection, 2000))
+                after
+                    ok = Module:close(Connection)
+                end,
+                receive
+                    {'DOWN', Monitor, process, Driver, _} -> ok
+                after 2000 -> error(no_wss_down)
+                end,
+                ?assertEqual(ok, Module:close(Connection))
+            end,
+            Rows
+        )
+    after
+        ok = openai:close(Client),
+        ok = openai_https_fixture:stop(Fixture)
+    end.
+
+-spec responses_frame_connection(
+    openai_responses_connection | openai_beta_responses_connection, openai:client()
+) ->
+    {ok, openai_realtime_connection:connection()} | {error, openai:error()}.
+responses_frame_connection(openai_responses_connection, Client) ->
+    openai_responses_connection:connect(Client, #{});
+responses_frame_connection(openai_beta_responses_connection, Client) ->
+    openai_beta_responses_connection:connect(Client, #{}).
+
+responses_fixture_client(Fixture) ->
+    openai:new(#{
+        api_key => <<"fake">>,
+        trust_env => false,
+        max_retries => 0,
+        base_url => <<(maps:get(url, Fixture))/binary, "v1">>,
+        tls => #{cacerts => maps:get(cacerts, Fixture)}
+    }).

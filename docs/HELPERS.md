@@ -7,7 +7,8 @@ and Page accessors remain in API.md. A name containing `parse`, `stream` or
 `fold` alone does not determine the classification: `files:retrieve_content`
 performs one direct HTTP operation.
 
-- [Agents workflows (unreleased)](#agents-workflows-unreleased)
+- [Query and tool builders (development)](#query-and-tool-builders-development)
+- [Application tool workflows (development)](#application-tool-workflows-development)
 - [Webhook unwrap (development)](#webhook-unwrap-development)
 - [Buffered structured parsing](#buffered-structured-parsing)
 - [Responses SSE streams](#responses-sse-streams)
@@ -18,7 +19,118 @@ performs one direct HTTP operation.
 - [Vector-store workflows](#vector-store-workflows)
 - [Iteration and lifetime helpers](#iteration-and-lifetime-helpers)
 - [Pure accumulators](#pure-accumulators)
+- [Agents workflows (unreleased)](#agents-workflows-unreleased)
 - [Provider client copies (development)](#provider-client-copies-development)
+
+## Query and tool builders (development)
+
+These additions are not in published 0.1.0. They are local operations: no HTTP,
+retries, polling, processes or remote resources are created.
+
+```erlang
+{ok, Query} = openai_query:stringify(
+    #{<<"tags">> => [<<"first">>, <<"second">>], <<"filter">> => #{<<"active">> => true}},
+    #{array_format => repeat, nested_format => brackets}
+),
+{ok, ParsedQuery} = openai_query:parse(Query).
+```
+
+`openai_query:stringify/1,2` returns `{ok, Binary}`;
+`openai_query:stringify_items/1,2` returns `{ok, [{BinaryKey, BinaryValue}]}`.
+Array formats are `repeat` (default), `comma`, `indices` and `brackets`; nested
+formats are `brackets` (default) and `dots`. Maps are ordered by Erlang key order,
+not Python insertion order. Null/undefined/omit values are omitted; false, zero
+and empty strings are retained when encoding. Parsing returns lists of nonempty
+values per decoded key, discarding blank values and bare flags like the pinned
+query helper. Comma arrays accept scalar items; invalid UTF-8, unsupported formats
+and unsupported values return `invalid_argument`. Existing resource methods keep
+their own query encoding; these helpers do not change those defaults.
+
+| API | Result / intentional mapping |
+|---|---|
+| `openai_tools:chat_function(Descriptor)` and `/2` with options | `{ok, ToolMap}` with a nested function definition; default `strict => true`. |
+| `openai_tools:response_function(Descriptor)` and `/2` | `{ok, ToolMap}` with a flat function definition; optional boolean `defer_loading`. |
+| `openai_tools:agent_function(Descriptor, Handler)` and `/3` | `{ok, AgentTool}` for explicit registration with existing Agents helpers. The parameters must resolve to an object schema; no strict-schema rewrite is performed. |
+| `openai_tools:text_format(Descriptor)` | `{ok, Descriptor}` after validating the explicit descriptor. |
+
+A descriptor contains a binary `name`, JSON `schema` map and application
+`parse => fun(Bytes) -> {ok, ParsedValue} end`. Optional `description` is binary;
+Chat/Responses builders also accept boolean `strict`. Agent builders accept
+description/deferral, not `strict`. The application supplies schema and parser:
+these are explicit Erlang interfaces, not Python model reflection. Building a
+tool does not execute it. Ordinary Responses/Chat never run handlers automatically.
+Local object-schema references decode JSON Pointer `~1` and `~0` segments;
+missing, malformed and cyclic targets return `invalid_argument`.
+
+## Application tool workflows (development)
+
+These candidates use the existing Client context and borrowed application
+callbacks. They do not provide a browser, computer device, shell, OS process or
+native backend. Constructor and local fixture checks are not external backend
+or model live verification.
+
+| API | Result / basic operations |
+|---|---|
+| `openai_decisions_runner:new(Client, Definition)` | `{ok, Runner}`; Definition requires zero-argument `observe` and one-argument `candidates`, with optional one-argument `verify`. No HTTP. |
+| `openai_decisions_runner:run(Runner, #{model => <<"model-id">>, input => <<"Complete the task">>}, Options)` | `{ok, Result}` with `status`, immutable `decisions`, attempted/completed candidate IDs. Uses `openai_decisions:create/2,3` when an actual selection is needed. |
+| `openai_decisions_runner:close(Runner)` | `{ok, #{status => closed \| draining}}`; local only. |
+| `openai_computer_tools:new(Client, #{driver => Driver})` | `{ok, Toolset}`; Driver supplies click/double_click/drag/keypress/move/scroll/type/wait callbacks of arity one and a screenshot callback of arity zero. No backend is discovered or opened. |
+| `openai_computer_tools:execute(Toolset, ComputerCall, Options)` | `{ok, FunctionOutputMap}` after explicit application approvals and callbacks; no HTTP. A selector `#{response => Response, call_id => <<"call-id">>}` selects the original call from an immutable Response. |
+| `openai_computer_tools:run(Toolset, Params, Options)` | `{ok, FinalResponse}`; a foreground, nonstreaming Responses loop sending the complete accumulated history and explicit tool outputs. |
+| `openai_computer_tools:close(Toolset)` | `{ok, #{status => closed \| draining}}`; never closes the borrowed driver. |
+
+For a Decisions runner, each candidate contains binary `id` and `description`,
+and either `done => true` or a zero-argument `execute` callback. Exactly one done
+candidate is required. A sole done candidate needs no model request. Verification
+uses a fresh observation; false verification of a sole done candidate fails.
+Default `max_steps` is 20; exhaustion, cancellation, invalid callback data and
+action failures stop the loop. `cancelled` is a zero-argument predicate;
+`request_options` applies existing HTTP options, without raw/Body result modes.
+Diagnostic callback parity is not complete for this runner.
+
+Computer execution validates call/action structure, invokes explicitly supplied
+`approve_safety_checks` and `before_action` predicates where required, then obtains
+a final screenshot after the action batch. Driver callbacks run synchronously in
+the calling application process. A Response selector is resolved once; safety
+approval receives the selected validated computer call, just as for a direct call.
+A screenshot supplies a computer_screenshot JSON
+map with a nonempty image URL or File ID; the SDK does not capture a device itself.
+`max_steps` defaults to 20. `cancelled`, `before_action`, `approve_safety_checks`,
+`on_diagnostic` and normal-mode `request_options` are explicit options. Diagnostic
+coverage is a subset of the pinned helper. Background, streaming, conversation
+and previous_response_id workflows are not supported by this loop.
+
+There is no workflow retry, hidden overall deadline or remote rollback. Each
+underlying HTTP operation still uses its configured HTTP retry/timeout policy;
+set `max_retries => 0` when no HTTP repeats are wanted. An effective caller
+Idempotency-Key is rotated between logical steps, not between HTTP retries.
+Failures retain attempted/completed/unknown IDs and partial immutable Responses,
+without private callback exception data. Remote objects, if requested by the
+payload, remain application-owned and require explicit resource deletion.
+
+One operation is admitted per handle: concurrent run/execute returns `busy`.
+Each helper accepts only its own opaque handle kind. Passing a Decisions Runner
+to computer helpers, or a computer Toolset to Decisions helpers, returns
+`invalid_argument` before admission or close, without callbacks, HTTP or changes
+to the other handle's stored data, active operation or monitors.
+Close prevents new operations, returning `draining` while admitted work completes;
+it does not cancel that work or close a borrowed driver. Repeated close is
+idempotent while the context exists. Closed idle records, completed draining
+records and records whose active owner died are removed, together with their
+monitor index entries; no closed-handle tombstones accumulate. A well-shaped
+absent handle is treated as stale/closed: run/execute returns `closed`, and close
+returns `{ok, #{status => closed}}`. A mismatched live handle is invalid. Once
+the Client context itself is gone, handle operations return the safe `closed`
+error rather than a new cleanup confirmation.
+
+Client close terminates owned HTTP work but does not forcibly interrupt an
+application callback already running. After that callback returns, Client status
+gates the next action, observation, screenshot and HTTP request. Errors preserve
+partial Responses and attempted/completed/unknown IDs. This differs from closing
+the Toolset/Runner itself, whose admitted work still drains. The SDK cannot
+certify cleanup of application-owned devices. Returned immutable results survive close.
+Browser tools and the general Responses runner/pull cursor are still unfinished;
+these helpers do not substitute for those contracts.
 
 ## Webhook unwrap (development)
 

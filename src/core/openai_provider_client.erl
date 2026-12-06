@@ -29,7 +29,10 @@ clean(Options) ->
                         max_redirects,
                         follow_redirects,
                         trust_env,
-                        tls
+                        http2,
+                        event_hooks,
+                        tls,
+                        transport_limits
                     ]))
         end,
         Options
@@ -46,7 +49,10 @@ validate(Options, Specific) ->
         max_redirects,
         tls,
         trust_env,
+        http2,
+        event_hooks,
         proxy,
+        transport_limits,
         organization,
         project,
         webhook_secret,

@@ -25,8 +25,8 @@
 
 -export_type([client/0, options/0, config/0, error/0, lease/0, trust/0, proxy/0, transport/0]).
 
-%% Temporary implementation limit, not a Python SDK default or public option.
--define(MAX_LEASES, 8).
+%% Constructor defaults; configured capacities do not preallocate resources.
+-define(DEFAULT_CAPACITY, 8).
 
 %% Pinned Python copy(api_key="") transition out of subject workload auth only.
 %% Never used for auth I/O, workload requests or missing-credential validation.
@@ -55,7 +55,9 @@
     attempt_ref := reference(),
     config := config(),
     timeouts := pos_integer() | openai_timeout:phases(),
-    transport := trust()
+    transport := trust(),
+    pool_budget_ms => openai:duration_ms(),
+    total_deadline => openai_timeout:deadline()
 }.
 -type connection_identity() :: #{
     attempt_ref := reference(),
@@ -69,6 +71,7 @@
     config := config(),
     request_ref := reference(),
     total_deadline := openai_timeout:deadline(),
+    pool_budget_ms => openai:duration_ms(),
     capacity_available => boolean()
 }.
 
@@ -94,6 +97,7 @@
     metadata_origin => {binary(), inet:port_number()},
     ws => true,
     tls := [ssl:tls_client_option()],
+    http2 => boolean(),
     proxy :=
         null
         | #{
@@ -110,7 +114,10 @@
     max_redirects => non_neg_integer() | undefined,
     tls => openai_tls:settings() | undefined,
     trust_env => boolean() | undefined,
+    http2 => boolean() | undefined,
+    event_hooks => openai_hooks:options() | undefined,
     proxy => proxy() | undefined,
+    transport_limits => openai_limits:options() | undefined,
     data_residency => data_residency() | null | undefined,
     organization => organization() | undefined,
     project => project() | undefined,
@@ -140,7 +147,11 @@
     max_redirects => non_neg_integer(),
     tls => openai_tls:settings(),
     trust_env => boolean(),
+    http2 => boolean(),
+    event_hooks => openai_hooks:options(),
     proxy => proxy(),
+    transport_limits => openai_limits:settings(),
+    pool_remaining_ms => openai:duration_ms(),
     transport => transport(),
     data_residency => data_residency() | null,
     organization => organization(),
@@ -173,7 +184,11 @@
     max_redirects => non_neg_integer(),
     tls => openai_tls:settings(),
     trust_env => boolean(),
+    http2 => boolean(),
+    event_hooks => openai_hooks:options(),
     proxy => proxy(),
+    transport_limits => openai_limits:settings(),
+    pool_remaining_ms => openai:duration_ms(),
     transport => transport(),
     organization => organization(),
     project => project(),
@@ -203,7 +218,11 @@
     max_redirects => non_neg_integer(),
     tls => openai_tls:settings(),
     trust_env => boolean(),
+    http2 => boolean(),
+    event_hooks => openai_hooks:options(),
     proxy => proxy(),
+    transport_limits => openai_limits:settings(),
+    pool_remaining_ms => openai:duration_ms(),
     transport => transport(),
     organization => organization(),
     project => project(),
@@ -241,6 +260,8 @@
     holder_monitor := reference() | undefined,
     lease := reference(),
     phase := connecting | ready | idle | stopping,
+    idle_tag => reference(),
+    idle_deadline => openai_timeout:deadline(),
     timer := reference() | undefined,
     key := reuse_key(),
     route => #{tunnel => gun:stream_ref()},
@@ -262,6 +283,10 @@
     auth := openai_auth_cache:cache(),
     context := reference(),
     config := config(),
+    pool_waiters := [map()],
+    tool_handles := openai_tool_lifecycle:records(),
+    cookies := openai_cookies:jar(),
+    pool_draining => boolean(),
     status := running | closing,
     connections := #{reference() => entry()},
     requests := #{reference() => driver()}
@@ -278,11 +303,14 @@
     | invalid_webhook_signature
     | not_owner
     | busy
+    | tool_error
+    | hook_failed
     | application_not_started
     | client_start_failed
     | closed
     | timeout
     | internal_error
+    | pool_queue_full
     | capacity_exceeded
     | connection_error
     | cancelled
@@ -329,10 +357,23 @@
     kind := error_kind(),
     message := binary(),
     operation => operation(),
-    phase => startup | acceptance | termination | connect | read | write | total | file_processing,
+    phase =>
+        startup
+        | acceptance
+        | termination
+        | connect
+        | read
+        | write
+        | pool
+        | total
+        | file_processing,
     close_state => unconfirmed | closing,
     status => 200..599,
     request_id => binary(),
+    attempted_ids => [binary()],
+    completed_ids => [binary()],
+    unknown_ids => [binary()],
+    partial_results => [openai_response:response()],
     headers => [{binary(), binary()}],
     body => openai_request:json_value(),
     raw_body => binary(),
@@ -383,6 +424,10 @@
     | {release, reference(), reference(), reference()}
     | {cancel, reference(), reference()}
     | {connection_started, reference(), reference(), pid(), pid()}
+    | {http_register, reference(), overrides(), reference(), openai_timeout:deadline(),
+        openai:duration_ms()}
+    | {tool_lifecycle, reference(), term()}
+    | {cookies, reference(), entries | clear | {headers | store, binary(), [{binary(), binary()}]}}
     | {http_register, reference(), overrides(), reference(), openai_timeout:deadline()}
     | {http_cancel, reference(), reference()}
     | {http_detach_cache, reference()}
@@ -431,6 +476,8 @@ provider_adapter(Client, Adapter) ->
     Client#{provider_adapter => Adapter}.
 
 -spec with_provider_options(client(), options()) -> {ok, client()} | failure().
+with_provider_options(_, #{transport_limits := Limits}) when Limits =/= undefined ->
+    failure(invalid_argument, <<"transport_limits belongs to new shared contexts only">>);
 with_provider_options(Client, Options) ->
     case options(Options) of
         {ok, Normalized} ->
@@ -593,6 +640,9 @@ init({Context, Config}) ->
         config => Config,
         status => running,
         connections => #{},
+        pool_waiters => [],
+        tool_handles => openai_tool_lifecycle:new_records(),
+        cookies => openai_cookies:new(),
         requests => #{},
         auth => openai_auth_cache:new()
     }}.
@@ -629,7 +679,15 @@ handle_call({connection_started, Attempt, Lease, Worker, Gun}, _, State) ->
 handle_call({release, Context, Attempt, Lease}, From, #{context := Context} = State) ->
     stop_attempt(Attempt, Lease, From, State);
 handle_call({cancel, Context, Attempt}, From, #{context := Context} = State) ->
-    stop_attempt(Attempt, any, From, State);
+    Clean = pool_drop(
+        fun(W) ->
+            maps:get(kind, W) =:= connection andalso
+                maps:get(attempt_ref, maps:get(admission, W)) =:= Attempt
+        end,
+        State,
+        failure(cancelled, <<"Capacity wait cancelled">>)
+    ),
+    stop_attempt(Attempt, any, From, Clean);
 handle_call({checkin, Context, Attempt, Lease}, _, #{context := Context} = State) ->
     checkin(Attempt, Lease, State);
 handle_call({http_cancel, Context, Ref}, From, #{context := Context} = State) ->
@@ -645,6 +703,15 @@ handle_call(
     end;
 handle_call(_, _, #{status := closing} = State) ->
     {reply, closed(), State};
+handle_call(
+    {tool_lifecycle, Context, Request},
+    {Owner, _},
+    #{context := Context, tool_handles := Handles} = State
+) ->
+    {Reply, NewHandles} = openai_tool_lifecycle:dispatch(Request, Owner, Handles),
+    {reply, Reply, State#{tool_handles := NewHandles}};
+handle_call({cookies, Context, Action}, _, #{context := Context} = State) ->
+    cookie_action(Action, State);
 handle_call({check, Context}, _, #{context := Context} = State) ->
     {reply, ok, State};
 handle_call({config, Context, Overrides}, _, #{context := Context, config := Base} = State) ->
@@ -702,7 +769,24 @@ handle_call(
             attempt_ref => Attempt,
             config => Base#{base_url := URL},
             timeouts => Timeout,
-            transport => Trust
+            transport => maps:without([pool_budget_ms, total_deadline], Trust),
+            pool_budget_ms => maps:get(pool_budget_ms, Trust, null),
+            total_deadline => maps:get(total_deadline, Trust, infinity)
+        },
+        From,
+        State
+    );
+handle_call(
+    {http_register, Context, Overrides, Ref, Deadline, Pool},
+    From,
+    #{context := Context, config := Base} = State
+) ->
+    register_request(
+        #{
+            config => maps:merge(Base, Overrides),
+            request_ref => Ref,
+            total_deadline => Deadline,
+            pool_budget_ms => Pool
         },
         From,
         State
@@ -723,7 +807,17 @@ handle_call(_, _, State) ->
 -doc false.
 -spec handle_continue(close, state()) -> {stop, closed_reason(), state()} | {noreply, state()}.
 handle_continue(close, State) ->
-    transition(stop_all(State)).
+    transition(
+        stop_all(
+            pool_drop(
+                fun(_) ->
+                    true
+                end,
+                State,
+                closed()
+            )
+        )
+    ).
 
 -doc false.
 -spec handle_cast(term(), state()) -> {noreply, state()}.
@@ -732,6 +826,23 @@ handle_cast(_, State) ->
 
 -doc false.
 -spec handle_info(term(), state()) -> {noreply, state()} | {stop, closed_reason(), state()}.
+handle_info(pool_drain, State) ->
+    {noreply, pool_drain(State)};
+handle_info({pool_expired, Ref}, State) ->
+    transition(pool_expired(Ref, State));
+handle_info({idle_expired, Attempt, Lease, Tag}, #{connections := Entries} = State) ->
+    case maps:find(Attempt, Entries) of
+        {ok, #{phase := idle, lease := Lease, idle_tag := Tag, idle_deadline := Deadline} = Entry} ->
+            case openai_timeout:remaining(Deadline) of
+                0 ->
+                    transition(put_stopping(Attempt, Entry, closed(), State));
+                _ ->
+                    Timer = idle_timer(Attempt, Lease, Tag, Deadline),
+                    {noreply, State#{connections := Entries#{Attempt := Entry#{timer := Timer}}}}
+            end;
+        _ ->
+            {noreply, State}
+    end;
 handle_info({connection_ready, Attempt, Lease, Worker, Gun}, State) ->
     connection_ready(
         #{attempt_ref => Attempt, lease_ref => Lease, worker_pid => Worker, gun_pid => Gun},
@@ -757,7 +868,16 @@ handle_info({connection_timeout, Attempt, Lease, Worker, Phase}, #{connections :
 handle_info({connect_timeout, Attempt, Lease}, State) ->
     timeout_attempt(Attempt, Lease, State);
 handle_info({'DOWN', Monitor, process, _, _}, State) ->
-    resource_down(Monitor, State#{auth := openai_auth_cache:down(Monitor, maps:get(auth, State))});
+    resource_down(Monitor, (pool_drop(
+        fun(W) ->
+            maps:get(monitor, W) =:= Monitor
+        end,
+        State,
+        closed()
+    ))#{
+        auth := openai_auth_cache:down(Monitor, maps:get(auth, State)),
+        tool_handles := openai_tool_lifecycle:down(Monitor, maps:get(tool_handles, State))
+    });
 handle_info({auth_source_selected, View, Pid, JobRef, Selected}, #{auth := Cache} = State) when
     is_map(Selected)
 ->
@@ -835,18 +955,47 @@ format_status(Status) ->
 call_timeout() ->
     1000.
 
+-spec cookie_action(term(), state()) -> {reply, term(), state()}.
+cookie_action(Action, #{cookies := Jar} = State) ->
+    try
+        case Action of
+            entries ->
+                {Entries, NewJar} = openai_cookies:metadata(Jar),
+                {reply, {ok, Entries}, State#{cookies := NewJar}};
+            clear ->
+                {reply, ok, State#{cookies := openai_cookies:new()}};
+            {headers, URL, Headers} ->
+                {WithCookies, NewJar} = openai_cookies:headers(URL, Headers, Jar),
+                {reply, {ok, WithCookies}, State#{cookies := NewJar}};
+            {store, URL, Headers} ->
+                {reply, ok, State#{cookies := openai_cookies:store(URL, Headers, Jar)}};
+            _ ->
+                {reply, failure(invalid_argument, <<"Invalid cookie operation">>), State}
+        end
+    catch
+        _:_ ->
+            %% Header/cookie values must never become exception arguments in logs.
+            {reply, failure(internal_error, <<"Cookie operation failed">>), State}
+    end.
+
 -spec acquire_connection(connection_admission(), gen_server:from(), state()) ->
     {reply, failure(), state()} | {noreply, state()}.
 acquire_connection(
-    #{attempt_ref := Attempt, config := Config, timeouts := Timeout, transport := Trust},
+    #{attempt_ref := Attempt, config := Config, timeouts := Timeout, transport := Trust} =
+        Admission,
     From,
     #{connections := Entries} = State
 ) ->
-    case {maps:is_key(Attempt, Entries), map_size(Entries) < ?MAX_LEASES} of
+    case
+        {
+            maps:is_key(Attempt, Entries),
+            map_size(Entries) < openai_limits:value(maps:get(config, State), max_connections)
+        }
+    of
         {true, _} ->
             {reply, failure(invalid_argument, <<"Attempt reference already in use">>), State};
         {_, false} ->
-            {reply, failure(capacity_exceeded, <<"Connection capacity exhausted">>), State};
+            pool_wait(connection, Admission, From, State);
         {false, true} ->
             start_connection(
                 #{
@@ -1090,6 +1239,278 @@ finalize(Entry) ->
         maps:get(waiters, Entry)
     ).
 
+%% Waiters are owned by this existing context. Separate FIFO lanes prevent a
+%% later compatible origin from indefinitely retaining idle capacity ahead of
+%% an older incompatible origin; that idle entry is retired before a new lease.
+-spec pool_wait(request | connection, map(), gen_server:from(), state()) ->
+    {reply, failure(), state()} | {noreply, state()}.
+pool_wait(Kind, Admission, From, #{config := Config, pool_waiters := Waiters} = State) ->
+    case openai_limits:value(Config, pool_wait) of
+        false ->
+            {reply, failure(capacity_exceeded, <<"Capacity exhausted">>), State};
+        true ->
+            Now = erlang:monotonic_time(millisecond),
+            Budget = maps:get(
+                pool_budget_ms,
+                Admission,
+                maps:get(pool, openai_timeout:phases(maps:get(timeout, Config)))
+            ),
+            Total = maps:get(total_deadline, Admission, infinity),
+            Phase = openai_timeout:deadline(Now, Budget),
+            Deadline = openai_timeout:minimum(Phase, Total),
+            case openai_timeout:remaining(Deadline) of
+                0 ->
+                    {reply, pool_error(Phase, Total), State};
+                _ when length(Waiters) >= map_get(max_waiters, map_get(transport_limits, Config)) ->
+                    {reply, failure(pool_queue_full, <<"Pool waiter capacity exhausted">>), State};
+                Remaining ->
+                    Ref = make_ref(),
+                    Timer =
+                        case Remaining of
+                            infinity ->
+                                undefined;
+                            _ ->
+                                erlang:send_after(
+                                    min(Remaining, 16#ffffffff), self(), {pool_expired, Ref}
+                                )
+                        end,
+                    Waiter = #{
+                        id => Ref,
+                        kind => Kind,
+                        admission => Admission,
+                        from => From,
+                        phase_deadline => Phase,
+                        total_deadline => Total,
+                        deadline => Deadline,
+                        monitor => monitor(process, element(1, From)),
+                        timer => Timer
+                    },
+                    self() ! pool_drain,
+                    {noreply, State#{pool_waiters := Waiters ++ [Waiter]}}
+            end
+    end.
+
+-spec pool_error(openai_timeout:deadline(), openai_timeout:deadline()) -> failure().
+pool_error(Phase, Total) ->
+    {error, Error} = failure(timeout, <<"Capacity wait expired">>),
+    {error, Error#{
+        phase =>
+            case Total =< Phase of
+                true -> total;
+                false -> pool
+            end
+    }}.
+
+-spec pool_pending(request | connection, state()) -> boolean().
+pool_pending(Kind, State) ->
+    not maps:get(pool_draining, State, false) andalso
+        lists:any(
+            fun(W) ->
+                maps:get(kind, W) =:= Kind
+            end,
+            maps:get(pool_waiters, State)
+        ).
+
+-spec pool_clear(#{monitor := reference(), timer := reference() | undefined, atom() => term()}) ->
+    ok.
+pool_clear(#{monitor := Monitor, timer := Timer}) ->
+    demonitor(Monitor, [flush]),
+    cancel_timer(Timer).
+
+-spec pool_drop(fun((map()) -> boolean()), state(), failure()) -> state().
+pool_drop(Predicate, #{pool_waiters := Waiters} = State, Error) ->
+    {Removed, Kept} = lists:partition(Predicate, Waiters),
+    lists:foreach(
+        fun(W) ->
+            pool_clear(W),
+            gen_server:reply(maps:get(from, W), Error)
+        end,
+        Removed
+    ),
+    State#{pool_waiters := Kept}.
+
+-spec pool_expired(reference(), state()) -> state().
+pool_expired(Ref, #{pool_waiters := Waiters} = State) ->
+    case [W || W <- Waiters, maps:get(id, W) =:= Ref] of
+        [#{deadline := Deadline, phase_deadline := Phase, total_deadline := Total} = Waiter] ->
+            case openai_timeout:remaining(Deadline) of
+                0 ->
+                    pool_drop(
+                        fun(W) ->
+                            maps:get(id, W) =:= Ref
+                        end,
+                        State,
+                        pool_error(Phase, Total)
+                    );
+                Remaining ->
+                    Timer = erlang:send_after(
+                        min(Remaining, 16#ffffffff), self(), {pool_expired, Ref}
+                    ),
+                    State#{
+                        pool_waiters := [
+                            case maps:get(id, W) of
+                                Ref -> Waiter#{timer := Timer};
+                                _ -> W
+                            end
+                         || W <- Waiters
+                        ]
+                    }
+            end;
+        [] ->
+            State
+    end.
+
+-spec pool_drain(state()) -> state().
+pool_drain(#{status := running} = State0) ->
+    State = retire_expired_idle(State0),
+    maps:remove(pool_draining, pool_drain_kind(connection, pool_drain_kind(request, State)));
+pool_drain(State) ->
+    pool_drop(
+        fun(_) ->
+            true
+        end,
+        State,
+        closed()
+    ).
+
+-spec pool_drain_kind(request | connection, state()) -> state().
+pool_drain_kind(Kind, #{pool_waiters := Waiters} = State) ->
+    case [W || W <- Waiters, maps:get(kind, W) =:= Kind] of
+        [] ->
+            State;
+        [
+            #{
+                id := Ref,
+                deadline := Deadline,
+                phase_deadline := Phase,
+                total_deadline := Total,
+                admission := Admission,
+                from := From
+            } = Waiter
+            | _
+        ] ->
+            case {is_process_alive(element(1, From)), openai_timeout:remaining(Deadline)} of
+                {false, _} ->
+                    pool_drain_kind(
+                        Kind,
+                        pool_drop(
+                            fun(W) ->
+                                maps:get(id, W) =:= Ref
+                            end,
+                            State,
+                            closed()
+                        )
+                    );
+                {_, 0} ->
+                    pool_drain_kind(
+                        Kind,
+                        pool_drop(
+                            fun(W) ->
+                                maps:get(id, W) =:= Ref
+                            end,
+                            State,
+                            pool_error(Phase, Total)
+                        )
+                    );
+                {true, _} ->
+                    case pool_eligible(Kind, Admission, State) of
+                        false ->
+                            pool_retire(Kind, State);
+                        true ->
+                            pool_clear(Waiter),
+                            Next = State#{
+                                pool_waiters := [W || W <- Waiters, maps:get(id, W) =/= Ref],
+                                pool_draining => true
+                            },
+                            UpdatedAdmission =
+                                case Kind of
+                                    request ->
+                                        Config = maps:get(config, Admission),
+                                        Admission#{
+                                            capacity_available => true,
+                                            config := Config#{
+                                                pool_remaining_ms =>
+                                                    case openai_timeout:remaining(Phase) of
+                                                        infinity -> null;
+                                                        Ms -> Ms
+                                                    end
+                                            }
+                                        };
+                                    connection ->
+                                        Admission
+                                end,
+                            Result =
+                                case Kind of
+                                    request -> register_admitted(UpdatedAdmission, From, Next);
+                                    connection -> checkout(UpdatedAdmission, From, Next)
+                                end,
+                            New =
+                                case Result of
+                                    {reply, Reply, Returned} ->
+                                        gen_server:reply(From, Reply),
+                                        Returned;
+                                    {noreply, Returned} ->
+                                        Returned
+                                end,
+                            pool_drain_kind(Kind, New)
+                    end
+            end
+    end.
+
+-spec pool_eligible(request | connection, map(), state()) -> boolean().
+pool_eligible(request, _, #{config := Config} = State) ->
+    public_requests(State) < openai_limits:value(Config, max_requests);
+pool_eligible(connection, #{config := #{base_url := URL}, transport := Trust}, #{
+    connections := Entries, config := Config
+}) ->
+    Key = reuse_key(URL, Trust),
+    map_size(Entries) < openai_limits:value(Config, max_connections) orelse
+        lists:any(
+            fun(E) ->
+                maps:get(phase, E) =:= idle andalso maps:get(key, E) =:= Key andalso idle_current(E)
+            end,
+            maps:values(Entries)
+        ).
+
+-spec idle_current(entry()) -> boolean().
+idle_current(Entry) ->
+    openai_timeout:remaining(maps:get(idle_deadline, Entry, infinity)) =/= 0.
+
+-spec retire_expired_idle(state()) -> state().
+retire_expired_idle(#{connections := Entries} = State) ->
+    maps:fold(
+        fun
+            (Attempt, #{phase := idle} = Entry, Current) ->
+                case idle_current(Entry) of
+                    true -> Current;
+                    false -> put_stopping(Attempt, Entry, closed(), Current)
+                end;
+            (_, _, Current) ->
+                Current
+        end,
+        State,
+        Entries
+    ).
+
+-spec pool_retire(request | connection, state()) -> state().
+pool_retire(connection, #{connections := Entries} = State) ->
+    case [{A, E} || {A, #{phase := idle} = E} <- maps:to_list(Entries)] of
+        [{Attempt, Entry} | _] -> put_stopping(Attempt, Entry, closed(), State);
+        [] -> State
+    end;
+pool_retire(request, State) ->
+    State.
+
+-spec public_requests(state()) -> non_neg_integer().
+public_requests(#{requests := Requests} = State) ->
+    length([
+        R
+     || {Ref, R} <- maps:to_list(Requests),
+        not maps:is_key(auth_io, R),
+        not (maps:get(streaming, R, false) andalso maps:get(reported, R) andalso
+            not request_owns_resources(Ref, R, State))
+    ]).
+
 transition(State0) ->
     ActiveIO = [View || #{auth_io := View} <- maps:values(maps:get(requests, State0))],
     Cache = openai_auth_cache:settle(maps:get(auth, State0), ActiveIO),
@@ -1110,6 +1531,10 @@ transition_complete(
         true -> {noreply, State}
     end;
 transition_complete(State) ->
+    case maps:get(pool_waiters, State) of
+        [] -> ok;
+        _ -> self() ! pool_drain
+    end,
     {noreply, State}.
 
 connection_error() ->
@@ -1146,16 +1571,24 @@ checkout(
         config := #{base_url := URL} = Config,
         timeouts := Timeout,
         transport := Trust
-    },
+    } = Admission,
     From,
-    #{connections := Entries} = State
+    State0
 ) ->
+    State = retire_expired_idle(State0),
+    Entries = maps:get(connections, State),
     Key = reuse_key(URL, Trust),
-    Idle = [{A, E} || {A, #{phase := idle, key := K} = E} <- maps:to_list(Entries), K =:= Key],
-    case {maps:is_key(Attempt, Entries), Idle} of
-        {true, _} ->
+    Idle = [
+        {A, E}
+     || {A, #{phase := idle, key := K} = E} <- maps:to_list(Entries), K =:= Key, idle_current(E)
+    ],
+    case {maps:is_key(Attempt, Entries), Idle, pool_pending(connection, State)} of
+        {false, _, true} ->
+            pool_wait(connection, Admission, From, State);
+        {true, _, _} ->
             {reply, failure(invalid_argument, <<"Attempt already active">>), State};
-        {false, [{Old, Entry} | _]} ->
+        {false, [{Old, Entry} | _], false} ->
+            cancel_timer(maps:get(timer, Entry)),
             Holder = element(1, From),
             Lease = make_ref(),
             New = Entry#{
@@ -1175,13 +1608,15 @@ checkout(
             },
             Updated = (maps:remove(Old, Entries))#{Attempt => New},
             {reply, {ok, Handle}, State#{connections := Updated}};
-        {false, []} ->
+        {false, [], false} ->
             acquire_connection(
                 #{
                     attempt_ref => Attempt,
                     config => Config,
                     timeouts => Timeout,
-                    transport => Trust
+                    transport => Trust,
+                    pool_budget_ms => maps:get(pool_budget_ms, Admission, null),
+                    total_deadline => maps:get(total_deadline, Admission, infinity)
                 },
                 From,
                 State
@@ -1192,11 +1627,39 @@ checkin(Attempt, Lease, #{connections := Entries, status := Status} = State) ->
     case maps:find(Attempt, Entries) of
         {ok, #{lease := Lease, phase := ready} = Entry} when Status =:= running ->
             clear_holder(Entry),
-            Idle = Entry#{phase := idle, holder := undefined, holder_monitor := undefined},
-            {reply, ok, State#{connections := Entries#{Attempt := Idle}}};
+            Config = maps:get(config, State),
+            IdleCount = length([E || E <- maps:values(Entries), maps:get(phase, E) =:= idle]),
+            case IdleCount < openai_limits:value(Config, max_idle_connections) of
+                false ->
+                    {reply, ok, put_stopping(Attempt, Entry, closed(), State)};
+                true ->
+                    Tag = make_ref(),
+                    Deadline = openai_timeout:deadline(
+                        erlang:monotonic_time(millisecond),
+                        openai_limits:value(Config, keepalive_expiry_ms)
+                    ),
+                    Timer = idle_timer(Attempt, Lease, Tag, Deadline),
+                    Idle = Entry#{
+                        phase := idle,
+                        holder := undefined,
+                        holder_monitor := undefined,
+                        idle_tag => Tag,
+                        idle_deadline => Deadline,
+                        timer := Timer
+                    },
+                    self() ! pool_drain,
+                    {reply, ok, State#{connections := Entries#{Attempt := Idle}}}
+            end;
         _ ->
             {reply, closed(), State}
     end.
+
+-spec idle_timer(reference(), reference(), reference(), openai_timeout:deadline()) ->
+    reference() | undefined.
+idle_timer(_, _, _, infinity) ->
+    undefined;
+idle_timer(Attempt, Lease, Tag, Deadline) ->
+    erlang:send_after(openai_timeout:wait(Deadline), self(), {idle_expired, Attempt, Lease, Tag}).
 
 clear_holder(#{holder_monitor := undefined}) ->
     ok;
@@ -1205,9 +1668,9 @@ clear_holder(#{holder_monitor := Monitor}) ->
     ok.
 
 register_request(
-    #{config := Config, request_ref := Ref, total_deadline := Deadline},
+    #{config := Config, request_ref := Ref, total_deadline := Deadline} = Admission,
     From,
-    #{requests := Requests} = State
+    State
 ) ->
     IO = maps:get(auth_io, Config, undefined),
     Private =
@@ -1219,13 +1682,7 @@ register_request(
                     IO, maps:get(auth_job, Config, undefined), maps:get(auth, State)
                 )
         end,
-    PublicCount = length([
-        R
-     || {RequestRef, R} <- maps:to_list(Requests),
-        not maps:is_key(auth_io, R),
-        not (maps:get(streaming, R, false) andalso maps:get(reported, R) andalso
-            not request_owns_resources(RequestRef, R, State))
-    ]),
+    PublicCount = public_requests(State),
     case IO =/= undefined andalso not Private of
         true ->
             {reply, closed(), State};
@@ -1235,7 +1692,14 @@ register_request(
                     config => Config,
                     request_ref => Ref,
                     total_deadline => Deadline,
-                    capacity_available => Private orelse PublicCount < ?MAX_LEASES
+                    pool_budget_ms => maps:get(
+                        pool_budget_ms,
+                        Admission,
+                        maps:get(pool, openai_timeout:phases(maps:get(timeout, Config)))
+                    ),
+                    capacity_available => Private orelse
+                        (PublicCount < openai_limits:value(Config, max_requests) andalso
+                            not pool_pending(request, State))
                 },
                 From,
                 State
@@ -1243,14 +1707,14 @@ register_request(
     end.
 
 -spec register_admitted(request_admission(), gen_server:from(), state()) ->
-    {reply, {ok, config()} | failure(), state()}.
+    {reply, {ok, config()} | failure(), state()} | {noreply, state()}.
 register_admitted(
     #{
         config := Config,
         request_ref := Ref,
         total_deadline := Deadline,
         capacity_available := Capacity
-    },
+    } = Admission,
     From,
     #{requests := Requests} = State
 ) ->
@@ -1266,7 +1730,7 @@ register_admitted(
         {_, _, false} ->
             {reply, failure(timeout, <<"Request deadline expired">>), State};
         {_, false, _} ->
-            {reply, failure(capacity_exceeded, <<"Request capacity exhausted">>), State};
+            pool_wait(request, Admission, From, State);
         {false, true, true} ->
             Pid = element(1, From),
             link(Pid),
@@ -1285,11 +1749,27 @@ register_admitted(
             {reply, {ok, Config}, State#{requests := Requests#{Ref => Driver}}}
     end.
 
-cancel_request(Ref, From, #{requests := Requests} = State) ->
+cancel_request(Ref, From, #{requests := Requests} = State0) ->
+    Queued = lists:any(
+        fun(W) ->
+            maps:get(kind, W) =:= request andalso
+                maps:get(request_ref, maps:get(admission, W)) =:= Ref
+        end,
+        maps:get(pool_waiters, State0)
+    ),
+    State = pool_drop(
+        fun(W) ->
+            maps:get(kind, W) =:= request andalso
+                maps:get(request_ref, maps:get(admission, W)) =:= Ref
+        end,
+        State0,
+        failure(cancelled, <<"Capacity wait cancelled">>)
+    ),
     case maps:find(Ref, Requests) of
         {ok, #{reported := false, down := false, pid := Pid, waiters := Waiters} = Driver} ->
             Pid ! {http_stop, cancelled},
             {noreply, State#{requests := Requests#{Ref := Driver#{waiters := [From | Waiters]}}}};
+        _ when Queued -> {reply, ok, State};
         _ ->
             {reply, failure(unknown_request, <<"Request is not active">>), State}
     end.
@@ -1335,7 +1815,13 @@ mark_auth_request(Ref, View, #{requests := Requests} = State) ->
     end.
 
 -spec new_config({ok, config()} | failure()) -> {ok, client()} | failure().
-new_config({ok, Config}) ->
+new_config({ok, Config0}) ->
+    {ok, Limits} = openai_limits:normalize(
+        maps:get(transport_limits, Config0, #{
+            max_requests => ?DEFAULT_CAPACITY, max_connections => ?DEFAULT_CAPACITY
+        })
+    ),
+    Config = Config0#{transport_limits => Limits},
     case {whereis(openai_sup), lists:keymember(openai, 1, application:which_applications())} of
         {Supervisor, true} when is_pid(Supervisor) ->
             start_context(
@@ -1939,7 +2425,10 @@ option(Key, Value, {ok, Acc}) when
     Key =:= max_retries;
     Key =:= tls;
     Key =:= trust_env;
-    Key =:= proxy
+    Key =:= http2;
+    Key =:= event_hooks;
+    Key =:= proxy;
+    Key =:= transport_limits
 ->
     case valid_option(Key, Value) of
         true -> {ok, Acc#{Key => Value}};
@@ -1971,11 +2460,18 @@ valid_option(workload_identity, Auth) ->
         {ok, _, _, _} -> true;
         _ -> false
     end;
+valid_option(transport_limits, Value) ->
+    case openai_limits:normalize(Value) of
+        {ok, _} -> true;
+        _ -> false
+    end;
 valid_option(timeout, Value) ->
     openai_timeout:valid(Value);
 valid_option(total_timeout_ms, Value) ->
     openai_timeout:valid_duration(Value);
-valid_option(Key, Value) when Key =:= follow_redirects; Key =:= trust_env ->
+valid_option(event_hooks, Value) ->
+    openai_hooks:valid(Value);
+valid_option(Key, Value) when Key =:= follow_redirects; Key =:= trust_env; Key =:= http2 ->
     is_boolean(Value);
 valid_option(Key, Value) when Key =:= max_redirects; Key =:= max_retries ->
     is_integer(Value) andalso Value >= 0;
@@ -2432,6 +2928,7 @@ transport_options(Existing, Options) ->
         max_redirects => 20,
         tls => #{},
         trust_env => true,
+        http2 => false,
         proxy => null
     },
     Effective = maps:merge(maps:merge(Defaults, Existing), Options),
@@ -2441,7 +2938,7 @@ transport_options(Existing, Options) ->
                 fun(K) ->
                     maps:is_key(K, Options)
                 end,
-                [tls, trust_env, proxy]
+                [tls, trust_env, proxy, http2]
             ),
     case Changed of
         false ->
@@ -2460,96 +2957,24 @@ transport_options(Existing, Options) ->
                             0 -> Defaults;
                             _ -> #{}
                         end,
-                    {ok, (maps:merge(Base, Options))#{transport => #{tls => TLS, proxy => Proxy}}};
+                    {ok, (maps:merge(Base, Options))#{
+                        transport => #{
+                            tls => TLS, proxy => Proxy, http2 => maps:get(http2, Effective)
+                        }
+                    }};
                 _ ->
                     failure(invalid_argument, <<"Invalid TLS or HTTPS proxy configuration">>)
             end
     end.
 
 -spec valid_proxy(term()) -> boolean().
-valid_proxy(null) ->
-    true;
-valid_proxy(URL) when is_binary(URL) ->
-    valid_proxy(#{url => URL});
-valid_proxy(#{url := URL} = Proxy) ->
-    try
-        true = lists:all(
-            fun(K) ->
-                lists:member(K, [url, auth, headers, tls])
-            end,
-            maps:keys(Proxy)
-        ),
-        URI = uri_string:parse(URL),
-        true = valid_url(uri_string:recompose(maps:remove(userinfo, URI))),
-        true = lists:member(maps:get(path, URI, <<>>), [<<>>, <<"/">>]),
-        true = openai_tls:valid(maps:get(tls, Proxy, #{})),
-        {ok, Headers} = openai_request:merge_headers([maps:get(headers, Proxy, [])]),
-        true = openai_request:validate_headers(maps:get(headers, Proxy, [])) =:= ok,
-        false = lists:keymember(<<"authorization">>, 1, Headers),
-        case maps:get(auth, Proxy, undefined) of
-            undefined ->
-                true;
-            {User, Password} ->
-                valid_option(organization, User) andalso
-                    valid_option(organization, Password);
-            _ ->
-                false
-        end
-    catch
-        _:_ -> false
-    end;
-valid_proxy(_) ->
-    false.
+valid_proxy(Value) ->
+    openai_proxy:valid(Value).
 
 -spec resolve_proxy(proxy(), boolean()) ->
-    {ok,
-        null
-        | #{
-            url := binary(),
-            headers := [{binary(), binary()}],
-            tls := [ssl:tls_client_option()]
-        }}
-    | {error, invalid_proxy}.
-resolve_proxy(null, _) ->
-    {ok, null};
-resolve_proxy(URL, Env) when is_binary(URL) ->
-    resolve_proxy(#{url => URL}, Env);
-resolve_proxy(#{url := URL} = Proxy, Env) ->
-    try
-        URI = uri_string:parse(URL),
-        Auth =
-            case maps:get(auth, Proxy, undefined) of
-                undefined ->
-                    case maps:find(userinfo, URI) of
-                        error ->
-                            [];
-                        {ok, UserInfo} ->
-                            proxy_auth([
-                                uri_string:percent_decode(Part)
-                             || Part <- binary:split(UserInfo, <<":">>)
-                            ])
-                    end;
-                {User, Password} ->
-                    proxy_auth([User, Password])
-            end,
-        {ok, Headers} = openai_request:merge_headers([Auth, maps:get(headers, Proxy, [])]),
-        {ok, TLS} = openai_tls:resolve(maps:get(tls, Proxy, #{}), Env),
-        {ok, #{
-            url => uri_string:recompose(maps:remove(userinfo, URI)),
-            headers => Headers,
-            tls => TLS
-        }}
-    catch
-        _:_ -> {error, invalid_proxy}
-    end.
-
-proxy_auth([User]) ->
-    proxy_auth([User, <<>>]);
-proxy_auth([User, Password]) ->
-    [
-        {<<"proxy-authorization">>,
-            <<"Basic ", (base64:encode(<<User/binary, ":", Password/binary>>))/binary>>}
-    ].
+    {ok, null | openai_proxy:resolved()} | {error, invalid_proxy}.
+resolve_proxy(Value, Env) ->
+    openai_proxy:resolve(Value, Env).
 
 -spec environment_headers() -> {ok, openai_request:headers()} | failure().
 environment_headers() ->

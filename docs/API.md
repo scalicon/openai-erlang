@@ -39,6 +39,7 @@
   - [openai_realtime_connection](#openai_realtime_connection)
 - [Webhooks](#webhooks)
   - [openai_webhooks:verify_signature/3,4](#openai_webhooksverify_signature34)
+- [Responses WSS frames (development)](#responses-wss-frames-development)
 - [Response values](#response-values)
 - [Options](#options)
 - [HTTP providers](#http-providers)
@@ -46,6 +47,7 @@
 - [Subject workload authentication](#subject-workload-authentication)
   - [X.509 workload authentication](#x509-workload-authentication)
 - [TLS, proxy and redirects](#tls-proxy-and-redirects)
+- [Transport extensions (development)](#transport-extensions-development)
 - [OpenAI and AsyncOpenAI](#openai-and-asyncopenai)
 - [Error values](#error-values)
 - [Media resources](#media-resources)
@@ -1396,6 +1398,29 @@ unredacted captures. Deleting an endpoint is a remote operation, not Client clea
 
 Local event parsing is described under [webhook unwrap](HELPERS.md#webhook-unwrap-development).
 
+## Responses WSS frames (development)
+
+These additions are not in published 0.1.0. `openai_responses_connection:connect/2`
+and `openai_beta_responses_connection:connect/2` reuse the direct verified WSS
+transport at `/responses`. They return `{ok, Connection}` or a safe error; no
+new HTTP resource endpoint, automatic reconnect, replay or tool execution is added.
+
+| Public method | Result / frame |
+|---|---|
+| `openai_responses_connection:create(Connection, Params)` | `ok` after sending a finite typed `response.create` frame; Params include `model`, `input`, `store` and the supported Responses fields. This does not wait for model completion. |
+| `openai_responses_connection:steer(Connection, #{input => <<"Continue">>, previous_response_id => <<"resp_example">>})` | `ok` after sending the corresponding steer frame. Both named fields are required. |
+| `openai_beta_responses_connection:create/2` and `openai_beta_responses_connection:steer/2` | The pinned Beta frame contracts, using the same connection mechanism. |
+| `openai_beta_responses_connection:inject(Connection, #{input => [], response_id => <<"resp_example">>})` | `ok` after sending an inject frame. Both named fields are required. |
+| `openai_responses_connection:recv_bytes(Connection)` and `/2` with a millisecond timeout | `{ok, RawMessageBytes}` or a safe error. The Beta module provides the same functions. |
+| `openai_responses_connection:close(Connection)` | `ok` after the existing connection cleanup contract; the Beta module has the same function. |
+
+Connection options retain explicit extra headers/query and total timeout controls.
+Nonempty `websocket_connection_options` and non-null `on_reconnecting` are not
+supported. Client-frame schemas do not imply typed server-event accumulation.
+WSS ownership, close and provider/proxy/mTLS restrictions remain those of the
+[raw connection contract](CONTRACTS.md#raw-realtime-websockets); opening these
+connections does not complete the separate provider WSS or injection work.
+
 ## Response values
 
 `openai_response:parsed(Response)` returns `{ok, #{values := [{Path, Value}]}}`
@@ -1422,6 +1447,9 @@ Response obtained through that pipeline. Values remain usable after Client close
 | `openai_response:metadata(Response)` | `openai_response:metadata() \| {error, openai:error()}` | `#{status => 200, headers => [], request_id => undefined}` |
 | `openai_response:request_id(Response)` | `binary() \| undefined \| {error, openai:error()}` | `<<"req_example">>` or `undefined` |
 | `openai_response:body(Response)` | `binary() \| {error, openai:error()}` | Original buffered bytes, including for a model value |
+| `openai_response:read(Response)` | Development: `{ok, binary()} \| {error, openai:error()}` | Decoded buffered bytes, without HTTP |
+| `openai_response:text(Response)` | Development: `{ok, binary()} \| {error, openai:error()}` | Existing content/charset decoding to text |
+| `openai_response:json(Response)` | Development: `{ok, JSONValue} \| {error, openai:error()}` | Decode JSON bytes, without inserting model defaults |
 | `openai_response:parse(RawResponse)` | `{ok, Parsed} \| {error, openai:error()}` | A model/binary wrapper, JSON-native value or decoded UTF-8 binary text, according to the stored mode and non-strict rules |
 | `openai_response:output_text(Response)` | `binary() \| {error, openai:error()}` | `<<"hello">>` or `<<>>` when no output text exists |
 
@@ -1488,7 +1516,10 @@ HTTPX configuration parity. See [transport scope](CONTRACTS.md#requests-urls-and
 | `max_retries` | Nonnegative integer; booleans and `null` are invalid | `2` (up to three attempts) | Preserve inherited value; `0` disables retries |
 | `tls` | Typed TLS map; see below | System trust, subject to certificate environment | Preserve loaded settings; an explicit map replaces TLS settings |
 | `trust_env` | Boolean | `true` for certificate environment | Preserve; changing it resolves TLS settings again |
-| `proxy` | `null`, HTTPS binary URL or typed proxy map | `null` (direct) | Preserve; `null` selects direct transport |
+| `proxy` | `null`, HTTP/HTTPS binary URL or typed proxy map; HTTP support is development-only | `null` (direct) | Preserve; `null` selects direct transport |
+| `transport_limits` | Development-only context settings; see [transport extensions](#transport-extensions-development) | Separate request/connection capacities of 8; no waiting | Absent/undefined inherits; an explicit value is rejected, even when equal; copies share settings |
+| `http2` | Development-only boolean | `false` (HTTP/1.1) | Preserve; explicit boolean replaces the protocol preference |
+| `event_hooks` | Development-only map of `request`/`response` callback lists | Empty map | Preserve; explicit map replaces the callbacks for that copy |
 | `timeout` | Nonnegative integer milliseconds, `null`, or a complete phase map | `#{connect => 5000, read => 600000, write => 600000, pool => 600000}` | Preserve inherited value |
 | `total_timeout_ms` | Nonnegative integer milliseconds or `null` | `null` (disabled) | Preserve inherited value |
 
@@ -1536,7 +1567,8 @@ The complete value has type `openai:request_timeout()`. A scalar supplies all fo
 values; a map replaces the whole value. `null` disables phase timers, while
 `undefined` inherits. `total_timeout_ms` is a separate Erlang extension and is
 disabled by default; a scalar `timeout` does not create a total deadline.
-Pool waiting is inapplicable because capacity refusal is immediate. Write-timeout
+By default capacity refusal is immediate; development Clients can opt into bounded
+pool waiting with `transport_limits`. Write-timeout
 guarantees through HTTPS CONNECT remain unverified. See the detailed
 [timeout contract](CONTRACTS.md#timeouts-and-retries) and Python
 [`OpenAI` / `AsyncOpenAI` timeout counterpart](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_constants.py).
@@ -1848,7 +1880,7 @@ confirm cleanup. It does not change the ordinary Client close budget.
 
 | Function | Result / parameters |
 |---|---|
-| `openai_auth:new(Identity)` / `new(Identity, Options)` | `{ok, auth()} | {error, openai:error()}`; options: HTTPS `token_exchange_url`, separate `tls`, `trust_env` and HTTPS `proxy`; default exchange is `https://auth.openai.com/oauth/token` |
+| `openai_auth:new(Identity)` / `new(Identity, Options)` | `{ok, auth()} | {error, openai:error()}`; options: HTTPS `token_exchange_url`, separate `tls`, `trust_env` and typed `proxy`; default exchange is `https://auth.openai.com/oauth/token`. Development HTTP proxy control-leg restrictions are described [below](#tls-proxy-and-redirects). |
 | `openai_auth:get_token(Auth)` / `get_token(Auth, #{total_timeout_ms => TimeoutMilliseconds})` | `{ok, binary()} | {error, openai:error()}`; `TimeoutMilliseconds` is nonnegative milliseconds or `null`; default `null`; source HTTP phases retain their separate 10-second budget |
 | `openai_auth:invalidate_token(Auth)` / `invalidate_token(Auth, Expected)` | `ok | {error, openai:error()}`; binary invalidates only that cached token, `null` always invalidates; no exchange |
 | `openai_auth:close(Auth)` | `ok | {error, openai:error()}`; confirmed owned-resource cleanup for an active context, safe dead-context no-op with the same historical-cleanup limit as Client close |
@@ -1948,12 +1980,74 @@ resolves it again. System trust is loaded lazily at connection time.
 The proxy map accepts `url`, optional `auth => {UserBinary, PasswordBinary}`,
 ordered binary `headers` pairs and a separate `tls` map for proxy verification
 or its client certificate. Proxy URL userinfo is also supported; explicit `auth`
-wins. Target TLS settings never become proxy TLS settings. HTTP/SOCKS proxies
-and proxy-environment/NO_PROXY handling remain unsupported; `trust_env` currently
+wins. Target TLS settings never become proxy TLS settings. The development version
+also accepts plaintext HTTP CONNECT control connections; the target remains verified
+HTTPS. Proxy credentials and target addresses on that control leg are unencrypted.
+SOCKS, proxy-environment/NO_PROXY handling and WSS proxy integration remain unsupported;
+`trust_env` currently
 affects certificate settings only. This is not full HTTPX configuration parity.
 
 See [transport contracts](CONTRACTS.md#tls-and-proxy-isolation) for credential
 isolation, CA-directory differences, cleanup and compatibility limits.
+
+## Transport extensions (development)
+
+These additions are not part of published 0.1.0. They reuse the existing shared
+HTTP context and do not add direct resource endpoints.
+
+`transport_limits` is accepted only by `openai:new/1`:
+
+```erlang
+{ok, Client} = openai:new(#{
+    api_key => <<"replace-with-application-credential">>,
+    transport_limits => #{
+        max_requests => 16,
+        max_connections => 16,
+        max_idle_connections => 4,
+        keepalive_expiry_ms => 30000,
+        pool_wait => true,
+        max_waiters => 32
+    }
+}),
+ok = openai:close(Client).
+```
+
+Request and connection capacities are positive integers; 1000 is accepted without
+preallocation or a performance guarantee. Defaults are 8 each. Idle retention
+defaults to `min(8, max_connections)`; its range is zero through connection capacity.
+Expiry is milliseconds, default `null` (no idle expiry); zero disables retention.
+Waiting defaults to `false`; enabling it requires an explicit finite nonnegative
+`max_waiters`, counting queued entries across both admission lanes. Zero allows
+no queued entries. Copies share all these settings and cannot change them. See
+[admission, queue and cleanup rules](CONTRACTS.md#http-context-capacity).
+
+`http2 => true` offers HTTP/2 followed by HTTP/1.1 through TLS ALPN. A peer that
+supports only HTTP/1.1 can negotiate that protocol. Connection leases remain
+exclusive: this does **not** provide concurrent HTTP/2 multiplexing on one
+connection. Realtime/Responses WSS and internal authentication requests retain
+their existing protocol restrictions.
+
+`event_hooks => #{request => [RequestHook], response => [ResponseHook]}` accepts
+one-argument application callbacks. Each receives an immutable map with `event`,
+`method`, `url`, `headers`, `retry_count` and `redirect_count`; response snapshots
+also contain `status` and, when supplied, `request_id`. URL query/userinfo/fragment
+are removed, and all header values are replaced by `redacted`. Snapshots contain
+no body or stream cursor. Return values are ignored; exceptions return a safe
+`hook_failed` error. These are observational hooks, not HTTP-client injection.
+Phase timers do not run inside callbacks; after a response hook completes, the
+read phase restarts for any remaining network wait. Total/lifecycle cancellation
+and cleanup still apply.
+See [hook ordering and cancellation](CONTRACTS.md#cookies-and-observational-hooks).
+
+| API | Result and local effect |
+|---|---|
+| `openai_cookies:entries(Client)` | `{ok, Entries}` with name/domain/path/security/expiry metadata; cookie values are intentionally not returned. No HTTP. |
+| `openai_cookies:clear(Client)` | `ok`; atomically clears the shared context jar. No HTTP. |
+
+The jar starts empty, is shared by copies and isolated between independent Clients.
+An explicit Cookie header overrides selection for that request without rewriting
+the jar. Domain/path/Secure/expiry rules and response `Set-Cookie` processing apply
+also to redirect responses. Do not log request headers or cookie values.
 
 ## OpenAI and AsyncOpenAI
 

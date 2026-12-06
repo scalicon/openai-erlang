@@ -7,7 +7,7 @@
 
 -behaviour(gen_server).
 
--export([connect/2, send_raw/2, recv_bytes/2, close/2, start_link/1]).
+-export([connect/2, connect/3, send_raw/2, recv_bytes/2, close/2, start_link/1]).
 -export([
     init/1,
     handle_continue/2,
@@ -103,10 +103,16 @@
 -spec connect(openai:client(), openai_ws_request:options()) ->
     {ok, connection()} | {error, openai:error()}.
 connect(Client, Options) ->
+    connect(Client, Options, realtime).
+
+-doc false.
+-spec connect(openai:client(), openai_ws_request:options(), realtime | responses) ->
+    {ok, connection()} | {error, openai:error()}.
+connect(Client, Options, Namespace) ->
     Started = now_ms(),
     case openai_client:config(Client) of
         {ok, Config} ->
-            case openai_ws_request:prepare(Config, Options) of
+            case openai_ws_request:prepare(Config, Options, Namespace) of
                 {ok, Prepared} ->
                     Ref = make_ref(),
                     try

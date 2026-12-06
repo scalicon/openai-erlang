@@ -8,6 +8,7 @@
 -behaviour(ranch_protocol).
 
 -export([start_link/3, init/3]).
+-export([relay/3]).
 
 -type settings() :: #{
     observer := pid() | undefined,
@@ -55,7 +56,9 @@ init(Ref, Transport, #{proxy := Proxy} = Settings) ->
                 receive
                     proceed -> ok;
                     {ssl_closed, Socket} -> exit(normal);
-                    {ssl_error, Socket, _} -> exit(normal)
+                    {ssl_error, Socket, _} -> exit(normal);
+                    {tcp_closed, Socket} -> exit(normal);
+                    {tcp_error, Socket, _} -> exit(normal)
                 after 5000 -> error(proxy_fixture_deadline)
                 end,
                 ok = Transport:setopts(Socket, [{active, false}]);
@@ -112,6 +115,10 @@ request(Transport, Socket, Buffer) when byte_size(Buffer) < 8192 ->
 -spec relay(module(), term(), port()) -> ok.
 relay(Transport, Socket, Target) ->
     receive
+        {tcp, Socket, Bytes} ->
+            ok = gen_tcp:send(Target, Bytes),
+            ok = Transport:setopts(Socket, [{active, once}]),
+            relay(Transport, Socket, Target);
         {ssl, Socket, Bytes} ->
             ok = gen_tcp:send(Target, Bytes),
             ok = Transport:setopts(Socket, [{active, once}]),
@@ -121,6 +128,8 @@ relay(Transport, Socket, Target) ->
             ok = inet:setopts(Target, [{active, once}]),
             relay(Transport, Socket, Target);
         {ssl_closed, Socket} ->
+            ok;
+        {tcp_closed, Socket} ->
             ok;
         {tcp_closed, Target} ->
             ok;

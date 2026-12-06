@@ -217,30 +217,59 @@ open(
     },
     #{tls := TLS0, proxy := Proxy} = Transport
 ) ->
-    {Endpoint, TLS1} =
-        case Proxy of
-            null -> {URL, TLS0};
-            #{url := ProxyURL, tls := ProxyTLS} -> {ProxyURL, ProxyTLS}
-        end,
-    #{host := Host} = Uri = uri_string:parse(Endpoint),
-    TLS = openai_tls:options(Host, TLS1),
     Connect = native_timeout(maps:get(connect, Timeout)),
-    gun:open(binary_to_list(Host), maps:get(port, Uri, 443), #{
-        transport => tls,
-        protocols => [http],
+    Common = #{
         supervise => false,
         retry => 0,
         domain_lookup_timeout => Connect,
         connect_timeout => Connect,
-        tls_handshake_timeout => Connect,
-        tls_opts => TLS,
         event_handler =>
             {openai_connection_events,
                 case maps:get(ws, Transport, false) of
                     true -> {ws, Coordinator, Attempt, Lease, self()};
                     false -> {Coordinator, Attempt, Lease, self()}
                 end}
-    }).
+    },
+    {Endpoint, TLS1} =
+        case Proxy of
+            null -> {URL, TLS0};
+            #{url := ProxyURL, tls := ProxyTLS} -> {ProxyURL, ProxyTLS}
+        end,
+    #{host := Host, scheme := Scheme} = URI = uri_string:parse(Endpoint),
+    Socket =
+        case Scheme of
+            <<"http">> ->
+                #{transport => tcp};
+            _ ->
+                #{
+                    transport => tls,
+                    tls_opts => openai_tls:options(Host, TLS1),
+                    tls_handshake_timeout => Connect
+                }
+        end,
+    Port =
+        case Scheme of
+            <<"http">> -> 80;
+            _ -> 443
+        end,
+    OuterProtocols =
+        case Proxy of
+            null -> protocols(Transport);
+            _ -> [http]
+        end,
+    gun:open(
+        binary_to_list(Host),
+        maps:get(port, URI, Port),
+        maps:merge(Common#{protocols => OuterProtocols}, Socket)
+    ).
+
+-spec protocols(openai_client:transport()) -> nonempty_list(http | http2).
+protocols(#{ws := true}) ->
+    [http];
+protocols(#{http2 := true}) ->
+    [http2, http];
+protocols(_) ->
+    [http].
 
 -spec loop(state()) -> no_return().
 loop(State0) ->
@@ -256,7 +285,7 @@ loop(State0) ->
         stopping := Stopping
     } = State,
     receive
-        {gun_up, Gun, http} when not Stopping ->
+        {gun_up, Gun, Protocol} when (Protocol =:= http orelse Protocol =:= http2), not Stopping ->
             case maps:get(proxy, maps:get(transport, State)) of
                 null ->
                     Coordinator ! {connection_ready, Attempt, Lease, self(), Gun},
@@ -271,7 +300,7 @@ loop(State0) ->
                             host => binary_to_list(Host),
                             port => maps:get(port, URI, 443),
                             transport => tls,
-                            protocols => [http],
+                            protocols => protocols(maps:get(transport, State)),
                             tls_opts => openai_tls:options(
                                 Host, maps:get(tls, maps:get(transport, State))
                             ),
@@ -283,8 +312,11 @@ loop(State0) ->
                     ),
                     loop(State#{tunnel := Tunnel})
             end;
-        {gun_tunnel_up, Gun, Tunnel, http} when
-            not Stopping, not Ready, Tunnel =:= map_get(tunnel, State)
+        {gun_tunnel_up, Gun, Tunnel, Protocol} when
+            (Protocol =:= http orelse Protocol =:= http2),
+            not Stopping,
+            not Ready,
+            Tunnel =:= map_get(tunnel, State)
         ->
             Coordinator ! {connection_ready, Attempt, Lease, self(), Gun, #{tunnel => Tunnel}},
             loop(State#{ready := true, phase_deadline := infinity});

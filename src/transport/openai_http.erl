@@ -103,6 +103,10 @@ One driver owns one operation while a connection worker remains the Gun owner.
         | credentials
         | credential_cleanup
         | acquiring
+        | cookie_query
+        | cookie_store
+        | hook_request
+        | hook_response
         | writing
         | reading
         | backoff
@@ -137,6 +141,11 @@ One driver owns one operation while a connection worker remains the Gun owner.
     mode => checkin | release,
     redirects := non_neg_integer(),
     next_wire => openai_request:wire(),
+    hook_result => binary() | failed,
+    cookie_headers => headers(),
+    cookie_response => tuple(),
+    cookie_messages => [term()],
+    pool_budget_ms => openai:duration_ms(),
     upload_worker => {pid(), reference(), reference()},
     upload_next => credentials | acquire,
     upload_retry_result => result(),
@@ -358,6 +367,7 @@ configure(Config, State) ->
         deadline := Deadline,
         timeouts => Timeouts,
         original_config => Config,
+        pool_budget_ms => maps:get(pool_remaining_ms, Config, maps:get(pool, Timeouts)),
         max_retries => option(max_retries, Options, Config, 2)
     },
     case openai_timeout:remaining(Deadline) of
@@ -488,6 +498,8 @@ loop(#{stage := Stage, deadline := Deadline} = State) ->
             finishing -> maps:get(cleanup_deadline, State);
             credential_cleanup -> maps:get(cleanup_deadline, State);
             backoff -> openai_timeout:minimum(Deadline, maps:get(retry_deadline, State));
+            hook_request -> Deadline;
+            hook_response -> Deadline;
             _ -> openai_timeout:minimum(Deadline, maps:get(phase_deadline, State))
         end,
     case openai_timeout:remaining(Limit) =:= 0 of
@@ -617,6 +629,10 @@ dispatch({upload_progress, P, Tag}, #{upload_worker := {P, _, Tag}, stage := wri
     not is_map_key(status, State)
 ->
     State#{phase_deadline := infinity};
+dispatch({upload_sent, P, Tag}, #{upload_worker := {P, _, Tag}, stage := Stage} = State) when
+    Stage =:= cookie_store; Stage =:= hook_response
+->
+    State#{upload_complete => true};
 dispatch({upload_sent, P, Tag}, #{upload_worker := {P, _, Tag}, stage := writing} = State) ->
     phase(read, now_ms(), State#{stage := reading, upload_complete => true});
 dispatch({upload_sent, P, Tag}, #{upload_worker := {P, _, Tag}} = State) ->
@@ -691,6 +707,11 @@ dispatch(
     phase(read, At, State);
 dispatch(
     {credential_result, Pid, Ref, Result},
+    #{stage := Stage, credential_worker := {Pid, _, Ref}} = State
+) when Stage =:= hook_request; Stage =:= hook_response ->
+    State#{hook_result => Result};
+dispatch(
+    {credential_result, Pid, Ref, Result},
     #{stage := credentials, credential_worker := {Pid, _, Ref}} = State
 ) ->
     State#{credential_result => Result};
@@ -702,6 +723,8 @@ dispatch(
     case Stage of
         credential_cleanup ->
             release_request(New#{stage := finishing});
+        HookStage when HookStage =:= hook_request; HookStage =:= hook_response ->
+            hook_finished(HookStage, New);
         credentials ->
             case
                 {maps:get(deadline, State) > now_ms(), maps:get(credential_result, State, failed)}
@@ -730,6 +753,29 @@ dispatch(Message, #{stage := registering, pending := Pending} = State) ->
         no_reply ->
             State
     end;
+dispatch(Message, #{stage := cookie_query, pending := Pending} = State) ->
+    case gen_server:check_response(Message, Pending) of
+        {reply, {ok, Headers}} -> request_hook(State#{cookie_headers => Headers});
+        {reply, {error, _} = Error} -> finish(Error, false, State);
+        {error, _} -> finish(error_result(closed), false, State);
+        no_reply -> State
+    end;
+dispatch(Message, #{stage := cookie_store, pending := Pending} = State) ->
+    case gen_server:check_response(Message, Pending) of
+        {reply, ok} ->
+            Response = maps:get(cookie_response, State),
+            Deferred = lists:reverse(maps:get(cookie_messages, State)),
+            Ready = maps:without([cookie_response, cookie_messages], State#{stage := reading}),
+            lists:foldl(fun dispatch/2, response_hook(Response, Ready), Deferred);
+        {reply, {error, _} = Error} ->
+            finish(Error, false, State);
+        {error, _} ->
+            finish(error_result(closed), false, State);
+        no_reply ->
+            cookie_defer(Message, State)
+    end;
+dispatch(Message, #{stage := hook_response} = State) ->
+    cookie_defer(Message, State);
 dispatch(Message, #{stage := acquiring, pending := Pending} = State) ->
     case gen_server:check_response(Message, Pending) of
         {reply, {ok, Lease}} -> send_request(Lease, State);
@@ -763,7 +809,14 @@ execute_request(
     } = State
 ) ->
     Pending = gen_server:send_request(
-        Coordinator, {http_register, Context, Overrides, Ref, Deadline}
+        Coordinator,
+        {http_register, Context, Overrides, Ref, Deadline,
+            maps:get(
+                pool,
+                openai_timeout:phases(
+                    option(timeout, maps:get(options, State), Overrides, openai_timeout:default())
+                )
+            )}
     ),
     State#{from := From, pending => Pending, stage := registering}.
 
@@ -1244,7 +1297,117 @@ acquire(Config, State) ->
                     false ->
                         State
                 end,
-            acquire_checked(Config, New)
+            cookie_query(Config, New)
+    end.
+
+%% Keep the original wire immutable across retries/redirects: generated Cookie
+%% is a per-attempt send header, never copied to a different target origin.
+cookie_query(#{auth_io := _} = Config, State) ->
+    acquire_checked(Config, State#{cookie_headers => maps:get(headers, maps:get(wire, State))});
+cookie_query(Config, #{coordinator := Coordinator, context := Context, wire := Wire} = State) ->
+    Pending = gen_server:send_request(
+        Coordinator,
+        {cookies, Context, {headers, maps:get(url, Wire), maps:get(headers, Wire)}}
+    ),
+    State#{config => Config, pending => Pending, stage := cookie_query}.
+
+cookie_store(Message, State) ->
+    case State of
+        #{upload_worker := {P, _, Tag}, upload_complete := false} ->
+            P ! {upload_pause, self(), Tag},
+            ok;
+        _ ->
+            ok
+    end,
+    cookie_store_checked(Message, State).
+
+cookie_store_checked(Message, #{config := #{auth_io := _}} = State) ->
+    response_hook(Message, State);
+cookie_store_checked(
+    {gun_response, _, _, _, _, Headers} = Message,
+    #{coordinator := Coordinator, context := Context, wire := Wire} = State
+) ->
+    Pending = gen_server:send_request(
+        Coordinator, {cookies, Context, {store, maps:get(url, Wire), Headers}}
+    ),
+    State#{
+        pending => Pending, stage := cookie_store, cookie_response => Message, cookie_messages => []
+    }.
+
+%% Gun's existing flow=1 bounds outstanding data while the context commits the
+%% headers. Owner/cancel/total messages still take the normal interrupt path.
+cookie_defer(
+    Message, #{lease := #{connection := Gun}, stream := Stream, gun_monitor := Monitor} = State
+) ->
+    Keep =
+        case Message of
+            {gun_data, Gun, Stream, _, _} -> true;
+            {gun_trailers, Gun, Stream, _} -> true;
+            {gun_error, Gun, Stream, _} -> true;
+            {gun_error, Gun, _} -> true;
+            {'DOWN', Monitor, process, Gun, _} -> true;
+            _ -> false
+        end,
+    case Keep of
+        true -> State#{cookie_messages := [Message | maps:get(cookie_messages, State)]};
+        false -> State
+    end.
+
+%% Hooks receive immutable, value-redacted observations. Each attempt gets its
+%% own ordered callbacks; no observer can replace the wire or consume a stream.
+request_hook(#{config := Config, wire := Wire} = State) ->
+    case openai_hooks:callbacks(request, Config) of
+        [] ->
+            acquire_checked(Config, State);
+        Callbacks ->
+            Headers = maps:get(cookie_headers, State, maps:get(headers, Wire)),
+            Snapshot = openai_hooks:snapshot(request, Wire#{headers := Headers}, State),
+            State#{
+                stage := hook_request,
+                hook_result => failed,
+                credential_worker => openai_hooks:start(Callbacks, Snapshot)
+            }
+    end.
+
+response_hook(
+    {gun_response, _, _, _, Status, Headers} = Message, #{config := Config, wire := Wire} = State
+) ->
+    case openai_hooks:callbacks(response, Config) of
+        [] ->
+            response_headers(Message, phase(read, now_ms(), State));
+        Callbacks ->
+            Snapshot = openai_hooks:snapshot(response, Wire, State#{
+                status => Status, headers => Headers
+            }),
+            State#{
+                stage := hook_response,
+                phase_deadline := infinity,
+                hook_result => failed,
+                cookie_response => Message,
+                cookie_messages => [],
+                credential_worker => openai_hooks:start(Callbacks, Snapshot)
+            }
+    end.
+
+hook_finished(Stage, State) ->
+    case {maps:get(deadline, State) > now_ms(), maps:get(hook_result, State, failed)} of
+        {false, _} ->
+            interrupt_result(timeout_result(total), State);
+        {true, failed} ->
+            finish(error_result(hook_failed), false, State);
+        {true, <<"observed">>} when Stage =:= hook_request ->
+            acquire_checked(maps:get(config, State), maps:remove(hook_result, State));
+        {true, <<"observed">>} ->
+            Response = maps:get(cookie_response, State),
+            Deferred = lists:reverse(maps:get(cookie_messages, State)),
+            Ready = phase(
+                read,
+                now_ms(),
+                maps:without([hook_result, cookie_response, cookie_messages], State#{
+                    stage := reading
+                })
+            ),
+            lists:foldl(fun dispatch/2, response_headers(Response, Ready), Deferred)
     end.
 
 acquire_checked(
@@ -1273,7 +1436,11 @@ acquire_checked(
         end,
     Pending = gen_server:send_request(
         Coordinator,
-        {checkout, Context, URL, Attempt, maps:get(timeouts, State), Transport0#{tls := TLS}}
+        {checkout, Context, URL, Attempt, maps:get(timeouts, State), Transport0#{
+            tls := TLS,
+            pool_budget_ms => maps:get(pool_budget_ms, State),
+            total_deadline => maps:get(deadline, State)
+        }}
     ),
     State#{config => Config, pending => Pending, stage := acquiring}.
 
@@ -1322,7 +1489,7 @@ send_request(
                             gun_pid => Gun,
                             method => Method,
                             target => Target,
-                            headers => Headers,
+                            headers => maps:get(cookie_headers, State, Headers),
                             body => Body
                         },
                         Lease,
@@ -1397,52 +1564,7 @@ response_message(
 ) when
     Status >= 200, Status =< 599
 ->
-    New = phase(read, now_ms(), State#{status => Status, headers => Headers}),
-    case State of
-        #{upload_worker := {P, _, Tag}, upload_complete := false} ->
-            P ! {upload_pause, self(), Tag},
-            ok;
-        _ ->
-            ok
-    end,
-    case
-        Status >= 200 andalso Status < 300 andalso
-            (maps:get(stream, maps:get(options, State), false) orelse
-                maps:get(body_stream, maps:get(options, State), false))
-    of
-        true ->
-            sse_open(Fin, New);
-        false ->
-            Follow = maps:get(
-                follow_redirects,
-                maps:get(options, State),
-                maps:get(follow_redirects, maps:get(config, State), true)
-            ),
-            WillRedirect =
-                Follow andalso header(<<"location">>, Headers) =/= undefined andalso
-                    lists:member(Status, [301, 302, 303, 307, 308]),
-            RetryUnread =
-                not WillRedirect andalso
-                    not (Status =:= 401 andalso maps:is_key(workload_token, State)) andalso
-                    maps:get(body_stream, maps:get(options, State), false) andalso
-                    maps:get(retries_taken, State) < maps:get(max_retries, State, 0) andalso
-                    openai_retry:eligible(
-                        {ok, #{status => Status, headers => Headers, body => <<>>, trailers => []}},
-                        erlang:system_time(millisecond)
-                    ),
-            case {RetryUnread, Fin} of
-                {true, _} ->
-                    finish(
-                        {ok, #{status => Status, headers => Headers, body => <<>>, trailers => []}},
-                        false,
-                        New
-                    );
-                {false, fin} ->
-                    response_complete([], New);
-                {false, nofin} ->
-                    New
-            end
-    end;
+    cookie_store({gun_response, Gun, Stream, Fin, Status, Headers}, phase(read, now_ms(), State));
 response_message(
     {gun_data, Gun, Stream, Fin, Data},
     #{lease := #{connection := Gun}, stream := Stream, sse := SSE} = State
@@ -1524,6 +1646,52 @@ response_message(
     interrupt(invalid_response, State);
 response_message(_, State) ->
     State.
+
+response_headers(
+    {gun_response, Gun, Stream, Fin, Status, Headers},
+    #{lease := #{connection := Gun}, stream := Stream} = State
+) when
+    Status >= 200, Status =< 599
+->
+    New = State#{status => Status, headers => Headers},
+    case
+        Status >= 200 andalso Status < 300 andalso
+            (maps:get(stream, maps:get(options, State), false) orelse
+                maps:get(body_stream, maps:get(options, State), false))
+    of
+        true ->
+            sse_open(Fin, New);
+        false ->
+            Follow = maps:get(
+                follow_redirects,
+                maps:get(options, State),
+                maps:get(follow_redirects, maps:get(config, State), true)
+            ),
+            WillRedirect =
+                Follow andalso header(<<"location">>, Headers) =/= undefined andalso
+                    lists:member(Status, [301, 302, 303, 307, 308]),
+            RetryUnread =
+                not WillRedirect andalso
+                    not (Status =:= 401 andalso maps:is_key(workload_token, State)) andalso
+                    maps:get(body_stream, maps:get(options, State), false) andalso
+                    maps:get(retries_taken, State) < maps:get(max_retries, State, 0) andalso
+                    openai_retry:eligible(
+                        {ok, #{status => Status, headers => Headers, body => <<>>, trailers => []}},
+                        erlang:system_time(millisecond)
+                    ),
+            case {RetryUnread, Fin} of
+                {true, _} ->
+                    finish(
+                        {ok, #{status => Status, headers => Headers, body => <<>>, trailers => []}},
+                        false,
+                        New
+                    );
+                {false, fin} ->
+                    response_complete([], New);
+                {false, nofin} ->
+                    New
+            end
+    end.
 
 response_complete(Trailers, #{status := Status, headers := Headers, chunks := Chunks} = State) ->
     Response = #{
@@ -2357,6 +2525,7 @@ error_result(Kind) ->
     Message =
         case Kind of
             invalid_argument -> <<"Invalid buffered HTTP request or options">>;
+            hook_failed -> <<"HTTP observation callback failed">>;
             missing_credentials -> <<"Could not resolve HTTP authentication">>;
             unsupported_option -> <<"Unsupported authentication or transport mode">>;
             credential_provider_failed -> <<"Credential provider failed">>;

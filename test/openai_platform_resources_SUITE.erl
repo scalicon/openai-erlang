@@ -114,7 +114,7 @@ call(
     apply(binary_to_atom(MB), binary_to_atom(maps:get(<<"method">>, Request)), Args).
 
 file_param(<<"file">>, #{<<"filename">> := Name}) ->
-    {Name, <<"stage54 local fixture\n">>, <<"text/plain">>};
+    {Name, <<"platform_fixture local fixture\n">>, <<"text/plain">>};
 file_param(<<"files">>, Values) when is_list(Values) ->
     [file_param(<<"file">>, V) || V <- Values];
 file_param(<<"files">>, Value) ->

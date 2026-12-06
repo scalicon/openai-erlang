@@ -921,7 +921,7 @@ proxy_failures(_) ->
             )
         end,
         [
-            <<"http://localhost:8080">>,
+            <<"ftp://localhost:8080">>,
             <<"socks5://localhost:8080">>,
             #{url => <<"https://localhost">>, headers => [{<<"Authorization">>, <<"fake">>}]}
         ]

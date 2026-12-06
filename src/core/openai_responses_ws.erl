@@ -1,0 +1,122 @@
+%% Copyright (c) 2026 SCALICON INC.
+%% SPDX-License-Identifier: Apache-2.0
+
+-module(openai_responses_ws).
+
+-moduledoc false.
+
+-export([connect/2, send/4]).
+
+-spec connect(openai:client(), map()) ->
+    {ok, openai_realtime_connection:connection()} | {error, openai:error()}.
+connect(Client, Options) when is_map(Options) ->
+    case
+        lists:all(
+            fun(Key) ->
+                lists:member(Key, [
+                    extra_headers,
+                    extra_query,
+                    websocket_connection_options,
+                    on_reconnecting,
+                    total_timeout_ms
+                ])
+            end,
+            maps:keys(Options)
+        )
+    of
+        true -> openai_ws:connect(Client, Options, responses);
+        false -> invalid()
+    end;
+connect(_, _) ->
+    invalid().
+
+-spec send(openai_realtime_connection:connection(), stable | beta, create | steer | inject, map()) ->
+    ok | {error, openai:error()}.
+send(Connection, Namespace, Method, Params) ->
+    try
+        {Names, Required, Event} = operation(Namespace, Method),
+        {ok, Named} = openai_request:resource_params(Params, Names),
+        true = lists:all(
+            fun(Key) ->
+                maps:is_key(Key, Named) andalso
+                    not lists:member(maps:get(Key, Named), [omit, undefined])
+            end,
+            Required
+        ),
+        Schema = schema(Namespace, Method),
+        {ok, JSON} = openai_request:typed_json(Named, Schema),
+        Bytes = iolist_to_binary(json:encode(JSON#{<<"type">> => Event})),
+        openai_realtime_connection:send_raw(Connection, {text, Bytes})
+    catch
+        _:_ -> invalid()
+    end.
+
+schema(stable, create) ->
+    <<"openai.types.responses.responses_client_event_param:ResponseCreate">>;
+schema(beta, create) ->
+    <<"openai.types.beta.beta_responses_client_event_param:ResponseCreate">>;
+schema(stable, steer) ->
+    <<"openai.types.responses.response_steer_event_param:ResponseSteerEventParam">>;
+schema(beta, steer) ->
+    <<"openai.types.beta.beta_response_steer_event_param:BetaResponseSteerEventParam">>;
+schema(beta, inject) ->
+    <<"openai.types.beta.beta_response_inject_event_param:BetaResponseInjectEventParam">>.
+
+operation(Namespace, create) when Namespace =:= stable; Namespace =:= beta ->
+    Common = [
+        access_programs,
+        background,
+        context_management,
+        conversation,
+        generate,
+        image,
+        include,
+        input,
+        instructions,
+        max_output_tokens,
+        max_tool_calls,
+        metadata,
+        model,
+        moderation,
+        parallel_tool_calls,
+        previous_response_id,
+        prompt,
+        prompt_cache_key,
+        prompt_cache_options,
+        prompt_cache_retention,
+        reasoning,
+        safety_identifier,
+        service_tier,
+        store,
+        stream,
+        stream_id,
+        stream_options,
+        temperature,
+        text,
+        tool_choice,
+        tools,
+        top_logprobs,
+        top_p,
+        truncation,
+        user
+    ],
+    Names =
+        case Namespace of
+            stable -> Common;
+            beta -> [multi_agent | Common]
+        end,
+    {Names, [], <<"response.create">>};
+operation(Namespace, steer) when Namespace =:= stable; Namespace =:= beta ->
+    {
+        [input, previous_response_id],
+        [<<"input">>, <<"previous_response_id">>],
+        <<"response.steer">>
+    };
+operation(beta, inject) ->
+    {[input, response_id], [<<"input">>, <<"response_id">>], <<"response.inject">>}.
+
+-spec invalid() -> {error, openai:error()}.
+invalid() ->
+    {error, #{
+        kind => invalid_argument, message => <<"Invalid Responses WebSocket frame or options">>
+    }}.

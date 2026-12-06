@@ -2091,7 +2091,7 @@ with_parked_requests(Config, Count, Fun) ->
     Refs = [maps:get(ref, R) || R <- Requests],
     Debug = fun(Suspended, Event, _) ->
         case Event of
-            {in, {'$gen_call', {Driver, _}, {http_register, _, _, Ref, _}}} ->
+            {in, {'$gen_call', {Driver, _}, {http_register, _, _, Ref, _, _}}} ->
                 case lists:member(Ref, Refs) of
                     true ->
                         true = erlang:suspend_process(Driver),

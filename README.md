@@ -196,6 +196,8 @@ other outcomes. Additional SDK-specific examples use the same Client:
 | Organization administration | [Admin example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/admin_organization.erl), [API](docs/API.md#organization-administration) |
 | Agents, ChatKit and Beta Responses — development only, not in 0.1.0 | [API](docs/API.md#agents-chatkit-and-beta-responses-unreleased), [helpers](docs/HELPERS.md#agents-workflows-unreleased), [example](examples/README.md#agents-workflows-unreleased). ChatKit positive live coverage remains unverified. |
 | Webhook endpoint management and event unwrap — development only, not in 0.1.0 | [API](docs/API.md#webhook-endpoints-and-events-development), [helpers](docs/HELPERS.md#webhook-unwrap-development), [example](examples/README.md#local-webhook-verification) |
+| Shared cookies, bounded pool waiting, observational hooks and opt-in HTTP/2 — development only, not in 0.1.0 | [Transport options](docs/API.md#transport-extensions-development) and [contracts](docs/CONTRACTS.md#http-context-capacity). HTTP/2 leases remain exclusive; multiplexing is not implemented. |
+| Explicit Decisions/computer callbacks and pure query/tool builders — development candidates, not in 0.1.0 | [Application tool workflows](docs/HELPERS.md#application-tool-workflows-development) and [pure builders](docs/HELPERS.md#query-and-tool-builders-development); no native browser/device backend is provided. |
 
 Polling/upload helpers can make multiple requests and do not roll back remote
 uploads. Ordinary Responses/Chat calls expose tool calls without executing them;
@@ -1036,8 +1038,10 @@ transport options are unsupported. Configure typed `tls`, `proxy`, `base_url`,
 `default_headers` and `default_query` settings instead. HTTPS peer/hostname
 verification remains enabled.
 
-The reference's test host/proxy are retained, with **HTTPS instead of HTTP** to
-fit this SDK's URL policy. This snippet configures Clients only; requests need
+The example retains the reference test addresses and uses HTTPS. Published 0.1.0
+supports HTTPS proxies; the development HTTP CONNECT control-leg exception is
+described in the [transport contract](docs/CONTRACTS.md#tls-and-proxy-isolation).
+Targets remain HTTPS. This snippet configures Clients only; requests need
 reachable servers/proxy and trusted certificates at those addresses. Foreign
 `local_address`/HTTP transport objects are intentionally not translated:
 

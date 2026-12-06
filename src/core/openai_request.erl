@@ -7,6 +7,7 @@
 
 -export([
     resource_params/2,
+    typed_json/2,
     prepare_media_request/3,
     resource_options/3,
     without_raw_header/1,
@@ -379,6 +380,17 @@ validate_resource_ids(IDs) ->
             IDs
         ),
         ok
+    catch
+        _:_ -> invalid()
+    end.
+
+-doc false.
+-spec typed_json(named_value(), openai_resource_schema:shape()) -> {ok, json_value()} | failure().
+typed_json(Value, Shape) ->
+    try
+        JSON = typed_resource_json(Value, Shape),
+        true = openai_parsing:validate_json_value(JSON),
+        {ok, JSON}
     catch
         _:_ -> invalid()
     end.

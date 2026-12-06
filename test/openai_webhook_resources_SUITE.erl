@@ -45,7 +45,7 @@ methods(Config) ->
         fun(Row) ->
             lists:foreach(
                 fun(Kind) ->
-                    io:format("stage57 ~s ~p~n", [maps:get(<<"name">>, Row), Kind]),
+                    io:format("webhook_fixture ~s ~p~n", [maps:get(<<"name">>, Row), Kind]),
                     with(Row, 200, fun(Client) ->
                         {ok, Container} = call(Client, Row, options(Row, Kind)),
                         Info = observed(),
@@ -53,7 +53,9 @@ methods(Config) ->
                         ?assertEqual(
                             maps:get(<<"method">>, ExpectedRequest), maps:get(method, Info)
                         ),
-                        ?assertEqual(<<"Bearer fake-stage57">>, maps:get(authorization, Info)),
+                        ?assertEqual(
+                            <<"Bearer fake-webhook_fixture">>, maps:get(authorization, Info)
+                        ),
                         [ExpectedPath | QueryParts] = binary:split(
                             maps:get(<<"path">>, ExpectedRequest), <<"?">>
                         ),
@@ -133,10 +135,10 @@ errors(Config) ->
             lists:foreach(
                 fun(Kind) ->
                     with(Row, 403, fun(Client) ->
-                        io:format("stage57 error ~s ~s ~p~n", [
+                        io:format("webhook_fixture error ~s ~s ~p~n", [
                             maps:get(<<"name">>, Row), maps:get(<<"probe_case">>, Row), Kind
                         ]),
-                        {error, #{status := 403, request_id := <<"req_stage57">>}} = call(
+                        {error, #{status := 403, request_id := <<"req_webhook_fixture">>}} = call(
                             Client, Row, options(Row, Kind)
                         ),
                         _ = observed(),
@@ -207,7 +209,7 @@ with(Row, Status, Fun) ->
                         status => Status,
                         headers => #{
                             <<"content-type">> => ContentType,
-                            <<"x-request-id">> => <<"req_stage57">>
+                            <<"x-request-id">> => <<"req_webhook_fixture">>
                         },
                         body => Bytes
                     }
@@ -216,7 +218,7 @@ with(Row, Status, Fun) ->
         }
     }),
     {ok, Client} = openai:new(#{
-        api_key => <<"fake-stage57">>,
+        api_key => <<"fake-webhook_fixture">>,
         base_url => <<(maps:get(url, Fixture))/binary, "v1">>,
         tls => #{cacerts => maps:get(cacerts, Fixture)},
         trust_env => false,
@@ -272,7 +274,7 @@ parse(_, normal, Value) ->
 parse(Row, header_raw, Raw) ->
     parse(Row, raw, Raw);
 parse(Row, raw, Raw) ->
-    ?assertEqual(<<"req_stage57">>, openai_response:request_id(Raw)),
+    ?assertEqual(<<"req_webhook_fixture">>, openai_response:request_id(Raw)),
     case maps:get(<<"streaming">>, Row) of
         false -> ?assertEqual(body_bytes(Row), openai_response:body(Raw));
         true -> ok
@@ -281,7 +283,7 @@ parse(Row, raw, Raw) ->
     ?assertEqual({ok, Value}, openai_response:parse(Raw)),
     Value;
 parse(Row, body, Body) ->
-    ?assertEqual(<<"req_stage57">>, maps:get(request_id, openai_body:metadata(Body))),
+    ?assertEqual(<<"req_webhook_fixture">>, maps:get(request_id, openai_body:metadata(Body))),
     {ok, Value} = openai_body:parse(Body),
     ?assertEqual({ok, Value}, openai_body:parse(Body)),
     case maps:get(<<"streaming">>, Row) of
@@ -366,7 +368,7 @@ unwrap(Config) ->
         filename:join(proplists:get_value(data_dir, Config), "unwrap-reference.json")
     ),
     {ok, Client} = openai:new(#{
-        api_key => <<"fake-stage57">>, webhook_secret => <<"fake-webhook-secret">>
+        api_key => <<"fake-webhook_fixture">>, webhook_secret => <<"fake-webhook-secret">>
     }),
     try
         lists:foreach(
@@ -440,7 +442,7 @@ validation(Config) ->
         trust_env => false,
         api_key => fun() ->
             Parent ! forbidden_credentials,
-            <<"fake-stage57">>
+            <<"fake-webhook_fixture">>
         end
     }),
     try
@@ -494,7 +496,7 @@ pagination(Config) ->
                         status => 200,
                         headers => #{
                             <<"content-type">> => <<"application/json">>,
-                            <<"x-request-id">> => <<"req_stage57">>
+                            <<"x-request-id">> => <<"req_webhook_fixture">>
                         },
                         body => iolist_to_binary(
                             json:encode(#{
@@ -515,7 +517,7 @@ pagination(Config) ->
                 }
             }),
             {ok, Client} = openai:new(#{
-                api_key => <<"fake-stage57">>,
+                api_key => <<"fake-webhook_fixture">>,
                 base_url => <<(maps:get(url, Fixture))/binary, "v1">>,
                 tls => #{cacerts => maps:get(cacerts, Fixture)},
                 trust_env => false,
@@ -592,7 +594,7 @@ neighbor(Config) ->
                             status => 200,
                             headers => #{
                                 <<"content-type">> => <<"application/json">>,
-                                <<"x-request-id">> => <<"req_stage57">>
+                                <<"x-request-id">> => <<"req_webhook_fixture">>
                             },
                             body => maps:get(<<"body">>, Row)
                         }
@@ -610,7 +612,7 @@ neighbor(Config) ->
                         routes => #{Path => [Step], <<"/v1/models">> => [NeighborStep]}
                     }),
                     {ok, Client} = openai:new(#{
-                        api_key => <<"fake-stage57">>,
+                        api_key => <<"fake-webhook_fixture">>,
                         base_url => <<(maps:get(url, Fixture))/binary, "v1">>,
                         tls => #{cacerts => maps:get(cacerts, Fixture)},
                         trust_env => false,

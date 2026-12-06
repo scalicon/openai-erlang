@@ -9,7 +9,7 @@
 
 -export_type([shape/0]).
 
-%% Finite pinned TypedDict positions for stage53 JSON omission, not validation.
+%% Finite pinned TypedDict positions for JSON omission, not validation.
 -type shape() :: raw | binary() | {list, shape()} | {union, [shape()]}.
 
 -spec fields(binary()) -> #{binary() => shape()}.
@@ -9248,6 +9248,932 @@ fields(<<"openai.types.webhooks.webhook_update_params:WebhookUpdateParams">>) ->
         <<"event_types">> => {list, raw},
         <<"name">> => raw,
         <<"url">> => raw
+    };
+fields(<<"openai.types.beta.beta_responses_client_event_param:ResponseCreate">>) ->
+    #{
+        <<"type">> => raw,
+        <<"access_programs">> =>
+            <<"openai.types.beta.beta_responses_client_event_param:ResponseCreateAccessPrograms">>,
+        <<"background">> => raw,
+        <<"context_management">> =>
+            {list,
+                <<"openai.types.beta.beta_responses_client_event_param:ResponseCreateContextManagement">>},
+        <<"conversation">> =>
+            {union, [
+                raw,
+                <<"openai.types.beta.beta_response_conversation_param_param:BetaResponseConversationParamParam">>
+            ]},
+        <<"generate">> => raw,
+        <<"image">> =>
+            <<"openai.types.beta.beta_responses_client_event_param:ResponseCreateImage">>,
+        <<"include">> => {list, raw},
+        <<"input">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.beta.beta_easy_input_message_param:BetaEasyInputMessageParam">>,
+                        <<"openai.types.beta.beta_response_input_param:Message">>,
+                        <<"openai.types.beta.beta_response_output_message_param:BetaResponseOutputMessageParam">>,
+                        <<"openai.types.beta.beta_response_file_search_tool_call_param:BetaResponseFileSearchToolCallParam">>,
+                        <<"openai.types.beta.beta_response_computer_tool_call_param:BetaResponseComputerToolCallParam">>,
+                        <<"openai.types.beta.beta_response_input_param:ComputerCallOutput">>,
+                        <<"openai.types.beta.beta_response_function_web_search_param:BetaResponseFunctionWebSearchParam">>,
+                        <<"openai.types.beta.beta_response_function_tool_call_param:BetaResponseFunctionToolCallParam">>,
+                        <<"openai.types.beta.beta_response_input_param:FunctionCallOutput">>,
+                        <<"openai.types.beta.beta_response_input_param:AgentMessage">>,
+                        <<"openai.types.beta.beta_response_input_param:MultiAgentCall">>,
+                        <<"openai.types.beta.beta_response_input_param:MultiAgentCallOutput">>,
+                        <<"openai.types.beta.beta_response_input_param:ToolSearchCall">>,
+                        <<"openai.types.beta.beta_response_tool_search_output_item_param_param:BetaResponseToolSearchOutputItemParamParam">>,
+                        <<"openai.types.beta.beta_response_input_param:AdditionalTools">>,
+                        <<"openai.types.beta.beta_response_configuration_update_item_param_param:BetaResponseConfigurationUpdateItemParamParam">>,
+                        <<"openai.types.beta.beta_response_reasoning_item_param:BetaResponseReasoningItemParam">>,
+                        <<"openai.types.beta.beta_response_compaction_item_param_param:BetaResponseCompactionItemParamParam">>,
+                        <<"openai.types.beta.beta_response_input_param:ImageGenerationCall">>,
+                        <<"openai.types.beta.beta_response_code_interpreter_tool_call_param:BetaResponseCodeInterpreterToolCallParam">>,
+                        <<"openai.types.beta.beta_response_input_param:LocalShellCall">>,
+                        <<"openai.types.beta.beta_response_input_param:LocalShellCallOutput">>,
+                        <<"openai.types.beta.beta_response_input_param:ShellCall">>,
+                        <<"openai.types.beta.beta_response_input_param:ShellCallOutput">>,
+                        <<"openai.types.beta.beta_response_input_param:ApplyPatchCall">>,
+                        <<"openai.types.beta.beta_response_input_param:ApplyPatchCallOutput">>,
+                        <<"openai.types.beta.beta_response_input_param:McpListTools">>,
+                        <<"openai.types.beta.beta_response_input_param:McpApprovalRequest">>,
+                        <<"openai.types.beta.beta_response_input_param:McpApprovalResponse">>,
+                        <<"openai.types.beta.beta_response_input_param:McpCall">>,
+                        <<"openai.types.beta.beta_response_custom_tool_call_output_param:BetaResponseCustomToolCallOutputParam">>,
+                        <<"openai.types.beta.beta_response_custom_tool_call_param:BetaResponseCustomToolCallParam">>,
+                        <<"openai.types.beta.beta_response_input_param:CompactionTrigger">>,
+                        <<"openai.types.beta.beta_response_input_param:ItemReference">>,
+                        <<"openai.types.beta.beta_response_input_param:Program">>,
+                        <<"openai.types.beta.beta_response_input_param:ProgramOutput">>
+                    ]}}
+            ]},
+        <<"instructions">> => raw,
+        <<"max_output_tokens">> => raw,
+        <<"max_tool_calls">> => raw,
+        <<"metadata">> => raw,
+        <<"model">> => raw,
+        <<"moderation">> =>
+            <<"openai.types.beta.beta_responses_client_event_param:ResponseCreateModeration">>,
+        <<"multi_agent">> =>
+            <<"openai.types.beta.beta_responses_client_event_param:ResponseCreateMultiAgent">>,
+        <<"parallel_tool_calls">> => raw,
+        <<"previous_response_id">> => raw,
+        <<"prompt">> => <<"openai.types.beta.beta_response_prompt_param:BetaResponsePromptParam">>,
+        <<"prompt_cache_key">> => raw,
+        <<"prompt_cache_options">> =>
+            <<"openai.types.beta.beta_responses_client_event_param:ResponseCreatePromptCacheOptions">>,
+        <<"prompt_cache_retention">> => raw,
+        <<"reasoning">> =>
+            <<"openai.types.beta.beta_responses_client_event_param:ResponseCreateReasoning">>,
+        <<"safety_identifier">> => raw,
+        <<"service_tier">> => raw,
+        <<"store">> => raw,
+        <<"stream">> => raw,
+        <<"stream_id">> => raw,
+        <<"stream_options">> =>
+            <<"openai.types.beta.beta_responses_client_event_param:ResponseCreateStreamOptions">>,
+        <<"temperature">> => raw,
+        <<"text">> =>
+            <<"openai.types.beta.beta_response_text_config_param:BetaResponseTextConfigParam">>,
+        <<"tool_choice">> =>
+            {union, [
+                raw,
+                <<"openai.types.beta.beta_tool_choice_allowed_param:BetaToolChoiceAllowedParam">>,
+                <<"openai.types.beta.beta_tool_choice_types_param:BetaToolChoiceTypesParam">>,
+                <<"openai.types.beta.beta_tool_choice_function_param:BetaToolChoiceFunctionParam">>,
+                <<"openai.types.beta.beta_tool_choice_mcp_param:BetaToolChoiceMcpParam">>,
+                <<"openai.types.beta.beta_tool_choice_custom_param:BetaToolChoiceCustomParam">>,
+                <<"openai.types.beta.beta_responses_client_event_param:ResponseCreateToolChoiceBetaSpecificProgrammaticToolCallingParam">>,
+                <<"openai.types.beta.beta_tool_choice_apply_patch_param:BetaToolChoiceApplyPatchParam">>,
+                <<"openai.types.beta.beta_tool_choice_shell_param:BetaToolChoiceShellParam">>
+            ]},
+        <<"tools">> =>
+            {list,
+                {union, [
+                    <<"openai.types.beta.beta_function_tool_param:BetaFunctionToolParam">>,
+                    <<"openai.types.beta.beta_file_search_tool_param:BetaFileSearchToolParam">>,
+                    <<"openai.types.beta.beta_computer_tool_param:BetaComputerToolParam">>,
+                    <<"openai.types.beta.beta_computer_use_preview_tool_param:BetaComputerUsePreviewToolParam">>,
+                    <<"openai.types.beta.beta_web_search_tool_param:BetaWebSearchToolParam">>,
+                    <<"openai.types.beta.beta_tool_param:Mcp">>,
+                    <<"openai.types.beta.beta_tool_param:CodeInterpreter">>,
+                    <<"openai.types.beta.beta_tool_param:ProgrammaticToolCalling">>,
+                    <<"openai.types.beta.beta_tool_param:ImageGeneration">>,
+                    <<"openai.types.beta.beta_tool_param:LocalShell">>,
+                    <<"openai.types.beta.beta_function_shell_tool_param:BetaFunctionShellToolParam">>,
+                    <<"openai.types.beta.beta_custom_tool_param:BetaCustomToolParam">>,
+                    <<"openai.types.beta.beta_namespace_tool_param:BetaNamespaceToolParam">>,
+                    <<"openai.types.beta.beta_tool_search_tool_param:BetaToolSearchToolParam">>,
+                    <<"openai.types.beta.beta_web_search_preview_tool_param:BetaWebSearchPreviewToolParam">>,
+                    <<"openai.types.beta.beta_apply_patch_tool_param:BetaApplyPatchToolParam">>
+                ]}},
+        <<"top_logprobs">> => raw,
+        <<"top_p">> => raw,
+        <<"truncation">> => raw,
+        <<"user">> => raw
+    };
+fields(<<"openai.types.beta.beta_responses_client_event_param:ResponseCreateAccessPrograms">>) ->
+    #{<<"cyber">> => raw};
+fields(<<"openai.types.beta.beta_responses_client_event_param:ResponseCreateContextManagement">>) ->
+    #{
+        <<"type">> => raw,
+        <<"compact_threshold">> => raw
+    };
+fields(<<"openai.types.beta.beta_responses_client_event_param:ResponseCreateImage">>) ->
+    #{<<"context_compression">> => raw};
+fields(<<"openai.types.beta.beta_responses_client_event_param:ResponseCreateModeration">>) ->
+    #{
+        <<"model">> => raw,
+        <<"policy">> =>
+            <<"openai.types.beta.beta_responses_client_event_param:ResponseCreateModerationPolicy">>
+    };
+fields(<<"openai.types.beta.beta_responses_client_event_param:ResponseCreateModerationPolicy">>) ->
+    #{
+        <<"input">> =>
+            <<"openai.types.beta.beta_responses_client_event_param:ResponseCreateModerationPolicyInput">>,
+        <<"output">> =>
+            <<"openai.types.beta.beta_responses_client_event_param:ResponseCreateModerationPolicyOutput">>
+    };
+fields(
+    <<"openai.types.beta.beta_responses_client_event_param:ResponseCreateModerationPolicyInput">>
+) ->
+    #{<<"mode">> => raw};
+fields(
+    <<"openai.types.beta.beta_responses_client_event_param:ResponseCreateModerationPolicyOutput">>
+) ->
+    #{<<"mode">> => raw};
+fields(<<"openai.types.beta.beta_responses_client_event_param:ResponseCreateMultiAgent">>) ->
+    #{
+        <<"enabled">> => raw,
+        <<"max_concurrent_subagents">> => raw
+    };
+fields(<<"openai.types.beta.beta_responses_client_event_param:ResponseCreatePromptCacheOptions">>) ->
+    #{
+        <<"comparison_response_id">> => raw,
+        <<"mode">> => raw,
+        <<"prewarm">> => raw,
+        <<"ttl">> => raw
+    };
+fields(<<"openai.types.beta.beta_responses_client_event_param:ResponseCreateReasoning">>) ->
+    #{
+        <<"context">> => raw,
+        <<"effort">> => raw,
+        <<"generate_summary">> => raw,
+        <<"mode">> => raw,
+        <<"summary">> => raw
+    };
+fields(<<"openai.types.beta.beta_responses_client_event_param:ResponseCreateStreamOptions">>) ->
+    #{<<"include_obfuscation">> => raw};
+fields(
+    <<"openai.types.beta.beta_responses_client_event_param:ResponseCreateToolChoiceBetaSpecificProgrammaticToolCallingParam">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.responses.response_conversation_param_param:ResponseConversationParamParam">>
+) ->
+    #{<<"id">> => raw};
+fields(<<"openai.types.responses.response_input_param:AdditionalTools">>) ->
+    #{
+        <<"role">> => raw,
+        <<"tools">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.function_tool_param:FunctionToolParam">>,
+                    <<"openai.types.responses.file_search_tool_param:FileSearchToolParam">>,
+                    <<"openai.types.responses.computer_tool_param:ComputerToolParam">>,
+                    <<"openai.types.responses.computer_use_preview_tool_param:ComputerUsePreviewToolParam">>,
+                    <<"openai.types.responses.web_search_tool_param:WebSearchToolParam">>,
+                    <<"openai.types.responses.tool_param:Mcp">>,
+                    <<"openai.types.responses.tool_param:CodeInterpreter">>,
+                    <<"openai.types.responses.tool_param:ProgrammaticToolCalling">>,
+                    <<"openai.types.responses.tool_param:ImageGeneration">>,
+                    <<"openai.types.responses.tool_param:LocalShell">>,
+                    <<"openai.types.responses.function_shell_tool_param:FunctionShellToolParam">>,
+                    <<"openai.types.responses.custom_tool_param:CustomToolParam">>,
+                    <<"openai.types.responses.namespace_tool_param:NamespaceToolParam">>,
+                    <<"openai.types.responses.tool_search_tool_param:ToolSearchToolParam">>,
+                    <<"openai.types.responses.web_search_preview_tool_param:WebSearchPreviewToolParam">>,
+                    <<"openai.types.responses.apply_patch_tool_param:ApplyPatchToolParam">>
+                ]}},
+        <<"type">> => raw,
+        <<"id">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ApplyPatchCall">>) ->
+    #{
+        <<"call_id">> => raw,
+        <<"operation">> =>
+            {union, [
+                <<"openai.types.responses.response_input_param:ApplyPatchCallOperationCreateFile">>,
+                <<"openai.types.responses.response_input_param:ApplyPatchCallOperationDeleteFile">>,
+                <<"openai.types.responses.response_input_param:ApplyPatchCallOperationUpdateFile">>
+            ]},
+        <<"status">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"caller">> =>
+            {union, [
+                <<"openai.types.responses.response_input_param:ApplyPatchCallCallerDirect">>,
+                <<"openai.types.responses.response_input_param:ApplyPatchCallCallerProgram">>
+            ]}
+    };
+fields(<<"openai.types.responses.response_input_param:ApplyPatchCallCallerDirect">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_input_param:ApplyPatchCallCallerProgram">>) ->
+    #{
+        <<"caller_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ApplyPatchCallOperationCreateFile">>) ->
+    #{
+        <<"diff">> => raw,
+        <<"path">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ApplyPatchCallOperationDeleteFile">>) ->
+    #{
+        <<"path">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ApplyPatchCallOperationUpdateFile">>) ->
+    #{
+        <<"diff">> => raw,
+        <<"path">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ApplyPatchCallOutput">>) ->
+    #{
+        <<"call_id">> => raw,
+        <<"status">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"caller">> =>
+            {union, [
+                <<"openai.types.responses.response_input_param:ApplyPatchCallOutputCallerDirect">>,
+                <<"openai.types.responses.response_input_param:ApplyPatchCallOutputCallerProgram">>
+            ]},
+        <<"output">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ApplyPatchCallOutputCallerDirect">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_input_param:ApplyPatchCallOutputCallerProgram">>) ->
+    #{
+        <<"caller_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:CompactionTrigger">>) ->
+    #{
+        <<"type">> => raw,
+        <<"id">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ComputerCallOutput">>) ->
+    #{
+        <<"call_id">> => raw,
+        <<"output">> =>
+            <<"openai.types.responses.response_computer_tool_call_output_screenshot_param:ResponseComputerToolCallOutputScreenshotParam">>,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"acknowledged_safety_checks">> =>
+            {list,
+                <<"openai.types.responses.response_input_param:ComputerCallOutputAcknowledgedSafetyCheck">>},
+        <<"status">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ComputerCallOutputAcknowledgedSafetyCheck">>) ->
+    #{
+        <<"id">> => raw,
+        <<"code">> => raw,
+        <<"message">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:FunctionCallOutput">>) ->
+    #{
+        <<"output">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.responses.response_input_text_content_param:ResponseInputTextContentParam">>,
+                        <<"openai.types.responses.response_input_image_content_param:ResponseInputImageContentParam">>,
+                        <<"openai.types.responses.response_input_file_content_param:ResponseInputFileContentParam">>
+                    ]}}
+            ]},
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"call_id">> => raw,
+        <<"caller">> =>
+            {union, [
+                <<"openai.types.responses.response_input_param:FunctionCallOutputCallerDirect">>,
+                <<"openai.types.responses.response_input_param:FunctionCallOutputCallerProgram">>
+            ]},
+        <<"name">> => raw,
+        <<"namespace">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:FunctionCallOutputCallerDirect">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_input_param:FunctionCallOutputCallerProgram">>) ->
+    #{
+        <<"caller_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ImageGenerationCall">>) ->
+    #{
+        <<"id">> => raw,
+        <<"result">> => raw,
+        <<"status">> => raw,
+        <<"type">> => raw,
+        <<"action">> => raw,
+        <<"background">> => raw,
+        <<"error">> => <<"openai.types.responses.response_input_param:ImageGenerationCallError">>,
+        <<"output_format">> => raw,
+        <<"quality">> => raw,
+        <<"revised_prompt">> => raw,
+        <<"size">> => raw,
+        <<"svg_usage">> =>
+            <<"openai.types.responses.response_input_param:ImageGenerationCallSvgUsage">>
+    };
+fields(<<"openai.types.responses.response_input_param:ImageGenerationCallError">>) ->
+    #{
+        <<"code">> => raw,
+        <<"message">> => raw,
+        <<"param">> => raw,
+        <<"type">> => raw,
+        <<"moderation_details">> =>
+            <<"openai.types.responses.response_input_param:ImageGenerationCallErrorModerationDetails">>
+    };
+fields(<<"openai.types.responses.response_input_param:ImageGenerationCallErrorModerationDetails">>) ->
+    #{
+        <<"categories">> => {list, raw},
+        <<"moderation_stage">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ImageGenerationCallSvgUsage">>) ->
+    #{
+        <<"input_tokens">> => raw,
+        <<"model">> => raw,
+        <<"output_tokens">> => raw,
+        <<"reasoning_tokens">> => raw,
+        <<"total_tokens">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ItemReference">>) ->
+    #{
+        <<"id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:LocalShellCall">>) ->
+    #{
+        <<"id">> => raw,
+        <<"action">> => <<"openai.types.responses.response_input_param:LocalShellCallAction">>,
+        <<"call_id">> => raw,
+        <<"status">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:LocalShellCallAction">>) ->
+    #{
+        <<"command">> => {list, raw},
+        <<"env">> => raw,
+        <<"type">> => raw,
+        <<"timeout_ms">> => raw,
+        <<"user">> => raw,
+        <<"working_directory">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:LocalShellCallOutput">>) ->
+    #{
+        <<"id">> => raw,
+        <<"output">> => raw,
+        <<"type">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:McpApprovalRequest">>) ->
+    #{
+        <<"id">> => raw,
+        <<"arguments">> => raw,
+        <<"name">> => raw,
+        <<"server_label">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:McpApprovalResponse">>) ->
+    #{
+        <<"approval_request_id">> => raw,
+        <<"approve">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"reason">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:McpCall">>) ->
+    #{
+        <<"id">> => raw,
+        <<"arguments">> => raw,
+        <<"name">> => raw,
+        <<"server_label">> => raw,
+        <<"type">> => raw,
+        <<"approval_request_id">> => raw,
+        <<"error">> =>
+            {union, [
+                <<"openai.types.responses.mcp_tool_call_error_param:McpProtocolError">>,
+                <<"openai.types.responses.mcp_tool_call_error_param:McpToolExecutionError">>,
+                <<"openai.types.responses.mcp_tool_call_error_param:HTTPError">>
+            ]},
+        <<"output">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:McpListTools">>) ->
+    #{
+        <<"id">> => raw,
+        <<"server_label">> => raw,
+        <<"tools">> => {list, <<"openai.types.responses.response_input_param:McpListToolsTool">>},
+        <<"type">> => raw,
+        <<"error">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:McpListToolsTool">>) ->
+    #{
+        <<"input_schema">> => raw,
+        <<"name">> => raw,
+        <<"annotations">> => raw,
+        <<"description">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:Message">>) ->
+    #{
+        <<"content">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.response_input_text_param:ResponseInputTextParam">>,
+                    <<"openai.types.responses.response_input_image_param:ResponseInputImageParam">>,
+                    <<"openai.types.responses.response_input_file_param:ResponseInputFileParam">>
+                ]}},
+        <<"role">> => raw,
+        <<"status">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:Program">>) ->
+    #{
+        <<"id">> => raw,
+        <<"call_id">> => raw,
+        <<"code">> => raw,
+        <<"fingerprint">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ProgramOutput">>) ->
+    #{
+        <<"id">> => raw,
+        <<"call_id">> => raw,
+        <<"result">> => raw,
+        <<"status">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ShellCall">>) ->
+    #{
+        <<"action">> => <<"openai.types.responses.response_input_param:ShellCallAction">>,
+        <<"call_id">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"caller">> =>
+            {union, [
+                <<"openai.types.responses.response_input_param:ShellCallCallerDirect">>,
+                <<"openai.types.responses.response_input_param:ShellCallCallerProgram">>
+            ]},
+        <<"environment">> =>
+            {union, [
+                <<"openai.types.responses.local_environment_param:LocalEnvironmentParam">>,
+                <<"openai.types.responses.container_reference_param:ContainerReferenceParam">>
+            ]},
+        <<"status">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ShellCallAction">>) ->
+    #{
+        <<"commands">> => {list, raw},
+        <<"max_output_length">> => raw,
+        <<"timeout_ms">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ShellCallCallerDirect">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_input_param:ShellCallCallerProgram">>) ->
+    #{
+        <<"caller_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ShellCallOutput">>) ->
+    #{
+        <<"call_id">> => raw,
+        <<"output">> =>
+            {list,
+                <<"openai.types.responses.response_function_shell_call_output_content_param:ResponseFunctionShellCallOutputContentParam">>},
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"caller">> =>
+            {union, [
+                <<"openai.types.responses.response_input_param:ShellCallOutputCallerDirect">>,
+                <<"openai.types.responses.response_input_param:ShellCallOutputCallerProgram">>
+            ]},
+        <<"max_output_length">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ShellCallOutputCallerDirect">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_input_param:ShellCallOutputCallerProgram">>) ->
+    #{
+        <<"caller_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_input_param:ToolSearchCall">>) ->
+    #{
+        <<"arguments">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"call_id">> => raw,
+        <<"execution">> => raw,
+        <<"status">> => raw
+    };
+fields(<<"openai.types.responses.response_text_config_param:ResponseTextConfigParam">>) ->
+    #{
+        <<"format">> =>
+            {union, [
+                <<"openai.types.shared_params.response_format_text:ResponseFormatText">>,
+                <<"openai.types.responses.response_format_text_json_schema_config_param:ResponseFormatTextJSONSchemaConfigParam">>,
+                <<"openai.types.shared_params.response_format_json_object:ResponseFormatJSONObject">>
+            ]},
+        <<"verbosity">> => raw
+    };
+fields(<<"openai.types.responses.responses_client_event_param:ResponseCreate">>) ->
+    #{
+        <<"type">> => raw,
+        <<"access_programs">> =>
+            <<"openai.types.responses.responses_client_event_param:ResponseCreateAccessPrograms">>,
+        <<"background">> => raw,
+        <<"context_management">> =>
+            {list,
+                <<"openai.types.responses.responses_client_event_param:ResponseCreateContextManagement">>},
+        <<"conversation">> =>
+            {union, [
+                raw,
+                <<"openai.types.responses.response_conversation_param_param:ResponseConversationParamParam">>
+            ]},
+        <<"generate">> => raw,
+        <<"image">> =>
+            <<"openai.types.responses.responses_client_event_param:ResponseCreateImage">>,
+        <<"include">> => {list, raw},
+        <<"input">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.responses.easy_input_message_param:EasyInputMessageParam">>,
+                        <<"openai.types.responses.response_input_param:Message">>,
+                        <<"openai.types.responses.response_output_message_param:ResponseOutputMessageParam">>,
+                        <<"openai.types.responses.response_file_search_tool_call_param:ResponseFileSearchToolCallParam">>,
+                        <<"openai.types.responses.response_computer_tool_call_param:ResponseComputerToolCallParam">>,
+                        <<"openai.types.responses.response_input_param:ComputerCallOutput">>,
+                        <<"openai.types.responses.response_function_web_search_param:ResponseFunctionWebSearchParam">>,
+                        <<"openai.types.responses.response_function_tool_call_param:ResponseFunctionToolCallParam">>,
+                        <<"openai.types.responses.response_input_param:FunctionCallOutput">>,
+                        <<"openai.types.responses.response_input_param:ToolSearchCall">>,
+                        <<"openai.types.responses.response_tool_search_output_item_param_param:ResponseToolSearchOutputItemParamParam">>,
+                        <<"openai.types.responses.response_input_param:AdditionalTools">>,
+                        <<"openai.types.responses.response_configuration_update_item_param_param:ResponseConfigurationUpdateItemParamParam">>,
+                        <<"openai.types.responses.response_reasoning_item_param:ResponseReasoningItemParam">>,
+                        <<"openai.types.responses.response_compaction_item_param_param:ResponseCompactionItemParamParam">>,
+                        <<"openai.types.responses.response_input_param:ImageGenerationCall">>,
+                        <<"openai.types.responses.response_code_interpreter_tool_call_param:ResponseCodeInterpreterToolCallParam">>,
+                        <<"openai.types.responses.response_input_param:LocalShellCall">>,
+                        <<"openai.types.responses.response_input_param:LocalShellCallOutput">>,
+                        <<"openai.types.responses.response_input_param:ShellCall">>,
+                        <<"openai.types.responses.response_input_param:ShellCallOutput">>,
+                        <<"openai.types.responses.response_input_param:ApplyPatchCall">>,
+                        <<"openai.types.responses.response_input_param:ApplyPatchCallOutput">>,
+                        <<"openai.types.responses.response_input_param:McpListTools">>,
+                        <<"openai.types.responses.response_input_param:McpApprovalRequest">>,
+                        <<"openai.types.responses.response_input_param:McpApprovalResponse">>,
+                        <<"openai.types.responses.response_input_param:McpCall">>,
+                        <<"openai.types.responses.response_custom_tool_call_output_param:ResponseCustomToolCallOutputParam">>,
+                        <<"openai.types.responses.response_custom_tool_call_param:ResponseCustomToolCallParam">>,
+                        <<"openai.types.responses.response_input_param:CompactionTrigger">>,
+                        <<"openai.types.responses.response_input_param:ItemReference">>,
+                        <<"openai.types.responses.response_input_param:Program">>,
+                        <<"openai.types.responses.response_input_param:ProgramOutput">>
+                    ]}}
+            ]},
+        <<"instructions">> => raw,
+        <<"max_output_tokens">> => raw,
+        <<"max_tool_calls">> => raw,
+        <<"metadata">> => raw,
+        <<"model">> => raw,
+        <<"moderation">> =>
+            <<"openai.types.responses.responses_client_event_param:ResponseCreateModeration">>,
+        <<"parallel_tool_calls">> => raw,
+        <<"previous_response_id">> => raw,
+        <<"prompt">> => <<"openai.types.responses.response_prompt_param:ResponsePromptParam">>,
+        <<"prompt_cache_key">> => raw,
+        <<"prompt_cache_options">> =>
+            <<"openai.types.responses.responses_client_event_param:ResponseCreatePromptCacheOptions">>,
+        <<"prompt_cache_retention">> => raw,
+        <<"reasoning">> => <<"openai.types.shared_params.reasoning:Reasoning">>,
+        <<"safety_identifier">> => raw,
+        <<"service_tier">> => raw,
+        <<"store">> => raw,
+        <<"stream">> => raw,
+        <<"stream_id">> => raw,
+        <<"stream_options">> =>
+            <<"openai.types.responses.responses_client_event_param:ResponseCreateStreamOptions">>,
+        <<"temperature">> => raw,
+        <<"text">> =>
+            <<"openai.types.responses.response_text_config_param:ResponseTextConfigParam">>,
+        <<"tool_choice">> =>
+            {union, [
+                raw,
+                <<"openai.types.responses.tool_choice_allowed_param:ToolChoiceAllowedParam">>,
+                <<"openai.types.responses.tool_choice_types_param:ToolChoiceTypesParam">>,
+                <<"openai.types.responses.tool_choice_function_param:ToolChoiceFunctionParam">>,
+                <<"openai.types.responses.tool_choice_mcp_param:ToolChoiceMcpParam">>,
+                <<"openai.types.responses.tool_choice_custom_param:ToolChoiceCustomParam">>,
+                <<"openai.types.responses.responses_client_event_param:ResponseCreateToolChoiceSpecificProgrammaticToolCallingParam">>,
+                <<"openai.types.responses.tool_choice_apply_patch_param:ToolChoiceApplyPatchParam">>,
+                <<"openai.types.responses.tool_choice_shell_param:ToolChoiceShellParam">>
+            ]},
+        <<"tools">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.function_tool_param:FunctionToolParam">>,
+                    <<"openai.types.responses.file_search_tool_param:FileSearchToolParam">>,
+                    <<"openai.types.responses.computer_tool_param:ComputerToolParam">>,
+                    <<"openai.types.responses.computer_use_preview_tool_param:ComputerUsePreviewToolParam">>,
+                    <<"openai.types.responses.web_search_tool_param:WebSearchToolParam">>,
+                    <<"openai.types.responses.tool_param:Mcp">>,
+                    <<"openai.types.responses.tool_param:CodeInterpreter">>,
+                    <<"openai.types.responses.tool_param:ProgrammaticToolCalling">>,
+                    <<"openai.types.responses.tool_param:ImageGeneration">>,
+                    <<"openai.types.responses.tool_param:LocalShell">>,
+                    <<"openai.types.responses.function_shell_tool_param:FunctionShellToolParam">>,
+                    <<"openai.types.responses.custom_tool_param:CustomToolParam">>,
+                    <<"openai.types.responses.namespace_tool_param:NamespaceToolParam">>,
+                    <<"openai.types.responses.tool_search_tool_param:ToolSearchToolParam">>,
+                    <<"openai.types.responses.web_search_preview_tool_param:WebSearchPreviewToolParam">>,
+                    <<"openai.types.responses.apply_patch_tool_param:ApplyPatchToolParam">>
+                ]}},
+        <<"top_logprobs">> => raw,
+        <<"top_p">> => raw,
+        <<"truncation">> => raw,
+        <<"user">> => raw
+    };
+fields(<<"openai.types.responses.responses_client_event_param:ResponseCreateAccessPrograms">>) ->
+    #{<<"cyber">> => raw};
+fields(<<"openai.types.responses.responses_client_event_param:ResponseCreateContextManagement">>) ->
+    #{
+        <<"type">> => raw,
+        <<"compact_threshold">> => raw
+    };
+fields(<<"openai.types.responses.responses_client_event_param:ResponseCreateImage">>) ->
+    #{<<"context_compression">> => raw};
+fields(<<"openai.types.responses.responses_client_event_param:ResponseCreateModeration">>) ->
+    #{
+        <<"model">> => raw,
+        <<"policy">> =>
+            <<"openai.types.responses.responses_client_event_param:ResponseCreateModerationPolicy">>
+    };
+fields(<<"openai.types.responses.responses_client_event_param:ResponseCreateModerationPolicy">>) ->
+    #{
+        <<"input">> =>
+            <<"openai.types.responses.responses_client_event_param:ResponseCreateModerationPolicyInput">>,
+        <<"output">> =>
+            <<"openai.types.responses.responses_client_event_param:ResponseCreateModerationPolicyOutput">>
+    };
+fields(
+    <<"openai.types.responses.responses_client_event_param:ResponseCreateModerationPolicyInput">>
+) ->
+    #{<<"mode">> => raw};
+fields(
+    <<"openai.types.responses.responses_client_event_param:ResponseCreateModerationPolicyOutput">>
+) ->
+    #{<<"mode">> => raw};
+fields(<<"openai.types.responses.responses_client_event_param:ResponseCreatePromptCacheOptions">>) ->
+    #{
+        <<"comparison_response_id">> => raw,
+        <<"mode">> => raw,
+        <<"prewarm">> => raw,
+        <<"ttl">> => raw
+    };
+fields(<<"openai.types.responses.responses_client_event_param:ResponseCreateStreamOptions">>) ->
+    #{<<"include_obfuscation">> => raw};
+fields(
+    <<"openai.types.responses.responses_client_event_param:ResponseCreateToolChoiceSpecificProgrammaticToolCallingParam">>
+) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.tool_choice_allowed_param:ToolChoiceAllowedParam">>) ->
+    #{
+        <<"mode">> => raw,
+        <<"tools">> => {list, raw},
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.tool_choice_apply_patch_param:ToolChoiceApplyPatchParam">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.tool_choice_custom_param:ToolChoiceCustomParam">>) ->
+    #{
+        <<"name">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.tool_choice_shell_param:ToolChoiceShellParam">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.tool_choice_types_param:ToolChoiceTypesParam">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.shared_params.reasoning:Reasoning">>) ->
+    #{
+        <<"context">> => raw,
+        <<"effort">> => raw,
+        <<"generate_summary">> => raw,
+        <<"mode">> => raw,
+        <<"summary">> => raw
+    };
+fields(<<"openai.types.beta.beta_response_inject_event_param:BetaResponseInjectEventParam">>) ->
+    #{
+        <<"input">> =>
+            {list,
+                {union, [
+                    <<"openai.types.beta.beta_easy_input_message_param:BetaEasyInputMessageParam">>,
+                    <<"openai.types.beta.beta_response_input_item_param:Message">>,
+                    <<"openai.types.beta.beta_response_output_message_param:BetaResponseOutputMessageParam">>,
+                    <<"openai.types.beta.beta_response_file_search_tool_call_param:BetaResponseFileSearchToolCallParam">>,
+                    <<"openai.types.beta.beta_response_computer_tool_call_param:BetaResponseComputerToolCallParam">>,
+                    <<"openai.types.beta.beta_response_input_item_param:ComputerCallOutput">>,
+                    <<"openai.types.beta.beta_response_function_web_search_param:BetaResponseFunctionWebSearchParam">>,
+                    <<"openai.types.beta.beta_response_function_tool_call_param:BetaResponseFunctionToolCallParam">>,
+                    <<"openai.types.beta.beta_response_input_item_param:FunctionCallOutput">>,
+                    <<"openai.types.beta.beta_response_input_item_param:AgentMessage">>,
+                    <<"openai.types.beta.beta_response_input_item_param:MultiAgentCall">>,
+                    <<"openai.types.beta.beta_response_input_item_param:MultiAgentCallOutput">>,
+                    <<"openai.types.beta.beta_response_input_item_param:ToolSearchCall">>,
+                    <<"openai.types.beta.beta_response_tool_search_output_item_param_param:BetaResponseToolSearchOutputItemParamParam">>,
+                    <<"openai.types.beta.beta_response_input_item_param:AdditionalTools">>,
+                    <<"openai.types.beta.beta_response_configuration_update_item_param_param:BetaResponseConfigurationUpdateItemParamParam">>,
+                    <<"openai.types.beta.beta_response_reasoning_item_param:BetaResponseReasoningItemParam">>,
+                    <<"openai.types.beta.beta_response_compaction_item_param_param:BetaResponseCompactionItemParamParam">>,
+                    <<"openai.types.beta.beta_response_input_item_param:ImageGenerationCall">>,
+                    <<"openai.types.beta.beta_response_code_interpreter_tool_call_param:BetaResponseCodeInterpreterToolCallParam">>,
+                    <<"openai.types.beta.beta_response_input_item_param:LocalShellCall">>,
+                    <<"openai.types.beta.beta_response_input_item_param:LocalShellCallOutput">>,
+                    <<"openai.types.beta.beta_response_input_item_param:ShellCall">>,
+                    <<"openai.types.beta.beta_response_input_item_param:ShellCallOutput">>,
+                    <<"openai.types.beta.beta_response_input_item_param:ApplyPatchCall">>,
+                    <<"openai.types.beta.beta_response_input_item_param:ApplyPatchCallOutput">>,
+                    <<"openai.types.beta.beta_response_input_item_param:McpListTools">>,
+                    <<"openai.types.beta.beta_response_input_item_param:McpApprovalRequest">>,
+                    <<"openai.types.beta.beta_response_input_item_param:McpApprovalResponse">>,
+                    <<"openai.types.beta.beta_response_input_item_param:McpCall">>,
+                    <<"openai.types.beta.beta_response_custom_tool_call_output_param:BetaResponseCustomToolCallOutputParam">>,
+                    <<"openai.types.beta.beta_response_custom_tool_call_param:BetaResponseCustomToolCallParam">>,
+                    <<"openai.types.beta.beta_response_input_item_param:CompactionTrigger">>,
+                    <<"openai.types.beta.beta_response_input_item_param:ItemReference">>,
+                    <<"openai.types.beta.beta_response_input_item_param:Program">>,
+                    <<"openai.types.beta.beta_response_input_item_param:ProgramOutput">>
+                ]}},
+        <<"response_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.beta.beta_response_steer_event_param:BetaResponseSteerEventParam">>) ->
+    #{
+        <<"input">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.beta.beta_response_steer_input_param:ResponseSteerInputItemListMessage">>,
+                        <<"openai.types.beta.beta_response_steer_input_param:ResponseSteerInputItemListFunctionCallOutput">>
+                    ]}}
+            ]},
+        <<"previous_response_id">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.beta.beta_response_steer_input_param:ResponseSteerInputItemListFunctionCallOutput">>
+) ->
+    #{
+        <<"output">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.beta.beta_response_input_text_content_param:BetaResponseInputTextContentParam">>,
+                        <<"openai.types.beta.beta_response_input_image_content_param:BetaResponseInputImageContentParam">>,
+                        <<"openai.types.beta.beta_response_input_file_content_param:BetaResponseInputFileContentParam">>
+                    ]}}
+            ]},
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"agent">> =>
+            <<"openai.types.beta.beta_response_steer_input_param:ResponseSteerInputItemListFunctionCallOutputAgent">>,
+        <<"call_id">> => raw,
+        <<"caller">> =>
+            {union, [
+                <<"openai.types.beta.beta_response_steer_input_param:ResponseSteerInputItemListFunctionCallOutputCallerDirect">>,
+                <<"openai.types.beta.beta_response_steer_input_param:ResponseSteerInputItemListFunctionCallOutputCallerProgram">>
+            ]},
+        <<"name">> => raw,
+        <<"namespace">> => raw,
+        <<"status">> => raw
+    };
+fields(
+    <<"openai.types.beta.beta_response_steer_input_param:ResponseSteerInputItemListFunctionCallOutputAgent">>
+) ->
+    #{<<"agent_name">> => raw};
+fields(
+    <<"openai.types.beta.beta_response_steer_input_param:ResponseSteerInputItemListFunctionCallOutputCallerDirect">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.beta.beta_response_steer_input_param:ResponseSteerInputItemListFunctionCallOutputCallerProgram">>
+) ->
+    #{
+        <<"caller_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.beta.beta_response_steer_input_param:ResponseSteerInputItemListMessage">>) ->
+    #{
+        <<"content">> =>
+            {union, [
+                {list,
+                    {union, [
+                        <<"openai.types.beta.beta_response_input_text_content_param:BetaResponseInputTextContentParam">>,
+                        <<"openai.types.beta.beta_response_input_image_content_param:BetaResponseInputImageContentParam">>,
+                        <<"openai.types.beta.beta_response_input_file_content_param:BetaResponseInputFileContentParam">>
+                    ]}},
+                raw
+            ]},
+        <<"role">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"agent">> =>
+            <<"openai.types.beta.beta_response_steer_input_param:ResponseSteerInputItemListMessageAgent">>,
+        <<"status">> => raw
+    };
+fields(
+    <<"openai.types.beta.beta_response_steer_input_param:ResponseSteerInputItemListMessageAgent">>
+) ->
+    #{<<"agent_name">> => raw};
+fields(<<"openai.types.responses.response_steer_event_param:ResponseSteerEventParam">>) ->
+    #{
+        <<"input">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.responses.response_steer_input_param:ResponseSteerInputItemListMessage">>,
+                        <<"openai.types.responses.response_steer_input_param:ResponseSteerInputItemListFunctionCallOutput">>
+                    ]}}
+            ]},
+        <<"previous_response_id">> => raw,
+        <<"type">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_steer_input_param:ResponseSteerInputItemListFunctionCallOutput">>
+) ->
+    #{
+        <<"output">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.responses.response_input_text_content_param:ResponseInputTextContentParam">>,
+                        <<"openai.types.responses.response_input_image_content_param:ResponseInputImageContentParam">>,
+                        <<"openai.types.responses.response_input_file_content_param:ResponseInputFileContentParam">>
+                    ]}}
+            ]},
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"call_id">> => raw,
+        <<"caller">> =>
+            {union, [
+                <<"openai.types.responses.response_steer_input_param:ResponseSteerInputItemListFunctionCallOutputCallerDirect">>,
+                <<"openai.types.responses.response_steer_input_param:ResponseSteerInputItemListFunctionCallOutputCallerProgram">>
+            ]},
+        <<"name">> => raw,
+        <<"namespace">> => raw,
+        <<"status">> => raw
+    };
+fields(
+    <<"openai.types.responses.response_steer_input_param:ResponseSteerInputItemListFunctionCallOutputCallerDirect">>
+) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.responses.response_steer_input_param:ResponseSteerInputItemListFunctionCallOutputCallerProgram">>
+) ->
+    #{
+        <<"caller_id">> => raw,
+        <<"type">> => raw
+    };
+fields(<<"openai.types.responses.response_steer_input_param:ResponseSteerInputItemListMessage">>) ->
+    #{
+        <<"content">> =>
+            {union, [
+                {list,
+                    {union, [
+                        <<"openai.types.responses.response_input_text_content_param:ResponseInputTextContentParam">>,
+                        <<"openai.types.responses.response_input_image_content_param:ResponseInputImageContentParam">>,
+                        <<"openai.types.responses.response_input_file_content_param:ResponseInputFileContentParam">>
+                    ]}},
+                raw
+            ]},
+        <<"role">> => raw,
+        <<"type">> => raw,
+        <<"id">> => raw,
+        <<"status">> => raw
     };
 fields(_) ->
     #{}.

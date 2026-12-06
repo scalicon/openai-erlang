@@ -1,0 +1,1034 @@
+{
+  "reference_version": "3.52.0",
+  "reference_sha": "311924f055110122991cc23b988a1836793551a1",
+  "kind": "offline pure helpers; no live",
+  "query": [
+    {
+      "case": 0,
+      "params": {
+        "array": [
+          1,
+          null,
+          false,
+          0,
+          "",
+          "two words",
+          "é+/"
+        ],
+        "nested": {
+          "bool": false,
+          "text": "Привіт 世界",
+          "null": null
+        }
+      },
+      "array_format": "repeat",
+      "nested_format": "brackets",
+      "items": [
+        [
+          "array",
+          "1"
+        ],
+        [
+          "array",
+          "false"
+        ],
+        [
+          "array",
+          "0"
+        ],
+        [
+          "array",
+          ""
+        ],
+        [
+          "array",
+          "two words"
+        ],
+        [
+          "array",
+          "é+/"
+        ],
+        [
+          "nested[bool]",
+          "false"
+        ],
+        [
+          "nested[text]",
+          "Привіт 世界"
+        ]
+      ],
+      "string": "array=1&array=false&array=0&array=&array=two+words&array=%C3%A9%2B%2F&nested%5Bbool%5D=false&nested%5Btext%5D=%D0%9F%D1%80%D0%B8%D0%B2%D1%96%D1%82+%E4%B8%96%E7%95%8C"
+    },
+    {
+      "case": 0,
+      "params": {
+        "array": [
+          1,
+          null,
+          false,
+          0,
+          "",
+          "two words",
+          "é+/"
+        ],
+        "nested": {
+          "bool": false,
+          "text": "Привіт 世界",
+          "null": null
+        }
+      },
+      "array_format": "repeat",
+      "nested_format": "dots",
+      "items": [
+        [
+          "array",
+          "1"
+        ],
+        [
+          "array",
+          "false"
+        ],
+        [
+          "array",
+          "0"
+        ],
+        [
+          "array",
+          ""
+        ],
+        [
+          "array",
+          "two words"
+        ],
+        [
+          "array",
+          "é+/"
+        ],
+        [
+          "nested.bool",
+          "false"
+        ],
+        [
+          "nested.text",
+          "Привіт 世界"
+        ]
+      ],
+      "string": "array=1&array=false&array=0&array=&array=two+words&array=%C3%A9%2B%2F&nested.bool=false&nested.text=%D0%9F%D1%80%D0%B8%D0%B2%D1%96%D1%82+%E4%B8%96%E7%95%8C"
+    },
+    {
+      "case": 0,
+      "params": {
+        "array": [
+          1,
+          null,
+          false,
+          0,
+          "",
+          "two words",
+          "é+/"
+        ],
+        "nested": {
+          "bool": false,
+          "text": "Привіт 世界",
+          "null": null
+        }
+      },
+      "array_format": "comma",
+      "nested_format": "brackets",
+      "items": [
+        [
+          "array",
+          "1,false,0,,two words,é+/"
+        ],
+        [
+          "nested[bool]",
+          "false"
+        ],
+        [
+          "nested[text]",
+          "Привіт 世界"
+        ]
+      ],
+      "string": "array=1%2Cfalse%2C0%2C%2Ctwo+words%2C%C3%A9%2B%2F&nested%5Bbool%5D=false&nested%5Btext%5D=%D0%9F%D1%80%D0%B8%D0%B2%D1%96%D1%82+%E4%B8%96%E7%95%8C"
+    },
+    {
+      "case": 0,
+      "params": {
+        "array": [
+          1,
+          null,
+          false,
+          0,
+          "",
+          "two words",
+          "é+/"
+        ],
+        "nested": {
+          "bool": false,
+          "text": "Привіт 世界",
+          "null": null
+        }
+      },
+      "array_format": "comma",
+      "nested_format": "dots",
+      "items": [
+        [
+          "array",
+          "1,false,0,,two words,é+/"
+        ],
+        [
+          "nested.bool",
+          "false"
+        ],
+        [
+          "nested.text",
+          "Привіт 世界"
+        ]
+      ],
+      "string": "array=1%2Cfalse%2C0%2C%2Ctwo+words%2C%C3%A9%2B%2F&nested.bool=false&nested.text=%D0%9F%D1%80%D0%B8%D0%B2%D1%96%D1%82+%E4%B8%96%E7%95%8C"
+    },
+    {
+      "case": 0,
+      "params": {
+        "array": [
+          1,
+          null,
+          false,
+          0,
+          "",
+          "two words",
+          "é+/"
+        ],
+        "nested": {
+          "bool": false,
+          "text": "Привіт 世界",
+          "null": null
+        }
+      },
+      "array_format": "indices",
+      "nested_format": "brackets",
+      "items": [
+        [
+          "array[0]",
+          "1"
+        ],
+        [
+          "array[2]",
+          "false"
+        ],
+        [
+          "array[3]",
+          "0"
+        ],
+        [
+          "array[4]",
+          ""
+        ],
+        [
+          "array[5]",
+          "two words"
+        ],
+        [
+          "array[6]",
+          "é+/"
+        ],
+        [
+          "nested[bool]",
+          "false"
+        ],
+        [
+          "nested[text]",
+          "Привіт 世界"
+        ]
+      ],
+      "string": "array%5B0%5D=1&array%5B2%5D=false&array%5B3%5D=0&array%5B4%5D=&array%5B5%5D=two+words&array%5B6%5D=%C3%A9%2B%2F&nested%5Bbool%5D=false&nested%5Btext%5D=%D0%9F%D1%80%D0%B8%D0%B2%D1%96%D1%82+%E4%B8%96%E7%95%8C"
+    },
+    {
+      "case": 0,
+      "params": {
+        "array": [
+          1,
+          null,
+          false,
+          0,
+          "",
+          "two words",
+          "é+/"
+        ],
+        "nested": {
+          "bool": false,
+          "text": "Привіт 世界",
+          "null": null
+        }
+      },
+      "array_format": "indices",
+      "nested_format": "dots",
+      "items": [
+        [
+          "array[0]",
+          "1"
+        ],
+        [
+          "array[2]",
+          "false"
+        ],
+        [
+          "array[3]",
+          "0"
+        ],
+        [
+          "array[4]",
+          ""
+        ],
+        [
+          "array[5]",
+          "two words"
+        ],
+        [
+          "array[6]",
+          "é+/"
+        ],
+        [
+          "nested.bool",
+          "false"
+        ],
+        [
+          "nested.text",
+          "Привіт 世界"
+        ]
+      ],
+      "string": "array%5B0%5D=1&array%5B2%5D=false&array%5B3%5D=0&array%5B4%5D=&array%5B5%5D=two+words&array%5B6%5D=%C3%A9%2B%2F&nested.bool=false&nested.text=%D0%9F%D1%80%D0%B8%D0%B2%D1%96%D1%82+%E4%B8%96%E7%95%8C"
+    },
+    {
+      "case": 0,
+      "params": {
+        "array": [
+          1,
+          null,
+          false,
+          0,
+          "",
+          "two words",
+          "é+/"
+        ],
+        "nested": {
+          "bool": false,
+          "text": "Привіт 世界",
+          "null": null
+        }
+      },
+      "array_format": "brackets",
+      "nested_format": "brackets",
+      "items": [
+        [
+          "array[]",
+          "1"
+        ],
+        [
+          "array[]",
+          "false"
+        ],
+        [
+          "array[]",
+          "0"
+        ],
+        [
+          "array[]",
+          ""
+        ],
+        [
+          "array[]",
+          "two words"
+        ],
+        [
+          "array[]",
+          "é+/"
+        ],
+        [
+          "nested[bool]",
+          "false"
+        ],
+        [
+          "nested[text]",
+          "Привіт 世界"
+        ]
+      ],
+      "string": "array%5B%5D=1&array%5B%5D=false&array%5B%5D=0&array%5B%5D=&array%5B%5D=two+words&array%5B%5D=%C3%A9%2B%2F&nested%5Bbool%5D=false&nested%5Btext%5D=%D0%9F%D1%80%D0%B8%D0%B2%D1%96%D1%82+%E4%B8%96%E7%95%8C"
+    },
+    {
+      "case": 0,
+      "params": {
+        "array": [
+          1,
+          null,
+          false,
+          0,
+          "",
+          "two words",
+          "é+/"
+        ],
+        "nested": {
+          "bool": false,
+          "text": "Привіт 世界",
+          "null": null
+        }
+      },
+      "array_format": "brackets",
+      "nested_format": "dots",
+      "items": [
+        [
+          "array[]",
+          "1"
+        ],
+        [
+          "array[]",
+          "false"
+        ],
+        [
+          "array[]",
+          "0"
+        ],
+        [
+          "array[]",
+          ""
+        ],
+        [
+          "array[]",
+          "two words"
+        ],
+        [
+          "array[]",
+          "é+/"
+        ],
+        [
+          "nested.bool",
+          "false"
+        ],
+        [
+          "nested.text",
+          "Привіт 世界"
+        ]
+      ],
+      "string": "array%5B%5D=1&array%5B%5D=false&array%5B%5D=0&array%5B%5D=&array%5B%5D=two+words&array%5B%5D=%C3%A9%2B%2F&nested.bool=false&nested.text=%D0%9F%D1%80%D0%B8%D0%B2%D1%96%D1%82+%E4%B8%96%E7%95%8C"
+    },
+    {
+      "case": 1,
+      "params": {
+        "empty": [],
+        "float": [
+          1.0,
+          1e-05,
+          1e+16,
+          -0.0,
+          1.125
+        ],
+        "none": null
+      },
+      "array_format": "repeat",
+      "nested_format": "brackets",
+      "items": [
+        [
+          "float",
+          "1.0"
+        ],
+        [
+          "float",
+          "1e-05"
+        ],
+        [
+          "float",
+          "1e+16"
+        ],
+        [
+          "float",
+          "-0.0"
+        ],
+        [
+          "float",
+          "1.125"
+        ]
+      ],
+      "string": "float=1.0&float=1e-05&float=1e%2B16&float=-0.0&float=1.125"
+    },
+    {
+      "case": 1,
+      "params": {
+        "empty": [],
+        "float": [
+          1.0,
+          1e-05,
+          1e+16,
+          -0.0,
+          1.125
+        ],
+        "none": null
+      },
+      "array_format": "repeat",
+      "nested_format": "dots",
+      "items": [
+        [
+          "float",
+          "1.0"
+        ],
+        [
+          "float",
+          "1e-05"
+        ],
+        [
+          "float",
+          "1e+16"
+        ],
+        [
+          "float",
+          "-0.0"
+        ],
+        [
+          "float",
+          "1.125"
+        ]
+      ],
+      "string": "float=1.0&float=1e-05&float=1e%2B16&float=-0.0&float=1.125"
+    },
+    {
+      "case": 1,
+      "params": {
+        "empty": [],
+        "float": [
+          1.0,
+          1e-05,
+          1e+16,
+          -0.0,
+          1.125
+        ],
+        "none": null
+      },
+      "array_format": "comma",
+      "nested_format": "brackets",
+      "items": [
+        [
+          "empty",
+          ""
+        ],
+        [
+          "float",
+          "1.0,1e-05,1e+16,-0.0,1.125"
+        ]
+      ],
+      "string": "empty=&float=1.0%2C1e-05%2C1e%2B16%2C-0.0%2C1.125"
+    },
+    {
+      "case": 1,
+      "params": {
+        "empty": [],
+        "float": [
+          1.0,
+          1e-05,
+          1e+16,
+          -0.0,
+          1.125
+        ],
+        "none": null
+      },
+      "array_format": "comma",
+      "nested_format": "dots",
+      "items": [
+        [
+          "empty",
+          ""
+        ],
+        [
+          "float",
+          "1.0,1e-05,1e+16,-0.0,1.125"
+        ]
+      ],
+      "string": "empty=&float=1.0%2C1e-05%2C1e%2B16%2C-0.0%2C1.125"
+    },
+    {
+      "case": 1,
+      "params": {
+        "empty": [],
+        "float": [
+          1.0,
+          1e-05,
+          1e+16,
+          -0.0,
+          1.125
+        ],
+        "none": null
+      },
+      "array_format": "indices",
+      "nested_format": "brackets",
+      "items": [
+        [
+          "float[0]",
+          "1.0"
+        ],
+        [
+          "float[1]",
+          "1e-05"
+        ],
+        [
+          "float[2]",
+          "1e+16"
+        ],
+        [
+          "float[3]",
+          "-0.0"
+        ],
+        [
+          "float[4]",
+          "1.125"
+        ]
+      ],
+      "string": "float%5B0%5D=1.0&float%5B1%5D=1e-05&float%5B2%5D=1e%2B16&float%5B3%5D=-0.0&float%5B4%5D=1.125"
+    },
+    {
+      "case": 1,
+      "params": {
+        "empty": [],
+        "float": [
+          1.0,
+          1e-05,
+          1e+16,
+          -0.0,
+          1.125
+        ],
+        "none": null
+      },
+      "array_format": "indices",
+      "nested_format": "dots",
+      "items": [
+        [
+          "float[0]",
+          "1.0"
+        ],
+        [
+          "float[1]",
+          "1e-05"
+        ],
+        [
+          "float[2]",
+          "1e+16"
+        ],
+        [
+          "float[3]",
+          "-0.0"
+        ],
+        [
+          "float[4]",
+          "1.125"
+        ]
+      ],
+      "string": "float%5B0%5D=1.0&float%5B1%5D=1e-05&float%5B2%5D=1e%2B16&float%5B3%5D=-0.0&float%5B4%5D=1.125"
+    },
+    {
+      "case": 1,
+      "params": {
+        "empty": [],
+        "float": [
+          1.0,
+          1e-05,
+          1e+16,
+          -0.0,
+          1.125
+        ],
+        "none": null
+      },
+      "array_format": "brackets",
+      "nested_format": "brackets",
+      "items": [
+        [
+          "float[]",
+          "1.0"
+        ],
+        [
+          "float[]",
+          "1e-05"
+        ],
+        [
+          "float[]",
+          "1e+16"
+        ],
+        [
+          "float[]",
+          "-0.0"
+        ],
+        [
+          "float[]",
+          "1.125"
+        ]
+      ],
+      "string": "float%5B%5D=1.0&float%5B%5D=1e-05&float%5B%5D=1e%2B16&float%5B%5D=-0.0&float%5B%5D=1.125"
+    },
+    {
+      "case": 1,
+      "params": {
+        "empty": [],
+        "float": [
+          1.0,
+          1e-05,
+          1e+16,
+          -0.0,
+          1.125
+        ],
+        "none": null
+      },
+      "array_format": "brackets",
+      "nested_format": "dots",
+      "items": [
+        [
+          "float[]",
+          "1.0"
+        ],
+        [
+          "float[]",
+          "1e-05"
+        ],
+        [
+          "float[]",
+          "1e+16"
+        ],
+        [
+          "float[]",
+          "-0.0"
+        ],
+        [
+          "float[]",
+          "1.125"
+        ]
+      ],
+      "string": "float%5B%5D=1.0&float%5B%5D=1e-05&float%5B%5D=1e%2B16&float%5B%5D=-0.0&float%5B%5D=1.125"
+    },
+    {
+      "case": 2,
+      "params": {
+        "matrix": [
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            null
+          ]
+        ],
+        "objects": [
+          {
+            "a": "x"
+          },
+          {
+            "b": false
+          }
+        ]
+      },
+      "array_format": "repeat",
+      "nested_format": "brackets",
+      "items": [
+        [
+          "matrix",
+          "1"
+        ],
+        [
+          "matrix",
+          "2"
+        ],
+        [
+          "matrix",
+          "3"
+        ],
+        [
+          "objects[a]",
+          "x"
+        ],
+        [
+          "objects[b]",
+          "false"
+        ]
+      ],
+      "string": "matrix=1&matrix=2&matrix=3&objects%5Ba%5D=x&objects%5Bb%5D=false"
+    },
+    {
+      "case": 2,
+      "params": {
+        "matrix": [
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            null
+          ]
+        ],
+        "objects": [
+          {
+            "a": "x"
+          },
+          {
+            "b": false
+          }
+        ]
+      },
+      "array_format": "repeat",
+      "nested_format": "dots",
+      "items": [
+        [
+          "matrix",
+          "1"
+        ],
+        [
+          "matrix",
+          "2"
+        ],
+        [
+          "matrix",
+          "3"
+        ],
+        [
+          "objects.a",
+          "x"
+        ],
+        [
+          "objects.b",
+          "false"
+        ]
+      ],
+      "string": "matrix=1&matrix=2&matrix=3&objects.a=x&objects.b=false"
+    },
+    {
+      "case": 2,
+      "params": {
+        "matrix": [
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            null
+          ]
+        ],
+        "objects": [
+          {
+            "a": "x"
+          },
+          {
+            "b": false
+          }
+        ]
+      },
+      "array_format": "indices",
+      "nested_format": "brackets",
+      "items": [
+        [
+          "matrix[0][0]",
+          "1"
+        ],
+        [
+          "matrix[0][1]",
+          "2"
+        ],
+        [
+          "matrix[1][0]",
+          "3"
+        ],
+        [
+          "objects[0][a]",
+          "x"
+        ],
+        [
+          "objects[1][b]",
+          "false"
+        ]
+      ],
+      "string": "matrix%5B0%5D%5B0%5D=1&matrix%5B0%5D%5B1%5D=2&matrix%5B1%5D%5B0%5D=3&objects%5B0%5D%5Ba%5D=x&objects%5B1%5D%5Bb%5D=false"
+    },
+    {
+      "case": 2,
+      "params": {
+        "matrix": [
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            null
+          ]
+        ],
+        "objects": [
+          {
+            "a": "x"
+          },
+          {
+            "b": false
+          }
+        ]
+      },
+      "array_format": "indices",
+      "nested_format": "dots",
+      "items": [
+        [
+          "matrix[0][0]",
+          "1"
+        ],
+        [
+          "matrix[0][1]",
+          "2"
+        ],
+        [
+          "matrix[1][0]",
+          "3"
+        ],
+        [
+          "objects[0].a",
+          "x"
+        ],
+        [
+          "objects[1].b",
+          "false"
+        ]
+      ],
+      "string": "matrix%5B0%5D%5B0%5D=1&matrix%5B0%5D%5B1%5D=2&matrix%5B1%5D%5B0%5D=3&objects%5B0%5D.a=x&objects%5B1%5D.b=false"
+    },
+    {
+      "case": 2,
+      "params": {
+        "matrix": [
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            null
+          ]
+        ],
+        "objects": [
+          {
+            "a": "x"
+          },
+          {
+            "b": false
+          }
+        ]
+      },
+      "array_format": "brackets",
+      "nested_format": "brackets",
+      "items": [
+        [
+          "matrix[][]",
+          "1"
+        ],
+        [
+          "matrix[][]",
+          "2"
+        ],
+        [
+          "matrix[][]",
+          "3"
+        ],
+        [
+          "objects[][a]",
+          "x"
+        ],
+        [
+          "objects[][b]",
+          "false"
+        ]
+      ],
+      "string": "matrix%5B%5D%5B%5D=1&matrix%5B%5D%5B%5D=2&matrix%5B%5D%5B%5D=3&objects%5B%5D%5Ba%5D=x&objects%5B%5D%5Bb%5D=false"
+    },
+    {
+      "case": 2,
+      "params": {
+        "matrix": [
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            null
+          ]
+        ],
+        "objects": [
+          {
+            "a": "x"
+          },
+          {
+            "b": false
+          }
+        ]
+      },
+      "array_format": "brackets",
+      "nested_format": "dots",
+      "items": [
+        [
+          "matrix[][]",
+          "1"
+        ],
+        [
+          "matrix[][]",
+          "2"
+        ],
+        [
+          "matrix[][]",
+          "3"
+        ],
+        [
+          "objects[].a",
+          "x"
+        ],
+        [
+          "objects[].b",
+          "false"
+        ]
+      ],
+      "string": "matrix%5B%5D%5B%5D=1&matrix%5B%5D%5B%5D=2&matrix%5B%5D%5B%5D=3&objects%5B%5D.a=x&objects%5B%5D.b=false"
+    }
+  ],
+  "parse": [
+    {
+      "query": "",
+      "expected": {}
+    },
+    {
+      "query": "x=&x=1&x=2&blank=",
+      "expected": {
+        "x": [
+          "1",
+          "2"
+        ]
+      }
+    },
+    {
+      "query": "utf=%D0%9F%D1%80%D0%B8%D0%B2%D1%96%D1%82+%E4%B8%96%E7%95%8C",
+      "expected": {
+        "utf": [
+          "Привіт 世界"
+        ]
+      }
+    },
+    {
+      "query": "flag&other=+&literal=%2B",
+      "expected": {
+        "other": [
+          " "
+        ],
+        "literal": [
+          "+"
+        ]
+      }
+    },
+    {
+      "query": "a%5Bb%5D=1&a%5Bb%5D=2",
+      "expected": {
+        "a[b]": [
+          "1",
+          "2"
+        ]
+      }
+    }
+  ]
+}

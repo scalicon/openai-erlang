@@ -63,7 +63,7 @@ methods(Config) ->
         fun(Row) ->
             lists:foreach(
                 fun(Kind) ->
-                    io:format("stage56 ~s ~p~n", [maps:get(<<"name">>, Row), Kind]),
+                    io:format("agent_fixture ~s ~p~n", [maps:get(<<"name">>, Row), Kind]),
                     with(Row, 200, fun(Client) ->
                         {ok, Container} = call(Client, Row, options(Row, Kind)),
                         Info = observed(),
@@ -71,7 +71,9 @@ methods(Config) ->
                         ?assertEqual(
                             maps:get(<<"method">>, ExpectedRequest), maps:get(method, Info)
                         ),
-                        ?assertEqual(<<"Bearer fake-stage56">>, maps:get(authorization, Info)),
+                        ?assertEqual(
+                            <<"Bearer fake-agent_fixture">>, maps:get(authorization, Info)
+                        ),
                         [ExpectedPath | QueryParts] = binary:split(
                             maps:get(<<"path">>, ExpectedRequest), <<"?">>
                         ),
@@ -143,10 +145,10 @@ errors(Config) ->
             lists:foreach(
                 fun(Kind) ->
                     with(Row, 403, fun(Client) ->
-                        io:format("stage56 error ~s ~s ~p~n", [
+                        io:format("agent_fixture error ~s ~s ~p~n", [
                             maps:get(<<"name">>, Row), maps:get(<<"probe_case">>, Row), Kind
                         ]),
-                        {error, #{status := 403, request_id := <<"req_stage56">>}} = call(
+                        {error, #{status := 403, request_id := <<"req_agent_fixture">>}} = call(
                             Client, Row, options(Row, Kind)
                         ),
                         _ = observed(),
@@ -215,7 +217,7 @@ with(Row, Status, Fun) ->
                         status => Status,
                         headers => #{
                             <<"content-type">> => ContentType,
-                            <<"x-request-id">> => <<"req_stage56">>
+                            <<"x-request-id">> => <<"req_agent_fixture">>
                         },
                         body => Bytes
                     }
@@ -224,7 +226,7 @@ with(Row, Status, Fun) ->
         }
     }),
     {ok, Client} = openai:new(#{
-        api_key => <<"fake-stage56">>,
+        api_key => <<"fake-agent_fixture">>,
         base_url => <<(maps:get(url, Fixture))/binary, "v1">>,
         tls => #{cacerts => maps:get(cacerts, Fixture)},
         trust_env => false,
@@ -274,7 +276,7 @@ parse(_, normal, Value) ->
 parse(Row, header_raw, Raw) ->
     parse(Row, raw, Raw);
 parse(Row, raw, Raw) ->
-    ?assertEqual(<<"req_stage56">>, openai_response:request_id(Raw)),
+    ?assertEqual(<<"req_agent_fixture">>, openai_response:request_id(Raw)),
     case maps:get(<<"streaming">>, Row) of
         false -> ?assertEqual(body_bytes(Row), openai_response:body(Raw));
         true -> ok
@@ -283,7 +285,7 @@ parse(Row, raw, Raw) ->
     ?assertEqual({ok, Value}, openai_response:parse(Raw)),
     Value;
 parse(Row, body, Body) ->
-    ?assertEqual(<<"req_stage56">>, maps:get(request_id, openai_body:metadata(Body))),
+    ?assertEqual(<<"req_agent_fixture">>, maps:get(request_id, openai_body:metadata(Body))),
     {ok, Value} = openai_body:parse(Body),
     ?assertEqual({ok, Value}, openai_body:parse(Body)),
     case maps:get(<<"streaming">>, Row) of
@@ -365,7 +367,7 @@ fixture(Routes, ExtraOptions, Fun) ->
         maps:merge(#{observer => self(), routes => Routes}, ExtraOptions)
     ),
     {ok, Client} = openai:new(#{
-        api_key => <<"fake-stage56">>,
+        api_key => <<"fake-agent_fixture">>,
         base_url => <<(maps:get(url, Fixture))/binary, "v1">>,
         tls => #{cacerts => maps:get(cacerts, Fixture)},
         trust_env => false,
@@ -816,7 +818,9 @@ failed_turn_boundary(Config) ->
                 try
                     {ok, Stream} = openai_agent_stream:with_result_collection(Stream),
                     lists:foreach(
-                        fun(_) -> {ok, _} = openai_stream:next(Stream) end,
+                        fun(_) ->
+                            {ok, _} = openai_stream:next(Stream)
+                        end,
                         lists:seq(1, ManualCount)
                     ),
                     {error, #{kind := failed, partial_result := Partial}} =
@@ -860,7 +864,11 @@ input_idempotency(Config) ->
                         #{
                             input => <<"test">>,
                             idempotency_key => <<"named-key">>,
-                            tool_handlers => #{<<"echo">> => fun(Arguments) -> Arguments end}
+                            tool_handlers => #{
+                                <<"echo">> => fun(Arguments) ->
+                                    Arguments
+                                end
+                            }
                         },
                         #{extra_headers => HeaderOverrides}
                     ),

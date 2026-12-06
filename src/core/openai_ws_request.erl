@@ -5,7 +5,7 @@
 
 -moduledoc "Pure Realtime WSS route, query and header preparation; no HTTP foreign-origin policy.".
 
--export([valid_url/1, prepare/2, headers/3]).
+-export([valid_url/1, prepare/2, prepare/3, headers/3]).
 
 -export_type([options/0, prepared/0]).
 
@@ -52,12 +52,23 @@ valid_url(_) ->
     false.
 
 -spec prepare(openai_client:config(), options()) -> {ok, prepared()} | failure().
-prepare(#{provider := Provider}, _) when Provider =/= null ->
-    failure(unsupported_option);
-prepare(#{workload_identity := Identity}, _) when Identity =/= null ->
-    failure(unsupported_option);
 prepare(Config, Options) ->
+    prepare(Config, Options, realtime).
+
+-doc false.
+-spec prepare(openai_client:config(), options(), realtime | responses) ->
+    {ok, prepared()} | failure().
+prepare(#{provider := Provider}, _, _) when Provider =/= null ->
+    failure(unsupported_option);
+prepare(#{workload_identity := Identity}, _, _) when Identity =/= null ->
+    failure(unsupported_option);
+prepare(Config, Options, Namespace) ->
     try
+        Suffix =
+            case Namespace of
+                realtime -> <<"/realtime">>;
+                responses -> <<"/responses">>
+            end,
         true = is_map(Options),
         case
             lists:all(
@@ -103,7 +114,7 @@ prepare(Config, Options) ->
         {ok, P} = openai_request:prepare(#{
             ref => make_ref(),
             method => get,
-            path => as_https(U#{path => <<Path/binary, "/realtime">>})
+            path => as_https(U#{path => <<Path/binary, Suffix/binary>>})
         }),
         Extra0 = maps:get(extra_query, Options, #{}),
         ok = openai_request:validate_query(Extra0),

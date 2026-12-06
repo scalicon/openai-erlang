@@ -28,10 +28,14 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     metadata/1,
     request_id/1,
     body/1,
+    read/1,
+    text/1,
+    json/1,
     parse/1,
     parsed/1,
     with_parsed/2,
     source_data/1,
+    model/1,
     is_raw/1,
     output_text/1
 ]).
@@ -610,6 +614,16 @@ with_parsed(#{'$openai_response' := true} = R, Values) ->
     {ok, R#{parsed_values => Values}}.
 
 -doc false.
+-spec model(openai:response_value()) -> {ok, response()} | {error, openai:error()}.
+model(#{'$openai_response' := true, mode := Mode, data := _, bytes := _, metadata := _} = Response) ->
+    case Mode of
+        {raw, _} -> error_value(invalid_response);
+        _ -> {ok, Response}
+    end;
+model(_) ->
+    error_value(invalid_response).
+
+-doc false.
 -spec source_data(response()) -> openai_partial_json:value().
 source_data(#{'$openai_response' := true, data := Data}) ->
     Data.
@@ -1086,6 +1100,41 @@ body(#{'$openai_response' := true, bytes := Bytes}) ->
     Bytes;
 body(_) ->
     error_value(invalid_argument).
+
+-doc "Return decoded buffered bytes without altering original body bytes or performing I/O.".
+-spec read(response()) -> {ok, binary()} | {error, openai:error()}.
+read(#{'$openai_response' := true, decoded_bytes := Bytes}) when is_binary(Bytes) ->
+    {ok, Bytes};
+read(Response) ->
+    case {body(Response), metadata(Response)} of
+        {Bytes, #{headers := Headers}} when is_binary(Bytes) ->
+            openai_content:decode(Bytes, Headers);
+        _ ->
+            error_value(invalid_argument)
+    end.
+
+-doc "Decode buffered text using the same finite charset policy as Body; no new codec or I/O.".
+-spec text(response()) -> {ok, binary()} | {error, openai:error()}.
+text(Response) ->
+    case {read(Response), metadata(Response)} of
+        {{ok, Bytes}, #{headers := Headers}} -> openai_text:decode(Bytes, Headers);
+        {{error, _} = Error, _} -> Error;
+        _ -> error_value(invalid_argument)
+    end.
+
+-doc "Decode original JSON data, without model defaults/projections or application validators.".
+-spec json(response()) -> {ok, openai_request:json_value()} | {error, openai:error()}.
+json(Response) ->
+    case read(Response) of
+        {ok, Bytes} ->
+            try
+                {ok, json:decode(openai_text:json_bytes(Bytes))}
+            catch
+                _:_ -> error_value(invalid_response)
+            end;
+        Error ->
+            Error
+    end.
 
 -doc "Parses a buffered raw value with its original mode/metadata; returns {ok, Parsed} or error.".
 -spec parse(response()) -> result() | {ok, openai_page:page()}.

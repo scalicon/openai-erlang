@@ -1,0 +1,203 @@
+{
+  "reference_sha": "311924f055110122991cc23b988a1836793551a1",
+  "kind": "offline reference serializer; no live or networking",
+  "rows": [
+    {
+      "namespace": "stable",
+      "method": "create",
+      "params": {
+        "model": "fixture-model",
+        "input": "Привіт 世界",
+        "stream_id": "lane_fixture",
+        "store": false,
+        "max_output_tokens": 0
+      },
+      "expected": {
+        "type": "response.create",
+        "input": "Привіт 世界",
+        "max_output_tokens": 0,
+        "model": "fixture-model",
+        "store": false,
+        "stream_id": "lane_fixture"
+      }
+    },
+    {
+      "namespace": "stable",
+      "method": "create",
+      "params": {
+        "model": "fixture-model",
+        "background": null,
+        "parallel_tool_calls": false,
+        "metadata": {},
+        "tools": [],
+        "input": []
+      },
+      "expected": {
+        "type": "response.create",
+        "background": null,
+        "input": [],
+        "metadata": {},
+        "model": "fixture-model",
+        "parallel_tool_calls": false,
+        "tools": []
+      }
+    },
+    {
+      "namespace": "stable",
+      "method": "steer",
+      "params": {
+        "input": "next",
+        "previous_response_id": "resp_fixture"
+      },
+      "expected": {
+        "type": "response.steer",
+        "input": "next",
+        "previous_response_id": "resp_fixture"
+      }
+    },
+    {
+      "namespace": "stable",
+      "method": "steer",
+      "params": {
+        "input": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "Привіт"
+              }
+            ]
+          }
+        ],
+        "previous_response_id": "resp_fixture"
+      },
+      "expected": {
+        "type": "response.steer",
+        "input": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "Привіт"
+              }
+            ]
+          }
+        ],
+        "previous_response_id": "resp_fixture"
+      }
+    },
+    {
+      "namespace": "beta",
+      "method": "create",
+      "params": {
+        "model": "fixture-model",
+        "input": "Привіт 世界",
+        "stream_id": "lane_fixture",
+        "store": false,
+        "max_output_tokens": 0
+      },
+      "expected": {
+        "type": "response.create",
+        "input": "Привіт 世界",
+        "max_output_tokens": 0,
+        "model": "fixture-model",
+        "store": false,
+        "stream_id": "lane_fixture"
+      }
+    },
+    {
+      "namespace": "beta",
+      "method": "create",
+      "params": {
+        "model": "fixture-model",
+        "background": null,
+        "parallel_tool_calls": false,
+        "metadata": {},
+        "tools": [],
+        "input": []
+      },
+      "expected": {
+        "type": "response.create",
+        "background": null,
+        "input": [],
+        "metadata": {},
+        "model": "fixture-model",
+        "parallel_tool_calls": false,
+        "tools": []
+      }
+    },
+    {
+      "namespace": "beta",
+      "method": "steer",
+      "params": {
+        "input": "next",
+        "previous_response_id": "resp_fixture"
+      },
+      "expected": {
+        "type": "response.steer",
+        "input": "next",
+        "previous_response_id": "resp_fixture"
+      }
+    },
+    {
+      "namespace": "beta",
+      "method": "steer",
+      "params": {
+        "input": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "Привіт"
+              }
+            ]
+          }
+        ],
+        "previous_response_id": "resp_fixture"
+      },
+      "expected": {
+        "type": "response.steer",
+        "input": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "Привіт"
+              }
+            ]
+          }
+        ],
+        "previous_response_id": "resp_fixture"
+      }
+    },
+    {
+      "namespace": "beta",
+      "method": "inject",
+      "params": {
+        "input": [
+          {
+            "type": "function_call_output",
+            "call_id": "call_fixture",
+            "output": "ok"
+          }
+        ],
+        "response_id": "resp_fixture"
+      },
+      "expected": {
+        "type": "response.inject",
+        "input": [
+          {
+            "type": "function_call_output",
+            "call_id": "call_fixture",
+            "output": "ok"
+          }
+        ],
+        "response_id": "resp_fixture"
+      }
+    }
+  ]
+}

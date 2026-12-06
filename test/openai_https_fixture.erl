@@ -27,6 +27,8 @@
     dns_names => [string()],
     uri_names => [string()],
     plain_http => boolean(),
+    plain_proxy => boolean(),
+    http1_only => boolean(),
     client_auth => boolean(),
     controlled_chat => boolean(),
     controlled_media => boolean(),
@@ -50,7 +52,8 @@
     authorization := binary() | undefined,
     body := binary(),
     connection := pid(),
-    client_certificate := boolean()
+    client_certificate := boolean(),
+    version => cowboy:http_version()
 }.
 -type diagnostic() :: #{
     kind := unknown_route | exhausted_route | request_mismatch,
@@ -61,6 +64,8 @@
     routes := routes(), errors := [diagnostic()], listener_monitor := reference() | undefined
 }.
 -type settings() :: #{
+    plain_proxy => boolean(),
+    http1_only => boolean(),
     data_dir := file:filename_all(),
     observer := pid() | undefined,
     scenario => pid(),
@@ -125,6 +130,7 @@ start_listener(Name, TLS, Settings, Scenario) ->
                 [
                     {"/v1/ws", openai_wss_fixture_handler, Settings},
                     {"/v1/realtime", openai_wss_fixture_handler, Settings},
+                    {"/v1/responses", openai_wss_fixture_handler, Settings},
                     {"/customer/[...]", openai_wss_fixture_handler, Settings},
                     {"/own/[...]", openai_wss_fixture_handler, Settings},
                     {"/v1/ws-reject", openai_wss_fixture_handler, Settings}
@@ -141,11 +147,21 @@ start_listener(Name, TLS, Settings, Scenario) ->
                     #{env => #{dispatch => Dispatch}}
                 );
             #{proxy := _} ->
+                {ProxyTransport, ProxySocketOptions} =
+                    case maps:get(plain_proxy, Settings, false) of
+                        true -> {ranch_tcp, [{ip, {127, 0, 0, 1}}, {port, 0}]};
+                        false -> {ranch_ssl, SocketOpts}
+                    end,
+                ProxyProtocol =
+                    case maps:get(protocol, maps:get(proxy, Settings), connect) of
+                        socks5 -> openai_socks_fixture;
+                        connect -> openai_connect_fixture
+                    end,
                 ranch:start_listener(
                     Name,
-                    ranch_ssl,
-                    #{socket_opts => SocketOpts},
-                    openai_connect_fixture,
+                    ProxyTransport,
+                    #{socket_opts => ProxySocketOptions},
+                    ProxyProtocol,
                     Settings
                 );
             _ ->
@@ -154,11 +170,7 @@ start_listener(Name, TLS, Settings, Scenario) ->
                         true -> [{verify, verify_peer}, {fail_if_no_peer_cert, true}];
                         false -> []
                     end,
-                cowboy:start_tls(
-                    Name,
-                    #{socket_opts => Auth ++ SocketOpts},
-                    #{env => #{dispatch => Dispatch}}
-                )
+                start_origin_listener(Name, Auth ++ SocketOpts, Dispatch, Settings)
         end,
     case Scenario of
         #{scenario := Pid} -> ok = gen_server:call(Pid, {listener, Listener});
@@ -166,7 +178,7 @@ start_listener(Name, TLS, Settings, Scenario) ->
     end,
     Port = integer_to_binary(ranch:get_port(Name)),
     Scheme =
-        case maps:get(plain_http, Settings, false) of
+        case maps:get(plain_http, Settings, false) orelse maps:get(plain_proxy, Settings, false) of
             true -> <<"http">>;
             false -> <<"https">>
         end,
@@ -177,6 +189,29 @@ start_listener(Name, TLS, Settings, Scenario) ->
         url => <<Scheme/binary, "://localhost:", Port/binary, "/">>,
         wrong_host => <<Scheme/binary, "://127.0.0.1:", Port/binary, "/">>
     }).
+
+start_origin_listener(Name, SocketOptions, Dispatch, Settings) ->
+    case maps:get(http1_only, Settings, false) of
+        false ->
+            cowboy:start_tls(Name, #{socket_opts => SocketOptions}, #{
+                env => #{dispatch => Dispatch}
+            });
+        true ->
+            ranch:start_listener(
+                Name,
+                ranch_ssl,
+                #{
+                    connection_type => supervisor,
+                    socket_opts => [{alpn_preferred_protocols, [<<"http/1.1">>]} | SocketOptions]
+                },
+                cowboy_tls,
+                #{
+                    connection_type => supervisor,
+                    dynamic_buffer => false,
+                    env => #{dispatch => Dispatch}
+                }
+            )
+    end.
 
 -spec stop(fixture()) -> ok.
 stop(#{listener := Name} = Fixture) ->
@@ -210,7 +245,8 @@ init(Req0, Settings) ->
         authorization => cowboy_req:header(<<"authorization">>, Req),
         body => Body,
         connection => maps:get(pid, Req),
-        client_certificate => maps:get(cert, Req, undefined) =/= undefined
+        client_certificate => maps:get(cert, Req, undefined) =/= undefined,
+        version => cowboy_req:version(Req)
     },
     notify(Settings, {fixture_request, self(), Info}),
     Path = cowboy_req:path(Req),
@@ -236,7 +272,7 @@ respond(<<"/v1/chat/completions">>, Req, _Body, #{controlled_chat := true} = Set
 respond(_, Req, Info, #{scenario := Pid}) ->
     case gen_server:call(Pid, {request, Info}) of
         {ok, #{status := Status, headers := Headers, body := Body}} ->
-            cowboy_req:reply(Status, Headers, Body, Req);
+            fixture_reply(Status, Headers, Body, Req);
         {error, Diagnostic} ->
             Body = iolist_to_binary(io_lib:format("Fixture scenario: ~p", [Diagnostic])),
             cowboy_req:reply(500, #{<<"content-type">> => <<"text/plain">>}, Body, Req)
@@ -344,6 +380,16 @@ captured(Name, Status, Req, Dir) ->
     Headers = maps:get(list_to_binary(Name), json:decode(Metadata)),
     cowboy_req:reply(Status, Headers, Body, Req).
 
+fixture_reply(Status, Headers, Body, Req) ->
+    case maps:take(<<"set-cookie">>, Headers) of
+        error ->
+            cowboy_req:reply(Status, Headers, Body, Req);
+        {SetCookie, OtherHeaders} ->
+            {ok, Name, Value, Attributes} = cow_cookie:parse_set_cookie(SetCookie),
+            CookieRequest = cowboy_req:set_resp_cookie(Name, Value, Req, Attributes),
+            cowboy_req:reply(Status, OtherHeaders, Body, CookieRequest)
+    end.
+
 read_body(Req, Acc) ->
     case cowboy_req:read_body(Req) of
         {ok, Body, Next} -> {iolist_to_binary(lists:reverse([Body | Acc])), Next};
@@ -382,6 +428,9 @@ validate_options(Options) ->
     Valid =
         is_map(Options) andalso
             is_boolean(maps:get(plain_http, Options, false)) andalso
+            is_boolean(maps:get(plain_proxy, Options, false)) andalso
+            is_boolean(maps:get(http1_only, Options, false)) andalso
+            (not maps:get(plain_proxy, Options, false) orelse maps:is_key(proxy, Options)) andalso
             (not maps:get(plain_http, Options, false) orelse
                 (not maps:is_key(proxy, Options) andalso
                     maps:get(client_auth, Options, false) =:= false)) andalso
@@ -397,6 +446,8 @@ validate_options(Options) ->
                         dns_names,
                         uri_names,
                         plain_http,
+                        plain_proxy,
+                        http1_only,
                         controlled_chat,
                         controlled_media,
                         controlled_vector_upload
