@@ -1415,6 +1415,45 @@ writes1024-frame blocks and zero-pads the final complete block. Pull sources
 advance only after writes acknowledge; each supplied item is bounded to50 blocks.
 No automatic speech HTTP request, remote object, file write or native process.
 
+`openai_audio_player:play/2,3` also accepts an immutable buffered Response or a
+Body owned by the calling process. It materializes decoded PCM16 bytes before
+opening the driver, matching the pinned player's buffered-input path. Only
+explicit speech/transcription resource calls create HTTP requests. A Response
+needs no cleanup. Body limits, metadata and existing parse/cache rules remain
+in force; full materialization necessarily holds the complete decoded PCM.
+
+Audio admission is established before materialization. The original Body owner
+services its controlled read while the existing audio worker waits; no opaque
+handle inspection or ownership transfer occurs in the audio code. Source errors,
+including `not_owner`, limits and incomplete PCM frames, precede driver open/write
+and retain the safe error kind and frame-count partial result. Successful EOF
+performs ordinary Body network cleanup, while the handle and cache stay borrowed.
+Playback never calls `openai_body:release/1` on the caller's source.
+
+Cancellation or the explicit audio deadline pauses only that materialization.
+Already decoded/raw prefixes stay in the Body actor; the original owner may
+resume `openai_body:read/1` or parsing without a new HTTP request. This does not
+rewind iterator consumption. While paused, at most the already pending source
+pull may complete into the existing decoder; no further pull is initiated.
+The borrowed Body can therefore retain its own network lease until its owner
+finishes reading or explicitly closes/releases it. Audio cancellation does not
+mean cleanup of that separately owned source. Its existing HTTP budgets keep
+running while materialization is paused. Owner death retains the existing
+Body and audio-worker cleanup rules. No extra process type or registry is added.
+
+If the audio worker dies during materialization, the controlled read pauses and
+playback returns `callback_failed` through the existing monitor/lifecycle cleanup.
+The borrowed Body remains available to its original owner for resume or release;
+worker death does not wait for source EOF or close that separately owned handle.
+
+The optional playback `timeout_ms` is one absolute source-plus-driver budget,
+default `null`;10ms control checks during a pending Body read are not HTTP
+polling/retries or a hidden deadline. Close continues to drain, cancellation is
+separate, and every opened application session still has its independent
+2000ms confirmed-cleanup budget. The Erlang Body cache/resume behavior is an
+intentional ownership adaptation; it does not claim Python stream replay or
+native device conformance.
+
 ## WSS reconnect and credential refresh
 
 Azure recovery retains original connection options separately from the prepared

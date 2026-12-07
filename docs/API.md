@@ -2514,8 +2514,8 @@ resource endpoint or native backend.
 | `openai_audio_pcm:float32(PCM)` | `{ok, FloatPCM}` or safe error; accepts int16/float32. |
 | `openai_audio_pcm:frame_bytes(Format)` | Bytes per frame for an already valid format; this low-level helper does not validate its argument. |
 | `openai_audio_player:new(Client, Definition)` | `{ok, Player}` or safe error; borrowed application driver. |
-| `openai_audio_player:play(Player, PCM)` | `ok` or safe partial error; a binary source means mono24kHz PCM16. |
-| `openai_audio_player:play_stream(Player, Pull)` | Pull returns `{ok, PCM, NextPull}`, `eof` or error; finite backpressure. |
+| `openai_audio_player:play(Player, Source)` (`/3` with Options) | `ok` or safe partial error. Source is PCM, binary, immutable Response or a Body owned by the caller. Binary/Response/Body bytes mean mono24kHz little-endian PCM16. |
+| `openai_audio_player:play_stream(Player, Pull)` (`/3` with Options) | Pull returns `{ok, PCM, NextPull}`, `eof` or error; finite backpressure. This array/pull path does not accept a Body as a chunk. |
 | `openai_audio_input:cancel/1`, `openai_audio_player:cancel/1` | Cooperative cancellation, separate from close. |
 | `openai_audio_input:close/1`, `openai_audio_player:close/1` | `{ok, #{status := closed | draining}}` or safe error. |
 
@@ -2525,6 +2525,19 @@ Input defaults: `int16`,1 channel,24000Hz. Player defaults: `float32`,1 channel,
 sample_rate => Rate}`. Capture supports int8/uint8/int16/int32/float32; playback
 accepts int16/float32. Record options are `timeout_ms` (default `null`),
 `cancelled` and `should_record` zero-argument boolean callbacks, and `return_pcm`.
+
+Playback Options accepts only `timeout_ms` (milliseconds, default `null`,0 is an
+immediate deadline) and `cancelled => fun() -> boolean() end`. The same absolute
+budget covers source materialization and driver effects; it never restarts at
+playback. Other options are rejected before source reads or device effects.
+Lazy Body reading runs in its original owner after audio admission. The SDK
+does not transfer ownership or release the borrowed Body. See
+[audio source ownership and cancellation](CONTRACTS.md#application-audio-drivers).
+
+Playback returns `openai_audio_driver:error()`: common SDK errors or a safe audio
+error containing `partial => #{frames => Count}`. Unconfirmed application-session
+cleanup instead includes `cleanup => unconfirmed` and `partial_result` and makes
+the handle unavailable for reuse. Session tokens and callback data are omitted.
 
 The driver contains function-valued keys `open(Format, Control)/2 -> {ok, Session}`,
 `read(Session, Frames, Control)/3 -> {ok, Bytes} | eof | error` for capture or

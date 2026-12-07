@@ -7,7 +7,19 @@
 
 -export([new/3, run/4, close/2, cancel/2]).
 
--export_type([definition/0, options/0]).
+-export_type([definition/0, options/0, error/0]).
+
+-type error() ::
+    openai:error()
+    | #{
+        kind := atom(), message := binary(), partial := #{frames := non_neg_integer()}
+    }
+    | #{
+        kind := cleanup_timeout,
+        message := binary(),
+        cleanup := unconfirmed,
+        partial_result := map()
+    }.
 
 -type definition() :: #{
     driver := map(),
@@ -66,8 +78,14 @@ cancel(Handle, Kind) -> openai_tool_lifecycle:audio_operation(Handle, Kind, canc
 
 -spec run(openai_tool_lifecycle:handle(), audio_input | audio_player, term(), options()) -> term().
 run(Handle, Kind, Action, Options) when is_map(Options) ->
+    Allowed =
+        [timeout_ms, cancelled] ++
+            case Kind of
+                audio_input -> [should_record, return_pcm];
+                _ -> []
+            end,
     Valid =
-        maps:keys(Options) -- [timeout_ms, cancelled, should_record, return_pcm] =:= [] andalso
+        maps:keys(Options) -- Allowed =:= [] andalso
             openai_timeout:valid_duration(maps:get(timeout_ms, Options, null)) andalso
             is_boolean(maps:get(return_pcm, Options, false)) andalso
             lists:all(
@@ -106,7 +124,12 @@ start(Invocation, Action) ->
         ParentMonitor = monitor(process, Parent),
         receive
             {Ref, start} ->
-                Result = perform(Invocation#{owner => Parent}, Action),
+                Result = perform(
+                    Invocation#{
+                        owner => Parent, owner_monitor => ParentMonitor, source_ref => Ref
+                    },
+                    Action
+                ),
                 Parent ! {Ref, self(), Result};
             {Ref, abort} ->
                 ok;
@@ -140,6 +163,12 @@ start(Invocation, Action) ->
 
 await_worker(Worker, Monitor, Ref) ->
     receive
+        {Ref, Worker, {read_audio_source, Source, Check}} ->
+            SourceResult = openai_body:read_controlled(Source, fun() ->
+                source_worker_check(Worker, Check)
+            end),
+            Worker ! {Ref, audio_source_result, SourceResult},
+            await_worker(Worker, Monitor, Ref);
         {Ref, Worker, Result} ->
             receive
                 {'DOWN', Monitor, process, Worker, normal} -> Result;
@@ -147,6 +176,22 @@ await_worker(Worker, Monitor, Ref) ->
             end;
         {'DOWN', Monitor, process, Worker, _} ->
             failure(callback_failed)
+    end.
+
+source_worker_check(Worker, Check) ->
+    case is_process_alive(Worker) of
+        false ->
+            {error, callback_failed};
+        true ->
+            case Check() of
+                ok ->
+                    case is_process_alive(Worker) of
+                        true -> ok;
+                        false -> {error, callback_failed}
+                    end;
+                Error ->
+                    Error
+            end
     end.
 
 perform(Invocation, Action) ->
@@ -200,10 +245,25 @@ cleanup(Driver, Session) ->
 
 prepare(record, _) ->
     record;
-prepare({play, #{data := _} = PCM}, State) ->
+prepare({play, #{data := _, dtype := _, channels := _} = PCM}, State) ->
     prepare_pcm(PCM, State);
 prepare({play, Bytes}, State) when is_binary(Bytes) ->
     prepare_pcm(#{data => Bytes, dtype => int16, channels => 1, sample_rate => 24000}, State);
+prepare({play, Source}, State) ->
+    Owner = maps:get(owner, State),
+    Monitor = maps:get(owner_monitor, State),
+    Ref = maps:get(source_ref, State),
+    Owner ! {Ref, self(), {read_audio_source, Source, fun() -> source_check(State) end}},
+    receive
+        {Ref, audio_source_result, {ok, Bytes}} ->
+            prepare_pcm(
+                #{data => Bytes, dtype => int16, channels => 1, sample_rate => 24000}, State
+            );
+        {Ref, audio_source_result, {error, #{kind := Kind}}} ->
+            fail(Kind, State);
+        {'DOWN', Monitor, process, Owner, _} ->
+            fail(cancelled, State)
+    end;
 prepare({stream, Pull}, _) when is_function(Pull, 0) -> {stream, Pull};
 prepare(_, State) ->
     fail(invalid_argument, State).
@@ -314,6 +374,8 @@ stream(Pull, Buffer, Session, State) ->
     kind := atom(),
     options := map(),
     owner := pid(),
+    owner_monitor := reference(),
+    source_ref := reference(),
     token := reference()
 }.
 
@@ -406,6 +468,13 @@ check(State) ->
             fail(cancelled, State);
         _ ->
             fail(invalid_callback, State)
+    end.
+
+source_check(State) ->
+    try check(State) of
+        ok -> ok
+    catch
+        throw:{audio_error, Kind, _} -> {error, Kind}
     end.
 
 callback(Fun, Arguments) ->

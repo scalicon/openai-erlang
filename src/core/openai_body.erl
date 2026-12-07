@@ -14,6 +14,7 @@
     valid_limits/1,
     configure_agent_stream/2,
     read/1,
+    read_controlled/2,
     text/1,
     json/1,
     parse/1, parse/2,
@@ -175,6 +176,51 @@ cached(R, Mode, Parser, Limits0) ->
 -spec read(body()) -> {ok, binary()} | {error, openai:error()}.
 read(Body) ->
     call(Body, read).
+
+-doc false.
+-spec read_controlled(body() | openai_response:response(), fun(() -> ok | {error, atom()})) ->
+    {ok, binary()} | {error, openai:error()}.
+read_controlled(#{'$openai_body' := true, pid := Pid, ref := Ref} = Body, Check) when
+    is_pid(Pid), node(Pid) =:= node(), is_function(Check, 0)
+->
+    case Check() of
+        ok ->
+            Ticket = make_ref(),
+            Request = gen_server:send_request(Pid, {body, Ref, {controlled_read, Ticket}}),
+            controlled_wait(Body, Ticket, Request, Check);
+        {error, Kind} when is_atom(Kind) -> error_value(Kind);
+        _ ->
+            error_value(invalid_argument)
+    end;
+read_controlled(Response, Check) when is_function(Check, 0) ->
+    case Check() of
+        ok -> openai_response:read(Response);
+        {error, Kind} when is_atom(Kind) -> error_value(Kind);
+        _ -> error_value(invalid_argument)
+    end;
+read_controlled(_, _) ->
+    error_value(invalid_argument).
+
+controlled_wait(Body, Ticket, Request, Check) ->
+    case gen_server:wait_response(Request, 10) of
+        {reply, Result} ->
+            Result;
+        {error, _} ->
+            error_value(closed);
+        timeout ->
+            case Check() of
+                ok ->
+                    controlled_wait(Body, Ticket, Request, Check);
+                {error, Kind} when is_atom(Kind) ->
+                    _ = call(Body, {pause_controlled_read, Ticket}),
+                    _ = gen_server:receive_response(Request, 0),
+                    error_value(Kind);
+                _ ->
+                    _ = call(Body, {pause_controlled_read, Ticket}),
+                    _ = gen_server:receive_response(Request, 0),
+                    error_value(invalid_argument)
+            end
+    end.
 
 -doc "Read decoded UTF-8 text using the supported HTTP charset subset.".
 -spec text(body()) -> {ok, binary()} | {error, openai:error()}.
@@ -485,6 +531,8 @@ init({Owner, Ref, Client, Request, Options, Mode}) ->
         consumed => undefined,
         reader_generation => undefined,
         operation => undefined,
+        controlled_read => undefined,
+        read_prefix => undefined,
         decoder => undefined,
         raw_count => 0,
         decoded_count => 0,
@@ -658,6 +706,24 @@ owner_call(read, _, #{cache := Cache} = S) when is_binary(Cache) ->
     {reply, {ok, Cache}, S};
 owner_call(read, From, S) ->
     start_complete(read, From, S);
+owner_call({controlled_read, Ticket}, From, S) ->
+    case owner_call(read, From, S) of
+        {noreply, New} -> {noreply, New#{controlled_read := Ticket}};
+        Reply -> Reply
+    end;
+owner_call(
+    {pause_controlled_read, Ticket},
+    _,
+    #{
+        controlled_read := Ticket, operation := {complete, From, read, Parts, Raw}
+    } = S
+) ->
+    gen_server:reply(From, error_value(cancelled)),
+    {reply, ok, S#{
+        operation := undefined, controlled_read := undefined, read_prefix := {Parts, Raw}
+    }};
+owner_call({pause_controlled_read, _}, _, S) ->
+    {reply, ok, S};
 owner_call({next, Reader}, From, S) ->
     start_reader(Reader, From, S);
 owner_call(cursor_next, From, S) ->
@@ -702,6 +768,17 @@ parse_start(Mode, From, S) ->
 
 start_complete(Kind, From, #{operation := undefined, consumed := undefined, closed := false} = S) ->
     {noreply, advance(S#{consumed := complete, operation := {complete, From, Kind, [], []}})};
+start_complete(
+    Kind,
+    From,
+    #{
+        operation := undefined, consumed := complete, closed := false, read_prefix := {Parts, Raw}
+    } = S
+) ->
+    {noreply,
+        advance(S#{
+            read_prefix := undefined, operation := {complete, From, Kind, Parts, Raw}
+        })};
 start_complete(_, _, #{operation := Op} = S) when Op =/= undefined ->
     {reply, error_value(concurrent_read), S};
 start_complete(_, _, #{consumed := Consumed} = S) when Consumed =/= undefined ->
@@ -775,6 +852,8 @@ start_reader(Reader, From, #{operation := undefined} = S) ->
 start_reader(_, _, S) ->
     {reply, error_value(concurrent_read), S}.
 
+advance(#{operation := undefined} = S) ->
+    S;
 advance(#{pending := P} = S) when P =/= undefined ->
     S;
 advance(#{operation := {reader, _, #{kind := raw}}, eof := true} = S) ->
@@ -822,7 +901,8 @@ complete_eof(#{operation := {complete, From, Kind, Parts, Raw}} = S) ->
     New0 = S#{
         cache := iolist_to_binary(lists:reverse(Parts)),
         raw_cache := iolist_to_binary(lists:reverse(Raw)),
-        operation := undefined
+        operation := undefined,
+        controlled_read := undefined
     },
     {Closed, New} = close_network(New0),
     case Closed of
@@ -1065,6 +1145,12 @@ network_reply({ok, Bytes}, S) when is_binary(Bytes) ->
                             decoder := openai_content:push(Bytes, maps:get(decoder, New)),
                             operation := {complete, From, Kind, Parts, [Bytes | Raw]}
                         })};
+                undefined when is_tuple(map_get(read_prefix, New)) ->
+                    {Parts, Raw} = maps:get(read_prefix, New),
+                    {noreply, New#{
+                        read_prefix := {Parts, [Bytes | Raw]},
+                        decoder := openai_content:push(Bytes, maps:get(decoder, New))
+                    }};
                 _ ->
                     {noreply,
                         advance(New#{decoder := openai_content:push(Bytes, maps:get(decoder, New))})}

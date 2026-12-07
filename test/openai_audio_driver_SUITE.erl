@@ -8,6 +8,14 @@
 -include_lib("stdlib/include/assert.hrl").
 
 -export([
+    public_audio_roundtrip/1,
+    response_body_sources/1,
+    body_source_cancel_resume/1,
+    body_source_worker_death/1,
+    body_source_failure_cleanup/1,
+    body_source_owner_death/1
+]).
+-export([
     stream_float32_bound/1,
     all/0,
     suite/0,
@@ -29,6 +37,12 @@
 
 all() ->
     [
+        public_audio_roundtrip,
+        response_body_sources,
+        body_source_cancel_resume,
+        body_source_worker_death,
+        body_source_failure_cleanup,
+        body_source_owner_death,
         stream_float32_bound,
         pcm_extrema,
         deadline_after_callback,
@@ -569,3 +583,559 @@ assert_no_sample_walk() ->
             error(converted_before_bound)
     after 0 -> ok
     end.
+
+-doc "Public buffered Response and lazy Body inputs decode identical PCM bytes, preserve metadata/repeated reads and remain borrowed after playback, including gzip input.".
+response_body_sources(_) ->
+    Samples = <<-32768:16/little-signed, 32767:16/little-signed>>,
+    lists:foreach(
+        fun(Encoding) ->
+            Wire =
+                case Encoding of
+                    identity -> Samples;
+                    gzip -> zlib:gzip(Samples)
+                end,
+            Headers = #{
+                <<"content-type">> => <<"application/octet-stream">>,
+                <<"x-request-id">> => <<"req_audio_source">>,
+                <<"content-encoding">> => atom_to_binary(Encoding)
+            },
+            Step = #{response => #{status => 200, headers => Headers, body => Wire}},
+            with_audio_fixture(#{routes => #{<<"/v1/pcm">> => [Step, Step]}}, fun(Client) ->
+                Counter = atomics:new(4, []),
+                {ok, Player} = openai_audio_player:new(Client, #{driver => source_driver(Counter)}),
+                {ok, Response} = openai:get(Client, <<"/pcm">>, #{response_mode => binary}),
+                Meta = openai_response:metadata(Response),
+                ok = openai_audio_player:play(Player, Response),
+                assert_source_samples(Counter),
+                ?assertEqual({ok, Samples}, openai_response:read(Response)),
+                ?assertEqual(Meta, openai_response:metadata(Response)),
+                {ok, ResponseBody} = openai:get(Client, <<"/pcm">>, #{
+                    response_mode => {body, binary}
+                }),
+                BodyMeta = openai_body:metadata(ResponseBody),
+                try
+                    ok = openai_audio_player:play(Player, ResponseBody),
+                    assert_source_samples(Counter),
+                    ?assertEqual({ok, Samples}, openai_body:read(ResponseBody)),
+                    ?assertEqual({ok, Samples}, openai_body:read(ResponseBody)),
+                    ?assertEqual(BodyMeta, openai_body:metadata(ResponseBody)),
+                    ?assertEqual(2, atomics:get(Counter, 1)),
+                    ?assertEqual(2, atomics:get(Counter, 2)),
+                    ?assertEqual(2, atomics:get(Counter, 3)),
+                    ?assertEqual(2, atomics:get(Counter, 4)),
+                    ?assertEqual(true, openai_body:is_closed(ResponseBody)),
+                    {ok, _} = openai_audio_player:close(Player),
+                    ?assertEqual({ok, Samples}, openai_body:read(ResponseBody))
+                after
+                    ok = openai_body:release(ResponseBody)
+                end
+            end)
+        end,
+        [identity, gzip]
+    ).
+
+-doc "Cancel only the admitted audio materialization: no device opens, foreign reads cannot borrow ownership, partial decoded/raw bytes resume without a second HTTP request, and admission is reusable.".
+body_source_cancel_resume(_) ->
+    with_audio_fixture(#{observer => self()}, fun(Client) ->
+        Counter = atomics:new(4, []),
+        {ok, Player} = openai_audio_player:new(Client, #{driver => source_driver(Counter)}),
+        {ok, ResponseBody} = openai:get(Client, <<"/chunks">>, #{response_mode => {body, binary}}),
+        Handler = audio_stream_handler(),
+        try
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                audio_boundary_call(openai_audio_player, play, [
+                    Player, ResponseBody, #{return_pcm => true}
+                ])
+            ),
+            ?assertMatch(
+                {error, #{kind := not_owner}},
+                result(
+                    async(fun() ->
+                        openai_audio_player:play(Player, ResponseBody)
+                    end)
+                )
+            ),
+            Prefix = <<-32768:16/little-signed>>,
+            Tail = <<32767:16/little-signed>>,
+            Handler ! {chunk, Prefix},
+            Meta = openai_body:metadata(ResponseBody),
+            Parent = self(),
+            Canceller = async(fun() ->
+                await_audio_source(ResponseBody, erlang:monotonic_time(millisecond) + 2000),
+                await_audio_prefix(ResponseBody, erlang:monotonic_time(millisecond) + 2000),
+                ?assertMatch({error, #{kind := busy}}, openai_audio_player:play(Player, Prefix)),
+                ok = openai_audio_player:cancel(Player),
+                Parent ! source_cancelled,
+                ok
+            end),
+            ?assertMatch(
+                {error, #{kind := cancelled, partial := #{frames := 0}}},
+                openai_audio_player:play(Player, ResponseBody)
+            ),
+            ?assertEqual(ok, result(Canceller)),
+            receive
+                source_cancelled -> ok
+            after 1000 -> error(no_cancel)
+            end,
+            ?assertEqual(0, atomics:get(Counter, 1)),
+            ?assertEqual(false, openai_body:is_closed(ResponseBody)),
+            ?assertEqual(Meta, openai_body:metadata(ResponseBody)),
+            Handler ! {finish, Tail},
+            ?assertEqual({ok, <<Prefix/binary, Tail/binary>>}, openai_body:read(ResponseBody)),
+            ?assertEqual({ok, <<Prefix/binary, Tail/binary>>}, openai_body:read(ResponseBody)),
+            ok = openai_audio_player:play(Player, ResponseBody),
+            ?assertEqual(1, atomics:get(Counter, 1)),
+            ?assertEqual(1, atomics:get(Counter, 4)),
+            {ok, _} = openai_audio_player:close(Player)
+        after
+            ok = openai_body:release(ResponseBody)
+        end
+    end).
+
+-doc "An audio worker killed after confirmed partial Body materialization promptly releases admission without opening a driver or releasing the borrowed source; its owner resumes exact bytes and reuses playback with an empty reply/monitor mailbox.".
+body_source_worker_death(_) ->
+    with_audio_fixture(#{observer => self()}, fun(Client) ->
+        Parent = self(),
+        Counter = atomics:new(4, []),
+        Announced = atomics:new(1, []),
+        Prefix = <<-32768:16/little-signed>>,
+        Tail = <<32767:16/little-signed>>,
+        {ok, Player} = openai_audio_player:new(Client, #{driver => source_driver(Counter)}),
+        {Owner, OwnerMonitor, _} =
+            Job = async(fun() ->
+                {ok, ResponseBody} = openai:get(Client, <<"/chunks">>, #{
+                    response_mode => {body, binary}
+                }),
+                try
+                    Metadata = openai_body:metadata(ResponseBody),
+                    Parent ! {source_owner, self(), ResponseBody},
+                    receive
+                        start_playback -> ok
+                    end,
+                    Cancelled = fun() ->
+                        case atomics:compare_exchange(Announced, 1, 0, 1) of
+                            ok ->
+                                Parent ! {materializing_worker, self()},
+                                ok;
+                            _ ->
+                                ok
+                        end,
+                        false
+                    end,
+                    Playback = openai_audio_player:play(Player, ResponseBody, #{
+                        cancelled => Cancelled
+                    }),
+                    {messages, Messages} = process_info(self(), messages),
+                    Parent ! {playback_returned, Playback, Messages},
+                    receive
+                        resume_source -> ok
+                    end,
+                    ?assertEqual(false, openai_body:is_closed(ResponseBody)),
+                    ?assertEqual(Metadata, openai_body:metadata(ResponseBody)),
+                    ?assertEqual(
+                        {ok, <<Prefix/binary, Tail/binary>>}, openai_body:read(ResponseBody)
+                    ),
+                    ?assertEqual(
+                        {ok, <<Prefix/binary, Tail/binary>>}, openai_body:read(ResponseBody)
+                    ),
+                    ok = openai_audio_player:play(Player, ResponseBody),
+                    {messages, FinalMessages} = process_info(self(), messages),
+                    ?assertEqual([], FinalMessages),
+                    ok
+                after
+                    ok = openai_body:release(ResponseBody)
+                end
+            end),
+        try
+            ResponseBody =
+                receive
+                    {source_owner, Owner, Source} -> Source
+                after 2000 -> error(no_source_owner)
+                end,
+            Handler = audio_stream_handler(),
+            Handler ! {chunk, Prefix},
+            Owner ! start_playback,
+            Worker =
+                receive
+                    {materializing_worker, Materializer} -> Materializer
+                after 2000 -> error(no_audio_worker)
+                end,
+            ?assertNotEqual(Owner, Worker),
+            await_audio_source(ResponseBody, erlang:monotonic_time(millisecond) + 2000),
+            await_audio_prefix(ResponseBody, erlang:monotonic_time(millisecond) + 2000),
+            WorkerMonitor = monitor(process, Worker),
+            exit(Worker, kill),
+            receive
+                {'DOWN', WorkerMonitor, process, Worker, killed} -> ok
+            after 2000 -> error(audio_worker_survived)
+            end,
+            receive
+                {playback_returned, Playback, Messages} ->
+                    ?assertMatch({error, #{kind := callback_failed}}, Playback),
+                    ?assertEqual([], Messages)
+            after 2000 -> error(audio_admission_stuck_after_worker_death)
+            end,
+            ?assertEqual(0, atomics:get(Counter, 1)),
+            ?assertEqual(0, atomics:get(Counter, 2)),
+            ?assertEqual(false, openai_body:is_closed(ResponseBody)),
+            Handler ! {finish, Tail},
+            Owner ! resume_source,
+            ?assertEqual(ok, result(Job)),
+            assert_source_samples(Counter),
+            ?assertEqual(1, atomics:get(Counter, 1)),
+            ?assertEqual(1, atomics:get(Counter, 2)),
+            ?assertEqual(1, atomics:get(Counter, 3)),
+            ?assertEqual(1, atomics:get(Counter, 4)),
+            receive
+                {fixture_request, _, #{path := <<"/v1/chunks">>}} -> ok
+            after 2000 -> error(no_original_source_request)
+            end,
+            receive
+                {fixture_request, _, _} -> error(unexpected_second_source_request)
+            after 0 -> ok
+            end
+        after
+            case is_process_alive(Owner) of
+                true ->
+                    exit(Owner, kill),
+                    receive
+                        {'DOWN', OwnerMonitor, process, Owner, _} -> ok
+                    end;
+                false ->
+                    ok
+            end,
+            demonitor(OwnerMonitor, [flush]),
+            {ok, _} = openai_audio_player:close(Player)
+        end
+    end).
+
+-doc "A finite audio deadline pauses borrowed Body reading; source limits and malformed PCM fail before device effects. Each handle can be closed/reused and Body metadata/cache remains with its owner.".
+body_source_failure_cleanup(_) ->
+    with_audio_fixture(#{observer => self()}, fun(Client) ->
+        Counter = atomics:new(4, []),
+        {ok, Player} = openai_audio_player:new(Client, #{driver => source_driver(Counter)}),
+        {ok, ResponseBody} = openai:get(Client, <<"/chunks">>, #{response_mode => {body, binary}}),
+        Handler = audio_stream_handler(),
+        try
+            ?assertMatch(
+                {error, #{kind := timeout}},
+                openai_audio_player:play(Player, ResponseBody, #{timeout_ms => 40})
+            ),
+            ?assertEqual(false, openai_body:is_closed(ResponseBody)),
+            Handler ! {finish, <<1, 0>>},
+            ?assertEqual({ok, <<1, 0>>}, openai_body:read(ResponseBody))
+        after
+            ok = openai_body:release(ResponseBody)
+        end,
+        {ok, OddBody} = openai:get(Client, <<"/chunks">>, #{response_mode => {body, binary}}),
+        OddHandler = audio_stream_handler(),
+        OddHandler ! {finish, <<1, 2, 3>>},
+        try
+            ?assertMatch(
+                {error, #{kind := invalid_argument}}, openai_audio_player:play(Player, OddBody)
+            ),
+            ?assertEqual({ok, <<1, 2, 3>>}, openai_body:read(OddBody))
+        after
+            ok = openai_body:release(OddBody)
+        end,
+        lists:foreach(
+            fun(Limit) ->
+                {ok, LimitedBody} = openai:get(
+                    Client,
+                    <<"/chunks">>,
+                    #{response_mode => {body, binary}, body_limits => #{Limit => 1}}
+                ),
+                LimitedHandler = audio_stream_handler(),
+                LimitedHandler ! {finish, <<1, 0>>},
+                try
+                    ?assertMatch(
+                        {error, #{kind := body_too_large}},
+                        openai_audio_player:play(Player, LimitedBody)
+                    ),
+                    ?assertEqual(true, openai_body:is_closed(LimitedBody))
+                after
+                    ok = openai_body:release(LimitedBody)
+                end
+            end,
+            [raw_bytes, decoded_bytes]
+        ),
+        ?assertEqual(0, atomics:get(Counter, 1)),
+        ok = openai_audio_player:play(Player, <<1, 0>>),
+        ?assertEqual(1, atomics:get(Counter, 1)),
+        {ok, _} = openai_audio_player:close(Player)
+    end).
+
+-doc "Owner death during a borrowed Body read ends the Body and the registered audio worker before Client cleanup; the native driver is never opened.".
+body_source_owner_death(_) ->
+    with_audio_fixture(#{observer => self()}, fun(Client) ->
+        Counter = atomics:new(4, []),
+        {ok, Player} = openai_audio_player:new(Client, #{driver => source_driver(Counter)}),
+        Parent = self(),
+        {Owner, OwnerMonitor} = spawn_monitor(fun() ->
+            {ok, ResponseBody} = openai:get(Client, <<"/chunks">>, #{
+                response_mode => {body, binary}
+            }),
+            Parent ! {source_body, ResponseBody},
+            _ = openai_audio_player:play(Player, ResponseBody)
+        end),
+        ResponseBody =
+            receive
+                {source_body, Body} -> Body
+            after 2000 -> error(no_source_body)
+            end,
+        _Handler = audio_stream_handler(),
+        await_audio_source(ResponseBody, erlang:monotonic_time(millisecond) + 2000),
+        BodyState = audio_body_state(ResponseBody),
+        #{pid := BodyPid} = binary_to_term(term_to_binary(ResponseBody), [safe]),
+        BodyMonitor = monitor(process, BodyPid),
+        Driver = maps:get(driver, BodyState),
+        DriverMonitor = monitor(process, Driver),
+        exit(Owner, kill),
+        receive
+            {'DOWN', OwnerMonitor, process, Owner, killed} -> ok
+        after 2000 -> error(owner_alive)
+        end,
+        receive
+            {'DOWN', BodyMonitor, process, BodyPid, _} -> ok
+        after 2000 -> error(source_alive)
+        end,
+        receive
+            {'DOWN', DriverMonitor, process, Driver, _} -> ok
+        after 2000 -> error(source_driver_alive)
+        end,
+        await_audio_closed(Player, erlang:monotonic_time(millisecond) + 2000),
+        ?assertEqual(0, atomics:get(Counter, 1)),
+        {ok, _} = openai_audio_player:close(Player)
+    end).
+
+source_driver(Counter) ->
+    Parent = self(),
+    #{
+        open => fun(_, _) ->
+            atomics:add(Counter, 1, 1),
+            {ok, make_ref()}
+        end,
+        write => fun(_, Bytes, _) ->
+            atomics:add(Counter, 2, 1),
+            Parent ! {audio_source_written, Counter, Bytes},
+            ok
+        end,
+        stop => fun(_) ->
+            atomics:add(Counter, 3, 1),
+            ok
+        end,
+        await_closed => fun(_, 2000) ->
+            atomics:add(Counter, 4, 1),
+            ok
+        end
+    }.
+
+with_audio_fixture(Settings, Fun) ->
+    {ok, _} = application:ensure_all_started(cowboy),
+    Fixture = openai_https_fixture:start(Settings),
+    {ok, Client} = openai:new(#{
+        api_key => <<"fake-audio-source">>,
+        trust_env => false,
+        max_retries => 0,
+        base_url => <<(maps:get(url, Fixture))/binary, "v1">>,
+        tls => #{cacerts => maps:get(cacerts, Fixture)}
+    }),
+    try
+        Result = Fun(Client),
+        ok = openai_https_fixture:assert_complete(Fixture),
+        Result
+    after
+        ok = openai:close(Client),
+        ok = openai_https_fixture:stop(Fixture)
+    end.
+
+audio_stream_handler() ->
+    receive
+        {fixture_stream, Handler} -> Handler
+    after 2000 -> error(no_stream_handler)
+    end.
+
+%% Test-only state observation; production code never inspects opaque handles.
+-spec audio_body_state(openai_body:body()) -> map().
+audio_body_state(ResponseBody) ->
+    #{pid := BodyPid} = binary_to_term(term_to_binary(ResponseBody), [safe]),
+    sys:get_state(BodyPid).
+
+await_audio_source(ResponseBody, Deadline) ->
+    case maps:get(operation, audio_body_state(ResponseBody)) of
+        {complete, _, read, _, _} ->
+            ok;
+        _ ->
+            true = erlang:monotonic_time(millisecond) < Deadline,
+            erlang:yield(),
+            await_audio_source(ResponseBody, Deadline)
+    end.
+
+await_audio_closed(Player, Deadline) ->
+    case openai_audio_player:close(Player) of
+        {ok, #{status := draining}} ->
+            true = erlang:monotonic_time(millisecond) < Deadline,
+            erlang:yield(),
+            await_audio_closed(Player, Deadline);
+        {ok, #{status := closed}} ->
+            ok
+    end.
+
+await_audio_prefix(ResponseBody, Deadline) ->
+    case maps:get(decoded_count, audio_body_state(ResponseBody)) of
+        Count when Count > 0 -> ok;
+        _ ->
+            true = erlang:monotonic_time(millisecond) < Deadline,
+            erlang:yield(),
+            await_audio_prefix(ResponseBody, Deadline)
+    end.
+
+assert_source_samples(Counter) ->
+    receive
+        {audio_source_written, Counter, <<
+            -1.000030517578125:32/little-float, 1.0:32/little-float, Padding/binary
+        >>} ->
+            ?assertEqual(binary:copy(<<0>>, 1022 * 4), Padding)
+    after 2000 -> error(no_source_pcm_samples)
+    end.
+
+%% Invalid arguments intentionally cross the dynamic public API boundary.
+audio_boundary_call(Module, Function, Arguments) ->
+    erlang:apply(Module, Function, Arguments).
+
+-doc "Complete public local audio path: record WAV, upload via transcriptions, then speech normal/raw/Body into playback with exact PCM and request/metadata checks; no device or external API.".
+public_audio_roundtrip(_) ->
+    Samples = <<-32768:16/little-signed, 32767:16/little-signed>>,
+    SpeechStep = #{
+        response => #{
+            status => 200,
+            headers => #{
+                <<"content-type">> => <<"application/octet-stream">>,
+                <<"x-request-id">> => <<"req_pcm">>
+            },
+            body => Samples
+        }
+    },
+    TranscriptionStep = #{
+        response => #{
+            status => 200,
+            headers => #{<<"content-type">> => <<"application/json">>},
+            body => <<"{\"text\":\"fixture transcription\"}">>
+        }
+    },
+    with_audio_fixture(
+        #{
+            observer => self(),
+            routes => #{
+                <<"/v1/audio/transcriptions">> => [TranscriptionStep],
+                <<"/v1/audio/speech">> => lists:duplicate(3, SpeechStep)
+            }
+        },
+        fun(Client) ->
+            InputCounter = atomics:new(2, []),
+            InputDriver = capture_driver(InputCounter, fun(_, _, _) ->
+                case get(audio_capture_done) of
+                    true ->
+                        eof;
+                    _ ->
+                        put(audio_capture_done, true),
+                        {ok, Samples}
+                end
+            end),
+            {ok, Input} = openai_audio_input:new(Client, #{driver => InputDriver}),
+            PlaybackCounter = atomics:new(4, []),
+            {ok, Player} = openai_audio_player:new(Client, #{
+                driver => source_driver(PlaybackCounter)
+            }),
+            try
+                {ok, Upload = {<<"audio.wav">>, WavBytes, <<"audio/wav">>}} = openai_audio_input:record(
+                    Input, #{}
+                ),
+                {ok, Transcription} = openai_audio_transcriptions:create(
+                    Client,
+                    #{model => <<"whisper-1">>, file => Upload}
+                ),
+                ?assertMatch(
+                    #{<<"text">> := <<"fixture transcription">>},
+                    openai_response:to_map(Transcription)
+                ),
+                receive
+                    {fixture_request, _, #{
+                        path := <<"/v1/audio/transcriptions">>, headers := Headers, body := Body
+                    }} ->
+                        ?assertNotEqual(
+                            nomatch,
+                            binary:match(
+                                maps:get(<<"content-type">>, Headers), <<"multipart/form-data;">>
+                            )
+                        ),
+                        ?assertNotEqual(nomatch, binary:match(Body, WavBytes)),
+                        ?assertNotEqual(nomatch, binary:match(Body, <<"filename=\"audio.wav\"">>)),
+                        ?assertNotEqual(nomatch, binary:match(Body, <<"whisper-1">>))
+                after 2000 -> error(no_wav_upload)
+                end,
+                Params = #{
+                    model => <<"gpt-4o-mini-tts">>,
+                    input => <<"Fixture audio.">>,
+                    voice => <<"coral">>,
+                    response_format => <<"pcm">>
+                },
+                lists:foreach(
+                    fun(Mode) ->
+                        {ok, Source} = openai_audio_speech:create(Client, Params, #{
+                            response_mode => Mode
+                        }),
+                        try
+                            ok = openai_audio_player:play(Player, Source),
+                            assert_source_samples(PlaybackCounter),
+                            receive
+                                {fixture_request, _, #{
+                                    path := <<"/v1/audio/speech">>, body := JSON
+                                }} ->
+                                    ?assertEqual(
+                                        #{
+                                            <<"model">> => <<"gpt-4o-mini-tts">>,
+                                            <<"input">> => <<"Fixture audio.">>,
+                                            <<"voice">> => <<"coral">>,
+                                            <<"response_format">> => <<"pcm">>
+                                        },
+                                        json:decode(JSON)
+                                    )
+                            after 2000 -> error(no_speech_request)
+                            end,
+                            case Mode of
+                                {body, binary} ->
+                                    ?assertEqual({ok, Samples}, openai_body:read(Source)),
+                                    ?assertEqual({ok, Samples}, openai_body:read(Source)),
+                                    ?assertMatch(
+                                        #{request_id := <<"req_pcm">>}, openai_body:metadata(Source)
+                                    );
+                                {raw, binary} ->
+                                    ?assertEqual({ok, Samples}, openai_response:read(Source)),
+                                    ?assertMatch(
+                                        #{request_id := <<"req_pcm">>},
+                                        openai_response:metadata(Source)
+                                    );
+                                binary ->
+                                    ?assertEqual(Samples, Source)
+                            end
+                        after
+                            case Mode of
+                                {body, binary} -> ok = openai_body:release(Source);
+                                _ -> ok
+                            end
+                        end
+                    end,
+                    [binary, {raw, binary}, {body, binary}]
+                ),
+                ?assertEqual(1, atomics:get(InputCounter, 1)),
+                ?assertEqual(1, atomics:get(InputCounter, 2)),
+                ?assertEqual(3, atomics:get(PlaybackCounter, 3)),
+                ?assertEqual(3, atomics:get(PlaybackCounter, 4))
+            after
+                {ok, _} = openai_audio_input:close(Input),
+                {ok, _} = openai_audio_player:close(Player)
+            end
+        end
+    ).

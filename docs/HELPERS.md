@@ -1122,24 +1122,56 @@ automatic server truncation/context management is rejected.
 
 ## Application audio capture and playback
 
-Application audio callbacks perform no SDK HTTP requests, retries, discovery or
-remote cleanup. They are independent from the speech/transcription resource APIs.
+Application audio callbacks perform no implicit SDK HTTP requests, retries,
+discovery or remote cleanup. Capture returns a WAV tuple usable by the existing
+transcription upload API; playback accepts bytes, buffered Response or a borrowed
+Body returned by the existing speech API with `response_format => <<"pcm">>`.
 Native microphone/playback integration is not supplied. See
 [audio driver API](API.md#audio-application-drivers) and its
 [resource contract](CONTRACTS.md#application-audio-drivers).
 
 ```erlang
-PCM = #{data => <<-32768:16/little-signed, 32767:16/little-signed>>,
-    dtype => int16, channels => 1, sample_rate => 24000},
+PCM = #{
+    data => <<-32768:16/little-signed, 32767:16/little-signed>>,
+    dtype => int16,
+    channels => 1,
+    sample_rate => 24000
+},
 {ok, {<<"audio.wav">>, WavBytes, <<"audio/wav">>}} = openai_audio_input:to_wav(PCM),
 byte_size(WavBytes).
 ```
 
-`record/2` and `play/2` use an explicit borrowed application driver; `close/1`
-does not close that driver. Errors retain safe frame-count partial results,
+`openai_audio_input:record/2` and `openai_audio_player:play/2,3` use an explicit borrowed application driver;
+`openai_audio_input:close/1` and `openai_audio_player:close/1` do not close that driver. Errors retain safe frame-count partial results,
 without session tokens or callback data. A cleanup failure is unconfirmed and
 prevents handle reuse. Pull playback does not fetch another item while a write
 is unacknowledged. It does not execute native programs or open devices itself.
 
 The [synthetic callback example](../examples/README.md#application-audio-callbacks)
 performs local capture/conversion/playback without a device or HTTP request.
+
+For an already created Player and Client, the explicit speech→play path is:
+
+```erlang
+{ok, ResponseBody} = openai_audio_speech:create(
+    Client,
+    #{
+        model => <<"gpt-4o-mini-tts">>,
+        input => <<"Hello.">>,
+        voice => <<"coral">>,
+        response_format => <<"pcm">>
+    },
+    #{response_mode => {body, binary}}
+),
+try
+    ok = openai_audio_player:play(Player, ResponseBody, #{timeout_ms => 5000})
+after
+    ok = openai_body:release(ResponseBody)
+end.
+```
+
+Prerequisites: a Client, a Player with application callbacks and authorization
+for the explicit speech request. WAV/MP3 response bytes are not PCM samples;
+request PCM or decode the file format outside this helper. No native device
+backend is bundled. The [local HTTP audio example](../examples/README.md#local-audio-http-roundtrip)
+executes capture→transcription and speech normal/raw/Body→play with fake credentials.
