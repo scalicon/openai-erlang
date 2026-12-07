@@ -22,9 +22,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Run checks
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           rebar3 fmt --check
           rebar3 as test do check, ct
           escript tools/test_inventory.escript

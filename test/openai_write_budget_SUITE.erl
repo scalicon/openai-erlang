@@ -74,11 +74,7 @@ blocked({Route, Action}) ->
             %% Pause this fixture's owned TLS reader/TCP port, never an SDK process,
             %% so the kernel receive window actually applies backpressure.
             [TCPPort] = socket_ports(Socket),
-            Receiver =
-                case element(3, Socket) of
-                    Pid when is_pid(Pid) -> Pid;
-                    [Pid | _] -> Pid
-                end,
+            [Receiver | _] = socket_pids(element(3, Socket)),
             ok = sys:suspend(Receiver),
             try
                 ok = inet:setopts(TCPPort, [{active, false}, {recbuf, 1024}]),

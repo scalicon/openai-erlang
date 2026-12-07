@@ -493,14 +493,12 @@ handle_kinds(Config) ->
         {Name, fun forbidden_callback/1}
      || Name <- [click, double_click, drag, keypress, move, scroll, type, wait]
     ]),
-    {ok, Computer} = openai_computer_tools:new(
-        Client,
-        ComputerDriverDefinition = #{
-            driver => ComputerDriver#{
-                screenshot => fun forbidden_callback/0
-            }
+    ComputerDriverDefinition = #{
+        driver => ComputerDriver#{
+            screenshot => fun forbidden_callback/0
         }
-    ),
+    },
+    {ok, Computer} = openai_computer_tools:new(Client, ComputerDriverDefinition),
     ?assert(maps:is_key(driver, ComputerDriverDefinition)),
     {ok, Decisions} = openai_decisions_runner:new(Client, #{
         observe => fun forbidden_callback/0,
