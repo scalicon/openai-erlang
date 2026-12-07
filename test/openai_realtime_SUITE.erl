@@ -5,8 +5,17 @@
 
 -include_lib("stdlib/include/assert.hrl").
 
+-export([provider_routing_reference/1, azure_model_reconnect/1]).
 -export([suite/0, all/0, init_per_testcase/2, end_per_testcase/2]).
--export([responses_frames/1]).
+-export([
+    proxy_wss/1,
+    reconnect_auth_denial/1,
+    workload_reconnect/1,
+    provider_reconnect/1,
+    responses_frames/1,
+    reconnect_callbacks/1,
+    reconnect_abort_and_security/1
+]).
 -export([
     pending_send_termination/1,
     pending_send_close/1,
@@ -47,6 +56,14 @@ suite() ->
 
 all() ->
     [
+        provider_routing_reference,
+        proxy_wss,
+        reconnect_auth_denial,
+        workload_reconnect,
+        provider_reconnect,
+        azure_model_reconnect,
+        reconnect_callbacks,
+        reconnect_abort_and_security,
         responses_frames,
         pending_send_termination,
         pending_send_close,
@@ -993,17 +1010,22 @@ validation(_) ->
     with_connection(fun(F, C, #{connection := Conn, peer_handler_pid := _H, driver_pid := _D}) ->
         lists:foreach(
             fun(O) ->
-                ?assertMatch({error, _}, openai_realtime:connect(C, O))
+                ?assertMatch({error, _}, boundary_call(openai_realtime, connect, [C, O]))
             end,
             [
                 #{websocket_connection_options => #{max_size => null}},
                 #{on_reconnecting => true},
-                #{max_retries => 1},
+                #{max_retries => -1},
                 #{model => null}
             ]
         ),
         {ok, P} = openai:copy(C, #{proxy => <<"https://localhost:443">>}),
-        ?assertMatch({error, #{kind := unsupported_option}}, openai_realtime:connect(P, #{})),
+        ?assertMatch(
+            {error, #{kind := unsupported_option}},
+            boundary_call(openai_realtime, connect, [
+                P, #{websocket_connection_options => #{unsupported => true}}
+            ])
+        ),
         Parent = self(),
         {ok, PB} = openai:copy(P, #{
             api_key => fun() ->
@@ -1011,20 +1033,16 @@ validation(_) ->
                 <<"fake">>
             end
         }),
-        ?assertMatch({error, #{kind := unsupported_option}}, openai_realtime:connect(PB, #{})),
+        ?assertMatch(
+            {error, #{kind := unsupported_option}},
+            boundary_call(openai_realtime, connect, [
+                PB, #{websocket_connection_options => #{unsupported => true}}
+            ])
+        ),
         receive
             forbidden_callback -> error(callback_before_validation)
         after 0 -> ok
         end,
-        {ok, CC} = openai_client:config(C),
-        Transport = maps:get(transport, CC),
-        ?assertMatch(
-            {error, #{kind := unsupported_option}},
-            openai_ws_request:prepare(
-                CC#{transport := Transport#{tls := [{certs_keys, []} | maps:get(tls, Transport)]}},
-                #{}
-            )
-        ),
         lists:foreach(
             fun(URL) ->
                 ?assertMatch(
@@ -1376,3 +1394,561 @@ responses_fixture_client(Fixture) ->
         base_url => <<(maps:get(url, Fixture))/binary, "v1">>,
         tls => #{cacerts => maps:get(cacerts, Fixture)}
     }).
+
+-doc "Opt-in reconnect preserves the handle, refreshes API-key callbacks, replaces extra query/headers as complete sets and never replays sent frames; raw event bytes remain unchanged.".
+reconnect_callbacks(_) ->
+    with_fixture(fun(Fixture) ->
+        Counter = atomics:new(1, []),
+        Parent = self(),
+        Key = fun() ->
+            N = atomics:add_get(Counter, 1, 1),
+            <<"fake-reconnect-", (integer_to_binary(N))/binary>>
+        end,
+        {ok, Client} = openai:new((options(Fixture))#{api_key := Key}),
+        Callback = fun(Event) ->
+            Parent ! {reconnecting, Event},
+            #{
+                extra_query => #{<<"fresh">> => <<"yes">>},
+                extra_headers => [{<<"x-reconnected">>, <<"yes">>}]
+            }
+        end,
+        try
+            {ok, Connection} = openai_realtime:connect(Client, #{
+                model => <<"fixture">>,
+                on_reconnecting => Callback,
+                initial_delay_ms => 0,
+                max_delay_ms => 0
+            }),
+            try
+                {First, _} = handshake(),
+                ok = openai_realtime_connection:send_raw(Connection, {text, <<"before">>}),
+                ?assertEqual(
+                    {ok, <<"before">>}, openai_realtime_connection:recv_bytes(Connection, 2000)
+                ),
+                observed(First, {text, <<"before">>}),
+                First ! {send, {close, 1011, <<"retry">>}},
+                receive
+                    {reconnecting, #{
+                        attempt := 1, max_attempts := 5, delay_ms := 0, close_code := 1011
+                    }} ->
+                        ok
+                after 2000 -> error(no_reconnect_callback)
+                end,
+                {Second, Request} = handshake(),
+                ?assertNotEqual(First, Second),
+                ?assertEqual(
+                    <<"Bearer fake-reconnect-2">>,
+                    maps:get(<<"authorization">>, maps:get(headers, Request))
+                ),
+                ?assertEqual(<<"yes">>, maps:get(<<"x-reconnected">>, maps:get(headers, Request))),
+                ?assertNotEqual(nomatch, binary:match(maps:get(query, Request), <<"fresh=yes">>)),
+                Second ! {send, {text, <<"{\"type\":\"session.created\"}">>}},
+                ?assertEqual(
+                    {ok, <<"{\"type\":\"session.created\"}">>},
+                    openai_realtime_connection:recv_bytes(Connection, 2000)
+                ),
+                receive
+                    {fixture_ws, Second, {text, <<"before">>}} -> error(frame_replayed)
+                after 0 -> ok
+                end,
+                ok = openai_realtime_connection:send_raw(Connection, {text, <<"after">>}),
+                ?assertEqual(
+                    {ok, <<"after">>}, openai_realtime_connection:recv_bytes(Connection, 2000)
+                )
+            after
+                ok = openai_realtime_connection:close(Connection)
+            end
+        after
+            ok = openai:close(Client)
+        end
+    end).
+
+-doc "Abort closes without another handshake; initial401 and certificate hostname failures never invoke reconnect merely because a transport failure resembles1006.".
+reconnect_abort_and_security(_) ->
+    with_fixture(fun(Fixture) ->
+        Parent = self(),
+        {ok, Client} = openai:new(options(Fixture)),
+        Abort = fun(_) ->
+            Parent ! reconnect_abort,
+            #{abort => true}
+        end,
+        try
+            {ok, Connection} = openai_realtime:connect(Client, #{
+                on_reconnecting => Abort, initial_delay_ms => 0
+            }),
+            {Peer, _} = handshake(),
+            Peer ! {send, {close, 1011, <<"retry">>}},
+            ?assertMatch({error, _}, openai_realtime_connection:recv_bytes(Connection, 2000)),
+            receive
+                reconnect_abort -> ok
+            after 2000 -> error(no_abort_callback)
+            end,
+            ok = openai_realtime_connection:close(Connection),
+            Callback = fun(_) ->
+                Parent ! forbidden_reconnect,
+                null
+            end,
+            ?assertMatch(
+                {error, #{status := 401}},
+                openai_realtime:connect(Client, #{
+                    extra_query => #{<<"reject">> => <<"401">>}, on_reconnecting => Callback
+                })
+            ),
+            {ok, WrongHost} = openai:copy(Client, #{
+                base_url => <<(maps:get(wrong_host, Fixture))/binary, "v1">>
+            }),
+            ?assertMatch(
+                {error, _}, openai_realtime:connect(WrongHost, #{on_reconnecting => Callback})
+            ),
+            receive
+                forbidden_reconnect -> error(security_failure_retried)
+            after 0 -> ok
+            end
+        after
+            ok = openai:close(Client)
+        end
+    end).
+
+-doc "Azure deployment/version routing and provider credentials apply to each verified WSS handshake; callbacks refresh after Client close and frames are never replayed. Bedrock SigV4 remains distinct from Bearer authentication.".
+provider_reconnect(_) ->
+    lists:foreach(
+        fun(Kind) ->
+            with_fixture(fun(Fixture) ->
+                Counter = atomics:new(1, []),
+                Token = fun() ->
+                    N = atomics:add_get(Counter, 1, 1),
+                    <<"fake-provider-", (integer_to_binary(N))/binary>>
+                end,
+                Base = <<(maps:get(url, Fixture))/binary, "v1">>,
+                Common = options(Fixture),
+                {ok, Client} =
+                    case Kind of
+                        azure ->
+                            openai_azure:new((maps:remove(api_key, Common))#{
+                                base_url => Base,
+                                azure_ad_token_provider => Token,
+                                api_version => <<"2026-test">>
+                            });
+                        vertex ->
+                            {ok, Provider} = openai_providers:vertex(#{
+                                base_url => Base, token_provider => Token
+                            }),
+                            openai:new((maps:without([api_key, base_url], Common))#{
+                                provider => Provider
+                            });
+                        bedrock ->
+                            {ok, Provider} = openai_providers:bedrock(#{
+                                base_url => Base, region => <<"us-east-1">>, token_provider => Token
+                            }),
+                            openai:new((maps:without([api_key, base_url], Common))#{
+                                provider => Provider
+                            });
+                        sigv4 ->
+                            {ok, Provider} = openai_providers:bedrock(#{
+                                base_url => Base,
+                                region => <<"us-east-1">>,
+                                access_key_id => <<"fake-access">>,
+                                secret_access_key => <<"fake-secret">>
+                            }),
+                            openai:new((maps:without([api_key, base_url], Common))#{
+                                provider => Provider
+                            })
+                    end,
+                try
+                    {ok, Connection} = openai_realtime:connect(Client, #{
+                        model => <<"fixture-model">>,
+                        on_reconnecting => fun(_) -> null end,
+                        initial_delay_ms => 0,
+                        max_delay_ms => 0
+                    }),
+                    try
+                        {First, Request} = handshake(),
+                        check_provider_handshake(Kind, 1, Request),
+                        ok = openai:close(Client),
+                        First ! {send, {close, 1011, <<"recover">>}},
+                        {Second, NextRequest} = handshake(),
+                        ?assertNotEqual(First, Second),
+                        check_provider_handshake(Kind, 2, NextRequest),
+                        Second ! {send, {text, <<"reconnected">>}},
+                        ?assertEqual(
+                            {ok, <<"reconnected">>},
+                            openai_realtime_connection:recv_bytes(Connection, 2000)
+                        ),
+                        ok = openai_realtime_connection:send_raw(
+                            Connection, {text, <<"provider-alive">>}
+                        ),
+                        ?assertEqual(
+                            {ok, <<"provider-alive">>},
+                            openai_realtime_connection:recv_bytes(Connection, 2000)
+                        )
+                    after
+                        ok = openai_realtime_connection:close(Connection)
+                    end
+                after
+                    ok = openai:close(Client)
+                end
+            end)
+        end,
+        [azure, vertex, bedrock, sigv4]
+    ).
+
+check_provider_handshake(Kind, Attempt, Request) ->
+    Headers = maps:get(headers, Request),
+    Authorization = maps:get(<<"authorization">>, Headers),
+    case Kind of
+        sigv4 ->
+            ?assertMatch(<<"AWS4-HMAC-SHA256 ", _/binary>>, Authorization),
+            ?assert(maps:is_key(<<"x-amz-date">>, Headers));
+        _ ->
+            ?assertEqual(
+                <<"Bearer fake-provider-", (integer_to_binary(Attempt))/binary>>, Authorization
+            )
+    end,
+    case Kind of
+        azure ->
+            ?assertNotEqual(
+                nomatch, binary:match(maps:get(query, Request), <<"api-version=2026-test">>)
+            ),
+            ?assertNotEqual(
+                nomatch, binary:match(maps:get(query, Request), <<"deployment=fixture-model">>)
+            ),
+            ?assertEqual(nomatch, binary:match(maps:get(query, Request), <<"model=">>));
+        _ ->
+            ok
+    end.
+
+-doc "An explicit borrowed workload auth cache refreshes invalidated tokens before each WSS handshake; API Client close does not close the connection or borrowed auth owner, and final WSS cleanup closes only its private auth context.".
+workload_reconnect(_) ->
+    Counter = atomics:new(1, []),
+    Identity = #{
+        identity_provider_id => <<"idp-fake">>,
+        service_account_id => <<"sa-fake">>,
+        refresh_buffer_seconds => 0,
+        provider => #{
+            token_type => jwt,
+            get_token => fun() ->
+                atomics:add(Counter, 1, 1),
+                <<"fake-subject">>
+            end
+        }
+    },
+    Steps = [
+        #{
+            response => #{
+                status => 200,
+                headers => #{<<"content-type">> => <<"application/json">>},
+                body => iolist_to_binary(
+                    json:encode(#{
+                        <<"access_token">> => Token,
+                        <<"token_type">> => <<"Bearer">>,
+                        <<"expires_in">> => 3600
+                    })
+                )
+            }
+        }
+     || Token <- [<<"fake-workload-1">>, <<"fake-workload-2">>]
+    ],
+    AuthFixture = openai_https_fixture:start(#{routes => #{<<"/oauth/token">> => Steps}}),
+    {ok, Auth} = openai_auth:new(Identity, #{
+        token_exchange_url => <<(maps:get(url, AuthFixture))/binary, "oauth/token">>,
+        trust_env => false,
+        tls => #{cacerts => maps:get(cacerts, AuthFixture)}
+    }),
+    try
+        _ = with_fixture(fun(Fixture) ->
+            {ok, Client} = openai:new((maps:remove(api_key, options(Fixture)))#{
+                workload_identity => Auth
+            }),
+            try
+                {ok, Connection} = openai_realtime:connect(Client, #{
+                    model => <<"fixture">>,
+                    on_reconnecting => fun(_) -> null end,
+                    initial_delay_ms => 0,
+                    max_delay_ms => 0
+                }),
+                try
+                    {First, Request} = handshake(),
+                    ?assertEqual(
+                        <<"Bearer fake-workload-1">>,
+                        maps:get(<<"authorization">>, maps:get(headers, Request))
+                    ),
+                    ok = openai_auth:invalidate_token(Auth),
+                    ok = openai:close(Client),
+                    First ! {send, {close, 1011, <<"refresh">>}},
+                    {Second, Next} = handshake(),
+                    ?assertEqual(
+                        <<"Bearer fake-workload-2">>,
+                        maps:get(<<"authorization">>, maps:get(headers, Next))
+                    ),
+                    Second ! {send, {text, <<"ready">>}},
+                    ?assertEqual(
+                        {ok, <<"ready">>}, openai_realtime_connection:recv_bytes(Connection, 2000)
+                    ),
+                    ?assertEqual(2, atomics:get(Counter, 1))
+                after
+                    ok = openai_realtime_connection:close(Connection)
+                end,
+                {ok, Owner, _, _} = openai_auth:borrowed(Auth),
+                ?assertEqual(false, openai_client:is_closed(Owner))
+            after
+                ok = openai:close(Client)
+            end
+        end),
+        ok = openai_https_fixture:assert_complete(AuthFixture)
+    after
+        ok = openai_auth:close(Auth),
+        ok = openai_https_fixture:stop(AuthFixture)
+    end.
+
+-doc "A recoverable established close permits one new handshake, but an actual HTTP401 during that handshake is terminal and does not trigger another callback or credential/network attempt.".
+reconnect_auth_denial(_) ->
+    with_fixture(fun(Fixture) ->
+        Count = atomics:new(1, []),
+        {ok, Client} = openai:new(options(Fixture)),
+        try
+            {ok, Connection} = openai_realtime:connect(Client, #{
+                on_reconnecting => fun(_) ->
+                    atomics:add(Count, 1, 1),
+                    #{extra_query => #{<<"reject">> => <<"401">>}}
+                end,
+                initial_delay_ms => 0,
+                max_delay_ms => 0
+            }),
+            try
+                {Peer, _} = handshake(),
+                Peer ! {send, {close, 1011, <<"recover">>}},
+                ?assertMatch(
+                    {error, #{status := 401}},
+                    openai_realtime_connection:recv_bytes(Connection, 2000)
+                ),
+                receive
+                    {fixture_ws, _, {request, Request}} ->
+                        ?assertEqual(<<"reject=401">>, maps:get(query, Request))
+                after 2000 -> error(no_rejected_handshake)
+                end,
+                ?assertEqual(1, atomics:get(Count, 1))
+            after
+                ok = openai_realtime_connection:close(Connection)
+            end
+        after
+            ok = openai:close(Client)
+        end
+    end).
+
+-doc "Direct and TLS CONNECT control legs carry target credentials only inside the verified WSS tunnel; proxy credentials are separate, and local roundtrip/close releases the tunnel without HTTP-client injection.".
+proxy_wss(_) ->
+    lists:foreach(
+        fun(Plain) ->
+            with_fixture(fun(Fixture) ->
+                Proxy = openai_https_fixture:start(#{
+                    observer => self(),
+                    plain_proxy => Plain,
+                    proxy => #{
+                        target => maps:get(url, Fixture),
+                        authorization =>
+                            <<"Basic ",
+                                (base64:encode(<<"fake-proxy-user:fake-proxy-password">>))/binary>>
+                    }
+                }),
+                try
+                    ProxyOptions = #{
+                        url => maps:get(url, Proxy),
+                        auth => {<<"fake-proxy-user">>, <<"fake-proxy-password">>}
+                    },
+                    SelectedProxy =
+                        case Plain of
+                            true -> ProxyOptions;
+                            false -> ProxyOptions#{tls => #{cacerts => maps:get(cacerts, Proxy)}}
+                        end,
+                    {ok, Client} = openai:new((options(Fixture))#{proxy => SelectedProxy}),
+                    try
+                        {ok, Connection} = openai_realtime:connect(Client, #{model => <<"fixture">>}),
+                        try
+                            {Peer, Request} = handshake(),
+                            receive
+                                {fixture_connect, _, true} -> ok
+                            after 2000 -> error(proxy_credentials_or_target_headers_wrong)
+                            end,
+                            ?assertEqual(
+                                <<"Bearer fake-test-key">>,
+                                maps:get(<<"authorization">>, maps:get(headers, Request))
+                            ),
+                            ?assertNot(
+                                maps:is_key(<<"proxy-authorization">>, maps:get(headers, Request))
+                            ),
+                            ok = openai_realtime_connection:send_raw(
+                                Connection, {text, <<"tunneled">>}
+                            ),
+                            ?assertEqual(
+                                {ok, <<"tunneled">>},
+                                openai_realtime_connection:recv_bytes(Connection, 2000)
+                            ),
+                            observed(Peer, {text, <<"tunneled">>})
+                        after
+                            ok = openai_realtime_connection:close(Connection)
+                        end
+                    after
+                        ok = openai:close(Client)
+                    end
+                after
+                    ok = openai_https_fixture:stop(Proxy)
+                end
+            end)
+        end,
+        [true, false]
+    ).
+
+-doc "Fifteen saved actual pinned sync/async Azure routes/auth results and21 recoverable codes match Erlang preparation; defaults retain5 attempts/500–8000ms with explicit seconds-to-milliseconds mapping. No HTTP.".
+provider_routing_reference(Config) ->
+    {ok, Bytes} = file:read_file(
+        filename:join(proplists:get_value(data_dir, Config), "provider-recovery.json")
+    ),
+    #{<<"azure">> := Cases, <<"recoverable">> := Codes, <<"defaults">> := Defaults} = json:decode(
+        Bytes
+    ),
+    Policy = openai_ws_reconnect:options(#{}),
+    ?assertEqual(maps:get(<<"max_retries">>, Defaults), maps:get(max_attempts, Policy)),
+    ?assertEqual(
+        trunc(1000 * maps:get(<<"initial_delay">>, Defaults)), maps:get(initial_delay_ms, Policy)
+    ),
+    ?assertEqual(trunc(1000 * maps:get(<<"max_delay">>, Defaults)), maps:get(max_delay_ms, Policy)),
+    lists:foreach(
+        fun(#{<<"code">> := Code, <<"recoverable">> := Recoverable}) ->
+            ?assertEqual(Recoverable, openai_ws_reconnect:recoverable(Code))
+        end,
+        Codes
+    ),
+    Keys = #{
+        <<"api_version">> => api_version,
+        <<"base_url">> => base_url,
+        <<"azure_endpoint">> => azure_endpoint,
+        <<"azure_deployment">> => azure_deployment,
+        <<"websocket_base_url">> => websocket_base_url,
+        <<"default_query">> => default_query,
+        <<"api_key">> => api_key,
+        <<"azure_ad_token">> => azure_ad_token
+    },
+    lists:foreach(
+        fun(
+            #{
+                <<"constructor">> := Constructor,
+                <<"model">> := Model,
+                <<"extra_query">> := Query,
+                <<"url">> := Expected,
+                <<"headers">> := ExpectedHeaders
+            }
+        ) ->
+            Options = maps:from_list([
+                {maps:get(Key, Keys), Value}
+             || {Key, Value} <- maps:to_list(Constructor)
+            ]),
+            {ok, Client} = openai_azure:new(Options#{trust_env => false}),
+            try
+                {ok, ClientConfig} = openai_client:config(Client),
+                {ok, Prepared} = openai_ws_request:prepare(ClientConfig, #{
+                    model => Model, extra_query => Query
+                }),
+                Origin = string:trim(maps:get(url, Prepared), trailing, "/"),
+                ActualURL = uri_string:parse(
+                    <<Origin/binary, (maps:get(target, Prepared))/binary>>
+                ),
+                ExpectedURL = (uri_string:parse(Expected))#{scheme => <<"https">>},
+                ?assertEqual(maps:remove(query, ExpectedURL), maps:remove(query, ActualURL)),
+                ?assertEqual(
+                    lists:sort(uri_string:dissect_query(maps:get(query, ExpectedURL, <<>>))),
+                    lists:sort(uri_string:dissect_query(maps:get(query, ActualURL, <<>>)))
+                ),
+                Credential =
+                    case maps:find(<<"api-key">>, ExpectedHeaders) of
+                        {ok, Value} ->
+                            Value;
+                        error ->
+                            <<"Bearer ", Value/binary>> = maps:get(
+                                <<"authorization">>, ExpectedHeaders
+                            ),
+                            Value
+                    end,
+                {ok, Headers} = openai_ws_auth:headers(ClientConfig, Credential, Prepared),
+                lists:foreach(
+                    fun({Key, HeaderValue}) ->
+                        ?assertEqual(HeaderValue, proplists:get_value(Key, Headers))
+                    end,
+                    maps:to_list(ExpectedHeaders)
+                )
+            after
+                ok = openai:close(Client)
+            end
+        end,
+        Cases
+    ).
+
+%% Deliberately invalid connect options cross the same dynamic boundary as
+%% existing negative opaque-handle tests; valid controls remain statically typed.
+boundary_call(Module, Function, Arguments) -> apply(Module, Function, Arguments).
+
+-doc "Azure model deployment is reconstructed from original options after whole-query replacement; real TLS handshakes refresh credentials and never replay a frame.".
+azure_model_reconnect(_) ->
+    with_fixture(fun(Fixture) ->
+        Counter = atomics:new(1, []),
+        Token = fun() ->
+            <<"fake-provider-", (integer_to_binary(atomics:add_get(Counter, 1, 1)))/binary>>
+        end,
+        {ok, Client} = openai_azure:new((maps:remove(api_key, options(Fixture)))#{
+            base_url => <<(maps:get(url, Fixture))/binary, "v1">>,
+            azure_ad_token_provider => Token,
+            api_version => <<"2026-test">>
+        }),
+        try
+            {ok, Connection} = openai_realtime:connect(Client, #{
+                model => <<"fixture-model">>,
+                extra_query => #{<<"old">> => <<"value">>},
+                on_reconnecting => fun(_) ->
+                    #{
+                        extra_query => #{<<"fresh">> => <<"yes">>},
+                        extra_headers => [{<<"x-recovered">>, <<"yes">>}]
+                    }
+                end,
+                initial_delay_ms => 0,
+                max_delay_ms => 0
+            }),
+            try
+                {First, InitialRequest} = handshake(),
+                check_provider_handshake(azure, 1, InitialRequest),
+                ok = openai_realtime_connection:send_raw(Connection, {text, <<"once">>}),
+                ?assertEqual(
+                    {ok, <<"once">>}, openai_realtime_connection:recv_bytes(Connection, 2000)
+                ),
+                observed(First, {text, <<"once">>}),
+                First ! {send, {close, 1011, <<"recover">>}},
+                {Second, NextRequest} = handshake(),
+                check_provider_handshake(azure, 2, NextRequest),
+                ?assertNotEqual(First, Second),
+                ?assertNotEqual(
+                    nomatch, binary:match(maps:get(query, NextRequest), <<"fresh=yes">>)
+                ),
+                ?assertEqual(nomatch, binary:match(maps:get(query, NextRequest), <<"old=value">>)),
+                ?assertEqual(
+                    <<"yes">>, maps:get(<<"x-recovered">>, maps:get(headers, NextRequest))
+                ),
+                %% Server-side websocket_init precedes the client's upgrade event.
+                %% A received frame is the public readiness barrier, not a sleep.
+                Second ! {send, {text, <<"ready">>}},
+                ?assertEqual(
+                    {ok, <<"ready">>}, openai_realtime_connection:recv_bytes(Connection, 2000)
+                ),
+                ok = openai_realtime_connection:send_raw(Connection, {text, <<"new">>}),
+                ?assertEqual(
+                    {ok, <<"new">>}, openai_realtime_connection:recv_bytes(Connection, 2000)
+                ),
+                observed(Second, {text, <<"new">>}),
+                receive
+                    {fixture_ws, Second, {text, <<"once">>}} -> error(frame_replayed)
+                after 0 -> ok
+                end
+            after
+                ok = openai_realtime_connection:close(Connection)
+            end
+        after
+            ok = openai:close(Client)
+        end
+    end).

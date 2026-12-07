@@ -83,7 +83,7 @@ capture(Config) ->
         ?assertEqual(<<"Bearer fake-test-key">>, maps:get(authorization, I)),
         ?assertEqual(<<"application/json">>, maps:get(<<"content-type">>, maps:get(headers, I))),
         ?assertEqual(<<"OK">>, openai_response:output_text(Response)),
-        ?assertEqual(json:decode(Bytes), openai_response:to_map(Response)),
+        ?assertEqual(pinned_capture(Config, "create"), openai_response:to_map(Response)),
         ?assertEqual(<<"local-create-id">>, openai_response:request_id(Response)),
         {ok, Raw} = openai_responses:create(C, Params, #{response_mode => {raw, responses}}),
         _ = observed(),
@@ -94,7 +94,7 @@ capture(Config) ->
         ),
         {ok, Parsed} = openai_response:parse(Raw),
         ?assertEqual({ok, Parsed}, openai_response:parse(Raw)),
-        ?assertEqual(json:decode(Bytes), openai_response:to_map(Parsed)),
+        ?assertEqual(pinned_capture(Config, "create"), openai_response:to_map(Parsed)),
         ok = openai:close(C),
         ?assertEqual(Bytes, openai_response:body(Raw)),
         ?assertEqual({ok, Parsed}, openai_response:parse(Raw)),
@@ -744,7 +744,7 @@ stored_values(Config) ->
             _ = observed(),
             {ok, P} = openai_response:parse(Raw),
             ?assertEqual(Body, openai_response:body(Raw)),
-            ?assertEqual(json:decode(Body), openai_response:to_map(P)),
+            ?assertEqual(pinned_capture(Config, "retrieve"), openai_response:to_map(P)),
             {ok, Deleted} = openai_responses:delete(C, <<"fake">>, #{response_mode => {raw, none}}),
             _ = observed(),
             ?assertEqual(Ack, openai_response:body(Deleted)),
@@ -753,7 +753,7 @@ stored_values(Config) ->
             ?assertEqual(Ack, openai_response:body(Deleted)),
             ?assertEqual({ok, null}, openai_response:parse(Deleted)),
             ?assertEqual({ok, P}, openai_response:parse(Raw)),
-            ?assertEqual(json:decode(Body), openai_response:to_map(R))
+            ?assertEqual(pinned_capture(Config, "retrieve"), openai_response:to_map(R))
         end
     ).
 
@@ -810,3 +810,9 @@ with_routes(Routes, Options, Fun) ->
     after
         ok = openai_https_fixture:stop(F)
     end.
+
+pinned_capture(Config, Name) ->
+    {ok, Bytes} = file:read_file(
+        filename:join(proplists:get_value(data_dir, Config), Name ++ ".model.pinned.json")
+    ),
+    json:decode(Bytes).

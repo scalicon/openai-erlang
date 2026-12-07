@@ -7,6 +7,13 @@
 
 -include_lib("stdlib/include/assert.hrl").
 
+-export([
+    resolver_snapshot/1,
+    environment_proxy_reference/1,
+    environment_proxy_copy/1,
+    protocol_configuration/1,
+    protocol_proxy_target/1
+]).
 -export([pool_origin_fairness/1, pool_idle_release/1]).
 -export([all/0, suite/0, init_per_testcase/2, end_per_testcase/2]).
 -export([
@@ -30,6 +37,9 @@
 
 all() ->
     [
+        resolver_snapshot,
+        environment_proxy_reference,
+        environment_proxy_copy,
         response_hook_deadlines,
         idle_expiry_before_timer,
         pool_origin_fairness,
@@ -45,6 +55,8 @@ all() ->
         cookies_scope_and_bounds,
         cookies_commit_clear,
         http2_negotiation,
+        protocol_configuration,
+        protocol_proxy_target,
         hooks_attempts,
         hooks_errors_and_cancellation,
         response_hook_cleanup
@@ -640,7 +652,7 @@ cookies_commit_clear(_) ->
 -doc "Opt-in ALPN negotiates HTTP/2 or HTTP/1 fallback across result modes; no multiplexing is inferred and each context/peer is closed.".
 http2_negotiation(_) ->
     lists:foreach(
-        fun({Enabled, HTTP1Only, Version}) ->
+        fun({Protocols, HTTP1Only, Version}) ->
             Fixture = openai_https_fixture:start(#{
                 observer => self(),
                 http1_only => HTTP1Only,
@@ -658,7 +670,7 @@ http2_negotiation(_) ->
                 api_key => <<"fake">>,
                 trust_env => false,
                 max_retries => 0,
-                http2 => Enabled,
+                protocols => Protocols,
                 base_url => <<(maps:get(url, Fixture))/binary, "v1">>,
                 tls => #{cacerts => maps:get(cacerts, Fixture)}
             }),
@@ -688,7 +700,12 @@ http2_negotiation(_) ->
                 ok = openai_https_fixture:stop(Fixture)
             end
         end,
-        [{false, false, 'HTTP/1.1'}, {true, false, 'HTTP/2'}, {true, true, 'HTTP/1.1'}]
+        [
+            {[http], false, 'HTTP/1.1'},
+            {[http2], false, 'HTTP/2'},
+            {[http, http2], false, 'HTTP/2'},
+            {[http2, http], true, 'HTTP/1.1'}
+        ]
     ).
 
 -doc "Immutable redacted snapshots preserve callback order/count across retry and redirect without modifying wire data; owned resources are closed.".
@@ -1414,3 +1431,287 @@ idle_expiry_before_timer(_) ->
         ok = openai:close(Client),
         ok = openai_https_fixture:stop(Fixture)
     end.
+
+-doc "Frozen environment mounts match saved pinned CGI/case/NO_PROXY host, port, IPv4 and IPv6/CIDR vectors without DNS or HTTP; invalid bypass patterns are ignored.".
+environment_proxy_reference(Config) ->
+    {ok, Bytes} = file:read_file(
+        filename:join(proplists:get_value(data_dir, Config), "environment-proxy.json")
+    ),
+    lists:foreach(
+        fun(
+            #{
+                <<"environment">> := Variables,
+                <<"projection">> := Projection,
+                <<"cases">> := Cases
+            }
+        ) ->
+            Pairs = [
+                {binary_to_list(Key), binary_to_list(Value)}
+             || {Key, Value} <- maps:to_list(Variables)
+            ],
+            ?assertEqual(Projection, openai_proxy_routes:environment(Pairs)),
+            Resolved = fun(_) -> {ok, openai_proxy_routes:mounts(Projection)} end,
+            {ok, Client} = openai:new(#{
+                api_key => <<"fake">>, trust_env => true, proxy_resolver => Resolved
+            }),
+            try
+                {ok, #{transport := Transport}} = openai_client:config(Client),
+                lists:foreach(
+                    fun(#{<<"url">> := URL, <<"proxy">> := Expected}) ->
+                        Selected = maps:get(proxy, openai_proxy_routes:select(URL, Transport)),
+                        Actual =
+                            case Selected of
+                                null -> null;
+                                #{url := ProxyURL} -> ProxyURL
+                            end,
+                        ?assertEqual(Expected, Actual)
+                    end,
+                    Cases
+                )
+            after
+                ok = openai:close(Client)
+            end
+        end,
+        json:decode(Bytes)
+    ).
+
+-doc "Client new snapshots environment once; copy inherits routes, null is direct, trust_env false disables discovery and a resolver cannot replace shared routing through copy.".
+environment_proxy_copy(_) ->
+    Names = [
+        "http_proxy",
+        "HTTP_PROXY",
+        "https_proxy",
+        "HTTPS_PROXY",
+        "all_proxy",
+        "ALL_PROXY",
+        "no_proxy",
+        "NO_PROXY"
+    ],
+    Saved = [{Name, os:getenv(Name)} || Name <- Names],
+    try
+        lists:foreach(fun(Name) -> os:unsetenv(Name) end, Names),
+        os:putenv("https_proxy", "http://first.invalid:8080"),
+        {ok, Client} = openai:new(#{api_key => <<"fake">>}),
+        try
+            os:putenv("https_proxy", "http://second.invalid:8080"),
+            {ok, Copy} = openai:copy(Client, #{}),
+            {ok, Direct} = openai:copy(Client, #{proxy => null}),
+            lists:foreach(
+                fun(View) ->
+                    {ok, #{transport := Transport}} = openai_client:config(View),
+                    ?assertMatch(
+                        #{proxy := #{url := <<"http://first.invalid:8080">>}},
+                        openai_proxy_routes:select(<<"https://target.invalid/">>, Transport)
+                    )
+                end,
+                [Client, Copy]
+            ),
+            {ok, #{transport := DirectTransport}} = openai_client:config(Direct),
+            ?assertMatch(
+                #{proxy := null},
+                openai_proxy_routes:select(<<"https://target.invalid/">>, DirectTransport)
+            ),
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai:copy(Client, #{proxy_resolver => fun(_) -> {ok, []} end})
+            ),
+            {ok, Isolated} = openai:new(#{api_key => <<"fake">>, trust_env => false}),
+            try
+                {ok, #{transport := IsolatedTransport}} = openai_client:config(Isolated),
+                ?assertMatch(
+                    #{proxy := null},
+                    openai_proxy_routes:select(<<"https://target.invalid/">>, IsolatedTransport)
+                )
+            after
+                ok = openai:close(Isolated)
+            end
+        after
+            ok = openai:close(Client)
+        end
+    after
+        lists:foreach(
+            fun
+                ({Name, false}) -> os:unsetenv(Name);
+                ({Name, Value}) -> os:putenv(Name, Value)
+            end,
+            Saved
+        )
+    end.
+
+-doc "Explicit null and trust_env=false bypass resolver discovery; an opt-in resolver runs once at new, copies retain frozen routes, and replacement by copy is rejected before callbacks.".
+resolver_snapshot(_) ->
+    Counter = atomics:new(1, []),
+    Resolver = fun(#{platform := _, environment := _}) ->
+        atomics:add(Counter, 1, 1),
+        {ok, [#{match => <<"all://">>, proxy => <<"http://resolver.invalid:8080">>}]}
+    end,
+    lists:foreach(
+        fun(Options) ->
+            {ok, Client} = openai:new(Options#{api_key => <<"fake">>, proxy_resolver => Resolver}),
+            try
+                ?assertEqual(0, atomics:get(Counter, 1))
+            after
+                ok = openai:close(Client)
+            end
+        end,
+        [#{trust_env => false}, #{proxy => null}]
+    ),
+    {ok, Client} = openai:new(#{api_key => <<"fake">>, proxy_resolver => Resolver}),
+    try
+        ?assertEqual(1, atomics:get(Counter, 1)),
+        {ok, Copy} = openai:copy(Client, #{}),
+        {ok, #{transport := Transport}} = openai_client:config(Copy),
+        ?assertMatch(
+            #{proxy := #{url := <<"http://resolver.invalid:8080">>}},
+            openai_proxy_routes:select(<<"https://target.invalid/">>, Transport)
+        ),
+        ?assertEqual(1, atomics:get(Counter, 1)),
+        ?assertMatch(
+            {error, #{kind := invalid_argument}}, openai:copy(Client, #{proxy_resolver => Resolver})
+        ),
+        ?assertEqual(1, atomics:get(Counter, 1))
+    after
+        ok = openai:close(Client)
+    end.
+
+-doc "Protocol sets validate across ordinary/Azure/Bedrock clients, normalize both orders to identical reuse, reject HTTP2-only WSS and never fall back to HTTP1 for an HTTP2-only target.".
+protocol_configuration(_) ->
+    Constructors = [
+        fun(Options) -> openai:new(Options) end,
+        fun(Options) -> openai_azure:new(Options#{api_version => <<"fixture">>}) end,
+        fun(Options) -> openai_bedrock:new(Options#{aws_region => <<"us-east-1">>}) end
+    ],
+    lists:foreach(
+        fun(New) ->
+            Common = #{
+                api_key => <<"fake">>, trust_env => false, base_url => <<"https://localhost/v1">>
+            },
+            lists:foreach(
+                fun(Value) ->
+                    ?assertMatch(
+                        {error, #{kind := invalid_argument}}, New(Common#{protocols => Value})
+                    )
+                end,
+                [[], [http, http], [http2, http2], [unknown], null, true]
+            ),
+            {ok, Client} = New(Common),
+            try
+                {ok, Config} = openai_client:config(Client),
+                ?assertEqual([http], maps:get(protocols, maps:get(transport, Config))),
+                {ok, First} = openai:copy(Client, #{protocols => [http, http2]}),
+                {ok, Second} = openai:copy(First, #{protocols => [http2, http]}),
+                {ok, FirstConfig} = openai_client:config(First),
+                {ok, SecondConfig} = openai_client:config(Second),
+                ?assertEqual(maps:get(transport, FirstConfig), maps:get(transport, SecondConfig)),
+                ?assertEqual({ok, Config}, openai_client:config(Client)),
+                {ok, Strict} = openai:copy(Client, #{protocols => [http2]}),
+                ?assertMatch(
+                    {error, #{kind := unsupported_option}},
+                    openai_realtime:connect(Strict, #{model => <<"fake">>})
+                )
+            after
+                ok = openai:close(Client)
+            end
+        end,
+        Constructors
+    ),
+    Fixture = openai_https_fixture:start(#{
+        observer => self(),
+        routes => #{
+            <<"/v1/protocol">> => lists:duplicate(
+                2,
+                #{response => #{status => 200, headers => #{}, body => <<"ok">>}}
+            )
+        }
+    }),
+    {ok, Client} = openai:new(#{
+        api_key => <<"fake">>,
+        trust_env => false,
+        max_retries => 0,
+        protocols => [http, http2],
+        base_url => <<(maps:get(url, Fixture))/binary, "v1">>,
+        tls => #{cacerts => maps:get(cacerts, Fixture)}
+    }),
+    try
+        {ok, _} = openai:get(Client, <<"/protocol">>, #{response_mode => binary}),
+        FirstRequest = observed_request(),
+        {ok, Copy} = openai:copy(Client, #{protocols => [http2, http]}),
+        {ok, _} = openai:get(Copy, <<"/protocol">>, #{response_mode => binary}),
+        SecondRequest = observed_request(),
+        ?assertEqual('HTTP/2', maps:get(version, FirstRequest)),
+        ?assertEqual(maps:get(connection, FirstRequest), maps:get(connection, SecondRequest))
+    after
+        ok = openai:close(Client),
+        ok = openai_https_fixture:stop(Fixture)
+    end,
+    HTTP1 = openai_https_fixture:start(#{http1_only => true}),
+    {ok, StrictClient} = openai:new(#{
+        api_key => <<"fake">>,
+        trust_env => false,
+        max_retries => 0,
+        protocols => [http2],
+        timeout => 1000,
+        base_url => <<(maps:get(url, HTTP1))/binary, "v1">>,
+        tls => #{cacerts => maps:get(cacerts, HTTP1)}
+    }),
+    try
+        ?assertMatch(
+            {error, _}, openai:get(StrictClient, <<"/models">>, #{response_mode => binary})
+        )
+    after
+        ok = openai:close(StrictClient),
+        ok = openai_https_fixture:stop(HTTP1)
+    end.
+
+-doc "HTTP1 CONNECT control negotiation is independent from target HTTP2-only TLS ALPN for plaintext and TLS proxies; no target protocol is silently replaced.".
+protocol_proxy_target(_) ->
+    lists:foreach(
+        fun(Plain) ->
+            Target = openai_https_fixture:start(#{
+                observer => self(),
+                dns_names => ["target.invalid"],
+                routes => #{
+                    <<"/v1/protocol">> => [
+                        #{response => #{status => 200, headers => #{}, body => <<"target-h2">>}}
+                    ]
+                }
+            }),
+            Proxy = openai_https_fixture:start(#{
+                plain_proxy => Plain,
+                proxy => #{
+                    target => maps:get(url, Target), authorities => [<<"target.invalid:443">>]
+                }
+            }),
+            #{port := ProxyPort} = uri_string:parse(maps:get(url, Proxy)),
+            ProxySettings =
+                case Plain of
+                    true ->
+                        #{url => <<"http://localhost:", (integer_to_binary(ProxyPort))/binary>>};
+                    false ->
+                        #{
+                            url => maps:get(url, Proxy),
+                            tls => #{cacerts => maps:get(cacerts, Proxy)}
+                        }
+                end,
+            {ok, Client} = openai:new(#{
+                api_key => <<"fake">>,
+                trust_env => false,
+                max_retries => 0,
+                timeout => 2000,
+                protocols => [http2],
+                base_url => <<"https://target.invalid/v1">>,
+                tls => #{cacerts => maps:get(cacerts, Target)},
+                proxy => ProxySettings
+            }),
+            try
+                {ok, Response} = openai:get(Client, <<"/protocol">>, #{response_mode => binary}),
+                ?assertEqual(<<"target-h2">>, openai_response:body(Response)),
+                ?assertEqual('HTTP/2', maps:get(version, observed_request()))
+            after
+                ok = openai:close(Client),
+                ok = openai_https_fixture:stop(Proxy),
+                ok = openai_https_fixture:stop(Target)
+            end
+        end,
+        [true, false]
+    ).

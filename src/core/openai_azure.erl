@@ -24,7 +24,7 @@
     project => binary() | null | omit | undefined,
     webhook_secret => binary() | null | undefined,
     websocket_base_url => binary() | null | undefined,
-    http_client => null | undefined,
+    http_client => openai_adapter_worker:definition() | null | undefined,
     timeout => openai:request_timeout() | undefined,
     total_timeout_ms => openai:duration_ms() | undefined,
     max_retries => non_neg_integer() | undefined,
@@ -33,14 +33,20 @@
     tls => openai_tls:settings() | undefined,
     trust_env => boolean() | undefined,
     proxy => openai_client:proxy() | undefined,
+    proxy_resolver => fun((map()) -> {ok, [map()]} | {error, term()}) | null | undefined,
+    protocols => [http | http2] | undefined,
+    event_hooks => openai_hooks:options() | undefined,
+    transport_limits => openai_limits:options() | undefined,
     default_headers => openai_request:headers() | null | undefined,
     set_default_headers => openai_request:headers() | null | undefined,
     default_query => openai_request:query_defaults() | null | undefined,
     set_default_query => openai_request:query_defaults() | null | undefined
 }.
+
 -type auth_source() ::
     #{type := bearer, header := binary(), token := binary()}
     | #{type := token_provider, header := binary(), callback := fun(() -> binary())}.
+
 -type definition() :: #{
     name := azure,
     base_url := binary(),
@@ -360,8 +366,7 @@ common(Options) ->
             azure_deployment,
             api_version,
             azure_ad_token,
-            azure_ad_token_provider,
-            http_client
+            azure_ad_token_provider
         ],
         Options
     ).

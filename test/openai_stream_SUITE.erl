@@ -1090,7 +1090,14 @@ heartbeat(Config) ->
             [maps:get(<<"sequence_number">>, E) || E <- Out]
         ),
         {ok, R} = openai_responses_stream:get_final_response(S),
-        ?assertEqual(maps:get(final, Baseline), openai_response:to_map(R)),
+        {ok, ExpectedFinal} = file:read_file(
+            capture_path(Config, "text.final.parsed.pinned", ".json")
+        ),
+        ?assertEqual(json:decode(ExpectedFinal), openai_response:to_map(R)),
+        ?assertEqual(
+            maps:get(<<"id">>, maps:get(final, Baseline)),
+            maps:get(<<"id">>, openai_response:to_map(R))
+        ),
         ok = openai_stream:close(S)
     end),
     S0 = openai_responses_stream:new(undefined, []),

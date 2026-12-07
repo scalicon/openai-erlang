@@ -8,7 +8,9 @@
 -export([new/3, copy/3, query/2, validate/2, clean/1]).
 
 -type adapter() :: openai_azure | openai_bedrock.
+
 -type definition() :: openai_providers:definition().
+
 -type copy_selection() :: #{
     adapter := adapter(), definition := definition(), config := openai_client:config()
 }.
@@ -25,11 +27,13 @@ clean(Options) ->
                         timeout,
                         total_timeout_ms,
                         proxy,
+                        proxy_resolver,
+                        http_client,
                         max_retries,
                         max_redirects,
                         follow_redirects,
                         trust_env,
-                        http2,
+                        protocols,
                         event_hooks,
                         tls,
                         transport_limits
@@ -49,9 +53,10 @@ validate(Options, Specific) ->
         max_redirects,
         tls,
         trust_env,
-        http2,
+        protocols,
         event_hooks,
         proxy,
+        proxy_resolver,
         transport_limits,
         organization,
         project,
@@ -68,7 +73,7 @@ validate(Options, Specific) ->
     true = is_map(Options),
     case maps:get(http_client, Options, null) of
         Value when Value =:= null; Value =:= undefined -> ok;
-        _ -> throw(unsupported_option)
+        Value -> true = openai_adapter_worker:valid(Value)
     end,
     true = lists:all(
         fun(Key) ->

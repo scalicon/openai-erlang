@@ -11,10 +11,13 @@
 -export([query_formats/1, buffered_reads/1, tool_descriptors/1, query_reference/1]).
 
 -export([schema_pointer_segments/1]).
+-export([text_codec_reference/1, buffered_body_limits/1]).
 -export([encoding_accessors/1, computed_properties/1, stream_computed/1]).
 
 all() ->
     [
+        buffered_body_limits,
+        text_codec_reference,
         encoding_accessors,
         stream_computed,
         computed_properties,
@@ -494,3 +497,207 @@ schema_pointer_segments(_) ->
         end,
         Invalid
     ).
+
+-doc "All CP1252 bytes and unknown-charset UTF8 replacement match pinned decoding in normal/raw/Body, repeated parse and chunked text readers; metadata and cleanup remain independent.".
+text_codec_reference(Config) ->
+    {ok, FixtureBytes} = file:read_file(
+        filename:join(proplists:get_value(data_dir, Config), "text-codecs.json")
+    ),
+    Vectors = json:decode(FixtureBytes),
+    lists:foreach(
+        fun(
+            #{
+                <<"charset">> := Charset,
+                <<"bytes">> := ByteList,
+                <<"expected">> := Expected,
+                <<"encoding">> := Encoding
+            }
+        ) ->
+            Bytes = list_to_binary(ByteList),
+            Headers = #{
+                <<"content-type">> => <<"text/plain; charset=", Charset/binary>>,
+                <<"x-request-id">> => <<"req_codec">>
+            },
+            Fixture = openai_https_fixture:start(#{
+                routes => #{
+                    <<"/v1/text">> =>
+                        lists:duplicate(3, #{
+                            response => #{status => 200, headers => Headers, body => Bytes}
+                        })
+                }
+            }),
+            {ok, Client} = openai:new(#{
+                api_key => <<"fake">>,
+                trust_env => false,
+                max_retries => 0,
+                base_url => <<(maps:get(url, Fixture))/binary, "v1">>,
+                tls => #{cacerts => maps:get(cacerts, Fixture)}
+            }),
+            try
+                lists:foreach(
+                    fun(Mode) ->
+                        {ok, Result} = openai:get(Client, <<"/text">>, #{response_mode => Mode}),
+                        case Mode of
+                            {body, text} ->
+                                try
+                                    ?assertEqual({ok, Expected}, openai_body:parse(Result)),
+                                    ?assertEqual({ok, Expected}, openai_body:parse(Result)),
+                                    ?assertEqual({ok, Encoding}, openai_body:encoding(Result)),
+                                    ?assertMatch(
+                                        #{request_id := <<"req_codec">>},
+                                        openai_body:metadata(Result)
+                                    )
+                                after
+                                    ok = openai_body:release(Result)
+                                end;
+                            text ->
+                                ?assertEqual(Expected, Result);
+                            {raw, text} ->
+                                ?assertEqual({ok, Expected}, openai_response:parse(Result)),
+                                ?assertEqual({ok, Expected}, openai_response:text(Result)),
+                                ?assertEqual({ok, Expected}, openai_response:parse(Result)),
+                                ?assertEqual({ok, Encoding}, openai_response:encoding(Result)),
+                                ?assertEqual(<<"req_codec">>, openai_response:request_id(Result))
+                        end
+                    end,
+                    [text, {raw, text}, {body, text}]
+                ),
+                ok = openai_https_fixture:assert_complete(Fixture)
+            after
+                ok = openai:close(Client),
+                ok = openai_https_fixture:stop(Fixture)
+            end,
+            %% Same public Body decoder also processes each byte boundary in readers.
+            Incremental = openai_text:incremental(maps:to_list(Headers)),
+            {Parts, Last} = lists:mapfoldl(
+                fun(Byte, State) ->
+                    {ok, Part, Next} = openai_text:feed(<<Byte>>, false, State),
+                    {Part, Next}
+                end,
+                Incremental,
+                ByteList
+            ),
+            {ok, Final, _} = openai_text:feed(<<>>, true, Last),
+            ?assertEqual(Expected, iolist_to_binary([Parts, Final]))
+        end,
+        Vectors
+    ).
+
+-doc "Explicit buffered raw/decoded limits preserve the legacy1MiB default without overrides and allow larger normal/raw values when requested; compressed expansion fails before receiving a later chunk.".
+buffered_body_limits(_) ->
+    Payload = binary:copy(<<"x">>, 1048576),
+    Data = #{
+        <<"id">> => <<"resp_limits">>,
+        <<"output">> => [],
+        <<"metadata">> => #{<<"payload">> => Payload}
+    },
+    Bytes = iolist_to_binary(json:encode(Data)),
+    lists:foreach(
+        fun({Coding, Wire}) ->
+            Step = #{
+                response => #{
+                    status => 200,
+                    body => Wire,
+                    headers => #{
+                        <<"content-type">> => <<"application/json">>,
+                        <<"content-encoding">> => Coding,
+                        <<"x-request-id">> => <<"req_limits">>
+                    }
+                }
+            },
+            Fixture = openai_https_fixture:start(#{
+                routes => #{<<"/v1/responses">> => lists:duplicate(5, Step)}
+            }),
+            {ok, Client} = openai:new(#{
+                api_key => <<"fake">>,
+                trust_env => false,
+                max_retries => 0,
+                base_url => <<(maps:get(url, Fixture))/binary, "v1">>,
+                tls => #{cacerts => maps:get(cacerts, Fixture)}
+            }),
+            try
+                ?assertMatch(
+                    {error, #{kind := body_too_large}}, openai_responses:create(Client, #{})
+                ),
+                lists:foreach(
+                    fun(Options) ->
+                        {ok, Result} = openai_responses:create(Client, #{}, Options#{
+                            body_limits => #{raw_bytes => 2097152, decoded_bytes => 2097152}
+                        }),
+                        Response =
+                            case maps:get(response_mode, Options, responses) of
+                                {raw, responses} ->
+                                    {ok, Parsed} = openai_response:parse(Result),
+                                    ?assertEqual({ok, Parsed}, openai_response:parse(Result)),
+                                    Parsed;
+                                _ ->
+                                    Result
+                            end,
+                        ?assertEqual(Data, openai_response:to_map(Response)),
+                        ?assertEqual({ok, Bytes}, openai_response:read(Response)),
+                        ?assertEqual(<<"req_limits">>, openai_response:request_id(Response))
+                    end,
+                    [#{}, #{response_mode => {raw, responses}}]
+                ),
+                ?assertMatch(
+                    {error, #{kind := body_too_large}},
+                    openai_responses:create(
+                        Client,
+                        #{},
+                        #{body_limits => #{raw_bytes => 2097152}}
+                    )
+                ),
+                ?assertMatch(
+                    {error, #{kind := body_too_large}},
+                    openai_responses:create(
+                        Client,
+                        #{},
+                        #{body_limits => #{decoded_bytes => 0, raw_bytes => null}}
+                    )
+                ),
+                ok = openai_https_fixture:assert_complete(Fixture)
+            after
+                ok = openai:close(Client),
+                ok = openai_https_fixture:stop(Fixture)
+            end
+        end,
+        [{<<"identity">>, Bytes}, {<<"gzip">>, zlib:gzip(Bytes)}]
+    ),
+    Fixture = openai_https_fixture:start(#{observer => self(), controlled_responses => true}),
+    {ok, Client} = openai:new(#{
+        api_key => <<"fake">>,
+        trust_env => false,
+        max_retries => 0,
+        base_url => <<(maps:get(url, Fixture))/binary, "v1">>,
+        tls => #{cacerts => maps:get(cacerts, Fixture)}
+    }),
+    Parent = self(),
+    Ref = make_ref(),
+    {Worker, WorkerMonitor} = spawn_monitor(fun() ->
+        Parent !
+            {Ref, openai_responses:create(Client, #{}, #{body_limits => #{decoded_bytes => 16}})}
+    end),
+    try
+        Peer =
+            receive
+                {fixture_stream, Handler} -> Handler
+            after 2000 -> error(no_limit_stream)
+            end,
+        PeerMonitor = monitor(process, Peer),
+        Peer ! {chunk, binary:copy(<<"x">>, 17)},
+        receive
+            {Ref, Result} -> ?assertMatch({error, #{kind := body_too_large}}, Result)
+        after 2000 -> error(did_not_stop_accumulation)
+        end,
+        receive
+            {'DOWN', WorkerMonitor, process, Worker, normal} -> ok
+        after 2000 -> error(buffered_worker_alive)
+        end,
+        receive
+            {'DOWN', PeerMonitor, process, Peer, _} -> ok
+        after 2000 -> error(buffered_peer_alive)
+        end
+    after
+        ok = openai:close(Client),
+        ok = openai_https_fixture:stop(Fixture)
+    end.

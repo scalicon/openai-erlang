@@ -16,11 +16,12 @@
     request_scopes/2,
     cancelled_scopes/1
 ]).
--export([validate/2]).
+-export([validate/2, audio_operation/3]).
 
 -export_type([handle/0, records/0]).
 
 -opaque handle() :: #{client := openai:client(), ref := reference(), kind := atom()}.
+
 -type entry() :: #{
     data := map(),
     kind := atom(),
@@ -39,9 +40,11 @@
             workers => #{reference() => pid()}
         }
 }.
+
 -type records() :: #{
     entries := #{reference() => entry()}, monitors := #{reference() => reference()}
 }.
+
 -type failure() :: {error, openai:error()}.
 
 -spec new_records() -> #{entries := #{}, monitors := #{}}.
@@ -99,6 +102,16 @@ validate(#{client := Client, ref := Ref, kind := Kind}, Kind) when
 ->
     call(Client, {validate, Ref, Kind});
 validate(_, _) ->
+    failure(invalid_argument).
+
+%% Audio workers use the same context records and monitor index as runners.
+%% The expected kind comes from the public helper, never from an untrusted handle.
+-spec audio_operation(handle(), audio_input | audio_player, term()) -> term().
+audio_operation(#{client := Client, ref := Ref, kind := Kind}, Kind, Action) when
+    Kind =:= audio_input; Kind =:= audio_player
+->
+    call(Client, {audio, Ref, Kind, Action});
+audio_operation(_, _, _) ->
     failure(invalid_argument).
 
 -spec call(openai:client(), term()) -> term().
@@ -190,6 +203,45 @@ dispatch({close, Ref, Kind}, _, #{entries := Entries} = Records) ->
             {{ok, #{status => draining}}, Records#{
                 entries := Entries#{Ref := Entry#{closed := true}}
             }};
+        _ ->
+            {failure(invalid_argument), Records}
+    end;
+dispatch(
+    {audio, Ref, Kind, Action}, Owner, #{entries := Entries, monitors := Monitors} = Records
+) when
+    Kind =:= audio_input; Kind =:= audio_player
+->
+    case maps:find(Ref, Entries) of
+        {ok, #{kind := Kind, active := Active} = Entry} when is_map(Active) ->
+            case Action of
+                cancel ->
+                    {ok, Records#{
+                        entries := Entries#{Ref := Entry#{active := Active#{cancelled => true}}}
+                    }};
+                {check, Token} when Token =:= map_get(token, Active) ->
+                    {{ok, maps:get(cancelled, Active, false)}, Records};
+                {worker, Token, Worker} when
+                    Token =:= map_get(token, Active),
+                    Owner =:= map_get(owner, Active),
+                    is_pid(Worker),
+                    node(Worker) =:= node()
+                ->
+                    Monitor = monitor(process, Worker),
+                    Workers = maps:get(workers, Active, #{}),
+                    {ok, Records#{
+                        entries := Entries#{
+                            Ref := Entry#{active := Active#{workers => Workers#{Monitor => Worker}}}
+                        },
+                        monitors := Monitors#{Monitor => Ref}
+                    }};
+                _ ->
+                    {failure(invalid_argument), Records}
+            end;
+        {ok, #{kind := Kind, active := undefined}} when Action =:= cancel -> {ok, Records};
+        {ok, #{kind := Kind}} ->
+            {failure(closed), Records};
+        error ->
+            {failure(closed), Records};
         _ ->
             {failure(invalid_argument), Records}
     end;

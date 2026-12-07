@@ -12,7 +12,7 @@
 -export([webhook_secret/1]).
 -export([acquire/4, release/1, cancel/2]).
 -export([http_target/1, http_cancel/3, http_await_cleanup/3]).
--export([new_auth/0, auth_close/1, auth_token/3, auth_invalidate/3, auth_transport/4]).
+-export([new_auth/0, new_auth/1, auth_close/1, auth_token/3, auth_invalidate/3, auth_transport/4]).
 -export([
     init/1,
     handle_call/3,
@@ -59,12 +59,14 @@
     pool_budget_ms => openai:duration_ms(),
     total_deadline => openai_timeout:deadline()
 }.
+
 -type connection_identity() :: #{
     attempt_ref := reference(),
     lease_ref := reference(),
     worker_pid := pid(),
     gun_pid := pid()
 }.
+
 %% Absolute monotonic total deadline; capacity is computed at registration, not
 %% a pool timeout. The coordinator owns links/monitors until confirmed cleanup.
 -type request_admission() :: #{
@@ -80,10 +82,14 @@
 -type api_key() ::
     binary()
     | fun(() -> binary()).
+
 -type organization() :: binary() | null | omit.
+
 -type project() :: binary() | null | omit.
+
 %% Named HTTP regions: global, us, eu, ae, au, in, jp (UTF-8 binaries).
 -type data_residency() :: binary().
+
 -type proxy() ::
     null
     | binary()
@@ -93,19 +99,23 @@
         headers => openai_request:headers(),
         tls => openai_tls:settings()
     }.
+
 -type transport() :: #{
+    proxy_routes => [openai_proxy_routes:route()],
+    http_client => openai_adapter_worker:definition() | null,
     metadata_peer => inet:ip_address(),
     metadata_secure => boolean(),
     metadata_origin => {binary(), inet:port_number()},
     ws => true,
     tls := [ssl:tls_client_option()],
-    http2 => boolean(),
+    protocols => [http | http2],
     proxy :=
         null
         | #{
             url := binary(), headers := [{binary(), binary()}], tls := [ssl:tls_client_option()]
         }
 }.
+
 -type options() :: #{
     workload_identity => openai_auth:identity() | openai_auth:auth() | null | undefined,
     provider => openai_providers:provider() | null | undefined,
@@ -116,9 +126,11 @@
     max_redirects => non_neg_integer() | undefined,
     tls => openai_tls:settings() | undefined,
     trust_env => boolean() | undefined,
-    http2 => boolean() | undefined,
+    protocols => [http | http2] | undefined,
     event_hooks => openai_hooks:options() | undefined,
     proxy => proxy() | undefined,
+    http_client => openai_adapter_worker:definition() | null | undefined,
+    proxy_resolver => fun((map()) -> {ok, [map()]} | {error, term()}) | null | undefined,
     transport_limits => openai_limits:options() | undefined,
     data_residency => data_residency() | null | undefined,
     organization => organization() | undefined,
@@ -133,6 +145,7 @@
     default_query => openai_request:query_defaults() | null | undefined,
     set_default_query => openai_request:query_defaults() | null | undefined
 }.
+
 -type normalized_options() :: #{
     auth_signing => map() | null,
     routing => #{default := boolean(), residency := data_residency() | null},
@@ -149,9 +162,11 @@
     max_redirects => non_neg_integer(),
     tls => openai_tls:settings(),
     trust_env => boolean(),
-    http2 => boolean(),
+    protocols => [http | http2],
     event_hooks => openai_hooks:options(),
+    http_client => openai_adapter_worker:definition() | null,
     proxy => proxy(),
+    proxy_resolver => fun((map()) -> {ok, [map()]} | {error, term()}) | null,
     transport_limits => openai_limits:settings(),
     pool_remaining_ms => openai:duration_ms(),
     transport => transport(),
@@ -168,7 +183,9 @@
     default_query => openai_request:query_defaults(),
     set_default_query => openai_request:query_defaults()
 }.
+
 -type config() :: #{
+    auth_owner => undefined | pid(),
     auth_signing => map() | null,
     routing => #{default := boolean(), residency := data_residency() | null},
     ambient_authorizations => [binary()],
@@ -186,9 +203,11 @@
     max_redirects => non_neg_integer(),
     tls => openai_tls:settings(),
     trust_env => boolean(),
-    http2 => boolean(),
+    protocols => [http | http2],
     event_hooks => openai_hooks:options(),
+    http_client => openai_adapter_worker:definition() | null,
     proxy => proxy(),
+    proxy_resolver => fun((map()) -> {ok, [map()]} | {error, term()}) | null,
     transport_limits => openai_limits:settings(),
     pool_remaining_ms => openai:duration_ms(),
     transport => transport(),
@@ -202,6 +221,7 @@
     default_headers => openai_request:headers(),
     default_query => openai_request:query_defaults()
 }.
+
 -type overrides() :: #{
     auth_signing => map() | null,
     routing => #{default := boolean(), residency := data_residency() | null},
@@ -220,9 +240,11 @@
     max_redirects => non_neg_integer(),
     tls => openai_tls:settings(),
     trust_env => boolean(),
-    http2 => boolean(),
+    protocols => [http | http2],
     event_hooks => openai_hooks:options(),
+    http_client => openai_adapter_worker:definition() | null,
     proxy => proxy(),
+    proxy_resolver => fun((map()) -> {ok, [map()]} | {error, term()}) | null,
     transport_limits => openai_limits:settings(),
     pool_remaining_ms => openai:duration_ms(),
     transport => transport(),
@@ -236,12 +258,14 @@
     default_headers => openai_request:headers(),
     default_query => openai_request:query_defaults()
 }.
+
 -opaque client() :: #{
     coordinator := pid(),
     context := reference(),
     overrides := overrides(),
     provider_adapter => openai_azure | openai_bedrock
 }.
+
 -type lease() :: #{
     coordinator := pid(),
     context := reference(),
@@ -249,10 +273,13 @@
     lease := reference(),
     worker := pid(),
     connection := pid(),
-    route => #{tunnel => gun:stream_ref()}
+    route => #{tunnel => gun:stream_ref(), protocol => http | http2, adapter => boolean()}
 }.
+
 -type trust() :: system | [binary()] | transport().
+
 -type reuse_key() :: {binary(), inet:port_number(), trust()}.
+
 -type entry() :: #{
     worker := pid() | undefined,
     worker_monitor := reference(),
@@ -266,10 +293,14 @@
     idle_deadline => openai_timeout:deadline(),
     timer := reference() | undefined,
     key := reuse_key(),
-    route => #{tunnel => gun:stream_ref()},
+    route => #{tunnel => gun:stream_ref(), protocol => http | http2, adapter => boolean()},
     from := gen_server:from() | undefined,
-    waiters := [gen_server:from()]
+    waiters := [gen_server:from()],
+    multiplex => #{reference() => map()},
+    peer_stream_limit => non_neg_integer() | infinity,
+    adapter_confirmed => boolean()
 }.
+
 -type driver() :: #{
     owner_pid => pid(),
     tool_scopes => [reference()],
@@ -282,9 +313,14 @@
     streaming => boolean(),
     waiters := [gen_server:from()]
 }.
+
 %% State has no derived handles/credentials. Closed means the process is gone.
 -type state() :: #{
     auth := openai_auth_cache:cache(),
+    auth_owner_monitor := undefined | reference(),
+    adapter_close => {pid(), reference(), reference()},
+    adapter_closed => boolean(),
+    adapter_close_result => ok | failed,
     context := reference(),
     config := config(),
     pool_waiters := [map()],
@@ -295,8 +331,10 @@
     connections := #{reference() => entry()},
     requests := #{reference() => driver()}
 }.
+
 -type operation() ::
     new | with_options | close | is_closed | config | acquire | release | cancel | request.
+
 -type error_kind() ::
     invalid_argument
     | unsupported_option
@@ -342,6 +380,7 @@
     | too_many_redirects
     | invalid_redirect
     | openai_error:api_kind().
+
 -type fault_tag() ::
     badarg
     | badmatch
@@ -356,7 +395,9 @@
     | connection_refused
     | dns_error
     | tls_error.
+
 -type diagnostic() :: #{tag := fault_tag(), stack := [mfa()]}.
+
 -type error() :: #{
     kind := error_kind(),
     message := binary(),
@@ -402,7 +443,9 @@
     param => openai_request:json_value(),
     cause => diagnostic()
 }.
+
 -type failure() :: {error, error()}.
+
 %% Local coordinator failures do not contain HTTP response/payload fields.
 %% These are narrower than failure(), which also serves resource requests.
 -type call_failure() ::
@@ -413,6 +456,7 @@
         phase => startup,
         cause => diagnostic()
     }}.
+
 %% Awaiting DOWN can only fail locally or expire during termination; it cannot
 %% produce a startup/HTTP failure. The close caller retains monitor ownership.
 -type close_wait_failure() ::
@@ -424,6 +468,7 @@
         close_state => unconfirmed | closing,
         cause => diagnostic()
     }}.
+
 -type request() ::
     {auth_get, reference(), reference(), map(), openai_timeout:deadline(), reference() | undefined}
     | {auth_invalidate, reference(), reference(), binary() | null}
@@ -446,6 +491,7 @@
     | {http_detach_cache, reference()}
     | {checkout, reference(), binary(), reference(), openai_timeout:phases(), trust()}
     | {checkin, reference(), reference(), reference()}.
+
 -type reply() ::
     ok
     | boolean()
@@ -455,6 +501,7 @@
     | {ok, config()}
     | {ok, binary() | openai_sigv4:credentials()}
     | failure().
+
 -type closed_reason() :: {shutdown, {client_closed, reference()}}.
 
 -doc "Validate options and synchronously start a temporary context under the running application.".
@@ -651,6 +698,11 @@ init({Context, Config}) ->
     {ok, #{
         context => Context,
         config => Config,
+        auth_owner_monitor =>
+            case maps:get(auth_owner, Config, undefined) of
+                undefined -> undefined;
+                Owner -> monitor(process, Owner)
+            end,
         status => running,
         connections => #{},
         pool_waiters => [],
@@ -701,6 +753,8 @@ handle_call({cancel, Context, Attempt}, From, #{context := Context} = State) ->
         failure(cancelled, <<"Capacity wait cancelled">>)
     ),
     stop_attempt(Attempt, any, From, Clean);
+handle_call({release_stream, Context, Attempt, Lease, Stream}, From, #{context := Context} = State) ->
+    release_stream(Attempt, Lease, Stream, From, State);
 handle_call({checkin, Context, Attempt, Lease}, _, #{context := Context} = State) ->
     checkin(Attempt, Lease, State);
 handle_call({http_cancel, Context, Ref}, From, #{context := Context} = State) ->
@@ -714,6 +768,17 @@ handle_call(
         {ok, #{waiters := Waiters} = Driver} ->
             transition(State#{requests := Requests#{Ref := Driver#{waiters := [From | Waiters]}}})
     end;
+handle_call({adapter_state, Worker, Status}, _, #{connections := Entries} = State) ->
+    Updated = maps:map(
+        fun(_, Entry) ->
+            case maps:get(worker, Entry) of
+                Worker -> Entry#{adapter_confirmed => Status =:= clean};
+                _ -> Entry
+            end
+        end,
+        Entries
+    ),
+    {reply, ok, State#{connections := Updated}};
 handle_call(_, _, #{status := closing} = State) ->
     {reply, closed(), State};
 handle_call(
@@ -898,6 +963,38 @@ handle_info({connection_ready, Attempt, Lease, Worker, Gun, Route}, State) ->
         Route,
         State
     );
+handle_info({multiplex_owner_down, _Physical, Attempt, Lease}, State) ->
+    case stop_attempt(Attempt, Lease, undefined, State) of
+        {reply, _, Next} -> {noreply, Next};
+        {noreply, Next} -> {noreply, Next}
+    end;
+handle_info({'DOWN', Monitor, process, _, _}, #{auth_owner_monitor := Monitor} = State) when
+    is_reference(Monitor)
+->
+    handle_continue(close, State#{status := closing});
+handle_info({adapter_close_result, Ref, Result}, #{adapter_close := {_, _, Ref}} = State) ->
+    {noreply, State#{adapter_close_result => Result}};
+handle_info(
+    {'DOWN', Monitor, process, Worker, _}, #{adapter_close := {Worker, Monitor, _}} = State
+) ->
+    case maps:get(adapter_close_result, State, failed) of
+        ok -> transition(State#{adapter_closed => true});
+        _ -> {noreply, State#{adapter_closed => false}}
+    end;
+handle_info({connection_settings, Physical, Worker, Settings}, State) ->
+    {noreply, multiplex_settings(Physical, Worker, Settings, State)};
+handle_info({connection_stream, Physical, Worker, Holder, Stream}, State) ->
+    {noreply, multiplex_stream(Physical, Worker, Holder, Stream, State)};
+handle_info({connection_draining, Attempt, Lease, Holder}, State) ->
+    case multiplex_member(Attempt, State) of
+        {ok, Physical, Entry, #{lease := Lease, holder := Holder}} ->
+            Entries = maps:get(connections, State),
+            {noreply, State#{connections := Entries#{Physical := Entry#{draining => true}}}};
+        _ ->
+            {noreply, State}
+    end;
+handle_info({connection_stream_done, Physical, Worker, Stream}, State) ->
+    {noreply, multiplex_done(Physical, Worker, Stream, State)};
 handle_info({connection_failed, Attempt, Lease, Worker}, State) ->
     connection_failed(Attempt, Lease, Worker, State);
 handle_info({connection_timeout, Attempt, Lease, Worker, Phase}, #{connections := Entries} = State) ->
@@ -1140,9 +1237,29 @@ connection_ready(
                 route => Route
             },
             reply_pending(Entry, {ok, Handle}),
+            ReadyEntry =
+                case Route of
+                    #{protocol := http2} ->
+                        Entry#{
+                            holder := undefined,
+                            holder_monitor := undefined,
+                            multiplex => #{
+                                Attempt => #{
+                                    lease => Lease,
+                                    sent => false,
+                                    received => false,
+                                    holder => maps:get(holder, Entry),
+                                    holder_monitor => maps:get(holder_monitor, Entry),
+                                    done => false
+                                }
+                            }
+                        };
+                    _ ->
+                        Entry
+                end,
             {noreply, State#{
                 connections := Entries#{
-                    Attempt := Entry#{
+                    Attempt := ReadyEntry#{
                         phase := ready,
                         route => Route,
                         from := undefined
@@ -1170,7 +1287,18 @@ timeout_attempt(Attempt, Lease, #{connections := Entries} = State) ->
             {noreply, State}
     end.
 
-stop_attempt(Attempt, Lease, From, #{connections := Entries} = State) ->
+stop_attempt(Attempt, Lease, From, State) ->
+    case multiplex_member(Attempt, State) of
+        {ok, Physical, Entry, Member} ->
+            case Lease =:= any orelse Lease =:= maps:get(lease, Member) of
+                true -> multiplex_release({Physical, Attempt}, Entry, Member, From, State);
+                false -> {reply, ok, State}
+            end;
+        error ->
+            stop_exclusive(Attempt, Lease, From, State)
+    end.
+
+stop_exclusive(Attempt, Lease, From, #{connections := Entries} = State) ->
     case maps:find(Attempt, Entries) of
         {ok, #{lease := Stored, waiters := Waiters} = Entry} when
             Lease =:= any; Lease =:= Stored
@@ -1230,7 +1358,7 @@ stop_all(#{connections := Entries} = State) ->
 resource_down(Monitor, #{connections := Entries} = State) ->
     Remaining = maps:fold(
         fun(Attempt, Entry, Acc) ->
-            Updated = entry_down(Monitor, Entry),
+            Updated = multiplex_down(Attempt, Monitor, Entry),
             case completed(Updated) of
                 true ->
                     finalize(Updated),
@@ -1270,13 +1398,22 @@ entry_down(_, Entry) ->
     Entry.
 
 -spec completed(entry()) -> boolean().
-completed(#{worker := undefined, gun := undefined}) ->
-    true;
-completed(_) ->
-    false.
+completed(#{adapter_confirmed := false}) -> false;
+completed(#{worker := undefined, gun := undefined}) -> true;
+completed(_) -> false.
 
 -spec finalize(entry()) -> ok.
 finalize(Entry) ->
+    maps:foreach(
+        fun(_, Member) ->
+            clear_holder(Member),
+            lists:foreach(
+                fun reply_stream_waiter/1,
+                maps:get(waiters, Member, [])
+            )
+        end,
+        maps:get(multiplex, Entry, #{})
+    ),
     cancel_timer(maps:get(timer, Entry)),
     clear_holder(Entry),
     lists:foreach(
@@ -1514,7 +1651,10 @@ pool_eligible(connection, #{config := #{base_url := URL}, transport := Trust}, #
     map_size(Entries) < openai_limits:value(Config, max_connections) orelse
         lists:any(
             fun(E) ->
-                maps:get(phase, E) =:= idle andalso maps:get(key, E) =:= Key andalso idle_current(E)
+                maps:get(key, E) =:= Key andalso
+                    ((maps:get(phase, E) =:= idle andalso idle_current(E) andalso
+                        not is_map_key(multiplex, E) andalso not maps:get(draining, E, false)) orelse
+                        multiplex_available(E))
             end,
             maps:values(Entries)
         ).
@@ -1577,7 +1717,7 @@ transition_complete(
         openai_auth_cache:active(maps:get(auth, State)) orelse
             openai_tool_lifecycle:has_workers(maps:get(tool_handles, State))
     of
-        false -> {stop, {shutdown, {client_closed, Context}}, State};
+        false -> close_adapter(Context, State);
         true -> {noreply, State}
     end;
 transition_complete(State) ->
@@ -1586,6 +1726,37 @@ transition_complete(State) ->
         _ -> self() ! pool_drain
     end,
     {noreply, State}.
+
+close_adapter(Context, #{config := Config} = State) ->
+    case maps:get(http_client, Config, null) of
+        #{ownership := owned, driver := #{close := Close}} ->
+            case {maps:get(adapter_closed, State, false), maps:is_key(adapter_close, State)} of
+                {true, _} ->
+                    {stop, {shutdown, {client_closed, Context}}, State};
+                {false, true} ->
+                    {noreply, State};
+                {false, false} ->
+                    Parent = self(),
+                    Ref = make_ref(),
+                    {Worker, Monitor} = spawn_monitor(fun() ->
+                        Result =
+                            try
+                                Close()
+                            catch
+                                _:_ -> failed
+                            end,
+                        Parent !
+                            {adapter_close_result, Ref,
+                                case Result of
+                                    ok -> ok;
+                                    _ -> failed
+                                end}
+                    end),
+                    {noreply, State#{adapter_close => {Worker, Monitor, Ref}}}
+            end;
+        _ ->
+            {stop, {shutdown, {client_closed, Context}}, State}
+    end.
 
 connection_error() ->
     failure(connection_error, <<"Connection failed">>).
@@ -1616,6 +1787,25 @@ reuse_key(URL, Trust) ->
     {string:lowercase(Host), maps:get(port, URI, 443), CAs}.
 
 checkout(
+    #{config := #{base_url := URL}, transport := Trust, attempt_ref := Attempt} = Admission,
+    From,
+    State
+) ->
+    Key = reuse_key(URL, Trust),
+    Available = [
+        {Physical, Entry}
+     || {Physical, Entry} <- maps:to_list(maps:get(connections, State)),
+        maps:get(key, Entry) =:= Key,
+        multiplex_available(Entry)
+    ],
+    case {pool_pending(connection, State), Available} of
+        {false, [{Physical, Entry} | _]} ->
+            multiplex_checkout(Physical, Attempt, Entry, From, State);
+        _ ->
+            checkout_exclusive(Admission, From, State)
+    end.
+
+checkout_exclusive(
     #{
         attempt_ref := Attempt,
         config := #{base_url := URL} = Config,
@@ -1630,7 +1820,10 @@ checkout(
     Key = reuse_key(URL, Trust),
     Idle = [
         {A, E}
-     || {A, #{phase := idle, key := K} = E} <- maps:to_list(Entries), K =:= Key, idle_current(E)
+     || {A, #{phase := idle, key := K} = E} <- maps:to_list(Entries),
+        K =:= Key,
+        idle_current(E),
+        not is_map_key(multiplex, E)
     ],
     case {maps:is_key(Attempt, Entries), Idle, pool_pending(connection, State)} of
         {false, _, true} ->
@@ -1673,7 +1866,15 @@ checkout(
             )
     end.
 
-checkin(Attempt, Lease, #{connections := Entries, status := Status} = State) ->
+checkin(Attempt, Lease, State) ->
+    case multiplex_member(Attempt, State) of
+        {ok, Physical, Entry, #{lease := Lease} = Member} ->
+            multiplex_checkin(Physical, Attempt, Entry, Member, State);
+        _ ->
+            checkin_exclusive(Attempt, Lease, State)
+    end.
+
+checkin_exclusive(Attempt, Lease, #{connections := Entries, status := Status} = State) ->
     case maps:find(Attempt, Entries) of
         {ok, #{lease := Lease, phase := ready} = Entry} when Status =:= running ->
             clear_holder(Entry),
@@ -1703,6 +1904,205 @@ checkin(Attempt, Lease, #{connections := Entries, status := Status} = State) ->
         _ ->
             {reply, closed(), State}
     end.
+
+%% Physical entries retain the existing worker/Gun monitors. HTTP/2 members
+%% hold independent request leases; capacity is returned only after stream I/O
+%% completes or Gun confirms RST_STREAM. No HTTP/1 lease is shared.
+multiplex_available(#{multiplex := Members, phase := Phase, peer_stream_limit := Limit} = Entry) ->
+    not maps:get(draining, Entry, false) andalso
+        (Phase =:= ready orelse (Phase =:= idle andalso idle_current(Entry))) andalso
+        (Limit =:= infinity orelse map_size(Members) < Limit);
+multiplex_available(_) ->
+    false.
+
+multiplex_member(Attempt, #{connections := Entries}) ->
+    case
+        [
+            {Physical, Entry, Member}
+         || {Physical, Entry} <- maps:to_list(Entries),
+            {Key, Member} <- maps:to_list(maps:get(multiplex, Entry, #{})),
+            Key =:= Attempt
+        ]
+    of
+        [{Physical, Entry, Member}] -> {ok, Physical, Entry, Member};
+        [] -> error
+    end.
+
+multiplex_checkout(Physical, Attempt, Entry, From, #{connections := Entries} = State) ->
+    cancel_timer(maps:get(timer, Entry)),
+    Holder = element(1, From),
+    Lease = make_ref(),
+    Member = #{
+        holder => Holder,
+        holder_monitor => monitor(process, Holder),
+        lease => Lease,
+        sent => false,
+        received => false,
+        done => false
+    },
+    Members = maps:get(multiplex, Entry),
+    Updated = Entry#{phase := ready, multiplex := Members#{Attempt => Member}, timer := undefined},
+    Handle = #{
+        coordinator => self(),
+        context => maps:get(context, State),
+        attempt => Attempt,
+        lease => Lease,
+        worker => maps:get(worker, Entry),
+        connection => maps:get(gun, Entry),
+        route => maps:get(route, Entry)
+    },
+    {reply, {ok, Handle}, State#{connections := Entries#{Physical := Updated}}}.
+
+multiplex_settings(Physical, Worker, Settings, #{connections := Entries} = State) ->
+    case maps:find(Physical, Entries) of
+        {ok, #{worker := Worker} = Entry} ->
+            %% A SETTINGS update is cumulative. The peer's omitted setting has
+            %% the RFC default only on the first notification.
+            Limit = maps:get(
+                max_concurrent_streams,
+                Settings,
+                maps:get(peer_stream_limit, Entry, infinity)
+            ),
+            self() ! pool_drain,
+            State#{connections := Entries#{Physical := Entry#{peer_stream_limit => Limit}}};
+        _ ->
+            State
+    end.
+
+multiplex_stream(Physical, Worker, Holder, Stream, #{connections := Entries} = State) ->
+    case maps:find(Physical, Entries) of
+        {ok, #{worker := Worker, multiplex := Members} = Entry} ->
+            Updated = maps:map(
+                fun(_, Member) ->
+                    case maps:get(holder, Member) =:= Holder of
+                        true -> Member#{stream => Stream};
+                        false -> Member
+                    end
+                end,
+                Members
+            ),
+            State#{connections := Entries#{Physical := Entry#{multiplex := Updated}}};
+        _ ->
+            State
+    end.
+
+multiplex_done(Physical, Worker, {Event, Stream}, #{connections := Entries} = State) ->
+    case maps:find(Physical, Entries) of
+        {ok, #{worker := Worker, multiplex := Members} = Entry} ->
+            Updated = maps:map(
+                fun(_, Member) ->
+                    case maps:get(stream, Member, undefined) =:= Stream of
+                        true ->
+                            Changed = Member#{Event => true},
+                            Changed#{
+                                done := Event =:= cancelled orelse
+                                    (maps:get(sent, Changed, false) andalso
+                                        maps:get(received, Changed, false))
+                            };
+                        false ->
+                            Member
+                    end
+                end,
+                Members
+            ),
+            Current = State#{connections := Entries#{Physical := Entry#{multiplex := Updated}}},
+            lists:foldl(
+                fun({Attempt, Member}, Acc) ->
+                    case {maps:get(done, Member), maps:get(waiters, Member, [])} of
+                        {true, [_ | _] = Waiters} ->
+                            {ok, _, Latest, LatestMember} = multiplex_member(Attempt, Acc),
+                            {reply, ok, Next} = multiplex_checkin(
+                                Physical, Attempt, Latest, LatestMember, Acc
+                            ),
+                            lists:foreach(fun reply_stream_waiter/1, Waiters),
+                            Next;
+                        _ ->
+                            Acc
+                    end
+                end,
+                Current,
+                maps:to_list(Updated)
+            );
+        _ ->
+            State
+    end.
+
+reply_stream_waiter(undefined) -> ok;
+reply_stream_waiter(From) -> gen_server:reply(From, ok).
+
+release_stream(Attempt, Lease, Stream, From, State) ->
+    case multiplex_member(Attempt, State) of
+        {ok, Physical, Entry, #{lease := Lease} = Member} ->
+            multiplex_release({Physical, Attempt}, Entry, Member#{stream => Stream}, From, State);
+        _ ->
+            stop_attempt(Attempt, Lease, From, State)
+    end.
+
+multiplex_release({Physical, Attempt}, Entry, #{done := true} = Member, _From, State) ->
+    multiplex_checkin(Physical, Attempt, Entry, Member, State);
+multiplex_release({Physical, Attempt}, Entry, Member, From, #{connections := Entries} = State) ->
+    case maps:find(stream, Member) of
+        {ok, Stream} ->
+            maps:get(worker, Entry) ! {cancel_stream, Stream},
+            Waiting = Member#{waiters => [From | maps:get(waiters, Member, [])]},
+            Members = maps:get(multiplex, Entry),
+            {noreply, State#{
+                connections := Entries#{
+                    Physical :=
+                        Entry#{multiplex := Members#{Attempt := Waiting}}
+                }
+            }};
+        error ->
+            %% Holder death before stream registration cannot prove that no
+            %% bytes were sent. Retain conservative whole-connection cleanup.
+            Waiters =
+                case From of
+                    undefined -> maps:get(waiters, Entry);
+                    _ -> [From | maps:get(waiters, Entry)]
+                end,
+            {noreply,
+                put_stopping(
+                    Physical,
+                    Entry#{waiters := Waiters},
+                    failure(cancelled, <<"Connection holder terminated">>),
+                    State
+                )}
+    end.
+
+multiplex_checkin(Physical, Attempt, Entry, Member, #{connections := Entries} = State) ->
+    clear_holder(Member),
+    Members = maps:remove(Attempt, maps:get(multiplex, Entry)),
+    Updated = Entry#{multiplex := Members},
+    Next = State#{connections := Entries#{Physical := Updated}},
+    self() ! pool_drain,
+    case
+        {
+            map_size(Members),
+            maps:get(status, State),
+            maps:get(phase, Entry),
+            maps:get(draining, Entry, false)
+        }
+    of
+        {0, running, ready, true} -> {reply, ok, put_stopping(Physical, Updated, closed(), Next)};
+        {0, running, ready, false} -> checkin_exclusive(Physical, maps:get(lease, Entry), Next);
+        _ -> {reply, ok, Next}
+    end.
+
+multiplex_down(Physical, Monitor, #{multiplex := Members} = Entry) ->
+    maps:foreach(
+        fun(Attempt, Member) ->
+            case maps:get(holder_monitor, Member) of
+                Monitor ->
+                    self() ! {multiplex_owner_down, Physical, Attempt, maps:get(lease, Member)};
+                _ ->
+                    ok
+            end
+        end,
+        Members
+    ),
+    entry_down(Monitor, Entry);
+multiplex_down(_, Monitor, Entry) ->
+    entry_down(Monitor, Entry).
 
 -spec idle_timer(reference(), reference(), reference(), openai_timeout:deadline()) ->
     reference() | undefined.
@@ -1889,8 +2289,12 @@ finish_requests(#{requests := Requests} = State) ->
 
 request_owns_resources(Ref, Driver, State) ->
     ConnectionOwned = lists:any(
-        fun(#{holder := Holder}) ->
-            Holder =:= maps:get(pid, Driver)
+        fun(#{holder := Holder} = Entry) ->
+            Holder =:= maps:get(pid, Driver) orelse
+                lists:any(
+                    fun(Member) -> maps:get(holder, Member) =:= maps:get(pid, Driver) end,
+                    maps:values(maps:get(multiplex, Entry, #{}))
+                )
         end,
         maps:values(maps:get(connections, State))
     ),
@@ -1937,9 +2341,15 @@ new_config(Error) ->
 %% Internal standalone auth owner uses exactly the existing context lifecycle.
 %% No credential/environment discovery is performed by this constructor.
 -spec new_auth() -> {ok, client()} | failure().
-new_auth() ->
+new_auth() -> new_auth(undefined).
+
+%% Internal auth contexts used by long-lived WSS follow that driver rather than
+%% the public Client creator. Ordinary Client lifetime remains independent.
+-spec new_auth(undefined | pid()) -> {ok, client()} | failure().
+new_auth(Owner) ->
     new_config(
         {ok, #{
+            auth_owner => Owner,
             api_key => null,
             admin_api_key => null,
             webhook_secret => null,
@@ -2518,14 +2928,25 @@ option(Key, Value, {ok, Acc}) when
     Key =:= max_retries;
     Key =:= tls;
     Key =:= trust_env;
-    Key =:= http2;
+    Key =:= protocols;
     Key =:= event_hooks;
+    Key =:= http_client;
     Key =:= proxy;
+    Key =:= proxy_resolver;
     Key =:= transport_limits
 ->
     case valid_option(Key, Value) of
-        true -> {ok, Acc#{Key => Value}};
-        false -> failure(invalid_argument, <<"Invalid Client option value">>)
+        true ->
+            Normalized =
+                case {Key, Value} of
+                    {protocols, List} when is_list(List) ->
+                        [P || P <- [http2, http], lists:member(P, List)];
+                    _ ->
+                        Value
+                end,
+            {ok, Acc#{Key => Normalized}};
+        false ->
+            failure(invalid_argument, <<"Invalid Client option value">>)
     end;
 option(_, _, _) ->
     failure(unsupported_option, <<"Unsupported Client option">>).
@@ -2564,12 +2985,21 @@ valid_option(total_timeout_ms, Value) ->
     openai_timeout:valid_duration(Value);
 valid_option(event_hooks, Value) ->
     openai_hooks:valid(Value);
-valid_option(Key, Value) when Key =:= follow_redirects; Key =:= trust_env; Key =:= http2 ->
+valid_option(protocols, List) when is_list(List), List =/= [] ->
+    length(List) =:= length(lists:usort(List)) andalso
+        lists:all(fun(P) -> P =:= http orelse P =:= http2 end, List);
+valid_option(protocols, _) ->
+    false;
+valid_option(Key, Value) when Key =:= follow_redirects; Key =:= trust_env ->
     is_boolean(Value);
 valid_option(Key, Value) when Key =:= max_redirects; Key =:= max_retries ->
     is_integer(Value) andalso Value >= 0;
 valid_option(tls, Value) ->
     openai_tls:valid(Value);
+valid_option(proxy_resolver, Value) ->
+    Value =:= null orelse is_function(Value, 1);
+valid_option(http_client, Value) ->
+    openai_adapter_worker:valid(Value);
 valid_option(proxy, Value) ->
     valid_proxy(Value);
 valid_option(admin_api_key, null) ->
@@ -3015,14 +3445,20 @@ client_query(Existing, Options) ->
 
 -spec transport_options(normalized_options(), normalized_options()) ->
     {ok, normalized_options()} | failure().
+transport_options(Existing, #{http_client := _}) when map_size(Existing) > 0 ->
+    failure(
+        invalid_argument,
+        <<"HTTP adapter belongs to the shared context and cannot be replaced by copy">>
+    );
 transport_options(Existing, Options) ->
     Defaults = #{
         follow_redirects => true,
         max_redirects => 20,
         tls => #{},
         trust_env => true,
-        http2 => false,
-        proxy => null
+        protocols => [http],
+        proxy => null,
+        http_client => null
     },
     Effective = maps:merge(maps:merge(Defaults, Existing), Options),
     Changed =
@@ -3031,20 +3467,30 @@ transport_options(Existing, Options) ->
                 fun(K) ->
                     maps:is_key(K, Options)
                 end,
-                [tls, trust_env, proxy, http2]
+                [tls, trust_env, proxy, proxy_resolver, protocols, http_client]
             ),
-    case Changed of
-        false ->
+    case
+        {Changed,
+            maps:get(protocols, Effective) =/= [http] andalso
+                maps:get(http_client, Effective) =/= null}
+    of
+        {_, true} ->
+            failure(
+                unsupported_option,
+                <<"The trusted HTTP adapter owns protocol selection; Gun HTTP/2 options cannot be combined with it">>
+            );
+        {false, false} ->
             {ok, Options};
-        true ->
+        {true, false} ->
             Env = maps:get(trust_env, Effective),
             case
                 {
                     openai_tls:resolve(maps:get(tls, Effective), Env),
-                    resolve_proxy(maps:get(proxy, Effective), Env)
+                    resolve_proxy(maps:get(proxy, Effective), Env),
+                    openai_proxy_routes:configure(Existing, Options, Effective)
                 }
             of
-                {{ok, TLS}, {ok, Proxy}} ->
+                {{ok, TLS}, {ok, Proxy}, {ok, Routes}} ->
                     Base =
                         case map_size(Existing) of
                             0 -> Defaults;
@@ -3052,7 +3498,11 @@ transport_options(Existing, Options) ->
                         end,
                     {ok, (maps:merge(Base, Options))#{
                         transport => #{
-                            tls => TLS, proxy => Proxy, http2 => maps:get(http2, Effective)
+                            tls => TLS,
+                            proxy => Proxy,
+                            proxy_routes => Routes,
+                            protocols => maps:get(protocols, Effective),
+                            http_client => maps:get(http_client, Effective)
                         }
                     }};
                 _ ->

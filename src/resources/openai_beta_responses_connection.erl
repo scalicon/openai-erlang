@@ -3,20 +3,30 @@
 
 -module(openai_beta_responses_connection).
 
--moduledoc "Direct verified Responses WSS and finite client frames; no reconnect, replay or server-completion inference.".
+-moduledoc "Verified Responses WSS and finite client frames; opt-in recovery without frame replay or server-completion inference.".
 
 -export([connect/2, create/2, steer/2, recv_bytes/1, recv_bytes/2, close/1, inject/2]).
 
 -export_type([connection/0, connect_options/0, create_params/0, steer_params/0]).
 
 -type connection() :: openai_realtime_connection:connection().
+
 -type connect_options() :: #{
     extra_headers => openai_request:headers(),
     extra_query => openai_request:query(),
     websocket_connection_options => #{},
-    on_reconnecting => null,
+    on_reconnecting =>
+        null
+        | fun(
+            (openai_realtime:reconnecting_event()) ->
+                openai_realtime:reconnecting_overrides() | null
+        ),
+    max_retries => non_neg_integer(),
+    initial_delay_ms => non_neg_integer(),
+    max_delay_ms => non_neg_integer(),
     total_timeout_ms => openai:duration_ms()
 }.
+
 -type create_params() :: #{
     access_programs => map() | omit | undefined,
     background => boolean() | null | omit | undefined,
@@ -56,6 +66,7 @@
     user => binary() | omit | undefined,
     binary() => openai_request:named_value()
 }.
+
 -type steer_params() :: #{
     input := binary() | [openai_request:named_value()], previous_response_id := binary()
 }.

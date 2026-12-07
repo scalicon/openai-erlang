@@ -1423,7 +1423,13 @@ preflight(_) ->
         with_client(P, F, #{}, fun(C, _) ->
             ?assertMatch(
                 {error, #{kind := unsupported_option}},
-                openai_realtime:connect(C, #{model => <<"fake-model">>})
+                boundary_ws_call(openai_realtime, connect, [
+                    C,
+                    #{
+                        model => <<"fake-model">>,
+                        websocket_connection_options => #{unsupported => true}
+                    }
+                ])
             ),
             lists:foreach(
                 fun(Header) ->
@@ -1567,3 +1573,6 @@ not_evaluated() ->
         evaluated -> error(unexpected_callback)
     after 0 -> ok
     end.
+
+%% Intentionally unsupported native WebSocket options must fail before auth/I/O.
+boundary_ws_call(Module, Function, Arguments) -> apply(Module, Function, Arguments).

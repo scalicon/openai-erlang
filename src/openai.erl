@@ -25,6 +25,7 @@ See docs/CONTRACTS.md.
 -export([get_api_list/3]).
 
 -export_type([
+    transport/0,
     client/0,
     options/0,
     copy_options/0,
@@ -41,13 +42,23 @@ See docs/CONTRACTS.md.
 
 %% Private dispatch metadata; never accepted as a request option or JSON field.
 -type response_selection() :: #{mode := openai_response:mode(), materialize_media := boolean()}.
+
+-type transport() :: openai_adapter_worker:definition().
+
 -type client() :: openai_client:client().
+
 -type security() :: openai_request:security().
+
 -type options() :: openai_client:options().
+
 -type copy_options() :: options() | openai_azure:options() | openai_bedrock:options().
+
 -type error() :: openai_client:error().
+
 -type request_timeout() :: openai_timeout:request_timeout().
+
 -type duration_ms() :: openai_timeout:duration().
+
 -type request() :: #{
     method := get | head | post | put | patch | delete | options,
     path := binary(),
@@ -57,6 +68,7 @@ See docs/CONTRACTS.md.
     body => openai_upload:source(),
     files => [{binary(), openai_upload:part()}]
 }.
+
 -type request_options() :: #{
     stream => boolean(),
     stream_limits => openai_sse:limits(),
@@ -68,6 +80,7 @@ See docs/CONTRACTS.md.
     max_retries => non_neg_integer() | undefined,
     follow_redirects => boolean()
 }.
+
 -type verb_options() :: #{
     stream => boolean(),
     stream_limits => openai_sse:limits(),
@@ -84,11 +97,13 @@ See docs/CONTRACTS.md.
     body => openai_upload:source(),
     files => [{binary(), openai_upload:part()}]
 }.
+
 -type response_value() ::
     openai_body:body()
     | openai_response:response()
     | openai_stream:stream()
     | openai_request:json_value().
+
 -type result() :: {ok, response_value()} | {error, error()}.
 
 -doc "Creates a local client context without network I/O. Requires a running openai application.".
@@ -208,6 +223,19 @@ request_checked(Client, Request, #{response_mode := Mode} = Options, Materialize
 request_checked(_, _, _, _) ->
     invalid_request().
 
+%% Legacy buffered paths keep both 1MiB defaults; each explicit limit overrides
+%% independently. Body and already materialized resource paths retain their own
+%% existing defaults. A null limit disables that boundary only.
+buffered_limits(#{body_limits := Limits} = Options) when is_map(Limits) ->
+    Options#{
+        body_limits := maps:merge(
+            #{raw_bytes => 1048576, decoded_bytes => 1048576},
+            maps:filter(fun(_, Value) -> Value =/= undefined end, Limits)
+        )
+    };
+buffered_limits(Options) ->
+    Options.
+
 -spec request_mode(client(), request(), request_options(), response_selection()) -> result().
 request_mode(Client, Request, Options, #{mode := Mode, materialize_media := MaterializeMedia}) ->
     Headers = maps:get(headers, Request, []),
@@ -237,7 +265,8 @@ request_mode(Client, Request, Options, #{mode := Mode, materialize_media := Mate
                     openai_body:open(Client, Prepared, Options, Cast);
                 _ ->
                     case
-                        (MaterializeMedia orelse openai_response:is_media_mode(Mode)) andalso
+                        (MaterializeMedia orelse openai_response:is_media_mode(Mode) orelse
+                            maps:get(body_limits, Options, undefined) =/= undefined) andalso
                             maps:get(stream, Options, false) =/= true
                     of
                         true ->
@@ -246,7 +275,12 @@ request_mode(Client, Request, Options, #{mode := Mode, materialize_media := Mate
                                     {raw, M} -> M;
                                     M -> M
                                 end,
-                            openai_body:buffered(Client, Prepared, Options, Cast);
+                            BufferedOptions =
+                                case MaterializeMedia orelse openai_response:is_media_mode(Mode) of
+                                    true -> Options;
+                                    false -> buffered_limits(Options)
+                                end,
+                            openai_body:buffered(Client, Prepared, BufferedOptions, Cast);
                         false ->
                             case
                                 openai_http:request(

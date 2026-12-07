@@ -732,12 +732,19 @@ validation(_) ->
     ?assertEqual([], children()),
     lists:foreach(
         fun(Value) ->
+            {ok, TransportClient} = boundary_call(openai, new, [(options())#{http_client => Value}]),
+            ok = openai:close(TransportClient)
+        end,
+        [undefined, null]
+    ),
+    lists:foreach(
+        fun(Value) ->
             ?assertMatch(
-                {error, #{kind := unsupported_option}},
+                {error, #{kind := invalid_argument}},
                 boundary_call(openai, new, [(options())#{http_client => Value}])
             )
         end,
-        [undefined, null, #{}, self()]
+        [#{}, self()]
     ),
     {ok, Client} = openai:new(options()),
     ?assertMatch({ok, _}, openai:with_options(Client, #{base_url => null})),
@@ -745,14 +752,17 @@ validation(_) ->
         {error, #{kind := unsupported_option}},
         boundary_call(openai, with_options, [Client, #{unknown_option => 0}])
     ),
+    ?assertMatch(
+        {ok, _}, boundary_call(openai, with_options, [Client, #{http_client => undefined}])
+    ),
     lists:foreach(
         fun(Value) ->
             ?assertMatch(
-                {error, #{kind := unsupported_option}},
+                {error, #{kind := invalid_argument}},
                 boundary_call(openai, with_options, [Client, #{http_client => Value}])
             )
         end,
-        [undefined, null, #{}, self()]
+        [null, #{}, self()]
     ),
     ?assertMatch({ok, _}, openai_client:config(Client)),
     ok = openai:close(Client).

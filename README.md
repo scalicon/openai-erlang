@@ -196,7 +196,9 @@ other outcomes. Additional SDK-specific examples use the same Client:
 | Organization administration | [Admin example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/admin_organization.erl), [API](docs/API.md#organization-administration) |
 | Agents, ChatKit and Beta Responses | [API](docs/API.md#agents-chatkit-and-beta-responses), [helpers](docs/HELPERS.md#agents-workflows), [example](examples/README.md#agents-workflows). ChatKit positive live coverage remains unverified. |
 | Webhook endpoint management and event unwrap | [API](docs/API.md#webhook-endpoints-and-events), [helpers](docs/HELPERS.md#webhook-unwrap), [example](examples/README.md#local-webhook-verification) |
-| Shared cookies, bounded pool waiting, observational hooks and opt-in HTTP/2 | [Transport options](docs/API.md#transport-extensions) and [contracts](docs/CONTRACTS.md#http-context-capacity). HTTP/2 leases remain exclusive; multiplexing is not implemented. |
+| PCM/WAV and application audio drivers | [Callback contract](docs/API.md#audio-application-drivers) and [local example](examples/README.md#application-audio-callbacks); no native device backend. |
+| Trusted HTTP adapters and frozen proxy discovery | [Adapter contract](docs/API.md#trusted-http-adapters) and [proxy routing](docs/API.md#frozen-proxy-discovery); Gun remains default. |
+| Shared cookies, bounded pool waiting, observational hooks and opt-in HTTP/2 | [Transport options](docs/API.md#transport-extensions) and [contracts](docs/CONTRACTS.md#http-context-capacity). Direct HTTP/2 supports concurrent stream leases; CONNECT remains exclusive. |
 | Explicit Decisions/computer callbacks and pure query/tool builders | [Application tool workflows](docs/HELPERS.md#application-tool-workflows) and [pure builders](docs/HELPERS.md#query-and-tool-builders); no native browser/device backend is provided. |
 | Browser callback toolsets and foreground Responses runner | [Browser helpers](docs/HELPERS.md#browser-callback-toolsets), [pull cursor and ledger](docs/HELPERS.md#foreground-responses-runner), [local callback example](examples/README.md#browser-callbacks). |
 
@@ -596,7 +598,9 @@ Owner death and application shutdown release it. See [WSS contracts](docs/API.md
 The 15000ms receive timeout is an explicit Erlang example choice, not a reference
 default. A first `session.created` message is not a completed answer.
 
-**TODO: typed Realtime events/helpers and automatic reconnect are not implemented.**
+Opt-in reconnect callbacks refresh credentials without replaying frames; see
+[WSS contracts](docs/CONTRACTS.md#raw-realtime-websockets).
+**TODO: typed Realtime events/helpers are not implemented.**
 HTTP SDP signaling is available; the SDK does not include a WebRTC media engine.
 
 ## Using types

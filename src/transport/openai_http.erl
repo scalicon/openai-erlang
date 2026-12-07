@@ -29,6 +29,7 @@ One driver owns one operation while a connection worker remains the Gun owner.
     started_at_ms := integer(),
     owner_pid := pid()
 }.
+
 %% Final wire fields, kept separate from the lease identity and mutable driver
 %% state. Sending does not itself prove peer receipt or autonomous cleanup.
 -type outbound_send() :: #{
@@ -38,6 +39,7 @@ One driver owns one operation while a connection worker remains the Gun owner.
     headers := headers(),
     body := openai_upload:body()
 }.
+
 %% Refresh/invalidation belongs to the existing cancellable auth job. No new
 %% callback timer; total_deadline is monotonic milliseconds or infinity.
 -type workload_request() :: #{
@@ -49,7 +51,9 @@ One driver owns one operation while a connection worker remains the Gun owner.
 }.
 
 -type headers() :: [{binary(), binary()}].
+
 -type request() :: openai_request:request().
+
 -type response() :: #{
     status := 200..599,
     headers := headers(),
@@ -59,6 +63,7 @@ One driver owns one operation while a connection worker remains the Gun owner.
     raw_response => binary(),
     stream_cursor => openai_stream:stream()
 }.
+
 -type options() :: #{
     timeout => openai_timeout:request_timeout() | undefined,
     max_retries => non_neg_integer() | undefined,
@@ -71,7 +76,9 @@ One driver owns one operation while a connection worker remains the Gun owner.
     body_limits => openai_body:limits(),
     stream_limits => openai_sse:limits()
 }.
+
 -type result() :: {ok, response()} | {error, openai:error()}.
+
 -type state() :: #{
     coordinator := pid(),
     context := reference(),
@@ -1424,7 +1431,7 @@ acquire_checked(
     Wire = maps:get(wire, State),
     URL = maps:get(url, Wire),
     Foreign = origin(URL) =/= origin(maps:get(base_url, Config)),
-    #{tls := TLS0} = Transport0 = maps:get(transport, Config),
+    #{tls := TLS0} = Transport0 = openai_proxy_routes:select(URL, maps:get(transport, Config)),
     TLS1 =
         case maps:find(cacerts, Options) of
             {ok, system} -> lists:keystore(cacerts, 1, TLS0, {cacerts, public_key:cacerts_get()});
@@ -1475,6 +1482,11 @@ send_request(
     } = State
 ) ->
     Gun = maps:get(connection, Lease),
+    _ =
+        case maps:get(adapter, maps:get(route, Lease, #{}), false) of
+            true -> Gun ! {adapter_control, maps:get(deadline, State), maps:get(timeouts, State)};
+            false -> ok
+        end,
     New = State#{lease => Lease, gun_monitor => monitor(process, Gun)},
     case {Deadline > now_ms(), lifecycle_message(New)} of
         {false, _} ->
@@ -1518,7 +1530,10 @@ start_send(
         Target,
         openai_upload:headers(Body, Headers),
         <<>>,
-        maps:merge(#{reply_to => self(), flow => 1}, maps:get(route, Lease, #{}))
+        maps:merge(
+            #{reply_to => self(), flow => 1},
+            maps:without([protocol, adapter], maps:get(route, Lease, #{}))
+        )
     ),
     ok = openai_upload:send(Body, Gun, Stream, self()),
     phase(write, now_ms(), State#{
@@ -1534,7 +1549,10 @@ start_send(
         Method,
         Target,
         Headers ++ openai_upload:framing(Body),
-        maps:merge(#{reply_to => self(), flow => 1}, maps:get(route, Lease, #{}))
+        maps:merge(
+            #{reply_to => self(), flow => 1},
+            maps:without([protocol, adapter], maps:get(route, Lease, #{}))
+        )
     ),
     ok = openai_upload:send(Body, Gun, Stream, self()),
     phase(write, now_ms(), State#{
@@ -1551,7 +1569,10 @@ start_send(
         Target,
         Headers,
         Body,
-        maps:merge(#{reply_to => self(), flow => 1}, maps:get(route, Lease, #{}))
+        maps:merge(
+            #{reply_to => self(), flow => 1},
+            maps:without([protocol, adapter], maps:get(route, Lease, #{}))
+        )
     ),
     State#{stage := writing, stream => Stream, phase_deadline := infinity, upload_complete => true}.
 
@@ -1599,11 +1620,11 @@ response_message(
             false ->
                 ?MAX_BODY_BYTES
         end,
-    case is_integer(Limit) andalso Size > Limit of
-        true ->
-            interrupt(body_too_large, State);
-        false ->
-            Updated = State#{bytes := Size, chunks := [Data | Chunks]},
+    case buffered_budget(Data, Limit, Size, State) of
+        {error, Error} ->
+            interrupt_result({error, Error}, State);
+        {ok, Bounded} ->
+            Updated = Bounded#{bytes := Size, chunks := [Data | Chunks]},
             New =
                 case byte_size(Data) > 0 of
                     true -> phase(read, now_ms(), Updated);
@@ -1633,7 +1654,23 @@ response_message(
     {gun_error, Gun, Stream, Reason},
     #{lease := #{connection := Gun}, stream := Stream} = State
 ) ->
-    interrupt_result(connection_error(Reason), State);
+    case {Reason, maps:get(lease, State)} of
+        {{adapter_failure, Class, Frames}, _} ->
+            interrupt_result(
+                {error, #{
+                    kind => internal_error,
+                    message => <<"HTTP adapter internal failure">>,
+                    cause => #{class => Class, stack => Frames}
+                }},
+                State#{interrupted := true}
+            );
+        {closing, #{route := #{protocol := http2}, attempt := Attempt, lease := Lease}} ->
+            maps:get(coordinator, State) ! {connection_draining, Attempt, Lease, self()},
+            %% A GOAWAY refusal is not an invitation to replay this request.
+            interrupt_result(connection_error(Reason), State#{interrupted := true});
+        _ ->
+            interrupt_result(connection_error(Reason), State)
+    end;
 response_message({gun_error, Gun, Reason}, #{lease := #{connection := Gun}} = State) ->
     interrupt_result(connection_error(Reason), State);
 response_message(
@@ -1648,6 +1685,47 @@ response_message(
     interrupt(invalid_response, State);
 response_message(_, State) ->
     State.
+
+%% Non-success bodies and redirects use the same incremental decoded boundary
+%% as successful Body materialization. Do not wait for the complete wire body to
+%% discover a compressed expansion exceeding an explicit limit.
+buffered_budget(_, Limit, Size, _) when is_integer(Limit), Size > Limit ->
+    error_result(body_too_large);
+buffered_budget(Data, _, _, #{options := Options} = State) ->
+    Limits = maps:get(body_limits, Options, #{}),
+    case is_map(Limits) andalso is_integer(maps:get(decoded_bytes, Limits, null)) of
+        false ->
+            {ok, State};
+        true ->
+            Decoder =
+                case maps:find(buffered_decoder, State) of
+                    {ok, Existing} ->
+                        Existing;
+                    error ->
+                        {ok, New} = openai_content:new(maps:get(headers, State), unbounded),
+                        New
+                end,
+            bounded_decode(
+                openai_content:push(Data, Decoder),
+                maps:get(buffered_decoded_count, State, 0),
+                maps:get(decoded_bytes, Limits),
+                State
+            )
+    end.
+
+bounded_decode(Decoder, Count, Limit, State) ->
+    case openai_content:next(Decoder) of
+        {more, Next} ->
+            {ok, State#{buffered_decoder => Next, buffered_decoded_count => Count}};
+        {data, Bytes, Next} when Count + byte_size(Bytes) =< Limit ->
+            bounded_decode(Next, Count + byte_size(Bytes), Limit, State);
+        {data, _, Next} ->
+            ok = openai_content:close(Next),
+            error_result(body_too_large);
+        {error, _} = Error ->
+            ok = openai_content:close(Decoder),
+            Error
+    end.
 
 response_headers(
     {gun_response, Gun, Stream, Fin, Status, Headers},
@@ -2047,6 +2125,9 @@ interrupt_result(Error, #{stage := finishing} = State) ->
 interrupt_result(Error, State) ->
     finish(Error, false, State).
 
+finish(Result, Reusable, #{buffered_decoder := Decoder} = State) ->
+    ok = openai_content:close(Decoder),
+    finish(Result, Reusable, maps:without([buffered_decoder, buffered_decoded_count], State));
 finish(Result, _, #{sse := #{cleaned := true}} = State) ->
     report(State, Result);
 finish(Result, false, #{credential_worker := {Pid, _, _}} = State) ->
@@ -2076,11 +2157,17 @@ finish(Result, Reusable, State) ->
 release_request(#{mode := release} = State) ->
     State;
 release_request(#{coordinator := Coordinator, context := Context, attempt := Attempt} = State) ->
-    case State of
-        #{lease := #{connection := Gun}, stream := Stream} -> ok = gun:cancel(Gun, Stream);
-        _ -> ok
-    end,
-    Pending = gen_server:send_request(Coordinator, {cancel, Context, Attempt}),
+    Message =
+        case State of
+            #{lease := #{lease := Lease, route := #{protocol := http2}}, stream := Stream} ->
+                {release_stream, Context, Attempt, Lease, Stream};
+            #{lease := #{connection := Gun}, stream := Stream} ->
+                ok = gun:cancel(Gun, Stream),
+                {cancel, Context, Attempt};
+            _ ->
+                {cancel, Context, Attempt}
+        end,
+    Pending = gen_server:send_request(Coordinator, Message),
     State#{pending => Pending, mode => release}.
 
 -spec report(state(), result()) -> no_return().
@@ -2555,6 +2642,12 @@ error_result(Kind) ->
     {error, #{kind => Kind, message => Message}}.
 
 %% Preserve a safe transport cause category, never arbitrary peer data or state.
+connection_error({shutdown, {adapter_failure, Class, Frames}}) ->
+    {error, #{
+        kind => internal_error,
+        message => <<"HTTP adapter internal failure">>,
+        cause => #{class => Class, stack => Frames}
+    }};
 connection_error(Reason) ->
     {error, Error} = error_result(connection_error),
     {error, Error#{cause => #{tag => cause_tag(Reason), stack => []}}}.

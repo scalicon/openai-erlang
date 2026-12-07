@@ -590,8 +590,7 @@
       },
       "body": "Qf9C",
       "mode": "text",
-      "value": "A�B",
-      "erlang_error": "unsupported_option"
+      "value": "A�B"
     },
     {
       "name": "replacement",
@@ -610,8 +609,7 @@
       },
       "body": "gA==",
       "mode": "text",
-      "value": "€",
-      "erlang_error": "unsupported_option"
+      "value": "€"
     }
   ],
   "raw": [

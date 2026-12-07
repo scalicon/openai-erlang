@@ -290,7 +290,7 @@ model_presence(_) ->
         end
     ).
 
-opaque_unions(_) ->
+opaque_unions(Config) ->
     D = (json:decode(compact()))#{
         <<"extra">> => null,
         <<"output">> => [#{<<"role">> => <<"user">>, <<"content">> => <<"retained">>}]
@@ -299,9 +299,11 @@ opaque_unions(_) ->
         {ok, R} = openai_responses:compact(C, #{model => <<"m">>}),
         _ = observed(),
         ?assertEqual(D, openai_response:to_map(R)),
-        ?assertMatch(
-            {error, #{kind := unsupported_option}},
-            openai_response:to_map(R, #{exclude_unset => false})
+        {ok, ExpectedBytes} = file:read_file(
+            filename:join(proplists:get_value(data_dir, Config), "opaque-defaults.pinned.json")
+        ),
+        ?assertEqual(
+            json:decode(ExpectedBytes), openai_response:to_map(R, #{exclude_unset => false})
         )
     end).
 
@@ -408,12 +410,15 @@ captured_values(Config) ->
                 <<"cancelled">>, maps:get(<<"status">>, openai_response:to_map(Cancelled))
             ),
             lists:foreach(
-                fun({Raw, Bytes}) ->
+                fun({Raw, Bytes, Name}) ->
                     ?assertEqual(Bytes, openai_response:body(Raw)),
                     {ok, P} = openai_response:parse(Raw),
-                    ?assertEqual(json:decode(Bytes), openai_response:to_map(P))
+                    {ok, ExpectedBytes} = file:read_file(
+                        filename:join(Dir, Name ++ ".model.pinned.json")
+                    ),
+                    ?assertEqual(json:decode(ExpectedBytes), openai_response:to_map(P))
                 end,
-                [{X, A}, {Y, B}, {Z, Cancel}]
+                [{X, A, "compact"}, {Y, B, "count"}, {Z, Cancel, "cancel"}]
             )
         end
     ).

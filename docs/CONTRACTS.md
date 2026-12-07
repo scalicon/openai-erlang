@@ -28,6 +28,8 @@ Implementation, local/reference checks and positive live coverage are distinct.
 - [Raw Realtime WebSockets](#raw-realtime-websockets)
 - [Callback toolset and runner lifetime](#callback-toolset-and-runner-lifetime)
 - [Remaining limitations](#remaining-limitations)
+- [Application audio drivers](#application-audio-drivers)
+- [WSS reconnect and credential refresh](#wss-reconnect-and-credential-refresh)
 
 ## Reference scope and OpenAPI differences
 
@@ -132,9 +134,25 @@ delivery never makes an expired connection reusable. Retirement still occupies
 connection capacity until worker/Gun termination is confirmed. Without waiting,
 that interval can return `capacity_exceeded`; with waiting, FIFO resumes after cleanup.
 
-HTTP/2 is an opt-in ALPN preference. Leases remain exclusive even
-when HTTP/2 is negotiated; multiplexing is not implemented or inferred from an
-ALPN/fallback test.
+Protocol selection defaults to `protocols => [http]`. `[http2]` requires HTTP/2
+without HTTP/1.1 fallback; either ordering of the two-member set permits ALPN
+fallback and normalizes to the same pool identity. Empty, duplicate and unknown
+members are rejected. WSS requires `http` for Upgrade; the trusted HTTP adapter
+currently accepts only `[http]` and must honor that selection. Proxy CONNECT
+control is HTTP/1.1, independently from target TLS ALPN.
+Direct HTTP/2 requests can share one verified connection. Request slots and
+physical connection entries remain separate budgets. Each stream holds its own
+lease until completion or confirmed cancellation; releasing a Body or losing its
+owner must not close a neighboring registered stream. Peer SETTINGS limit new
+stream admissions; reducing the limit does not cancel existing streams.
+
+Gun is the wire-admission authority for GOAWAY. The SDK does not promise immediate
+notification: a reservation can be rejected by Gun after GOAWAY. That refusal
+marks the connection draining, does not replay the request, and lets prior streams
+finish before the physical entry is retired. A request owner dying before stream
+registration uses conservative whole-connection cleanup because absence of I/O
+cannot be proved. CONNECT tunnels retain exclusive leases in this implementation;
+sharing and ALPN negotiation are distinct properties.
 
 ### Close confirmation and failures
 
@@ -391,15 +409,17 @@ HTTPS CONNECT proxies have independent trust, client certificates, headers/auth.
 Proxy credentials go only to CONNECT; API credentials go only inside target TLS.
 Proxy `gun_up` is not target readiness: a correlated tunnel-up is required.
 Reuse is confined to the same context, origin and effective target/proxy TLS/auth
-identity. There is no direct fallback or automatic reconnect. HTTP
-CONNECT uses an explicitly plaintext control leg: proxy authentication and target
+identity. There is no direct fallback or automatic HTTP reconnect; WSS recovery
+is [explicitly opt-in](#wss-reconnect-and-credential-refresh). HTTP CONNECT uses an explicitly plaintext control leg: proxy authentication and target
 address are exposed on that leg; API keys, target headers and body are sent only
 after verified target TLS. HTTPS CONNECT retains separate proxy/target TLS trust,
 certificates and SNI. SOCKS remains blocked by upstream handshake fragmentation
 and sensitive crash-state defects; no full-frame assumption or retry workaround
-is used. Proxy-environment/NO_PROXY routing and WSS proxy integration are unsupported.
-Pending CONNECT cleanup can exceed close confirmation budget; no timeout proves
-tunnel-process termination. Blocked-send guarantees remain limited as stated below.
+is used. Environment/NO_PROXY routes are frozen at construction; an explicit
+application resolver is optional, while automatic native discovery remains absent.
+WSS uses the same verified CONNECT path. A cleanup timeout is never confirmation
+of tunnel-process termination. Local blocked-send checks cover physical retirement
+before peer teardown; they do not establish all-platform behavior.
 
 ## Values, presence and serialization
 
@@ -494,11 +514,12 @@ uses byte encoding/BOM, not HTTP charset. Non-JSON fallback decodes original byt
 with HTTP charset, without prior JSON transcoding. Final error-body text decoding
 precedes JSON error classification.
 
-Supported text families are UTF-8/UTF-8-SIG, ASCII, Latin-1, UTF-16 and UTF-32,
+Supported text families are UTF-8/UTF-8-SIG, ASCII, Latin-1, CP1252, UTF-16 and UTF-32,
 including their current finite aliases and generic BOM/explicit LE/BE forms.
 Lookup normalizes case/hyphens/underscores only. Missing charset means UTF-8;
-explicit unsupported/non-text charset returns `unsupported_option`, even on an
-empty body, unlike Python's unknown-charset UTF-8 fallback. Invalid/truncated
+an unknown charset falls back to UTF-8, matching the pinned backend. A recognized
+but unimplemented/non-text codec still returns `unsupported_option`, even on an
+empty body. CP1252's five undefined byte values use replacement characters. Invalid/truncated
 text uses replacement characters; generic UTF-16/32 requires a BOM. Known codecs
 emit complete characters promptly; only incomplete BOM/multibyte sequences wait.
 Text chunk sizes count characters; line splitting handles CRLF/separators/EOF.
@@ -513,7 +534,7 @@ CAP-0041 boundaries, not a full codec registry or total-memory guarantee.
 
 | Path / limit | Boundary |
 |---|---|
-| Legacy buffered normal/raw | Internal accumulated-body and buffered decoder limit of 1 MiB. Responses create does not apply explicit `body_limits` identically to Body. Media list Pages retain the generic buffered boundary. CAP-0042 remains open. |
+| Buffered normal/raw | Without an override, legacy accumulated-body and decoded-body defaults remain 1 MiB each. Explicit `body_limits` is applied incrementally using the Body materialization machinery: raw bytes are checked before retaining a chunk; decoded bytes before retaining expanded output. An omitted/undefined key inherits its boundary; a null key disables that boundary. `body_limits => null` disables both. Already materialized resource paths retain their existing defaults. |
 | Body / materialized media | No default aggregate byte cap; full read/text/json/parse intentionally materializes. Media wire normal/raw/header-raw can use Body internally without changing generic text paths. |
 | Request `body_limits` | Optional cumulative raw_bytes before coding, decoded_bytes after coding, line_bytes in returned UTF-8 excluding delimiters. Missing/undefined/null is unbounded; zero permits zero bytes. Invalid key/type/negative rejects before credentials/HTTP on supported paths. |
 | SSE `stream_limits` | Optional UTF-8 line bytes excluding terminators, retained event field/data bytes, and snapshot budgets; no default queue or byte cap. Snapshot bound applies independently to each retained snapshot, final Response and ordered completed-item collection, including parsed values/extras but excluding metadata; duplicate representations are not summed. Zero rejects nonempty values. |
@@ -573,12 +594,17 @@ For streams it does not charge paused consumer idle time; enabled total deadline
 still covers idle time until natural I/O completion disarms operation timers.
 
 Write timing spans the transport send, not the return of asynchronous request
-submission. Send acknowledgement never proves peer receipt. **SDK write timeout,
-cancellation and confirmed cleanup under blocked HTTPS CONNECT send remain
-integration-unverified**, including finite/disabled write timeouts. **Autonomous
-direct blocked-write TLS child/socket cleanup is separately unverified.** Neither
-multipart ordering nor a suspended-sender check proves real TCP backpressure
-cleanup. Failed/timed-out connections are excluded from reuse.
+submission. Send acknowledgement never proves peer receipt. Local OTP28.5 checks
+with real TCP backpressure cover direct TLS and target-body writes through HTTPS
+CONNECT: a finite write timeout, caller death with disabled write/total budgets,
+and Client close retire the owned connection, including its TLS senders and
+controllers, before the peer is resumed. A neighboring request remains usable.
+Separate HTTPS CONNECT controls use a 6000 ms finite phase and retain disabled
+write/total budgets for 6000 ms before explicit cancellation. These do not establish
+blocked CONNECT control-header writes or the same behavior on every supported
+OTP/platform.
+Neither multipart ordering nor an artificially suspended SDK sender proves those
+remaining cases. Failed/timed-out connections are excluded from reuse.
 
 Zero expires at phase entry; a reused ready connection skips connect. Credential
 callbacks precede phases, so only an enabled total deadline/lifecycle cancellation
@@ -788,7 +814,8 @@ Successful cleanup needs source close/worker DOWN plus network acknowledgement.
 A blocked/failed close can yield cleanup_timeout; killing a worker does not prove
 release of arbitrary external resources it created. SDK-owned OTP files close
 with that worker. This adds no hidden source cap or new timeout default and does
-not resolve the separate blocked-send cleanup limitations.
+not extend the tested blocked-send boundaries described under
+[timeouts](#timeouts-and-retries).
 
 ## Authentication
 
@@ -1027,7 +1054,7 @@ zero-based original positions. False/zero/empty/null survive; applicable unparse
 slots contain null and ordinary unparsed values give an empty list. It does not
 overwrite server parsed/output_parsed/parsed_arguments extras or metadata.
 Custom/unknown calls remain rather than being dropped as by pinned Chat parsing.
-Computed first-truthy output_parsed is not implemented or confused with a server
+Computed first-truthy output_parsed is separate from a server
 extra/first-non-null getter. Parsed-raw cache/ownership is canonical above.
 
 HTTP errors classify before validation; parser/callback errors do not retry HTTP.
@@ -1176,7 +1203,8 @@ remote rollback. Endpoint list is cursor-paginated; event-type discovery is not.
 
 `openai_realtime:connect/2` opens the stable raw Realtime connection immediately,
 requiring a live Client config snapshot. Opening from a closed HTTP Client is an
-Erlang restriction. No deferred manager queue, typed event engine or reconnect.
+Erlang restriction. No deferred manager queue or typed event engine. Opt-in
+reconnect is described below.
 Connection lifetime is independent once opened; use the canonical ownership rules.
 
 ### Routing and authentication
@@ -1201,7 +1229,9 @@ Authorization override/omit, with the shared safe worker; admin never falls back
 An empty callback/admin-only Client can reach the endpoint without Authorization,
 as pinned Realtime does. Platform/account/custom defaults then connection headers
 follow normal merge/omit rules; one final Authorization or none. Handshake secret
-configuration is discarded after upgrade. Provider/workload/X.509 auto-auth is absent.
+configuration is discarded after upgrade unless opt-in recovery needs it.
+Provider/workload credentials use the shared auth jobs/cache; recovery refreshes
+them before a new verified handshake. See [recovery policy](#wss-reconnect-and-credential-refresh).
 
 ### Budgets and outcomes
 
@@ -1327,11 +1357,15 @@ The implemented method list is in the [mapping](PYTHON-ERLANG-API-MAPPING.md),
 not a promise of full pinned schema/Pydantic or positive live parity. Finite model
 coercion, named-view collisions, Page formatting/truthiness, timestamp/Retry-After
 leniency and charset aliases retain their current behavior. Optional codecs and
-buffered limits remain CAP-0041/CAP-0042 boundaries. CONNECT write validation and
-direct blocked-TLS cleanup remain separate CAP-0039/CAP-0040 concerns.
+general charset support remain CAP-0041 boundaries. Explicit buffered limits retain
+the documented per-path defaults; pool configuration is a separate contract. Blocked-send cancellation retires the physical TCP transport before waiting for
+Gun termination; active HTTP/2 neighbors use per-stream cleanup instead. Native
+platform coverage remains separate from these local fixture checks.
 
-Typed Realtime events/helpers/reconnect, native executable discovery and
-provider/workload WSS authentication are not implemented. Supplying credential
+Typed Realtime event models/helpers, native executable discovery and
+native device backends are not implemented. Raw WSS has opt-in
+reconnect callbacks; opening failures with unknown TLS/authentication provenance
+remain terminal rather than being assumed transient. Supplying credential
 callbacks is separate. Implementing webhook unwrap/event models and Azure/legacy
 Bedrock adapters does not establish authentic-delivery or cloud coverage.
 No planned interface should be treated as an available call.
@@ -1345,3 +1379,69 @@ completed-before-cancel does not establish cancellation; empty lists do not prov
 nonempty-list data behavior. Stored-lifecycle/attribute-consistency investigations
 do not justify a server-cause assumption or an SDK workaround. Historical local,
 reference and live evidence remain separate; these text changes close no live gap.
+
+## Application audio drivers
+
+Audio cancellation checks recheck the absolute deadline after the callback before
+the next driver effect, without invoking that callback twice. Streaming audio
+validates the format and complete-frame alignment, then rejects more than
+50×1024 source frames before inspecting float32 samples or converting them.
+Float32 validation checks binary words without allocating a sample list and
+rejects NaN and both infinities. The output bound remains checked, and ordinary
+play does not inherit the streaming cap.
+
+`openai_audio_input:new/2` and `openai_audio_player:new/2` allocate only a typed
+Client-bound handle. They never open a device. The application supplies borrowed
+`open/2`, `read/3` or `write/3`, `stop/1`, and `await_closed/2` callbacks. Each admitted
+operation owns its returned session, not the global driver. `close/1` rejects new
+work and drains existing work; `cancel/1` sets a separate cooperative cancellation
+flag. Driver callbacks must observe the Control cancellation function and return;
+the SDK does not promise to interrupt arbitrary blocking application code.
+
+Workers are tracked in the existing context monitor index. Owner death requests
+cancellation and retains admission until the worker ends. Every successfully
+opened session is stopped and its cleanup awaited with a separate2000ms budget.
+Unconfirmed cleanup closes the handle against reuse and is reported explicitly;
+it does not prove a device effect was undone. Native audio/device integration
+remains absent and requires separate backend and OS permissions.
+
+PCM uses explicit little-endian binary samples and channel counts. Incomplete
+frames are rejected; padding never repairs a truncated sample. Capture returns
+PCM only with `return_pcm => true`, otherwise an immutable WAV upload tuple.
+Float32 capture clips to [-1,1], multiplies by32767 in float32 and truncates to
+PCM16; int8 WAV samples shift by128. Playback PCM16 divides by32767 without
+clipping: -32768 becomes approximately -1.000030517578125 in float32. Playback
+writes1024-frame blocks and zero-pads the final complete block. Pull sources
+advance only after writes acknowledge; each supplied item is bounded to50 blocks.
+No automatic speech HTTP request, remote object, file write or native process.
+
+## WSS reconnect and credential refresh
+
+Azure recovery retains original connection options separately from the prepared
+wire query. Replacing extra query parameters reconstructs deployment from the
+original model or configured deployment and retains api-version.
+
+Reconnect is opt-in through `on_reconnecting => fun(Snapshot) -> Overrides end`.
+Defaults are five attempts, initial delay 500ms, maximum delay 8000ms and jitter
+0.75–1, matching the pinned policy. The callback receives `attempt`,
+`max_attempts`, `delay_ms`, `close_code`, `extra_query` and `extra_headers`.
+`null` retains options; a map replaces supplied header/query sets; `abort => true`
+ends recovery. Callback exceptions fail safely. No queued or already-sent frame
+is replayed; sends during recovery fail. Receiving a non-error event resets the
+recovery counter without changing returned raw bytes.
+
+The original total deadline includes recovery callbacks, delays, credential
+refresh and new handshakes. It never restarts. The ordinary HTTP retry setting
+is independent. Initial handshake failures and recovery opening failures of
+unknown TLS/authentication provenance remain terminal. Certificate, hostname and
+HTTP authentication failures are not inferred transient from a generic 1006
+close. Established recoverable peer closes use the pinned close-code policy.
+
+Each handshake resolves the configured API-key callback, Azure credential,
+Vertex/Bedrock source or workload identity through existing credential jobs and
+cache rules. Azure uses `deployment` and `api-version` query fields; ordinary
+Realtime retains `model`. A private auth context belongs to the WSS driver,
+not to the HTTP Client creator. Closing the HTTP Client does not end an already
+opened connection. Borrowed auth contexts are not closed by WSS cleanup. Explicit connection close, owner death and application shutdown
+end recovery and release owned resources. This does not establish cloud live
+coverage or provide typed Realtime events, WebRTC media or SIP workflows.

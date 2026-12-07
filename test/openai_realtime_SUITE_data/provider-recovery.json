@@ -1,0 +1,381 @@
+{
+  "azure": [
+    {
+      "name": "base-key",
+      "constructor": {
+        "api_version": "2026-fixture",
+        "default_query": {
+          "inherited": "yes"
+        },
+        "base_url": "https://azure.example.invalid/own",
+        "api_key": "fake-key"
+      },
+      "model": "selected-model",
+      "extra_query": {},
+      "url": "wss://azure.example.invalid/own/realtime?inherited=yes&api-version=2026-fixture&deployment=selected-model",
+      "headers": {
+        "api-key": "fake-key"
+      }
+    },
+    {
+      "name": "base-ad",
+      "constructor": {
+        "api_version": "2026-fixture",
+        "default_query": {
+          "inherited": "yes"
+        },
+        "base_url": "https://azure.example.invalid/own",
+        "azure_ad_token": "fake-ad"
+      },
+      "model": "selected-model",
+      "extra_query": {},
+      "url": "wss://azure.example.invalid/own/realtime?inherited=yes&api-version=2026-fixture&deployment=selected-model",
+      "headers": {
+        "authorization": "Bearer fake-ad"
+      }
+    },
+    {
+      "name": "base-callback",
+      "constructor": {
+        "api_version": "2026-fixture",
+        "default_query": {
+          "inherited": "yes"
+        },
+        "base_url": "https://azure.example.invalid/own",
+        "azure_ad_token": "fake-ad"
+      },
+      "model": "selected-model",
+      "extra_query": {},
+      "url": "wss://azure.example.invalid/own/realtime?inherited=yes&api-version=2026-fixture&deployment=selected-model",
+      "headers": {
+        "authorization": "Bearer fake-ad"
+      }
+    },
+    {
+      "name": "endpoint-key",
+      "constructor": {
+        "api_version": "2026-fixture",
+        "default_query": {
+          "inherited": "yes"
+        },
+        "azure_endpoint": "https://azure.example.invalid/customer",
+        "api_key": "fake-key"
+      },
+      "model": "selected-model",
+      "extra_query": {},
+      "url": "wss://azure.example.invalid/customer/openai/realtime?inherited=yes&api-version=2026-fixture&deployment=selected-model",
+      "headers": {
+        "api-key": "fake-key"
+      }
+    },
+    {
+      "name": "endpoint-ad",
+      "constructor": {
+        "api_version": "2026-fixture",
+        "default_query": {
+          "inherited": "yes"
+        },
+        "azure_endpoint": "https://azure.example.invalid/customer",
+        "azure_ad_token": "fake-ad"
+      },
+      "model": "selected-model",
+      "extra_query": {},
+      "url": "wss://azure.example.invalid/customer/openai/realtime?inherited=yes&api-version=2026-fixture&deployment=selected-model",
+      "headers": {
+        "authorization": "Bearer fake-ad"
+      }
+    },
+    {
+      "name": "endpoint-callback",
+      "constructor": {
+        "api_version": "2026-fixture",
+        "default_query": {
+          "inherited": "yes"
+        },
+        "azure_endpoint": "https://azure.example.invalid/customer",
+        "azure_ad_token": "fake-ad"
+      },
+      "model": "selected-model",
+      "extra_query": {},
+      "url": "wss://azure.example.invalid/customer/openai/realtime?inherited=yes&api-version=2026-fixture&deployment=selected-model",
+      "headers": {
+        "authorization": "Bearer fake-ad"
+      }
+    },
+    {
+      "name": "deployment-key",
+      "constructor": {
+        "api_version": "2026-fixture",
+        "default_query": {
+          "inherited": "yes"
+        },
+        "azure_endpoint": "https://azure.example.invalid/customer",
+        "azure_deployment": "configured-model",
+        "api_key": "fake-key"
+      },
+      "model": "selected-model",
+      "extra_query": {},
+      "url": "wss://azure.example.invalid/customer/openai/realtime?inherited=yes&api-version=2026-fixture&deployment=configured-model",
+      "headers": {
+        "api-key": "fake-key"
+      }
+    },
+    {
+      "name": "deployment-ad",
+      "constructor": {
+        "api_version": "2026-fixture",
+        "default_query": {
+          "inherited": "yes"
+        },
+        "azure_endpoint": "https://azure.example.invalid/customer",
+        "azure_deployment": "configured-model",
+        "azure_ad_token": "fake-ad"
+      },
+      "model": "selected-model",
+      "extra_query": {},
+      "url": "wss://azure.example.invalid/customer/openai/realtime?inherited=yes&api-version=2026-fixture&deployment=configured-model",
+      "headers": {
+        "authorization": "Bearer fake-ad"
+      }
+    },
+    {
+      "name": "deployment-callback",
+      "constructor": {
+        "api_version": "2026-fixture",
+        "default_query": {
+          "inherited": "yes"
+        },
+        "azure_endpoint": "https://azure.example.invalid/customer",
+        "azure_deployment": "configured-model",
+        "azure_ad_token": "fake-ad"
+      },
+      "model": "selected-model",
+      "extra_query": {},
+      "url": "wss://azure.example.invalid/customer/openai/realtime?inherited=yes&api-version=2026-fixture&deployment=configured-model",
+      "headers": {
+        "authorization": "Bearer fake-ad"
+      }
+    },
+    {
+      "name": "override-key",
+      "constructor": {
+        "api_version": "2026-fixture",
+        "default_query": {
+          "inherited": "yes"
+        },
+        "base_url": "https://azure.example.invalid/own",
+        "websocket_base_url": "wss://websocket.example.invalid/ws?original=1",
+        "api_key": "fake-key"
+      },
+      "model": "selected-model",
+      "extra_query": {},
+      "url": "wss://websocket.example.invalid/ws/realtime?inherited=yes&original=1&api-version=2026-fixture&deployment=selected-model",
+      "headers": {
+        "api-key": "fake-key"
+      }
+    },
+    {
+      "name": "override-ad",
+      "constructor": {
+        "api_version": "2026-fixture",
+        "default_query": {
+          "inherited": "yes"
+        },
+        "base_url": "https://azure.example.invalid/own",
+        "websocket_base_url": "wss://websocket.example.invalid/ws?original=1",
+        "azure_ad_token": "fake-ad"
+      },
+      "model": "selected-model",
+      "extra_query": {},
+      "url": "wss://websocket.example.invalid/ws/realtime?inherited=yes&original=1&api-version=2026-fixture&deployment=selected-model",
+      "headers": {
+        "authorization": "Bearer fake-ad"
+      }
+    },
+    {
+      "name": "override-callback",
+      "constructor": {
+        "api_version": "2026-fixture",
+        "default_query": {
+          "inherited": "yes"
+        },
+        "base_url": "https://azure.example.invalid/own",
+        "websocket_base_url": "wss://websocket.example.invalid/ws?original=1",
+        "azure_ad_token": "fake-ad"
+      },
+      "model": "selected-model",
+      "extra_query": {},
+      "url": "wss://websocket.example.invalid/ws/realtime?inherited=yes&original=1&api-version=2026-fixture&deployment=selected-model",
+      "headers": {
+        "authorization": "Bearer fake-ad"
+      }
+    },
+    {
+      "name": "query-key",
+      "constructor": {
+        "api_version": "2026-fixture",
+        "default_query": {
+          "inherited": "yes"
+        },
+        "base_url": "https://azure.example.invalid/own",
+        "api_key": "fake-key"
+      },
+      "model": "selected-model",
+      "extra_query": {
+        "deployment": "overridden",
+        "api-version": "wrong",
+        "extra": "yes"
+      },
+      "url": "wss://azure.example.invalid/own/realtime?inherited=yes&deployment=selected-model&api-version=2026-fixture&extra=yes",
+      "headers": {
+        "api-key": "fake-key"
+      }
+    },
+    {
+      "name": "query-ad",
+      "constructor": {
+        "api_version": "2026-fixture",
+        "default_query": {
+          "inherited": "yes"
+        },
+        "base_url": "https://azure.example.invalid/own",
+        "azure_ad_token": "fake-ad"
+      },
+      "model": "selected-model",
+      "extra_query": {
+        "deployment": "overridden",
+        "api-version": "wrong",
+        "extra": "yes"
+      },
+      "url": "wss://azure.example.invalid/own/realtime?inherited=yes&deployment=selected-model&api-version=2026-fixture&extra=yes",
+      "headers": {
+        "authorization": "Bearer fake-ad"
+      }
+    },
+    {
+      "name": "query-callback",
+      "constructor": {
+        "api_version": "2026-fixture",
+        "default_query": {
+          "inherited": "yes"
+        },
+        "base_url": "https://azure.example.invalid/own",
+        "azure_ad_token": "fake-ad"
+      },
+      "model": "selected-model",
+      "extra_query": {
+        "deployment": "overridden",
+        "api-version": "wrong",
+        "extra": "yes"
+      },
+      "url": "wss://azure.example.invalid/own/realtime?inherited=yes&deployment=selected-model&api-version=2026-fixture&extra=yes",
+      "headers": {
+        "authorization": "Bearer fake-ad"
+      }
+    }
+  ],
+  "recoverable": [
+    {
+      "code": 999,
+      "recoverable": false
+    },
+    {
+      "code": 1000,
+      "recoverable": false
+    },
+    {
+      "code": 1001,
+      "recoverable": true
+    },
+    {
+      "code": 1002,
+      "recoverable": false
+    },
+    {
+      "code": 1003,
+      "recoverable": false
+    },
+    {
+      "code": 1004,
+      "recoverable": false
+    },
+    {
+      "code": 1005,
+      "recoverable": true
+    },
+    {
+      "code": 1006,
+      "recoverable": true
+    },
+    {
+      "code": 1007,
+      "recoverable": false
+    },
+    {
+      "code": 1008,
+      "recoverable": false
+    },
+    {
+      "code": 1009,
+      "recoverable": false
+    },
+    {
+      "code": 1010,
+      "recoverable": false
+    },
+    {
+      "code": 1011,
+      "recoverable": true
+    },
+    {
+      "code": 1012,
+      "recoverable": true
+    },
+    {
+      "code": 1013,
+      "recoverable": true
+    },
+    {
+      "code": 1014,
+      "recoverable": false
+    },
+    {
+      "code": 1015,
+      "recoverable": true
+    },
+    {
+      "code": 1016,
+      "recoverable": false
+    },
+    {
+      "code": 1017,
+      "recoverable": false
+    },
+    {
+      "code": 1018,
+      "recoverable": false
+    },
+    {
+      "code": 1019,
+      "recoverable": false
+    }
+  ],
+  "defaults": {
+    "max_retries": 5,
+    "initial_delay": 0.5,
+    "max_delay": 8.0
+  },
+  "event_fields": [
+    "attempt",
+    "max_attempts",
+    "delay",
+    "close_code",
+    "extra_query",
+    "extra_headers"
+  ],
+  "override_fields": [
+    "extra_query",
+    "extra_headers",
+    "abort"
+  ]
+}

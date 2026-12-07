@@ -75,6 +75,13 @@ connect_start(E, S) ->
     gun_default_event_h:connect_start(E, S).
 
 connect_end(E, S) ->
+    %% Gun exposes the pre-TLS TCP socket in this public event. Retaining its
+    %% identity lets the owner abort a blocked physical connection without
+    %% inspecting opaque SSL records or leaving a blocked TLS sender behind.
+    case maps:find(socket, E) of
+        {ok, Socket} -> notify_worker(S, {connection_socket, self(), Socket});
+        error -> ok
+    end,
     connect_event(E, S, stop),
     gun_default_event_h:connect_end(E, S).
 
@@ -86,14 +93,16 @@ tls_handshake_end(E, S) ->
     connect_event(E, S, stop),
     gun_default_event_h:tls_handshake_end(E, S).
 
-request_start(E, S) ->
+request_start(#{stream_ref := Stream, reply_to := Holder} = E, S) ->
+    notify_worker(S, {stream_started, self(), Stream, Holder}),
     request_event(E, write, start),
     gun_default_event_h:request_start(E, S).
 
 request_headers(E, S) ->
     gun_default_event_h:request_headers(E, S).
 
-request_end(E, S) ->
+request_end(#{stream_ref := Stream} = E, S) ->
+    notify_worker(S, {stream_sent, self(), Stream}),
     request_event(E, write, stop),
     gun_default_event_h:request_end(E, S).
 
@@ -116,7 +125,8 @@ response_headers(E, S) ->
 response_trailers(E, S) ->
     gun_default_event_h:response_trailers(E, S).
 
-response_end(E, S) ->
+response_end(#{stream_ref := Stream} = E, S) ->
+    notify_worker(S, {stream_finished, self(), Stream}),
     gun_default_event_h:response_end(E, S).
 
 ws_upgrade(E, S) ->
@@ -155,7 +165,8 @@ protocol_changed(E, S) ->
 origin_changed(E, S) ->
     gun_default_event_h:origin_changed(E, S).
 
-cancel(E, S) ->
+cancel(#{stream_ref := Stream} = E, S) ->
+    notify_worker(S, {stream_cancelled, self(), Stream}),
     gun_default_event_h:cancel(E, S).
 
 disconnect(E, S) ->
@@ -186,6 +197,14 @@ request_event(#{reply_to := To, stream_ref := Ref}, Phase, Action) ->
             _ ->
                 ok
         end,
+    ok.
+
+notify_worker({ws, _, _, Worker}, Event) ->
+    notify_worker(Worker, Event);
+notify_worker(Worker, Event) when is_pid(Worker) ->
+    Worker ! Event,
+    ok;
+notify_worker(_, _) ->
     ok.
 
 now_ms() ->

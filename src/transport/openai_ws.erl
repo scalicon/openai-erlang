@@ -31,6 +31,7 @@
 -define(MAX_SEND_BYTES, 1048576).
 
 -opaque connection() :: #{driver := pid(), context := reference()}.
+
 %% Supervisor startup is one immutable opening descriptor. Owner lifetime and
 %% monotonic start time are unchanged; an open connection outlives `openai:close/1`.
 -type ws_start() :: #{
@@ -42,7 +43,9 @@
 }.
 
 -type message() :: {text | binary, binary()}.
+
 -type result() :: ok | {error, openai:error()}.
+
 -type error_kind() ::
     application_not_started
     | body_too_large
@@ -57,11 +60,14 @@
     | invalid_argument
     | not_owner
     | timeout.
+
 -type action() ::
     {noreply, state(), timeout()}
     | {stop, {shutdown, {ws_closed, reference()}} | {ws_failure, error | exit | throw, [mfa()]},
         state()}.
+
 -type resource() :: {pid(), reference()}.
+
 -type send_item() :: #{
     from := gen_server:from(),
     ref := reference(),
@@ -70,11 +76,30 @@
     bytes := non_neg_integer(),
     deadline := integer()
 }.
+
 -type state() :: #{
     ref := reference(),
     owner := pid(),
     owner_monitor := reference(),
-    stage := credentials | opening | open | peer_close | terminal | closing,
+    stage :=
+        credentials
+        | opening
+        | open
+        | peer_close
+        | terminal
+        | closing
+        | reconnect_cleanup
+        | reconnect_wait
+        | reconnect_callback,
+    auth_client => undefined | openai_client:client(),
+    auth_initialized => boolean(),
+    auth_cleanup => resource(),
+    auth_context => resource(),
+    reconnector => {pid(), reference(), reference(), non_neg_integer()},
+    reconnect_total => openai_timeout:deadline(),
+    reconnect_attempt => non_neg_integer(),
+    reconnect_code => integer(),
+    reconnect_result => term(),
     config => openai_client:config(),
     prepared => openai_ws_request:prepared(),
     awaited := boolean(),
@@ -83,7 +108,7 @@
     worker => resource(),
     gun => resource(),
     provider => {pid(), reference(), reference()},
-    credential => binary() | failed,
+    credential => binary() | map() | failed,
     stream => gun:stream_ref(),
     opening => gen_server:from(),
     receiver => {gen_server:from(), openai_timeout:deadline()},
@@ -266,7 +291,11 @@ init(#{
             owner => Owner,
             owner_monitor => monitor(process, Owner),
             stage => credentials,
+            reconnect_total => openai_timeout:deadline(Started, maps:get(total, Prepared)),
+            reconnect_attempt => 0,
             config => Config,
+            auth_client => undefined,
+            auth_initialized => false,
             prepared => Prepared,
             total => openai_timeout:deadline(Started, maps:get(total, Prepared)),
             awaited => false,
@@ -293,17 +322,49 @@ handle_continue(credentials, S) ->
     ).
 
 continue_credentials(S0) ->
-    S = tick(S0),
+    next(continue_credentials_state(tick(S0))).
+
+continue_credentials_state(S0) ->
+    %% Do not start a sibling context from init/1: its common supervisor is
+    %% waiting for this child's init acknowledgement. Continue runs afterwards.
+    S =
+        case {maps:get(auth_initialized, S0, false), maps:get(stage, S0)} of
+            {false, credentials} ->
+                case openai_ws_auth:needs_context(maps:get(config, S0)) of
+                    true ->
+                        {ok, NewAuth} = openai_client:new_auth(self()),
+                        {ok, AuthPid, _, _} = openai_client:http_target(NewAuth),
+                        S0#{
+                            auth_client := NewAuth,
+                            auth_initialized := true,
+                            auth_context => {AuthPid, monitor(process, AuthPid)}
+                        };
+                    false ->
+                        S0#{auth_initialized := true}
+                end;
+            _ ->
+                S0
+        end,
     case maps:get(stage, S) of
         credentials ->
-            case maps:get(api_key, maps:get(config, S)) of
-                Provider when is_function(Provider, 0) ->
-                    next(S#{provider => openai_credentials:start(Provider)});
-                Key ->
-                    next(open(Key, S))
+            Config = maps:get(config, S),
+            case openai_ws_auth:asynchronous(Config) of
+                true ->
+                    Auth = maps:get(auth_client, S),
+                    Deadline = maps:get(total, S),
+                    S#{
+                        provider => openai_credentials:start(
+                            fun() ->
+                                openai_ws_auth:credential(Config, Auth, Deadline)
+                            end,
+                            auth
+                        )
+                    };
+                false ->
+                    open(maps:get(api_key, Config), S)
             end;
         _ ->
-            next(S)
+            S
     end.
 
 -doc false.
@@ -447,7 +508,9 @@ receive_request(_, From, #{queue := [Body | Rest]} = S) ->
     reply({ok, Body}, From, S#{
         queue := Rest, queue_bytes := maps:get(queue_bytes, S) - byte_size(Body)
     });
-receive_request(_, From, #{stage := Stage} = S) when Stage =/= open ->
+receive_request(_, From, #{stage := Stage} = S) when
+    Stage =:= terminal; Stage =:= closing; Stage =:= peer_close
+->
     reply(maps:get(error, S), From, S);
 receive_request(_, From, #{receiver := _} = S) ->
     reply(error_result(busy), From, S);
@@ -460,7 +523,7 @@ open(Key, S0) ->
     S = tick(S0),
     case maps:get(stage, S) of
         credentials ->
-            case openai_ws_request:headers(maps:get(config, S), Key, maps:get(prepared, S)) of
+            case openai_ws_auth:headers(maps:get(config, S), Key, maps:get(prepared, S)) of
                 {ok, Headers} ->
                     #{ref := Ref, config := Config, prepared := P} = S,
                     Network = now_ms() + ?OPEN_MS,
@@ -476,7 +539,9 @@ open(Key, S0) ->
                                     owner_pid => self(),
                                     request_ref => Ref,
                                     url => maps:get(url, P),
-                                    transport => maps:get(transport, Config),
+                                    transport => maps:get(
+                                        transport, P, maps:get(transport, Config)
+                                    ),
                                     opening_budget_ms => Remaining
                                 })
                             of
@@ -498,33 +563,34 @@ open(Key, S0) ->
             S
     end.
 
+event({reconnect_result, Worker, Ref, Result}, #{reconnector := {Worker, _, Ref, _}} = S) ->
+    S#{reconnect_result => Result};
+event({'DOWN', Monitor, process, Worker, _}, #{reconnector := {Worker, Monitor, _, Delay}} = S) ->
+    Ready = maps:remove(reconnector, S),
+    case maps:get(stage, S) of
+        reconnect_callback ->
+            reconnect_override(maps:get(reconnect_result, S, failed), Delay, Ready);
+        _ ->
+            Ready
+    end;
 event({credential_result, P, R, Result}, #{provider := {P, _, R}} = S) ->
     S#{credential => Result};
 event({'DOWN', M, process, P, _}, #{provider := {P, M, _}, stage := credentials} = S) ->
     New = maps:remove(provider, S),
     case maps:get(credential, New, failed) of
-        Key when is_binary(Key) -> open(Key, New);
+        Key when is_binary(Key); is_map(Key) -> open(Key, New);
         _ -> begin_close(error_result(credential_provider_failed), New)
     end;
 event(
     {connection_ready, R, R, W, G},
     #{ref := R, worker := {W, _}, gun := {G, _}, stage := opening} = S
 ) ->
-    #{prepared := Prepared} = S,
-    Stream = gun:ws_upgrade(
-        G,
-        maps:get(target, Prepared),
-        maps:get(wire_headers, Prepared),
-        #{
-            reply_to => self(),
-            flow => 1,
-            compress => false,
-            keepalive => 20000,
-            closing_timeout => ?CLOSE_MS,
-            max_frame_size => ?MAX_MESSAGE_BYTES
-        }
-    ),
-    S#{stream => Stream};
+    upgrade(#{}, S);
+event(
+    {connection_ready, R, R, W, G, Route},
+    #{ref := R, worker := {W, _}, gun := {G, _}, stage := opening} = S
+) ->
+    upgrade(Route, S);
 event(
     {gun_upgrade, G, R, [<<"websocket">>], _}, #{gun := {G, _}, stream := R, stage := opening} = S
 ) ->
@@ -532,10 +598,11 @@ event(
         {ok, F} -> gen_server:reply(F, {ok, #{driver => self(), context => maps:get(ref, S)}});
         error -> ok
     end,
-    %% No reconnect: the open session needs no credentials or handshake headers.
-    maps:without([opening, config, prepared, credential], S#{
-        stage := open, total := infinity, network := infinity
-    });
+    Opened = S#{stage := open, total := infinity, network := infinity},
+    case maps:get(callback, maps:get(reconnect, maps:get(prepared, S)), null) of
+        null -> maps:without([opening, config, prepared, credential], Opened);
+        _ -> maps:without([opening, credential], Opened)
+    end;
 event({gun_response, G, R, Fin, Status, H}, #{gun := {G, _}, stream := R, stage := opening} = S) ->
     New = S#{rejected => #{status => Status, headers => H, body => <<>>}},
     case Fin of
@@ -559,7 +626,7 @@ event({gun_ws, G, R, {Type, Body}}, #{gun := {G, _}, stream := R, stage := open}
 ->
     case byte_size(Body) > ?MAX_MESSAGE_BYTES of
         true -> terminal(error_result(body_too_large), S);
-        false -> incoming(Body, S)
+        false -> incoming(Body, recovered_message(Body, S))
     end;
 event({gun_ws, G, R, {Type, _}}, #{gun := {G, _}, stream := R, stage := peer_close} = S) when
     Type =:= text; Type =:= binary
@@ -573,6 +640,7 @@ event({gun_ws, G, R, Close}, #{gun := {G, _}, stream := R} = S) when
     case maps:get(stage, S) of
         peer_close -> begin_close(E, S);
         closing -> S;
+        open -> maybe_reconnect(E, S);
         _ -> terminal(E, S)
     end;
 event({ws_oversize, Ref, G, R}, #{ref := Ref, gun := {G, _}, stream := R, stage := open} = S) ->
@@ -585,14 +653,37 @@ event(
     start_send(maps:remove(active, S));
 event({'DOWN', M, process, P, _}, #{owner := P, owner_monitor := M} = S) ->
     begin_close(error_result(cancelled), S#{awaited := true});
-event({'DOWN', M, process, P, _}, S) ->
+event({'DOWN', M, process, P, Reason}, S) ->
     case remove_resource(P, M, S) of
         {true, New} ->
             case maps:get(stage, New) of
-                Stage when Stage =:= terminal; Stage =:= closing -> New;
-                peer_close -> begin_close(maps:get(error, New), New);
-                open -> terminal(error_result(connection_error), New);
-                _ -> begin_close(error_result(connection_error), New)
+                Stage when
+                    Stage =:= terminal;
+                    Stage =:= closing;
+                    Stage =:= reconnect_cleanup;
+                    Stage =:= reconnect_wait;
+                    Stage =:= reconnect_callback
+                ->
+                    New;
+                peer_close ->
+                    begin_close(maps:get(error, New), New);
+                open ->
+                    case maps:get(gun, S, undefined) of
+                        {P, M} ->
+                            transport_failure(Reason, New);
+                        {Gun, _} ->
+                            %% A worker's DOWN may overtake the independently
+                            %% monitored Gun DOWN. Do not infer transient1006
+                            %% before the authoritative transport reason arrives.
+                            case is_process_alive(Gun) of
+                                false -> New;
+                                true -> begin_close(error_result(connection_error), New)
+                            end;
+                        _ ->
+                            begin_close(error_result(connection_error), New)
+                    end;
+                _ ->
+                    begin_close(error_result(connection_error), New)
             end;
         false ->
             S#{sends := [I || I <- maps:get(sends, S), maps:get(monitor, I) =/= M]}
@@ -601,21 +692,106 @@ event({connection_failed, Ref, Ref, _}, #{ref := Ref} = S) ->
     failure_event(S);
 event({connection_timeout, Ref, Ref, _, _}, #{ref := Ref} = S) ->
     begin_close(timeout_error(connect), S);
-event({gun_down, G, _, _, _}, #{gun := {G, _}} = S) ->
-    failure_event(S);
-event({gun_error, G, _, _}, #{gun := {G, _}} = S) ->
-    failure_event(S);
-event({gun_error, G, _}, #{gun := {G, _}} = S) ->
-    failure_event(S);
+event({gun_down, G, _, Reason, _}, #{gun := {G, _}} = S) ->
+    transport_failure(Reason, S);
+event({gun_error, G, _, Reason}, #{gun := {G, _}} = S) ->
+    transport_failure(Reason, S);
+event({gun_error, G, Reason}, #{gun := {G, _}} = S) ->
+    transport_failure(Reason, S);
 event(_, S) ->
     S.
+
+recovered_message(Body, S) ->
+    %% Pinned raw receivers reset recovery after a non-error event type, while
+    %% returning the original bytes unchanged and leaving unknown/binary data raw.
+    try json:decode(Body) of
+        #{<<"type">> := Type} when is_binary(Type), Type =/= <<>>, Type =/= <<"error">> ->
+            S#{reconnect_attempt := 0};
+        _ ->
+            S
+    catch
+        error:_ -> S
+    end.
+
+maybe_reconnect(Error, #{prepared := Prepared, stage := open} = S) ->
+    Policy = maps:get(reconnect, Prepared),
+    {error, Details} = Error,
+    Code = maps:get(code, maps:get(ws_close, Details, #{}), 1006),
+    case
+        maps:get(callback, Policy) =/= null andalso openai_ws_reconnect:recoverable(Code) andalso
+            maps:get(reconnect_attempt, S) < maps:get(max_attempts, Policy)
+    of
+        false ->
+            terminal(Error, S);
+        true ->
+            %% Pending sends fail; none are replayed. A waiting receiver may
+            %% continue on the new connection under its original read deadline.
+            lists:foreach(fun(Item) -> finish_send(Item, Error) end, all_sends(S)),
+            stop_resources(
+                maps:remove(active, S#{
+                    stage := reconnect_cleanup,
+                    sends := [],
+                    error := Error,
+                    total := maps:get(reconnect_total, S),
+                    network := infinity,
+                    cleanup := now_ms() + ?CLEANUP_MS,
+                    escalated := false,
+                    reconnect_code => Code,
+                    reconnect_attempt := maps:get(reconnect_attempt, S) + 1
+                })
+            )
+    end;
+maybe_reconnect(Error, S) ->
+    terminal(Error, S).
+
+reconnect_callback(S) ->
+    Prepared = maps:get(prepared, S),
+    Options = maps:get(original_options, Prepared),
+    Policy = maps:get(reconnect, Prepared),
+    Snapshot = #{
+        attempt => maps:get(reconnect_attempt, S),
+        max_attempts => maps:get(max_attempts, Policy),
+        close_code => maps:get(reconnect_code, S),
+        extra_query => maps:get(extra_query, Options, #{}),
+        extra_headers => maps:get(extra_headers, Options, [])
+    },
+    S#{
+        stage := reconnect_callback,
+        reconnector => openai_ws_reconnect:start(Policy, Snapshot),
+        cleanup := infinity,
+        network := infinity
+    }.
+
+reconnect_override(Result, Delay, S) ->
+    Prepared = maps:get(prepared, S),
+    case openai_ws_reconnect:overrides(Result, maps:get(original_options, Prepared)) of
+        {ok, Options} ->
+            case
+                openai_ws_request:prepare(
+                    maps:get(config, S), Options, maps:get(namespace, Prepared)
+                )
+            of
+                {ok, Next} ->
+                    maps:remove(reconnect_result, S#{
+                        stage := reconnect_wait,
+                        prepared := Next,
+                        network := now_ms() + Delay
+                    });
+                Error ->
+                    begin_close(Error, S)
+            end;
+        abort ->
+            begin_close(maps:get(error, S), S);
+        error ->
+            begin_close(error_result(invalid_argument), S)
+    end.
 
 failure_event(#{stage := Stage} = S) when
     Stage =:= closing; Stage =:= terminal; Stage =:= peer_close
 ->
     S;
 failure_event(#{stage := open} = S) ->
-    terminal(error_result(connection_error), S);
+    maybe_reconnect(error_result(connection_error), S);
 failure_event(S) ->
     begin_close(error_result(connection_error), S).
 
@@ -709,7 +885,27 @@ begin_close(Error, S) ->
         })
     ).
 
-stop_resources(S) ->
+stop_resources(S0) ->
+    S =
+        case
+            {
+                maps:get(stage, S0),
+                maps:get(auth_client, S0, undefined),
+                maps:is_key(auth_cleanup, S0)
+            }
+        of
+            {Stage, Auth, false} when
+                (Stage =:= closing orelse Stage =:= terminal), Auth =/= undefined
+            ->
+                {Pid, Monitor} = spawn_monitor(fun() -> openai_client:auth_close(Auth) end),
+                S0#{auth_cleanup => {Pid, Monitor}};
+            _ ->
+                S0
+        end,
+    case maps:find(reconnector, S) of
+        {ok, {CallbackWorker, _, _, _}} -> exit(CallbackWorker, kill);
+        error -> ok
+    end,
     case maps:find(provider, S) of
         {ok, {P, _, _}} -> exit(P, kill);
         error -> ok
@@ -727,18 +923,24 @@ stop_resources(S) ->
 resources(S) ->
     lists:append([
         case maps:find(K, S) of
+            {ok, {P, M, _, _}} -> [{P, M}];
             {ok, {P, M, _}} -> [{P, M}];
             {ok, {P, M}} -> [{P, M}];
             error -> []
         end
-     || K <- [provider, worker, gun]
+     || K <- resource_keys(S)
     ]).
+
+resource_keys(#{stage := Stage}) when Stage =:= closing; Stage =:= terminal ->
+    [provider, worker, gun, reconnector, auth_cleanup, auth_context];
+resource_keys(_) ->
+    [provider, worker, gun, reconnector, auth_cleanup].
 
 remove_resource(P, M, S) ->
     case
         [
             K
-         || K <- [provider, worker, gun],
+         || K <- [provider, worker, gun, reconnector, auth_cleanup, auth_context],
             case maps:find(K, S) of
                 {ok, {P, M}} -> true;
                 {ok, {P, M, _}} -> true;
@@ -746,6 +948,8 @@ remove_resource(P, M, S) ->
             end
         ]
     of
+        [auth_cleanup] -> {true, maps:remove(auth_cleanup, S)};
+        [auth_context] -> {true, maps:remove(auth_context, S#{auth_client := undefined})};
         [Key] -> {true, maps:remove(Key, S)};
         _ -> false
     end.
@@ -753,6 +957,20 @@ remove_resource(P, M, S) ->
 tick(S0) ->
     S = expire_receiver(owner_cancellation(S0)),
     case maps:get(stage, S) of
+        Stage when Stage =:= reconnect_cleanup; Stage =:= reconnect_callback ->
+            case expired(maps:get(total, S)) of
+                true -> begin_close(timeout_error(total), S);
+                false -> cleanup_tick(S)
+            end;
+        reconnect_wait ->
+            case {expired(maps:get(total, S)), expired(maps:get(network, S))} of
+                {true, _} ->
+                    begin_close(timeout_error(total), S);
+                {false, true} ->
+                    continue_credentials_state(S#{stage := credentials, network := infinity});
+                _ ->
+                    S
+            end;
         Stage when Stage =:= credentials; Stage =:= opening ->
             case {expired(maps:get(total, S)), expired(maps:get(network, S))} of
                 {true, _} -> begin_close(timeout_error(total), S);
@@ -806,7 +1024,10 @@ cleanup_tick(#{cleanup := Deadline, escalated := false} = S) when is_integer(Dea
         true ->
             lists:foreach(
                 fun({P, _}) ->
-                    exit(P, kill)
+                    case maps:get(auth_context, S, undefined) of
+                        {P, _} -> ok;
+                        _ -> exit(P, kill)
+                    end
                 end,
                 resources(S)
             ),
@@ -834,6 +1055,11 @@ cleanup_tick(#{cleanup := Deadline} = S) ->
 
 -spec next(state()) ->
     {noreply, state(), timeout()} | {stop, {shutdown, {ws_closed, reference()}}, state()}.
+next(#{stage := reconnect_cleanup} = S) ->
+    case resources(S) of
+        [] -> next(reconnect_callback(S));
+        _ -> {noreply, S, wait(S)}
+    end;
 next(S) ->
     Stage = maps:get(stage, S),
     case
@@ -944,13 +1170,18 @@ error_result(Kind) ->
 -spec terminate(term(), state()) -> ok.
 terminate(_, S) ->
     _ = fail_operations(error_result(closed), S),
-    _ = stop_resources(S),
-    cleanup_wait(resources(S), now_ms() + ?CLEANUP_MS, false),
+    Stopping = stop_resources(S#{stage := closing}),
+    Protected =
+        case maps:get(auth_context, Stopping, undefined) of
+            {Pid, _} -> Pid;
+            _ -> undefined
+        end,
+    cleanup_wait(resources(Stopping), now_ms() + ?CLEANUP_MS, false, Protected),
     ok.
 
-cleanup_wait([], _, _) ->
+cleanup_wait([], _, _, _) ->
     ok;
-cleanup_wait(Resources, Deadline, Escalated) ->
+cleanup_wait(Resources, Deadline, Escalated, Protected) ->
     case now_ms() >= Deadline of
         true ->
             ok;
@@ -960,7 +1191,10 @@ cleanup_wait(Resources, Deadline, Escalated) ->
                 true ->
                     lists:foreach(
                         fun({P, _}) ->
-                            exit(P, kill)
+                            case P =:= Protected of
+                                true -> ok;
+                                false -> exit(P, kill)
+                            end
                         end,
                         Resources
                     );
@@ -969,9 +1203,11 @@ cleanup_wait(Resources, Deadline, Escalated) ->
             end,
             receive
                 {'DOWN', M, process, P, _} ->
-                    cleanup_wait(lists:delete({P, M}, Resources), Deadline, Escalated orelse Kill)
+                    cleanup_wait(
+                        lists:delete({P, M}, Resources), Deadline, Escalated orelse Kill, Protected
+                    )
             after erlang:min(100, openai_timeout:wait(Deadline)) ->
-                cleanup_wait(Resources, Deadline, Escalated orelse Kill)
+                cleanup_wait(Resources, Deadline, Escalated orelse Kill, Protected)
             end
     end.
 
@@ -989,3 +1225,41 @@ format_status(Status) ->
         end,
         Status
     ).
+
+%% A generic abnormal WebSocket close must not reclassify a known TLS failure
+%% as transient. Preserve only the safe error category, never peer TLS terms.
+transport_failure(Reason, S) ->
+    case tls_failure(Reason) of
+        true -> begin_close(error_result(connection_error), S);
+        false -> failure_event(S)
+    end.
+
+tls_failure({tls_alert, _}) -> true;
+tls_failure({tls_alert, _, _}) -> true;
+tls_failure({error, Reason}) -> tls_failure(Reason);
+tls_failure({shutdown, Reason}) -> tls_failure(Reason);
+tls_failure({closed, Reason}) -> tls_failure(Reason);
+tls_failure({connection_error, Reason, _}) -> tls_failure(Reason);
+tls_failure(bad_cert) -> true;
+tls_failure(hostname_check_failed) -> true;
+tls_failure(_) -> false.
+
+upgrade(Route, #{gun := {G, _}} = S) ->
+    #{prepared := Prepared} = S,
+    Stream = gun:ws_upgrade(
+        G,
+        maps:get(target, Prepared),
+        maps:get(wire_headers, Prepared),
+        maps:merge(
+            #{
+                reply_to => self(),
+                flow => 1,
+                compress => false,
+                keepalive => 20000,
+                closing_timeout => ?CLOSE_MS,
+                max_frame_size => ?MAX_MESSAGE_BYTES
+            },
+            Route
+        )
+    ),
+    S#{stream => Stream}.

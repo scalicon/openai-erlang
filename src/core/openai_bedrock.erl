@@ -21,7 +21,7 @@
     mfa_token_provider => openai_providers:mfa_token_provider() | null | undefined,
     base_url => binary() | null | undefined,
     websocket_base_url => binary() | null | undefined,
-    http_client => null | undefined,
+    http_client => openai_adapter_worker:definition() | null | undefined,
     webhook_secret => binary() | null | undefined,
     organization => binary() | null | omit | undefined,
     project => binary() | null | omit | undefined,
@@ -33,6 +33,10 @@
     tls => openai_tls:settings() | undefined,
     trust_env => boolean() | undefined,
     proxy => openai_client:proxy() | undefined,
+    proxy_resolver => fun((map()) -> {ok, [map()]} | {error, term()}) | null | undefined,
+    protocols => [http | http2] | undefined,
+    event_hooks => openai_hooks:options() | undefined,
+    transport_limits => openai_limits:options() | undefined,
     default_headers => openai_request:headers() | null | undefined,
     set_default_headers => openai_request:headers() | null | undefined,
     default_query => openai_request:query_defaults() | null | undefined,
@@ -214,6 +218,7 @@ configuration(Options0) ->
     | aws_credentials_provider
     | base_url
     | mfa_token_provider.
+
 -type provider_option() ::
     api_key
     | token_provider
@@ -245,7 +250,7 @@ names() ->
 common(Options) ->
     maps:without(
         [Key || {Key, _} <- names()] ++
-            [provider, workload_identity, admin_api_key, data_residency, http_client],
+            [provider, workload_identity, admin_api_key, data_residency],
         Options
     ).
 

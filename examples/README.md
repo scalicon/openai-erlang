@@ -16,6 +16,13 @@ The optional [own-PEM example](#using-your-own-pem-files) is separate and requir
 files supplied by you. See [fixture inputs and cleanup](#fixture-inputs-and-cleanup)
 for repository-data prerequisites and files left behind.
 
+These examples use the default `protocols => [http]`. For HTTP/2-only requests,
+add `protocols => [http2]` to the Client options; either `[http, http2]` or
+`[http2, http]` permits ALPN fallback and shares the same normalized pool identity.
+For copies, use `openai:copy(Client, #{protocols => [http, http2]})`. WSS requires
+`http`, and trusted HTTP adapters currently require `[http]`; see
+[transport selection](../docs/API.md#transport-extensions).
+
 ## Example catalogue
 
 Start with [Client lifecycle](#client-lifecycle): `api_key:run/0` needs no server
@@ -1523,3 +1530,23 @@ erl -noshell -pa _build/default/lib/*/ebin _checkout/examples/browser-callbacks 
 ```
 
 See [Browser callback contracts](../docs/HELPERS.md#browser-callback-toolsets).
+
+## Application audio callbacks
+
+The local module `examples/audio_callbacks.erl` captures two synthetic PCM16 frames,
+encodes WAV and acknowledges padded float32 playback through application callbacks.
+It opens no device and makes no HTTP request. Run from the checkout root with the
+SDK compiled locally; no credentials or PEM files are needed:
+
+```sh
+mkdir -p _checkout/example-beam
+rebar3 compile
+erlc -Werror -o _checkout/example-beam examples/audio_callbacks.erl
+erl -noshell -pa _build/default/lib/*/ebin _checkout/example-beam \
+  -eval 'io:format("~p~n", [audio_callbacks:run()]), halt().'
+```
+
+The example releases both handles and the Client. Its compiled BEAM remains in
+`_checkout/example-beam`; no audio file is written. These callbacks demonstrate
+the [application-driver contract](../docs/API.md#audio-application-drivers),
+not native microphone/speaker integration.

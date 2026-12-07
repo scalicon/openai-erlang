@@ -588,7 +588,13 @@ shared_waiter_death(_) ->
             fun(C, Pid) ->
                 ?assertMatch(
                     {error, #{kind := unsupported_option}},
-                    openai_realtime:connect(C, #{model => <<"fake-model">>})
+                    boundary_ws_call(openai_realtime, connect, [
+                        C,
+                        #{
+                            model => <<"fake-model">>,
+                            websocket_connection_options => #{unsupported => true}
+                        }
+                    ])
                 ),
                 local_exchange(Pid, F),
                 {Dead, DeadM} = spawn_monitor(fun() ->
@@ -1018,3 +1024,6 @@ admitted(Pid, Count, Deadline) ->
             true = erlang:monotonic_time(millisecond) < Deadline,
             admitted(Pid, Count, Deadline)
     end.
+
+%% Intentionally unsupported native WebSocket options must fail before auth/I/O.
+boundary_ws_call(Module, Function, Arguments) -> apply(Module, Function, Arguments).

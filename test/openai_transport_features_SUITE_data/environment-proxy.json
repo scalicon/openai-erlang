@@ -1,0 +1,386 @@
+[
+  {
+    "environment": {
+      "HTTPS_PROXY": "proxy.invalid:8001",
+      "https_proxy": "http://lower.invalid:8002",
+      "NO_PROXY": "localhost,.example.test,example.org,192.168.0.0/16,::1,2001:db8::/32"
+    },
+    "projection": {
+      "https": "http://lower.invalid:8002",
+      "no": "localhost,.example.test,example.org,192.168.0.0/16,::1,2001:db8::/32"
+    },
+    "mounts": {
+      "https://": "http://lower.invalid:8002",
+      "all://localhost": null,
+      "all://*.example.test": null,
+      "all://*example.org": null,
+      "all://192.168.0.0/16": null,
+      "all://[::1]": null,
+      "all://[2001:db8::]/32": null
+    },
+    "cases": [
+      {
+        "url": "https://localhost/a",
+        "proxy": null
+      },
+      {
+        "url": "https://foo.example.test",
+        "proxy": null
+      },
+      {
+        "url": "https://example.test",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://example.org",
+        "proxy": null
+      },
+      {
+        "url": "https://www.example.org",
+        "proxy": null
+      },
+      {
+        "url": "https://notexample.org",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://192.168.5.7",
+        "proxy": null
+      },
+      {
+        "url": "https://192.169.0.1",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://[::1]/",
+        "proxy": null
+      },
+      {
+        "url": "https://[2001:db8::1234]/",
+        "proxy": null
+      },
+      {
+        "url": "https://exact.test:8443/",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://exact.test/",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://only.test/",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://sub.only.test/",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://other.invalid/",
+        "proxy": "http://lower.invalid:8002"
+      }
+    ]
+  },
+  {
+    "environment": {
+      "HTTP_PROXY": "http://upper.invalid:8003",
+      "REQUEST_METHOD": "GET",
+      "ALL_PROXY": "http://all.invalid:8004"
+    },
+    "projection": {
+      "all": "http://all.invalid:8004"
+    },
+    "mounts": {
+      "all://": "http://all.invalid:8004"
+    },
+    "cases": [
+      {
+        "url": "https://localhost/a",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://foo.example.test",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://example.test",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://example.org",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://www.example.org",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://notexample.org",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://192.168.5.7",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://192.169.0.1",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://[::1]/",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://[2001:db8::1234]/",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://exact.test:8443/",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://exact.test/",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://only.test/",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://sub.only.test/",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://other.invalid/",
+        "proxy": "http://all.invalid:8004"
+      }
+    ]
+  },
+  {
+    "environment": {
+      "HTTPS_PROXY": "http://upper.invalid:8005",
+      "https_proxy": "",
+      "ALL_PROXY": "http://all.invalid:8004",
+      "no_proxy": "*"
+    },
+    "projection": {
+      "all": "http://all.invalid:8004",
+      "no": "*"
+    },
+    "mounts": {},
+    "cases": [
+      {
+        "url": "https://localhost/a",
+        "proxy": null
+      },
+      {
+        "url": "https://foo.example.test",
+        "proxy": null
+      },
+      {
+        "url": "https://example.test",
+        "proxy": null
+      },
+      {
+        "url": "https://example.org",
+        "proxy": null
+      },
+      {
+        "url": "https://www.example.org",
+        "proxy": null
+      },
+      {
+        "url": "https://notexample.org",
+        "proxy": null
+      },
+      {
+        "url": "https://192.168.5.7",
+        "proxy": null
+      },
+      {
+        "url": "https://192.169.0.1",
+        "proxy": null
+      },
+      {
+        "url": "https://[::1]/",
+        "proxy": null
+      },
+      {
+        "url": "https://[2001:db8::1234]/",
+        "proxy": null
+      },
+      {
+        "url": "https://exact.test:8443/",
+        "proxy": null
+      },
+      {
+        "url": "https://exact.test/",
+        "proxy": null
+      },
+      {
+        "url": "https://only.test/",
+        "proxy": null
+      },
+      {
+        "url": "https://sub.only.test/",
+        "proxy": null
+      },
+      {
+        "url": "https://other.invalid/",
+        "proxy": null
+      }
+    ]
+  },
+  {
+    "environment": {
+      "ALL_PROXY": "http://all.invalid:8004",
+      "NO_PROXY": "https://exact.test:8443,*.only.test,[::1],invalid/xyz,192.168.0.0/999"
+    },
+    "projection": {
+      "all": "http://all.invalid:8004",
+      "no": "https://exact.test:8443,*.only.test,[::1],invalid/xyz,192.168.0.0/999"
+    },
+    "mounts": {
+      "all://": "http://all.invalid:8004",
+      "https://exact.test:8443": null,
+      "all://*.only.test": null,
+      "all://[::1]": null
+    },
+    "cases": [
+      {
+        "url": "https://localhost/a",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://foo.example.test",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://example.test",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://example.org",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://www.example.org",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://notexample.org",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://192.168.5.7",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://192.169.0.1",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://[::1]/",
+        "proxy": null
+      },
+      {
+        "url": "https://[2001:db8::1234]/",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://exact.test:8443/",
+        "proxy": null
+      },
+      {
+        "url": "https://exact.test/",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://only.test/",
+        "proxy": "http://all.invalid:8004"
+      },
+      {
+        "url": "https://sub.only.test/",
+        "proxy": null
+      },
+      {
+        "url": "https://other.invalid/",
+        "proxy": "http://all.invalid:8004"
+      }
+    ]
+  },
+  {
+    "environment": {
+      "Https_PrOxY": "http://mixed.invalid:8006",
+      "https_proxy": "http://lower.invalid:8002"
+    },
+    "projection": {
+      "https": "http://lower.invalid:8002"
+    },
+    "mounts": {
+      "https://": "http://lower.invalid:8002"
+    },
+    "cases": [
+      {
+        "url": "https://localhost/a",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://foo.example.test",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://example.test",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://example.org",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://www.example.org",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://notexample.org",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://192.168.5.7",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://192.169.0.1",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://[::1]/",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://[2001:db8::1234]/",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://exact.test:8443/",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://exact.test/",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://only.test/",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://sub.only.test/",
+        "proxy": "http://lower.invalid:8002"
+      },
+      {
+        "url": "https://other.invalid/",
+        "proxy": "http://lower.invalid:8002"
+      }
+    ]
+  }
+]

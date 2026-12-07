@@ -56,6 +56,9 @@
   - [Uploads](#uploads)
 - [Batches, fine-tuning and vector stores](#batches-fine-tuning-and-vector-stores)
 - [Computed and encoding accessors](#computed-and-encoding-accessors)
+- [Audio application drivers](#audio-application-drivers)
+- [Trusted HTTP adapters](#trusted-http-adapters)
+- [Frozen proxy discovery](#frozen-proxy-discovery)
 
 This reference covers direct resource operations and common SDK APIs.
 [Public helpers](HELPERS.md) documents composed parsing, polling, uploads,
@@ -773,14 +776,15 @@ map/ordered-pair query type), and `extra_body` (binary-key map). Extra body fiel
 shallowly override named fields; headers/query have request precedence over Client
 defaults. Whole-extra `null`/`undefined` means no extra override. Existing `timeout`,
 `max_retries`, `total_timeout_ms` and `follow_redirects` request overrides apply.
-`body_limits` supplies optional raw/decoded/line byte limits for the applicable
-Body path. The legacy buffered normal/raw `openai_responses:create/2,3` path retains its
-internal 1 MiB accumulated-body limit and does not enforce explicit `body_limits`
-in the same way as Body. Explicit Body mode has no default aggregate byte cap;
-`stream_limits` separately supplies optional SSE limits. This buffered limitation
-remains under CAP-0042; see [transport limits](CONTRACTS.md#bytes-decoding-and-limits).
-Do not generalize it to media or structured parsing, which can materialize
-normal/raw results through Body internally.
+`body_limits` supplies optional raw/decoded/line byte limits. Explicit limits on
+buffered normal/raw `openai_responses:create/2,3` use incremental Body
+materialization. Without an override, the legacy raw and decoded defaults remain
+1 MiB each; an omitted key inherits its default and `null` disables that boundary.
+The raw boundary is checked before retaining a wire chunk, the decoded boundary
+before retaining its expanded output. Explicit Body mode retains its no-aggregate-
+cap default. Already materialized media/parsing paths retain their own defaults.
+`stream_limits` separately controls SSE; see
+[bytes and limits](CONTRACTS.md#bytes-decoding-and-limits).
 Timeout units are milliseconds; the latter two and per-request retries reuse the
 documented Erlang extensions rather than adding generated Python kwargs.
 
@@ -1242,10 +1246,14 @@ and `call_id` (`omit`/`undefined` means absent), `extra_query` and `extra_header
 (the existing query/map and ordered header-pair types, empty by default).
 `extra_query` can override model; explicit call_id overrides the query call_id.
 Neither is locally required. `websocket_connection_options` must be empty and
-`on_reconnecting` null; other native/reconnect settings return `unsupported_option`.
+`on_reconnecting` is `null` by default. Opt in with a one-argument reconnect
+callback and optional `max_retries` (5), `initial_delay_ms` (500) and
+`max_delay_ms` (8000); see [recovery policy](CONTRACTS.md#wss-reconnect-and-credential-refresh).
+Other native settings return `unsupported_option`.
 `total_timeout_ms` is an opening-only Erlang extension: nonnegative milliseconds
 or null, absent/undefined inherits the Client total. It covers config/startup
-elapsed time, callback and network opening; it is not a session lifetime limit.
+elapsed time, callback and network opening. Opt-in recovery keeps that original
+absolute deadline; it is not a limit on an uninterrupted open session.
 Supervisor queue waiting still has no hard caller deadline.
 
 ```erlang
@@ -1255,11 +1263,12 @@ Supervisor queue waiting still has no hard caller deadline.
 ).
 ```
 
-This subset is **direct WSS only**. Configured proxy or client-certificate TLS
-settings fail explicitly before callback/network; CA/hostname verification remains
-mandatory. A live HTTP Client is needed for opening; an opened Connection survives
+Direct WSS and HTTP/HTTPS CONNECT use the existing checked transport. Proxy
+and target CA/client certificates remain separate; target CA/hostname verification
+is mandatory. SOCKS remains blocked. X.509 workload connections retain the API
+origin/header preflight and do not send certificates to a foreign WS override. A live HTTP Client is needed for opening; an opened Connection survives
 `openai:close/1`. Opening owner death cancels a pending connect; no separate connect
-cancel API is provided. An API-key callback runs once before networking, including
+cancel API is provided. Credentials are resolved before each handshake, including
 Authorization override/removal. Admin key is never an automatic fallback; as in
 Python Realtime, an admin-only Client or empty callback may send no Authorization
 and receive a server authentication error. Header overrides still apply.
@@ -1299,7 +1308,7 @@ close. Peer normal close returns `closed` after queued messages; abnormal closur
 returns `connection_error`, with available `ws_close` code/reason. Non-owner reads
 return `not_owner`. Queue exhaustion/oversized messages are explicit errors;
 see the fixed [buffer budgets](CONTRACTS.md#raw-realtime-websockets).
-Typed `send/recv/parse_event`, handlers, reconnect and other WS namespaces are
+Typed `send/recv/parse_event`, handlers and other WS namespaces are
 not implemented. Fragmentation coverage is incomplete. Python counterparts:
 [`RealtimeConnection`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/realtime/realtime.py#L764),
 [`send_raw/close`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_websocket_connection.py#L246).
@@ -1404,7 +1413,8 @@ Local event parsing is described under [webhook unwrap](HELPERS.md#webhook-unwra
 `openai_responses_connection:connect/2` and
 `openai_beta_responses_connection:connect/2` reuse the direct verified WSS
 transport at `/responses`. They return `{ok, Connection}` or a safe error; no
-new HTTP resource endpoint, automatic reconnect, replay or tool execution is added.
+new HTTP resource endpoint, implicit frame replay or tool execution is added.
+The shared transport supports the same opt-in reconnect contract.
 
 | Public method | Result / frame |
 |---|---|
@@ -1416,11 +1426,11 @@ new HTTP resource endpoint, automatic reconnect, replay or tool execution is add
 | `openai_responses_connection:close(Connection)` | `ok` after the existing connection cleanup contract; the Beta module has the same function. |
 
 Connection options retain explicit extra headers/query and total timeout controls.
-Nonempty `websocket_connection_options` and non-null `on_reconnecting` are not
-supported. Client-frame schemas do not imply typed server-event accumulation.
-WSS ownership, close and provider/proxy/mTLS restrictions remain those of the
+Nonempty `websocket_connection_options` remains unsupported. Reconnect is opt-in
+and refreshes provider/workload credentials before a new handshake. Client-frame schemas do not imply typed server-event accumulation.
+WSS ownership, close and provider/proxy/TLS behavior remain those of the
 [raw connection contract](CONTRACTS.md#raw-realtime-websockets); opening these
-connections does not complete the separate provider WSS or injection work.
+connections does not establish cloud coverage or WSS transport-option parity.
 
 ## Response values
 
@@ -1489,12 +1499,10 @@ request/Response example is available in [responses_create.erl](https://github.c
 Options are maps with only the atom keys below. Unknown or binary keys return
 `unsupported_option`; invalid values or a non-map return `invalid_argument`.
 
-The SDK owns its Gun transport context. Supplying an existing HTTP client via
-`http_client` is unsupported in both `new/1` and `with_options/2`, including
-`undefined`/`null`, and returns `unsupported_option`. This differs from Python
-[`OpenAI(http_client=...)`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_base_client.py).
-Shared lifecycle/reuse cover only those behaviors, not client injection or full
-HTTPX configuration parity. See [transport scope](CONTRACTS.md#requests-urls-and-transport-security).
+Gun is the default HTTP transport. A trusted application adapter can be supplied
+through `http_client`; see [adapter callbacks](#trusted-http-adapters). This is a
+typed Erlang contract, not acceptance of arbitrary Python HTTPX objects. Copies
+share the adapter and cannot replace it, including with `null`.
 
 | Key | Accepted value | `new/1` default | `with_options/2` when absent/`undefined` |
 |---|---|---|---|
@@ -1516,10 +1524,12 @@ HTTPX configuration parity. See [transport scope](CONTRACTS.md#requests-urls-and
 | `max_redirects` | Nonnegative integer | `20` | Preserve inherited value |
 | `max_retries` | Nonnegative integer; booleans and `null` are invalid | `2` (up to three attempts) | Preserve inherited value; `0` disables retries |
 | `tls` | Typed TLS map; see below | System trust, subject to certificate environment | Preserve loaded settings; an explicit map replaces TLS settings |
-| `trust_env` | Boolean | `true` for certificate environment | Preserve; changing it resolves TLS settings again |
-| `proxy` | `null`, HTTP/HTTPS binary URL or typed proxy map | `null` (direct) | Preserve; `null` selects direct transport |
+| `trust_env` | Boolean | `true` for certificate environment and frozen environment proxy discovery | Preserve captured proxy routes; explicit changes re-resolve TLS environment settings |
+| `proxy` | `null`, HTTP/HTTPS binary URL or typed proxy map | Frozen environment discovery when absent and trusted; explicit `null` is direct | Preserve captured routes; explicit `null` selects direct transport |
+| `proxy_resolver` | `fun(Snapshot) -> {ok, Mounts}` or `null` | No application resolver | Inherit; replacement is rejected |
+| `http_client` | `null` or a trusted adapter descriptor | `null` selects Gun | Inherit; explicit replacement is rejected |
 | `transport_limits` | Context settings; see [transport extensions](#transport-extensions) | Separate request/connection capacities of 8; no waiting | Absent/undefined inherits; an explicit value is rejected, even when equal; copies share settings |
-| `http2` | Boolean | `false` (HTTP/1.1) | Preserve; explicit boolean replaces the protocol preference |
+| `protocols` | Nonempty unique subset of `[http, http2]` | `[http]` | Preserve; explicit set replaces it; both orders normalize identically |
 | `event_hooks` | Map of `request`/`response` callback lists | Empty map | Preserve; explicit map replaces the callbacks for that copy |
 | `timeout` | Nonnegative integer milliseconds, `null`, or a complete phase map | `#{connect => 5000, read => 600000, write => 600000, pool => 600000}` | Preserve inherited value |
 | `total_timeout_ms` | Nonnegative integer milliseconds or `null` | `null` (disabled) | Preserve inherited value |
@@ -1792,8 +1802,9 @@ and `tls`; it is not an omission for these settings. Unknown keys, including
 unknown null keys, are invalid. Both clients reuse timeout/retry/TLS/proxy, organization/project,
 webhook_secret, websocket_base_url and default header/query options from
 [Client options](#options). `http_client => null` or `undefined` selects the
-existing transport; custom HTTP client objects are unsupported. This does not
-provide HTTPX injection or provider WSS auto-auth. Non-null Azure
+Gun transport. A [trusted adapter](#trusted-http-adapters) supplies custom HTTP
+I/O; arbitrary HTTPX objects are not accepted. WSS uses Gun separately and resolves
+provider credentials before every handshake. Non-null Azure
 `workload_identity` returns `unsupported_option`, intentionally differing from the
 pinned Python argument that can be ignored. Azure `admin_api_key` is validated and
 retained as configuration, but never replaces the Azure inference credential.
@@ -1983,9 +1994,10 @@ or its client certificate. Proxy URL userinfo is also supported; explicit `auth`
 wins. Target TLS settings never become proxy TLS settings. HTTP CONNECT supports
 plaintext control connections; the target remains verified
 HTTPS. Proxy credentials and target addresses on that control leg are unencrypted.
-SOCKS, proxy-environment/NO_PROXY handling and WSS proxy integration remain unsupported;
-`trust_env` currently
-affects certificate settings only. This is not full HTTPX configuration parity.
+SOCKS remains blocked by upstream defects. Environment/NO_PROXY selection uses a
+[frozen construction snapshot](#frozen-proxy-discovery); WSS uses the same CONNECT
+transport with verified target TLS. Automatic native discovery remains unavailable.
+This is not full HTTPX configuration parity.
 
 See [transport contracts](CONTRACTS.md#tls-and-proxy-isolation) for credential
 isolation, CA-directory differences, cleanup and compatibility limits.
@@ -2021,11 +2033,16 @@ Waiting defaults to `false`; enabling it requires an explicit finite nonnegative
 no queued entries. Copies share all these settings and cannot change them. See
 [admission, queue and cleanup rules](CONTRACTS.md#http-context-capacity).
 
-`http2 => true` offers HTTP/2 followed by HTTP/1.1 through TLS ALPN. A peer that
-supports only HTTP/1.1 can negotiate that protocol. Connection leases remain
-exclusive: this does **not** provide concurrent HTTP/2 multiplexing on one
-connection. Realtime/Responses WSS and internal authentication requests retain
-their existing protocol restrictions.
+`protocols => [http]` selects HTTP/1.1 (the default). `[http2]` requires HTTP/2,
+without HTTP/1.1 fallback. `[http, http2]` and `[http2, http]` are equivalent sets;
+input order is not priority, and the common normalized representation is
+`[http2, http]`. Empty/duplicate/unknown entries are invalid. Dual sets permit
+HTTP/1.1 fallback through TLS ALPN; HTTP/2-only does not. Direct HTTP/2 requests share
+one connection through independent stream leases, bounded by request capacity
+and the peer's current concurrent-stream limit. CONNECT remains exclusive.
+HTTP/1.1 CONNECT control negotiation is separate from the selected target
+protocols. Realtime/Responses WSS requires `http` in the set and uses HTTP/1.1
+Upgrade; an HTTP/2-only Client is explicitly rejected before handshake. See [stream admission and GOAWAY](CONTRACTS.md#http-context-capacity).
 
 `event_hooks => #{request => [RequestHook], response => [ResponseHook]}` accepts
 one-argument application callbacks. Each receives an immutable map with `event`,
@@ -2484,3 +2501,90 @@ Browser and Responses runner APIs are compound callback workflows, described in
 [Browser helpers](HELPERS.md#browser-callback-toolsets) and
 [Responses runner](HELPERS.md#foreground-responses-runner); they introduce no
 resource endpoint or native backend.
+
+## Audio application drivers
+
+| Public API | Result |
+|---|---|
+| `openai_audio_input:new(Client, Definition)` | `{ok, Input}` or safe error; constructor does not open a device. |
+| `openai_audio_input:record(Input, Options)` | `{ok, {<<"audio.wav">>, WavBytes, <<"audio/wav">>}}` or `{ok, PCM}` with `return_pcm => true`. |
+| `openai_audio_input:to_wav(PCM)` | Pure WAV conversion of explicit little-endian samples. |
+| `openai_audio_pcm:validate(PCM)` | `boolean()`; validates complete frames, finite float32 data and format values. |
+| `openai_audio_pcm:wav(PCM)` | `{ok, {FileName, WavBytes, ContentType}}` or safe error; pure conversion. |
+| `openai_audio_pcm:float32(PCM)` | `{ok, FloatPCM}` or safe error; accepts int16/float32. |
+| `openai_audio_pcm:frame_bytes(Format)` | Bytes per frame for an already valid format; this low-level helper does not validate its argument. |
+| `openai_audio_player:new(Client, Definition)` | `{ok, Player}` or safe error; borrowed application driver. |
+| `openai_audio_player:play(Player, PCM)` | `ok` or safe partial error; a binary source means mono24kHz PCM16. |
+| `openai_audio_player:play_stream(Player, Pull)` | Pull returns `{ok, PCM, NextPull}`, `eof` or error; finite backpressure. |
+| `openai_audio_input:cancel/1`, `openai_audio_player:cancel/1` | Cooperative cancellation, separate from close. |
+| `openai_audio_input:close/1`, `openai_audio_player:close/1` | `{ok, #{status := closed | draining}}` or safe error. |
+
+Definition contains `driver`, optional `dtype`, `channels` and `sample_rate`.
+Input defaults: `int16`,1 channel,24000Hz. Player defaults: `float32`,1 channel,
+24000Hz. PCM is `#{data := Bytes, dtype := DType, channels := Channels,
+sample_rate => Rate}`. Capture supports int8/uint8/int16/int32/float32; playback
+accepts int16/float32. Record options are `timeout_ms` (default `null`),
+`cancelled` and `should_record` zero-argument boolean callbacks, and `return_pcm`.
+
+The driver contains function-valued keys `open(Format, Control)/2 -> {ok, Session}`,
+`read(Session, Frames, Control)/3 -> {ok, Bytes} | eof | error` for capture or
+`write(Session, Float32Bytes, Control)/3 -> ok | error` for playback,
+`stop(Session)/1 -> ok | error`, `await_closed(Session, CleanupBudgetMs)/2 -> ok | error`.
+Control has `cancelled` and `remaining_ms`; callbacks must cooperate with cancellation.
+See [ownership, conversion and cleanup](CONTRACTS.md#application-audio-drivers).
+
+## Trusted HTTP adapters
+
+`http_client => #{driver => Driver, ownership => borrowed}` selects an application
+HTTP implementation. `borrowed` is the default; `owned` additionally requires
+`close => fun() -> ok | {error, Reason} end`. Construction does no HTTP. Copies
+share this context-owned descriptor; changing it by copy is rejected. Combining
+it with any `protocols` set other than `[http]` is rejected rather than silently ignoring a setting. The trusted driver receives `protocols => [http]` in Control and must honor it.
+
+| Driver callback | Required result |
+|---|---|
+| `start(Request, Control)` | `{ok, Session}` after allocating local session state; `Session` cannot be `undefined` |
+| `send(Session, Bytes, fin_or_nofin, Control)` | `ok`; sends one binary chunk and acknowledges backpressure |
+| `response(Session, Control)` | `{ok, Status, Headers}` with status 200–599 and binary header pairs |
+| `next(Session, Control)` | `{ok, NonemptyBinary}` or `eof`; one pull at a time |
+| `cancel(Session)` | `ok`; idempotently stops session I/O, including after EOF |
+| `await_closed(Session, CleanupBudgetMs)` | `ok` only after session I/O is released; supplied budget is 2000ms |
+
+Callbacks may return `{error, Reason}`; private reasons and exceptions are not
+returned to callers. `Request` contains the HTTPS `url`, binary `method` and wire
+`headers`. `Control` contains the unchanged absolute `deadline`, phase `timeouts`,
+a cooperative `cancelled` callback, resolved `proxy` and checked target `tls`
+options. The adapter is trusted with request credentials. It must enforce TLS
+verification, hostname/SNI, deadlines and cancellation in its own backend;
+Gun's guarantees cannot certify another implementation. Do not log callback
+arguments or private sessions.
+
+The SDK retains serialization, authentication, redirect/retry decisions,
+metadata, Body/SSE parsing and incremental response limits. The adapter must not
+add hidden retries, redirects or buffering of an unbounded response. `next` must
+not prefetch another chunk until it is requested. Session cleanup is separate
+from global driver close. `openai:close/1` drains and closes an owned driver once;
+it never closes a borrowed driver. An unconfirmed session cleanup retains failed
+admission rather than reporting a successful release. WSS does not use this
+HTTP adapter.
+
+## Frozen proxy discovery
+
+With `trust_env => true` and no explicit proxy, construction captures environment
+proxy routes once. CPython-style casing/CGI precedence, HTTP/HTTPS/ALL mounts and
+NO_PROXY host/domain/port/IP/CIDR matching apply; matching itself performs no DNS.
+Later environment changes do not alter a Client or its copies. Explicit
+`proxy => null` chooses direct transport. `trust_env => false` disables discovery
+at construction, including the optional application resolver. Copies inherit the
+snapshot; explicit proxy replacement is the way to change their route selection.
+TLS environment re-resolution does not silently refresh proxy routes.
+
+`proxy_resolver => fun(Snapshot) -> {ok, Mounts} end` is an opt-in application
+subset, invoked once before any I/O. Snapshot has `platform` (`darwin`, `win32` or
+`unix`) and an `environment` projection containing only proxy discovery keys.
+Mounts is a list of `#{match => <<"https://*.example.test">>, proxy => Proxy}`;
+`proxy => null` in a matching mount bypasses a proxy. Constructor validation
+rejects invalid results without exposing callback data. An explicit proxy bypasses
+the resolver. Copy cannot replace it. No macOS/Windows native discovery, PAC or
+WPAD integration is implied. Proxy values may contain credentials: do not log or
+persist snapshots, resolver results or Client configuration.

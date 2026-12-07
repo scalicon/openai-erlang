@@ -19,6 +19,7 @@
     timeouts := pos_integer() | openai_timeout:phases(),
     transport := openai_client:trust()
 }.
+
 -type opening_attempt() :: #{
     coordinator_pid := pid(),
     attempt_ref := reference(),
@@ -26,6 +27,7 @@
     url := binary(),
     timeouts := openai_timeout:phases()
 }.
+
 -type websocket_init() :: #{
     owner_pid := pid(),
     request_ref := reference(),
@@ -48,6 +50,7 @@
     phase_deadline := openai_timeout:deadline(),
     ready := boolean(),
     tunnel := undefined | gun:stream_ref(),
+    tcp_socket => inet:socket(),
     stopping := boolean()
 }.
 
@@ -118,7 +121,12 @@ init(#{
     process_flag(trap_exit, true),
     Monitor = monitor(process, Coordinator),
     proc_lib:init_ack({ok, self()}),
-    Transport = transport(Trust),
+    Transport0 = transport(Trust),
+    Transport =
+        case maps:get(ws, Transport0, false) of
+            true -> maps:remove(http_client, Transport0);
+            false -> Transport0
+        end,
     Phases = openai_timeout:phases(Timeout),
     Result =
         try
@@ -169,6 +177,13 @@ init(#{
 %% Gun documents its startup error reason as any(); init deliberately maps that
 %% opaque upstream reason to connection_failed without exposing options/credentials.
 -spec open(opening_attempt(), openai_client:transport()) -> {ok, pid()} | {error, term()}.
+open(Startup, #{http_client := Definition} = Transport) when
+    Definition =/= null,
+    not is_map_key(ws, Transport)
+->
+    openai_adapter_worker:start_link(
+        Startup#{adapter_parent => self(), transport => Transport}, Definition
+    );
 open(
     #{
         coordinator_pid := Coordinator,
@@ -260,14 +275,17 @@ open(
     gun:open(
         binary_to_list(Host),
         maps:get(port, URI, Port),
-        maps:merge(Common#{protocols => OuterProtocols}, Socket)
+        maps:merge(
+            Common#{protocols => OuterProtocols, http2_opts => #{notify_settings_changed => true}},
+            Socket
+        )
     ).
 
 -spec protocols(openai_client:transport()) -> nonempty_list(http | http2).
 protocols(#{ws := true}) ->
     [http];
-protocols(#{http2 := true}) ->
-    [http2, http];
+protocols(#{protocols := Protocols}) ->
+    Protocols;
 protocols(_) ->
     [http].
 
@@ -286,11 +304,30 @@ loop(State0) ->
     } = State,
     receive
         {gun_up, Gun, Protocol} when (Protocol =:= http orelse Protocol =:= http2), not Stopping ->
-            case maps:get(proxy, maps:get(transport, State)) of
-                null ->
-                    Coordinator ! {connection_ready, Attempt, Lease, self(), Gun},
+            case
+                {
+                    maps:get(http_client, maps:get(transport, State), null),
+                    maps:get(proxy, maps:get(transport, State))
+                }
+            of
+                {Definition, _} when Definition =/= null ->
+                    Coordinator !
+                        {connection_ready, Attempt, Lease, self(), Gun, #{
+                            adapter => true, protocol => http
+                        }},
                     loop(State#{ready := true, phase_deadline := infinity});
-                #{headers := Headers} ->
+                {null, null} ->
+                    Coordinator !
+                        case maps:get(ws, maps:get(transport, State), false) of
+                            true ->
+                                {connection_ready, Attempt, Lease, self(), Gun};
+                            false ->
+                                {connection_ready, Attempt, Lease, self(), Gun, #{
+                                    protocol => Protocol
+                                }}
+                        end,
+                    loop(State#{ready := true, phase_deadline := infinity});
+                {null, #{headers := Headers}} ->
                     %% TODO Validate CONNECT blocked-send finite/null write timeout,
                     %% cancellation and confirmed cleanup through the SDK.
                     #{host := Host} = URI = uri_string:parse(maps:get(url, State)),
@@ -320,6 +357,28 @@ loop(State0) ->
         ->
             Coordinator ! {connection_ready, Attempt, Lease, self(), Gun, #{tunnel => Tunnel}},
             loop(State#{ready := true, phase_deadline := infinity});
+        {gun_notify, Gun, settings_changed, Settings} ->
+            Coordinator ! {connection_settings, Attempt, self(), Settings},
+            loop(State);
+        {stream_started, Gun, Stream, Holder} ->
+            Coordinator ! {connection_stream, Attempt, self(), Holder, Stream},
+            loop(State);
+        {stream_sent, Gun, Stream} ->
+            Coordinator ! {connection_stream_done, Attempt, self(), {sent, Stream}},
+            loop(State);
+        {stream_finished, Gun, Stream} ->
+            Coordinator ! {connection_stream_done, Attempt, self(), {received, Stream}},
+            loop(State);
+        {stream_cancelled, Gun, Stream} ->
+            Coordinator ! {connection_stream_done, Attempt, self(), {cancelled, Stream}},
+            loop(State);
+        {cancel_stream, Stream} ->
+            ok = gun:cancel(Gun, Stream),
+            loop(State);
+        {gun_error, Gun, Stream, {badstate, "The stream cannot be found."}} when Ready ->
+            %% Gun may already have removed a completed stream before cancel.
+            Coordinator ! {connection_stream_done, Attempt, self(), {cancelled, Stream}},
+            loop(State);
         {gun_response, Gun, _, _, Status, _} when Status < 200; Status >= 300 ->
             Coordinator ! {connection_failed, Attempt, Lease, self()},
             loop(stop(State));
@@ -331,7 +390,14 @@ loop(State0) ->
             loop(stop(State));
         {http_phase, Gun, _, Phase, Action, At} when not Stopping, not Ready ->
             loop(phase(Phase, Action, At, State));
+        {connection_socket, Gun, Socket} ->
+            case Stopping of
+                true -> close_socket(Socket);
+                false -> ok
+            end,
+            loop(State#{tcp_socket => Socket});
         {'DOWN', GunMonitor, process, Gun, _} ->
+            close_socket(maps:get(tcp_socket, State, undefined)),
             exit(normal);
         {'DOWN', Monitor, process, Coordinator, _} ->
             loop(stop(State));
@@ -342,7 +408,10 @@ loop(State0) ->
         stop ->
             loop(stop(State));
         {force_close, Gun} ->
-            exit(Gun, kill),
+            case maps:get(http_client, maps:get(transport, State), null) of
+                null -> exit(Gun, kill);
+                _ -> ok
+            end,
             loop(State);
         _ ->
             loop(State)
@@ -395,6 +464,29 @@ stop(#{stopping := true} = State) ->
 stop(#{gun := Gun} = State) ->
     %% Unlike gun:close/1, shutdown also supports supervise=false. Its return
     %% only acknowledges the cast; retain the monitor and bounded escalation.
+    %% Closing the owned transport first interrupts native blocked TLS writes.
+    %% This is physical retirement only; multiplexed stream cancellation does
+    %% not enter this path while neighboring streams are active.
+    close_socket(maps:get(tcp_socket, State, undefined)),
     ok = gun:shutdown(Gun),
-    _ = erlang:send_after(1000, self(), {force_close, Gun}),
+    _ =
+        case maps:get(tcp_socket, State, undefined) of
+            undefined ->
+                _ = erlang:send_after(1000, self(), {force_close, Gun});
+            _ ->
+                %% The physical socket has already been aborted. Waiting for Gun's
+                %% graceful TLS alert can block behind the old send; it cannot make
+                %% this retired connection reusable and must not delay Client.close.
+                exit(Gun, kill)
+        end,
     State#{stopping := true, phase_deadline := infinity}.
+
+-spec close_socket(undefined | inet:socket()) -> ok.
+close_socket(undefined) ->
+    ok;
+close_socket(Socket) ->
+    %% Retirement must discard queued bytes, not wait for an unresponsive peer
+    %% to drain a blocked send. This option is set only after retirement begins.
+    _ = inet:setopts(Socket, [{linger, {true, 0}}]),
+    _ = gen_tcp:close(Socket),
+    ok.

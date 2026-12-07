@@ -1,0 +1,39 @@
+{
+  "id": "cmp_fixture",
+  "created_at": 1795295575,
+  "object": "response.compaction",
+  "output": [
+    {
+      "id": "item_fixture_0",
+      "content": [
+        {
+          "text": "Hi.",
+          "type": "input_text"
+        }
+      ],
+      "role": "user",
+      "status": "completed",
+      "type": "message"
+    },
+    {
+      "id": "item_fixture_1",
+      "encrypted_content": "gAAAAABrAglX8nwq6NGFCDs7yyFeRbjRlEo9ejnCOXXgvciTtKj9WUiFugCTYmV3wScNiBgseHjFb6oI8b0iwbbd_KWgW6aYn64-JQyBNg34Sq9Een5lKgXzbADFQIumeNGA9R-tnT_EsL67aLQJy-SSz4vbTdYokAjMLiTgP9ZB9OlGWWZ3UBfS-BDvgNMtSW0a6WrcZPs-6dV6WuZtO7lnk8Iqt8l6mJ39ehwldfUHRUGRNE_PT2Bmc8xnxyhEd40q8ga_E1Ex7CcyWhvH1-itT6HM2inr-PLpoJUgxEyprwhfS8-d3r87O0wZsRZaFqpwvVv5HsXHF-zg-nBJyP0GD1jWmFU5tv5i2Arc1iHmCSkyaxEus6rlmfL7cL_LZVqCIN5ZCnN6k5NZN9k763poto08btpGwASsvHaI6kz_yiaGxTJbpTYGGCvRTzfZrkPDissLVxIxYMDs0vmAqu5PaVQRt5EhEn5cJOWh6B6WeH4EiPvQsBCqscpn_rGTncQ5DTq27AF5s2NPCxiyFkfHs8KG12dKPyjGPTNVCwxMZF1tD_YjeYBO_CD9UxIjV9S7ZrhWYRPRnVNAs3UgXhhSdSlvci4e2UP8IWRt_QFHU_xX-pjHTl7DD9_YMVsS0Oo3bZaccOo7Wf15Y1IFRuDL6Vevf_AEE5TvU18vLXnCn66fdnkJMLRXwctgWf-BGKUELhEIyg3PT07FRYlS9-RTBOz5j2-V-jCW1hjivl9kk552ZBrZLGVoteliXVDiV7W1Jo3BhkDty71RQsVChxZYc6Ruw9SfxR75StwPqFF3jwkSFpwNBE3Qa590TxjDsVMwsPl1BGxqAxxXt_9tFFP4teLqDO-xMvWVUbxoCvXLOh_9QjoL8UsDM2VShC6s8VRGB3lyMSjX8Uc_lvh00McYWL4BWZSWvwIEOtceACMnpBPVe9l5s12eiJAGyteXtemGtTsGIcMbN126YG1ZT07g3ky5oe0KobDLdztNmpLMBkK4hTy-gZxUY3W-kkpuNN0w2fBWsoh5dt4cV1CrqpgJYZXIM3GALOLyKu4j2Hqey_UC569A-VTgXMdgZeBFddicS5VHQ5CqKZQr9WxdXb3X8OPQx78Ym-v12lFYQBZwHJNi3l_K5yoBKruwEZw4_vAxGcJZa1lxRh2lbiaitTYppMgG2Rs6dHQqsib-i6nUS4lECoCVkCjieECWdiEs8po_hoI5YuugCLsoScOzcGCyNd-2zLPac94YJliSE62ryinf9cPp6uqI2SDIoNnKO7s8GdQ7hIxnjyyBZl7yOx9P_7dkphpM49PIGLr2iqbgXsAO3it2sBMZX7rrd3UG_EzgNAw2saOvTwSyyNz6ExypaIDZBpDGdLnntLvd_p8KHfNlbVx98xbXoTgScrL9rLVv4fYzDm6q0VF98V89CRrr7c0swdWLWVKjwbafrAfu60uGGzOJ8viN5V5k7-LH5_1F9h21gOTaLSKjBaADIpKHXlOpolrgLMZXzIUDaR2-o0BQz6AQHlylhffkkw4oFad94A0t9u7ZpI8q_bM-b5pAzpR59zF17S3Jfo55syKXnm48EiPfXU1V_Z6hd48jeYN4GkxscJHWq42bufr5XaUzaZp3yCx5Bw==",
+      "type": "compaction"
+    }
+  ],
+  "usage": {
+    "input_tokens": 34,
+    "input_tokens_details": {
+      "cache_write_tokens": 0,
+      "cached_tokens": 0
+    },
+    "output_tokens": 23,
+    "output_tokens_details": {
+      "reasoning_tokens": 0
+    },
+    "total_tokens": 57
+  },
+  "image": {
+    "context_compression": "disabled"
+  }
+}

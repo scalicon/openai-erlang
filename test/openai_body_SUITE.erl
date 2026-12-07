@@ -1216,7 +1216,7 @@ cached_errors(_) ->
         response => #{
             status => 200,
             body => <<"abc">>,
-            headers => #{<<"content-type">> => <<"text/plain;charset=unsupported">>}
+            headers => #{<<"content-type">> => <<"text/plain;charset=shift_jis">>}
         }
     },
     with_routes(#{<<"/v1/body">> => [step(<<"abc\n">>), Unsupported, step(<<"{}">>)]}, fun(C) ->

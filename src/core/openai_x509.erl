@@ -12,6 +12,7 @@
 -type exchange_security() :: #{
     phases := openai_timeout:phases(), identity := openai_auth:x509_identity()
 }.
+
 -type exchange_retry() :: #{max_attempts := non_neg_integer(), attempts_taken := non_neg_integer()}.
 
 -define(EXCHANGE, <<"https://mtls.auth.openai.com/oauth/token">>).
@@ -56,7 +57,8 @@ source(Identity, Options) ->
 text(B) ->
     is_binary(B) andalso byte_size(B) > 0 andalso unicode:characters_to_binary(B) =:= B.
 
--spec preflight(binary(), openai_request:wire()) -> ok | {error, openai:error()}.
+-spec preflight(binary(), #{url := binary(), headers := [{binary(), binary()}], _ => _}) ->
+    ok | {error, openai:error()}.
 preflight(Base, #{url := URL, headers := Headers}) ->
     try
         true = origin(Base) =:= origin(URL),

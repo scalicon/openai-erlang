@@ -15,16 +15,30 @@
     extra_query => openai_request:query(),
     extra_headers => openai_request:headers(),
     websocket_connection_options => #{},
-    on_reconnecting => null,
+    on_reconnecting =>
+        null
+        | fun(
+            (openai_realtime:reconnecting_event()) ->
+                openai_realtime:reconnecting_overrides() | null
+        ),
+    max_retries => non_neg_integer(),
+    initial_delay_ms => non_neg_integer(),
+    max_delay_ms => non_neg_integer(),
     total_timeout_ms => openai_timeout:duration() | undefined
 }.
+
 -type prepared() :: #{
     wire_headers => [{binary(), binary()}],
     url := binary(),
     target := binary(),
     headers := openai_request:headers(),
-    total := openai_timeout:duration()
+    total := openai_timeout:duration(),
+    transport := openai_client:transport(),
+    reconnect := openai_ws_reconnect:policy(),
+    original_options := options(),
+    namespace := realtime | responses
 }.
+
 -type failure() :: {error, openai:error()}.
 
 -spec valid_url(term()) -> boolean().
@@ -58,12 +72,13 @@ prepare(Config, Options) ->
 -doc false.
 -spec prepare(openai_client:config(), options(), realtime | responses) ->
     {ok, prepared()} | failure().
-prepare(#{provider := Provider}, _, _) when Provider =/= null ->
-    failure(unsupported_option);
-prepare(#{workload_identity := Identity}, _, _) when Identity =/= null ->
-    failure(unsupported_option);
-prepare(Config, Options, Namespace) ->
+prepare(Config0, Options0, Namespace) ->
     try
+        {Config, Options} = openai_ws_auth:route(Config0, Options0),
+        case lists:member(http, maps:get(protocols, maps:get(transport, Config), [http])) of
+            true -> ok;
+            false -> throw(unsupported_option)
+        end,
         Suffix =
             case Namespace of
                 realtime -> <<"/realtime">>;
@@ -80,6 +95,9 @@ prepare(Config, Options, Namespace) ->
                         extra_headers,
                         websocket_connection_options,
                         on_reconnecting,
+                        max_retries,
+                        initial_delay_ms,
+                        max_delay_ms,
                         total_timeout_ms
                     ])
                 end,
@@ -89,19 +107,10 @@ prepare(Config, Options, Namespace) ->
             true -> ok;
             false -> throw(unsupported_option)
         end,
-        case
-            {
-                maps:get(websocket_connection_options, Options, #{}),
-                maps:get(on_reconnecting, Options, null)
-            }
-        of
-            {M, null} when is_map(M), map_size(M) =:= 0 -> ok;
+        Policy = openai_ws_reconnect:options(Options),
+        case maps:get(websocket_connection_options, Options, #{}) of
+            M when is_map(M), map_size(M) =:= 0 -> ok;
             _ -> throw(unsupported_option)
-        end,
-        #{tls := TLS, proxy := Proxy} = maps:get(transport, Config),
-        case Proxy =:= null andalso not lists:keymember(certs_keys, 1, TLS) of
-            true -> ok;
-            false -> throw(unsupported_option)
         end,
         Base =
             case maps:get(websocket_base_url, Config, null) of
@@ -134,6 +143,15 @@ prepare(Config, Options, Namespace) ->
             end,
         H = maps:get(extra_headers, Options, []),
         ok = openai_request:validate_headers(H),
+        case openai_x509:is_identity(maps:get(workload_identity, Config, null)) of
+            true ->
+                {ok, Checked} = headers(Config, null, #{headers => H}),
+                ok = openai_x509:preflight(maps:get(base_url, Config), #{
+                    url => as_https(U), headers => Checked
+                });
+            false ->
+                ok
+        end,
         Total =
             case maps:get(total_timeout_ms, Options, undefined) of
                 undefined -> maps:get(total_timeout_ms, Config, null);
@@ -146,14 +164,20 @@ prepare(Config, Options, Namespace) ->
             }),
             target => Target,
             headers => H,
-            total => Total
+            total => Total,
+            transport => openai_proxy_routes:select(as_https(U), maps:get(transport, Config)),
+            reconnect => Policy,
+            original_options => Options0,
+            namespace => Namespace
         }}
     catch
         throw:unsupported_option -> failure(unsupported_option);
         _:_ -> failure(invalid_argument)
     end.
 
--spec headers(openai_client:config(), binary() | null, prepared()) ->
+-spec headers(openai_client:config(), binary() | null, #{
+    headers := openai_request:headers(), _ => _
+}) ->
     {ok, [{binary(), binary()}]} | failure().
 headers(Config, Key, #{headers := Extra}) ->
     Auth =
@@ -236,7 +260,9 @@ decode(Binary) when is_binary(Binary) ->
     uri_string:dissect_query(Binary).
 
 as_https(U) ->
-    uri_string:recompose(U#{scheme => <<"https">>}).
+    URL = uri_string:recompose(U#{scheme => <<"https">>}),
+    true = is_binary(URL),
+    URL.
 
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Invalid or unsupported Realtime connection settings">>}}.

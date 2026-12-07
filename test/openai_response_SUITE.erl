@@ -5,7 +5,7 @@
 
 -include_lib("stdlib/include/assert.hrl").
 
--export([suite/0, all/0]).
+-export([suite/0, all/0, reachable_model_graph/1]).
 -export([
     presence/1,
     aliases/1,
@@ -26,6 +26,7 @@ suite() ->
 
 all() ->
     [
+        reachable_model_graph,
         presence,
         aliases,
         exclusions,
@@ -168,7 +169,7 @@ nested_models(_) ->
     Unknown = (sample())#{<<"output">> => [#{<<"type">> => <<"future_type">>, <<"extra">> => 1}]},
     ?assertEqual(Unknown, openai_response:to_map(model(Unknown))),
     ?assertMatch(
-        {error, #{kind := unsupported_option}},
+        #{<<"output">> := [#{<<"type">> := <<"future_type">>, <<"extra">> := 1}]},
         openai_response:to_map(model(Unknown), #{exclude_null => true})
     ).
 
@@ -189,7 +190,13 @@ unsupported(_) ->
     Opaque = model((sample())#{<<"tool_usage">> => #{<<"future_tool">> => 1}}),
     ?assertMatch(#{<<"tool_usage">> := _}, openai_response:to_map(Opaque)),
     ?assertMatch(
-        {error, #{kind := unsupported_option}},
+        #{
+            <<"tool_usage">> := #{
+                <<"future_tool">> := 1,
+                <<"image_gen">> := null,
+                <<"web_search">> := null
+            }
+        },
         openai_response:to_map(Opaque, #{exclude_unset => false})
     ),
     ?assertMatch({error, #{kind := invalid_argument}}, openai_response:parse(R)).
@@ -377,7 +384,7 @@ buffered_vectors(Config) ->
                 )
             )
         end,
-        [<<"l-a-t-i-n1">>, <<"utf16le">>, <<"utf32be">>, <<"rot_13">>, <<"base64_codec">>, <<>>]
+        [<<"rot_13">>, <<"base64_codec">>, <<"shift_jis">>]
     ),
     {ok, Saved} = file:read_file(
         filename:join(proplists:get_value(data_dir, Config), "buffered-vectors.json")
@@ -452,3 +459,94 @@ with_server(Options, Fun) ->
         ok = openai_https_fixture:stop(F),
         _ = application:stop(openai)
     end.
+
+-doc "All reachable ordinary Response/CompactedResponse/count models match pinned API serialization for missing/null/extra fields, unions, alias/default/null options; no network or live inference.".
+reachable_model_graph(Config) ->
+    {ok, Bytes} = file:read_file(
+        filename:join(proplists:get_value(data_dir, Config), "reachable-models.json")
+    ),
+    Mismatches = lists:flatmap(
+        fun(
+            #{
+                <<"model">> := Model,
+                <<"mode">> := Name,
+                <<"variant">> := Variant,
+                <<"input">> := Input,
+                <<"expected">> := Expected
+            }
+        ) ->
+            Mode =
+                case Name of
+                    <<"responses">> -> responses;
+                    <<"compaction">> -> compaction;
+                    <<"input_token_count">> -> input_token_count
+                end,
+            {ok, Response} = openai_response:from_http(
+                #{
+                    status => 200,
+                    headers => [{<<"content-type">>, <<"application/json">>}],
+                    body => iolist_to_binary(json:encode(Input))
+                },
+                Mode
+            ),
+            lists:flatmap(
+                fun(#{<<"options">> := Options0, <<"value">> := Value}) ->
+                    Options = maps:from_list([
+                        {binary_to_existing_atom(Key), Setting}
+                     || {Key, Setting} <- maps:to_list(Options0)
+                    ]),
+                    Actual = openai_response:to_json(Response, Options#{indent => compact}),
+                    Difference =
+                        case is_binary(Actual) of
+                            true -> model_difference(Value, json:decode(Actual), []);
+                            false -> {serialization_error, Actual}
+                        end,
+                    case Difference of
+                        equal -> [];
+                        _ -> [{Model, Variant, Options, Difference}]
+                    end
+                end,
+                Expected
+            )
+        end,
+        json:decode(Bytes)
+    ),
+    case Mismatches of
+        [] ->
+            ok;
+        _ ->
+            ok = file:write_file(
+                filename:join(proplists:get_value(priv_dir, Config), "model-mismatches.term"),
+                io_lib:format("~p.~n", [Mismatches])
+            ),
+            error({model_projection_mismatches, length(Mismatches), lists:sublist(Mismatches, 10)})
+    end.
+
+model_difference(Expected, Actual, _) when Expected == Actual -> equal;
+model_difference(Expected, Actual, Path) when is_map(Expected), is_map(Actual) ->
+    Keys = lists:usort(maps:keys(Expected) ++ maps:keys(Actual)),
+    model_first_difference([
+        {maps:find(Key, Expected), maps:find(Key, Actual), Path ++ [Key]}
+     || Key <- Keys
+    ]);
+model_difference(Expected, Actual, Path) when
+    is_list(Expected), is_list(Actual), length(Expected) =:= length(Actual)
+->
+    model_first_difference([
+        {{ok, Left}, {ok, Right}, Path ++ [Index]}
+     || {{Left, Right}, Index} <- lists:zip(
+            lists:zip(Expected, Actual), lists:seq(0, length(Expected) - 1)
+        )
+    ]);
+model_difference(Expected, Actual, Path) ->
+    {Path, Expected, Actual}.
+
+model_first_difference([]) ->
+    equal;
+model_first_difference([{{ok, Expected}, {ok, Actual}, Path} | Rest]) ->
+    case model_difference(Expected, Actual, Path) of
+        equal -> model_first_difference(Rest);
+        Difference -> Difference
+    end;
+model_first_difference([{Expected, Actual, Path} | _]) ->
+    {Path, Expected, Actual}.

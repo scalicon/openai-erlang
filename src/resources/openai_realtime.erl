@@ -3,20 +3,36 @@
 
 -module(openai_realtime).
 
--moduledoc "Stable Realtime direct WSS opening; raw Connection subset only.".
+-moduledoc "Stable Realtime verified WSS opening, CONNECT and opt-in recovery; raw Connection subset only.".
 
 -export([connect/2]).
 
--export_type([connect_options/0]).
+-export_type([connect_options/0, reconnecting_event/0, reconnecting_overrides/0]).
+
+-type reconnecting_event() :: #{
+    attempt := pos_integer(),
+    max_attempts := non_neg_integer(),
+    delay_ms := non_neg_integer(),
+    close_code := integer(),
+    extra_query := openai_request:query(),
+    extra_headers := openai_request:headers()
+}.
+
+-type reconnecting_overrides() :: #{
+    extra_query => openai_request:query(),
+    extra_headers => openai_request:headers(),
+    abort => boolean()
+}.
 
 -type connect_options() :: openai_ws_request:options().
 
 -doc """
-Open a direct verified WSS connection and return after upgrade. Counterpart:
+Open a verified WSS connection and return after upgrade. Counterpart:
 OpenAI.realtime.connect(...).enter() / AsyncOpenAI context entry.
 model/call_id are optional binaries; extra_query/extra_headers override defaults.
-websocket_connection_options must be empty and on_reconnecting null. Unsupported
-proxy/mTLS/native/reconnect options fail before credentials or networking.
+websocket_connection_options must be empty. on_reconnecting is opt-in; it receives
+a reconnecting_event map and returns null or reconnecting_overrides. Direct and
+CONNECT target TLS verification remain mandatory; native backends are not added.
 total_timeout_ms is an optional Erlang opening deadline, inherited from Client.
 The caller owns reads/lifecycle. An opened Connection survives HTTP `openai:close/1`.
 """.

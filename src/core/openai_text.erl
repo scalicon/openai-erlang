@@ -73,6 +73,7 @@ json_utf(Bytes, Codec) ->
 %% One incremental decode step; final controls replacement of an incomplete
 %% trailing sequence only. No extra reads, buffering cap or codec registry.
 -type decode_step() :: #{final := boolean(), codec := codec()}.
+
 -type utf8_prefix() :: #{
     remaining_continuations := 0..3,
     minimum_byte := 16#80 | 16#90 | 16#a0,
@@ -80,7 +81,7 @@ json_utf(Bytes, Codec) ->
     width_bytes := pos_integer()
 }.
 
--type codec() :: utf8 | latin1 | ascii | {utf16 | utf32, little | big}.
+-type codec() :: utf8 | latin1 | ascii | cp1252 | {utf16 | utf32, little | big}.
 
 -spec decode(binary(), [{binary(), binary()}]) -> {ok, binary()} | {error, openai:error()}.
 decode(Bytes, Headers) ->
@@ -180,6 +181,8 @@ codec_pending(Name, Bytes, false) ->
     end.
 
 -spec incremental_decode(binary(), decode_step(), map(), [binary()]) -> {ok, binary(), map()}.
+incremental_decode(Bytes, #{codec := cp1252}, State, _) ->
+    {ok, replace(Bytes, cp1252, []), State};
 incremental_decode(Bytes, #{final := _, codec := ascii}, State, _) ->
     {ok, replace(Bytes, ascii, []), State};
 incremental_decode(Bytes, #{final := Final, codec := Codec}, State, Acc) ->
@@ -204,11 +207,17 @@ select_codec(Name, Bytes) ->
         {ok, Canonical} ->
             codec(Canonical, Bytes);
         error ->
-            throw(unsupported_option)
+            case lists:member(Name, known_encoding_names()) of
+                false -> {utf8, Bytes};
+                true -> throw(unsupported_option)
+            end
     end.
 
 aliases() ->
     #{
+        <<"1252">> => <<"cp1252">>,
+        <<"cp1252">> => <<"cp1252">>,
+        <<"windows_1252">> => <<"cp1252">>,
         <<"646">> => <<"ascii">>,
         <<"8859">> => <<"latin1">>,
         <<"ansi_x3_4_1968">> => <<"ascii">>,
@@ -263,6 +272,8 @@ aliases() ->
 
 codec(Name, Bytes) when Name =:= <<"utf8">>; Name =:= <<"u8">>; Name =:= <<"cp65001">> ->
     {utf8, Bytes};
+codec(<<"cp1252">>, Bytes) ->
+    {cp1252, Bytes};
 codec(<<"utf8sig">>, <<239, 187, 191, Rest/binary>>) ->
     {utf8, Rest};
 codec(<<"utf8sig">>, Bytes) ->
@@ -313,6 +324,9 @@ codec(<<"utf32be">>, Bytes) ->
 -spec replace(binary(), codec(), [binary()]) -> binary().
 replace(<<>>, _, Acc) ->
     iolist_to_binary(lists:reverse(Acc));
+replace(<<Byte, Rest/binary>>, cp1252, Acc) ->
+    Codepoint = cp1252(Byte),
+    replace(Rest, cp1252, [<<Codepoint/utf8>> | Acc]);
 replace(<<C, Rest/binary>>, ascii, Acc) ->
     Part =
         case C < 128 of
@@ -330,6 +344,45 @@ replace(Bytes, Codec, Acc) ->
             <<_:Width/binary, Tail/binary>> = Rest,
             replace(Tail, Codec, [<<16#fffd/utf8>>, Good | Acc])
     end.
+
+%% The five undefined CP1252 bytes use the existing replacement policy.
+cp1252(Byte) when Byte >= 16#80, Byte =< 16#9f ->
+    element(Byte - 16#80 + 1, {
+        16#20ac,
+        16#fffd,
+        16#201a,
+        16#0192,
+        16#201e,
+        16#2026,
+        16#2020,
+        16#2021,
+        16#02c6,
+        16#2030,
+        16#0160,
+        16#2039,
+        16#0152,
+        16#fffd,
+        16#017d,
+        16#fffd,
+        16#fffd,
+        16#2018,
+        16#2019,
+        16#201c,
+        16#201d,
+        16#2022,
+        16#2013,
+        16#2014,
+        16#02dc,
+        16#2122,
+        16#0161,
+        16#203a,
+        16#0153,
+        16#fffd,
+        16#017e,
+        16#0178
+    });
+cp1252(Byte) ->
+    Byte.
 
 bad_width(Rest, {utf16, _}) ->
     min(2, byte_size(Rest));

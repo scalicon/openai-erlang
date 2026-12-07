@@ -23,6 +23,7 @@ performs one direct HTTP operation.
 - [Provider client copies](#provider-client-copies)
 - [Browser callback toolsets](#browser-callback-toolsets)
 - [Foreground Responses runner](#foreground-responses-runner)
+- [Application audio capture and playback](#application-audio-capture-and-playback)
 
 ## Query and tool builders
 
@@ -1118,3 +1119,27 @@ summary => Text}`. Only eligible completed local call/output pairs may be remove
 recent screenshots, latest Browser/Computer calls and safety evidence are protected.
 The projected next input must fit both limits. Full history/ledger is retained;
 automatic server truncation/context management is rejected.
+
+## Application audio capture and playback
+
+Application audio callbacks perform no SDK HTTP requests, retries, discovery or
+remote cleanup. They are independent from the speech/transcription resource APIs.
+Native microphone/playback integration is not supplied. See
+[audio driver API](API.md#audio-application-drivers) and its
+[resource contract](CONTRACTS.md#application-audio-drivers).
+
+```erlang
+PCM = #{data => <<-32768:16/little-signed, 32767:16/little-signed>>,
+    dtype => int16, channels => 1, sample_rate => 24000},
+{ok, {<<"audio.wav">>, WavBytes, <<"audio/wav">>}} = openai_audio_input:to_wav(PCM),
+byte_size(WavBytes).
+```
+
+`record/2` and `play/2` use an explicit borrowed application driver; `close/1`
+does not close that driver. Errors retain safe frame-count partial results,
+without session tokens or callback data. A cleanup failure is unconfirmed and
+prevents handle reuse. Pull playback does not fetch another item while a write
+is unacknowledged. It does not execute native programs or open devices itself.
+
+The [synthetic callback example](../examples/README.md#application-audio-callbacks)
+performs local capture/conversion/playback without a device or HTTP request.
