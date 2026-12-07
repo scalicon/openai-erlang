@@ -9,6 +9,11 @@
 
 -export_type([options/0, settings/0]).
 
+%% Request and connection capacities share this module-local default.
+-define(DEFAULT_CAPACITY, 8).
+%% Idle retention is independent, bounded by configured connection capacity.
+-define(DEFAULT_MAX_IDLE_CONNECTIONS, 8).
+
 -type options() :: #{
     max_requests => pos_integer(),
     max_connections => pos_integer(),
@@ -30,8 +35,8 @@
 normalize(Options) when is_map(Options) ->
     try
         Defaults = #{
-            max_requests => 8,
-            max_connections => 8,
+            max_requests => ?DEFAULT_CAPACITY,
+            max_connections => ?DEFAULT_CAPACITY,
             keepalive_expiry_ms => null,
             pool_wait => false,
             max_waiters => 0
@@ -46,7 +51,9 @@ normalize(Options) when is_map(Options) ->
         Connections = maps:get(max_connections, Settings0),
         true = is_integer(Connections) andalso Connections > 0,
         Settings = Settings0#{
-            max_idle_connections => maps:get(max_idle_connections, Options, min(8, Connections))
+            max_idle_connections => maps:get(
+                max_idle_connections, Options, min(?DEFAULT_MAX_IDLE_CONNECTIONS, Connections)
+            )
         },
         Requests = maps:get(max_requests, Settings),
         Idle = maps:get(max_idle_connections, Settings),
@@ -69,11 +76,11 @@ normalize(_) ->
 value(#{transport_limits := Limits}, Key) ->
     maps:get(Key, Limits);
 value(_, max_requests) ->
-    8;
+    ?DEFAULT_CAPACITY;
 value(_, max_connections) ->
-    8;
+    ?DEFAULT_CAPACITY;
 value(_, max_idle_connections) ->
-    8;
+    ?DEFAULT_MAX_IDLE_CONNECTIONS;
 value(_, keepalive_expiry_ms) ->
     null;
 value(_, pool_wait) ->
