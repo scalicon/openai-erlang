@@ -7,9 +7,26 @@
 
 -export([new/0, reset/1, add_event/2, snapshot/1, detailed_snapshot/1, get_final_response/1]).
 
--export_type([state/0]).
+-export_type([state/0, initial_state/0, accumulated_state/0]).
 
--opaque state() :: #{
+%% Both variants remain opaque to callers; new/reset return the exact empty
+%% variant, while event accumulation may retain it or return progressed state.
+-type state() :: initial_state() | accumulated_state().
+
+-opaque initial_state() :: #{
+    '$openai_responses_ws_accumulator' := true,
+    stream := null,
+    response_id := null,
+    terminal := null,
+    bound := false,
+    output := #{},
+    response := null,
+    final := null,
+    error := null,
+    shell_counts := #{}
+}.
+
+-opaque accumulated_state() :: #{
     '$openai_responses_ws_accumulator' := true,
     stream := null | binary(),
     response_id := null | binary(),
@@ -23,7 +40,7 @@
 }.
 
 -doc "Create a pure empty projection; one state per lane/turn, without I/O or limits on caller-owned immutable values.".
--spec new() -> state().
+-spec new() -> initial_state().
 new() ->
     #{
         '$openai_responses_ws_accumulator' => true,
@@ -39,7 +56,7 @@ new() ->
     }.
 
 -doc "Return empty state. Prior snapshots/final responses remain independent immutable values.".
--spec reset(state()) -> state().
+-spec reset(state()) -> initial_state().
 reset(#{'$openai_responses_ws_accumulator' := true}) -> new();
 reset(_) -> {error, error_value(invalid_argument)}.
 

@@ -699,9 +699,22 @@ pressure(Mode, Action) ->
                 end;
             early ->
                 receive
-                    {pressure_result, Owner, {error, #{status := 413, raw_body := <<"early">>}}} ->
-                        ?assert(atomics:get(Count, 1) < 1024)
-                after 6000 -> error(no_early_response)
+                    {pressure_result, Owner, EarlyResult} ->
+                        case EarlyResult of
+                            {error, #{status := 413, raw_body := <<"early">>}} ->
+                                ?assert(atomics:get(Count, 1) < 1024);
+                            _ ->
+                                error(
+                                    {unexpected_early_response,
+                                        pressure_result_summary(EarlyResult)}
+                                )
+                        end;
+                    {'DOWN', OM, process, Owner, OwnerReason} ->
+                        error({early_owner_down, pressure_exit_summary(OwnerReason)})
+                after 6000 ->
+                    error(
+                        {no_early_response, pressure_diagnostics(C, Owner, Worker, Driver, Count)}
+                    )
                 end
         end,
         receive
@@ -741,6 +754,56 @@ pressure(Mode, Action) ->
             _ -> openai_https_fixture:stop(Proxy)
         end,
         openai_https_fixture:stop(F)
+    end.
+
+%% Never include message contents, callback state, credentials or upload bytes.
+pressure_result_summary({error, Error}) when is_map(Error) ->
+    (maps:with([kind, phase, status], Error))#{
+        raw_body_bytes => pressure_byte_size(maps:get(raw_body, Error, <<>>))
+    };
+pressure_result_summary({ok, Value}) ->
+    #{result => ok, value_type => pressure_value_type(Value)};
+pressure_result_summary(Value) ->
+    #{result => unexpected, value_type => pressure_value_type(Value)}.
+
+pressure_byte_size(Value) when is_binary(Value) -> byte_size(Value);
+pressure_byte_size(Value) -> pressure_value_type(Value).
+
+pressure_value_type(Value) when is_map(Value) -> map;
+pressure_value_type(Value) when is_binary(Value) -> binary;
+pressure_value_type(Value) when is_list(Value) -> list;
+pressure_value_type(Value) when is_tuple(Value) -> tuple;
+pressure_value_type(Value) when is_atom(Value) -> atom;
+pressure_value_type(_) -> other.
+
+pressure_exit_summary(Reason) when is_atom(Reason) -> Reason;
+pressure_exit_summary(Reason) -> pressure_value_type(Reason).
+
+pressure_diagnostics(Client, Owner, Worker, Driver, Count) ->
+    #{
+        owner => pressure_process(Owner),
+        worker => pressure_process(Worker),
+        driver => pressure_process(Driver),
+        produced_chunks => atomics:get(Count, 1),
+        request => pressure_request_state(Client, Driver)
+    }.
+
+pressure_process(Pid) ->
+    case process_info(Pid, [status, current_function, message_queue_len, reductions]) of
+        undefined -> gone;
+        Info -> maps:from_list(Info)
+    end.
+
+pressure_request_state(Client, Driver) ->
+    try
+        {ok, Coordinator, _, _} = openai_client:http_target(Client),
+        State = sys:get_state(Coordinator, 250),
+        [
+            maps:with([down, reported, streaming], Entry)
+         || #{pid := Pid} = Entry <- maps:values(maps:get(requests, State)), Pid =:= Driver
+        ]
+    catch
+        _:_ -> unavailable
     end.
 
 pressure_blocked(Worker, Count) ->

@@ -25,6 +25,7 @@
     deferred_managers/1,
     manager_empty_before_open/1,
     manager_empty_during_flush/1,
+    manager_cleanup_errors/1,
     translation_finishing/1,
     manager_recovery_data/1,
     handshake_reference/1
@@ -46,6 +47,7 @@ all() ->
         deferred_managers,
         manager_empty_before_open,
         manager_empty_during_flush,
+        manager_cleanup_errors,
         translation_finishing,
         manager_recovery_data,
         handshake_reference
@@ -546,96 +548,186 @@ manager_empty_during_flush(_) ->
             end,
         Connection = manager_connection(Manager),
         Driver = driver(Connection),
-        try
-            Owner ! open_manager,
-            CredentialWorker =
+        run_with_cleanup(
+            fun() ->
+                Owner ! open_manager,
+                CredentialWorker =
+                    receive
+                        {manager_credentials_waiting, Worker} -> Worker
+                    after 2000 -> error(no_credential_barrier)
+                    end,
+                true = erlang:suspend_process(Owner),
+                CredentialWorker ! release_manager_credentials,
                 receive
-                    {manager_credentials_waiting, Worker} -> Worker
-                after 2000 -> error(no_credential_barrier)
+                    {fixture_ws, _, {request, _}} -> ok
+                after 2000 -> error(no_flush_request)
                 end,
-            true = erlang:suspend_process(Owner),
-            CredentialWorker ! release_manager_credentials,
-            receive
-                {fixture_ws, _, {request, _}} -> ok
-            after 2000 -> error(no_flush_request)
-            end,
-            Peer =
+                Peer =
+                    receive
+                        {fixture_ws, Ready, ready} -> Ready
+                    after 2000 -> error(no_flush_peer)
+                    end,
+                await_manager_state(Driver, fun(State) -> maps:get(stage, State) =:= open end),
+                #{gun := {Gun, _}, worker := {NetworkWorker, _}} = sys:get_state(Driver),
+                GunMonitor = monitor(process, Gun),
+                WorkerMonitor = monitor(process, NetworkWorker),
+                ok = sys:suspend(Gun),
+                true = erlang:resume_process(Owner),
+                await_manager_state(Driver, fun(State) ->
+                    maps:is_key(active, State) andalso length(maps:get(pending_frames, State)) =:= 7
+                end),
+                reject_empty_manager_frames(Manager),
+                ?assertEqual(
+                    {ok, tl(Frames)}, openai_realtime_connection_manager:unsent_frames(Manager)
+                ),
+                true = erlang:suspend_process(Owner),
+                ok = sys:resume(Gun),
+                await_manager_state(Driver, fun(State) -> not maps:is_key(active, State) end),
+                observed(Peer, hd(Frames)),
+                %% Physical completion alone does not double-release the manager slot.
+                reject_empty_manager_frames(Manager),
+                ok = sys:suspend(Gun),
+                true = erlang:resume_process(Owner),
+                await_manager_state(Driver, fun(State) ->
+                    maps:is_key(active, State) andalso length(maps:get(pending_frames, State)) =:= 6
+                end),
+                Tail = {text, <<"flush_tail">>},
+                ok = openai_realtime_connection_manager:send_raw(Manager, Tail),
+                reject_empty_manager_frames(Manager),
+                Remaining = lists:nthtail(2, Frames) ++ [Tail],
+                ?assertEqual(
+                    {ok, Remaining}, openai_realtime_connection_manager:unsent_frames(Manager)
+                ),
+                ?assertEqual(
+                    byte_size(element(2, Tail)), maps:get(pending_bytes, sys:get_state(Driver))
+                ),
+                exit(Gun, kill),
+                Error =
+                    receive
+                        {manager_open_result, Owner, {error, Failure}} -> Failure
+                    after 3000 -> error(flush_failure_not_returned)
+                    end,
+                ?assertEqual(Remaining, maps:get(unsent_frames, Error)),
+                ?assertEqual([lists:nth(2, Frames)], maps:get(unknown_frames, Error)),
                 receive
-                    {fixture_ws, Ready, ready} -> Ready
-                after 2000 -> error(no_flush_peer)
+                    {'DOWN', GunMonitor, process, Gun, _} -> ok
+                after 3000 -> error(gun_not_released)
                 end,
-            await_manager_state(Driver, fun(State) -> maps:get(stage, State) =:= open end),
-            #{gun := {Gun, _}, worker := {NetworkWorker, _}} = sys:get_state(Driver),
-            GunMonitor = monitor(process, Gun),
-            WorkerMonitor = monitor(process, NetworkWorker),
-            ok = sys:suspend(Gun),
-            true = erlang:resume_process(Owner),
-            await_manager_state(Driver, fun(State) ->
-                maps:is_key(active, State) andalso length(maps:get(pending_frames, State)) =:= 7
-            end),
-            reject_empty_manager_frames(Manager),
-            ?assertEqual(
-                {ok, tl(Frames)}, openai_realtime_connection_manager:unsent_frames(Manager)
-            ),
-            true = erlang:suspend_process(Owner),
-            ok = sys:resume(Gun),
-            await_manager_state(Driver, fun(State) -> not maps:is_key(active, State) end),
-            observed(Peer, hd(Frames)),
-            %% Physical completion alone does not double-release the manager slot.
-            reject_empty_manager_frames(Manager),
-            ok = sys:suspend(Gun),
-            true = erlang:resume_process(Owner),
-            await_manager_state(Driver, fun(State) ->
-                maps:is_key(active, State) andalso length(maps:get(pending_frames, State)) =:= 6
-            end),
-            Tail = {text, <<"flush_tail">>},
-            ok = openai_realtime_connection_manager:send_raw(Manager, Tail),
-            reject_empty_manager_frames(Manager),
-            Remaining = lists:nthtail(2, Frames) ++ [Tail],
-            ?assertEqual(
-                {ok, Remaining}, openai_realtime_connection_manager:unsent_frames(Manager)
-            ),
-            ?assertEqual(
-                byte_size(element(2, Tail)), maps:get(pending_bytes, sys:get_state(Driver))
-            ),
-            exit(Gun, kill),
-            Error =
                 receive
-                    {manager_open_result, Owner, {error, Failure}} -> Failure
-                after 3000 -> error(flush_failure_not_returned)
+                    {'DOWN', WorkerMonitor, process, NetworkWorker, _} -> ok
+                after 3000 -> error(worker_not_released)
                 end,
-            ?assertEqual(Remaining, maps:get(unsent_frames, Error)),
-            ?assertEqual([lists:nth(2, Frames)], maps:get(unknown_frames, Error)),
-            receive
-                {'DOWN', GunMonitor, process, Gun, _} -> ok
-            after 3000 -> error(gun_not_released)
+                ?assertEqual(
+                    {ok, Remaining}, openai_realtime_connection_manager:unsent_frames(Manager)
+                ),
+                receive
+                    {fixture_ws, Peer, {_, _}} -> error(unattempted_frame_replayed)
+                after 0 -> ok
+                end
             end,
-            receive
-                {'DOWN', WorkerMonitor, process, NetworkWorker, _} -> ok
-            after 3000 -> error(worker_not_released)
-            end,
-            ?assertEqual(
-                {ok, Remaining}, openai_realtime_connection_manager:unsent_frames(Manager)
-            ),
-            receive
-                {fixture_ws, Peer, {_, _}} -> error(unattempted_frame_replayed)
-            after 0 -> ok
-            end
-        after
-            case catch sys:get_state(Driver) of
-                #{gun := {CleanupGun, _}} -> catch sys:resume(CleanupGun);
-                _ -> ok
-            end,
-            catch erlang:resume_process(Owner),
-            ok = openai_realtime_connection_manager:close(Manager),
-            Owner ! finish_manager_owner,
-            receive
-                {'DOWN', OwnerMonitor, process, Owner, _} -> ok
-            after 3000 -> error(manager_owner_not_stopped)
-            end,
-            ok = openai:close(GatedClient)
-        end
+            [
+                fun() ->
+                    try sys:get_state(Driver) of
+                        #{gun := {CleanupGun, _}} ->
+                            try
+                                sys:resume(CleanupGun)
+                            catch
+                                _:_ -> ok
+                            end;
+                        _ ->
+                            ok
+                    catch
+                        _:_ -> ok
+                    end
+                end,
+                fun() ->
+                    try
+                        erlang:resume_process(Owner),
+                        ok
+                    catch
+                        _:_ -> ok
+                    end
+                end,
+                fun() -> ok = openai_realtime_connection_manager:close(Manager) end,
+                fun() ->
+                    Owner ! finish_manager_owner,
+                    receive
+                        {'DOWN', OwnerMonitor, process, Owner, _} -> ok
+                    after 3000 -> error(manager_owner_not_stopped)
+                    end
+                end,
+                fun() -> ok = openai:close(GatedClient) end
+            ]
+        )
     end).
+
+-doc "Cleanup attempts every action, retains the original test class/reason/stack on a secondary failure, and still fails a successful body when cleanup fails.".
+manager_cleanup_errors(_) ->
+    Parent = self(),
+    ?assertError(
+        primary_manager_test_error,
+        run_with_cleanup(
+            fun primary_manager_test_error/0,
+            [
+                fun secondary_manager_cleanup_error/0,
+                fun() ->
+                    Parent ! manager_cleanup_completed,
+                    ok
+                end
+            ]
+        )
+    ),
+    receive
+        manager_cleanup_completed -> ok
+    after 0 -> error(cleanup_stopped_early)
+    end,
+    ?assertError(
+        secondary_manager_cleanup_error,
+        run_with_cleanup(
+            fun() -> ok end, [fun secondary_manager_cleanup_error/0]
+        )
+    ).
+
+-spec primary_manager_test_error() -> no_return().
+primary_manager_test_error() -> error(primary_manager_test_error).
+
+-spec secondary_manager_cleanup_error() -> no_return().
+secondary_manager_cleanup_error() -> error(secondary_manager_cleanup_error).
+
+run_with_cleanup(Check, Cleanup) ->
+    Result = capture_test_action(Check),
+    Failures = [
+        Failure
+     || {failed, _, _, _} = Failure <-
+            [capture_test_action(Action) || Action <- Cleanup]
+    ],
+    case Result of
+        {failed, Class, Reason, Stack} ->
+            case Failures of
+                [] ->
+                    ok;
+                _ ->
+                    _ = capture_test_action(fun() ->
+                        ct:log("Secondary cleanup failures; retaining primary test failure: ~p", [
+                            Failures
+                        ])
+                    end),
+                    ok
+            end,
+            erlang:raise(Class, Reason, Stack);
+        {ok, Value} ->
+            case Failures of
+                [] -> Value;
+                [{failed, Class, Reason, Stack} | _] -> erlang:raise(Class, Reason, Stack)
+            end
+    end.
+
+capture_test_action(Action) ->
+    try Action() of
+        Value -> {ok, Value}
+    catch
+        Class:Reason:Stack -> {failed, Class, Reason, Stack}
+    end.
 
 empty_manager_frames() -> lists:append(lists:duplicate(4, [{text, <<>>}, {binary, <<>>}])).
 fill_empty_manager(Manager, Frames) ->
