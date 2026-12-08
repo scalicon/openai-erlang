@@ -3,7 +3,7 @@
 
 -module(openai_realtime).
 
--moduledoc "Stable Realtime verified WSS opening, CONNECT and opt-in recovery; raw Connection subset only.".
+-moduledoc "Stable Realtime verified WSS opening, typed/raw events, checked CONNECT and opt-in recovery.".
 
 -export([connect/2]).
 
@@ -30,7 +30,7 @@
 Open a verified WSS connection and return after upgrade. Counterpart:
 OpenAI.realtime.connect(...).enter() / AsyncOpenAI context entry.
 model/call_id are optional binaries; extra_query/extra_headers override defaults.
-websocket_connection_options must be empty. on_reconnecting is opt-in; it receives
+websocket_connection_options accepts the documented bounded subset. on_reconnecting is opt-in; it receives
 a reconnecting_event map and returns null or reconnecting_overrides. Direct and
 CONNECT target TLS verification remain mandatory; native backends are not added.
 total_timeout_ms is an optional Erlang opening deadline, inherited from Client.

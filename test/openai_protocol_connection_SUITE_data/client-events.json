@@ -1,0 +1,3118 @@
+[
+  {
+    "id": "HLP-0232",
+    "variant": "required",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_decision_item",
+    "method": "delete",
+    "params": {
+      "item_id": "item_id_fixture"
+    },
+    "expected": {
+      "type": "decision.item.delete",
+      "item_id": "item_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0232",
+    "variant": "all",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_decision_item",
+    "method": "delete",
+    "params": {
+      "item_id": "item_id_fixture",
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "decision.item.delete",
+      "item_id": "item_id_fixture",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0232",
+    "variant": "null_optionals",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_decision_item",
+    "method": "delete",
+    "params": {
+      "item_id": "item_id_fixture",
+      "event_id": null
+    },
+    "expected": {
+      "type": "decision.item.delete",
+      "item_id": "item_id_fixture",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0233",
+    "variant": "required",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_decision_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      }
+    },
+    "expected": {
+      "type": "decision.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "HLP-0233",
+    "variant": "all",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_decision_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "decision.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0233",
+    "variant": "null_optionals",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_decision_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": null
+    },
+    "expected": {
+      "type": "decision.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0234",
+    "variant": "required",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_decision",
+    "method": "create",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "decision.create",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0234",
+    "variant": "all",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_decision",
+    "method": "create",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "decision.create",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0234",
+    "variant": "null_optionals",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_decision",
+    "method": "create",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "decision.create",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0235",
+    "variant": "required",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_response_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      }
+    },
+    "expected": {
+      "type": "response.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "HLP-0235",
+    "variant": "all",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_response_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "response.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0235",
+    "variant": "null_optionals",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_response_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": null
+    },
+    "expected": {
+      "type": "response.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0236",
+    "variant": "required",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_response",
+    "method": "create",
+    "params": {},
+    "expected": {
+      "type": "response.create"
+    }
+  },
+  {
+    "id": "HLP-0236",
+    "variant": "all",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_response",
+    "method": "create",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "response.create",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0236",
+    "variant": "null_optionals",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_response",
+    "method": "create",
+    "params": {
+      "event_id": null
+    },
+    "expected": {
+      "type": "response.create",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0237",
+    "variant": "required",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_commentary",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null
+    },
+    "expected": {
+      "type": "session.commentary.append",
+      "content": "Fixture text.",
+      "delegation_id": null
+    }
+  },
+  {
+    "id": "HLP-0237",
+    "variant": "all",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_commentary",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.commentary.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0237",
+    "variant": "null_optionals",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_commentary",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.commentary.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0238",
+    "variant": "required",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_input_audio",
+    "method": "unmute",
+    "params": {},
+    "expected": {
+      "type": "session.input_audio.unmute"
+    }
+  },
+  {
+    "id": "HLP-0238",
+    "variant": "all",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_input_audio",
+    "method": "unmute",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.input_audio.unmute",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0238",
+    "variant": "null_optionals",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_input_audio",
+    "method": "unmute",
+    "params": {
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.input_audio.unmute",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0239",
+    "variant": "required",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_input_audio",
+    "method": "mute",
+    "params": {},
+    "expected": {
+      "type": "session.input_audio.mute"
+    }
+  },
+  {
+    "id": "HLP-0239",
+    "variant": "all",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_input_audio",
+    "method": "mute",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.input_audio.mute",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0239",
+    "variant": "null_optionals",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_input_audio",
+    "method": "mute",
+    "params": {
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.input_audio.mute",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0240",
+    "variant": "required",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_input_audio",
+    "method": "append",
+    "params": {
+      "audio": "AAE="
+    },
+    "expected": {
+      "type": "session.input_audio.append",
+      "audio": "AAE="
+    }
+  },
+  {
+    "id": "HLP-0240",
+    "variant": "all",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_input_audio",
+    "method": "append",
+    "params": {
+      "audio": "AAE=",
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.input_audio.append",
+      "audio": "AAE=",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0240",
+    "variant": "null_optionals",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_input_audio",
+    "method": "append",
+    "params": {
+      "audio": "AAE=",
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.input_audio.append",
+      "audio": "AAE=",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0241",
+    "variant": "required",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_instructions",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null
+    },
+    "expected": {
+      "type": "session.instructions.append",
+      "content": "Fixture text.",
+      "delegation_id": null
+    }
+  },
+  {
+    "id": "HLP-0241",
+    "variant": "all",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_instructions",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.instructions.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0241",
+    "variant": "null_optionals",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_instructions",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.instructions.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0242",
+    "variant": "required",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_output_audio_fixture",
+    "method": "play",
+    "params": {
+      "audio": "AAE="
+    },
+    "expected": {
+      "type": "session.output_audio.fixture.play",
+      "audio": "AAE="
+    }
+  },
+  {
+    "id": "HLP-0242",
+    "variant": "all",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_output_audio_fixture",
+    "method": "play",
+    "params": {
+      "audio": "AAE=",
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.output_audio.fixture.play",
+      "audio": "AAE=",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0242",
+    "variant": "null_optionals",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_output_audio_fixture",
+    "method": "play",
+    "params": {
+      "audio": "AAE=",
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.output_audio.fixture.play",
+      "audio": "AAE=",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0243",
+    "variant": "required",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session",
+    "method": "update",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      }
+    },
+    "expected": {
+      "type": "session.update",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      }
+    }
+  },
+  {
+    "id": "HLP-0243",
+    "variant": "all",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session",
+    "method": "update",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.update",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0243",
+    "variant": "null_optionals",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session",
+    "method": "update",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.update",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0244",
+    "variant": "required",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session",
+    "method": "start",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      }
+    },
+    "expected": {
+      "type": "session.start",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      }
+    }
+  },
+  {
+    "id": "HLP-0244",
+    "variant": "all",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session",
+    "method": "start",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.start",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0244",
+    "variant": "null_optionals",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session",
+    "method": "start",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.start",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0245",
+    "variant": "required",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session",
+    "method": "close",
+    "params": {},
+    "expected": {
+      "type": "session.close"
+    }
+  },
+  {
+    "id": "HLP-0245",
+    "variant": "all",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session",
+    "method": "close",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.close",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0245",
+    "variant": "null_optionals",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session",
+    "method": "close",
+    "params": {
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.close",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0246",
+    "variant": "required",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_thinking",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null
+    },
+    "expected": {
+      "type": "session.thinking.append",
+      "content": "Fixture text.",
+      "delegation_id": null
+    }
+  },
+  {
+    "id": "HLP-0246",
+    "variant": "all",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_thinking",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.thinking.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0246",
+    "variant": "null_optionals",
+    "namespace": "live_forks",
+    "module": "openai_live_forks_connection_session_thinking",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.thinking.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0261",
+    "variant": "required",
+    "namespace": "live",
+    "module": "openai_live_connection_decision_item",
+    "method": "delete",
+    "params": {
+      "item_id": "item_id_fixture"
+    },
+    "expected": {
+      "type": "decision.item.delete",
+      "item_id": "item_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0261",
+    "variant": "all",
+    "namespace": "live",
+    "module": "openai_live_connection_decision_item",
+    "method": "delete",
+    "params": {
+      "item_id": "item_id_fixture",
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "decision.item.delete",
+      "item_id": "item_id_fixture",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0261",
+    "variant": "null_optionals",
+    "namespace": "live",
+    "module": "openai_live_connection_decision_item",
+    "method": "delete",
+    "params": {
+      "item_id": "item_id_fixture",
+      "event_id": null
+    },
+    "expected": {
+      "type": "decision.item.delete",
+      "item_id": "item_id_fixture",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0262",
+    "variant": "required",
+    "namespace": "live",
+    "module": "openai_live_connection_decision_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      }
+    },
+    "expected": {
+      "type": "decision.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "HLP-0262",
+    "variant": "all",
+    "namespace": "live",
+    "module": "openai_live_connection_decision_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "decision.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0262",
+    "variant": "null_optionals",
+    "namespace": "live",
+    "module": "openai_live_connection_decision_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": null
+    },
+    "expected": {
+      "type": "decision.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0263",
+    "variant": "required",
+    "namespace": "live",
+    "module": "openai_live_connection_decision",
+    "method": "create",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "decision.create",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0263",
+    "variant": "all",
+    "namespace": "live",
+    "module": "openai_live_connection_decision",
+    "method": "create",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "decision.create",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0263",
+    "variant": "null_optionals",
+    "namespace": "live",
+    "module": "openai_live_connection_decision",
+    "method": "create",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "decision.create",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0264",
+    "variant": "required",
+    "namespace": "live",
+    "module": "openai_live_connection_response_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      }
+    },
+    "expected": {
+      "type": "response.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "HLP-0264",
+    "variant": "all",
+    "namespace": "live",
+    "module": "openai_live_connection_response_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "response.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0264",
+    "variant": "null_optionals",
+    "namespace": "live",
+    "module": "openai_live_connection_response_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": null
+    },
+    "expected": {
+      "type": "response.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0265",
+    "variant": "required",
+    "namespace": "live",
+    "module": "openai_live_connection_response",
+    "method": "create",
+    "params": {},
+    "expected": {
+      "type": "response.create"
+    }
+  },
+  {
+    "id": "HLP-0265",
+    "variant": "all",
+    "namespace": "live",
+    "module": "openai_live_connection_response",
+    "method": "create",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "response.create",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0265",
+    "variant": "null_optionals",
+    "namespace": "live",
+    "module": "openai_live_connection_response",
+    "method": "create",
+    "params": {
+      "event_id": null
+    },
+    "expected": {
+      "type": "response.create",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0266",
+    "variant": "required",
+    "namespace": "live",
+    "module": "openai_live_connection_session_commentary",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null
+    },
+    "expected": {
+      "type": "session.commentary.append",
+      "content": "Fixture text.",
+      "delegation_id": null
+    }
+  },
+  {
+    "id": "HLP-0266",
+    "variant": "all",
+    "namespace": "live",
+    "module": "openai_live_connection_session_commentary",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.commentary.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0266",
+    "variant": "null_optionals",
+    "namespace": "live",
+    "module": "openai_live_connection_session_commentary",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.commentary.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0267",
+    "variant": "required",
+    "namespace": "live",
+    "module": "openai_live_connection_session_input_audio",
+    "method": "unmute",
+    "params": {},
+    "expected": {
+      "type": "session.input_audio.unmute"
+    }
+  },
+  {
+    "id": "HLP-0267",
+    "variant": "all",
+    "namespace": "live",
+    "module": "openai_live_connection_session_input_audio",
+    "method": "unmute",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.input_audio.unmute",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0267",
+    "variant": "null_optionals",
+    "namespace": "live",
+    "module": "openai_live_connection_session_input_audio",
+    "method": "unmute",
+    "params": {
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.input_audio.unmute",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0268",
+    "variant": "required",
+    "namespace": "live",
+    "module": "openai_live_connection_session_input_audio",
+    "method": "mute",
+    "params": {},
+    "expected": {
+      "type": "session.input_audio.mute"
+    }
+  },
+  {
+    "id": "HLP-0268",
+    "variant": "all",
+    "namespace": "live",
+    "module": "openai_live_connection_session_input_audio",
+    "method": "mute",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.input_audio.mute",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0268",
+    "variant": "null_optionals",
+    "namespace": "live",
+    "module": "openai_live_connection_session_input_audio",
+    "method": "mute",
+    "params": {
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.input_audio.mute",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0269",
+    "variant": "required",
+    "namespace": "live",
+    "module": "openai_live_connection_session_input_audio",
+    "method": "append",
+    "params": {
+      "audio": "AAE="
+    },
+    "expected": {
+      "type": "session.input_audio.append",
+      "audio": "AAE="
+    }
+  },
+  {
+    "id": "HLP-0269",
+    "variant": "all",
+    "namespace": "live",
+    "module": "openai_live_connection_session_input_audio",
+    "method": "append",
+    "params": {
+      "audio": "AAE=",
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.input_audio.append",
+      "audio": "AAE=",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0269",
+    "variant": "null_optionals",
+    "namespace": "live",
+    "module": "openai_live_connection_session_input_audio",
+    "method": "append",
+    "params": {
+      "audio": "AAE=",
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.input_audio.append",
+      "audio": "AAE=",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0270",
+    "variant": "required",
+    "namespace": "live",
+    "module": "openai_live_connection_session_instructions",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null
+    },
+    "expected": {
+      "type": "session.instructions.append",
+      "content": "Fixture text.",
+      "delegation_id": null
+    }
+  },
+  {
+    "id": "HLP-0270",
+    "variant": "all",
+    "namespace": "live",
+    "module": "openai_live_connection_session_instructions",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.instructions.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0270",
+    "variant": "null_optionals",
+    "namespace": "live",
+    "module": "openai_live_connection_session_instructions",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.instructions.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0271",
+    "variant": "required",
+    "namespace": "live",
+    "module": "openai_live_connection_session_output_audio_fixture",
+    "method": "play",
+    "params": {
+      "audio": "AAE="
+    },
+    "expected": {
+      "type": "session.output_audio.fixture.play",
+      "audio": "AAE="
+    }
+  },
+  {
+    "id": "HLP-0271",
+    "variant": "all",
+    "namespace": "live",
+    "module": "openai_live_connection_session_output_audio_fixture",
+    "method": "play",
+    "params": {
+      "audio": "AAE=",
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.output_audio.fixture.play",
+      "audio": "AAE=",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0271",
+    "variant": "null_optionals",
+    "namespace": "live",
+    "module": "openai_live_connection_session_output_audio_fixture",
+    "method": "play",
+    "params": {
+      "audio": "AAE=",
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.output_audio.fixture.play",
+      "audio": "AAE=",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0272",
+    "variant": "required",
+    "namespace": "live",
+    "module": "openai_live_connection_session",
+    "method": "update",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      }
+    },
+    "expected": {
+      "type": "session.update",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      }
+    }
+  },
+  {
+    "id": "HLP-0272",
+    "variant": "all",
+    "namespace": "live",
+    "module": "openai_live_connection_session",
+    "method": "update",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.update",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0272",
+    "variant": "null_optionals",
+    "namespace": "live",
+    "module": "openai_live_connection_session",
+    "method": "update",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.update",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0273",
+    "variant": "required",
+    "namespace": "live",
+    "module": "openai_live_connection_session",
+    "method": "start",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      }
+    },
+    "expected": {
+      "type": "session.start",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      }
+    }
+  },
+  {
+    "id": "HLP-0273",
+    "variant": "all",
+    "namespace": "live",
+    "module": "openai_live_connection_session",
+    "method": "start",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.start",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0273",
+    "variant": "null_optionals",
+    "namespace": "live",
+    "module": "openai_live_connection_session",
+    "method": "start",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.start",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0274",
+    "variant": "required",
+    "namespace": "live",
+    "module": "openai_live_connection_session",
+    "method": "close",
+    "params": {},
+    "expected": {
+      "type": "session.close"
+    }
+  },
+  {
+    "id": "HLP-0274",
+    "variant": "all",
+    "namespace": "live",
+    "module": "openai_live_connection_session",
+    "method": "close",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.close",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0274",
+    "variant": "null_optionals",
+    "namespace": "live",
+    "module": "openai_live_connection_session",
+    "method": "close",
+    "params": {
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.close",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0275",
+    "variant": "required",
+    "namespace": "live",
+    "module": "openai_live_connection_session_thinking",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null
+    },
+    "expected": {
+      "type": "session.thinking.append",
+      "content": "Fixture text.",
+      "delegation_id": null
+    }
+  },
+  {
+    "id": "HLP-0275",
+    "variant": "all",
+    "namespace": "live",
+    "module": "openai_live_connection_session_thinking",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.thinking.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0275",
+    "variant": "null_optionals",
+    "namespace": "live",
+    "module": "openai_live_connection_session_thinking",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.thinking.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0290",
+    "variant": "required",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_decision_item",
+    "method": "delete",
+    "params": {
+      "item_id": "item_id_fixture"
+    },
+    "expected": {
+      "type": "decision.item.delete",
+      "item_id": "item_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0290",
+    "variant": "all",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_decision_item",
+    "method": "delete",
+    "params": {
+      "item_id": "item_id_fixture",
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "decision.item.delete",
+      "item_id": "item_id_fixture",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0290",
+    "variant": "null_optionals",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_decision_item",
+    "method": "delete",
+    "params": {
+      "item_id": "item_id_fixture",
+      "event_id": null
+    },
+    "expected": {
+      "type": "decision.item.delete",
+      "item_id": "item_id_fixture",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0291",
+    "variant": "required",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_decision_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      }
+    },
+    "expected": {
+      "type": "decision.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "HLP-0291",
+    "variant": "all",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_decision_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "decision.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0291",
+    "variant": "null_optionals",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_decision_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": null
+    },
+    "expected": {
+      "type": "decision.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0292",
+    "variant": "required",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_decision",
+    "method": "create",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "decision.create",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0292",
+    "variant": "all",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_decision",
+    "method": "create",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "decision.create",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0292",
+    "variant": "null_optionals",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_decision",
+    "method": "create",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "decision.create",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0293",
+    "variant": "required",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_response_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      }
+    },
+    "expected": {
+      "type": "response.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "HLP-0293",
+    "variant": "all",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_response_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "response.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0293",
+    "variant": "null_optionals",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_response_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": null
+    },
+    "expected": {
+      "type": "response.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0294",
+    "variant": "required",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_response",
+    "method": "create",
+    "params": {},
+    "expected": {
+      "type": "response.create"
+    }
+  },
+  {
+    "id": "HLP-0294",
+    "variant": "all",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_response",
+    "method": "create",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "response.create",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0294",
+    "variant": "null_optionals",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_response",
+    "method": "create",
+    "params": {
+      "event_id": null
+    },
+    "expected": {
+      "type": "response.create",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0295",
+    "variant": "required",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_commentary",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null
+    },
+    "expected": {
+      "type": "session.commentary.append",
+      "content": "Fixture text.",
+      "delegation_id": null
+    }
+  },
+  {
+    "id": "HLP-0295",
+    "variant": "all",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_commentary",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.commentary.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0295",
+    "variant": "null_optionals",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_commentary",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.commentary.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0296",
+    "variant": "required",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_input_audio",
+    "method": "unmute",
+    "params": {},
+    "expected": {
+      "type": "session.input_audio.unmute"
+    }
+  },
+  {
+    "id": "HLP-0296",
+    "variant": "all",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_input_audio",
+    "method": "unmute",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.input_audio.unmute",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0296",
+    "variant": "null_optionals",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_input_audio",
+    "method": "unmute",
+    "params": {
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.input_audio.unmute",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0297",
+    "variant": "required",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_input_audio",
+    "method": "mute",
+    "params": {},
+    "expected": {
+      "type": "session.input_audio.mute"
+    }
+  },
+  {
+    "id": "HLP-0297",
+    "variant": "all",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_input_audio",
+    "method": "mute",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.input_audio.mute",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0297",
+    "variant": "null_optionals",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_input_audio",
+    "method": "mute",
+    "params": {
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.input_audio.mute",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0298",
+    "variant": "required",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_instructions",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null
+    },
+    "expected": {
+      "type": "session.instructions.append",
+      "content": "Fixture text.",
+      "delegation_id": null
+    }
+  },
+  {
+    "id": "HLP-0298",
+    "variant": "all",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_instructions",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.instructions.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0298",
+    "variant": "null_optionals",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_instructions",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.instructions.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0299",
+    "variant": "required",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_output_audio_fixture",
+    "method": "play",
+    "params": {
+      "audio": "AAE="
+    },
+    "expected": {
+      "type": "session.output_audio.fixture.play",
+      "audio": "AAE="
+    }
+  },
+  {
+    "id": "HLP-0299",
+    "variant": "all",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_output_audio_fixture",
+    "method": "play",
+    "params": {
+      "audio": "AAE=",
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.output_audio.fixture.play",
+      "audio": "AAE=",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0299",
+    "variant": "null_optionals",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_output_audio_fixture",
+    "method": "play",
+    "params": {
+      "audio": "AAE=",
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.output_audio.fixture.play",
+      "audio": "AAE=",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0300",
+    "variant": "required",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session",
+    "method": "update",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      }
+    },
+    "expected": {
+      "type": "session.update",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      }
+    }
+  },
+  {
+    "id": "HLP-0300",
+    "variant": "all",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session",
+    "method": "update",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.update",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0300",
+    "variant": "null_optionals",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session",
+    "method": "update",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.update",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0301",
+    "variant": "required",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session",
+    "method": "close",
+    "params": {},
+    "expected": {
+      "type": "session.close"
+    }
+  },
+  {
+    "id": "HLP-0301",
+    "variant": "all",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session",
+    "method": "close",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.close",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0301",
+    "variant": "null_optionals",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session",
+    "method": "close",
+    "params": {
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.close",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0302",
+    "variant": "required",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_thinking",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null
+    },
+    "expected": {
+      "type": "session.thinking.append",
+      "content": "Fixture text.",
+      "delegation_id": null
+    }
+  },
+  {
+    "id": "HLP-0302",
+    "variant": "all",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_thinking",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.thinking.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0302",
+    "variant": "null_optionals",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_session_thinking",
+    "method": "append",
+    "params": {
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.thinking.append",
+      "content": "Fixture text.",
+      "delegation_id": null,
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0303",
+    "variant": "required",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_transport_dtmf",
+    "method": "send",
+    "params": {
+      "event": "event_fixture"
+    },
+    "expected": {
+      "type": "transport.dtmf.send",
+      "event": "event_fixture"
+    }
+  },
+  {
+    "id": "HLP-0303",
+    "variant": "all",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_transport_dtmf",
+    "method": "send",
+    "params": {
+      "event": "event_fixture",
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "transport.dtmf.send",
+      "event": "event_fixture",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0303",
+    "variant": "null_optionals",
+    "namespace": "live_sideband",
+    "module": "openai_live_sideband_connection_transport_dtmf",
+    "method": "send",
+    "params": {
+      "event": "event_fixture",
+      "event_id": null
+    },
+    "expected": {
+      "type": "transport.dtmf.send",
+      "event": "event_fixture",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0318",
+    "variant": "required",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_conversation_item",
+    "method": "truncate",
+    "params": {
+      "audio_end_ms": 1,
+      "content_index": 1,
+      "item_id": "item_id_fixture"
+    },
+    "expected": {
+      "type": "conversation.item.truncate",
+      "audio_end_ms": 1,
+      "content_index": 1,
+      "item_id": "item_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0318",
+    "variant": "all",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_conversation_item",
+    "method": "truncate",
+    "params": {
+      "audio_end_ms": 1,
+      "content_index": 1,
+      "item_id": "item_id_fixture",
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "conversation.item.truncate",
+      "audio_end_ms": 1,
+      "content_index": 1,
+      "item_id": "item_id_fixture",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0318",
+    "variant": "null_optionals",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_conversation_item",
+    "method": "truncate",
+    "params": {
+      "audio_end_ms": 1,
+      "content_index": 1,
+      "item_id": "item_id_fixture",
+      "event_id": null
+    },
+    "expected": {
+      "type": "conversation.item.truncate",
+      "audio_end_ms": 1,
+      "content_index": 1,
+      "item_id": "item_id_fixture",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0319",
+    "variant": "required",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_conversation_item",
+    "method": "retrieve",
+    "params": {
+      "item_id": "item_id_fixture"
+    },
+    "expected": {
+      "type": "conversation.item.retrieve",
+      "item_id": "item_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0319",
+    "variant": "all",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_conversation_item",
+    "method": "retrieve",
+    "params": {
+      "item_id": "item_id_fixture",
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "conversation.item.retrieve",
+      "item_id": "item_id_fixture",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0319",
+    "variant": "null_optionals",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_conversation_item",
+    "method": "retrieve",
+    "params": {
+      "item_id": "item_id_fixture",
+      "event_id": null
+    },
+    "expected": {
+      "type": "conversation.item.retrieve",
+      "item_id": "item_id_fixture",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0320",
+    "variant": "required",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_conversation_item",
+    "method": "delete",
+    "params": {
+      "item_id": "item_id_fixture"
+    },
+    "expected": {
+      "type": "conversation.item.delete",
+      "item_id": "item_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0320",
+    "variant": "all",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_conversation_item",
+    "method": "delete",
+    "params": {
+      "item_id": "item_id_fixture",
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "conversation.item.delete",
+      "item_id": "item_id_fixture",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0320",
+    "variant": "null_optionals",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_conversation_item",
+    "method": "delete",
+    "params": {
+      "item_id": "item_id_fixture",
+      "event_id": null
+    },
+    "expected": {
+      "type": "conversation.item.delete",
+      "item_id": "item_id_fixture",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0321",
+    "variant": "required",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_conversation_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      }
+    },
+    "expected": {
+      "type": "conversation.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "HLP-0321",
+    "variant": "all",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_conversation_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": "event_id_fixture",
+      "previous_item_id": "previous_item_id_fixture"
+    },
+    "expected": {
+      "type": "conversation.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": "event_id_fixture",
+      "previous_item_id": "previous_item_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0321",
+    "variant": "null_optionals",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_conversation_item",
+    "method": "create",
+    "params": {
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": null,
+      "previous_item_id": null
+    },
+    "expected": {
+      "type": "conversation.item.create",
+      "item": {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Fixture input."
+          }
+        ]
+      },
+      "event_id": null,
+      "previous_item_id": null
+    }
+  },
+  {
+    "id": "HLP-0322",
+    "variant": "required",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_input_audio_buffer",
+    "method": "commit",
+    "params": {},
+    "expected": {
+      "type": "input_audio_buffer.commit"
+    }
+  },
+  {
+    "id": "HLP-0322",
+    "variant": "all",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_input_audio_buffer",
+    "method": "commit",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "input_audio_buffer.commit",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0322",
+    "variant": "null_optionals",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_input_audio_buffer",
+    "method": "commit",
+    "params": {
+      "event_id": null
+    },
+    "expected": {
+      "type": "input_audio_buffer.commit",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0323",
+    "variant": "required",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_input_audio_buffer",
+    "method": "clear",
+    "params": {},
+    "expected": {
+      "type": "input_audio_buffer.clear"
+    }
+  },
+  {
+    "id": "HLP-0323",
+    "variant": "all",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_input_audio_buffer",
+    "method": "clear",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "input_audio_buffer.clear",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0323",
+    "variant": "null_optionals",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_input_audio_buffer",
+    "method": "clear",
+    "params": {
+      "event_id": null
+    },
+    "expected": {
+      "type": "input_audio_buffer.clear",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0324",
+    "variant": "required",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_input_audio_buffer",
+    "method": "append",
+    "params": {
+      "audio": "AAE="
+    },
+    "expected": {
+      "type": "input_audio_buffer.append",
+      "audio": "AAE="
+    }
+  },
+  {
+    "id": "HLP-0324",
+    "variant": "all",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_input_audio_buffer",
+    "method": "append",
+    "params": {
+      "audio": "AAE=",
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "input_audio_buffer.append",
+      "audio": "AAE=",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0324",
+    "variant": "null_optionals",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_input_audio_buffer",
+    "method": "append",
+    "params": {
+      "audio": "AAE=",
+      "event_id": null
+    },
+    "expected": {
+      "type": "input_audio_buffer.append",
+      "audio": "AAE=",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0325",
+    "variant": "required",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_output_audio_buffer",
+    "method": "clear",
+    "params": {},
+    "expected": {
+      "type": "output_audio_buffer.clear"
+    }
+  },
+  {
+    "id": "HLP-0325",
+    "variant": "all",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_output_audio_buffer",
+    "method": "clear",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "output_audio_buffer.clear",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0325",
+    "variant": "null_optionals",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_output_audio_buffer",
+    "method": "clear",
+    "params": {
+      "event_id": null
+    },
+    "expected": {
+      "type": "output_audio_buffer.clear",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0326",
+    "variant": "required",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_response",
+    "method": "create",
+    "params": {},
+    "expected": {
+      "type": "response.create"
+    }
+  },
+  {
+    "id": "HLP-0326",
+    "variant": "all",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_response",
+    "method": "create",
+    "params": {
+      "event_id": "event_id_fixture",
+      "response": {
+        "instructions": "Fixture instructions."
+      }
+    },
+    "expected": {
+      "type": "response.create",
+      "event_id": "event_id_fixture",
+      "response": {
+        "instructions": "Fixture instructions."
+      }
+    }
+  },
+  {
+    "id": "HLP-0326",
+    "variant": "null_optionals",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_response",
+    "method": "create",
+    "params": {
+      "event_id": null,
+      "response": null
+    },
+    "expected": {
+      "type": "response.create",
+      "event_id": null,
+      "response": null
+    }
+  },
+  {
+    "id": "HLP-0327",
+    "variant": "required",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_response",
+    "method": "cancel",
+    "params": {},
+    "expected": {
+      "type": "response.cancel"
+    }
+  },
+  {
+    "id": "HLP-0327",
+    "variant": "all",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_response",
+    "method": "cancel",
+    "params": {
+      "event_id": "event_id_fixture",
+      "response_id": "response_id_fixture"
+    },
+    "expected": {
+      "type": "response.cancel",
+      "event_id": "event_id_fixture",
+      "response_id": "response_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0327",
+    "variant": "null_optionals",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_response",
+    "method": "cancel",
+    "params": {
+      "event_id": null,
+      "response_id": null
+    },
+    "expected": {
+      "type": "response.cancel",
+      "event_id": null,
+      "response_id": null
+    }
+  },
+  {
+    "id": "HLP-0328",
+    "variant": "required",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_session",
+    "method": "update",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      }
+    },
+    "expected": {
+      "type": "session.update",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      }
+    }
+  },
+  {
+    "id": "HLP-0328",
+    "variant": "all",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_session",
+    "method": "update",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.update",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0328",
+    "variant": "null_optionals",
+    "namespace": "realtime",
+    "module": "openai_realtime_connection_session",
+    "method": "update",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.update",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0343",
+    "variant": "required",
+    "namespace": "translations",
+    "module": "openai_translations_connection_session_input_audio_buffer",
+    "method": "append",
+    "params": {
+      "audio": "AAE="
+    },
+    "expected": {
+      "type": "session.input_audio_buffer.append",
+      "audio": "AAE="
+    }
+  },
+  {
+    "id": "HLP-0343",
+    "variant": "all",
+    "namespace": "translations",
+    "module": "openai_translations_connection_session_input_audio_buffer",
+    "method": "append",
+    "params": {
+      "audio": "AAE=",
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.input_audio_buffer.append",
+      "audio": "AAE=",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0343",
+    "variant": "null_optionals",
+    "namespace": "translations",
+    "module": "openai_translations_connection_session_input_audio_buffer",
+    "method": "append",
+    "params": {
+      "audio": "AAE=",
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.input_audio_buffer.append",
+      "audio": "AAE=",
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0344",
+    "variant": "required",
+    "namespace": "translations",
+    "module": "openai_translations_connection_session",
+    "method": "update",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      }
+    },
+    "expected": {
+      "type": "session.update",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      }
+    }
+  },
+  {
+    "id": "HLP-0344",
+    "variant": "all",
+    "namespace": "translations",
+    "module": "openai_translations_connection_session",
+    "method": "update",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.update",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0344",
+    "variant": "null_optionals",
+    "namespace": "translations",
+    "module": "openai_translations_connection_session",
+    "method": "update",
+    "params": {
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.update",
+      "session": {
+        "type": "realtime",
+        "model": "fixture-model"
+      },
+      "event_id": null
+    }
+  },
+  {
+    "id": "HLP-0345",
+    "variant": "required",
+    "namespace": "translations",
+    "module": "openai_translations_connection_session",
+    "method": "close",
+    "params": {},
+    "expected": {
+      "type": "session.close"
+    }
+  },
+  {
+    "id": "HLP-0345",
+    "variant": "all",
+    "namespace": "translations",
+    "module": "openai_translations_connection_session",
+    "method": "close",
+    "params": {
+      "event_id": "event_id_fixture"
+    },
+    "expected": {
+      "type": "session.close",
+      "event_id": "event_id_fixture"
+    }
+  },
+  {
+    "id": "HLP-0345",
+    "variant": "null_optionals",
+    "namespace": "translations",
+    "module": "openai_translations_connection_session",
+    "method": "close",
+    "params": {
+      "event_id": null
+    },
+    "expected": {
+      "type": "session.close",
+      "event_id": null
+    }
+  }
+]

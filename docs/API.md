@@ -40,6 +40,8 @@
 - [Webhooks](#webhooks)
   - [openai_webhooks:verify_signature/3,4](#openai_webhooksverify_signature34)
 - [Responses WSS frames](#responses-wss-frames)
+- [Typed WebSocket protocols](#typed-websocket-protocols)
+  - [WebSocket connection options](#websocket-connection-options)
 - [Response values](#response-values)
 - [Options](#options)
 - [HTTP providers](#http-providers)
@@ -1239,14 +1241,16 @@ materialize data; iterators pull gradually. See [runnable local example](https:/
 `Connection` is an opaque `openai_realtime_connection:connection()`; the call
 returns after verified TLS and WebSocket upgrade. Python counterpart:
 [`client.realtime.connect(...).enter()` / async context entry](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/realtime/realtime.py#L115).
-There is no separate async Client or lazy manager API.
+There is no separate async Client. [Deferred managers](HELPERS.md#websocket-workflows)
+provide explicit pre-open buffering without changing this eager entry point.
 
 `Options` (`openai_realtime:connect_options()`) supports optional binary `model`
 and `call_id` (`omit`/`undefined` means absent), `extra_query` and `extra_headers`
 (the existing query/map and ordered header-pair types, empty by default).
 `extra_query` can override model; explicit call_id overrides the query call_id.
-Neither is locally required. `websocket_connection_options` must be empty and
-`on_reconnecting` is `null` by default. Opt in with a one-argument reconnect
+Neither is locally required. `websocket_connection_options` accepts the
+[bounded native subset](#websocket-connection-options), and `on_reconnecting`
+is `null` by default. Opt in with a one-argument reconnect
 callback and optional `max_retries` (5), `initial_delay_ms` (500) and
 `max_delay_ms` (8000); see [recovery policy](CONTRACTS.md#wss-reconnect-and-credential-refresh).
 Other native settings return `unsupported_option`.
@@ -1308,8 +1312,8 @@ close. Peer normal close returns `closed` after queued messages; abnormal closur
 returns `connection_error`, with available `ws_close` code/reason. Non-owner reads
 return `not_owner`. Queue exhaustion/oversized messages are explicit errors;
 see the fixed [buffer budgets](CONTRACTS.md#raw-realtime-websockets).
-Typed `send/recv/parse_event`, handlers and other WS namespaces are
-not implemented. Fragmentation coverage is incomplete. Python counterparts:
+Typed `send/recv/parse_event`, handlers and the namespaces below use this same
+transport. Complete native-backend parity is not implied. Python counterparts:
 [`RealtimeConnection`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/realtime/realtime.py#L764),
 [`send_raw/close`](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_websocket_connection.py#L246).
 Use the [runnable local echo example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/realtime_raw.erl) with the
@@ -1426,11 +1430,89 @@ The shared transport supports the same opt-in reconnect contract.
 | `openai_responses_connection:close(Connection)` | `ok` after the existing connection cleanup contract; the Beta module has the same function. |
 
 Connection options retain explicit extra headers/query and total timeout controls.
-Nonempty `websocket_connection_options` remains unsupported. Reconnect is opt-in
-and refreshes provider/workload credentials before a new handshake. Client-frame schemas do not imply typed server-event accumulation.
+`websocket_connection_options` supports only the bounded subset below. Reconnect
+is opt-in and refreshes provider/workload credentials before a new handshake.
+Use the [explicit accumulator/session helpers](HELPERS.md#websocket-workflows)
+for typed server-event accumulation.
 WSS ownership, close and provider/proxy/TLS behavior remain those of the
 [raw connection contract](CONTRACTS.md#raw-realtime-websockets); opening these
 connections does not establish cloud coverage or WSS transport-option parity.
+
+## Typed WebSocket protocols
+
+These are WSS entry points, not additional HTTP resource operations. Each returns
+`{ok, Connection}` after checked target TLS and upgrade, or `{error, Error}`.
+No namespace owns a browser, media device or automatic tool executor.
+
+| Entry point | Route and required named arguments | Connection module |
+|---|---|---|
+| `openai_realtime:connect/2` | `/realtime`; optional binary `model`/`call_id` | `openai_realtime_connection` |
+| `openai_responses:connect/2` | `/responses` | `openai_responses_connection` |
+| `openai_beta_responses:connect/2` | `/responses`, pinned Beta event schemas | `openai_beta_responses_connection` |
+| `openai_live:connect/2` | `/live/sessions` | `openai_live_connection` |
+| `openai_live_forks:connect/2` | `/live/sessions/{session_id}/fork`; binary `session_id`, escaped as one path segment | `openai_live_forks_connection` |
+| `openai_live_sideband:connect/2` | `/live/sessions/{session_id}/attach`; binary `session_id`, optional boolean `graceful_close` | `openai_live_sideband_connection` |
+| `openai_realtime_translations:connect/2` | `/realtime/translations`; binary `model` | `openai_realtime_translations_connection` |
+
+The retired `OpenAI-Beta: realtime=v1` interface is excluded. Beta Responses and
+stable Realtime remain separate supported namespaces. Connection options retain
+extra query/headers, explicit recovery and total opening budgets; no handshake
+redirect following or implicit inference retries are added.
+
+Each Connection module exposes `send/2`, `send_raw/2`, `recv/1,2`, `recv_bytes/1,2`,
+`parse_event/1`, `on/3`, `off/3`, `once/3`, `dispatch_events/1` and `close/1,2`.
+Typed sends accept an immutable Response or an event map, preserving the pinned
+client-event transformation, omission and binary wire keys. Nested resource
+modules build the same events: session update/start/close, conversation item
+create/retrieve/delete/truncate, response create/cancel, audio buffer
+append/commit/clear/mute/unmute, Live decision/response item controls,
+instructions/commentary/thinking, output fixture play and sideband DTMF.
+Use each method's spec for its concrete fields; the pinned
+[mapping](PYTHON-ERLANG-API-MAPPING.md) identifies every method. These operations
+send frames; server-side state/fixture constraints are not simulated as local
+device actions.
+
+`recv/1,2` and pure `parse_event/1` return `{ok, Event}`. Model-shaped events use
+immutable `openai_response` projections, including repeatable `to_map/1,2`;
+JSON-native scalars/lists preserve pinned fallback behavior. Unknown
+event fields remain available. These values have no HTTP status/request ID and
+do not need close. Malformed JSON returns `invalid_response`.
+
+Typed and raw receives consume the same owner-bound queue. A claimed Responses
+session owns that reader and direct Connection reads return `busy`. Timeout
+arguments are milliseconds, `null` unlimited, `0` an immediate buffered attempt.
+Callbacks run serially in the dispatching caller, outside the transport actor;
+specific handlers precede generic `<<"event">>` handlers. Duplicates are retained,
+`off/3` removes one match, and `once/3` removes its registration before callbacks.
+An unhandled protocol error becomes `api_error`; a handler exception becomes
+safe `callback_failed`. A mismatched namespace handle fails before wire or close.
+
+### WebSocket connection options
+
+`websocket_connection_options` is a strict map, not a pass-through Gun/Python
+options object. TLS verification remains mandatory.
+
+| Key | Default and units | Accepted values and behavior |
+|---|---|---|
+| `max_size` | 1048576 bytes per received complete message | Positive integer; `null`/`0` reject. Does not change the 1 MiB send-message cap. |
+| `max_queue` | 16 received complete messages | Positive integer; `null`/`0` and watermark tuples reject. Gun credits pause subsequent socket reads. A coalesced packet can exceed credits; crossing the bounded SDK queue fails explicitly rather than spilling without limit. |
+| `open_timeout` | 10 seconds | Nonnegative number rounded up once to milliseconds; `null` disables this phase, `0` fails immediately. Does not disable total budgets. |
+| `close_timeout` | 10 seconds | Nonnegative seconds rounded up to milliseconds; `null` removes the peer-close phase limit, `0` skips grace. Confirmed resource cleanup remains separate. |
+| `ping_interval` | 20 seconds | Positive seconds rounded up to milliseconds; `null` disables heartbeat, `0` rejects. This does not implement a pong deadline. |
+
+Without size/queue overrides the aggregate receive queue remains capped at 1 MiB.
+If either is supplied, its byte bound is the resolved `max_size * max_queue`,
+without preallocation. The count is complete messages, unlike Python backend
+frame-watermark semantics. Unlimited sizes, zero heartbeat and arbitrary native
+objects are intentionally not approximated. Unsupported `ping_timeout`, SSL,
+socket/factory, compression, subprotocol and watermark options return
+`unsupported_option`; invalid supported values return `invalid_argument` before
+credentials/network. Configure approved CA/proxy/client identity through the
+existing Client options. Full native-option parity remains open.
+
+`max_queue_size` is a separate outgoing byte budget: 1048576 by default, 2097152
+for Live/forks/sideband. It is not a receive-message count. The established driver
+also retains its bounded send count and existing write/cleanup deadlines.
 
 ## Response values
 

@@ -49,6 +49,7 @@ and any additional prerequisites. Real endpoints require explicit configuration.
 | Responses SSE | [responses_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/responses_stream.erl) | Local public API fixture | Test profile/Cowboy | [Run](#responses-sse) |
 | Webhook signatures | [webhook_signature.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/webhook_signature.erl) | Local; no HTTP | None | [Run](#local-webhook-verification) |
 | Raw WSS | [realtime_raw.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/realtime_raw.erl) | Local public API fixture | Test profile/TLS fixture | [Run](#local-raw-realtime-wss) |
+| Typed WSS, Responses lane and transcript display | `websocket_workflows.erl` | Local public API/TLS fixture; no inference/device | Current checkout/test profile/Cowboy | [Run](#local-typed-websocket-workflows) |
 | Credential providers | [providers.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/providers.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-provider-and-subject-authentication) |
 | Azure/legacy Bedrock adapters | `providers:run_clients/2` | Local public API fixture | Current checkout/test profile/Cowboy | [Run](#provider-client-adapters) |
 | X.509 and Google file flow | [workload_identity.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/workload_identity.erl) | Local constructors/fixture | Test profile; generated test PEMs | [Run](#local-protected-x509-and-google-file-flow) |
@@ -58,6 +59,29 @@ and any additional prerequisites. Real endpoints require explicit configuration.
 | Admin request security | [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/public_requests.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-admin-security) |
 | Count, compact, cancel | [response_operations.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/response_operations.erl) | Local public API fixture | Test profile/Cowboy | [Run](#count-compaction-and-background-cancellation) |
 | Agents workflows | `agents.erl` | Local public API fixture | Test profile and repository reference data | [Run](#agents-workflows) |
+
+## Local typed WebSocket workflows
+
+`websocket_workflows.erl` uses the public typed Realtime builder, a Responses
+session/lane and timed Live display grouper against local Cowboy with generated
+OTP TLS certificates. No real credentials, cloud requests, devices or model
+inference are used. Requires the current checkout and test profile. All owned
+connections, groupers, sessions and fixtures close in `after`; compiled example
+BEAM remains under `_checkout/tmp/websocket-example`.
+
+```sh
+./rebar3 as test compile
+mkdir -p _checkout/tmp/websocket-example
+erlc -Werror -o _checkout/tmp/websocket-example examples/websocket_workflows.erl
+erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
+  _checkout/tmp/websocket-example -eval '
+ok = websocket_workflows:run_local(),
+halt().
+'
+```
+
+See [protocol API](../docs/API.md#typed-websocket-protocols) and
+[workflows/lifecycle](../docs/HELPERS.md#websocket-workflows).
 
 ## Organization administration
 

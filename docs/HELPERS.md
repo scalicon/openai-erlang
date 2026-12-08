@@ -7,6 +7,7 @@ and Page accessors remain in API.md. A name containing `parse`, `stream` or
 `fold` alone does not determine the classification: `files:retrieve_content`
 performs one direct HTTP operation.
 
+- [WebSocket workflows](#websocket-workflows)
 - [Query and tool builders](#query-and-tool-builders)
 - [Application tool workflows](#application-tool-workflows)
 - [Webhook unwrap](#webhook-unwrap)
@@ -24,6 +25,106 @@ performs one direct HTTP operation.
 - [Browser callback toolsets](#browser-callback-toolsets)
 - [Foreground Responses runner](#foreground-responses-runner)
 - [Application audio capture and playback](#application-audio-capture-and-playback)
+
+## WebSocket workflows
+
+The [typed connections](API.md#typed-websocket-protocols) perform the actual WSS
+operations. Helpers add explicit lifecycle/projection; they make no extra HTTP
+requests, run no tools/devices and never replay an attempted frame.
+
+| Helper | Purpose / result |
+|---|---|
+| `openai_realtime_connection_manager:new/2,open/1` and the matching Responses, Beta Responses, Live, forks, sideband and realtime translations manager modules | `{ok, Manager}` snapshots valid options without I/O; `{ok, Connection}` opens and flushes known never-attempted frames FIFO. The creator owns entry/reads. |
+| Manager `send/2,send_raw/2,on/3,off/3,once/3` | Queue messages/register callbacks before entry; after entry use the same Connection actor. The deferred queue holds at most 8 frames, including the active flush frame; empty frames count. Count/byte overflow is `capacity_exceeded`; a rejected frame is not queued. |
+| Manager `unsent_frames/1,close/1` | Inspect immutable pending frames without I/O; explicit close confirms owned transport cleanup, leaving Client open. |
+| `openai_websocket_error:unsent_frames/1,unsent_messages/1` | Explicit recovery from Error maps. Frames retain text/binary kind; messages include text and decodable UTF-8 binary, omitting opaque binary. Attempted frames are separately `unknown_frames`, never replay instructions. |
+| `openai_responses_ws_accumulator:new/0,add_event/2,reset/1` | Pure caller-threaded progress. `add_event/2` returns `{ok, NewState}` or `{error, Error, NewState}` so sticky terminal/protocol errors are retained without mutable objects. |
+| Accumulator `snapshot/1,detailed_snapshot/1,get_final_response/1` | Immutable selected/rich projection and exact terminal Response. Failed/incomplete are final values; absence of a terminal is `response_not_completed`. No socket reads. |
+| `openai_responses_ws_session:new/2,lane/1,2,close/1` | Claim one stable Responses Connection and route buffered events. `lane/1` returns the initial default lane; `lane/2` reserves a unique named lane. Session close owns physical cleanup. |
+| `openai_responses_ws_lane:send/2,recv/1,2,get_final_response/1,2,close/1` | A routed pull consumer; final drains with one receive budget, in milliseconds/null. Lane close detaches only that lane. |
+| `openai_realtime_translation:new/1,send/2,recv/1,2,close/1` | Wrap an open translation Connection. Send `session.close` once, then keep trailing output until a valid `session.closed`. Duplicate finish is harmless; later input fails. Uncertain writes close without replay. |
+| `openai_transcript_grouper:new/0,1,push/2,on/3,off/3,once/3,close/1` | Session-local display segments from public Live transcript events; no lossless transcript, VAD or playback claim. Duplicate/empty/unrelated events do not reset inactivity. |
+
+Pinned Python value classes map to immutable Erlang values, without constructors
+or network handles of their own:
+
+| Python value | Erlang representation |
+|---|---|
+| `TranscriptSegment` | Binary-key map: `id`, nullable `previous_id`, `speaker` (`<<"user">>` or `<<"assistant">>`), `text`, integer `start_ms` and `end_ms`. |
+| `TranscriptSegmentCloseReason` | Binary `<<"speaker_change">>`, `<<"inactivity">>`, `<<"timestamp_reset">>`, `<<"session_closed">>` or `<<"manual">>`. |
+| `TranscriptSegmentClosedEvent` | Binary-key map containing `segment` and `reason`. |
+| `ResponsesWebSocketOutput` | Atom-key map: `output_index`, nullable `item_id`/`type`/`name`/`call_id`, binary `arguments`/`input`, and `text` as ordered `{ContentIndex, Text}` pairs. |
+| `ResponsesWebSocketSnapshot` | Atom-key map: nullable `stream_id`/`response_id`/`terminal_type`, ordered `output` list, and computed binary `output_text`. |
+| `ResponsesWebSocketLimits` | The five positive atom-key budgets below, plus nullable `max_response_bytes`; configuration creates no buffers in advance. |
+
+```erlang
+{ok, Session} = openai_responses_ws_session:new(Connection, #{
+    limits => #{
+        max_lanes => 4,
+        max_events_per_lane => 32,
+        max_events => 64,
+        max_bytes_per_lane => 65536,
+        max_bytes => 131072
+    }
+}),
+{ok, Lane} = openai_responses_ws_session:lane(Session, <<"answer">>),
+try
+    ok = openai_responses_ws_lane:send(Lane, #{
+        type => <<"response.create">>,
+        model => <<"your-compatible-model">>,
+        input => <<"Reply briefly.">>
+    }),
+    openai_responses_ws_lane:get_final_response(Lane, 15000)
+after
+    ok = openai_responses_ws_session:close(Session)
+end.
+```
+
+The five positive limits are required application budgets, not server defaults.
+`max_response_bytes` defaults to `null`; `isolate_lane_overflow` defaults to
+`false`. Byte accounting uses received complete-message bytes before parsing,
+not VM overhead. Default overflow ends the session; opt-in isolation fails a
+lane and relieves global pressure by the largest pre-existing backlog, ties in
+registration order. Unknown stream IDs remain visible on the default lane without
+changing its accumulator. IDs/capacity stay reserved after detach until recovery.
+No state/command is restored on recovery; sends pin the physical socket across
+serialization. Raw Connection reads/dispatch cannot compete with the session.
+Use one active consumer per lane; a waiting competing pull returns `busy`.
+Timeout/death removes its waiter without consuming later events.
+Local send-admission rejection preserves a lane's cached final and does not
+reserve a create; admitted writes keep the existing known/unknown recovery
+boundary. See the [queue/admission contract](CONTRACTS.md#raw-realtime-websockets).
+JSON-native default-lane values remain visible, including the explicit
+[null adaptation](CONTRACTS.md#raw-realtime-websockets) from pinned Python.
+
+Accumulator state binds lane/response identity, retires replaced item IDs, keeps
+unknown fields, rich reasoning/code/shell progress and sparse indexed parts.
+It never executes those projected commands. A full terminal output list replaces
+progress, including `[]`; omitted/null output retains progress while the exact
+server final remains independently available. Reset starts a new caller-owned
+state. Session final accumulation instead reuses the existing compatible SSE
+final-item mechanism, accepting failed/incomplete terminals. Previously returned
+Response/snapshot values remain usable after helper close.
+
+The transcript grouper defaults are 500ms turn separation, 2000ms assistant
+silence, 1000ms maximum backchannel duration and 2000ms backchannel isolation;
+`additional_acknowledgments` defaults to `[]`. Null timing options inherit the
+pinned defaults; finite values from 0 through 2147483647ms are accepted. Set the
+backchannel duration to zero to disable suppression. Events deduplicate by ID,
+timestamps must be nonnegative safe integers, overlap batches wait up to 50ms,
+and timestamp resets finalize existing segments. Callback names are
+`'segment.updated'` and `'segment.closed'`; snapshots have binary JSON keys and
+local IDs, unrelated to remote conversation items. Ordinary callbacks run in the
+push/close caller; a timer callback runs in a bounded owned dispatcher. All are
+serialized outside the state owner. Exceptions return `callback_failed`; timer
+exceptions notify the creator as `{openai_transcript_error, Grouper, Error}`.
+Close cancels timers and drains already-running/reentrant callbacks; creator
+death cleans the owner/timer/owned dispatcher, without closing any transport.
+These result/error/thread mappings are Erlang-specific; grouping and handler
+ordering follow pinned sync/async behavior. Caller termination can interrupt
+caller-executed callbacks; creator death closes the grouper rather than applying
+Python's `asyncio.shield` to callback delivery. Local fixtures do not establish
+service or device E2E coverage.
 
 ## Query and tool builders
 

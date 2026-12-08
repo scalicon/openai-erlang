@@ -393,9 +393,12 @@ See [subject authentication](docs/API.md#subject-workload-authentication) and
 Vertex supports supplied callbacks and native Google credential subsets through
 `openai_providers:vertex/1`; see [provider options](docs/API.md#http-providers).
 
+WebSocket handshakes resolve configured provider/workload credentials through
+the existing auth jobs and caches, refreshing them before recovery. See
+[WSS authentication and recovery](docs/CONTRACTS.md#wss-reconnect-and-credential-refresh).
+
 **TODO: executable credential providers (AWS `credential_process` and Google
-executable sources) and automatic provider/workload authentication for WebSocket
-connections are not implemented.**
+executable sources) are not implemented.**
 
 Application-supplied credential callbacks are supported separately.
 
@@ -536,7 +539,8 @@ not automatically replayed. See [Responses](https://github.com/scalicon/openai-e
 Direct WSS supports raw text/binary exchange. Prerequisites: an open `Client`,
 Realtime model access and a direct WSS-compatible network configuration.
 The following adapts the reference's `gpt-realtime-2` text conversation to raw
-JSON messages; typed session/conversation methods are not available:
+JSON messages. [Typed protocol connections and event builders](docs/API.md#typed-websocket-protocols)
+are also available; this example deliberately shows the raw interface:
 
 ```erlang
 {ok, Connection} = openai_realtime:connect(Client, #{model => <<"gpt-realtime-2">>}),
@@ -600,7 +604,10 @@ default. A first `session.created` message is not a completed answer.
 
 Opt-in reconnect callbacks refresh credentials without replaying frames; see
 [WSS contracts](docs/CONTRACTS.md#raw-realtime-websockets).
-**TODO: typed Realtime events/helpers are not implemented.**
+Typed Realtime/Responses/Live/Translations connections share the checked transport.
+[Deferred managers, Responses lanes and transcript grouping](docs/HELPERS.md#websocket-workflows)
+compose it without automatic tools or audio devices. Native socket/factory/SSL
+options and `ping_timeout` are unsupported; see the precise option subset in API.md.
 HTTP SDP signaling is available; the SDK does not include a WebRTC media engine.
 
 ## Using types

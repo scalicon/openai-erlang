@@ -1,0 +1,971 @@
+[
+  {
+    "input": {
+      "type": "decision.event",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "decision.event",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "delegation_id": null,
+      "event": null,
+      "event_id": "evt_fixture",
+      "source_event_id": null,
+      "source_event_type": null,
+      "trigger_id": null,
+      "type": "decision.event",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "decision.item.created",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "decision.item.created",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "event_id": "evt_fixture",
+      "item": null,
+      "type": "decision.item.created",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "decision.item.deleted",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "decision.item.deleted",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "event_id": "evt_fixture",
+      "item_id": null,
+      "type": "decision.item.deleted",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "error",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "error",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "error": null,
+      "event_id": "evt_fixture",
+      "type": "error",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "info",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "info",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "code": null,
+      "event_id": "evt_fixture",
+      "message": null,
+      "type": "info",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "response.event",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "response.event",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "event": null,
+      "event_id": "evt_fixture",
+      "type": "response.event",
+      "client_event_id": null,
+      "delegation_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "session.closed",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "session.closed",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "event_id": "evt_fixture",
+      "reason": null,
+      "session": null,
+      "type": "session.closed",
+      "usage": null,
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "session.commentary.appended",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "session.commentary.appended",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "end_ms": null,
+      "event_id": "evt_fixture",
+      "start_ms": null,
+      "type": "session.commentary.appended",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "session.delegation.created",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "session.delegation.created",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "delegation": null,
+      "event_id": "evt_fixture",
+      "offset_ms": null,
+      "type": "session.delegation.created",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "session.input_audio.append",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "type": "session.input_audio.append",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "audio": null,
+      "type": "session.input_audio.append",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "session.input_audio.muted",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "session.input_audio.muted",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "event_id": "evt_fixture",
+      "type": "session.input_audio.muted",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "session.input_audio.unmuted",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "session.input_audio.unmuted",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "event_id": "evt_fixture",
+      "type": "session.input_audio.unmuted",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "session.input_transcript.delta",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "session.input_transcript.delta",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "delta": null,
+      "end_ms": null,
+      "event_id": "evt_fixture",
+      "start_ms": null,
+      "type": "session.input_transcript.delta",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "session.instructions.appended",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "session.instructions.appended",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "end_ms": null,
+      "event_id": "evt_fixture",
+      "start_ms": null,
+      "type": "session.instructions.appended",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "session.output_audio.delta",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "type": "session.output_audio.delta",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "delta": null,
+      "type": "session.output_audio.delta",
+      "end_ms": null,
+      "start_ms": null,
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "session.output_audio.fixture.played",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "session.output_audio.fixture.played",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "event_id": "evt_fixture",
+      "type": "session.output_audio.fixture.played",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "session.output_audio.fixture.playing",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "session.output_audio.fixture.playing",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "event_id": "evt_fixture",
+      "type": "session.output_audio.fixture.playing",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "session.output_transcript.delta",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "session.output_transcript.delta",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "delta": null,
+      "end_ms": null,
+      "event_id": "evt_fixture",
+      "start_ms": null,
+      "type": "session.output_transcript.delta",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "session.started",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "session.started",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "event_id": "evt_fixture",
+      "session": null,
+      "type": "session.started",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "session.thinking.appended",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "session.thinking.appended",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "end_ms": null,
+      "event_id": "evt_fixture",
+      "start_ms": null,
+      "type": "session.thinking.appended",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "session.updated",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "session.updated",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "event_id": "evt_fixture",
+      "session": null,
+      "type": "session.updated",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "session.usage.updated",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "session.usage.updated",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "event_id": "evt_fixture",
+      "type": "session.usage.updated",
+      "usage": null,
+      "client_event_id": null,
+      "context_window": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "transport.answered",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "transport.answered",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "event_id": "evt_fixture",
+      "session_id": null,
+      "type": "transport.answered",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "transport.dtmf.received",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "transport.dtmf.received",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "event": null,
+      "event_id": "evt_fixture",
+      "type": "transport.dtmf.received",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "transport.dtmf.send",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "transport.dtmf.send",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "event": null,
+      "event_id": "evt_fixture",
+      "type": "transport.dtmf.send",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "transport.dtmf.sent",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "transport.dtmf.sent",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "event": null,
+      "event_id": "evt_fixture",
+      "type": "transport.dtmf.sent",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "transport.failed",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "transport.failed",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "error": null,
+      "event_id": "evt_fixture",
+      "session_id": null,
+      "type": "transport.failed",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "transport.ringing",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "transport.ringing",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "event_id": "evt_fixture",
+      "session_id": null,
+      "type": "transport.ringing",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {
+      "type": "fixture.future.event",
+      "event_id": "evt_fixture",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "minimal": {
+      "event_id": "evt_fixture",
+      "type": "fixture.future.event",
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    },
+    "defaults": {
+      "event_id": "evt_fixture",
+      "session": null,
+      "type": "fixture.future.event",
+      "client_event_id": null,
+      "sequence_number": 1,
+      "stream_id": "lane_fixture",
+      "fixture_extra": {
+        "preserved": true
+      }
+    }
+  },
+  {
+    "input": {},
+    "minimal": {},
+    "defaults": {
+      "event_id": null,
+      "session": null,
+      "type": null,
+      "client_event_id": null
+    }
+  },
+  {
+    "input": null,
+    "minimal": null,
+    "defaults": null
+  },
+  {
+    "input": 0,
+    "minimal": 0,
+    "defaults": 0
+  },
+  {
+    "input": true,
+    "minimal": true,
+    "defaults": true
+  },
+  {
+    "input": "fixture",
+    "minimal": "fixture",
+    "defaults": "fixture"
+  },
+  {
+    "input": [],
+    "minimal": [],
+    "defaults": []
+  },
+  {
+    "input": [
+      {
+        "type": "fixture.future.event"
+      },
+      null,
+      2
+    ],
+    "minimal": [
+      {
+        "type": "fixture.future.event"
+      },
+      null,
+      2
+    ],
+    "defaults": [
+      {
+        "event_id": null,
+        "session": null,
+        "type": "fixture.future.event",
+        "client_event_id": null
+      },
+      null,
+      2
+    ]
+  }
+]

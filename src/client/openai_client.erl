@@ -437,6 +437,11 @@
     original_result => ok | {error, error()},
     oauth_error => openai_request:json_value(),
     ws_close => #{code => integer(), reason => binary()},
+    %% Explicit application recovery data, omitted by transport diagnostics.
+    unsent_frames => [openai_ws:message()],
+    unknown_frames => [openai_ws:message()],
+    event => map(),
+    cleanup_error => error(),
     type => openai_request:json_value(),
     %% HTTP code retains its JSON type; it is data, not a diagnostic string.
     code => openai_request:json_value(),

@@ -1,0 +1,273 @@
+[
+  {
+    "namespace": "realtime",
+    "expected": {
+      "path": "/v1/realtime",
+      "query": [
+        [
+          "base",
+          "keep"
+        ],
+        [
+          "default_only",
+          "keep"
+        ],
+        [
+          "model",
+          "fixture-model"
+        ],
+        [
+          "null",
+          ""
+        ],
+        [
+          "repeat",
+          "a"
+        ],
+        [
+          "repeat",
+          "b"
+        ],
+        [
+          "shared",
+          "extra"
+        ]
+      ],
+      "headers": {
+        "authorization": "Bearer fake-protocol-wire-reference",
+        "x-order": "request",
+        "x-inherit": "default"
+      }
+    }
+  },
+  {
+    "namespace": "responses",
+    "expected": {
+      "path": "/v1/responses",
+      "query": [
+        [
+          "base",
+          "keep"
+        ],
+        [
+          "default_only",
+          "keep"
+        ],
+        [
+          "null",
+          ""
+        ],
+        [
+          "repeat",
+          "a"
+        ],
+        [
+          "repeat",
+          "b"
+        ],
+        [
+          "shared",
+          "extra"
+        ]
+      ],
+      "headers": {
+        "authorization": "Bearer fake-protocol-wire-reference",
+        "x-order": "request",
+        "x-inherit": "default"
+      }
+    }
+  },
+  {
+    "namespace": "beta_responses",
+    "expected": {
+      "path": "/v1/responses",
+      "query": [
+        [
+          "base",
+          "keep"
+        ],
+        [
+          "default_only",
+          "keep"
+        ],
+        [
+          "null",
+          ""
+        ],
+        [
+          "repeat",
+          "a"
+        ],
+        [
+          "repeat",
+          "b"
+        ],
+        [
+          "shared",
+          "extra"
+        ]
+      ],
+      "headers": {
+        "authorization": "Bearer fake-protocol-wire-reference",
+        "x-order": "request",
+        "x-inherit": "default"
+      }
+    }
+  },
+  {
+    "namespace": "translations",
+    "expected": {
+      "path": "/v1/realtime/translations",
+      "query": [
+        [
+          "base",
+          "keep"
+        ],
+        [
+          "default_only",
+          "keep"
+        ],
+        [
+          "model",
+          "fixture-model"
+        ],
+        [
+          "null",
+          ""
+        ],
+        [
+          "repeat",
+          "a"
+        ],
+        [
+          "repeat",
+          "b"
+        ],
+        [
+          "shared",
+          "extra"
+        ]
+      ],
+      "headers": {
+        "authorization": "Bearer fake-protocol-wire-reference",
+        "x-order": "request",
+        "x-inherit": "default"
+      }
+    }
+  },
+  {
+    "namespace": "live",
+    "expected": {
+      "path": "/v1/live/sessions",
+      "query": [
+        [
+          "base",
+          "keep"
+        ],
+        [
+          "default_only",
+          "keep"
+        ],
+        [
+          "null",
+          ""
+        ],
+        [
+          "repeat",
+          "a"
+        ],
+        [
+          "repeat",
+          "b"
+        ],
+        [
+          "shared",
+          "extra"
+        ]
+      ],
+      "headers": {
+        "authorization": "Bearer fake-protocol-wire-reference",
+        "x-order": "request",
+        "x-inherit": "default"
+      }
+    }
+  },
+  {
+    "namespace": "live_forks",
+    "expected": {
+      "path": "/v1/live/sessions/session%2F%E6%9D%B1%E4%BA%AC%20%25/fork",
+      "query": [
+        [
+          "base",
+          "keep"
+        ],
+        [
+          "default_only",
+          "keep"
+        ],
+        [
+          "null",
+          ""
+        ],
+        [
+          "repeat",
+          "a"
+        ],
+        [
+          "repeat",
+          "b"
+        ],
+        [
+          "shared",
+          "extra"
+        ]
+      ],
+      "headers": {
+        "authorization": "Bearer fake-protocol-wire-reference",
+        "x-order": "request",
+        "x-inherit": "default"
+      }
+    }
+  },
+  {
+    "namespace": "live_sideband",
+    "expected": {
+      "path": "/v1/live/sessions/session%2F%E6%9D%B1%E4%BA%AC%20%25/attach",
+      "query": [
+        [
+          "base",
+          "keep"
+        ],
+        [
+          "default_only",
+          "keep"
+        ],
+        [
+          "graceful_close",
+          "true"
+        ],
+        [
+          "null",
+          ""
+        ],
+        [
+          "repeat",
+          "a"
+        ],
+        [
+          "repeat",
+          "b"
+        ],
+        [
+          "shared",
+          "extra"
+        ]
+      ],
+      "headers": {
+        "authorization": "Bearer fake-protocol-wire-reference",
+        "x-order": "request",
+        "x-inherit": "default"
+      }
+    }
+  }
+]

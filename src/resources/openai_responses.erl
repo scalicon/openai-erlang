@@ -12,6 +12,7 @@ Responses SSE uses the same Client driver; the high-level stream supports an
 explicit schema/application-validator mapping. No tool execution or file conversion.
 """.
 
+-export([connect/2]).
 -export([
     create/2, create/3,
     parse/2, parse/3,
@@ -657,3 +658,8 @@ names() ->
 
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Invalid or unsupported Responses argument">>}}.
+
+-doc "Open verified WSS and return after upgrade; caller owns reads and explicit close.".
+-spec connect(openai:client(), openai_ws_request:options()) ->
+    {ok, openai_responses_connection:connection()} | {error, openai:error()}.
+connect(Client, Options) -> openai_responses_connection:connect(Client, Options).

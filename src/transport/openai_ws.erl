@@ -7,7 +7,16 @@
 
 -behaviour(gen_server).
 
--export([connect/2, connect/3, send_raw/2, recv_bytes/2, close/2, start_link/1]).
+-export([
+    close_session/2,
+    connect/2, connect/3,
+    manager/3,
+    send_raw/2,
+    recv_bytes/2,
+    close/2, close/3,
+    protocol_call/3,
+    start_link/1
+]).
 -export([
     init/1,
     handle_continue/2,
@@ -20,15 +29,10 @@
 
 -export_type([connection/0, message/0]).
 
--define(OPEN_MS, 10000).
 -define(SEND_MS, 10000).
--define(CLOSE_MS, 10000).
 -define(CLEANUP_MS, 2000).
 -define(MAX_MESSAGE_BYTES, 1048576).
--define(MAX_RECEIVE_MESSAGES, 16).
--define(MAX_RECEIVE_BYTES, 1048576).
 -define(MAX_SEND_MESSAGES, 8).
--define(MAX_SEND_BYTES, 1048576).
 
 -opaque connection() :: #{driver := pid(), context := reference()}.
 
@@ -39,7 +43,8 @@
     owner_pid := pid(),
     config := openai_client:config(),
     prepared_request := openai_ws_request:prepared(),
-    started_at_ms := integer()
+    started_at_ms := integer(),
+    deferred => boolean()
 }.
 
 -type message() :: {text | binary, binary()}.
@@ -82,7 +87,8 @@
     owner := pid(),
     owner_monitor := reference(),
     stage :=
-        credentials
+        dormant
+        | credentials
         | opening
         | open
         | peer_close
@@ -102,6 +108,19 @@
     reconnect_result => term(),
     config => openai_client:config(),
     prepared => openai_ws_request:prepared(),
+    send_bytes := pos_integer(),
+    pending_frames := [message()],
+    pending_bytes := non_neg_integer(),
+    manager_flushing := boolean(),
+    manager_active => message(),
+    translation_state => open | finishing,
+    response_session => {reference(), openai_responses_ws_router:state()},
+    response_waiters => #{
+        reference() => {gen_server:from(), openai_timeout:deadline(), reference()}
+    },
+    protocol := openai_ws_event_schema:namespace(),
+    handlers := #{binary() => [{fun((term()) -> term()), boolean()}]},
+    native := openai_ws_options:normalized(),
     awaited := boolean(),
     total := openai_timeout:deadline(),
     network := openai_timeout:deadline(),
@@ -131,9 +150,20 @@ connect(Client, Options) ->
     connect(Client, Options, realtime).
 
 -doc false.
--spec connect(openai:client(), openai_ws_request:options(), realtime | responses) ->
+-spec connect(openai:client(), openai_ws_request:options(), openai_ws_event_schema:namespace()) ->
     {ok, connection()} | {error, openai:error()}.
 connect(Client, Options, Namespace) ->
+    case create(Client, Options, Namespace, false) of
+        {ok, Connection} -> call(Connection, await);
+        Error -> Error
+    end.
+
+-doc false.
+-spec manager(openai:client(), openai_ws_request:options(), openai_ws_event_schema:namespace()) ->
+    {ok, connection()} | {error, openai:error()}.
+manager(Client, Options, Namespace) -> create(Client, Options, Namespace, true).
+
+create(Client, Options, Namespace, Deferred) ->
     Started = now_ms(),
     case openai_client:config(Client) of
         {ok, Config} ->
@@ -150,7 +180,8 @@ connect(Client, Options, Namespace) ->
                                         owner_pid => self(),
                                         config => Config,
                                         prepared_request => Prepared,
-                                        started_at_ms => Started
+                                        started_at_ms => Started,
+                                        deferred => Deferred
                                     }
                                 ]},
                             restart => temporary,
@@ -159,7 +190,7 @@ connect(Client, Options, Namespace) ->
                             modules => [?MODULE]
                         })
                     of
-                        {ok, Pid} -> call(#{driver => Pid, context => Ref}, await);
+                        {ok, Pid} -> {ok, #{driver => Pid, context => Ref}};
                         _ -> error_result(application_not_started)
                     catch
                         exit:_ -> error_result(application_not_started)
@@ -181,14 +212,39 @@ recv_bytes(Connection, Timeout) ->
     call(Connection, {recv, Timeout}).
 
 -spec close(connection(), #{code => integer(), reason => binary()}) -> result().
-close(#{driver := Pid, context := Ref} = Connection, Options) when
+close(Connection, Options) -> close_request(Connection, Options, {close, Options}).
+
+-doc false.
+-spec close(connection(), openai_ws_event_schema:namespace(), map()) -> result().
+close(Connection, Namespace, Options) ->
+    case lists:member(Namespace, openai_ws_event_schema:namespaces()) of
+        true -> close_request(Connection, Options, {protocol, Namespace, {close, Options}});
+        false -> error_result(invalid_argument)
+    end.
+
+-doc false.
+-spec protocol_call(connection(), openai_ws_event_schema:namespace(), term()) -> term().
+protocol_call(Connection, Namespace, Request) ->
+    case lists:member(Namespace, openai_ws_event_schema:namespaces()) of
+        true -> call(Connection, {protocol, Namespace, Request});
+        false -> error_result(invalid_argument)
+    end.
+
+-doc false.
+-spec close_session(connection(), reference()) -> result().
+close_session(Connection, Ref) when is_reference(Ref) ->
+    close_request(Connection, #{}, {protocol, responses, {responses, Ref, session_close}});
+close_session(_, _) ->
+    error_result(invalid_argument).
+
+close_request(#{driver := Pid, context := Ref} = Connection, Options, Request) when
     is_pid(Pid), node(Pid) =:= node(), is_reference(Ref)
 ->
     case close_frame(Options) of
         {ok, _} ->
             Monitor = monitor(process, Pid),
             try
-                case call(Connection, {close, Options}) of
+                case call(Connection, Request) of
                     ok ->
                         receive
                             {'DOWN', Monitor, process, Pid, {shutdown, {ws_closed, Ref}}} -> ok;
@@ -205,17 +261,10 @@ close(#{driver := Pid, context := Ref} = Connection, Options) when
         Error ->
             Error
     end;
-close(_, _) ->
+close_request(_, _, _) ->
     error_result(invalid_argument).
 
--spec call(
-    connection(),
-    await
-    | {send, message()}
-    | {recv, openai_timeout:duration()}
-    | {close, #{code => integer(), reason => binary()}}
-) ->
-    result() | {ok, connection() | binary()}.
+-spec call(connection(), term()) -> term().
 call(#{driver := Pid, context := Ref}, Request) when
     is_pid(Pid), node(Pid) =:= node(), is_reference(Ref)
 ->
@@ -223,7 +272,7 @@ call(#{driver := Pid, context := Ref}, Request) when
         Budget =
             case Request of
                 {send, _} -> ?SEND_MS + ?CLEANUP_MS;
-                {close, _} -> ?CLOSE_MS + ?CLEANUP_MS + 1000;
+                {close, _} -> infinity;
                 _ -> infinity
             end,
         gen_server:call(Pid, {Ref, Request}, Budget)
@@ -234,9 +283,15 @@ call(#{driver := Pid, context := Ref}, Request) when
         ->
             ok;
         exit:{noproc, _} ->
-            error_result(closed);
+            case closing_request(Request) of
+                true -> ok;
+                false -> error_result(closed)
+            end;
         exit:{{shutdown, {ws_closed, Ref}}, _} ->
-            error_result(closed);
+            case closing_request(Request) of
+                true -> ok;
+                false -> error_result(closed)
+            end;
         exit:{timeout, _} when is_tuple(Request), element(1, Request) =:= send ->
             exit(Pid, kill),
             timeout_error(write);
@@ -255,13 +310,15 @@ call(_, _) ->
 
 -spec start_link(ws_start()) ->
     {ok, pid()} | {error, term()}.
-start_link(#{
-    request_ref := Ref,
-    owner_pid := Owner,
-    config := Config,
-    prepared_request := Prepared,
-    started_at_ms := Started
-}) ->
+start_link(
+    #{
+        request_ref := Ref,
+        owner_pid := Owner,
+        config := Config,
+        prepared_request := Prepared,
+        started_at_ms := Started
+    } = Start
+) ->
     gen_server:start_link(
         ?MODULE,
         #{
@@ -269,7 +326,8 @@ start_link(#{
             owner_pid => Owner,
             config => Config,
             prepared_request => Prepared,
-            started_at_ms => Started
+            started_at_ms => Started,
+            deferred => maps:get(deferred, Start, false)
         },
         []
     ).
@@ -277,20 +335,29 @@ start_link(#{
 -doc false.
 -spec init(ws_start()) ->
     {ok, state(), {continue, credentials}}.
-init(#{
-    request_ref := Ref,
-    owner_pid := Owner,
-    config := Config,
-    prepared_request := Prepared,
-    started_at_ms := Started
-}) ->
+init(
+    #{
+        request_ref := Ref,
+        owner_pid := Owner,
+        config := Config,
+        prepared_request := Prepared,
+        started_at_ms := Started
+    } = Start
+) ->
     process_flag(trap_exit, true),
     {ok,
         #{
             ref => Ref,
             owner => Owner,
             owner_monitor => monitor(process, Owner),
-            stage => credentials,
+            stage =>
+                case maps:get(deferred, Start, false) of
+                    true -> dormant;
+                    false -> credentials
+                end,
+            pending_frames => [],
+            pending_bytes => 0,
+            manager_flushing => false,
             reconnect_total => openai_timeout:deadline(Started, maps:get(total, Prepared)),
             reconnect_attempt => 0,
             config => Config,
@@ -298,6 +365,10 @@ init(#{
             auth_initialized => false,
             prepared => Prepared,
             total => openai_timeout:deadline(Started, maps:get(total, Prepared)),
+            send_bytes => maps:get(send_bytes, Prepared),
+            protocol => maps:get(namespace, Prepared),
+            handlers => #{},
+            native => maps:get(native, Prepared),
             awaited => false,
             network => infinity,
             queue => [],
@@ -313,6 +384,8 @@ init(#{
 
 -doc false.
 -spec handle_continue(credentials, state()) -> action().
+handle_continue(credentials, #{stage := dormant} = S) ->
+    {noreply, S#{total := infinity}};
 handle_continue(credentials, S) ->
     safe(
         fun() ->
@@ -427,6 +500,125 @@ safe(Fun, S) ->
             {stop, {ws_failure, Class, Frames}, S}
     end.
 
+request({protocol, Namespace, Request}, From, #{protocol := Namespace} = State) ->
+    request(Request, From, State);
+request({protocol, _, _}, From, State) ->
+    reply(error_result(invalid_argument), From, State);
+request(
+    {responses_claim, Options},
+    From,
+    #{protocol := responses, stage := open, owner := Owner} = State
+) when
+    element(1, From) =:= Owner
+->
+    case maps:is_key(response_session, State) orelse maps:is_key(receiver, State) of
+        true ->
+            reply(error_result(busy), From, State);
+        false ->
+            {Gun, _} = maps:get(gun, State),
+            case openai_responses_ws_router:new(Options, Gun) of
+                {ok, Router} ->
+                    Ref = make_ref(),
+                    Token = openai_responses_ws_router:lane_token(Router, null),
+                    Ready = State#{
+                        response_session => {Ref, Router},
+                        response_waiters => #{},
+                        queue := [],
+                        queue_bytes := 0
+                    },
+                    New = lists:foldl(fun session_incoming/2, Ready, maps:get(queue, State)),
+                    reply({ok, Ref, Token}, From, New);
+                Error ->
+                    reply(Error, From, State)
+            end
+    end;
+request({responses_claim, _}, From, State) ->
+    reply(error_result(invalid_argument), From, State);
+request({responses, Ref, Request}, From, #{response_session := {Ref, _}} = State) ->
+    session_request(Request, From, State);
+request({responses, _, _}, From, State) ->
+    reply(error_result(invalid_argument), From, State);
+request(translation_attach, From, #{protocol := translations, stage := open} = State) ->
+    case maps:is_key(translation_state, State) of
+        true -> reply(error_result(busy), From, State);
+        false -> reply(ok, From, State#{translation_state => open})
+    end;
+request({translation_send, _, true}, From, #{translation_state := finishing} = State) ->
+    reply(ok, From, State);
+request({translation_send, Frame, Finish}, From, #{translation_state := open} = State) ->
+    New =
+        case Finish of
+            true -> State#{translation_state := finishing};
+            false -> State
+        end,
+    request({send, Frame}, From, New);
+request({translation_send, _, _}, From, State) ->
+    reply(error_result(closed), From, State);
+request(manager_open, From, #{owner := Owner} = State) when element(1, From) =/= Owner ->
+    reply(error_result(not_owner), From, State);
+request(manager_open, From, #{stage := dormant, prepared := Prepared} = State) ->
+    Deadline = openai_timeout:deadline(now_ms(), maps:get(total, Prepared)),
+    next(
+        continue_credentials_state(State#{
+            stage := credentials,
+            opening => From,
+            awaited := true,
+            manager_flushing := true,
+            total := Deadline,
+            reconnect_total := Deadline
+        })
+    );
+request(manager_open, From, #{stage := open, manager_flushing := true} = State) ->
+    reply(error_result(busy), From, State);
+request(manager_open, From, #{stage := open} = State) ->
+    reply({ok, #{driver => self(), context => maps:get(ref, State)}}, From, State);
+request(manager_open, From, State) ->
+    reply(error_result(busy), From, State);
+request(manager_next, From, #{owner := Owner} = State) when element(1, From) =/= Owner ->
+    reply(error_result(not_owner), From, State);
+request(manager_next, From, #{pending_frames := [Frame | Rest]} = State) ->
+    reply({ok, Frame}, From, State#{pending_frames := Rest, manager_active => Frame});
+request(manager_next, From, State) ->
+    reply(done, From, State#{manager_flushing := false});
+request(manager_sent, From, #{manager_active := Frame} = State) ->
+    reply(
+        ok,
+        From,
+        maps:remove(manager_active, State#{
+            pending_bytes := maps:get(pending_bytes, State) - frame_size(Frame)
+        })
+    );
+request(manager_pending, From, State) ->
+    reply({ok, maps:get(pending_frames, State)}, From, State);
+request({manager_enqueue, Frame}, From, #{stage := Stage} = State) when
+    Stage =:= dormant; Stage =:= credentials; Stage =:= opening
+->
+    manager_enqueue(Frame, From, State);
+request({manager_enqueue, Frame}, From, #{stage := open, manager_flushing := true} = State) ->
+    manager_enqueue(Frame, From, State);
+request({manager_enqueue, Frame}, From, #{stage := open} = State) ->
+    request({send, Frame}, From, State);
+request({handler_add, Type, Handler, Once}, From, #{handlers := Registry} = State) when
+    is_binary(Type), is_function(Handler, 1), is_boolean(Once)
+->
+    case unicode:characters_to_binary(Type) =:= Type of
+        true ->
+            reply(ok, From, State#{
+                handlers := Registry#{Type => maps:get(Type, Registry, []) ++ [{Handler, Once}]}
+            });
+        false ->
+            reply(error_result(invalid_argument), From, State)
+    end;
+request({handler_remove, Type, Handler}, From, #{handlers := Registry} = State) when
+    is_binary(Type), is_function(Handler, 1)
+->
+    reply(ok, From, State#{
+        handlers := Registry#{Type => remove_handler(Handler, maps:get(Type, Registry, []))}
+    });
+request({handler_snapshot, Type}, From, #{handlers := Registry} = State) when is_binary(Type) ->
+    {Specific, OnceRemoved} = take_handlers(Type, Registry),
+    {Generic, Updated} = take_handlers(<<"event">>, OnceRemoved),
+    reply({ok, Specific ++ Generic}, From, State#{handlers := Updated});
 request(await, From, #{stage := open, ref := Ref} = S) ->
     reply({ok, #{driver => self(), context => Ref}}, From, S#{awaited := true});
 request(await, From, #{stage := Stage} = S) when Stage =:= opening; Stage =:= credentials ->
@@ -439,7 +631,7 @@ request(await, From, S) ->
 request({close, Options}, From, S) ->
     case close_frame(Options) of
         {ok, Frame} ->
-            New = S#{close_waiters := [From | maps:get(close_waiters, S)]},
+            New = S#{close_waiters := [From | maps:get(close_waiters, S)], awaited := true},
             case maps:get(stage, New) of
                 open ->
                     #{gun := {Gun, _}, stream := Stream} = New,
@@ -450,7 +642,9 @@ request({close, Options}, From, S) ->
                     next(
                         fail_operations(error_result(closed), New#{
                             stage := peer_close,
-                            grace := now_ms() + ?CLOSE_MS,
+                            grace := openai_timeout:deadline(
+                                now_ms(), maps:get(close_ms, maps:get(native, S))
+                            ),
                             queue := [],
                             queue_bytes := 0
                         })
@@ -468,6 +662,8 @@ request({close, Options}, From, S) ->
         Error ->
             reply(Error, From, S)
     end;
+request({recv, _}, From, #{response_session := _} = S) ->
+    reply(error_result(busy), From, S);
 request({recv, _}, From, #{owner := Owner} = S) when element(1, From) =/= Owner ->
     reply(error_result(not_owner), From, S);
 request({recv, Timeout}, From, S) ->
@@ -476,18 +672,29 @@ request({recv, Timeout}, From, S) ->
         true -> receive_request(Timeout, From, S)
     end;
 request({send, Frame}, From, #{stage := open} = S) ->
+    case admit_send(Frame, From, S) of
+        {ok, Admitted} -> next(start_send(Admitted));
+        Error -> reply(Error, From, S)
+    end;
+request(_, From, S) ->
+    reply(maps:get(error, S), From, S).
+
+%% No I/O or monitor allocation on rejection. Callers commit protocol state
+%% together with this admitted queue before starting an uncertain wire write.
+-spec admit_send(term(), gen_server:from(), state()) -> {ok, state()} | {error, openai:error()}.
+admit_send(Frame, From, S) ->
     case frame_size(Frame) of
         invalid ->
-            reply(error_result(invalid_argument), From, S);
-        N when N > ?MAX_MESSAGE_BYTES -> reply(error_result(body_too_large), From, S);
+            error_result(invalid_argument);
+        N when N > ?MAX_MESSAGE_BYTES -> error_result(body_too_large);
         N ->
             Items = all_sends(S),
             case
                 length(Items) >= ?MAX_SEND_MESSAGES orelse
-                    N + lists:sum([maps:get(bytes, I) || I <- Items]) > ?MAX_SEND_BYTES
+                    N + lists:sum([maps:get(bytes, I) || I <- Items]) > maps:get(send_bytes, S)
             of
                 true ->
-                    reply(error_result(capacity_exceeded), From, S);
+                    error_result(capacity_exceeded);
                 false ->
                     Item = #{
                         from => From,
@@ -497,11 +704,37 @@ request({send, Frame}, From, #{stage := open} = S) ->
                         bytes => N,
                         deadline => now_ms() + ?SEND_MS
                     },
-                    next(start_send(S#{sends := maps:get(sends, S) ++ [Item]}))
+                    {ok, S#{sends := maps:get(sends, S) ++ [Item]}}
             end
-    end;
-request(_, From, S) ->
-    reply(maps:get(error, S), From, S).
+    end.
+
+%% The frame handed to flush still occupies one deferred slot until manager_sent.
+%% Derive the count from its owners, avoiding a second independently updated counter.
+manager_enqueue(Frame, From, State) ->
+    case frame_size(Frame) of
+        invalid ->
+            reply(error_result(invalid_argument), From, State);
+        Size when Size > ?MAX_MESSAGE_BYTES -> reply(error_result(body_too_large), From, State);
+        Size ->
+            Active =
+                case maps:is_key(manager_active, State) of
+                    true -> 1;
+                    false -> 0
+                end,
+            Count = length(maps:get(pending_frames, State)) + Active,
+            case
+                Count >= ?MAX_SEND_MESSAGES orelse
+                    Size + maps:get(pending_bytes, State) > maps:get(send_bytes, State)
+            of
+                true ->
+                    reply(error_result(capacity_exceeded), From, State);
+                false ->
+                    reply(ok, From, State#{
+                        pending_frames := maps:get(pending_frames, State) ++ [Frame],
+                        pending_bytes := maps:get(pending_bytes, State) + Size
+                    })
+            end
+    end.
 
 receive_request(_, From, #{queue := [Body | Rest]} = S) ->
     credit(S),
@@ -526,13 +759,20 @@ open(Key, S0) ->
             case openai_ws_auth:headers(maps:get(config, S), Key, maps:get(prepared, S)) of
                 {ok, Headers} ->
                     #{ref := Ref, config := Config, prepared := P} = S,
-                    Network = now_ms() + ?OPEN_MS,
+                    Network = openai_timeout:deadline(
+                        now_ms(), maps:get(open_ms, maps:get(native, S))
+                    ),
                     Remaining = openai_timeout:remaining(
                         openai_timeout:minimum(Network, maps:get(total, S))
                     ),
                     case Remaining of
                         0 ->
-                            begin_close(timeout_error(total), S);
+                            Phase =
+                                case expired(maps:get(total, S)) of
+                                    true -> total;
+                                    false -> connect
+                                end,
+                            begin_close(timeout_error(Phase), S);
                         _ ->
                             case
                                 openai_connection_worker:start_ws(#{
@@ -542,7 +782,15 @@ open(Key, S0) ->
                                     transport => maps:get(
                                         transport, P, maps:get(transport, Config)
                                     ),
-                                    opening_budget_ms => Remaining
+                                    opening_budget_ms =>
+                                        case Remaining of
+                                            infinity -> null;
+                                            _ -> Remaining
+                                        end,
+                                    websocket_options => #{
+                                        keepalive =>
+                                            gun_duration(maps:get(ping_ms, maps:get(native, S)))
+                                    }
                                 })
                             of
                                 {ok, W} ->
@@ -598,7 +846,17 @@ event(
         {ok, F} -> gen_server:reply(F, {ok, #{driver => self(), context => maps:get(ref, S)}});
         error -> ok
     end,
-    Opened = S#{stage := open, total := infinity, network := infinity},
+    Opened0 = S#{stage := open, total := infinity, network := infinity},
+    Opened =
+        case maps:find(response_session, Opened0) of
+            {ok, {SessionRef, Router}} ->
+                Opened0#{
+                    response_session :=
+                        {SessionRef, openai_responses_ws_router:reconnected(Router, G)}
+                };
+            error ->
+                Opened0
+        end,
     case maps:get(callback, maps:get(reconnect, maps:get(prepared, S)), null) of
         null -> maps:without([opening, config, prepared, credential], Opened);
         _ -> maps:without([opening, credential], Opened)
@@ -624,7 +882,7 @@ event({gun_data, G, R, Fin, Data}, #{gun := {G, _}, stream := R, rejected := HTT
 event({gun_ws, G, R, {Type, Body}}, #{gun := {G, _}, stream := R, stage := open} = S) when
     Type =:= text; Type =:= binary
 ->
-    case byte_size(Body) > ?MAX_MESSAGE_BYTES of
+    case byte_size(Body) > maps:get(max_size, maps:get(native, S)) of
         true -> terminal(error_result(body_too_large), S);
         false -> incoming(Body, recovered_message(Body, S))
     end;
@@ -686,7 +944,9 @@ event({'DOWN', M, process, P, Reason}, S) ->
                     begin_close(error_result(connection_error), New)
             end;
         false ->
-            S#{sends := [I || I <- maps:get(sends, S), maps:get(monitor, I) =/= M]}
+            session_drop_waiter(M, S#{
+                sends := [I || I <- maps:get(sends, S), maps:get(monitor, I) =/= M]
+            })
     end;
 event({connection_failed, Ref, Ref, _}, #{ref := Ref} = S) ->
     failure_event(S);
@@ -798,6 +1058,8 @@ failure_event(S) ->
 reject(#{rejected := HTTP} = S) ->
     begin_close({error, openai_error:from_http(HTTP)}, S).
 
+incoming(Body, #{response_session := _} = State) ->
+    session_incoming(Body, State);
 incoming(Body, S0) ->
     S = expire_receiver(S0),
     case maps:find(receiver, S) of
@@ -807,8 +1069,9 @@ incoming(Body, S0) ->
             maps:remove(receiver, S);
         error ->
             case
-                length(maps:get(queue, S)) >= ?MAX_RECEIVE_MESSAGES orelse
-                    byte_size(Body) + maps:get(queue_bytes, S) > ?MAX_RECEIVE_BYTES
+                length(maps:get(queue, S)) >= maps:get(max_queue, maps:get(native, S)) orelse
+                    byte_size(Body) + maps:get(queue_bytes, S) >
+                        maps:get(receive_bytes, maps:get(native, S))
             of
                 true ->
                     terminal(error_result(capacity_exceeded), S);
@@ -844,10 +1107,25 @@ finish_send(#{from := From, monitor := M}, Result) ->
     _ = demonitor(M, [flush]),
     gen_server:reply(From, Result).
 
-fail_operations(Error, S) ->
+fail_operations(Error0, S) ->
+    Error = openai_websocket_error:with_recovery(
+        Error0,
+        maps:get(pending_frames, S),
+        case maps:find(manager_active, S) of
+            {ok, Frame} -> [Frame];
+            error -> []
+        end
+    ),
     lists:foreach(
         fun(I) ->
-            finish_send(I, Error)
+            Recovery =
+                case maps:find(active, S) of
+                    {ok, I} ->
+                        openai_websocket_error:with_recovery(Error0, [], [maps:get(frame, I)]);
+                    _ ->
+                        openai_websocket_error:with_recovery(Error0, [maps:get(frame, I)], [])
+                end,
+            finish_send(I, Recovery)
         end,
         all_sends(S)
     ),
@@ -857,7 +1135,8 @@ fail_operations(Error, S) ->
     end,
     maps:without([active, receiver], S#{sends := [], error := Error}).
 
-terminal(Error, S) ->
+terminal(Error, S0) ->
+    S = session_finish(Error, S0),
     stop_resources(
         fail_operations(Error, S#{
             stage := terminal,
@@ -871,7 +1150,8 @@ terminal(Error, S) ->
 
 begin_close(Error, #{stage := closing} = S) ->
     S#{error := Error};
-begin_close(Error, S) ->
+begin_close(Error, S0) ->
+    S = session_finish(Error, S0),
     stop_resources(
         fail_operations(Error, S#{
             stage := closing,
@@ -955,7 +1235,7 @@ remove_resource(P, M, S) ->
     end.
 
 tick(S0) ->
-    S = expire_receiver(owner_cancellation(S0)),
+    S = session_waiters(expire_receiver(owner_cancellation(S0))),
     case maps:get(stage, S) of
         Stage when Stage =:= reconnect_cleanup; Stage =:= reconnect_callback ->
             case expired(maps:get(total, S)) of
@@ -1101,7 +1381,8 @@ wait(S) ->
             maps:get(grace, S),
             Receive,
             Cleanup
-            | [maps:get(deadline, I) || I <- all_sends(S)]
+            | [maps:get(deadline, I) || I <- all_sends(S)] ++
+                [Deadline || {_, Deadline, _} <- maps:values(maps:get(response_waiters, S, #{}))]
         ])
     ).
 
@@ -1253,13 +1534,156 @@ upgrade(Route, #{gun := {G, _}} = S) ->
         maps:merge(
             #{
                 reply_to => self(),
-                flow => 1,
+                flow => maps:get(max_queue, maps:get(native, S)),
                 compress => false,
-                keepalive => 20000,
-                closing_timeout => ?CLOSE_MS,
-                max_frame_size => ?MAX_MESSAGE_BYTES
+                keepalive => gun_duration(maps:get(ping_ms, maps:get(native, S))),
+                closing_timeout => gun_duration(maps:get(close_ms, maps:get(native, S))),
+                max_frame_size => maps:get(max_size, maps:get(native, S))
             },
             Route
         )
     ),
     S#{stream => Stream}.
+
+%% A zero close grace is enforced by this actor; Gun must not add a hidden wait.
+gun_duration(null) -> infinity;
+gun_duration(0) -> infinity;
+gun_duration(Duration) -> Duration.
+
+closing_request({close, _}) -> true;
+closing_request({protocol, _, {close, _}}) -> true;
+closing_request({protocol, responses, {responses, _, session_close}}) -> true;
+closing_request(_) -> false.
+
+remove_handler(_, []) -> [];
+remove_handler(Handler, [{Handler, _} | Rest]) -> Rest;
+remove_handler(Handler, [First | Rest]) -> [First | remove_handler(Handler, Rest)].
+
+take_handlers(Type, Registry) ->
+    Handlers = maps:get(Type, Registry, []),
+    {[Handler || {Handler, _} <- Handlers], Registry#{
+        Type => [Item || {_, false} = Item <- Handlers]
+    }}.
+
+session_request(session_close, From, State) ->
+    request({close, #{}}, From, State);
+session_request({lane, Stream}, From, #{response_session := {Ref, Router}} = State) ->
+    case openai_responses_ws_router:register(Stream, Router) of
+        {ok, Token, New} -> reply({ok, Token}, From, State#{response_session := {Ref, New}});
+        Error -> reply(Error, From, State)
+    end;
+session_request(epoch, From, #{stage := open, gun := {Gun, _}} = State) ->
+    reply({ok, Gun}, From, State);
+session_request(epoch, From, State) ->
+    reply(error_result(connection_error), From, State);
+session_request(
+    {lane_send, Token, Create, Gun, Frame},
+    From,
+    #{stage := open, gun := {Gun, _}, response_session := {Ref, Router}} = State
+) ->
+    case openai_responses_ws_router:prepare(Router, Token, Create) of
+        {ok, New} ->
+            %% prepare is pure: retain the previous lane/cache on local refusal.
+            case admit_send(Frame, From, State) of
+                {ok, Admitted} ->
+                    next(start_send(Admitted#{response_session := {Ref, New}}));
+                Error ->
+                    reply(Error, From, State)
+            end;
+        Error ->
+            reply(Error, From, State)
+    end;
+session_request({lane_send, _, _, _, _}, From, State) ->
+    reply(error_result(connection_error), From, State);
+session_request({lane_close, Token}, From, #{response_session := {Ref, Router}} = State) ->
+    {ok, New} = openai_responses_ws_router:detach(Router, Token, null),
+    reply(ok, From, session_waiters(State#{response_session := {Ref, New}}));
+session_request({lane_final, Token}, From, #{response_session := {_, Router}} = State) ->
+    reply(openai_responses_ws_router:final(Router, Token), From, State);
+session_request(
+    {lane_recv, Token, Timeout},
+    From,
+    #{response_session := {Ref, Router}, response_waiters := Waiters} = State
+) ->
+    case {openai_timeout:valid_duration(Timeout), maps:is_key(Token, Waiters)} of
+        {false, _} ->
+            reply(error_result(invalid_argument), From, State);
+        {_, true} ->
+            reply(error_result(busy), From, State);
+        _ ->
+            case openai_responses_ws_router:pop(Router, Token) of
+                {ok, Event, New} ->
+                    reply({ok, Event}, From, State#{response_session := {Ref, New}});
+                empty when Timeout =:= 0 -> reply(timeout_error(read), From, State);
+                empty ->
+                    Monitor = monitor(process, element(1, From)),
+                    next(State#{
+                        response_waiters := Waiters#{
+                            Token => {From, openai_timeout:deadline(now_ms(), Timeout), Monitor}
+                        }
+                    });
+                Error ->
+                    reply(Error, From, State)
+            end
+    end;
+session_request(_, From, State) ->
+    reply(error_result(invalid_argument), From, State).
+
+session_incoming(Body, #{stage := open, response_session := {Ref, Router}} = State) ->
+    case openai_protocol_connection:parse(responses, Body) of
+        {ok, Event} ->
+            case openai_responses_ws_router:dispatch(Router, Event, Body, byte_size(Body)) of
+                {ok, New} ->
+                    credit(State),
+                    session_waiters(State#{response_session := {Ref, New}});
+                {error, Error, New} ->
+                    terminal({error, Error}, State#{response_session := {Ref, New}})
+            end;
+        Error ->
+            terminal(Error, State)
+    end;
+session_incoming(_, State) ->
+    State.
+
+session_waiters(#{response_waiters := Waiters} = State) ->
+    lists:foldl(
+        fun({Token, {From, Deadline, Monitor}}, Acc) ->
+            {Ref, Router} = maps:get(response_session, Acc),
+            Result =
+                case expired(Deadline) of
+                    true -> timeout_error(read);
+                    false -> openai_responses_ws_router:pop(Router, Token)
+                end,
+            case Result of
+                empty ->
+                    Acc;
+                {ok, Event, New} ->
+                    _ = demonitor(Monitor, [flush]),
+                    gen_server:reply(From, {ok, Event}),
+                    Acc#{
+                        response_session := {Ref, New},
+                        response_waiters := maps:remove(Token, maps:get(response_waiters, Acc))
+                    };
+                Error ->
+                    _ = demonitor(Monitor, [flush]),
+                    gen_server:reply(From, Error),
+                    Acc#{response_waiters := maps:remove(Token, maps:get(response_waiters, Acc))}
+            end
+        end,
+        State,
+        maps:to_list(Waiters)
+    );
+session_waiters(State) ->
+    State.
+
+session_finish({error, Error}, #{response_session := {Ref, Router}} = State) ->
+    session_waiters(State#{
+        response_session := {Ref, openai_responses_ws_router:finish(Router, Error)}
+    });
+session_finish(_, State) ->
+    State.
+
+session_drop_waiter(Monitor, #{response_waiters := Waiters} = State) ->
+    State#{response_waiters := maps:filter(fun(_, {_, _, Ref}) -> Ref =/= Monitor end, Waiters)};
+session_drop_waiter(_, State) ->
+    State.

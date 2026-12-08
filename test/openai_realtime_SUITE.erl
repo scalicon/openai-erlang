@@ -1359,7 +1359,11 @@ responses_frames(Config) ->
                     end,
                     ?assertMatch({error, #{kind := timeout}}, Module:recv_bytes(Connection, 0)),
                     Neighbor = <<"{\"type\":\"fixture.neighbor\"}">>,
-                    ok = openai_realtime_connection:send_raw(Connection, {text, Neighbor}),
+                    ?assertMatch(
+                        {error, #{kind := invalid_argument}},
+                        openai_realtime_connection:send_raw(Connection, {text, Neighbor})
+                    ),
+                    ok = Module:send_raw(Connection, {text, Neighbor}),
                     ?assertEqual({ok, Neighbor}, Module:recv_bytes(Connection, 2000))
                 after
                     ok = Module:close(Connection)

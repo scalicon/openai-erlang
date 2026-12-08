@@ -5,6 +5,18 @@
 
 -moduledoc "Verified Responses WSS and finite client frames; opt-in recovery without frame replay or server-completion inference.".
 
+-export([
+    send/2,
+    recv/1, recv/2,
+    parse_event/1,
+    on/3,
+    off/3,
+    once/3,
+    dispatch_events/1,
+    send_raw/2,
+    close/2
+]).
+
 -export([connect/2, create/2, steer/2, recv_bytes/1, recv_bytes/2, close/1]).
 
 -export_type([connection/0, connect_options/0, create_params/0, steer_params/0]).
@@ -14,7 +26,7 @@
 -type connect_options() :: #{
     extra_headers => openai_request:headers(),
     extra_query => openai_request:query(),
-    websocket_connection_options => #{},
+    websocket_connection_options => openai_ws_options:options(),
     on_reconnecting =>
         null
         | fun(
@@ -72,7 +84,7 @@
 
 -spec connect(openai:client(), connect_options()) -> {ok, connection()} | {error, openai:error()}.
 connect(Client, Options) ->
-    openai_responses_ws:connect(Client, Options).
+    openai_responses_ws:connect(Client, Options, responses).
 
 -spec create(connection(), create_params()) -> ok | {error, openai:error()}.
 create(Connection, Params) ->
@@ -88,8 +100,57 @@ recv_bytes(Connection) ->
 
 -spec recv_bytes(connection(), openai:duration_ms()) -> {ok, binary()} | {error, openai:error()}.
 recv_bytes(Connection, Timeout) ->
-    openai_realtime_connection:recv_bytes(Connection, Timeout).
+    openai_protocol_connection:recv_bytes(Connection, responses, Timeout).
 
 -spec close(connection()) -> ok | {error, openai:error()}.
 close(Connection) ->
-    openai_realtime_connection:close(Connection).
+    close(Connection, #{}).
+
+-doc "Serialize a protocol event; transport acknowledgement is not server acceptance.".
+-spec send(connection(), map() | openai_response:response()) -> ok | {error, openai:error()}.
+send(Connection, Event) -> openai_protocol_connection:send(Connection, responses, Event).
+
+-doc "Consume the owner queue; timeout uses milliseconds, null unlimited, zero poll.".
+-spec recv(connection()) -> {ok, openai_protocol_connection:event()} | {error, openai:error()}.
+recv(Connection) -> recv(Connection, null).
+
+-doc "Consume the owner queue; timeout uses milliseconds, null unlimited, zero poll.".
+-spec recv(connection(), openai:duration_ms()) ->
+    {ok, openai_protocol_connection:event()} | {error, openai:error()}.
+recv(Connection, Timeout) -> openai_protocol_connection:recv(Connection, responses, Timeout).
+
+-doc "Pure pinned event construction; preserves unknown fields and JSON-native fallback.".
+-spec parse_event(binary()) -> {ok, openai_protocol_connection:event()} | {error, openai:error()}.
+parse_event(Bytes) -> openai_protocol_connection:parse(responses, Bytes).
+
+-doc "Append an explicit event handler; duplicate registrations are retained.".
+-spec on(connection(), binary(), fun((openai_protocol_connection:event()) -> term())) ->
+    ok | {error, openai:error()}.
+on(Connection, Type, Handler) ->
+    openai_protocol_connection:on(Connection, responses, Type, Handler).
+
+-doc "Remove the first matching event/handler registration.".
+-spec off(connection(), binary(), fun((openai_protocol_connection:event()) -> term())) ->
+    ok | {error, openai:error()}.
+off(Connection, Type, Handler) ->
+    openai_protocol_connection:off(Connection, responses, Type, Handler).
+
+-doc "Register a handler removed from the snapshot before its first dispatch.".
+-spec once(connection(), binary(), fun((openai_protocol_connection:event()) -> term())) ->
+    ok | {error, openai:error()}.
+once(Connection, Type, Handler) ->
+    openai_protocol_connection:once(Connection, responses, Type, Handler).
+
+-doc "Consume the owner event queue and invoke registered handlers in the caller.".
+-spec dispatch_events(connection()) -> ok | {error, openai:error()}.
+dispatch_events(Connection) -> openai_protocol_connection:dispatch_events(Connection, responses).
+
+-doc "Send one complete text or binary message without JSON transformation.".
+-spec send_raw(connection(), openai_ws:message()) -> ok | {error, openai:error()}.
+send_raw(Connection, Message) ->
+    openai_protocol_connection:send_raw(Connection, responses, Message).
+
+-doc "Close this namespace connection and confirm network/actor cleanup.".
+-spec close(connection(), openai_realtime_connection:close_options()) ->
+    ok | {error, openai:error()}.
+close(Connection, Options) -> openai_protocol_connection:close(Connection, responses, Options).

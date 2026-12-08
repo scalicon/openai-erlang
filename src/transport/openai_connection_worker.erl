@@ -25,7 +25,8 @@
     attempt_ref := reference(),
     lease_ref := reference(),
     url := binary(),
-    timeouts := openai_timeout:phases()
+    timeouts := openai_timeout:phases(),
+    websocket_options => gun:ws_opts()
 }.
 
 -type websocket_init() :: #{
@@ -33,7 +34,8 @@
     request_ref := reference(),
     url := binary(),
     transport := openai_client:transport(),
-    opening_budget_ms := pos_integer()
+    opening_budget_ms := openai_timeout:duration(),
+    websocket_options => gun:ws_opts()
 }.
 
 -type state() :: #{
@@ -83,13 +85,15 @@ start_link(#{
 -doc "Start the same Gun owner for a dedicated WSS resource parent, outside HTTP leases.".
 -spec start_ws(websocket_init()) ->
     {ok, pid()} | {error, term()}.
-start_ws(#{
-    owner_pid := Parent,
-    request_ref := Ref,
-    url := URL,
-    transport := Transport,
-    opening_budget_ms := Budget
-}) ->
+start_ws(
+    #{
+        owner_pid := Parent,
+        request_ref := Ref,
+        url := URL,
+        transport := Transport,
+        opening_budget_ms := Budget
+    } = Init
+) ->
     proc_lib:start_link(
         ?MODULE,
         init,
@@ -100,7 +104,8 @@ start_ws(#{
                 lease_ref => Ref,
                 url => URL,
                 timeouts => openai_timeout:phases(Budget),
-                transport => Transport#{ws => true}
+                transport => Transport#{ws => true},
+                websocket_options => maps:get(websocket_options, Init, #{})
             }
         ],
         2000
@@ -108,14 +113,16 @@ start_ws(#{
 
 -doc false.
 -spec init(connection_init()) -> no_return().
-init(#{
-    coordinator_pid := Coordinator,
-    attempt_ref := Attempt,
-    lease_ref := Lease,
-    url := URL,
-    timeouts := Timeout,
-    transport := Trust
-}) ->
+init(
+    #{
+        coordinator_pid := Coordinator,
+        attempt_ref := Attempt,
+        lease_ref := Lease,
+        url := URL,
+        timeouts := Timeout,
+        transport := Trust
+    } = Init
+) ->
     %% Trap both normal and abnormal coordinator link exits; never rely on
     %% terminate/2 for cleanup. The monitor also observes normal coordinator death.
     process_flag(trap_exit, true),
@@ -140,7 +147,8 @@ init(#{
                             attempt_ref => Attempt,
                             lease_ref => Lease,
                             url => URL,
-                            timeouts => Phases
+                            timeouts => Phases,
+                            websocket_options => maps:get(websocket_options, Init, #{})
                         },
                         Transport
                     )
@@ -229,7 +237,7 @@ open(
         lease_ref := Lease,
         url := URL,
         timeouts := Timeout
-    },
+    } = Startup,
     #{tls := TLS0, proxy := Proxy} = Transport
 ) ->
     Connect = native_timeout(maps:get(connect, Timeout)),
@@ -276,7 +284,11 @@ open(
         binary_to_list(Host),
         maps:get(port, URI, Port),
         maps:merge(
-            Common#{protocols => OuterProtocols, http2_opts => #{notify_settings_changed => true}},
+            Common#{
+                protocols => OuterProtocols,
+                http2_opts => #{notify_settings_changed => true},
+                ws_opts => maps:get(websocket_options, Startup, #{})
+            },
             Socket
         )
     ).

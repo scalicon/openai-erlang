@@ -14,6 +14,8 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
 -export([
     from_http/2,
     from_decoded/4,
+    from_protocol/3,
+    protocol_data/1,
     construct/2,
     from_stream/2,
     from_stream/3,
@@ -590,6 +592,19 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     indent => non_neg_integer() | compact
 }.
 
+%% Resolved internal projection state differs from caller options: mode/indent
+%% have already been consumed, and nested model coercion adds these finite flags.
+-type projection_options() :: #{
+    use_api_names => boolean(),
+    exclude_unset => boolean(),
+    exclude_defaults => boolean(),
+    exclude_null => boolean(),
+    json_mode => boolean(),
+    unchecked => boolean(),
+    resource_model => boolean(),
+    field_model => descriptor()
+}.
+
 -type metadata() :: #{
     status := 200..599 | undefined,
     headers := [{binary(), binary()}],
@@ -714,6 +729,13 @@ model(_) ->
 
 -doc false.
 -spec source_data(response()) -> openai_partial_json:value().
+source_data(#{
+    '$openai_response' := true,
+    mode := stream_event,
+    stream_model := true,
+    data := #{<<"$openai_websocket">> := #{<<"data">> := Data}}
+}) ->
+    Data;
 source_data(#{'$openai_response' := true, data := Data}) ->
     Data.
 
@@ -823,6 +845,48 @@ construct(Data, Mode) when is_map(Data) ->
             }}
     end);
 construct(_, _) ->
+    error_value(invalid_argument).
+
+-doc false.
+-spec from_protocol(
+    map(), {websocket_event | websocket_fallback, openai_ws_event_schema:namespace()}, binary()
+) ->
+    {ok, response()} | {error, openai:error()}.
+from_protocol(Data, {Kind, Namespace}, Bytes) when
+    is_map(Data),
+    is_binary(Bytes),
+    (Kind =:= websocket_event orelse Kind =:= websocket_fallback),
+    (Namespace =:= realtime orelse Namespace =:= responses orelse Namespace =:= beta_responses orelse
+        Namespace =:= translations orelse Namespace =:= live orelse Namespace =:= live_forks orelse
+        Namespace =:= live_sideband)
+->
+    %% Keep protocol projection inside the existing immutable stream-model
+    %% representation; source_data and serializers never expose this envelope.
+    case construct(Data, stream_event) of
+        {ok, Response} ->
+            Model = #{
+                <<"$openai_websocket">> => #{
+                    <<"namespace">> => atom_to_binary(Namespace),
+                    <<"fallback">> => Kind =:= websocket_fallback,
+                    <<"data">> => Data
+                }
+            },
+            {ok, Response#{bytes := Bytes, data := Model}};
+        Error ->
+            Error
+    end;
+from_protocol(_, _, _) ->
+    error_value(invalid_argument).
+
+-doc false.
+-spec protocol_data(term()) -> {ok, map()} | {error, openai:error()}.
+protocol_data(#{'$openai_response' := true} = Response) ->
+    case to_map(Response) of
+        Map when is_map(Map) -> {ok, Map};
+        _ -> error_value(invalid_argument)
+    end;
+protocol_data(Map) when is_map(Map) -> {ok, Map};
+protocol_data(_) ->
     error_value(invalid_argument).
 
 -doc false.
@@ -1066,6 +1130,24 @@ text(Bytes, #{headers := Headers}) ->
         {error, #{kind := Kind}} -> throw(Kind)
     end.
 
+protocol_model(#{<<"namespace">> := Name, <<"fallback">> := Fallback, <<"data">> := Data}, Options) ->
+    Namespace = protocol_namespace(Name),
+    Type =
+        case Fallback of
+            true -> <<>>;
+            false -> maps:get(<<"type">>, Data, <<>>)
+        end,
+    child(Data, openai_ws_event_schema:server(Namespace, Type), Options).
+
+protocol_namespace(<<"realtime">>) -> realtime;
+protocol_namespace(<<"responses">>) -> responses;
+protocol_namespace(<<"beta_responses">>) -> beta_responses;
+protocol_namespace(<<"translations">>) -> translations;
+protocol_namespace(<<"live">>) -> live;
+protocol_namespace(<<"live_forks">>) -> live_forks;
+protocol_namespace(<<"live_sideband">>) -> live_sideband.
+
+-spec value(binary(), mode(), openai_partial_json:value(), metadata()) -> response().
 value(Bytes, Mode, Data, Meta) ->
     #{'$openai_response' => true, bytes => Bytes, mode => Mode, data => Data, metadata => Meta}.
 
@@ -1102,6 +1184,16 @@ to_map(Response) ->
 
 -doc "Serialization defaults: API names, exclude unset; retain explicit nulls and defaults.".
 -spec to_map(response(), options()) -> openai_partial_json:value() | {error, openai:error()}.
+to_map(
+    #{
+        '$openai_response' := true,
+        mode := stream_event,
+        stream_model := true,
+        data := #{<<"$openai_websocket">> := Model}
+    },
+    Options
+) ->
+    protect(fun() -> protocol_model(Model, chat_options(Options, false)) end);
 to_map(#{'$openai_response' := true, mode := Mode, data := Data}, Options) when
     Mode =:= responses; Mode =:= compaction; Mode =:= input_token_count; Mode =:= stream_event
 ->
@@ -1133,6 +1225,24 @@ to_json(Response) ->
 
 -doc "Use #{indent => compact} for compact JSON. Unknown options return an error.".
 -spec to_json(response(), json_options()) -> binary() | {error, openai:error()}.
+to_json(
+    #{
+        '$openai_response' := true,
+        mode := stream_event,
+        stream_model := true,
+        data := #{<<"$openai_websocket">> := Model}
+    },
+    Options
+) ->
+    protect(fun() ->
+        Map = protocol_model(Model, chat_options(Options, true)),
+        iolist_to_binary(
+            case maps:get(indent, Options, 2) of
+                compact -> json:encode(Map);
+                N -> json:format(Map, #{indent => N, max => 0})
+            end
+        )
+    end);
 to_json(#{'$openai_response' := true, api_data := APIData} = Response, Options) ->
     to_json(maps:remove(api_data, Response#{data := APIData}), Options);
 to_json(#{'$openai_response' := true, mode := Mode, data := Data}, Options) when
@@ -3475,7 +3585,8 @@ input_message_variant(Data) ->
         Data, {chat, <<"types.responses.response_input_message_item:ResponseInputMessageItem">>}
     ) =/= error.
 
--spec child(openai_request:json_value(), descriptor(), options()) -> openai_request:json_value().
+-spec child(openai_request:json_value(), descriptor(), projection_options()) ->
+    openai_request:json_value().
 child(Value, {chat, <<"resource:types.beta.", _/binary>>} = Type, Options) when is_map(Value) ->
     model(Value, Type, Options#{unchecked => model_unchecked(Value, Type)});
 child(null, _, _) ->
@@ -28086,6 +28197,8 @@ event_fields(<<"response.web_search_call.searching">>) ->
 event_fields(_) ->
     [].
 
+fields({chat, <<"websocket:", _/binary>> = Descriptor}) ->
+    openai_ws_event_schema:fields(Descriptor);
 fields({page_model, Kind, Item}) ->
     Child =
         case Item of

@@ -5,6 +5,7 @@
 
 -moduledoc "Finite live resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
 
+-export([connect/2]).
 -export([create/2, create/3]).
 
 -export_type([options/0, create_params/0]).
@@ -615,3 +616,8 @@ create(Client, Params, Options) ->
         Params,
         Options
     ).
+
+-doc "Open verified WSS and return after upgrade; caller owns reads and explicit close.".
+-spec connect(openai:client(), openai_ws_request:options()) ->
+    {ok, openai_live_connection:connection()} | {error, openai:error()}.
+connect(Client, Options) -> openai_ws:connect(Client, Options, live).

@@ -5,6 +5,7 @@
 
 -moduledoc "Finite beta.responses resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
 
+-export([connect/2]).
 -export([
     cancel/3, cancel/4,
     compact/2, compact/3,
@@ -3068,6 +3069,11 @@ cancel(Client, ResponseId, Params, Options) ->
         Params,
         Options
     ).
+
+-doc "Open verified WSS and return after upgrade; caller owns reads and explicit close.".
+-spec connect(openai:client(), openai_ws_request:options()) ->
+    {ok, openai_beta_responses_connection:connection()} | {error, openai:error()}.
+connect(Client, Options) -> openai_beta_responses_connection:connect(Client, Options).
 
 -spec compact(openai:client(), compact_params()) -> openai:result().
 compact(Client, Params) ->

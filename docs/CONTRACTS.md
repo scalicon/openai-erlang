@@ -1036,8 +1036,8 @@ bypasses exchange, not these checks; redirects are disabled. Ambient Authorizati
 is filtered on construction/transition; explicit Client/request overrides remain.
 URL/residency provenance lets mode changes remap default/global/us/eu mTLS roots,
 without rewriting explicit roots. Certificates never become foreign credentials.
-Transport mTLS is not a substitute for this protocol; provider/workload WSS auth
-remains unimplemented.
+Transport mTLS is not a substitute for this protocol. WSS resolves configured
+provider/workload credentials under the separate [handshake contract](#wss-reconnect-and-credential-refresh).
 
 ## Structured parsing
 
@@ -1201,10 +1201,10 @@ remote rollback. Endpoint list is cursor-paginated; event-type discovery is not.
 
 ## Raw Realtime WebSockets
 
-`openai_realtime:connect/2` opens the stable raw Realtime connection immediately,
+`openai_realtime:connect/2` opens the stable Realtime connection immediately,
 requiring a live Client config snapshot. Opening from a closed HTTP Client is an
-Erlang restriction. No deferred manager queue or typed event engine. Opt-in
-reconnect is described below.
+Erlang restriction. Explicit [deferred managers and typed workflows](HELPERS.md#websocket-workflows)
+reuse the same transport actor. Opt-in reconnect is described below.
 Connection lifetime is independent once opened; use the canonical ownership rules.
 
 ### Routing and authentication
@@ -1235,12 +1235,15 @@ them before a new verified handshake. See [recovery policy](#wss-reconnect-and-c
 
 ### Budgets and outcomes
 
-The fixed network-opening budget is 10000ms after callback, covering DNS/TCP/TLS/
+The default network-opening budget is 10000ms after callback, covering DNS/TCP/TLS/
 upgrade without progress resets. Optional total_timeout_ms starts at invocation
 and includes config/callback/startup/network; supervision queue waiting cannot be
 preempted. Config lookup retains 1000ms, worker registration/init 2000ms budgets.
 HTTP phase timeout/max_retries is not WS policy; callback without total can wait
 indefinitely until lifecycle cancellation.
+The supported native `open_timeout` overrides only that phase, in seconds;
+`null` disables it and zero fails immediately. Deferred manager opening/total
+budgets start at explicit entry, not construction or time spent preparing frames.
 
 Send acknowledgement has a 10000ms queue/transport budget; one application send
 is in flight. Matching send completion means transport return, not peer receipt.
@@ -1251,7 +1254,8 @@ makes absolute timeout decisions and leaves undelivered data queued rather than
 losing late replies to a separate caller timer.
 
 Close defaults code 1000/empty UTF-8 reason, validates codes and ≤123 reason bytes.
-Peer-handshake budget is 10000ms, then separate 2000ms cleanup; shutdown skips
+Default peer-handshake budget is 10000ms, configurable by native `close_timeout`,
+then separate 2000ms cleanup; shutdown skips
 peer wait. Active success needs worker/Gun termination and marked driver DOWN;
 unmarked failure is not success, dead close no-op no historical proof. Other
 operations fail safely while closing. Normal close returns closed with available
@@ -1259,8 +1263,11 @@ ws_close code/reason; abnormal transport returns connection_error, preserving
 available close details without inventing them. Protocol/API error messages remain
 received data, not automatic transport failure or reconnection policy.
 
-Fixed limits: one message 1 MiB, incoming queue 16 messages/1 MiB, admitted outgoing
-queue 8 messages/1 MiB including in-flight work. Oversized/full outgoing work
+Default limits: one received message 1 MiB, incoming queue 16 messages/1 MiB,
+one sent message at most 1 MiB and admitted outgoing queue 8 messages/1 MiB
+including in-flight work (2 MiB for Live/forks/sideband). Supported native size/queue
+overrides and outgoing `max_queue_size` are [separate bounds](API.md#websocket-connection-options).
+Oversized/full outgoing work
 rejects without closing. Incoming message/queue overflow closes transport, fails
 waiters, retains already accepted bounded bytes for owner reads, then reports
 terminal error until explicit close. No silent drop/truncation. Credits replenish
@@ -1268,11 +1275,71 @@ on consumption/closing; socket/in-flight data can overshoot queue budget, and
 mailboxes/parser/VM memory are not bounded. These are explicit Erlang restrictions,
 not Python's unbounded max_size or native WebSocket high-water semantics.
 
-websocket_connection_options must be empty; compression/extensions/subprotocol,
-proxy and transport mTLS reject before callback/network. Verified CA/hostname
-remains mandatory. Gun assembles messages and handles ping/pong; complete
-fragmentation/heartbeat/pong-timeout parity is unverified. No typed iterator,
-automatic reconnect/replay, cookies or other WS namespaces are implied.
+Native options are a [strict subset](API.md#websocket-connection-options), never
+arbitrary Gun/Python options. Compression/extensions/subprotocol and SSL/socket/
+factory/watermark options reject before credentials/network. Proxy/identity must
+use checked Client options; target CA/hostname verification remains mandatory.
+Gun assembles messages and handles heartbeat control frames; correlated pong
+deadline (`ping_timeout`) and complete native-backend parity remain open.
+
+Typed protocol values are immutable buffered projections, not owned handles.
+They retain unknown fields and pinned JSON-native fallback, without HTTP metadata.
+Handlers execute in the dispatch caller and cannot mutate wire/auth by returning
+a value. Namespace mismatch fails before admission, callbacks or close. Dispatch
+turns an unhandled error event into a safe API error; raw `recv_bytes/1,2` retains
+the original bytes. Neither interface executes tools.
+
+Deferred managers keep a bounded queue of known never-attempted frames. Entry
+flushes FIFO under the same actor; active/uncertain frames are never replayed.
+Each manager holds at most **8 deferred frames**, reusing the transport send-count
+limit, as well as the configured outgoing payload-byte limit. It applies before
+opening, during handshake and during flush. A frame handed to flush occupies its
+slot and bytes until the helper confirms successful send; queued plus active
+frames are counted once. Empty text/binary frames are valid and each consumes
+one slot. A full count or byte budget returns `capacity_exceeded` without changing
+the queue. Completing flush releases this deferred budget; ordinary open sends
+retain their existing separate active/queued transport accounting.
+Error recovery accessors explicitly return payloads to the application, with
+unknown attempted frames separated. Diagnostics/crash formatting omit these
+payloads and credentials. An opened connection retains its independent lifetime;
+manager close confirms cleanup without closing the borrowed Client.
+
+Responses session limits count complete-message bytes before parsing, not VM
+overhead or framing. Claim excludes competing raw readers; one pending consumer
+per lane is enforced. Overflow defaults to ending the session; opt-in isolation
+detaches selected lanes. Timeout/death releases a waiter without consuming later
+data. Detach reserves stream ID/capacity until a new physical connection, and
+generation pinning prevents a command migrating across recovery. Final Responses
+are values, including failed/incomplete; helpers do not turn them into fabricated
+successes. Session close owns physical cleanup; lane close only detaches. Existing
+Response values and projection snapshots survive either close.
+
+A lane create commits its in-flight reservation and accumulator reset only with
+successful send admission. A local admission rejection leaves the previous
+cached final and lane available for another create and sends no frame. Once
+admitted, write failure retains the existing distinction between known unsent
+and unknown attempted frames; it does not automatically roll back or replay a
+create. An error kind alone does not prove that an admitted write was unattempted.
+
+The default lane preserves JSON-native fallback as tagged receive results,
+including `{ok, null}`. Pinned Python 3.52.0 uses `None` both for JSON null and
+for an empty router pop, so its lane receiver consumes that null without returning
+it. Erlang intentionally retains the explicit value. This is a language adaptation
+for non-model messages, not a claim that null is a valid server protocol event.
+
+Translation finish forbids later input while preserving trailing output. A
+complete `session.closed` requires a binary event ID and confirms cleanup before
+return. A malformed terminal does not close the connection. This uses the same
+finite protocol parser with stricter terminal validation, as pinned. Erlang receive
+timeouts use milliseconds and cleanup is confirmed synchronously even for a
+bounded receive; Python's bounded sync receive may initiate background close.
+
+Live transcript grouping is local display policy with timers, not lossless
+transcription, VAD or playback. Callbacks serialize outside its state owner;
+reentrant close finalizes once and drains existing callbacks. Owner death releases
+timers/owned dispatchers; transport remains borrowed. Pure algorithms accept an
+injected clock for deterministic checks; the public timed grouper uses monotonic
+milliseconds. These local checks do not establish production producer/audio E2E.
 
 
 ### Agents and beta resources
@@ -1362,8 +1429,8 @@ the documented per-path defaults; pool configuration is a separate contract. Blo
 Gun termination; active HTTP/2 neighbors use per-stream cleanup instead. Native
 platform coverage remains separate from these local fixture checks.
 
-Typed Realtime event models/helpers, native executable discovery and
-native device backends are not implemented. Raw WSS has opt-in
+Native executable discovery and native device backends are not implemented.
+Typed WSS has opt-in
 reconnect callbacks; opening failures with unknown TLS/authentication provenance
 remain terminal rather than being assumed transient. Supplying credential
 callbacks is separate. Implementing webhook unwrap/event models and Azure/legacy
@@ -1483,4 +1550,5 @@ Realtime retains `model`. A private auth context belongs to the WSS driver,
 not to the HTTP Client creator. Closing the HTTP Client does not end an already
 opened connection. Borrowed auth contexts are not closed by WSS cleanup. Explicit connection close, owner death and application shutdown
 end recovery and release owned resources. This does not establish cloud live
-coverage or provide typed Realtime events, WebRTC media or SIP workflows.
+coverage. Full WebRTC media and SIP call workflows are outside this handshake
+contract; typed events use the [protocol API](API.md#typed-websocket-protocols).

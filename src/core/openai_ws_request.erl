@@ -12,9 +12,12 @@
 -type options() :: #{
     model => binary() | omit | undefined,
     call_id => binary() | omit | undefined,
+    session_id => binary(),
+    graceful_close => boolean() | omit | undefined,
+    max_queue_size => pos_integer(),
     extra_query => openai_request:query(),
     extra_headers => openai_request:headers(),
-    websocket_connection_options => #{},
+    websocket_connection_options => openai_ws_options:options(),
     on_reconnecting =>
         null
         | fun(
@@ -35,8 +38,10 @@
     total := openai_timeout:duration(),
     transport := openai_client:transport(),
     reconnect := openai_ws_reconnect:policy(),
+    send_bytes := pos_integer(),
+    native := openai_ws_options:normalized(),
     original_options := options(),
-    namespace := realtime | responses
+    namespace := openai_ws_event_schema:namespace()
 }.
 
 -type failure() :: {error, openai:error()}.
@@ -70,7 +75,7 @@ prepare(Config, Options) ->
     prepare(Config, Options, realtime).
 
 -doc false.
--spec prepare(openai_client:config(), options(), realtime | responses) ->
+-spec prepare(openai_client:config(), options(), openai_ws_event_schema:namespace()) ->
     {ok, prepared()} | failure().
 prepare(Config0, Options0, Namespace) ->
     try
@@ -81,16 +86,44 @@ prepare(Config0, Options0, Namespace) ->
         end,
         Suffix =
             case Namespace of
-                realtime -> <<"/realtime">>;
-                responses -> <<"/responses">>
+                realtime ->
+                    <<"/realtime">>;
+                responses ->
+                    <<"/responses">>;
+                beta_responses ->
+                    <<"/responses">>;
+                translations ->
+                    true = is_binary(maps:get(model, Options0)),
+                    <<"/realtime/translations">>;
+                live ->
+                    <<"/live/sessions">>;
+                live_forks ->
+                    session_path(Options, <<"/fork">>);
+                live_sideband ->
+                    session_path(Options, <<"/attach">>)
             end,
         true = is_map(Options),
+        Named =
+            case Namespace of
+                realtime -> [model, call_id];
+                translations -> [model];
+                live_forks -> [session_id];
+                live_sideband -> [session_id, graceful_close];
+                _ -> []
+            end,
+        false = lists:any(
+            fun(Key) -> maps:is_key(Key, Options0) andalso not lists:member(Key, Named) end,
+            [model, call_id, session_id, graceful_close]
+        ),
         case
             lists:all(
                 fun(K) ->
                     lists:member(K, [
                         model,
                         call_id,
+                        session_id,
+                        graceful_close,
+                        max_queue_size,
                         extra_query,
                         extra_headers,
                         websocket_connection_options,
@@ -108,10 +141,14 @@ prepare(Config0, Options0, Namespace) ->
             false -> throw(unsupported_option)
         end,
         Policy = openai_ws_reconnect:options(Options),
-        case maps:get(websocket_connection_options, Options, #{}) of
-            M when is_map(M), map_size(M) =:= 0 -> ok;
-            _ -> throw(unsupported_option)
-        end,
+        Native =
+            case
+                openai_ws_options:normalize(maps:get(websocket_connection_options, Options, #{}))
+            of
+                {ok, Normalized} -> Normalized;
+                {error, #{kind := unsupported_option}} -> throw(unsupported_option);
+                {error, _} -> error(badarg)
+            end,
         Base =
             case maps:get(websocket_base_url, Config, null) of
                 null -> maps:get(base_url, Config);
@@ -125,7 +162,15 @@ prepare(Config0, Options0, Namespace) ->
             method => get,
             path => as_https(U#{path => <<Path/binary, Suffix/binary>>})
         }),
-        Extra0 = maps:get(extra_query, Options, #{}),
+        ExtraBase = maps:get(extra_query, Options, #{}),
+        Extra0 =
+            case maps:get(graceful_close, Options, omit) of
+                Absent when Absent =:= omit; Absent =:= undefined -> ExtraBase;
+                Graceful when is_boolean(Graceful), Namespace =:= live_sideband ->
+                    [{<<"graceful_close">>, Graceful} | pairs(ExtraBase)];
+                _ ->
+                    error(badarg)
+            end,
         ok = openai_request:validate_query(Extra0),
         Extra1 = add_model(Options, Extra0),
         Extra =
@@ -158,6 +203,17 @@ prepare(Config0, Options0, Namespace) ->
                 T -> T
             end,
         true = openai_timeout:valid_duration(Total),
+        QueueBytes = maps:get(
+            max_queue_size,
+            Options,
+            case Namespace of
+                live -> 2097152;
+                live_forks -> 2097152;
+                live_sideband -> 2097152;
+                _ -> 1048576
+            end
+        ),
+        true = is_integer(QueueBytes) andalso QueueBytes > 0,
         {ok, #{
             url => uri_string:recompose((maps:with([scheme, host, port], U))#{
                 scheme => <<"https">>, path => <<"/">>
@@ -167,6 +223,8 @@ prepare(Config0, Options0, Namespace) ->
             total => Total,
             transport => openai_proxy_routes:select(as_https(U), maps:get(transport, Config)),
             reconnect => Policy,
+            send_bytes => QueueBytes,
+            native => Native,
             original_options => Options0,
             namespace => Namespace
         }}
@@ -266,3 +324,9 @@ as_https(U) ->
 
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Invalid or unsupported Realtime connection settings">>}}.
+
+session_path(Options, Suffix) ->
+    ID = maps:get(session_id, Options),
+    true = is_binary(ID),
+    {ok, Escaped} = openai_request:escape_path_segment(ID),
+    <<"/live/sessions/", Escaped/binary, Suffix/binary>>.

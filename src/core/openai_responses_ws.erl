@@ -5,11 +5,15 @@
 
 -moduledoc false.
 
--export([connect/2, send/4]).
+-export([connect/2, connect/3, send/4]).
 
 -spec connect(openai:client(), map()) ->
     {ok, openai_realtime_connection:connection()} | {error, openai:error()}.
-connect(Client, Options) when is_map(Options) ->
+connect(Client, Options) -> connect(Client, Options, responses).
+
+-spec connect(openai:client(), map(), responses | beta_responses) ->
+    {ok, openai_realtime_connection:connection()} | {error, openai:error()}.
+connect(Client, Options, Namespace) when is_map(Options) ->
     case
         lists:all(
             fun(Key) ->
@@ -18,16 +22,20 @@ connect(Client, Options) when is_map(Options) ->
                     extra_query,
                     websocket_connection_options,
                     on_reconnecting,
-                    total_timeout_ms
+                    total_timeout_ms,
+                    max_retries,
+                    initial_delay_ms,
+                    max_delay_ms,
+                    max_queue_size
                 ])
             end,
             maps:keys(Options)
         )
     of
-        true -> openai_ws:connect(Client, Options, responses);
+        true -> openai_ws:connect(Client, Options, Namespace);
         false -> invalid()
     end;
-connect(_, _) ->
+connect(_, _, _) ->
     invalid().
 
 -spec send(openai_realtime_connection:connection(), stable | beta, create | steer | inject, map()) ->
@@ -46,7 +54,12 @@ send(Connection, Namespace, Method, Params) ->
         Schema = schema(Namespace, Method),
         {ok, JSON} = openai_request:typed_json(Named, Schema),
         Bytes = iolist_to_binary(json:encode(JSON#{<<"type">> => Event})),
-        openai_realtime_connection:send_raw(Connection, {text, Bytes})
+        Protocol =
+            case Namespace of
+                stable -> responses;
+                beta -> beta_responses
+            end,
+        openai_protocol_connection:send_raw(Connection, Protocol, {text, Bytes})
     catch
         _:_ -> invalid()
     end.

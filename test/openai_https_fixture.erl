@@ -134,7 +134,10 @@ start_listener(Name, TLS, Settings, Scenario) ->
                 [
                     {"/v1/ws", openai_wss_fixture_handler, Settings},
                     {"/v1/realtime", openai_wss_fixture_handler, Settings},
+                    {"/v1/realtime/translations", openai_wss_fixture_handler, Settings},
                     {"/v1/responses", openai_wss_fixture_handler, Settings},
+                    {"/v1/live/sessions", openai_wss_fixture_handler, Settings},
+                    {"/v1/live/sessions/[...]", openai_wss_fixture_handler, Settings},
                     {"/customer/[...]", openai_wss_fixture_handler, Settings},
                     {"/own/[...]", openai_wss_fixture_handler, Settings},
                     {"/v1/ws-reject", openai_wss_fixture_handler, Settings}
