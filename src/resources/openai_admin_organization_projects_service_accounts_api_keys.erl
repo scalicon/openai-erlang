@@ -11,8 +11,16 @@
 
 -type options() :: openai_request:resource_options().
 
+-type spend_limit() :: #{
+    currency => binary() | omit | undefined,
+    interval => binary() | omit | undefined,
+    threshold_amount => integer() | omit | undefined,
+    binary() => openai_request:named_value()
+}.
+
 %% Required across atom/binary spellings: none.
 -type create_params() :: #{
+    spend_limit => spend_limit() | null | omit | undefined,
     expires_in_seconds => integer() | null | omit | undefined,
     name => binary() | omit | undefined,
     scopes => [binary()] | omit | undefined,
@@ -43,7 +51,7 @@ create(
                 #{id => ServiceAccountId},
                 <<"/api_keys">>
             ],
-            keys => [expires_in_seconds, name, scopes],
+            keys => [expires_in_seconds, name, scopes, spend_limit],
             required => [],
             schema =>
                 <<"openai.types.admin.organization.projects.service_accounts.api_key_create_params:APIKeyCreateParams">>,

@@ -148,14 +148,9 @@ resource_call(
                 QueryKeys ++ [atom_to_binary(K) || {K, _} <- HeaderKeys], Input
             ),
             BaseOptions =
-                case ItemMode of
-                    completion ->
-                        maps:remove(stream_limits, Options);
-                    _ ->
-                        case maps:get(stream, Endpoint, false) of
-                            false -> Options;
-                            _ -> maps:remove(stream_limits, Options)
-                        end
+                case maps:get(stream, Endpoint, false) of
+                    false -> Options;
+                    _ -> maps:remove(stream_limits, Options)
                 end,
             {ok, O0} = resource_options(BodyData, BaseOptions, Mode),
             H =
@@ -196,7 +191,7 @@ resource_call(
                 end,
             Wire0 = #{method => Method, path => Path, headers => NamedHeaders ++ H, query => Query},
             BodyKeys =
-                Keys -- [Key || {Key, _} <- HeaderKeys] --
+                (Keys -- [Key || {Key, _} <- HeaderKeys]) --
                     maps:get(query_keys, Endpoint, []),
             HasBody = Method =/= get andalso BodyKeys =/= [],
             Wire = resource_payload(
@@ -215,21 +210,11 @@ resource_call(
                     {K, binary} when ItemMode =:= media_bytes -> {K, media_bytes};
                     V -> V
                 end,
-            StreamOptions =
-                case ItemMode of
-                    completion -> maps:with([stream_limits], Options);
-                    _ -> #{}
-                end,
-            Streaming =
-                case ItemMode of
-                    completion -> resource_stream_flag(maps:get(<<"stream">>, Named, false));
-                    _ -> false
-                end,
             EndpointStream =
                 case maps:get(stream, Endpoint, false) of
                     always -> true;
                     optional -> resource_stream_flag(maps:get(<<"stream">>, Named, false));
-                    false -> Streaming
+                    false -> false
                 end,
             EventMode = maps:get(event_mode, Endpoint, ItemMode),
             EffectiveSelected =
@@ -239,10 +224,9 @@ resource_call(
                     {false, _} -> Selected
                 end,
             EffectiveStream =
-                case ItemMode of
-                    completion -> StreamOptions#{stream => EndpointStream};
-                    _ when EndpointStream -> (maps:with([stream_limits], Options))#{stream => true};
-                    _ -> #{}
+                case EndpointStream of
+                    true -> (maps:with([stream_limits], Options))#{stream => true};
+                    false -> #{}
                 end,
             {ok, Wire, (maps:merge(maps:without([headers, query, json], O0), EffectiveStream))#{
                 response_mode => EffectiveSelected,
@@ -438,7 +422,7 @@ typed_resource_json(Value, _) ->
     required_param_sets := [[atom()]],
     response_kind := openai_response:resource_mode() | image_edit,
     file_fields := [atom()],
-    encoding := json | multipart,
+    encoding := json | multipart | multipart_if_files,
     body_policy := always | extras_only
 }.
 -type media_value() ::
@@ -1464,8 +1448,14 @@ prepare_media_request(
                 _ ->
                     H0
             end,
+        EffectiveEncoding =
+            case {Encoding, Sources} of
+                {multipart_if_files, []} -> json;
+                {multipart_if_files, _} -> multipart;
+                _ -> Encoding
+            end,
         Wire =
-            case Encoding of
+            case EffectiveEncoding of
                 multipart ->
                     #{
                         json => Payload,

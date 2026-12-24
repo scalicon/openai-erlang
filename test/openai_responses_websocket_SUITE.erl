@@ -128,6 +128,25 @@ session_routing(_) ->
         {ok, Default} = openai_responses_ws_session:lane(Session),
         {ok, First} = openai_responses_ws_session:lane(Session, <<"first">>),
         {ok, Second} = openai_responses_ws_session:lane(Session, <<"second">>),
+        Buffer = #{type => <<"content_part_buffer.delete">>, buffer_id => <<"obsolete">>},
+        ?assertMatch(
+            {error, #{kind := invalid_argument}},
+            openai_responses_ws_lane:send(First, Buffer#{stream_id => <<"second">>})
+        ),
+        ok = openai_responses_ws_lane:send(First, Buffer),
+        receive
+            {fixture_ws, Peer, {text, BufferBytes}} ->
+                ?assertEqual(<<"first">>, maps:get(<<"stream_id">>, json:decode(BufferBytes)))
+        after 2000 -> error(no_buffer_frame)
+        end,
+        send_events(Peer, [
+            #{
+                <<"type">> => <<"error">>,
+                <<"stream_id">> => <<"first">>,
+                <<"error">> => #{<<"code">> => <<"buffer_not_found">>}
+            }
+        ]),
+        ?assertMatch({ok, _}, openai_responses_ws_lane:recv(First, 2000)),
         ?assertMatch(
             {error, #{kind := invalid_argument}},
             openai_responses_ws_session:lane(Session, <<"first">>)

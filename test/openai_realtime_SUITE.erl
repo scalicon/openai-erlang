@@ -585,14 +585,22 @@ handshake_errors(_) ->
         end
     end).
 
+-doc "One receive credit keeps the second frame at the transport until the first is consumed.".
 slow_consumer(_) ->
-    with_connection(fun(_F, _C, #{connection := Conn, peer_handler_pid := H, driver_pid := D}) ->
+    Options = #{websocket_connection_options => #{max_queue => 1}},
+    with_connection(Options, fun(
+        _F, _C, #{connection := Conn, peer_handler_pid := H, driver_pid := D}
+    ) ->
         #{gun := {G, _}} = sys:get_state(D),
         #{socket := Socket} = gun:info(G),
         H ! {send, {text, <<"one">>}},
         await(fun() ->
             length(maps:get(queue, sys:get_state(D))) =:= 1
         end),
+        %% Synchronize with Gun after it has processed the first frame and
+        %% decided whether to rearm active-once on the TLS socket.
+        _ = sys:get_state(G),
+        ?assertEqual({ok, [{active, false}]}, ssl:getopts(Socket, [active])),
         {ok, Stats} = ssl:getstat(Socket, [recv_oct]),
         Before = proplists:get_value(recv_oct, Stats),
         %% Server may now send; wait for received transport bytes, not merely
@@ -602,6 +610,7 @@ slow_consumer(_) ->
             {ok, S} = ssl:getstat(Socket, [recv_oct]),
             proplists:get_value(recv_oct, S) > Before
         end),
+        ?assertEqual({ok, [{active, false}]}, ssl:getopts(Socket, [active])),
         ?assertEqual([<<"one">>], maps:get(queue, sys:get_state(D))),
         ?assertEqual({ok, <<"one">>}, openai_realtime_connection:recv_bytes(Conn, 2000)),
         ?assertEqual({ok, <<"two">>}, openai_realtime_connection:recv_bytes(Conn, 2000))
@@ -1215,11 +1224,14 @@ application_shutdown(_) ->
 
 -spec with_connection(fun((map(), openai:client(), connected_resource()) -> any())) -> any().
 with_connection(Fun) ->
+    with_connection(#{}, Fun).
+
+with_connection(Options, Fun) ->
     with_fixture(fun(F) ->
         {ok, C} = openai:new(options(F)),
         Before = children(),
         try
-            {ok, Conn} = openai_realtime:connect(C, #{}),
+            {ok, Conn} = openai_realtime:connect(C, Options),
             [D] = children() -- Before,
             {H, _} = handshake(),
             try

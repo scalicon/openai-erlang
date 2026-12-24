@@ -6,8 +6,10 @@
 -moduledoc "Finite admin.organization.projects.api_keys resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
 
 -export([delete/2, delete/3, list/3, list/4, retrieve/2, retrieve/3, update/3, update/4]).
+-export([retrieve/4]).
 
 -export_type([options/0, delete_ids/0, list_params/0, retrieve_ids/0, update_params/0, update_ids/0]).
+-export_type([retrieve_params/0]).
 
 -type options() :: openai_request:resource_options().
 
@@ -18,16 +20,30 @@
     'after' => binary() | omit | undefined,
     limit => integer() | omit | undefined,
     owner_project_access => binary() | omit | undefined,
+    status => binary() | omit | undefined,
     binary() => openai_request:named_value()
 }.
 -type retrieve_ids() :: #{project_id := binary(), api_key_id := binary()}.
+
+-type retrieve_params() :: #{
+    include_disabled => boolean() | omit | undefined,
+    binary() => openai_request:named_value()
+}.
 %% Required across atom/binary spellings: none.
 -type update_params() :: #{
     expires_in_seconds => integer() | omit | undefined,
     scopes => [binary()] | omit | undefined,
+    spend_limit => spend_limit() | null | omit | undefined,
     binary() => openai_request:named_value()
 }.
 -type update_ids() :: #{project_id := binary(), api_key_id := binary()}.
+
+-type spend_limit() :: #{
+    currency => binary() | omit | undefined,
+    interval => binary() | omit | undefined,
+    threshold_amount => integer() | omit | undefined,
+    binary() => openai_request:named_value()
+}.
 
 -spec delete(openai:client(), delete_ids()) -> openai:result().
 delete(Client, IDs) ->
@@ -77,7 +93,7 @@ list(Client, ProjectId, Params, Options) ->
         #{
             method => get,
             path => [<<"/organization/projects/">>, #{id => ProjectId}, <<"/api_keys">>],
-            keys => ['after', limit, owner_project_access],
+            keys => ['after', limit, owner_project_access, status],
             required => [],
             schema =>
                 <<"openai.types.admin.organization.projects.api_key_list_params:APIKeyListParams">>,
@@ -86,7 +102,7 @@ list(Client, ProjectId, Params, Options) ->
             beta => false,
             security => #{admin_api_key_auth => true},
             required_param_sets => [[]],
-            query_keys => ['after', limit, owner_project_access],
+            query_keys => ['after', limit, owner_project_access, status],
             encoding => json
         },
         Params,
@@ -99,7 +115,12 @@ retrieve(Client, IDs) ->
 
 -doc "GET /organization/projects/{project_id}/api_keys/{api_key_id}; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
 -spec retrieve(openai:client(), retrieve_ids(), options()) -> openai:result().
-retrieve(Client, #{project_id := ProjectId, api_key_id := ApiKeyId} = IDs, Options) when
+retrieve(Client, IDs, Options) ->
+    retrieve(Client, IDs, #{}, Options).
+
+-doc "Retrieve with named include_disabled query; retrieve/3 retains its existing Options argument.".
+-spec retrieve(openai:client(), retrieve_ids(), retrieve_params(), options()) -> openai:result().
+retrieve(Client, #{project_id := ProjectId, api_key_id := ApiKeyId} = IDs, Params, Options) when
     map_size(IDs) =:= 2
 ->
     openai_request:resource_call(
@@ -112,9 +133,10 @@ retrieve(Client, #{project_id := ProjectId, api_key_id := ApiKeyId} = IDs, Optio
                 <<"/api_keys/">>,
                 #{id => ApiKeyId}
             ],
-            keys => [],
+            keys => [include_disabled],
             required => [],
-            schema => raw,
+            schema =>
+                <<"openai.types.admin.organization.projects.api_key_retrieve_params:APIKeyRetrieveParams">>,
             mode => admin_projects_api_keys_retrieve,
             page_kind => none,
             beta => false,
@@ -123,10 +145,10 @@ retrieve(Client, #{project_id := ProjectId, api_key_id := ApiKeyId} = IDs, Optio
             query_keys => [],
             encoding => json
         },
-        #{},
+        Params,
         Options
     );
-retrieve(_, _, _) ->
+retrieve(_, _, _, _) ->
     {error, #{kind => invalid_argument, message => <<"Invalid resource identifiers">>}}.
 
 -spec update(openai:client(), update_ids(), update_params()) -> openai:result().
@@ -148,7 +170,7 @@ update(Client, #{project_id := ProjectId, api_key_id := ApiKeyId} = IDs, Params,
                 <<"/api_keys/">>,
                 #{id => ApiKeyId}
             ],
-            keys => [expires_in_seconds, scopes],
+            keys => [expires_in_seconds, scopes, spend_limit],
             required => [],
             schema =>
                 <<"openai.types.admin.organization.projects.api_key_update_params:APIKeyUpdateParams">>,

@@ -51,6 +51,13 @@ open(Client, Params, Options) when is_map(Params), is_map(Options) ->
         Text = maps:get(text, Params, #{}),
         true = Format =:= undefined orelse not maps:is_key(<<"format">>, Text),
         Tools = maps:get(tools, Params, []),
+        Extra =
+            case maps:get(extra_body, Options, undefined) of
+                Body when is_map(Body) -> Body;
+                _ -> #{}
+            end,
+        Input = maps:get(<<"input">>, Extra, maps:get(input, Params, undefined)),
+        ActiveTools = openai_parsing:effective_tools(Input, Extra, Tools),
         CleanTools = [wire_tool(T) || T <- Tools],
         Wire = maps:without([text_format, response_id, starting_after], Params),
         Wire1 =
@@ -82,7 +89,8 @@ open(Client, Params, Options) when is_map(Params), is_map(Options) ->
                 error ->
                     true = maps:is_key(input, Params) andalso maps:is_key(model, Params),
                     true = Cursor =:= null,
-                    openai_responses:create(Client, Wire2#{stream => true}, Options1);
+                    {Payload, RequestOptions} = openai_parsing:wire_history(Wire2, Options1),
+                    openai_responses:create(Client, Payload#{stream => true}, RequestOptions);
                 {ok, ID} ->
                     true =
                         maps:without(
@@ -110,7 +118,17 @@ open(Client, Params, Options) when is_map(Params), is_map(Options) ->
                         undefined -> #{};
                         L -> L
                     end,
-                State = (new(Format, Tools))#{
+                Parser =
+                    case openai_parsing:last_format(Input) of
+                        undefined ->
+                            Format;
+                        Replacement ->
+                            case maps:get(<<"format">>, maps:get(text, Wire2, #{}), undefined) of
+                                Replacement -> Format;
+                                _ -> undefined
+                            end
+                    end,
+                State = (new(Parser, ActiveTools))#{
                     starting_after := Cursor, limits := Limits
                 },
                 case openai_stream:state(Stream, State) of

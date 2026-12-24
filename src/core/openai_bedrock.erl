@@ -36,6 +36,8 @@
     proxy_resolver => fun((map()) -> {ok, [map()]} | {error, term()}) | null | undefined,
     protocols => [http | http2] | undefined,
     event_hooks => openai_hooks:options() | undefined,
+    on_retry => fun((map()) -> term()) | null | undefined,
+    on_call_finished => fun((map()) -> term()) | null | undefined,
     transport_limits => openai_limits:options() | undefined,
     default_headers => openai_request:headers() | null | undefined,
     set_default_headers => openai_request:headers() | null | undefined,

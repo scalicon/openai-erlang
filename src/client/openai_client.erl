@@ -12,6 +12,8 @@
 -export([webhook_secret/1]).
 -export([acquire/4, release/1, cancel/2]).
 -export([http_target/1, http_cancel/3, http_await_cleanup/3]).
+-export([rate_limit_retry_budget/3]).
+-export([with_retry_check/2, retry_check/1]).
 -export([new_auth/0, new_auth/1, auth_close/1, auth_token/3, auth_invalidate/3, auth_transport/4]).
 -export([
     init/1,
@@ -128,6 +130,8 @@
     trust_env => boolean() | undefined,
     protocols => [http | http2] | undefined,
     event_hooks => openai_hooks:options() | undefined,
+    on_retry => fun((map()) -> term()) | null | undefined,
+    on_call_finished => fun((map()) -> term()) | null | undefined,
     proxy => proxy() | undefined,
     http_client => openai_adapter_worker:definition() | null | undefined,
     proxy_resolver => fun((map()) -> {ok, [map()]} | {error, term()}) | null | undefined,
@@ -164,6 +168,8 @@
     trust_env => boolean(),
     protocols => [http | http2],
     event_hooks => openai_hooks:options(),
+    on_retry => fun((map()) -> term()) | null,
+    on_call_finished => fun((map()) -> term()) | null,
     http_client => openai_adapter_worker:definition() | null,
     proxy => proxy(),
     proxy_resolver => fun((map()) -> {ok, [map()]} | {error, term()}) | null,
@@ -205,6 +211,8 @@
     trust_env => boolean(),
     protocols => [http | http2],
     event_hooks => openai_hooks:options(),
+    on_retry => fun((map()) -> term()) | null,
+    on_call_finished => fun((map()) -> term()) | null,
     http_client => openai_adapter_worker:definition() | null,
     proxy => proxy(),
     proxy_resolver => fun((map()) -> {ok, [map()]} | {error, term()}) | null,
@@ -223,6 +231,7 @@
 }.
 
 -type overrides() :: #{
+    rate_limit_budget => {integer(), non_neg_integer() | undefined},
     auth_signing => map() | null,
     routing => #{default := boolean(), residency := data_residency() | null},
     ambient_authorizations => [binary()],
@@ -242,6 +251,8 @@
     trust_env => boolean(),
     protocols => [http | http2],
     event_hooks => openai_hooks:options(),
+    on_retry => fun((map()) -> term()) | null,
+    on_call_finished => fun((map()) -> term()) | null,
     http_client => openai_adapter_worker:definition() | null,
     proxy => proxy(),
     proxy_resolver => fun((map()) -> {ok, [map()]} | {error, term()}) | null,
@@ -260,6 +271,7 @@
 }.
 
 -opaque client() :: #{
+    retry_check => fun(() -> boolean()),
     coordinator := pid(),
     context := reference(),
     overrides := overrides(),
@@ -601,6 +613,37 @@ cancel(#{context := Context} = Client, Attempt) when is_reference(Attempt) ->
     transport_call(Client, {cancel, Context, Attempt}, cancel);
 cancel(_, _) ->
     invalid_handle().
+
+-spec rate_limit_retry_budget(client(), non_neg_integer(), map()) -> {ok, client()} | failure().
+rate_limit_retry_budget(#{overrides := Parent} = Client, Milliseconds, Options) when
+    is_integer(Milliseconds), Milliseconds >= 0, is_map(Options)
+->
+    Bytes = maps:get(max_saved_error_bytes, Options, undefined),
+    case
+        maps:keys(Options) -- [max_saved_error_bytes] =:= [] andalso
+            (Bytes =:= undefined orelse (is_integer(Bytes) andalso Bytes >= 0))
+    of
+        true ->
+            End = erlang:monotonic_time(millisecond) + Milliseconds,
+            {Outer, Limit} = maps:get(rate_limit_budget, Parent, {End, undefined}),
+            {ok, Client#{
+                overrides := Parent#{rate_limit_budget => {min(End, Outer), min(Bytes, Limit)}}
+            }};
+        false ->
+            failure(invalid_argument, <<"Invalid rate limit retry budget">>)
+    end;
+rate_limit_retry_budget(_, _, _) ->
+    failure(invalid_argument, <<"Invalid rate limit retry budget">>).
+
+-doc false.
+-spec with_retry_check(client(), fun(() -> boolean())) -> client().
+with_retry_check(Client, Callback) ->
+    Client#{retry_check => Callback}.
+
+-doc false.
+-spec retry_check(client()) -> undefined | fun(() -> boolean()).
+retry_check(Client) ->
+    maps:get(retry_check, Client, undefined).
 
 -doc "Internal control address; neither outbound nor inbound bodies pass through coordinator.".
 -spec http_target(client()) -> {ok, pid(), reference(), overrides()} | failure().
@@ -2935,6 +2978,8 @@ option(Key, Value, {ok, Acc}) when
     Key =:= trust_env;
     Key =:= protocols;
     Key =:= event_hooks;
+    Key =:= on_retry;
+    Key =:= on_call_finished;
     Key =:= http_client;
     Key =:= proxy;
     Key =:= proxy_resolver;
@@ -2988,6 +3033,8 @@ valid_option(timeout, Value) ->
     openai_timeout:valid(Value);
 valid_option(total_timeout_ms, Value) ->
     openai_timeout:valid_duration(Value);
+valid_option(Key, Value) when Key =:= on_retry; Key =:= on_call_finished ->
+    Value =:= null orelse is_function(Value, 1);
 valid_option(event_hooks, Value) ->
     openai_hooks:valid(Value);
 valid_option(protocols, List) when is_list(List), List =/= [] ->

@@ -13,7 +13,11 @@
     phases := openai_timeout:phases(), identity := openai_auth:x509_identity()
 }.
 
--type exchange_retry() :: #{max_attempts := non_neg_integer(), attempts_taken := non_neg_integer()}.
+-type exchange_retry() :: #{
+    max_attempts := non_neg_integer(),
+    attempts_taken := non_neg_integer(),
+    budget := none | {initial | pending | issuer, integer()}
+}.
 
 -define(EXCHANGE, <<"https://mtls.auth.openai.com/oauth/token">>).
 
@@ -96,6 +100,7 @@ origin(URL) ->
         identity := map(),
         options := map(),
         timeout => openai_timeout:request_timeout(),
+        retry_budget => none | {initial | pending, integer()},
         max_retries => non_neg_integer()
     },
     {pid(), reference()},
@@ -121,7 +126,9 @@ refresh(#{identity := Identity, options := Options} = Source, Target, View) ->
                 openai_timeout:phases(maps:get(timeout, Source, 10000))
             ),
             exchange(Client, Payload, #{phases => Phases, identity => Identity}, #{
-                max_attempts => min(maps:get(max_retries, Source, 2), 2), attempts_taken => 0
+                budget => maps:get(retry_budget, Source, none),
+                max_attempts => min(maps:get(max_retries, Source, 2), 2),
+                attempts_taken => 0
             });
         Error ->
             Error
@@ -130,7 +137,7 @@ refresh(#{identity := Identity, options := Options} = Source, Target, View) ->
 -spec exchange(openai:client(), openai_request:json_value(), exchange_security(), exchange_retry()) ->
     {ok, map()} | {error, openai:error()}.
 exchange(Client, Payload, #{phases := Timeout, identity := Identity}, #{
-    max_attempts := Max, attempts_taken := Attempt
+    max_attempts := Max, attempts_taken := Attempt, budget := Budget
 }) ->
     Result = openai_http:request(
         Client,
@@ -141,14 +148,50 @@ exchange(Client, Payload, #{phases := Timeout, identity := Identity}, #{
         {true, {retry, Delay}} ->
             %% This is the monitored refresh job, never the coordinator/driver.
             %% Last waiter death cancels it and its tracked HTTP I/O.
-            receive
-            after Delay ->
-                exchange(Client, Payload, #{phases => Timeout, identity => Identity}, #{
-                    max_attempts => Max, attempts_taken => Attempt + 1
-                })
+            Limit =
+                case {Budget, Result} of
+                    {{initial, End}, {ok, #{status := 429}}} -> {issuer, End};
+                    {{initial, _}, _} -> none;
+                    _ -> Budget
+                end,
+            case wait_retry(Limit, Delay) of
+                ok ->
+                    exchange(Client, Payload, #{phases => Timeout, identity => Identity}, #{
+                        max_attempts => Max, attempts_taken => Attempt + 1, budget => Limit
+                    });
+                pending ->
+                    {error, #{
+                        kind => credential_provider_failed,
+                        message => <<"API retry budget expired">>,
+                        retry_refused => true
+                    }};
+                issuer ->
+                    case Result of
+                        {ok, #{status := Status}} ->
+                            {error, Fault} = failure(credential_provider_failed, true),
+                            {error, Fault#{status => Status}};
+                        _ ->
+                            response(Result, Identity)
+                    end
             end;
         _ ->
             response(Result, Identity)
+    end.
+
+wait_retry(none, Delay) ->
+    receive
+    after Delay -> ok
+    end;
+wait_retry({Kind, End}, Delay) ->
+    case erlang:monotonic_time(millisecond) + Delay >= End of
+        true ->
+            Kind;
+        false ->
+            ok = wait_retry(none, Delay),
+            case erlang:monotonic_time(millisecond) >= End of
+                true -> Kind;
+                false -> ok
+            end
     end.
 
 -spec retry_delay(openai_http:result(), non_neg_integer(), integer()) ->

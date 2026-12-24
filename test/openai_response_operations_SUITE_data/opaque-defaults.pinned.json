@@ -26,5 +26,7 @@
     "total_tokens": 2
   },
   "image": null,
+  "safety_identifier": null,
+  "service_tier": null,
   "extra": null
 }

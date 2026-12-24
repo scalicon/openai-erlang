@@ -41,10 +41,23 @@ reference_vectors(Config) ->
                         Body = base64:decode(maps:get(<<"payload_base64">>, Case)),
                         Headers = [{K, V} || [K, V] <- maps:get(<<"headers">>, Case)],
                         O = verify_options(maps:get(<<"options">>, Case)),
-                        Expected = maps:get(<<"OpenAI">>, maps:get(<<"expected">>, Case)),
+                        Original = maps:get(<<"OpenAI">>, maps:get(<<"expected">>, Case)),
                         ?assertEqual(
-                            Expected, maps:get(<<"AsyncOpenAI">>, maps:get(<<"expected">>, Case))
+                            Original, maps:get(<<"AsyncOpenAI">>, maps:get(<<"expected">>, Case))
                         ),
+                        %% The old vectors predate rejection of zero-length signing keys.
+                        Expected =
+                            case maps:get(<<"name">>, Case) of
+                                Name when
+                                    Name =:= <<"empty_client">>; Name =:= <<"empty_override">>
+                                ->
+                                    #{
+                                        <<"before_close">> => <<"invalid_argument">>,
+                                        <<"after_close">> => <<"invalid_argument">>
+                                    };
+                                _ ->
+                                    Original
+                            end,
                         ?assertEqual(
                             maps:get(<<"before_close">>, Expected),
                             kind(
@@ -113,6 +126,11 @@ validation(_) ->
         {ok, C} = openai:new(options(<<"secret">>)),
         try
             Headers = signed(<<"payload">>, <<"secret">>, erlang:system_time(second)),
+            Empty = signed(<<"payload">>, <<>>, erlang:system_time(second)),
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai_webhooks:verify_signature(C, <<"payload">>, Empty, #{secret => <<"whsec_">>})
+            ),
             lists:foreach(
                 fun(V) ->
                     ?assertMatch({error, #{kind := invalid_argument}}, openai:new(options(V))),
@@ -193,7 +211,10 @@ isolation(_) ->
             check_secret(A, <<"left">>),
             check_secret(C, <<"original">>),
             H = signed(<<"payload">>, <<>>, erlang:system_time(second)),
-            ok = openai_webhooks:verify_signature(A, <<"payload">>, H, #{secret => <<>>}),
+            ?assertMatch(
+                {error, #{kind := invalid_argument}},
+                openai_webhooks:verify_signature(A, <<"payload">>, H, #{secret => <<>>})
+            ),
             H2 = signed(<<"payload">>, <<"left">>, erlang:system_time(second)),
             ok = openai_webhooks:verify_signature(A, <<"payload">>, H2, #{secret => undefined})
         after
@@ -317,6 +338,12 @@ check_secret(Client, null) ->
     ?assertMatch(
         {error, #{kind := invalid_argument}},
         openai_webhooks:verify_signature(Client, <<"payload">>, [])
+    );
+check_secret(Client, <<>>) ->
+    Headers = signed(<<"payload">>, <<>>, erlang:system_time(second)),
+    ?assertMatch(
+        {error, #{kind := invalid_argument}},
+        openai_webhooks:verify_signature(Client, <<"payload">>, Headers)
     );
 check_secret(Client, Secret) ->
     Headers = signed(<<"payload">>, Secret, erlang:system_time(second)),

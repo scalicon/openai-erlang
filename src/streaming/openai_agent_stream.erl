@@ -521,6 +521,26 @@ collect(Event, State) ->
                 State#{required_actions := []};
             <<"agent.session.failed">> ->
                 State#{failed := true, boundary := true};
+            _ when
+                Type =:= <<"agent.session.expired">>; Type =:= <<"agent.session.budget_reached">>
+            ->
+                ID = maps:get(session_id, maps:get(runtime, State)),
+                Ended =
+                    Turn =:= undefined orelse
+                        lists:member(
+                            maps:get(<<"status">>, Turn, null),
+                            [<<"completed">>, <<"failed">>, <<"cancelled">>]
+                        ),
+                case maps:get(<<"session">>, Event, null) of
+                    #{<<"id">> := ID} when
+                        is_binary(ID),
+                        ID =/= <<>>,
+                        (Ended orelse Type =:= <<"agent.session.expired">>)
+                    ->
+                        State#{boundary := true};
+                    _ ->
+                        State
+                end;
             <<"agent.session.idle">> when is_map(Turn) ->
                 State#{
                     boundary := lists:member(maps:get(<<"status">>, Turn), [

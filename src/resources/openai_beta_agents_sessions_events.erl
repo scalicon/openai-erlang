@@ -15,7 +15,9 @@
 -type create_params() :: #{
     events =>
         [
-            agent_session_input_param__session_input_param_agent_session_input_mcp_approval_request_result()
+            set_outcome_event()
+            | clear_outcome_event()
+            | agent_session_input_param__session_input_param_agent_session_input_mcp_approval_request_result()
             | agent_session_input_param__session_input_param_agent_session_input_computer_use_approval_request_result()
             | agent_session_input_param__session_input_param_agent_session_input_message()
             | agent_session_input_param__session_input_param_agent_session_input_cancel()
@@ -26,6 +28,29 @@
     idempotency_key => binary() | omit | undefined,
     binary() => openai_request:named_value()
 }.
+-type set_outcome_event() :: #{
+    type => binary() | omit | undefined,
+    outcome =>
+        #{
+            input =>
+                binary()
+                | [#{atom() | binary() => openai_request:named_value()}]
+                | omit
+                | undefined,
+            max_iterations => integer() | omit | undefined,
+            model => binary() | omit | undefined,
+            binary() => openai_request:named_value()
+        }
+        | omit
+        | undefined,
+    binary() => openai_request:named_value()
+}.
+
+-type clear_outcome_event() :: #{
+    type => binary() | omit | undefined,
+    binary() => openai_request:named_value()
+}.
+
 %% Required across atom/binary spellings: none.
 -type stream_params() :: #{
     include_obfuscation => boolean() | omit | undefined,

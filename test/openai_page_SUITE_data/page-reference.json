@@ -1,5 +1,5 @@
 {
-  "reference": "Pinned3.52.0; offline probes, not upstream tests or live",
+  "reference": "Token has_next checked with Python 3.76.1 sync/async. Other projections retained from 3.52.0.",
   "vectors": [
     {
       "kind": "single",
@@ -12842,7 +12842,7 @@
         "ok": []
       },
       "has_next": {
-        "ok": false
+        "ok": true
       },
       "info": {
         "ok": [
@@ -13010,7 +13010,7 @@
         "ok": []
       },
       "has_next": {
-        "ok": false
+        "ok": true
       },
       "info": {
         "ok": [
@@ -13181,7 +13181,7 @@
         "ok": []
       },
       "has_next": {
-        "ok": false
+        "ok": true
       },
       "info": {
         "ok": [
@@ -13352,7 +13352,7 @@
         "ok": []
       },
       "has_next": {
-        "ok": false
+        "ok": true
       },
       "info": {
         "ok": [
@@ -13523,7 +13523,7 @@
         "ok": []
       },
       "has_next": {
-        "ok": false
+        "ok": true
       },
       "info": {
         "ok": [
@@ -13694,7 +13694,7 @@
         "ok": []
       },
       "has_next": {
-        "ok": false
+        "ok": true
       },
       "info": {
         "ok": [
@@ -13865,7 +13865,7 @@
         "ok": []
       },
       "has_next": {
-        "ok": false
+        "ok": true
       },
       "info": {
         "ok": [

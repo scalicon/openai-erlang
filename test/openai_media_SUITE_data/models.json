@@ -2991,10 +2991,12 @@
       "data": [
         {
           "b64_json": "fixture",
+          "encrypted_edit_state": null,
           "revised_prompt": "fixture",
           "url": "fixture"
         }
       ],
+      "model": null,
       "output_format": "png",
       "quality": "low",
       "safety_identifier": "fixture",
@@ -3147,10 +3149,12 @@
       "data": [
         {
           "b64_json": "fixture",
+          "encrypted_edit_state": null,
           "revised_prompt": "fixture",
           "url": "fixture"
         }
       ],
+      "model": null,
       "output_format": "png",
       "quality": "low",
       "safety_identifier": "fixture",
@@ -3208,6 +3212,7 @@
       "created": null,
       "background": null,
       "data": null,
+      "model": null,
       "output_format": null,
       "quality": null,
       "safety_identifier": null,
@@ -3249,6 +3254,7 @@
       "created": null,
       "background": null,
       "data": null,
+      "model": null,
       "output_format": null,
       "quality": null,
       "safety_identifier": null,
@@ -3299,6 +3305,7 @@
       "created": null,
       "background": null,
       "data": null,
+      "model": null,
       "output_format": null,
       "quality": null,
       "safety_identifier": null,
@@ -3352,6 +3359,7 @@
       "created": null,
       "background": null,
       "data": null,
+      "model": null,
       "output_format": null,
       "quality": null,
       "safety_identifier": null,

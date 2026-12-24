@@ -734,6 +734,7 @@
 %% Wire enum values: ["standard", "pro"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["auto", "concise", "detailed"]. Erlang specs express JSON strings as binary().
 -type input_token_count_params__reasoning() :: #{
+    experimental => map() | omit | undefined,
     context => binary() | null | omit | undefined,
     effort => binary() | null | omit | undefined,
     generate_summary => binary() | null | omit | undefined,

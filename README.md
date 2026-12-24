@@ -4,7 +4,7 @@ OpenAI Erlang SDK is an unofficial library that gives Erlang/OTP
 applications access to the OpenAI API. Developed by
 **Scalicon (SCALICON INC.)**, it supports Responses, Chat Completions,
 streaming, structured outputs, tool calling, file uploads, audio,
-images and organization administration.
+images, Agents, Realtime WebSockets and organization administration.
 
 ## Contents
 
@@ -53,28 +53,24 @@ images and organization administration.
 - [Official OpenAI OpenAPI specification](https://github.com/openai/openai-openapi).
 - [Erlang API](docs/API.md): direct resource operations and common SDK APIs.
 - [Public helpers](docs/HELPERS.md): parsing, polling, upload and iteration workflows.
-- [Release notes](docs/RELEASE_NOTES.md): version 0.1.0 scope, features and limitations.
+- [Release notes for 0.2.0](docs/RELEASE_NOTES.md#020) cover the Python v3.76.1 update, new resources and removed operations.
 - [Detailed contracts](docs/CONTRACTS.md): authentication, transport,
   serialization, lifecycle and limitations.
 - [Python → Erlang API mapping](docs/PYTHON-ERLANG-API-MAPPING.md): resource
   operations, public helpers and common SDK APIs.
 - [Runnable examples](examples/README.md), including controlled local fixtures.
-- [Documentation website — 0.1.0](https://scalicon.github.io/openai-erlang/sdk/0.1.0/).
+- [Documentation website — 0.2.0](https://scalicon.github.io/openai-erlang/sdk/0.2.0/).
 
 ## Installation
 
-Version 0.1.0 is available on [Hex](https://hex.pm/packages/openai_erlang).
-The published package has been checked in a separate consumer application and
-an unpacked relx release, including real Responses requests and Client cleanup.
-
-The Hex package is `openai_erlang`; the OTP application and module prefix
-remain `openai`.
+Use the Hex package [`openai_erlang`](https://hex.pm/packages/openai_erlang).
+The OTP application and module prefix are both `openai`.
 
 For rebar3, add to `rebar.config`:
 
 ```erlang
 {deps, [
-    {openai, "0.1.0", {pkg, openai_erlang}}
+    {openai, "0.2.0", {pkg, openai_erlang}}
 ]}.
 ```
 
@@ -82,7 +78,7 @@ For Erlang.mk, put this **before** `include erlang.mk`:
 
 ```makefile
 DEPS = openai
-dep_openai = hex 0.1.0 openai_erlang
+dep_openai = hex 0.2.0 openai_erlang
 
 include erlang.mk
 ```
@@ -92,7 +88,7 @@ For Mix, add the dependency to `deps/0` in `mix.exs` (keep your other entries):
 ```elixir
 defp deps do
   [
-    {:openai, "~> 0.1.0", hex: :openai_erlang}
+    {:openai, "~> 0.2.0", hex: :openai_erlang}
   ]
 end
 ```
@@ -191,9 +187,9 @@ other outcomes. Additional SDK-specific examples use the same Client:
 | More implemented resources | Examples / API |
 |---|---|
 | Audio, Images, Uploads | [Media examples](examples/README.md#media-resources), [API](docs/API.md#media-resources) |
-| Batches, fine-tuning, Vector Stores | [Upload/poll workflows](docs/HELPERS.md#vector-store-workflows), [example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/vector_stores.erl), [API](docs/API.md#batches-fine-tuning-and-vector-stores) |
-| Containers, Conversations, Decisions, Skills, Safety, signaling and provenance | [Platform examples](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/platform_resources.erl), [API](docs/API.md#platform-resources) |
-| Organization administration | [Admin example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/admin_organization.erl), [API](docs/API.md#organization-administration) |
+| Batches and Vector Stores | [Upload/poll workflows](docs/HELPERS.md#vector-store-workflows), [example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/vector_stores.erl), [API](docs/API.md#batches-and-vector-stores) |
+| Containers, Conversations, Decisions, Skills, Safety, signaling and provenance | [Platform examples](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/platform_resources.erl), [API](docs/API.md#platform-resources) |
+| Organization administration | [Admin example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/admin_organization.erl), [API](docs/API.md#organization-administration) |
 | Agents, ChatKit and Beta Responses | [API](docs/API.md#agents-chatkit-and-beta-responses), [helpers](docs/HELPERS.md#agents-workflows), [example](examples/README.md#agents-workflows). ChatKit positive live coverage remains unverified. |
 | Webhook endpoint management and event unwrap | [API](docs/API.md#webhook-endpoints-and-events), [helpers](docs/HELPERS.md#webhook-unwrap), [example](examples/README.md#local-webhook-verification) |
 | PCM/WAV and application audio drivers | [Capture and playback](docs/API.md#audio-application-drivers), including Response/Body sources, [helpers](docs/HELPERS.md#application-audio-capture-and-playback) and [local HTTP roundtrip](examples/README.md#local-audio-http-roundtrip); no native device backend. |
@@ -531,8 +527,8 @@ end.
 closing. `consume/2` and `fold/3` always close, including on callback exceptions.
 The final helper drains its cursor and requires `response.completed`.
 Failed/incomplete responses remain events followed by `eos`. Open streams are
-not automatically replayed. See [Responses](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/responses_stream.erl) and
-[Chat streaming examples](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/chat_completions_stream.erl).
+not automatically replayed. See [Responses](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses_stream.erl) and
+[Chat streaming examples](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/chat_completions_stream.erl).
 
 ## Realtime API
 
@@ -657,13 +653,13 @@ See [structured parsing](docs/HELPERS.md#buffered-structured-parsing).
 ## Pagination
 
 List methods return immutable Pages. Prerequisites: an open `Client` and read
-access to fine-tuning jobs. This preserves the reference's resource and limit;
+access to Batches. Each example uses the requested resource and limit;
 no following page is prefetched:
 
 **Manual next page**
 
 ```erlang
-{ok, Page} = openai_fine_tuning_jobs:list(Client, #{limit => 20}),
+{ok, Page} = openai_batches:list(Client, #{limit => 20}),
 Items = openai_page:items(Page),
 Next =
     case openai_page:has_next_page(Page) of
@@ -680,10 +676,10 @@ Next =
 **Alternatively, fold all pages**
 
 ```erlang
-{ok, Page} = openai_fine_tuning_jobs:list(Client, #{limit => 20}),
-{ok, JobsReversed} = openai_page:fold(Page, fun(Job, Acc) -> [Job | Acc] end, []),
-Jobs = [openai_response:to_map(Job) || Job <- lists:reverse(JobsReversed)],
-io:format("~p~n", [Jobs]).
+{ok, Page} = openai_batches:list(Client, #{limit => 20}),
+{ok, BatchesReversed} = openai_page:fold(Page, fun(Batch, Acc) -> [Batch | Acc] end, []),
+Batches = [openai_response:to_map(Batch) || Batch <- lists:reverse(BatchesReversed)],
+io:format("~p~n", [Batches]).
 ```
 
 `fold/3` visits items, `fold_pages/3` visits pages, fetching only as needed. Early
@@ -691,7 +687,7 @@ halt, for example `fun(Item, _) -> {halt, Item} end`, sends no next request.
 Choose one of the alternatives above; they are independent traversals.
 Loaded data/metadata survive Client close; fetching another page requires its
 open HTTP context. See [pagination](docs/API.md#pagination-and-list-resources)
-and the [runnable example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/pagination.erl).
+and the [runnable example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/pagination.erl).
 
 ## Nested params
 
@@ -749,7 +745,7 @@ The remote File remains yours to delete with `openai_files:delete(Client, FileID
 when no longer needed. Client close is local cleanup, not remote deletion.
 `openai_files:content/2,3` returns decoded binary bytes; raw/Body add metadata and
 streaming download helpers. Download permissions depend on the service/purpose.
-See [upload examples](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/multipart_upload.erl).
+See [upload examples](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/multipart_upload.erl).
 
 ## Webhook verification
 
@@ -772,7 +768,7 @@ end.
 `OriginalBody` is a binary; headers are an ordered list of binary name/value pairs.
 The result is `ok` or `{error, Error}`. Tolerance is in **seconds**, default 300.
 The secret snapshot works after Client close and is never an API credential.
-See [webhooks](docs/API.md#webhooks) and the [synthetic local example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/webhook_signature.erl).
+See [webhooks](docs/API.md#webhooks) and the [synthetic local example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/webhook_signature.erl).
 
 The SDK provides `openai_webhooks:unwrap/3,4`, pinned event schemas and project
 webhook endpoint management.
@@ -783,18 +779,14 @@ and synthetic fixtures do not establish authentic delivery coverage.
 ## Handling errors
 
 Calls return error maps rather than API-error exception classes. Match the
-fields needed, not an exact map. The reference example below needs fine-tuning
-access and a valid training File; `file-abc123` is illustrative. A real successful
-call creates a training job:
+fields needed, not an exact map. This example retrieves a caller-accessible File;
+`file-abc123` is illustrative:
 
 ```erlang
 case
-    openai_fine_tuning_jobs:create(Client, #{
-        model => <<"gpt-4o">>,
-        training_file => <<"file-abc123">>
-    })
+    openai_files:retrieve(Client, <<"file-abc123">>)
 of
-    {ok, Job} -> {ok, Job};
+    {ok, File} -> {ok, File};
     {error, #{kind := rate_limit}} -> {error, try_later};
     {error, #{kind := Kind} = Error} -> {error, Kind, maps:get(request_id, Error, undefined)}
 end.
@@ -1001,7 +993,7 @@ end.
 continue with `NextReader`. Partial reading does not create a replay cache.
 Full reads/parses materialize the body. Optional request `body_limits` set
 explicit raw/decoded byte limits, without a hidden common cap.
-See [Body API](docs/API.md#lazy-http-bodies) and [example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/http_body.erl).
+See [Body API](docs/API.md#lazy-http-bodies) and [example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/http_body.erl).
 
 ### Custom requests and extra fields
 
@@ -1200,19 +1192,24 @@ remains unsupported. The SDK supports legacy `openai_bedrock:new/1` mapping
 and explicit application-callback AssumeRole MFA. See [provider clients](docs/API.md#azure-and-legacy-bedrock-clients).
 AWS controls endpoint/model availability.
 Routing/credentials belong inside the factory, not top-level `api_key`/`base_url`.
-See [provider limits](docs/API.md#http-providers) and [examples](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/providers.erl).
+See [provider limits](docs/API.md#http-providers) and [examples](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/providers.erl).
 
 ## Compatibility
 
 The SDK follows the request and response behavior of the official
-OpenAI Python SDK **3.52.0**, pinned to
-[`311924f055110122991cc23b988a1836793551a1`](https://github.com/openai/openai-python/tree/311924f055110122991cc23b988a1836793551a1).
+OpenAI Python SDK **3.76.1**, pinned to
+[`81c165b9793f72bc6d5f1d55ba318b2adde8a27f`](https://github.com/openai/openai-python/tree/81c165b9793f72bc6d5f1d55ba318b2adde8a27f).
 
 Verification combines local integration tests, comparisons against
 the pinned SDK, and live end-to-end requests through the public
 Erlang API. Live checks compare requests and results with curl and
 the official Python SDK; offline comparisons also check how the
 clients process the same captured responses.
+
+Historical live results and example transcripts retain their original SDK
+versions. Live smoke checks for this migration cover Responses, Chat
+Completions, Responses streaming over SSE and WebSocket, and a function call
+returned by the model. The application decides whether to execute the function.
 
 Paired examples preserve reference request data. Erlang tuples,
 JSON maps, process concurrency and explicit resource ownership
@@ -1273,4 +1270,4 @@ ordinary SDK builds/tests do not require Python.
 
 ## License
 
-Apache-2.0. See [LICENSE.md](https://github.com/scalicon/openai-erlang/blob/0.1.0/LICENSE.md).
+Apache-2.0. See [LICENSE.md](https://github.com/scalicon/openai-erlang/blob/0.2.0/LICENSE.md).

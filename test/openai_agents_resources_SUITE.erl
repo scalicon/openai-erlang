@@ -3,6 +3,8 @@
 
 -module(openai_agents_resources_SUITE).
 
+-moduledoc "Agents resource wire contracts, model graphs, streams, local callbacks and deterministic cleanup workflows.".
+
 -include_lib("stdlib/include/assert.hrl").
 
 -export([
@@ -15,6 +17,9 @@
 -export([required_arguments/1]).
 -export([callback_modes/1]).
 -export([failed_turn_boundary/1, input_idempotency/1]).
+-export([store_methods/1, store_pages/1, store_validation/1]).
+-export([configuration_fields/1]).
+-export([store_tool_models/1]).
 
 all() ->
     [
@@ -38,7 +43,12 @@ all() ->
         required_arguments,
         callback_modes,
         failed_turn_boundary,
-        input_idempotency
+        input_idempotency,
+        store_methods,
+        store_pages,
+        store_validation,
+        configuration_fields,
+        store_tool_models
     ].
 
 suite() ->
@@ -57,6 +67,663 @@ rows(Config) ->
         filename:join(proplists:get_value(data_dir, Config), "methods.json")
     ),
     json:decode(Bytes).
+
+-doc "Every history/memory/note/outcome method checks actual wire data and repeated normal/raw/Body parsing, plus safe HTTP errors.".
+store_methods(Config) ->
+    lists:foreach(
+        fun(Case) ->
+            #{
+                module := Module,
+                function := Function,
+                args := Args,
+                method := Method,
+                path := Path,
+                query := Query,
+                body := Body,
+                result := Result,
+                mode := Mode,
+                page := IsPage
+            } = Case,
+            Response =
+                case IsPage of
+                    true -> #{<<"data">> => [Result], <<"has_more">> => false};
+                    false -> Result
+                end,
+            Row = #{
+                <<"request">> => #{<<"path">> => Path},
+                <<"streaming">> => false,
+                <<"mode">> => atom_to_binary(Mode),
+                <<"body">> => iolist_to_binary(json:encode(Response)),
+                <<"page">> =>
+                    case IsPage of
+                        true -> <<"cursor">>;
+                        false -> null
+                    end,
+                <<"expected">> => Result
+            },
+            lists:foreach(
+                fun(Kind) ->
+                    with(Row, 200, fun(Client) ->
+                        {ok, Container} = apply(
+                            Module, Function, [Client] ++ Args ++ [options(Row, Kind)]
+                        ),
+                        store_wire(Method, Path, Query, Body),
+                        try
+                            Parsed = parse(Row, Kind, Container),
+                            check(Row, Parsed),
+                            ok = openai:close(Client),
+                            check(Row, Parsed)
+                        after
+                            case Kind of
+                                body -> ok = openai_body:release(Container);
+                                _ -> ok
+                            end
+                        end
+                    end),
+                    with(Row, 403, fun(Client) ->
+                        ?assertMatch(
+                            {error, #{status := 403, request_id := <<"req_agent_fixture">>}},
+                            apply(Module, Function, [Client] ++ Args ++ [options(Row, Kind)])
+                        ),
+                        store_wire(Method, Path, Query, Body)
+                    end)
+                end,
+                [normal, raw, body]
+            )
+        end,
+        store_cases(Config)
+    ).
+
+-doc "Every new list follows one explicit continuation; token lists additionally recover from an empty has_more=true page.".
+store_pages(Config) ->
+    Cases = [Case || Case = #{page := true} <- store_cases(Config)],
+    lists:foreach(
+        fun(Case) ->
+            #{
+                module := Module,
+                function := Function,
+                args := Args,
+                path := Path,
+                query := Query,
+                result := Result,
+                token := Token
+            } = Case,
+            lists:foreach(
+                fun(Kind) ->
+                    lists:foreach(
+                        fun(Empty) ->
+                            First =
+                                case Token of
+                                    true ->
+                                        #{
+                                            <<"data">> =>
+                                                case Empty of
+                                                    true -> [];
+                                                    false -> [Result]
+                                                end,
+                                            <<"has_more">> => true,
+                                            <<"next">> => <<"cursor_fixture">>
+                                        };
+                                    false ->
+                                        #{<<"data">> => [Result], <<"has_more">> => true}
+                                end,
+                            Last = #{<<"data">> => [Result], <<"has_more">> => false},
+                            fixture(#{Path => [json_step(First), json_step(Last)]}, fun(Client) ->
+                                Options =
+                                    case Kind of
+                                        normal -> #{};
+                                        _ -> #{response_mode => {Kind, page}}
+                                    end,
+                                {ok, Container} = apply(
+                                    Module, Function, [Client] ++ Args ++ [Options]
+                                ),
+                                store_wire(<<"GET">>, Path, Query, undefined),
+                                Page = store_page(Kind, Container),
+                                ?assertEqual(
+                                    case Empty of
+                                        true -> [];
+                                        false -> [Result]
+                                    end,
+                                    [
+                                        openai_response:to_map(Item)
+                                     || Item <- openai_page:items(Page)
+                                    ]
+                                ),
+                                ?assert(openai_page:has_next_page(Page)),
+                                {ok, Next} = openai_page:get_next_page(Page),
+                                Suffix =
+                                    case Token of
+                                        true -> <<"page=cursor_fixture">>;
+                                        false -> <<"after=", (maps:get(<<"id">>, Result))/binary>>
+                                    end,
+                                store_wire(
+                                    <<"GET">>, Path, <<Query/binary, "&", Suffix/binary>>, undefined
+                                ),
+                                ?assertEqual([Result], [
+                                    openai_response:to_map(Item)
+                                 || Item <- openai_page:items(Next)
+                                ]),
+                                ?assertNot(openai_page:has_next_page(Next))
+                            end)
+                        end,
+                        case Token of
+                            true -> [false, true];
+                            false -> [false]
+                        end
+                    )
+                end,
+                [normal, raw, body]
+            )
+        end,
+        Cases
+    ).
+
+-doc "Composite IDs, required note versions and unknown/duplicate parameter spellings fail before HTTP.".
+store_validation(_) ->
+    fixture(#{}, fun(Client) ->
+        IDs = #{store_id => <<"store_fixture">>, note_id => <<"note_fixture">>},
+        ?assertMatch(
+            {error, #{kind := invalid_argument}},
+            boundary_call(openai_beta_agents_memory_stores, retrieve, [Client, <<>>])
+        ),
+        ?assertMatch(
+            {error, #{kind := invalid_argument}},
+            boundary_call(openai_beta_agents_history_stores, create, [Client, #{unknown => true}])
+        ),
+        ?assertMatch(
+            {error, #{kind := invalid_argument}},
+            boundary_call(openai_beta_agents_memory_stores, create, [
+                Client, #{name => <<"a">>, <<"name">> => <<"b">>}
+            ])
+        ),
+        ?assertMatch(
+            {error, #{kind := invalid_argument}},
+            boundary_call(openai_beta_agents_memory_stores_notes, create, [
+                Client, <<"store_fixture">>, #{content => <<"missing path">>}
+            ])
+        ),
+        ?assertMatch(
+            {error, #{kind := invalid_argument}},
+            boundary_call(openai_beta_agents_memory_stores_notes, update, [
+                Client, IDs, #{content => <<"missing revision">>}
+            ])
+        ),
+        ?assertMatch(
+            {error, #{kind := invalid_argument}},
+            boundary_call(openai_beta_agents_memory_stores_notes, delete, [Client, IDs, #{}])
+        ),
+        ?assertMatch(
+            {error, #{kind := invalid_argument}},
+            boundary_call(openai_beta_agents_memory_stores_notes, retrieve, [
+                Client, IDs#{extra => true}
+            ])
+        ),
+        ?assertMatch(
+            {error, #{kind := invalid_argument}},
+            boundary_call(openai_beta_agents_sessions_outcome_evaluations, retrieve, [Client, #{}])
+        ),
+        receive
+            {fixture_request, _, _} -> error(unexpected_http)
+        after 0 -> ok
+        end
+    end).
+
+store_page(Kind, Container) ->
+    try
+        case Kind of
+            normal ->
+                Container;
+            raw ->
+                {ok, Page} = openai_response:parse(Container),
+                ?assertEqual({ok, Page}, openai_response:parse(Container)),
+                Page;
+            body ->
+                {ok, Page} = openai_body:parse(Container),
+                ?assertEqual({ok, Page}, openai_body:parse(Container)),
+                Page
+        end
+    after
+        case Kind of
+            body -> ok = openai_body:release(Container);
+            _ -> ok
+        end
+    end.
+
+store_wire(Method, Path, Query, Body) ->
+    Info = observed(),
+    ?assertEqual(Method, maps:get(method, Info)),
+    ?assertEqual(Path, maps:get(path, Info)),
+    ?assertEqual(query_values(Query), query_values(maps:get(query, Info))),
+    ?assertEqual(<<"Bearer fake-agent_fixture">>, maps:get(authorization, Info)),
+    ?assertEqual(<<"agents=v1">>, maps:get(<<"openai-beta">>, maps:get(headers, Info))),
+    case Body of
+        undefined -> ?assertEqual(<<>>, maps:get(body, Info));
+        _ -> ?assertEqual(Body, json:decode(maps:get(body, Info)))
+    end.
+
+store_cases(Config) ->
+    Store = #{
+        <<"id">> => <<"store_fixture">>,
+        <<"created_at">> => 1,
+        <<"name">> => <<"fixture">>,
+        <<"metadata">> => #{<<"label">> => <<"fixture">>}
+    },
+    StoreParams = #{name => <<"fixture">>, metadata => #{<<"label">> => <<"fixture">>}},
+    StoreBody = #{<<"name">> => <<"fixture">>, <<"metadata">> => #{<<"label">> => <<"fixture">>}},
+    Deleted = #{<<"id">> => <<"store_fixture">>, <<"deleted">> => true},
+    NoteIDs = #{store_id => <<"store/fixture">>, note_id => <<"note/fixture">>},
+    Note = #{
+        <<"id">> => <<"note_fixture">>,
+        <<"content">> => <<"fixture content">>,
+        <<"path">> => <<"notes/fixture">>,
+        <<"created_at">> => 1,
+        <<"updated_at">> => 2,
+        <<"revision">> => 1
+    },
+    NoteMetadata = maps:remove(<<"content">>, Note),
+    Evaluation = #{
+        <<"id">> => <<"evaluation_fixture">>,
+        <<"iteration">> => 1,
+        <<"session_id">> => <<"session_fixture">>,
+        <<"outcome_id">> => <<"outcome_fixture">>,
+        <<"turn_id">> => <<"turn_fixture">>,
+        <<"status">> => <<"failed">>,
+        <<"error">> => #{<<"code">> => <<"fixture_error">>, <<"message">> => <<"fixture failure">>},
+        <<"usage">> => null
+    },
+    EvaluationIDs = #{session_id => <<"session/fixture">>, outcome_id => <<"outcome/fixture">>},
+    SessionRow = hd([
+        Row
+     || Row <- rows(Config), maps:get(<<"name">>, Row) =:= <<"beta.agents.sessions.list">>
+    ]),
+    Session = maps:get(<<"expected">>, SessionRow),
+    HistoryRoot = <<"/v1/agents/history_stores">>,
+    MemoryRoot = <<"/v1/agents/memory_stores">>,
+    NotesRoot = <<MemoryRoot/binary, "/store%2Ffixture/notes">>,
+    EvaluationsRoot =
+        <<"/v1/agents/sessions/session%2Ffixture/outcomes/outcome%2Ffixture/evaluations">>,
+    Common = #{page => false, token => false, query => <<>>, body => undefined},
+    Raw = [
+        {openai_beta_agents_history_stores, create, [StoreParams], <<"POST">>, HistoryRoot,
+            StoreBody, Store, beta_agents_history_store},
+        {openai_beta_agents_history_stores, retrieve, [<<"store/fixture">>], <<"GET">>,
+            <<HistoryRoot/binary, "/store%2Ffixture">>, undefined, Store,
+            beta_agents_history_store},
+        {openai_beta_agents_history_stores, update, [<<"store/fixture">>, StoreParams], <<"POST">>,
+            <<HistoryRoot/binary, "/store%2Ffixture">>, StoreBody, Store,
+            beta_agents_history_store},
+        {openai_beta_agents_history_stores, delete, [<<"store/fixture">>], <<"DELETE">>,
+            <<HistoryRoot/binary, "/store%2Ffixture">>, undefined, Deleted,
+            beta_agents_history_store_deleted},
+        {openai_beta_agents_memory_stores, create, [StoreParams], <<"POST">>, MemoryRoot, StoreBody,
+            Store, beta_agents_memory_store},
+        {openai_beta_agents_memory_stores, retrieve, [<<"store/fixture">>], <<"GET">>,
+            <<MemoryRoot/binary, "/store%2Ffixture">>, undefined, Store, beta_agents_memory_store},
+        {openai_beta_agents_memory_stores, update, [<<"store/fixture">>, StoreParams], <<"POST">>,
+            <<MemoryRoot/binary, "/store%2Ffixture">>, StoreBody, Store, beta_agents_memory_store},
+        {openai_beta_agents_memory_stores_notes, create,
+            [<<"store/fixture">>, #{content => <<"fixture content">>, path => <<"notes/fixture">>}],
+            <<"POST">>, NotesRoot,
+            #{<<"content">> => <<"fixture content">>, <<"path">> => <<"notes/fixture">>}, Note,
+            beta_agents_memory_note},
+        {openai_beta_agents_memory_stores_notes, retrieve, [NoteIDs], <<"GET">>,
+            <<NotesRoot/binary, "/note%2Ffixture">>, undefined, Note, beta_agents_memory_note},
+        {openai_beta_agents_memory_stores_notes, update,
+            [NoteIDs, #{content => <<"fixture content">>, expected_revision => 1}], <<"POST">>,
+            <<NotesRoot/binary, "/note%2Ffixture">>,
+            #{<<"content">> => <<"fixture content">>, <<"expected_revision">> => 1}, Note,
+            beta_agents_memory_note},
+        {openai_beta_agents_sessions_outcome_evaluations, retrieve,
+            [EvaluationIDs#{evaluation_id => <<"evaluation/fixture">>}], <<"GET">>,
+            <<EvaluationsRoot/binary, "/evaluation%2Ffixture">>, undefined, Evaluation,
+            beta_agents_outcome_evaluation}
+    ],
+    [
+        Common#{
+            module => Module,
+            function => Function,
+            args => Args,
+            method => Method,
+            path => Path,
+            body => Body,
+            result => Result,
+            mode => Mode
+        }
+     || {Module, Function, Args, Method, Path, Body, Result, Mode} <- Raw
+    ] ++
+        [
+            Common#{
+                module => openai_beta_agents_memory_stores_notes,
+                function => delete,
+                args => [NoteIDs, #{expected_revision => 1}],
+                method => <<"DELETE">>,
+                path => <<NotesRoot/binary, "/note%2Ffixture">>,
+                query => <<"expected_revision=1">>,
+                result => #{<<"id">> => <<"note_fixture">>, <<"deleted">> => true},
+                mode => beta_agents_memory_note_deleted
+            },
+            Common#{
+                module => openai_beta_agents_history_stores,
+                function => list,
+                args => [#{limit => 1}],
+                method => <<"GET">>,
+                path => HistoryRoot,
+                query => <<"limit=1">>,
+                result => Store,
+                mode => beta_agents_history_stores_list,
+                page => true,
+                token => true
+            },
+            Common#{
+                module => openai_beta_agents_memory_stores,
+                function => list,
+                args => [#{limit => 1}],
+                method => <<"GET">>,
+                path => MemoryRoot,
+                query => <<"limit=1">>,
+                result => Store,
+                mode => beta_agents_memory_stores_list,
+                page => true,
+                token => true
+            },
+            Common#{
+                module => openai_beta_agents_history_stores_sessions,
+                function => list,
+                args => [<<"store/fixture">>, #{limit => 1}],
+                method => <<"GET">>,
+                path => <<HistoryRoot/binary, "/store%2Ffixture/sessions">>,
+                query => <<"limit=1">>,
+                result => Session,
+                mode => beta_agents_history_stores_sessions_list,
+                page => true,
+                token => true
+            },
+            Common#{
+                module => openai_beta_agents_memory_stores_notes,
+                function => list,
+                args => [<<"store/fixture">>, #{limit => 1}],
+                method => <<"GET">>,
+                path => NotesRoot,
+                query => <<"limit=1">>,
+                result => NoteMetadata,
+                mode => beta_agents_memory_notes_list,
+                page => true
+            },
+            Common#{
+                module => openai_beta_agents_sessions_outcome_evaluations,
+                function => list,
+                args => [EvaluationIDs, #{limit => 1, order => <<"asc">>}],
+                method => <<"GET">>,
+                path => EvaluationsRoot,
+                query => <<"limit=1&order=asc">>,
+                result => Evaluation,
+                mode => beta_agents_outcome_evaluations_list,
+                page => true
+            }
+        ].
+
+-doc "History/memory tools use the correct request union and returned Agent/Session casts, including nullable defaults and persistent reasoning.".
+store_tool_models(Config) ->
+    Existing = rows(Config),
+    AgentRow = hd([Row || Row <- Existing, maps:get(<<"name">>, Row) =:= <<"beta.agents.create">>]),
+    SessionRow = hd([
+        Row
+     || Row <- Existing, maps:get(<<"name">>, Row) =:= <<"beta.agents.sessions.create">>
+    ]),
+    Tools = [
+        #{<<"type">> => <<"memory">>, <<"store_id">> => omit},
+        #{<<"type">> => <<"history">>},
+        #{
+            <<"type">> => <<"memory">>,
+            <<"instructions">> => null,
+            <<"memory_store_id">> => <<"memory_fixture">>,
+            <<"store_id">> => <<"store_fixture">>
+        }
+    ],
+    WireTools = [maps:remove(<<"store_id">>, hd(Tools)) | tl(Tools)],
+    Agent = (maps:get(<<"expected">>, AgentRow))#{
+        <<"tools">> => WireTools,
+        <<"reasoning">> => #{<<"effort">> => <<"persistent">>}
+    },
+    InitialSession = maps:get(<<"expected">>, SessionRow),
+    Session = InitialSession#{
+        <<"agent">> => (maps:get(<<"agent">>, InitialSession))#{<<"tools">> => WireTools}
+    },
+    lists:foreach(
+        fun(Kind) ->
+            configuration_exchange(
+                Kind,
+                beta_agents_create,
+                <<"POST">>,
+                <<"/v1/agents">>,
+                <<>>,
+                #{model => <<"model_fixture">>, tools => Tools},
+                #{<<"model">> => <<"model_fixture">>, <<"tools">> => WireTools},
+                Agent,
+                fun(Client, Params, Options) ->
+                    openai_beta_agents:create(Client, Params, Options)
+                end
+            ),
+            configuration_exchange(
+                Kind,
+                beta_agents_sessions_create,
+                <<"POST">>,
+                <<"/v1/agents/sessions">>,
+                <<>>,
+                #{agent => #{tools => Tools}},
+                #{<<"agent">> => #{<<"tools">> => WireTools}},
+                Session,
+                fun(Client, Params, Options) ->
+                    openai_beta_agents_sessions:create(Client, Params, Options)
+                end
+            )
+        end,
+        [normal, raw, body]
+    ),
+    lists:foreach(
+        fun({Mode, Data, Path}) ->
+            {ok, Response} = openai_response:construct(Data, Mode),
+            Defaulted = openai_response:to_map(Response, #{exclude_unset => false}),
+            Owner =
+                case Path of
+                    root -> Defaulted;
+                    agent -> maps:get(<<"agent">>, Defaulted)
+                end,
+            [Memory, History, Configured] = maps:get(<<"tools">>, Owner),
+            ?assertEqual(
+                #{
+                    <<"type">> => <<"memory">>,
+                    <<"instructions">> => null,
+                    <<"store_id">> => null,
+                    <<"memory_store_id">> => null
+                },
+                Memory
+            ),
+            ?assertEqual(#{<<"type">> => <<"history">>, <<"store_id">> => null}, History),
+            ?assertEqual(lists:nth(3, WireTools), Configured)
+        end,
+        [{beta_agents_create, Agent, root}, {beta_agents_sessions_create, Session, agent}]
+    ).
+
+-doc "New named configuration fields, optional session environment and initial outcome events preserve wire null/omission without implicit setup.".
+configuration_fields(Config) ->
+    Existing = rows(Config),
+    AgentRow = hd([Row || Row <- Existing, maps:get(<<"name">>, Row) =:= <<"beta.agents.create">>]),
+    SessionRow = hd([
+        Row
+     || Row <- Existing, maps:get(<<"name">>, Row) =:= <<"beta.agents.sessions.create">>
+    ]),
+    Agent = maps:get(<<"expected">>, AgentRow),
+    Session = (maps:get(<<"expected">>, SessionRow))#{
+        <<"expires_after">> => #{<<"anchor">> => <<"last_active_at">>, <<"minutes">> => 5}
+    },
+    Outcome = #{
+        type => <<"agent.session.input.set_outcome">>,
+        outcome => #{
+            input => [
+                #{type => <<"input_text">>, text => <<"synthetic criteria">>, absent => omit}
+            ],
+            max_iterations => 1,
+            model => <<"model_fixture">>
+        }
+    },
+    OutcomeWire = #{
+        <<"type">> => <<"agent.session.input.set_outcome">>,
+        <<"outcome">> => #{
+            <<"input">> => [
+                #{<<"type">> => <<"input_text">>, <<"text">> => <<"synthetic criteria">>}
+            ],
+            <<"max_iterations">> => 1,
+            <<"model">> => <<"model_fixture">>
+        }
+    },
+    Cases = [
+        {beta_agents_sessions_create, <<"POST">>, <<"/v1/agents/sessions">>, <<>>, #{}, #{},
+            Session, fun(C, P, O) ->
+                openai_beta_agents_sessions:create(C, P, O)
+            end},
+        {beta_agents_sessions_create, <<"POST">>, <<"/v1/agents/sessions">>, <<>>,
+            #{
+                access_programs => #{cyber => <<"standard">>},
+                events => [Outcome],
+                expires_after => #{anchor => <<"last_active_at">>, minutes => 5},
+                environment => omit,
+                agent => #{
+                    model => <<"model_fixture">>,
+                    default_environment => #{type => <<"none">>, unused => omit}
+                }
+            },
+            #{
+                <<"access_programs">> => #{<<"cyber">> => <<"standard">>},
+                <<"events">> => [OutcomeWire],
+                <<"expires_after">> => #{<<"anchor">> => <<"last_active_at">>, <<"minutes">> => 5},
+                <<"agent">> => #{
+                    <<"model">> => <<"model_fixture">>,
+                    <<"default_environment">> => #{<<"type">> => <<"none">>}
+                }
+            },
+            Session, fun(C, P, O) ->
+                openai_beta_agents_sessions:create(C, P, O)
+            end},
+        {beta_agents_sessions_create, <<"POST">>, <<"/v1/agents/sessions">>, <<>>,
+            #{events => null, expires_after => null},
+            #{<<"events">> => null, <<"expires_after">> => null}, Session, fun(C, P, O) ->
+                openai_beta_agents_sessions:create(C, P, O)
+            end},
+        {page, <<"GET">>, <<"/v1/agents/sessions">>, <<"fleet_id=fleet_fixture">>,
+            #{fleet_id => <<"fleet_fixture">>}, undefined,
+            #{<<"data">> => [Session], <<"has_more">> => false}, fun(C, P, O) ->
+                openai_beta_agents_sessions:list(C, P, O)
+            end},
+        {beta_agents_sessions_update, <<"POST">>, <<"/v1/agents/sessions/session_fixture">>, <<>>,
+            #{access_programs => null, expires_after => null, vault_ids => []},
+            #{<<"access_programs">> => null, <<"expires_after">> => null, <<"vault_ids">> => []},
+            Session, fun(C, P, O) ->
+                openai_beta_agents_sessions:update(C, <<"session_fixture">>, P, O)
+            end},
+        {beta_agents_sessions_update, <<"POST">>, <<"/v1/agents/sessions/session_fixture">>, <<>>,
+            #{
+                access_programs => #{cyber => null},
+                expires_after => #{anchor => <<"last_active_at">>, minutes => 5},
+                vault_ids => omit
+            },
+            #{
+                <<"access_programs">> => #{<<"cyber">> => null},
+                <<"expires_after">> => #{<<"anchor">> => <<"last_active_at">>, <<"minutes">> => 5}
+            },
+            Session, fun(C, P, O) ->
+                openai_beta_agents_sessions:update(C, <<"session_fixture">>, P, O)
+            end},
+        {none, <<"POST">>, <<"/v1/agents/sessions/session_fixture/events">>, <<>>,
+            #{events => [Outcome]}, #{<<"events">> => [OutcomeWire]}, null, fun(C, P, O) ->
+                openai_beta_agents_sessions_events:create(C, <<"session_fixture">>, P, O)
+            end}
+    ],
+    lists:foreach(
+        fun(Kind) ->
+            lists:foreach(
+                fun({Mode, Method, Path, Query, Params, Expected, Response, Call}) ->
+                    configuration_exchange(
+                        Kind, Mode, Method, Path, Query, Params, Expected, Response, Call
+                    )
+                end,
+                Cases
+            ),
+            lists:foreach(
+                fun(Environment) ->
+                    WireEnvironment =
+                        case Environment of
+                            Value when is_map(Value) ->
+                                #{<<"default_environment">> => #{<<"type">> => <<"none">>}};
+                            null ->
+                                #{<<"default_environment">> => null};
+                            omit ->
+                                #{}
+                        end,
+                    configuration_exchange(
+                        Kind,
+                        beta_agents_create,
+                        <<"POST">>,
+                        <<"/v1/agents">>,
+                        <<>>,
+                        #{model => <<"model_fixture">>, default_environment => Environment},
+                        WireEnvironment#{<<"model">> => <<"model_fixture">>},
+                        Agent,
+                        fun(C, P, O) ->
+                            openai_beta_agents:create(C, P, O)
+                        end
+                    ),
+                    configuration_exchange(
+                        Kind,
+                        beta_agents_update,
+                        <<"POST">>,
+                        <<"/v1/agents/agent_fixture">>,
+                        <<>>,
+                        #{default_environment => Environment},
+                        WireEnvironment,
+                        Agent,
+                        fun(C, P, O) ->
+                            openai_beta_agents:update(C, <<"agent_fixture">>, P, O)
+                        end
+                    )
+                end,
+                [#{type => <<"none">>, unused => omit}, null, omit]
+            )
+        end,
+        [normal, raw, body]
+    ).
+
+configuration_exchange(Kind, Mode, Method, Path, Query, Params, Expected, Response, Call) ->
+    Row = #{
+        <<"request">> => #{<<"path">> => Path},
+        <<"streaming">> => false,
+        <<"mode">> => atom_to_binary(Mode),
+        <<"page">> =>
+            case Mode of
+                page -> <<"cursor">>;
+                _ -> null
+            end,
+        <<"body">> => iolist_to_binary(json:encode(Response))
+    },
+    with(Row, 200, fun(Client) ->
+        {ok, Container} = Call(Client, Params, options(Row, Kind)),
+        store_wire(Method, Path, Query, Expected),
+        try
+            Parsed = parse(Row, Kind, Container),
+            Actual =
+                case Mode of
+                    page -> openai_page:to_map(Parsed);
+                    none -> Parsed;
+                    _ -> openai_response:to_map(Parsed)
+                end,
+            ?assertEqual(Response, Actual)
+        after
+            case Kind of
+                body -> ok = openai_body:release(Container);
+                _ -> ok
+            end
+        end
+    end).
 
 methods(Config) ->
     lists:foreach(
@@ -1329,6 +1996,12 @@ callback_modes(Config) ->
     ).
 
 required_arguments(Config) ->
+    {ok, ContractBytes} = file:read_file(
+        filename:join(
+            proplists:get_value(data_dir, Config), "required-contract-changes.json"
+        )
+    ),
+    Changes = maps:get(<<"required_fields">>, json:decode(ContractBytes)),
     Parent = self(),
     {ok, Client} = openai:new(#{
         api_key => fun() ->
@@ -1342,7 +2015,9 @@ required_arguments(Config) ->
     try
         lists:foreach(
             fun(Row) ->
-                Required = maps:get(<<"required_fields">>, Row),
+                Required = maps:get(
+                    maps:get(<<"name">>, Row), Changes, maps:get(<<"required_fields">>, Row)
+                ),
                 case [Field || Field <- Required, lists:member(Field, maps:get(<<"keys">>, Row))] of
                     [] ->
                         ok;
@@ -1461,3 +2136,7 @@ observation_eof(Config) ->
             end
         end
     ).
+
+%% Deliberately invalid arguments cross the public type boundary.
+boundary_call(Module, Function, Arguments) ->
+    apply(Module, Function, Arguments).

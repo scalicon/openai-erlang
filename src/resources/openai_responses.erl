@@ -83,6 +83,8 @@ parse(Client, Params, Options) ->
 -type create_params() :: #{
     access_programs => optional(typed_object()),
     background => optional(boolean() | null),
+    background_options => optional(typed_object()),
+    storage_routing => optional(typed_object() | null),
     context_management => optional([json_object()] | null),
     conversation => optional(binary() | json_object() | null),
     image => optional(json_object()),
@@ -143,6 +145,9 @@ parse(Client, Params, Options) ->
     stream => optional(boolean() | null)
 }.
 -type compact_params() :: #{
+    reasoning => optional(typed_object() | null),
+    safety_identifier => optional(binary() | null),
+    tools => optional([typed_object()]),
     model := binary() | null,
     image => optional(typed_object()),
     input => optional(binary() | [input_item()] | null),
@@ -520,12 +525,26 @@ parameter_value(input, Items) when is_list(Items) ->
     [input_item(Item) || Item <- Items];
 parameter_value(text, Value) ->
     typed(Value, #{<<"format">> => format});
+parameter_value(tools, Value) ->
+    Shape = maps:get(
+        <<"tools">>,
+        openai_resource_schema:fields(
+            <<"openai.types.responses.response_input_item_param:AdditionalTools">>
+        )
+    ),
+    case openai_request:typed_json(Value, Shape) of
+        {ok, Transformed} -> Transformed;
+        {error, _} -> throw(invalid_argument)
+    end;
+parameter_value(reasoning, Value) ->
+    typed(Value, #{<<"experimental">> => reasoning_experimental});
 parameter_value(Key, Value) when
-    Key =:= reasoning;
     Key =:= access_programs;
     Key =:= prompt;
     Key =:= prompt_cache_options;
-    Key =:= stream_options
+    Key =:= stream_options;
+    Key =:= background_options;
+    Key =:= storage_routing
 ->
     typed(Value, #{});
 parameter_value(_, Value) ->
@@ -533,6 +552,20 @@ parameter_value(_, Value) ->
 
 input_item(#{<<"type">> := <<"message">>} = Item) ->
     typed(Item, #{<<"content">> => content});
+input_item(#{<<"type">> := Type} = Item) when
+    Type =:= <<"configuration_update">>; Type =:= <<"web_search_call">>
+->
+    Schema =
+        case Type of
+            <<"configuration_update">> ->
+                <<"openai.types.responses.response_configuration_update_item_param_param:ResponseConfigurationUpdateItemParamParam">>;
+            <<"web_search_call">> ->
+                <<"openai.types.responses.response_function_web_search_param:ResponseFunctionWebSearchParam">>
+        end,
+    case openai_request:typed_json(Item, Schema) of
+        {ok, Transformed} -> Transformed;
+        {error, _} -> throw(invalid_argument)
+    end;
 input_item(#{<<"role">> := _, <<"content">> := _} = Item) ->
     typed(Item, #{<<"content">> => content});
 input_item(Item) ->
@@ -556,6 +589,10 @@ typed(Value, Children) when is_map(Value) ->
 typed(Value, _) ->
     Value.
 
+nested(Value, reasoning_experimental) ->
+    typed(Value, #{<<"persistent">> => reasoning_persistent});
+nested(Value, reasoning_persistent) ->
+    typed(Value, #{});
 nested(Items, content) when is_list(Items) ->
     [
         case Item of
@@ -593,6 +630,9 @@ body_names(responses) ->
     names();
 body_names(compaction) ->
     [
+        reasoning,
+        safety_identifier,
+        tools,
         model,
         image,
         input,
@@ -621,6 +661,8 @@ body_names(input_token_count) ->
 
 names() ->
     [
+        background_options,
+        storage_routing,
         access_programs,
         background,
         context_management,

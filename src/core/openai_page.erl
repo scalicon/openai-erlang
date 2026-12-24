@@ -34,6 +34,13 @@
 -type kind() :: single | cursor | conversation_cursor | next_cursor | token.
 -type item_mode() ::
     webhooks_list
+    | admin_webhooks_list
+    | admin_health_rules_list
+    | beta_agents_memory_stores_list
+    | beta_agents_history_stores_list
+    | beta_agents_history_stores_sessions_list
+    | beta_agents_memory_notes_list
+    | beta_agents_outcome_evaluations_list
     | beta_agent_event
     | beta_response_event
     | beta_agents_create
@@ -111,15 +118,6 @@
     | model
     | voice_consent
     | batch
-    | grader_run_response
-    | grader_validate_response
-    | permission_create_response
-    | permission_retrieve_response
-    | permission_list_response
-    | permission_delete_response
-    | fine_tuning_job
-    | fine_tuning_job_event
-    | fine_tuning_job_checkpoint
     | vector_store
     | vector_store_deleted
     | vector_store_search_response
@@ -127,7 +125,6 @@
     | vector_store_file_deleted
     | file_content_response
     | vector_store_file_batch
-    | completion
     | container_create_response
     | container_list_response
     | container_retrieve_response
@@ -346,15 +343,6 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
             model,
             voice_consent,
             batch,
-            grader_run_response,
-            grader_validate_response,
-            permission_create_response,
-            permission_retrieve_response,
-            permission_list_response,
-            permission_delete_response,
-            fine_tuning_job,
-            fine_tuning_job_event,
-            fine_tuning_job_checkpoint,
             vector_store,
             vector_store_deleted,
             vector_store_search_response,
@@ -362,7 +350,6 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
             vector_store_file_deleted,
             file_content_response,
             vector_store_file_batch,
-            completion,
             container_create_response,
             container_list_response,
             container_retrieve_response,
@@ -454,6 +441,13 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
             beta_agent_event,
             beta_response_event,
             webhooks_list,
+            admin_webhooks_list,
+            admin_health_rules_list,
+            beta_agents_memory_stores_list,
+            beta_agents_history_stores_list,
+            beta_agents_history_stores_sessions_list,
+            beta_agents_memory_notes_list,
+            beta_agents_outcome_evaluations_list,
             deleted_skill_version,
             admin_admin_api_keys_create,
             admin_admin_api_keys_delete,
@@ -770,9 +764,14 @@ metadata(_) ->
 has_next_page(
     #{'$openai_page' := true, data := D, context := #{options := #{page_kind := Kind}}} = Page
 ) ->
+    %% TokenPage explicitly permits an empty page when has_more is true. With
+    %% absent/null has_more it keeps the base-page empty-data stopping rule.
+    EmptyStops =
+        not truthy(maps:get(<<"data">>, D, null)) andalso
+            not (Kind =:= token andalso maps:get(<<"has_more">>, D, null) =:= true),
     case
         (Kind =/= single andalso maps:get(<<"has_more">>, D, null) =:= false) orelse
-            not truthy(maps:get(<<"data">>, D, null))
+            EmptyStops
     of
         true ->
             false;

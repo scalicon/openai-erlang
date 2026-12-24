@@ -1087,7 +1087,9 @@ network_reply(
     #{operation := {open, From}} = S
 ) ->
     {ok, Decoder} = openai_content:new(H, unbounded),
-    Meta = #{status => Status, headers => H, request_id => header(<<"x-request-id">>, H)},
+    Meta = (maps:with([call_summary], Http))#{
+        status => Status, headers => H, request_id => header(<<"x-request-id">>, H)
+    },
     New = maps:without([client, request], S#{
         network := Net,
         decoder := Decoder,

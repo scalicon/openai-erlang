@@ -59,6 +59,7 @@ One driver owns one operation while a connection worker remains the Gun owner.
     headers := headers(),
     body := binary(),
     trailers := headers(),
+    call_summary => map(),
     request_id => binary(),
     raw_response => binary(),
     stream_cursor => openai_stream:stream()
@@ -83,6 +84,7 @@ One driver owns one operation while a connection worker remains the Gun owner.
     coordinator := pid(),
     context := reference(),
     from := gen_server:from() | {http_reply, reference()} | undefined,
+    retry_control => reference(),
     owner := pid(),
     overrides := openai_client:options(),
     owner_monitor := reference(),
@@ -92,6 +94,13 @@ One driver owns one operation while a connection worker remains the Gun owner.
     original_config => openai_client:config(),
     max_retries => non_neg_integer(),
     retries_taken := non_neg_integer(),
+    attempts_sent := non_neg_integer(),
+    waited_ms := non_neg_integer(),
+    wait_start => integer(),
+    pending_rate_limit => integer(),
+    pending_response => result(),
+    save_limit => non_neg_integer(),
+    stop_reason => atom(),
     retry_deadline => integer(),
     interrupted := boolean(),
     wire => openai_request:wire(),
@@ -275,16 +284,46 @@ execute(Client, Request, Options, Started) ->
                 {ok, Pid} ->
                     %% The driver enforces operation and cleanup timers. A caller
                     %% timeout would otherwise race cleanup or reintroduce a cap.
-                    try
-                        gen_server:call(Pid, execute, infinity)
-                    catch
-                        exit:Reason -> execute_error(Reason)
+                    case openai_client:retry_check(Client) of
+                        undefined ->
+                            try
+                                gen_server:call(Pid, execute, infinity)
+                            catch
+                                exit:Reason -> execute_error(Reason)
+                            end;
+                        Check ->
+                            Alias = monitor(process, Pid, [{alias, demonitor}]),
+                            try
+                                Pid ! {http_execute, self(), Alias, controlled},
+                                controlled_reply(Pid, Alias, Check)
+                            after
+                                demonitor(Alias, [flush])
+                            end
                     end;
                 {error, _} ->
                     error_result(internal_error)
             end;
         Error ->
             Error
+    end.
+
+%% Run the predicate on the cursor owner. Never copy its ledger or callback to the driver.
+controlled_reply(Pid, Alias, Check) ->
+    receive
+        {http_reply, Alias, Result} ->
+            Result;
+        {'DOWN', Alias, process, Pid, Reason} ->
+            execute_error({Reason, {gen_server, call, []}});
+        {retry_check, Alias, Ref} ->
+            Stop =
+                try Check() of
+                    false -> false;
+                    _ -> true
+                catch
+                    _:_ -> true
+                end,
+            Pid ! {Ref, Stop},
+            controlled_reply(Pid, Alias, Check)
     end.
 
 execute_error({noproc, {gen_server, call, _}}) ->
@@ -335,6 +374,8 @@ init(#{
         bytes => 0,
         redirects => 0,
         retries_taken => 0,
+        attempts_sent => 0,
+        waited_ms => 0,
         interrupted => false
     },
     try
@@ -514,14 +555,31 @@ loop(#{stage := Stage, deadline := Deadline} = State) ->
         true when Stage =:= finishing -> report(State, error_result(cleanup_timeout));
         true when Stage =:= credential_cleanup -> report(State, error_result(cleanup_timeout));
         true when Stage =:= backoff ->
+            ok = retry_check(State),
             case openai_timeout:remaining(Deadline) of
                 0 ->
                     loop(interrupt_result(timeout_result(total), State));
+                _ when is_map_key(pending_rate_limit, State) ->
+                    case now_ms() >= maps:get(pending_rate_limit, State) of
+                        true ->
+                            report_buffered(
+                                State#{stop_reason => retry_delay_exceeded},
+                                maps:get(upload_retry_result, State)
+                            );
+                        false ->
+                            loop(
+                                reset_upload(
+                                    maps:get(original_config, State),
+                                    maps:remove(retry_deadline, State#{waited_ms := waited(State)}),
+                                    credentials
+                                )
+                            )
+                    end;
                 _ ->
                     loop(
                         reset_upload(
                             maps:get(original_config, State),
-                            maps:remove(retry_deadline, State),
+                            maps:remove(retry_deadline, State#{waited_ms := waited(State)}),
                             credentials
                         )
                     )
@@ -533,6 +591,8 @@ loop(#{stage := Stage, deadline := Deadline} = State) ->
                 {http_execute, Owner, Alias} when
                     Owner =:= map_get(owner, State), is_reference(Alias)
                 ->
+                    report(State#{from := {http_reply, Alias}}, timeout_result(total));
+                {http_execute, Owner, Alias, controlled} when Owner =:= map_get(owner, State) ->
                     report(State#{from := {http_reply, Alias}}, timeout_result(total));
                 {'DOWN', M, process, _, _} when
                     M =:= map_get(owner_monitor, State); M =:= map_get(coordinator_monitor, State)
@@ -623,9 +683,12 @@ dispatch({upload_reset_failed, P, Tag}, #{upload_worker := {P, _, Tag}} = State)
     interrupt_result(error_result(upload_source_failed), State);
 dispatch({upload_failed, P, Tag}, #{upload_worker := {P, _, Tag}} = State) ->
     interrupt_result(error_result(upload_source_failed), State);
+%% Gun may retire the stream before the upload worker observes upload_pause.
+%% Once final headers arrive, response processing owns completion, including
+%% any read failure. A late write barrier cannot replace that response.
 dispatch(
-    {upload_transport_failed, P, Tag}, #{upload_worker := {P, _, Tag}, stage := finishing} = State
-) ->
+    {upload_transport_failed, P, Tag}, #{upload_worker := {P, _, Tag}, stage := Stage} = State
+) when Stage =:= finishing; is_map_key(cookie_response, State); is_map_key(status, State) ->
     State;
 dispatch({upload_transport_failed, P, Tag}, #{upload_worker := {P, _, Tag}} = State) ->
     finish(error_result(connection_error), false, State);
@@ -652,6 +715,10 @@ dispatch(
     #{request := #{ref := Ref}, sse := _} = State
 ) ->
     sse_call(Action, From, State);
+dispatch({http_execute, Owner, Alias, controlled}, #{owner := Owner, stage := waiting} = State) when
+    is_reference(Alias)
+->
+    execute_request({http_reply, Alias}, State#{retry_control => Alias});
 dispatch(
     {http_execute, Owner, Alias}, #{owner := Owner, stage := waiting} = State
 ) when is_reference(Alias) ->
@@ -868,6 +935,8 @@ key_credentials(Config, State) ->
             before_acquire(Config#{api_key := selected_key(Config, State)}, State)
     end.
 
+credential_complete({error, #{retry_refused := true}}, #{pending_response := Last} = State) ->
+    finish(Last, false, State#{interrupted := true, stop_reason => retry_delay_exceeded});
 credential_complete({error, _} = Error, State) ->
     finish(Error, false, State);
 credential_complete(_, #{auth_invalidate_only := true} = State) ->
@@ -953,6 +1022,7 @@ workload_wire(Config, State, #{headers := Headers} = Wire) ->
                         case Source0 of
                             #{kind := x509} ->
                                 Source0#{
+                                    retry_budget => exchange_budget(State),
                                     options => #{resolved_transport => maps:get(transport, Config)},
                                     timeout => maps:get(timeouts, State),
                                     max_retries => maps:get(max_retries, Config, 2)
@@ -980,6 +1050,13 @@ workload_wire(Config, State, #{headers := Headers} = Wire) ->
                     }
             end
     end.
+
+exchange_budget(#{pending_rate_limit := End}) ->
+    {pending, End};
+exchange_budget(#{attempts_sent := 0, overrides := #{rate_limit_budget := {End, _}}}) ->
+    {initial, End};
+exchange_budget(_) ->
+    none.
 
 -spec workload_token(map(), workload_request()) ->
     {ok, binary() | openai_sigv4:credentials() | openai_google_auth:credential()}
@@ -1488,11 +1565,17 @@ send_request(
             false -> ok
         end,
     New = State#{lease => Lease, gun_monitor => monitor(process, Gun)},
-    case {Deadline > now_ms(), lifecycle_message(New)} of
+    Now = now_ms(),
+    case {Deadline > Now, lifecycle_message(New)} of
         {false, _} ->
             interrupt_result(timeout_result(total), New);
         {_, {stop, Kind}} ->
             interrupt(Kind, New);
+        {true, continue} when map_get(pending_rate_limit, New) =< Now ->
+            finish(maps:get(pending_response, New), false, New#{
+                interrupted := true,
+                stop_reason => retry_delay_exceeded
+            });
         {true, continue} ->
             case maps:get(write, maps:get(timeouts, State)) of
                 0 ->
@@ -1507,7 +1590,10 @@ send_request(
                             body => Body
                         },
                         Lease,
-                        New
+                        maps:without(
+                            [pending_rate_limit, pending_response],
+                            New#{attempts_sent := maps:get(attempts_sent, New) + 1}
+                        )
                     )
             end
     end.
@@ -1621,6 +1707,14 @@ response_message(
                 ?MAX_BODY_BYTES
         end,
     case buffered_budget(Data, Limit, Size, State) of
+        {error, #{kind := body_too_large}} when is_map_key(save_limit, State) ->
+            finish(
+                {ok, #{
+                    status => 429, headers => maps:get(headers, State), body => <<>>, trailers => []
+                }},
+                false,
+                maps:remove(save_limit, State#{chunks := [], bytes := 0})
+            );
         {error, Error} ->
             interrupt_result({error, Error}, State);
         {ok, Bounded} ->
@@ -1692,7 +1786,16 @@ response_message(_, State) ->
 buffered_budget(_, Limit, Size, _) when is_integer(Limit), Size > Limit ->
     error_result(body_too_large);
 buffered_budget(Data, _, _, #{options := Options} = State) ->
-    Limits = maps:get(body_limits, Options, #{}),
+    Initial = maps:get(body_limits, Options, #{}),
+    Limits =
+        case maps:find(save_limit, State) of
+            error ->
+                Initial;
+            {ok, Save} when is_map(Initial) ->
+                Initial#{decoded_bytes => min(Save, maps:get(decoded_bytes, Initial, null))};
+            {ok, Save} ->
+                #{decoded_bytes => Save}
+        end,
     case is_map(Limits) andalso is_integer(maps:get(decoded_bytes, Limits, null)) of
         false ->
             {ok, State};
@@ -1755,11 +1858,18 @@ response_headers(
                     not (Status =:= 401 andalso maps:is_key(workload_token, State)) andalso
                     maps:get(body_stream, maps:get(options, State), false) andalso
                     maps:get(retries_taken, State) < maps:get(max_retries, State, 0) andalso
-                    openai_retry:eligible(
+                    retry_eligible(
                         {ok, #{status => Status, headers => Headers, body => <<>>, trailers => []}},
-                        erlang:system_time(millisecond)
+                        State
                     ),
+            Save =
+                case {Status, maps:get(rate_limit_budget, maps:get(overrides, State), undefined)} of
+                    {429, {_, undefined}} -> 4194304;
+                    {429, {_, Bytes}} -> Bytes;
+                    _ -> 0
+                end,
             case {RetryUnread, Fin} of
+                {true, nofin} when Save > 0 -> New#{save_limit => Save};
                 {true, _} ->
                     finish(
                         {ok, #{status => Status, headers => Headers, body => <<>>, trailers => []}},
@@ -1929,7 +2039,7 @@ finished(State) ->
                     case
                         not maps:get(interrupted, State) andalso
                             maps:get(retries_taken, State) < maps:get(max_retries, State, 0) andalso
-                            openai_retry:eligible(Result, erlang:system_time(millisecond))
+                            retry_eligible(Result, State)
                     of
                         true ->
                             case
@@ -2023,6 +2133,36 @@ clear_attempt(State) ->
 
 %% A retry starts from original input, never from the final redirect's wire/config.
 %% Reaching here confirms checkin or destructive release of the previous attempt.
+retry_eligible({ok, #{status := 429, headers := Headers}}, #{overrides := #{rate_limit_budget := _}}) ->
+    header(<<"x-should-retry">>, Headers) =/= <<"false">> andalso
+        openai_retry:retry_after(Headers, erlang:system_time(millisecond)) =/= excessive;
+retry_eligible(Result, _) ->
+    openai_retry:eligible(Result, erlang:system_time(millisecond)).
+
+retry_check(
+    #{
+        retry_control := Alias,
+        owner_monitor := Owner,
+        coordinator_monitor := Coordinator,
+        coordinator := Client,
+        deadline := Deadline
+    } = State
+) ->
+    Ref = make_ref(),
+    Alias ! {retry_check, Alias, Ref},
+    receive
+        {Ref, false} -> ok;
+        {Ref, true} -> report_buffered(State, error_result(cancelled));
+        {http_stop, Kind} -> report_buffered(State, error_result(Kind));
+        {'DOWN', Owner, process, _, _} -> report_buffered(State, error_result(cancelled));
+        {'DOWN', Coordinator, process, _, _} -> report_buffered(State, error_result(closed));
+        {'EXIT', Client, _} -> report_buffered(State, error_result(closed))
+    after openai_timeout:remaining(Deadline) ->
+        report_buffered(State, timeout_result(total))
+    end;
+retry_check(_) ->
+    ok.
+
 backoff(State) ->
     Headers =
         case maps:get(final, State) of
@@ -2030,8 +2170,68 @@ backoff(State) ->
             _ -> []
         end,
     Taken = maps:get(retries_taken, State),
-    Delay = openai_retry:delay_ms(
+    Ordinary = openai_retry:delay_ms(
         Taken, Headers, erlang:system_time(millisecond), 1.0 - rand:uniform()
+    ),
+    Hint = openai_retry:retry_after(Headers, erlang:system_time(millisecond)),
+    {Delay, BudgetState} =
+        case
+            {
+                maps:get(final, State),
+                maps:get(rate_limit_budget, maps:get(overrides, State), undefined)
+            }
+        of
+            {{ok, #{status := 429}}, {End, _}} ->
+                Wait =
+                    case is_number(Hint) andalso Hint > 0 of
+                        true -> ceil(Hint);
+                        false -> Ordinary
+                    end,
+                case now_ms() + Wait >= End of
+                    true ->
+                        report_buffered(
+                            State#{stop_reason => retry_delay_exceeded}, maps:get(final, State)
+                        );
+                    false ->
+                        {Wait, State#{
+                            pending_rate_limit => End, pending_response => maps:get(final, State)
+                        }}
+                end;
+            _ ->
+                {Ordinary, maps:remove(pending_rate_limit, State)}
+        end,
+    Source =
+        case is_number(Hint) andalso Hint > 0 of
+            false ->
+                backoff;
+            true ->
+                case openai_retry:numeric(header(<<"retry-after-ms">>, Headers), 1) of
+                    absent -> <<"retry-after">>;
+                    _ -> <<"retry-after-ms">>
+                end
+        end,
+    Reason =
+        case maps:get(final, State) of
+            {ok, _} -> http;
+            {error, #{kind := timeout}} -> timeout;
+            _ -> connection
+        end,
+    observe(
+        on_retry,
+        (observation(State))#{
+            attempt => Taken + 1,
+            next_attempt => Taken + 2,
+            max_attempts => maps:get(max_retries, State) + 1,
+            reason => Reason,
+            server_delay =>
+                case is_number(Hint) of
+                    true -> Hint / 1000;
+                    false -> null
+                end,
+            planned_delay => Delay / 1000,
+            delay_source => Source
+        },
+        State
     ),
     case maps:find(gun_monitor, State) of
         {ok, M} -> demonitor(M, [flush]);
@@ -2053,15 +2253,18 @@ backoff(State) ->
             credential_result,
             auth_invalidate,
             workload_token,
-            provider_definition
+            provider_definition,
+            save_limit
         ],
-        State
+        BudgetState
     ),
+    ok = retry_check(State),
     New#{
         upload_retry_result => maps:get(final, State),
         stage := backoff,
         auth_replayed => false,
         retry_deadline => now_ms() + Delay,
+        wait_start => now_ms(),
         retries_taken := Taken + 1,
         attempt := make_ref(),
         redirects := 0,
@@ -2279,9 +2482,106 @@ report_buffered(
             {ok, Worker} ->
                 upload_cleanup(Worker, State, Result)
         end,
-    http_reply(From, Final),
+    Summary = summary(State, Final),
+    observe(on_call_finished, Summary, State),
+    http_reply(
+        From,
+        case Final of
+            {ok, Http} -> {ok, Http#{call_summary => Summary}};
+            _ -> Final
+        end
+    ),
     Coordinator ! {http_result_sent, Ref, self()},
     exit(normal).
+
+waited(#{stage := backoff, wait_start := Start, waited_ms := Waited}) ->
+    Waited + max(0, now_ms() - Start);
+waited(State) ->
+    maps:get(waited_ms, State).
+
+observation(State) ->
+    #{
+        call_id => maps:get(ref, maps:get(request, State)),
+        status_code => maps:get(status, State, null),
+        request_id => header(<<"x-request-id">>, maps:get(headers, State, []))
+    }.
+
+summary(State, Result) ->
+    Sent = maps:get(attempts_sent, State),
+    Outcome =
+        case Result of
+            {ok, #{status := S}} when S < 300 -> success;
+            {error, #{kind := cancelled}} -> cancelled;
+            _ -> error
+        end,
+    Reason =
+        case Outcome of
+            error ->
+                case openai_retry:eligible(Result, erlang:system_time(millisecond)) of
+                    false ->
+                        non_retryable;
+                    true ->
+                        case maps:get(retries_taken, State) >= maps:get(max_retries, State, 0) of
+                            true -> retries_exhausted;
+                            false -> streaming_body
+                        end
+                end;
+            _ ->
+                Outcome
+        end,
+    Observed =
+        case Result of
+            {ok, #{status := Status, headers := Headers}} ->
+                observation(State#{status => Status, headers => Headers});
+            _ ->
+                observation(State)
+        end,
+    Observed#{
+        outcome => Outcome,
+        stop_reason => maps:get(stop_reason, State, Reason),
+        attempts_sent => Sent,
+        retries_sent => max(0, Sent - 1),
+        total_wait => waited(State) / 1000,
+        elapsed => (now_ms() - maps:get(started, State)) / 1000
+    }.
+
+%% Observer exceptions are isolated. Cancellation still belongs to the HTTP driver.
+observe(Key, Event, State) ->
+    Config = maps:get(original_config, State, #{}),
+    case maps:get(Key, Config, null) of
+        Callback when is_function(Callback, 1), not is_map_key(auth_io, Config) ->
+            {Pid, M, Ref} = openai_credentials:start(fun() ->
+                Callback(Event),
+                <<"observed">>
+            end),
+            #{owner_monitor := OM, coordinator_monitor := CM, coordinator := Client} = State,
+            receive
+                {'DOWN', M, process, Pid, _} ->
+                    ok;
+                {http_stop, _} = Stop ->
+                    self() ! Stop,
+                    stop_observer(Pid, M);
+                {'DOWN', Monitor, process, _, _} = Down when Monitor =:= OM; Monitor =:= CM ->
+                    self() ! Down,
+                    stop_observer(Pid, M);
+                {'EXIT', Client, _} = Exit ->
+                    self() ! Exit,
+                    stop_observer(Pid, M)
+            after openai_timeout:remaining(maps:get(deadline, State)) -> stop_observer(Pid, M)
+            end,
+            receive
+                {credential_result, Pid, Ref, _} -> ok
+            after 0 -> ok
+            end;
+        _ ->
+            ok
+    end.
+
+stop_observer(Pid, M) ->
+    exit(Pid, kill),
+    receive
+        {'DOWN', M, process, Pid, _} -> ok
+    end.
 
 upload_cleanup(Worker, State, Result) ->
     case {openai_upload:stop(Worker, cleanup_remaining(State)), Result} of
@@ -2354,7 +2654,11 @@ sse_open(
             interrupt_result(Error, State);
         {ok, Decoder} ->
             ID = header(<<"x-request-id">>, Headers),
-            Meta = #{status => Status, headers => Headers, request_id => ID},
+            Summary = summary(State, {ok, #{status => Status}}),
+            observe(on_call_finished, Summary, State),
+            Meta = #{
+                status => Status, headers => Headers, request_id => ID, call_summary => Summary
+            },
             Cursor = openai_stream:cursor(self(), Ref, Meta),
             maps:get(coordinator, State) ! {http_stream_opened, Ref, self()},
             Marker = header(
@@ -2365,7 +2669,8 @@ sse_open(
                 headers => Headers,
                 body => <<>>,
                 trailers => [],
-                stream_cursor => Cursor
+                stream_cursor => Cursor,
+                call_summary => Summary
             },
             http_reply(
                 From,

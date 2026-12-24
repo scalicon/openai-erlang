@@ -13,6 +13,7 @@
 
 %% Required across atom/binary spellings: none.
 -type create_params() :: #{
+    safety_identifier => binary() | null | omit | undefined,
     items =>
         [
             easy_input_message_param__easy_input_message_param()
@@ -1555,7 +1556,7 @@ create(Client, Params, Options) ->
         #{
             method => post,
             path => [<<"/conversations">>],
-            keys => [items, metadata],
+            keys => [items, metadata, safety_identifier],
             required => [],
             schema =>
                 <<"openai.types.conversations.conversation_create_params:ConversationCreateParams">>,

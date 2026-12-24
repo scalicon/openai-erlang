@@ -37,6 +37,9 @@
 %% Wire enum values: ["responses_multi_agent=v1"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: model.
 -type compact_params() :: #{
+    reasoning => #{atom() | binary() => openai_request:named_value()} | null | omit | undefined,
+    safety_identifier => binary() | null | omit | undefined,
+    tools => [#{atom() | binary() => openai_request:named_value()}] | omit | undefined,
     model => binary() | null | omit | undefined,
     image => response_compact_params__image() | omit | undefined,
     input =>
@@ -102,6 +105,9 @@
 %% Wire enum values: ["responses_multi_agent=v1"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
 -type create_params() :: #{
+    background_options => #{atom() | binary() => openai_request:named_value()} | omit | undefined,
+    storage_routing =>
+        #{atom() | binary() => openai_request:named_value()} | null | omit | undefined,
     access_programs => response_create_params__access_programs() | omit | undefined,
     background => boolean() | null | omit | undefined,
     context_management => [response_create_params__context_management()] | null | omit | undefined,
@@ -3088,6 +3094,9 @@ compact(Client, Params, Options) ->
             method => post,
             path => [<<"/responses/compact?beta=true">>],
             keys => [
+                reasoning,
+                safety_identifier,
+                tools,
                 model,
                 image,
                 input,
@@ -3129,6 +3138,8 @@ create(Client, Params, Options) ->
             keys => [
                 access_programs,
                 background,
+                background_options,
+                storage_routing,
                 context_management,
                 conversation,
                 image,

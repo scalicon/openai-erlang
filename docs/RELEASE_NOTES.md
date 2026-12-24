@@ -1,5 +1,38 @@
 # Release notes
 
+## 0.2.0
+
+The Python reference is now [v3.76.1](https://github.com/openai/openai-python/tree/81c165b9793f72bc6d5f1d55ba318b2adde8a27f). New resources cover organization webhooks, health alerts and rules, text watermarking, Agent history and memory stores, and outcome evaluations.
+
+Responses parsing follows tool selection in input history. Clock and video items are supported in response models. Webhook verification rejects secrets that decode to an empty key.
+
+HTTP Clients can observe retries and completed calls. A derived Client can bound rate-limit waits with a shared deadline. Embeddings workers can pause after billing errors and resume after explicit application confirmation.
+
+Responses WebSocket connections support content part buffers. Token pagination can continue through an empty page when the server supplies both a positive continuation flag and a next token.
+
+### Breaking changes
+
+The deprecated-endpoint release policy removes 14 HTTP operations and their public resource functions. The extra `permissions:retrieve/3,4` alias is removed with its shared list endpoint. No hidden redirect, replacement request or runtime warning is introduced.
+
+| Removed endpoint | Removed Erlang functions |
+|---|---|
+| `POST /completions` | `openai_completions:create/2,3` |
+| `POST /fine_tuning/alpha/graders/run` | `openai_fine_tuning_alpha_graders:run/2,3` |
+| `POST /fine_tuning/alpha/graders/validate` | `openai_fine_tuning_alpha_graders:validate/2,3` |
+| `GET /fine_tuning/checkpoints/{fine_tuned_model_checkpoint}/permissions` | `openai_fine_tuning_checkpoints_permissions:list/3,4`, `retrieve/3,4` |
+| `POST /fine_tuning/checkpoints/{fine_tuned_model_checkpoint}/permissions` | `openai_fine_tuning_checkpoints_permissions:create/3,4` |
+| `DELETE /fine_tuning/checkpoints/{fine_tuned_model_checkpoint}/permissions/{permission_id}` | `openai_fine_tuning_checkpoints_permissions:delete/2,3` |
+| `POST /fine_tuning/jobs` | `openai_fine_tuning_jobs:create/2,3` |
+| `GET /fine_tuning/jobs` | `openai_fine_tuning_jobs:list/2,3` |
+| `GET /fine_tuning/jobs/{fine_tuning_job_id}` | `openai_fine_tuning_jobs:retrieve/2,3` |
+| `POST /fine_tuning/jobs/{fine_tuning_job_id}/cancel` | `openai_fine_tuning_jobs:cancel/2,3` |
+| `POST /fine_tuning/jobs/{fine_tuning_job_id}/pause` | `openai_fine_tuning_jobs:pause/2,3` |
+| `POST /fine_tuning/jobs/{fine_tuning_job_id}/resume` | `openai_fine_tuning_jobs:resume/2,3` |
+| `GET /fine_tuning/jobs/{fine_tuning_job_id}/checkpoints` | `openai_fine_tuning_jobs_checkpoints:list/3,4` |
+| `GET /fine_tuning/jobs/{fine_tuning_job_id}/events` | `openai_fine_tuning_jobs:list_events/3,4` |
+
+Deprecation is recorded in the [OpenAPI bundled with Python v3.76.1](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/api_reference/openapi.transformed.yml). For legacy Completions, upstream recommends [migration to Responses](https://developers.openai.com/api/docs/guides/migrate-to-responses); `suffix` has no direct equivalent. For self-serve fine-tuning, consult the [official deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning). The SDK does not invent substitute fine-tuning endpoints or promise service availability. Responses, Chat Completions, Batches, Vector Stores, shared usage models and passive webhook event schemas remain supported.
+
 ## 0.1.0
 
 OpenAI Erlang SDK is an unofficial library from **Scalicon (SCALICON INC.)** for Erlang/OTP applications using the OpenAI API.

@@ -13,6 +13,291 @@
 -type shape() :: raw | binary() | {list, shape()} | {union, [shape()]}.
 
 -spec fields(binary()) -> #{binary() => shape()}.
+fields(<<"openai.types.beta.agents.session_create_params:AccessPrograms">>) ->
+    #{<<"cyber">> => raw};
+fields(<<"openai.types.responses.clock_tool_param:ClockToolParam">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_video_read_tool_param:ResponseVideoReadToolParam">>) ->
+    #{<<"type">> => raw, <<"execution">> => raw};
+fields(<<"openai.types.responses.replace_tool_update_param:ReplaceToolUpdateParam">>) ->
+    #{
+        <<"replace">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.tool_definition_entry_param:ToolDefinitionEntryParam">>,
+                    <<"openai.types.responses.tool_reference_entry_param:ToolReferenceEntryParam">>
+                ]}}
+    };
+fields(<<"openai.types.responses.incremental_tool_update_param:IncrementalToolUpdateParam">>) ->
+    #{
+        <<"add">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.tool_definition_entry_param:ToolDefinitionEntryParam">>,
+                    <<"openai.types.responses.tool_reference_entry_param:ToolReferenceEntryParam">>
+                ]}},
+        <<"remove">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.function_tool_reference_param:FunctionToolReferenceParam">>,
+                    <<"openai.types.responses.custom_tool_reference_param:CustomToolReferenceParam">>,
+                    <<"openai.types.responses.namespace_tool_reference_param:NamespaceToolReferenceParam">>,
+                    <<"openai.types.responses.mcp_tool_reference_param:McpToolReferenceParam">>,
+                    <<"openai.types.responses.hosted_tool_reference_param:HostedToolReferenceParam">>
+                ]}}
+    };
+fields(<<"openai.types.responses.tool_definition_entry_param:ToolDefinitionEntryParam">>) ->
+    #{
+        <<"definition">> =>
+            {union, [
+                <<"openai.types.responses.function_tool_param:FunctionToolParam">>,
+                <<"openai.types.responses.file_search_tool_param:FileSearchToolParam">>,
+                <<"openai.types.responses.computer_tool_param:ComputerToolParam">>,
+                <<"openai.types.responses.computer_use_preview_tool_param:ComputerUsePreviewToolParam">>,
+                <<"openai.types.responses.web_search_tool_param:WebSearchToolParam">>,
+                <<"openai.types.responses.tool_param:Mcp">>,
+                <<"openai.types.responses.tool_param:CodeInterpreter">>,
+                <<"openai.types.responses.clock_tool_param:ClockToolParam">>,
+                <<"openai.types.responses.tool_param:ProgrammaticToolCalling">>,
+                <<"openai.types.responses.tool_param:ImageGeneration">>,
+                <<"openai.types.responses.function_shell_tool_param:FunctionShellToolParam">>,
+                <<"openai.types.responses.custom_tool_param:CustomToolParam">>,
+                <<"openai.types.responses.namespace_tool_param:NamespaceToolParam">>,
+                <<"openai.types.responses.tool_search_tool_param:ToolSearchToolParam">>,
+                <<"openai.types.responses.web_search_preview_tool_param:WebSearchPreviewToolParam">>,
+                <<"openai.types.responses.apply_patch_tool_param:ApplyPatchToolParam">>,
+                <<"openai.types.responses.response_video_read_tool_param:ResponseVideoReadToolParam">>
+            ]}
+    };
+fields(<<"openai.types.responses.tool_reference_entry_param:ToolReferenceEntryParam">>) ->
+    {list, Reference} = maps:get(
+        <<"remove">>,
+        fields(
+            <<"openai.types.responses.incremental_tool_update_param:IncrementalToolUpdateParam">>
+        )
+    ),
+    #{<<"reference">> => Reference};
+fields(<<"openai.types.responses.function_tool_reference_param:FunctionToolReferenceParam">>) ->
+    #{<<"type">> => raw, <<"name">> => raw, <<"namespace">> => raw};
+fields(<<"openai.types.responses.custom_tool_reference_param:CustomToolReferenceParam">>) ->
+    fields(<<"openai.types.responses.function_tool_reference_param:FunctionToolReferenceParam">>);
+fields(<<"openai.types.responses.namespace_tool_reference_param:NamespaceToolReferenceParam">>) ->
+    #{<<"type">> => raw, <<"name">> => raw};
+fields(<<"openai.types.responses.mcp_tool_reference_param:McpToolReferenceParam">>) ->
+    #{<<"type">> => raw, <<"server_label">> => raw, <<"name">> => raw};
+fields(<<"openai.types.responses.hosted_tool_reference_param:HostedToolReferenceParam">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.live.media_session_config_param:WakePolicy">>) ->
+    #{<<"type">> => raw, <<"vad_threshold">> => raw};
+fields(<<"openai.types.responses.response_function_web_search_param:ResultText">>) ->
+    #{<<"type">> => raw, <<"snippet">> => raw, <<"title">> => raw, <<"url">> => raw};
+fields(<<"openai.types.responses.response_function_web_search_param:ResultImage">>) ->
+    #{
+        <<"type">> => raw,
+        <<"caption">> => raw,
+        <<"image_url">> => raw,
+        <<"source_website_url">> => raw,
+        <<"thumbnail_url">> => raw,
+        <<"image_height">> => raw,
+        <<"image_width">> => raw,
+        <<"thumbnail_height">> => raw,
+        <<"thumbnail_width">> => raw
+    };
+fields(<<"openai.types.beta.beta_replace_tool_update_param:BetaReplaceToolUpdateParam">>) ->
+    fields(<<"openai.types.responses.replace_tool_update_param:ReplaceToolUpdateParam">>);
+fields(<<"openai.types.beta.beta_incremental_tool_update_param:BetaIncrementalToolUpdateParam">>) ->
+    fields(<<"openai.types.responses.incremental_tool_update_param:IncrementalToolUpdateParam">>);
+fields(<<"openai.types.beta.agent_tool_param:AgentToolConfigParamMemory">>) ->
+    #{
+        <<"type">> => raw,
+        <<"instructions">> => raw,
+        <<"store_id">> => raw,
+        <<"memory_store_id">> => raw
+    };
+fields(<<"openai.types.beta.agent_tool_param:AgentToolConfigParamHistory">>) ->
+    #{<<"type">> => raw, <<"store_id">> => raw};
+fields(<<"openai.types.beta.persisted_agent_tool_param:PersistedAgentToolConfigParamMemory">>) ->
+    fields(<<"openai.types.beta.agent_tool_param:AgentToolConfigParamMemory">>);
+fields(<<"openai.types.beta.persisted_agent_tool_param:PersistedAgentToolConfigParamHistory">>) ->
+    fields(<<"openai.types.beta.agent_tool_param:AgentToolConfigParamHistory">>);
+fields(<<"openai.types.beta.agents.session_update_params:AccessPrograms">>) ->
+    fields(<<"openai.types.beta.agents.session_create_params:AccessPrograms">>);
+fields(<<"openai.types.beta.agent_session_expiration_param:AgentSessionExpirationParam">>) ->
+    #{<<"anchor">> => raw, <<"minutes">> => raw};
+fields(
+    <<"openai.types.beta.agent_session_input_param:SessionInputParamAgentSessionInputSetOutcome">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"outcome">> =>
+            <<"openai.types.beta.agent_session_input_param:SessionInputParamAgentSessionInputSetOutcomeOutcome">>
+    };
+fields(
+    <<"openai.types.beta.agent_session_input_param:SessionInputParamAgentSessionInputSetOutcomeOutcome">>
+) ->
+    #{
+        <<"input">> =>
+            {union, [
+                raw,
+                {list,
+                    {union, [
+                        <<"openai.types.beta.input_content_param:InputContentParamInputText">>,
+                        <<"openai.types.beta.input_content_param:InputContentParamInputImage">>
+                    ]}}
+            ]},
+        <<"max_iterations">> => raw,
+        <<"model">> => raw
+    };
+fields(
+    <<"openai.types.beta.agent_session_input_param:SessionInputParamAgentSessionInputClearOutcome">>
+) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.beta.response_create_params:BackgroundOptions">>) ->
+    #{<<"completion_window">> => raw, <<"continuation_id">> => raw};
+fields(<<"openai.types.beta.response_create_params:StorageRouting">>) ->
+    #{<<"routing_key">> => raw};
+fields(<<"openai.types.beta.response_compact_params:Reasoning">>) ->
+    fields(<<"openai.types.beta.response_create_params:Reasoning">>);
+fields(<<"openai.types.beta.response_create_params:ReasoningExperimental">>) ->
+    #{
+        <<"persistent">> =>
+            <<"openai.types.beta.response_create_params:ReasoningExperimentalPersistent">>
+    };
+fields(<<"openai.types.beta.response_create_params:ReasoningExperimentalPersistent">>) ->
+    #{<<"deadline">> => raw};
+fields(<<"openai.types.shared_params.reasoning:Experimental">>) ->
+    #{<<"persistent">> => <<"openai.types.shared_params.reasoning:ExperimentalPersistent">>};
+fields(<<"openai.types.shared_params.reasoning:ExperimentalPersistent">>) ->
+    #{<<"deadline">> => raw};
+fields(<<"openai.types.beta.agent_create_params:DefaultEnvironmentAgentEnvironmentParamNone">>) ->
+    #{<<"type">> => raw};
+fields(
+    <<"openai.types.beta.agent_create_params:DefaultEnvironmentAgentEnvironmentParamOpenAIHosted">>
+) ->
+    maps:without(
+        [<<"environment_id">>, <<"environment_template_id">>],
+        fields(<<"openai.types.beta.environment_param:EnvironmentParamOpenAIHosted">>)
+    );
+fields(<<"openai.types.beta.agents.memory_store_create_params:MemoryStoreCreateParams">>) ->
+    #{<<"metadata">> => raw, <<"name">> => raw};
+fields(<<"openai.types.beta.agents.memory_store_update_params:MemoryStoreUpdateParams">>) ->
+    fields(<<"openai.types.beta.agents.memory_store_create_params:MemoryStoreCreateParams">>);
+fields(<<"openai.types.beta.agents.history_store_create_params:HistoryStoreCreateParams">>) ->
+    fields(<<"openai.types.beta.agents.memory_store_create_params:MemoryStoreCreateParams">>);
+fields(<<"openai.types.beta.agents.history_store_update_params:HistoryStoreUpdateParams">>) ->
+    fields(<<"openai.types.beta.agents.memory_store_create_params:MemoryStoreCreateParams">>);
+fields(<<"openai.types.beta.agents.memory_store_list_params:MemoryStoreListParams">>) ->
+    #{<<"limit">> => raw, <<"page">> => raw};
+fields(<<"openai.types.beta.agents.history_store_list_params:HistoryStoreListParams">>) ->
+    fields(<<"openai.types.beta.agents.memory_store_list_params:MemoryStoreListParams">>);
+fields(<<"openai.types.beta.agents.history_stores.session_list_params:SessionListParams">>) ->
+    fields(<<"openai.types.beta.agents.memory_store_list_params:MemoryStoreListParams">>);
+fields(<<"openai.types.beta.agents.memory_stores.note_create_params:NoteCreateParams">>) ->
+    #{<<"content">> => raw, <<"path">> => raw};
+fields(<<"openai.types.beta.agents.memory_stores.note_update_params:NoteUpdateParams">>) ->
+    #{<<"content">> => raw, <<"expected_revision">> => raw};
+fields(<<"openai.types.beta.agents.memory_stores.note_delete_params:NoteDeleteParams">>) ->
+    #{<<"expected_revision">> => raw};
+fields(<<"openai.types.beta.agents.memory_stores.note_list_params:NoteListParams">>) ->
+    #{<<"after">> => raw, <<"limit">> => raw};
+fields(
+    <<"openai.types.beta.agents.sessions.outcome_evaluation_list_params:OutcomeEvaluationListParams">>
+) ->
+    #{<<"after">> => raw, <<"limit">> => raw, <<"order">> => raw};
+fields(<<"openai.types.admin.organization.health.alert_rule_create_params:AlertRuleCreateParams">>) ->
+    #{
+        <<"condition">> =>
+            {union, [
+                <<"openai.types.admin.organization.health.alert_rule_create_params:ConditionErrorRate">>,
+                <<"openai.types.admin.organization.health.alert_rule_create_params:ConditionPromptCacheHitRate">>,
+                <<"openai.types.admin.organization.health.alert_rule_create_params:ConditionRateLimitUtilization">>,
+                <<"openai.types.admin.organization.health.alert_rule_create_params:ConditionServiceTierFallbackRate">>
+            ]},
+        <<"name">> => raw,
+        <<"enabled">> => raw,
+        <<"filters">> =>
+            <<"openai.types.admin.organization.health.alert_rule_create_params:Filters">>,
+        <<"notifications">> =>
+            <<"openai.types.admin.organization.health.alert_rule_create_params:Notifications">>
+    };
+fields(<<"openai.types.admin.organization.health.alert_rule_update_params:AlertRuleUpdateParams">>) ->
+    (fields(
+        <<"openai.types.admin.organization.health.alert_rule_create_params:AlertRuleCreateParams">>
+    ))#{
+        <<"expected_version">> => raw
+    };
+fields(<<"openai.types.admin.organization.health.alert_rule_create_params:ConditionErrorRate">>) ->
+    #{
+        <<"threshold">> => raw,
+        <<"type">> => raw,
+        <<"window_seconds">> => raw,
+        <<"status_class">> => raw,
+        <<"status_codes">> => {list, raw}
+    };
+fields(
+    <<"openai.types.admin.organization.health.alert_rule_create_params:ConditionPromptCacheHitRate">>
+) ->
+    #{<<"threshold">> => raw, <<"type">> => raw};
+fields(
+    <<"openai.types.admin.organization.health.alert_rule_create_params:ConditionRateLimitUtilization">>
+) ->
+    #{
+        <<"metric">> => raw,
+        <<"type">> => raw,
+        <<"consecutive_minutes">> => raw,
+        <<"threshold">> => raw
+    };
+fields(
+    <<"openai.types.admin.organization.health.alert_rule_create_params:ConditionServiceTierFallbackRate">>
+) ->
+    #{<<"threshold">> => raw, <<"type">> => raw, <<"source_tier">> => raw};
+fields(<<"openai.types.admin.organization.health.alert_rule_create_params:Filters">>) ->
+    #{
+        <<"models">> => {list, raw},
+        <<"observability_tags">> => {list, raw},
+        <<"project_ids">> => {list, raw},
+        <<"service_tiers">> => {list, raw}
+    };
+fields(<<"openai.types.admin.organization.health.alert_rule_create_params:Notifications">>) ->
+    #{
+        <<"email">> =>
+            <<"openai.types.admin.organization.health.alert_rule_create_params:NotificationsEmail">>,
+        <<"webhook">> =>
+            <<"openai.types.admin.organization.health.alert_rule_create_params:NotificationsWebhook">>
+    };
+fields(<<"openai.types.admin.organization.health.alert_rule_create_params:NotificationsEmail">>) ->
+    #{
+        <<"addresses">> => {list, raw},
+        <<"enabled">> => raw,
+        <<"org_owners">> => raw,
+        <<"project_owners">> => raw
+    };
+fields(<<"openai.types.admin.organization.health.alert_rule_create_params:NotificationsWebhook">>) ->
+    #{<<"enabled">> => raw};
+fields(<<"openai.types.admin.organization.health.alert_rule_list_params:AlertRuleListParams">>) ->
+    #{<<"enabled">> => raw, <<"limit">> => raw, <<"page">> => raw, <<"type">> => raw};
+fields(<<"openai.types.admin.organization.health.alert_rule_delete_params:AlertRuleDeleteParams">>) ->
+    #{<<"expected_version">> => raw};
+fields(<<"openai.types.admin.organization.webhook_create_params:WebhookCreateParams">>) ->
+    #{<<"event_types">> => {list, raw}, <<"name">> => raw, <<"url">> => raw};
+fields(<<"openai.types.admin.organization.webhook_update_params:WebhookUpdateParams">>) ->
+    fields(<<"openai.types.admin.organization.webhook_create_params:WebhookCreateParams">>);
+fields(<<"openai.types.admin.organization.webhook_list_params:WebhookListParams">>) ->
+    #{<<"after">> => raw, <<"limit">> => raw, <<"order">> => raw};
+fields(
+    <<"openai.types.admin.organization.webhook_rotate_secret_params:WebhookRotateSecretParams">>
+) ->
+    #{<<"keep_old_secret_active_for_24_hours">> => raw};
+fields(<<"openai.types.admin.organization.webhook_test_params:WebhookTestParams">>) ->
+    #{<<"event_type">> => raw};
+fields(
+    <<"openai.types.admin.organization.text_watermarking_update_params:TextWatermarkingUpdateParams">>
+) ->
+    #{<<"enabled_model_ids">> => {list, raw}};
+fields(
+    <<"openai.types.admin.organization.projects.text_watermarking_update_params:TextWatermarkingUpdateParams">>
+) ->
+    #{<<"enabled_model_ids">> => {list, raw}, <<"source">> => raw};
 fields(<<"openai.types.auto_file_chunking_strategy_param:AutoFileChunkingStrategyParam">>) ->
     #{<<"type">> => raw};
 fields(<<"openai.types.batch_create_params:BatchCreateParams">>) ->
@@ -32,291 +317,6 @@ fields(<<"openai.types.batch_list_params:BatchListParams">>) ->
     #{
         <<"after">> => raw,
         <<"limit">> => raw
-    };
-fields(<<"openai.types.fine_tuning.alpha.grader_run_params:GraderRunParams">>) ->
-    #{
-        <<"grader">> =>
-            {union, [
-                <<"openai.types.graders.string_check_grader_param:StringCheckGraderParam">>,
-                <<"openai.types.graders.text_similarity_grader_param:TextSimilarityGraderParam">>,
-                <<"openai.types.graders.python_grader_param:PythonGraderParam">>,
-                <<"openai.types.graders.score_model_grader_param:ScoreModelGraderParam">>,
-                <<"openai.types.graders.multi_grader_param:MultiGraderParam">>
-            ]},
-        <<"model_sample">> => raw,
-        <<"item">> => raw
-    };
-fields(<<"openai.types.fine_tuning.alpha.grader_validate_params:GraderValidateParams">>) ->
-    #{
-        <<"grader">> =>
-            {union, [
-                <<"openai.types.graders.string_check_grader_param:StringCheckGraderParam">>,
-                <<"openai.types.graders.text_similarity_grader_param:TextSimilarityGraderParam">>,
-                <<"openai.types.graders.python_grader_param:PythonGraderParam">>,
-                <<"openai.types.graders.score_model_grader_param:ScoreModelGraderParam">>,
-                <<"openai.types.graders.multi_grader_param:MultiGraderParam">>
-            ]}
-    };
-fields(<<"openai.types.fine_tuning.checkpoints.permission_create_params:PermissionCreateParams">>) ->
-    #{<<"project_ids">> => {list, raw}};
-fields(<<"openai.types.fine_tuning.checkpoints.permission_list_params:PermissionListParams">>) ->
-    #{
-        <<"after">> => raw,
-        <<"limit">> => raw,
-        <<"order">> => raw,
-        <<"project_id">> => raw
-    };
-fields(
-    <<"openai.types.fine_tuning.checkpoints.permission_retrieve_params:PermissionRetrieveParams">>
-) ->
-    #{
-        <<"after">> => raw,
-        <<"limit">> => raw,
-        <<"order">> => raw,
-        <<"project_id">> => raw
-    };
-fields(<<"openai.types.fine_tuning.dpo_hyperparameters_param:DpoHyperparametersParam">>) ->
-    #{
-        <<"batch_size">> => raw,
-        <<"beta">> => raw,
-        <<"learning_rate_multiplier">> => raw,
-        <<"n_epochs">> => raw
-    };
-fields(<<"openai.types.fine_tuning.dpo_method_param:DpoMethodParam">>) ->
-    #{
-        <<"hyperparameters">> =>
-            <<"openai.types.fine_tuning.dpo_hyperparameters_param:DpoHyperparametersParam">>
-    };
-fields(<<"openai.types.fine_tuning.job_create_params:Hyperparameters">>) ->
-    #{
-        <<"batch_size">> => raw,
-        <<"learning_rate_multiplier">> => raw,
-        <<"n_epochs">> => raw
-    };
-fields(<<"openai.types.fine_tuning.job_create_params:Integration">>) ->
-    #{
-        <<"type">> => raw,
-        <<"wandb">> => <<"openai.types.fine_tuning.job_create_params:IntegrationWandb">>
-    };
-fields(<<"openai.types.fine_tuning.job_create_params:IntegrationWandb">>) ->
-    #{
-        <<"project">> => raw,
-        <<"entity">> => raw,
-        <<"name">> => raw,
-        <<"tags">> => {list, raw}
-    };
-fields(<<"openai.types.fine_tuning.job_create_params:JobCreateParams">>) ->
-    #{
-        <<"model">> => raw,
-        <<"training_file">> => raw,
-        <<"hyperparameters">> => <<"openai.types.fine_tuning.job_create_params:Hyperparameters">>,
-        <<"integrations">> => {list, <<"openai.types.fine_tuning.job_create_params:Integration">>},
-        <<"metadata">> => raw,
-        <<"method">> => <<"openai.types.fine_tuning.job_create_params:Method">>,
-        <<"seed">> => raw,
-        <<"suffix">> => raw,
-        <<"validation_file">> => raw
-    };
-fields(<<"openai.types.fine_tuning.job_create_params:Method">>) ->
-    #{
-        <<"type">> => raw,
-        <<"dpo">> => <<"openai.types.fine_tuning.dpo_method_param:DpoMethodParam">>,
-        <<"reinforcement">> =>
-            <<"openai.types.fine_tuning.reinforcement_method_param:ReinforcementMethodParam">>,
-        <<"supervised">> =>
-            <<"openai.types.fine_tuning.supervised_method_param:SupervisedMethodParam">>
-    };
-fields(<<"openai.types.fine_tuning.job_list_events_params:JobListEventsParams">>) ->
-    #{
-        <<"after">> => raw,
-        <<"limit">> => raw
-    };
-fields(<<"openai.types.fine_tuning.job_list_params:JobListParams">>) ->
-    #{
-        <<"after">> => raw,
-        <<"limit">> => raw,
-        <<"metadata">> => raw
-    };
-fields(<<"openai.types.fine_tuning.jobs.checkpoint_list_params:CheckpointListParams">>) ->
-    #{
-        <<"after">> => raw,
-        <<"limit">> => raw
-    };
-fields(
-    <<"openai.types.fine_tuning.reinforcement_hyperparameters_param:ReinforcementHyperparametersParam">>
-) ->
-    #{
-        <<"batch_size">> => raw,
-        <<"compute_multiplier">> => raw,
-        <<"eval_interval">> => raw,
-        <<"eval_samples">> => raw,
-        <<"learning_rate_multiplier">> => raw,
-        <<"n_epochs">> => raw,
-        <<"reasoning_effort">> => raw
-    };
-fields(<<"openai.types.fine_tuning.reinforcement_method_param:ReinforcementMethodParam">>) ->
-    #{
-        <<"grader">> =>
-            {union, [
-                <<"openai.types.graders.string_check_grader_param:StringCheckGraderParam">>,
-                <<"openai.types.graders.text_similarity_grader_param:TextSimilarityGraderParam">>,
-                <<"openai.types.graders.python_grader_param:PythonGraderParam">>,
-                <<"openai.types.graders.score_model_grader_param:ScoreModelGraderParam">>,
-                <<"openai.types.graders.multi_grader_param:MultiGraderParam">>
-            ]},
-        <<"hyperparameters">> =>
-            <<"openai.types.fine_tuning.reinforcement_hyperparameters_param:ReinforcementHyperparametersParam">>
-    };
-fields(
-    <<"openai.types.fine_tuning.supervised_hyperparameters_param:SupervisedHyperparametersParam">>
-) ->
-    #{
-        <<"batch_size">> => raw,
-        <<"learning_rate_multiplier">> => raw,
-        <<"n_epochs">> => raw
-    };
-fields(<<"openai.types.fine_tuning.supervised_method_param:SupervisedMethodParam">>) ->
-    #{
-        <<"hyperparameters">> =>
-            <<"openai.types.fine_tuning.supervised_hyperparameters_param:SupervisedHyperparametersParam">>
-    };
-fields(<<"openai.types.graders.grader_inputs_param:GraderInputsParamItemInputImage">>) ->
-    #{
-        <<"image_url">> => raw,
-        <<"type">> => raw,
-        <<"detail">> => raw
-    };
-fields(<<"openai.types.graders.grader_inputs_param:GraderInputsParamItemOutputText">>) ->
-    #{
-        <<"text">> => raw,
-        <<"type">> => raw
-    };
-fields(<<"openai.types.graders.label_model_grader_param:Input">>) ->
-    #{
-        <<"content">> =>
-            {union, [
-                raw,
-                <<"openai.types.responses.response_input_text_param:ResponseInputTextParam">>,
-                <<"openai.types.graders.label_model_grader_param:InputContentOutputText">>,
-                <<"openai.types.graders.label_model_grader_param:InputContentInputImage">>,
-                <<"openai.types.responses.response_input_audio_param:ResponseInputAudioParam">>,
-                {list,
-                    {union, [
-                        raw,
-                        <<"openai.types.responses.response_input_text_param:ResponseInputTextParam">>,
-                        <<"openai.types.graders.grader_inputs_param:GraderInputsParamItemOutputText">>,
-                        <<"openai.types.graders.grader_inputs_param:GraderInputsParamItemInputImage">>,
-                        <<"openai.types.responses.response_input_audio_param:ResponseInputAudioParam">>
-                    ]}}
-            ]},
-        <<"role">> => raw,
-        <<"type">> => raw
-    };
-fields(<<"openai.types.graders.label_model_grader_param:InputContentInputImage">>) ->
-    #{
-        <<"image_url">> => raw,
-        <<"type">> => raw,
-        <<"detail">> => raw
-    };
-fields(<<"openai.types.graders.label_model_grader_param:InputContentOutputText">>) ->
-    #{
-        <<"text">> => raw,
-        <<"type">> => raw
-    };
-fields(<<"openai.types.graders.label_model_grader_param:LabelModelGraderParam">>) ->
-    #{
-        <<"input">> => {list, <<"openai.types.graders.label_model_grader_param:Input">>},
-        <<"labels">> => {list, raw},
-        <<"model">> => raw,
-        <<"name">> => raw,
-        <<"passing_labels">> => {list, raw},
-        <<"type">> => raw
-    };
-fields(<<"openai.types.graders.multi_grader_param:MultiGraderParam">>) ->
-    #{
-        <<"calculate_output">> => raw,
-        <<"graders">> =>
-            {union, [
-                <<"openai.types.graders.string_check_grader_param:StringCheckGraderParam">>,
-                <<"openai.types.graders.text_similarity_grader_param:TextSimilarityGraderParam">>,
-                <<"openai.types.graders.python_grader_param:PythonGraderParam">>,
-                <<"openai.types.graders.score_model_grader_param:ScoreModelGraderParam">>,
-                <<"openai.types.graders.label_model_grader_param:LabelModelGraderParam">>
-            ]},
-        <<"name">> => raw,
-        <<"type">> => raw
-    };
-fields(<<"openai.types.graders.python_grader_param:PythonGraderParam">>) ->
-    #{
-        <<"name">> => raw,
-        <<"source">> => raw,
-        <<"type">> => raw,
-        <<"image_tag">> => raw
-    };
-fields(<<"openai.types.graders.score_model_grader_param:Input">>) ->
-    #{
-        <<"content">> =>
-            {union, [
-                raw,
-                <<"openai.types.responses.response_input_text_param:ResponseInputTextParam">>,
-                <<"openai.types.graders.score_model_grader_param:InputContentOutputText">>,
-                <<"openai.types.graders.score_model_grader_param:InputContentInputImage">>,
-                <<"openai.types.responses.response_input_audio_param:ResponseInputAudioParam">>,
-                {list,
-                    {union, [
-                        raw,
-                        <<"openai.types.responses.response_input_text_param:ResponseInputTextParam">>,
-                        <<"openai.types.graders.grader_inputs_param:GraderInputsParamItemOutputText">>,
-                        <<"openai.types.graders.grader_inputs_param:GraderInputsParamItemInputImage">>,
-                        <<"openai.types.responses.response_input_audio_param:ResponseInputAudioParam">>
-                    ]}}
-            ]},
-        <<"role">> => raw,
-        <<"type">> => raw
-    };
-fields(<<"openai.types.graders.score_model_grader_param:InputContentInputImage">>) ->
-    #{
-        <<"image_url">> => raw,
-        <<"type">> => raw,
-        <<"detail">> => raw
-    };
-fields(<<"openai.types.graders.score_model_grader_param:InputContentOutputText">>) ->
-    #{
-        <<"text">> => raw,
-        <<"type">> => raw
-    };
-fields(<<"openai.types.graders.score_model_grader_param:SamplingParams">>) ->
-    #{
-        <<"max_completions_tokens">> => raw,
-        <<"reasoning_effort">> => raw,
-        <<"seed">> => raw,
-        <<"temperature">> => raw,
-        <<"top_p">> => raw
-    };
-fields(<<"openai.types.graders.score_model_grader_param:ScoreModelGraderParam">>) ->
-    #{
-        <<"input">> => {list, <<"openai.types.graders.score_model_grader_param:Input">>},
-        <<"model">> => raw,
-        <<"name">> => raw,
-        <<"type">> => raw,
-        <<"range">> => {list, raw},
-        <<"sampling_params">> => <<"openai.types.graders.score_model_grader_param:SamplingParams">>
-    };
-fields(<<"openai.types.graders.string_check_grader_param:StringCheckGraderParam">>) ->
-    #{
-        <<"input">> => raw,
-        <<"name">> => raw,
-        <<"operation">> => raw,
-        <<"reference">> => raw,
-        <<"type">> => raw
-    };
-fields(<<"openai.types.graders.text_similarity_grader_param:TextSimilarityGraderParam">>) ->
-    #{
-        <<"evaluation_metric">> => raw,
-        <<"input">> => raw,
-        <<"name">> => raw,
-        <<"reference">> => raw,
-        <<"type">> => raw
     };
 fields(<<"openai.types.responses.response_input_audio_param:InputAudio">>) ->
     #{
@@ -484,28 +484,6 @@ fields(
         <<"include_obfuscation">> => raw,
         <<"include_usage">> => raw
     };
-fields(<<"openai.types.completion_create_params:CompletionCreateParamsNonStreaming">>) ->
-    #{
-        <<"model">> => raw,
-        <<"prompt">> => {union, [raw, {list, raw}, {list, {list, raw}}]},
-        <<"best_of">> => raw,
-        <<"echo">> => raw,
-        <<"frequency_penalty">> => raw,
-        <<"logit_bias">> => raw,
-        <<"logprobs">> => raw,
-        <<"max_tokens">> => raw,
-        <<"n">> => raw,
-        <<"presence_penalty">> => raw,
-        <<"seed">> => raw,
-        <<"stop">> => {union, [raw, {list, raw}]},
-        <<"stream_options">> =>
-            <<"openai.types.chat.chat_completion_stream_options_param:ChatCompletionStreamOptionsParam">>,
-        <<"suffix">> => raw,
-        <<"temperature">> => raw,
-        <<"top_p">> => raw,
-        <<"user">> => raw,
-        <<"stream">> => raw
-    };
 fields(<<"openai.types.container_create_params:ContainerCreateParams">>) ->
     #{
         <<"name">> => raw,
@@ -553,6 +531,7 @@ fields(
     #{<<"file">> => raw};
 fields(<<"openai.types.conversations.conversation_create_params:ConversationCreateParams">>) ->
     #{
+        <<"safety_identifier">> => raw,
         <<"items">> =>
             {list,
                 {union, [
@@ -1375,6 +1354,9 @@ fields(<<"openai.types.live.media_session_config_param:DelegationResponses">>) -
 fields(<<"openai.types.live.media_session_config_param:MediaSessionConfigParam">>) ->
     #{
         <<"model">> => raw,
+        <<"idle_timeout_s">> => raw,
+        <<"speech_eagerness">> => raw,
+        <<"wake_policy">> => <<"openai.types.live.media_session_config_param:WakePolicy">>,
         <<"audio">> => <<"openai.types.live.media_session_config_param:Audio">>,
         <<"client">> => <<"openai.types.live.client_config_param:ClientConfigParam">>,
         <<"delegation">> =>
@@ -1471,6 +1453,7 @@ fields(<<"openai.types.live.responses_delegation_config_param:Reasoning">>) ->
 fields(<<"openai.types.live.responses_delegation_config_param:ResponsesDelegationConfigParam">>) ->
     #{
         <<"model">> => raw,
+        <<"include_input_audio">> => raw,
         <<"instructions">> => raw,
         <<"max_output_tokens">> => raw,
         <<"parallel_tool_calls">> => raw,
@@ -1644,7 +1627,28 @@ fields(<<"openai.types.live.responses_delegation_config_param:ToolFileSearch">>)
 fields(<<"openai.types.live.responses_delegation_config_param:ToolImageGeneration">>) ->
     #{<<"type">> => raw};
 fields(<<"openai.types.live.responses_delegation_config_param:ToolMcp">>) ->
-    #{<<"type">> => raw};
+    #{
+        <<"type">> => raw,
+        <<"allowed_callers">> => {list, raw},
+        <<"allowed_tools">> =>
+            {union, [
+                {list, raw},
+                <<"openai.types.live.responses_delegation_config_param:ToolMcpAllowedToolsLiveMCPToolFilterParam">>
+            ]},
+        <<"authorization">> => raw,
+        <<"connector_id">> => raw,
+        <<"defer_loading">> => raw,
+        <<"headers">> => raw,
+        <<"require_approval">> =>
+            {union, [
+                raw,
+                <<"openai.types.live.responses_delegation_config_param:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParam">>
+            ]},
+        <<"server_description">> => raw,
+        <<"server_label">> => raw,
+        <<"server_url">> => raw,
+        <<"tunnel_id">> => raw
+    };
 fields(<<"openai.types.live.responses_delegation_config_param:ToolNamespace">>) ->
     #{<<"type">> => raw};
 fields(<<"openai.types.live.responses_delegation_config_param:ToolProgrammaticToolCalling">>) ->
@@ -1925,7 +1929,7 @@ fields(<<"openai.types.live.responses_delegation_update_config_param:ToolFileSea
 fields(<<"openai.types.live.responses_delegation_update_config_param:ToolImageGeneration">>) ->
     #{<<"type">> => raw};
 fields(<<"openai.types.live.responses_delegation_update_config_param:ToolMcp">>) ->
-    #{<<"type">> => raw};
+    fields(<<"openai.types.live.responses_delegation_config_param:ToolMcp">>);
 fields(<<"openai.types.live.responses_delegation_update_config_param:ToolNamespace">>) ->
     #{<<"type">> => raw};
 fields(
@@ -2032,6 +2036,7 @@ fields(<<"openai.types.live.server_event_selector_param:ServerEventSelectorParam
 fields(<<"openai.types.live.session_accept_params:Session">>) ->
     #{
         <<"model">> => raw,
+        <<"speech_eagerness">> => raw,
         <<"type">> => raw,
         <<"audio">> => <<"openai.types.live.session_accept_params:SessionAudio">>,
         <<"delegation">> =>
@@ -2107,6 +2112,7 @@ fields(<<"openai.types.live.session_config_param:DelegationResponses">>) ->
 fields(<<"openai.types.live.session_config_param:SessionConfigParam">>) ->
     #{
         <<"model">> => raw,
+        <<"speech_eagerness">> => raw,
         <<"audio">> => <<"openai.types.live.session_config_param:Audio">>,
         <<"client">> => <<"openai.types.live.client_config_param:ClientConfigParam">>,
         <<"delegation">> =>
@@ -3496,12 +3502,20 @@ fields(
                 ]}}
     };
 fields(<<"openai.types.responses.response_configuration_update_item_param_param:Reasoning">>) ->
-    #{<<"effort">> => raw};
+    #{
+        <<"effort">> => raw,
+        <<"experimental">> => <<"openai.types.shared_params.reasoning:Experimental">>
+    };
 fields(
     <<"openai.types.responses.response_configuration_update_item_param_param:ResponseConfigurationUpdateItemParamParam">>
 ) ->
     #{
         <<"type">> => raw,
+        <<"tools">> =>
+            {union, [
+                <<"openai.types.responses.replace_tool_update_param:ReplaceToolUpdateParam">>,
+                <<"openai.types.responses.incremental_tool_update_param:IncrementalToolUpdateParam">>
+            ]},
         <<"id">> => raw,
         <<"reasoning">> =>
             <<"openai.types.responses.response_configuration_update_item_param_param:Reasoning">>,
@@ -3673,6 +3687,12 @@ fields(
 ) ->
     #{
         <<"id">> => raw,
+        <<"results">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.response_function_web_search_param:ResultText">>,
+                    <<"openai.types.responses.response_function_web_search_param:ResultImage">>
+                ]}},
         <<"action">> =>
             {union, [
                 <<"openai.types.responses.response_function_web_search_param:ActionSearch">>,
@@ -4554,9 +4574,13 @@ fields(<<"openai.types.responses.web_search_tool_param:WebSearchToolParam">>) ->
         <<"type">> => raw,
         <<"external_web_access">> => raw,
         <<"filters">> => <<"openai.types.responses.web_search_tool_param:Filters">>,
+        <<"image_settings">> => <<"openai.types.responses.web_search_tool_param:ImageSettings">>,
+        <<"search_content_types">> => {list, raw},
         <<"search_context_size">> => raw,
         <<"user_location">> => <<"openai.types.responses.web_search_tool_param:UserLocation">>
     };
+fields(<<"openai.types.responses.web_search_tool_param:ImageSettings">>) ->
+    #{<<"caption">> => raw, <<"max_results">> => raw};
 fields(<<"openai.types.shared_params.custom_tool_input_format:Grammar">>) ->
     #{
         <<"definition">> => raw,
@@ -4752,9 +4776,12 @@ fields(
                 <<"openai.types.admin.organization.external_storage_create_params:ProviderAws">>,
                 <<"openai.types.admin.organization.external_storage_create_params:ProviderAzure">>,
                 <<"openai.types.admin.organization.external_storage_create_params:ProviderGcp">>,
-                <<"openai.types.admin.organization.external_storage_create_params:ProviderOci">>
+                <<"openai.types.admin.organization.external_storage_create_params:ProviderOci">>,
+                <<"openai.types.admin.organization.external_storage_create_params:ProviderCustomEndpoint">>
             ]}
     };
+fields(<<"openai.types.admin.organization.external_storage_create_params:ProviderCustomEndpoint">>) ->
+    #{<<"endpoint_url">> => raw, <<"type">> => raw, <<"geography">> => raw};
 fields(<<"openai.types.admin.organization.external_storage_create_params:ProviderAws">>) ->
     #{
         <<"bucket">> => raw,
@@ -4859,14 +4886,21 @@ fields(<<"openai.types.admin.organization.projects.api_key_list_params:APIKeyLis
     #{
         <<"after">> => raw,
         <<"limit">> => raw,
-        <<"owner_project_access">> => raw
+        <<"owner_project_access">> => raw,
+        <<"status">> => raw
     };
+fields(<<"openai.types.admin.organization.projects.api_key_retrieve_params:APIKeyRetrieveParams">>) ->
+    #{<<"project_id">> => raw, <<"include_disabled">> => raw};
 fields(<<"openai.types.admin.organization.projects.api_key_update_params:APIKeyUpdateParams">>) ->
     #{
         <<"project_id">> => raw,
         <<"expires_in_seconds">> => raw,
-        <<"scopes">> => {list, raw}
+        <<"scopes">> => {list, raw},
+        <<"spend_limit">> =>
+            <<"openai.types.admin.organization.projects.api_key_update_params:SpendLimit">>
     };
+fields(<<"openai.types.admin.organization.projects.api_key_update_params:SpendLimit">>) ->
+    #{<<"currency">> => raw, <<"interval">> => raw, <<"threshold_amount">> => raw};
 fields(
     <<"openai.types.admin.organization.projects.certificate_activate_params:CertificateActivateParams">>
 ) ->
@@ -5000,8 +5034,12 @@ fields(
     #{
         <<"name">> => raw,
         <<"create_service_account_only">> => raw,
-        <<"expires_in_seconds">> => raw
+        <<"expires_in_seconds">> => raw,
+        <<"spend_limit">> =>
+            <<"openai.types.admin.organization.projects.service_account_create_params:SpendLimit">>
     };
+fields(<<"openai.types.admin.organization.projects.service_account_create_params:SpendLimit">>) ->
+    #{<<"currency">> => raw, <<"interval">> => raw, <<"threshold_amount">> => raw};
 fields(
     <<"openai.types.admin.organization.projects.service_account_list_params:ServiceAccountListParams">>
 ) ->
@@ -5024,8 +5062,14 @@ fields(
         <<"project_id">> => raw,
         <<"expires_in_seconds">> => raw,
         <<"name">> => raw,
-        <<"scopes">> => {list, raw}
+        <<"scopes">> => {list, raw},
+        <<"spend_limit">> =>
+            <<"openai.types.admin.organization.projects.service_accounts.api_key_create_params:SpendLimit">>
     };
+fields(
+    <<"openai.types.admin.organization.projects.service_accounts.api_key_create_params:SpendLimit">>
+) ->
+    #{<<"currency">> => raw, <<"interval">> => raw, <<"threshold_amount">> => raw};
 fields(
     <<"openai.types.admin.organization.projects.service_tier_setting_update_params:ServiceTierSettingUpdateParams">>
 ) ->
@@ -5083,8 +5127,14 @@ fields(
     #{
         <<"currency">> => raw,
         <<"interval">> => raw,
+        <<"notification_channel">> =>
+            <<"openai.types.admin.organization.projects.spend_limit_update_params:NotificationChannel">>,
         <<"threshold_amount">> => raw
     };
+fields(
+    <<"openai.types.admin.organization.projects.spend_limit_update_params:NotificationChannel">>
+) ->
+    #{<<"type">> => raw, <<"recipients">> => {list, raw}, <<"subject_prefix">> => raw};
 fields(<<"openai.types.admin.organization.projects.user_create_params:UserCreateParams">>) ->
     #{
         <<"role">> => raw,
@@ -5170,8 +5220,12 @@ fields(<<"openai.types.admin.organization.spend_limit_update_params:SpendLimitUp
     #{
         <<"currency">> => raw,
         <<"interval">> => raw,
+        <<"notification_channel">> =>
+            <<"openai.types.admin.organization.spend_limit_update_params:NotificationChannel">>,
         <<"threshold_amount">> => raw
     };
+fields(<<"openai.types.admin.organization.spend_limit_update_params:NotificationChannel">>) ->
+    #{<<"type">> => raw, <<"recipients">> => {list, raw}, <<"subject_prefix">> => raw};
 fields(<<"openai.types.admin.organization.usage_audio_speeches_params:UsageAudioSpeechesParams">>) ->
     #{
         <<"start_time">> => raw,
@@ -5214,6 +5268,7 @@ fields(
     };
 fields(<<"openai.types.admin.organization.usage_completions_params:UsageCompletionsParams">>) ->
     #{
+        <<"api_source">> => raw,
         <<"start_time">> => raw,
         <<"api_key_ids">> => {list, raw},
         <<"batch">> => raw,
@@ -5228,6 +5283,8 @@ fields(<<"openai.types.admin.organization.usage_completions_params:UsageCompleti
     };
 fields(<<"openai.types.admin.organization.usage_costs_params:UsageCostsParams">>) ->
     #{
+        <<"api_source">> => raw,
+        <<"model_families">> => {union, [raw, {list, raw}]},
         <<"start_time">> => raw,
         <<"api_key_ids">> => {list, raw},
         <<"bucket_width">> => raw,
@@ -5535,6 +5592,11 @@ fields(
     };
 fields(<<"openai.types.beta.agent_create_params:AgentCreateParams">>) ->
     #{
+        <<"default_environment">> =>
+            {union, [
+                <<"openai.types.beta.agent_create_params:DefaultEnvironmentAgentEnvironmentParamNone">>,
+                <<"openai.types.beta.agent_create_params:DefaultEnvironmentAgentEnvironmentParamOpenAIHosted">>
+            ]},
         <<"model">> => raw,
         <<"compaction">> => <<"openai.types.beta.agent_create_params:Compaction">>,
         <<"experimental">> => <<"openai.types.beta.agent_create_params:Experimental">>,
@@ -5554,7 +5616,9 @@ fields(<<"openai.types.beta.agent_create_params:AgentCreateParams">>) ->
                     <<"openai.types.beta.persisted_agent_tool_param:PersistedAgentToolConfigParamMcp">>,
                     <<"openai.types.beta.persisted_agent_tool_param:PersistedAgentToolConfigParamWebSearch">>,
                     <<"openai.types.beta.persisted_agent_tool_param:PersistedAgentToolConfigParamComputerUse">>,
-                    <<"openai.types.beta.persisted_agent_tool_param:PersistedAgentToolConfigParamAutomations">>
+                    <<"openai.types.beta.persisted_agent_tool_param:PersistedAgentToolConfigParamAutomations">>,
+                    <<"openai.types.beta.persisted_agent_tool_param:PersistedAgentToolConfigParamMemory">>,
+                    <<"openai.types.beta.persisted_agent_tool_param:PersistedAgentToolConfigParamHistory">>
                 ]}}
     };
 fields(<<"openai.types.beta.agent_create_params:Compaction">>) ->
@@ -5705,6 +5769,11 @@ fields(<<"openai.types.beta.agent_tool_param:AgentToolConfigParamWebSearchLocati
     };
 fields(<<"openai.types.beta.agent_update_params:AgentUpdateParams">>) ->
     #{
+        <<"default_environment">> =>
+            {union, [
+                <<"openai.types.beta.agent_create_params:DefaultEnvironmentAgentEnvironmentParamNone">>,
+                <<"openai.types.beta.agent_create_params:DefaultEnvironmentAgentEnvironmentParamOpenAIHosted">>
+            ]},
         <<"compaction">> => <<"openai.types.beta.agent_update_params:Compaction">>,
         <<"experimental">> => <<"openai.types.beta.agent_update_params:Experimental">>,
         <<"instructions">> => raw,
@@ -5724,7 +5793,9 @@ fields(<<"openai.types.beta.agent_update_params:AgentUpdateParams">>) ->
                     <<"openai.types.beta.persisted_agent_tool_param:PersistedAgentToolConfigParamMcp">>,
                     <<"openai.types.beta.persisted_agent_tool_param:PersistedAgentToolConfigParamWebSearch">>,
                     <<"openai.types.beta.persisted_agent_tool_param:PersistedAgentToolConfigParamComputerUse">>,
-                    <<"openai.types.beta.persisted_agent_tool_param:PersistedAgentToolConfigParamAutomations">>
+                    <<"openai.types.beta.persisted_agent_tool_param:PersistedAgentToolConfigParamAutomations">>,
+                    <<"openai.types.beta.persisted_agent_tool_param:PersistedAgentToolConfigParamMemory">>,
+                    <<"openai.types.beta.persisted_agent_tool_param:PersistedAgentToolConfigParamHistory">>
                 ]}}
     };
 fields(<<"openai.types.beta.agent_update_params:Compaction">>) ->
@@ -5808,7 +5879,9 @@ fields(<<"openai.types.beta.agents.automation_target_param:AutomationTargetParam
                     <<"openai.types.beta.agent_tool_param:AgentToolConfigParamMcp">>,
                     <<"openai.types.beta.agent_tool_param:AgentToolConfigParamWebSearch">>,
                     <<"openai.types.beta.agent_tool_param:AgentToolConfigParamComputerUse">>,
-                    <<"openai.types.beta.agent_tool_param:AgentToolConfigParamAutomations">>
+                    <<"openai.types.beta.agent_tool_param:AgentToolConfigParamAutomations">>,
+                    <<"openai.types.beta.agent_tool_param:AgentToolConfigParamMemory">>,
+                    <<"openai.types.beta.agent_tool_param:AgentToolConfigParamHistory">>
                 ]}}
     };
 fields(
@@ -6002,6 +6075,7 @@ fields(<<"openai.types.beta.agents.environments.template_update_params:TemplateU
     };
 fields(<<"openai.types.beta.agents.session_list_params:SessionListParams">>) ->
     #{
+        <<"fleet_id">> => raw,
         <<"after">> => raw,
         <<"agent_id">> => raw,
         <<"limit">> => raw,
@@ -6022,7 +6096,9 @@ fields(<<"openai.types.beta.agents.session_update_params:Agent">>) ->
                     <<"openai.types.beta.agent_tool_param:AgentToolConfigParamMcp">>,
                     <<"openai.types.beta.agent_tool_param:AgentToolConfigParamWebSearch">>,
                     <<"openai.types.beta.agent_tool_param:AgentToolConfigParamComputerUse">>,
-                    <<"openai.types.beta.agent_tool_param:AgentToolConfigParamAutomations">>
+                    <<"openai.types.beta.agent_tool_param:AgentToolConfigParamAutomations">>,
+                    <<"openai.types.beta.agent_tool_param:AgentToolConfigParamMemory">>,
+                    <<"openai.types.beta.agent_tool_param:AgentToolConfigParamHistory">>
                 ]}}
     };
 fields(<<"openai.types.beta.agents.session_update_params:AgentReasoning">>) ->
@@ -6031,6 +6107,11 @@ fields(<<"openai.types.beta.agents.session_update_params:PromptCacheOptions">>) 
     #{<<"ttl">> => raw};
 fields(<<"openai.types.beta.agents.session_update_params:SessionUpdateParams">>) ->
     #{
+        <<"access_programs">> =>
+            <<"openai.types.beta.agents.session_update_params:AccessPrograms">>,
+        <<"expires_after">> =>
+            <<"openai.types.beta.agent_session_expiration_param:AgentSessionExpirationParam">>,
+        <<"vault_ids">> => {list, raw},
         <<"agent">> => <<"openai.types.beta.agents.session_update_params:Agent">>,
         <<"metadata">> => raw,
         <<"prompt_cache_options">> =>
@@ -6052,6 +6133,8 @@ fields(<<"openai.types.beta.agents.sessions.event_create_params:EventCreateParam
         <<"events">> =>
             {list,
                 {union, [
+                    <<"openai.types.beta.agent_session_input_param:SessionInputParamAgentSessionInputSetOutcome">>,
+                    <<"openai.types.beta.agent_session_input_param:SessionInputParamAgentSessionInputClearOutcome">>,
                     <<"openai.types.beta.agent_session_input_param:SessionInputParamAgentSessionInputMcpApprovalRequestResult">>,
                     <<"openai.types.beta.agent_session_input_param:SessionInputParamAgentSessionInputComputerUseApprovalRequestResult">>,
                     <<"openai.types.beta.agent_session_input_param:SessionInputParamAgentSessionInputMessage">>,
@@ -6738,6 +6821,11 @@ fields(
 ) ->
     #{
         <<"type">> => raw,
+        <<"tools">> =>
+            {union, [
+                <<"openai.types.beta.beta_replace_tool_update_param:BetaReplaceToolUpdateParam">>,
+                <<"openai.types.beta.beta_incremental_tool_update_param:BetaIncrementalToolUpdateParam">>
+            ]},
         <<"id">> => raw,
         <<"agent">> =>
             <<"openai.types.beta.beta_response_configuration_update_item_param_param:Agent">>,
@@ -6747,7 +6835,10 @@ fields(
             <<"openai.types.beta.beta_response_configuration_update_item_param_param:Text">>
     };
 fields(<<"openai.types.beta.beta_response_configuration_update_item_param_param:Reasoning">>) ->
-    #{<<"effort">> => raw};
+    #{
+        <<"effort">> => raw,
+        <<"experimental">> => <<"openai.types.shared_params.reasoning:Experimental">>
+    };
 fields(<<"openai.types.beta.beta_response_configuration_update_item_param_param:Text">>) ->
     #{
         <<"format">> =>
@@ -6939,6 +7030,12 @@ fields(
 ) ->
     #{
         <<"id">> => raw,
+        <<"results">> =>
+            {list,
+                {union, [
+                    <<"openai.types.responses.response_function_web_search_param:ResultText">>,
+                    <<"openai.types.responses.response_function_web_search_param:ResultImage">>
+                ]}},
         <<"action">> =>
             {union, [
                 <<"openai.types.beta.beta_response_function_web_search_param:ActionSearch">>,
@@ -8000,9 +8097,13 @@ fields(<<"openai.types.beta.beta_web_search_tool_param:BetaWebSearchToolParam">>
         <<"type">> => raw,
         <<"external_web_access">> => raw,
         <<"filters">> => <<"openai.types.beta.beta_web_search_tool_param:Filters">>,
+        <<"image_settings">> => <<"openai.types.beta.beta_web_search_tool_param:ImageSettings">>,
+        <<"search_content_types">> => {list, raw},
         <<"search_context_size">> => raw,
         <<"user_location">> => <<"openai.types.beta.beta_web_search_tool_param:UserLocation">>
     };
+fields(<<"openai.types.beta.beta_web_search_tool_param:ImageSettings">>) ->
+    fields(<<"openai.types.responses.web_search_tool_param:ImageSettings">>);
 fields(<<"openai.types.beta.beta_web_search_tool_param:Filters">>) ->
     #{<<"allowed_domains">> => {list, raw}};
 fields(<<"openai.types.beta.beta_web_search_tool_param:UserLocation">>) ->
@@ -8288,6 +8389,11 @@ fields(<<"openai.types.beta.response_compact_params:PromptCacheOptions">>) ->
     };
 fields(<<"openai.types.beta.response_compact_params:ResponseCompactParams">>) ->
     #{
+        <<"reasoning">> => <<"openai.types.beta.response_compact_params:Reasoning">>,
+        <<"safety_identifier">> => raw,
+        <<"tools">> => maps:get(
+            <<"tools">>, fields(<<"openai.types.beta.beta_response_input_param:AdditionalTools">>)
+        ),
         <<"model">> => raw,
         <<"image">> => <<"openai.types.beta.response_compact_params:Image">>,
         <<"input">> =>
@@ -8460,6 +8566,7 @@ fields(<<"openai.types.beta.responses.input_token_count_params:InputTokenCountPa
     };
 fields(<<"openai.types.beta.responses.input_token_count_params:Reasoning">>) ->
     #{
+        <<"experimental">> => <<"openai.types.beta.response_create_params:ReasoningExperimental">>,
         <<"context">> => raw,
         <<"effort">> => raw,
         <<"generate_summary">> => raw,
@@ -8494,6 +8601,17 @@ fields(<<"openai.types.beta.text_format_param:TextFormatParamText">>) ->
     #{<<"type">> => raw};
 fields(<<"openai.types.beta.agents.session_create_params:Agent">>) ->
     #{
+        <<"id">> => raw,
+        <<"created_at">> => raw,
+        <<"updated_at">> => raw,
+        <<"metadata">> => raw,
+        <<"name">> => raw,
+        <<"object">> => raw,
+        <<"default_environment">> =>
+            {union, [
+                <<"openai.types.beta.agent_create_params:DefaultEnvironmentAgentEnvironmentParamNone">>,
+                <<"openai.types.beta.agent_create_params:DefaultEnvironmentAgentEnvironmentParamOpenAIHosted">>
+            ]},
         <<"compaction">> => <<"openai.types.beta.agents.session_create_params:AgentCompaction">>,
         <<"experimental">> =>
             <<"openai.types.beta.agents.session_create_params:AgentExperimental">>,
@@ -8512,7 +8630,9 @@ fields(<<"openai.types.beta.agents.session_create_params:Agent">>) ->
                     <<"openai.types.beta.agent_tool_param:AgentToolConfigParamMcp">>,
                     <<"openai.types.beta.agent_tool_param:AgentToolConfigParamWebSearch">>,
                     <<"openai.types.beta.agent_tool_param:AgentToolConfigParamComputerUse">>,
-                    <<"openai.types.beta.agent_tool_param:AgentToolConfigParamAutomations">>
+                    <<"openai.types.beta.agent_tool_param:AgentToolConfigParamAutomations">>,
+                    <<"openai.types.beta.agent_tool_param:AgentToolConfigParamMemory">>,
+                    <<"openai.types.beta.agent_tool_param:AgentToolConfigParamHistory">>
                 ]}}
     };
 fields(<<"openai.types.beta.agents.session_create_params:AgentCompaction">>) ->
@@ -8523,6 +8643,14 @@ fields(<<"openai.types.beta.agents.session_create_params:PromptCacheOptions">>) 
     #{<<"ttl">> => raw};
 fields(<<"openai.types.beta.agents.session_create_params:SessionCreateParamsNonStreaming">>) ->
     #{
+        <<"access_programs">> =>
+            <<"openai.types.beta.agents.session_create_params:AccessPrograms">>,
+        <<"events">> => maps:get(
+            <<"events">>,
+            fields(<<"openai.types.beta.agents.sessions.event_create_params:EventCreateParams">>)
+        ),
+        <<"expires_after">> =>
+            <<"openai.types.beta.agent_session_expiration_param:AgentSessionExpirationParam">>,
         <<"environment">> =>
             {union, [
                 <<"openai.types.beta.environment_param:EnvironmentParamNone">>,
@@ -9099,6 +9227,7 @@ fields(<<"openai.types.beta.response_create_params:PromptCacheOptions">>) ->
     };
 fields(<<"openai.types.beta.response_create_params:Reasoning">>) ->
     #{
+        <<"experimental">> => <<"openai.types.beta.response_create_params:ReasoningExperimental">>,
         <<"context">> => raw,
         <<"effort">> => raw,
         <<"generate_summary">> => raw,
@@ -9107,6 +9236,9 @@ fields(<<"openai.types.beta.response_create_params:Reasoning">>) ->
     };
 fields(<<"openai.types.beta.response_create_params:ResponseCreateParamsNonStreaming">>) ->
     #{
+        <<"background_options">> =>
+            <<"openai.types.beta.response_create_params:BackgroundOptions">>,
+        <<"storage_routing">> => <<"openai.types.beta.response_create_params:StorageRouting">>,
         <<"access_programs">> => <<"openai.types.beta.response_create_params:AccessPrograms">>,
         <<"background">> => raw,
         <<"context_management">> =>
@@ -9252,6 +9384,9 @@ fields(<<"openai.types.webhooks.webhook_update_params:WebhookUpdateParams">>) ->
 fields(<<"openai.types.beta.beta_responses_client_event_param:ResponseCreate">>) ->
     #{
         <<"type">> => raw,
+        <<"background_options">> =>
+            <<"openai.types.beta.response_create_params:BackgroundOptions">>,
+        <<"storage_routing">> => <<"openai.types.beta.response_create_params:StorageRouting">>,
         <<"access_programs">> =>
             <<"openai.types.beta.beta_responses_client_event_param:ResponseCreateAccessPrograms">>,
         <<"background">> => raw,
@@ -9419,6 +9554,7 @@ fields(<<"openai.types.beta.beta_responses_client_event_param:ResponseCreateProm
     };
 fields(<<"openai.types.beta.beta_responses_client_event_param:ResponseCreateReasoning">>) ->
     #{
+        <<"experimental">> => <<"openai.types.beta.response_create_params:ReasoningExperimental">>,
         <<"context">> => raw,
         <<"effort">> => raw,
         <<"generate_summary">> => raw,
@@ -9797,6 +9933,9 @@ fields(<<"openai.types.responses.response_text_config_param:ResponseTextConfigPa
 fields(<<"openai.types.responses.responses_client_event_param:ResponseCreate">>) ->
     #{
         <<"type">> => raw,
+        <<"background_options">> =>
+            <<"openai.types.beta.response_create_params:BackgroundOptions">>,
+        <<"storage_routing">> => <<"openai.types.beta.response_create_params:StorageRouting">>,
         <<"access_programs">> =>
             <<"openai.types.responses.responses_client_event_param:ResponseCreateAccessPrograms">>,
         <<"background">> => raw,
@@ -9976,6 +10115,7 @@ fields(<<"openai.types.responses.tool_choice_types_param:ToolChoiceTypesParam">>
     #{<<"type">> => raw};
 fields(<<"openai.types.shared_params.reasoning:Reasoning">>) ->
     #{
+        <<"experimental">> => <<"openai.types.shared_params.reasoning:Experimental">>,
         <<"context">> => raw,
         <<"effort">> => raw,
         <<"generate_summary">> => raw,
@@ -10175,6 +10315,64 @@ fields(<<"openai.types.responses.response_steer_input_param:ResponseSteerInputIt
         <<"id">> => raw,
         <<"status">> => raw
     };
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolMcpAllowedToolsLiveMCPToolFilterParam">>
+) ->
+    #{<<"read_only">> => raw, <<"tool_names">> => {list, raw}};
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParam">>
+) ->
+    #{
+        <<"always">> =>
+            <<"openai.types.live.responses_delegation_config_param:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParamAlways">>,
+        <<"never">> =>
+            <<"openai.types.live.responses_delegation_config_param:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParamNever">>
+    };
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParamAlways">>
+) ->
+    fields(
+        <<"openai.types.live.responses_delegation_config_param:ToolMcpAllowedToolsLiveMCPToolFilterParam">>
+    );
+fields(
+    <<"openai.types.live.responses_delegation_config_param:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParamNever">>
+) ->
+    fields(
+        <<"openai.types.live.responses_delegation_config_param:ToolMcpAllowedToolsLiveMCPToolFilterParam">>
+    );
+fields(
+    <<"openai.types.responses.response_content_part_buffer_create_event_param:ResponseContentPartBufferCreateEventParam">>
+) ->
+    #{
+        <<"buffer_id">> => raw,
+        <<"stream_id">> => raw,
+        <<"type">> => raw,
+        <<"content">> =>
+            <<"openai.types.responses.response_content_part_buffer_audio_param:ResponseContentPartBufferAudioParam">>
+    };
+fields(
+    <<"openai.types.responses.response_content_part_buffer_audio_param:ResponseContentPartBufferAudioParam">>
+) ->
+    #{
+        <<"type">> => raw,
+        <<"format">> =>
+            {union, [
+                <<"openai.types.responses.response_input_audio_format_param:EncodedAudioFormatParam">>,
+                <<"openai.types.responses.response_input_audio_format_param:RawAudioFormatParam">>
+            ]}
+    };
+fields(<<"openai.types.responses.response_input_audio_format_param:EncodedAudioFormatParam">>) ->
+    #{<<"type">> => raw};
+fields(<<"openai.types.responses.response_input_audio_format_param:RawAudioFormatParam">>) ->
+    #{<<"type">> => raw, <<"sample_rate">> => raw};
+fields(
+    <<"openai.types.responses.response_content_part_buffer_append_event_param:ResponseContentPartBufferAppendEventParam">>
+) ->
+    #{<<"buffer_id">> => raw, <<"stream_id">> => raw, <<"type">> => raw, <<"data">> => raw};
+fields(
+    <<"openai.types.responses.response_content_part_buffer_delete_event_param:ResponseContentPartBufferDeleteEventParam">>
+) ->
+    #{<<"buffer_id">> => raw, <<"stream_id">> => raw, <<"type">> => raw};
 fields(_) ->
     #{}.
 
@@ -10184,15 +10382,6 @@ fields(_) ->
 materializes(Mode) ->
     lists:member(Mode, [
         batch,
-        grader_run_response,
-        grader_validate_response,
-        permission_create_response,
-        permission_retrieve_response,
-        permission_list_response,
-        permission_delete_response,
-        fine_tuning_job,
-        fine_tuning_job_event,
-        fine_tuning_job_checkpoint,
         vector_store,
         vector_store_deleted,
         vector_store_search_response,
@@ -10200,7 +10389,6 @@ materializes(Mode) ->
         vector_store_file_deleted,
         file_content_response,
         vector_store_file_batch,
-        completion,
         container_create_response,
         container_list_response,
         container_retrieve_response,
@@ -10292,6 +10480,31 @@ materializes(Mode) ->
         beta_agent_event,
         beta_response_event,
         webhooks_create,
+        admin_text_watermarking,
+        admin_projects_text_watermarking,
+        admin_health_rule,
+        admin_health_rule_deleted,
+        admin_health_alert,
+        admin_health_rules_list,
+        beta_agents_memory_store,
+        beta_agents_memory_stores_list,
+        beta_agents_history_store,
+        beta_agents_history_stores_list,
+        beta_agents_history_store_deleted,
+        beta_agents_history_stores_sessions_list,
+        beta_agents_memory_note,
+        beta_agents_memory_notes_list,
+        beta_agents_memory_note_deleted,
+        beta_agents_outcome_evaluation,
+        beta_agents_outcome_evaluations_list,
+        admin_webhooks_create,
+        admin_webhooks_retrieve,
+        admin_webhooks_update,
+        admin_webhooks_list,
+        admin_webhooks_delete,
+        admin_webhooks_rotate_secret,
+        admin_webhooks_test,
+        admin_webhooks_event_types_list,
         webhooks_delete,
         webhooks_list,
         webhooks_retrieve,

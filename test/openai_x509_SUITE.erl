@@ -247,6 +247,14 @@ token_validation(_) ->
     ).
 
 exchange_retries(_) ->
+    with_fixture([step(429, <<"{}">>)], [], fun(C, _, _) ->
+        {ok, RetryClient} = openai:copy(C, #{max_retries => 2}),
+        {ok, Limited} = openai:rate_limit_retry_budget(RetryClient, 0, #{}),
+        ?assertMatch(
+            {error, #{kind := credential_provider_failed, status := 429}}, probe(Limited, #{})
+        ),
+        exchange(observed())
+    end),
     Retry = #{
         response => #{
             status => 503, headers => #{<<"retry-after-ms">> => <<"0">>}, body => <<"{}">>

@@ -6,10 +6,11 @@
 -include_lib("stdlib/include/assert.hrl").
 
 -export([all/0, suite/0, init_per_testcase/2, end_per_testcase/2, methods/1, errors/1, validation/1]).
--export([parameters/1, signaling/1, completion_stream/1, limits_retry/1]).
+-export([parameters/1, signaling/1, limits_retry/1]).
 -export([capture_replay/1]).
 -export([path_escaping/1]).
 -export([schema_edges/1]).
+-export([removed_resources/1]).
 
 all() ->
     [
@@ -18,11 +19,11 @@ all() ->
         validation,
         parameters,
         signaling,
-        completion_stream,
         limits_retry,
         capture_replay,
         path_escaping,
-        schema_edges
+        schema_edges,
+        removed_resources
     ].
 
 suite() ->
@@ -36,17 +37,85 @@ init_per_testcase(_, Config) ->
 end_per_testcase(_, _) ->
     application:stop(openai).
 
+-doc "Excluded deprecated resource modules/casts are absent; shared usage and passive webhook models remain usable.".
+removed_resources(_) ->
+    lists:foreach(
+        fun(Module) ->
+            ?assertEqual(non_existing, code:which(Module))
+        end,
+        [
+            openai_completions,
+            openai_fine_tuning_alpha_graders,
+            openai_fine_tuning_checkpoints_permissions,
+            openai_fine_tuning_jobs,
+            openai_fine_tuning_jobs_checkpoints
+        ]
+    ),
+    CredentialCalls = atomics:new(1, []),
+    {ok, Client} = openai:new(#{
+        api_key => fun() ->
+            atomics:add(CredentialCalls, 1, 1),
+            <<"fake-unused">>
+        end,
+        trust_env => false,
+        max_retries => 0
+    }),
+    try
+        lists:foreach(
+            fun(Mode) ->
+                lists:foreach(
+                    fun(Cast) ->
+                        ?assertMatch(
+                            {error, #{kind := invalid_argument}},
+                            openai:get(Client, <<"/models">>, #{response_mode => Cast})
+                        )
+                    end,
+                    [Mode, {raw, Mode}, {body, Mode}]
+                )
+            end,
+            [
+                completion,
+                grader_run_response,
+                grader_validate_response,
+                permission_create_response,
+                permission_retrieve_response,
+                permission_list_response,
+                permission_delete_response,
+                fine_tuning_job,
+                fine_tuning_job_event,
+                fine_tuning_job_checkpoint
+            ]
+        ),
+        ?assertEqual(0, atomics:get(CredentialCalls, 1)),
+        Event = #{
+            <<"id">> => <<"evt_fixture">>,
+            <<"created_at">> => 1,
+            <<"object">> => <<"event">>,
+            <<"type">> => <<"fine_tuning.job.succeeded">>,
+            <<"data">> => #{<<"id">> => <<"ftjob_fixture">>}
+        },
+        {ok, Passive} = openai_response:construct(Event, webhook_event),
+        ?assertEqual(Event, openai_response:to_map(Passive))
+    after
+        ok = openai:close(Client)
+    end.
+
 rows(Config) ->
     {ok, Bytes} = file:read_file(
         filename:join(proplists:get_value(data_dir, Config), "methods.json")
     ),
-    %% Historical captures retain excluded Eval operations; the release matrix does not.
+    %% Historical captures retain excluded operations; the release matrix does not.
     [
         Row
      || Row <- json:decode(Bytes),
         not lists:member(
             maps:get(<<"module">>, Row),
-            [<<"openai_evals">>, <<"openai_evals_runs">>, <<"openai_evals_runs_output_items">>]
+            [
+                <<"openai_evals">>,
+                <<"openai_evals_runs">>,
+                <<"openai_evals_runs_output_items">>,
+                <<"openai_completions">>
+            ]
         )
     ].
 
@@ -374,51 +443,6 @@ signaling(_) ->
         ?assertNotEqual(nomatch, binary:match(B, <<"false">>))
     end).
 
-completion_stream(Config) ->
-    Row = hd(rows(Config)),
-    Bytes =
-        <<"data: {\"id\":\"c\",\"object\":\"text_completion\",\"choices\":[{\"text\":\"hello\",\"index\":0,\"finish_reason\":null}],\"created\":1,\"model\":\"fixture\"}\n\ndata: [DONE]\n\n">>,
-    lists:foreach(
-        fun(Kind) ->
-            with(
-                Row,
-                [step(#{<<"body">> => Bytes, <<"content_type">> => <<"text/event-stream">>})],
-                fun(Client) ->
-                    {ok, Container} = openai_completions:create(
-                        Client,
-                        #{model => <<"fixture">>, prompt => <<"hello">>, stream => true},
-                        options(Kind, Row)
-                    ),
-                    _ = observed(),
-                    Stream =
-                        case Kind of
-                            normal ->
-                                Container;
-                            _ ->
-                                {ok, S} = parse_cursor(Kind, Container),
-                                {ok, S} = parse_cursor(Kind, Container),
-                                S
-                        end,
-                    {ok, Event} = openai_stream:next(Stream),
-                    ?assertEqual(<<"c">>, maps:get(<<"id">>, openai_response:to_map(Event))),
-                    ?assertEqual(eos, openai_stream:next(Stream)),
-                    ok = openai_stream:close(Stream),
-                    ?assertMatch({error, #{kind := closed}}, openai_stream:next(Stream)),
-                    case Kind of
-                        body -> ok = openai_body:release(Container);
-                        _ -> ok
-                    end
-                end
-            )
-        end,
-        [normal, raw, body]
-    ).
-
-parse_cursor(raw, C) ->
-    openai_response:parse(C);
-parse_cursor(body, C) ->
-    openai_body:parse(C).
-
 limits_retry(Config) ->
     Row = hd(rows(Config)),
     lists:foreach(
@@ -487,7 +511,7 @@ capture_replay(Config) ->
         [
             Capture
          || #{<<"name">> := Name} = Capture <- json:decode(B),
-            binary:match(Name, <<"evals.">>) =/= {0, 6}
+            lists:any(fun(Row) -> maps:get(<<"name">>, Row) =:= Name end, Rows)
         ]
     ).
 

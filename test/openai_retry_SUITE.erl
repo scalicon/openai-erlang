@@ -8,6 +8,8 @@
 -export([suite/0, all/0, init_per_testcase/2, end_per_testcase/2]).
 -export([
     policy/1,
+    observers/1,
+    rate_limit_budget/1,
     delays/1,
     options/1,
     attempts/1,
@@ -30,6 +32,8 @@ suite() ->
 all() ->
     [
         policy,
+        observers,
+        rate_limit_budget,
         delays,
         options,
         attempts,
@@ -56,6 +60,63 @@ end_per_testcase(_, _) ->
         ok -> ok;
         {error, {not_started, openai}} -> ok
     end.
+
+-doc "A nested zero budget refuses the 429 wait without disabling ordinary 500 retries.".
+rate_limit_budget(_) ->
+    with_server(routes([step(429), step(500), step(200)]), #{}, fun(Client, _) ->
+        {ok, Short} = openai:rate_limit_retry_budget(Client, 0, #{}),
+        {ok, Nested} = openai:rate_limit_retry_budget(Short, 60000, #{max_saved_error_bytes => 0}),
+        ?assertMatch(
+            {ok, #{
+                status := 429,
+                body := <<"429">>,
+                call_summary := #{stop_reason := retry_delay_exceeded, attempts_sent := 1}
+            }},
+            call(Nested, <<"/run">>, #{})
+        ),
+        ?assertMatch(
+            {ok, #{status := 200, call_summary := #{attempts_sent := 2}}},
+            call(Nested, <<"/run">>, #{})
+        ),
+        [observed() || _ <- lists:seq(1, 3)]
+    end).
+
+-doc "A retry observer may fail without changing replay. The final event matches the immutable HTTP summary.".
+observers(_) ->
+    Owner = self(),
+    Notify = fun(Event) ->
+        Owner ! {observed_call, Event},
+        case maps:is_key(next_attempt, Event) of
+            true -> error(observer_failed);
+            false -> ok
+        end
+    end,
+    with_server(
+        routes([step(429), step(200)]), #{on_retry => Notify, on_call_finished => Notify}, fun(
+            Client, _
+        ) ->
+            {ok, Copy} = openai:copy(Client, #{}),
+            {ok, #{call_summary := Summary}} = call(Copy, <<"/run">>, #{}),
+            #{call_id := ID, outcome := success, attempts_sent := 2, retries_sent := 1} = Summary,
+            receive
+                {observed_call, #{
+                    call_id := ID,
+                    attempt := 1,
+                    next_attempt := 2,
+                    status_code := 429,
+                    delay_source := <<"retry-after-ms">>
+                }} ->
+                    ok
+            after 1000 -> error(no_retry_event)
+            end,
+            receive
+                {observed_call, Summary} -> ok
+            after 1000 -> error(no_finish_event)
+            end,
+            _ = observed(),
+            _ = observed()
+        end
+    ).
 
 policy(_) ->
     lists:foreach(

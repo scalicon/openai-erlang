@@ -13,6 +13,8 @@
     invalid/1,
     model_graph/1,
     embedding_formats/1,
+    billing_scopes/1,
+    billing_recovery/1,
     embedding_errors/1,
     nonfinite/1,
     binary_decode/1,
@@ -34,6 +36,8 @@ all() ->
         invalid,
         model_graph,
         embedding_formats,
+        billing_scopes,
+        billing_recovery,
         embedding_errors,
         nonfinite,
         binary_decode,
@@ -157,6 +161,157 @@ map(Value, Mode) when Mode =:= binary; Mode =:= text ->
     Value;
 map(Value, _) ->
     openai_response:to_map(Value).
+
+-doc "Billing scopes are shared by verified aliases. Stale confirmations and unclaimed probes cannot send.".
+billing_scopes(_) ->
+    Options = #{
+        api_key => <<"fixture-key">>,
+        organization => <<"org-fixture">>,
+        project => <<"proj-fixture">>,
+        follow_redirects => false,
+        trust_env => false,
+        base_url => <<"https://api.openai.com/v1">>
+    },
+    {ok, Client} = openai:new(Options),
+    {ok, Pool} = openai_embedding_billing:new(<<"fixture-model">>),
+    try
+        ?assertMatch(
+            {error, #{kind := invalid_argument}},
+            openai_embedding_billing:bind(Pool, Client, #{key_alias => <<"fixture-key">>})
+        ),
+        {ok, A} = openai_embedding_billing:bind(Pool, Client, #{key_alias => <<"first">>}),
+        Size = billing_table_size(),
+        lists:foreach(
+            fun(_) ->
+                {ok, _} = openai_embedding_billing:bind(Pool, Client, #{key_alias => <<"first">>})
+            end,
+            lists:seq(1, 1000)
+        ),
+        ?assertEqual(Size, billing_table_size()),
+        ?assertEqual(
+            nomatch, binary:match(iolist_to_binary(io_lib:format("~p", [A])), <<"fixture-key">>)
+        ),
+        {ok, B} = openai_embedding_billing:bind(Pool, Client, #{key_alias => <<"second">>}),
+        {ok, #{project := Project, key := KeyA}} = openai_embedding_billing:snapshot(A),
+        {ok, #{project := Project, key := KeyB}} = openai_embedding_billing:snapshot(B),
+        ?assertNotEqual(KeyA, KeyB),
+        {ok, Updated} = openai_embedding_billing:confirm_change(A, Project),
+        ?assertMatch(
+            {error, #{kind := invalid_argument}},
+            openai_embedding_billing:confirm_change(B, Project)
+        ),
+        {ok, #{project := Updated}} = openai_embedding_billing:snapshot(B),
+        ?assertMatch(
+            {error, #{kind := invalid_argument}},
+            openai_embedding_billing:create(
+                A,
+                #{input => <<"fixture">>, timeout_ms => 1000, probe => Project}
+            )
+        )
+    after
+        ok = openai_embedding_billing:close(Pool),
+        false = openai:is_closed(Client),
+        ok = openai:close(Client)
+    end.
+
+-doc "Independent workers share denials but retain their borrowed clients and reject stale confirmations.".
+billing_recovery(_) ->
+    Headers = #{<<"content-type">> => <<"application/json">>},
+    Denial = #{
+        status => 429,
+        headers => Headers,
+        body => iolist_to_binary(
+            json:encode(#{error => #{code => <<"project_spend_limit_exceeded">>}})
+        )
+    },
+    Ambiguous = #{response => Denial},
+    Definite = #{response => Denial#{headers := Headers#{<<"x-should-retry">> => <<"false">>}}},
+    Success = step(
+        iolist_to_binary(
+            json:encode(#{
+                object => <<"list">>,
+                model => <<"fixture">>,
+                data => [#{object => <<"embedding">>, index => 0, embedding => [0.5]}],
+                usage => #{prompt_tokens => 1, total_tokens => 1}
+            })
+        )
+    ),
+    Steps = [Success, Ambiguous, Ambiguous, Definite, Success, Success, Success],
+    Fixture = openai_https_fixture:start(#{routes => #{<<"/v1/embeddings">> => Steps}}),
+    URL = <<(maps:get(url, Fixture))/binary, "v1">>,
+    Options = #{
+        base_url => URL,
+        tls => #{cacerts => maps:get(cacerts, Fixture)},
+        api_key => <<"fixture-key">>,
+        organization => <<"org">>,
+        project => <<"project">>,
+        follow_redirects => false,
+        trust_env => false
+    },
+    {ok, First} = openai:new(Options),
+    {ok, Second} = openai:new(Options),
+    {ok, Pool} = openai_embedding_billing:new(<<"fixture">>),
+    Bind = fun(Client) ->
+        openai_embedding_billing:bind(Pool, Client, #{key_alias => <<"shared">>}, [URL])
+    end,
+    Params = #{input => <<"test">>, timeout_ms => 5000},
+    try
+        {ok, A} = Bind(First),
+        {ok, B} = Bind(Second),
+        ?assertNotEqual(A, B),
+        {ok, _} = openai_embedding_billing:create(A, Params),
+        OriginalSize = billing_table_size(),
+        {paused, Issue} = openai_embedding_billing:create(A, Params),
+        {paused, Duplicate} = openai_embedding_billing:create(A, Params),
+        ?assertEqual(OriginalSize, billing_table_size()),
+        ?assertEqual(maps:get(confirmation, Issue), maps:get(confirmation, Duplicate)),
+        ?assertMatch(
+            {error, #{kind := invalid_argument}}, openai_embedding_billing:confirm_issue(B, Issue)
+        ),
+        {ok, SameClient} = Bind(First),
+        ?assertMatch(
+            {error, #{kind := invalid_argument}},
+            openai_embedding_billing:confirm_issue(SameClient, Issue)
+        ),
+        {ok, Pause} = openai_embedding_billing:confirm_issue(A, Issue),
+        ?assertEqual(OriginalSize, billing_table_size()),
+        {paused, #{state := Pause, error := null}} = openai_embedding_billing:create(B, Params),
+        {ok, _} = openai_embedding_billing:confirm_change(B, Pause),
+        ?assertMatch(
+            {error, #{kind := invalid_argument}},
+            openai_embedding_billing:confirm_issue(A, Duplicate)
+        ),
+        {paused, #{state := Probe}} = openai_embedding_billing:create(B, Params),
+        {ok, _} = openai_embedding_billing:create(A, Params#{probe => Probe}),
+        {ok, #{project := #{code := null}}} = openai_embedding_billing:snapshot(B),
+        ok = openai:close(Second),
+        ?assertMatch({error, _}, openai_embedding_billing:create(B, Params)),
+        {ok, _} = openai_embedding_billing:create(A, Params),
+        {ok, _} = openai_embedding_billing:bind(
+            Pool,
+            First,
+            #{key_alias => <<"shared">>, verified_organization_name => <<"updated">>},
+            [URL]
+        ),
+        ?assertMatch({error, #{kind := invalid_argument}}, openai_embedding_billing:snapshot(A)),
+        ok = openai_embedding_billing:close(Pool),
+        {ok, _} = openai_embeddings:create(First, embedding_params()),
+        ok = openai_https_fixture:assert_complete(Fixture)
+    after
+        _ = openai_embedding_billing:close(Pool),
+        _ = openai:close(First),
+        _ = openai:close(Second),
+        ok = openai_https_fixture:stop(Fixture)
+    end.
+
+billing_table_size() ->
+    [Size] = [
+        ets:info(Table, size)
+     || Table <- ets:all(),
+        ets:info(Table, owner) =:= self(),
+        ets:info(Table, name) =:= openai_embedding_billing
+    ],
+    Size.
 
 methods(Config) ->
     lists:foreach(

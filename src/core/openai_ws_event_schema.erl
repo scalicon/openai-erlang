@@ -133,6 +133,21 @@ server(realtime, <<"session.created">>) ->
     {chat, <<"resource:types.realtime.session_created_event:SessionCreatedEvent">>};
 server(realtime, <<"session.updated">>) ->
     {chat, <<"resource:types.realtime.session_updated_event:SessionUpdatedEvent">>};
+server(responses, <<"content_part_buffer.created">>) ->
+    {chat,
+        <<"websocket:types.responses.response_content_part_buffer_created_event:ResponseContentPartBufferCreatedEvent">>};
+server(responses, <<"content_part_buffer.appended">>) ->
+    {chat,
+        <<"websocket:types.responses.response_content_part_buffer_appended_event:ResponseContentPartBufferAppendedEvent">>};
+server(responses, <<"content_part_buffer.deleted">>) ->
+    {chat,
+        <<"websocket:types.responses.response_content_part_buffer_deleted_event:ResponseContentPartBufferDeletedEvent">>};
+server(beta_responses, <<"content_part_buffer.created">>) ->
+    server(responses, <<"content_part_buffer.created">>);
+server(beta_responses, <<"content_part_buffer.appended">>) ->
+    server(responses, <<"content_part_buffer.appended">>);
+server(beta_responses, <<"content_part_buffer.deleted">>) ->
+    server(responses, <<"content_part_buffer.deleted">>);
 server(responses, <<"error">>) ->
     {chat, <<"websocket:types.responses.responses_server_event:ResponseWsError">>};
 server(responses, <<"response.audio.delta">>) ->
@@ -698,6 +713,24 @@ client(realtime, <<"response.create">>) ->
     {union, [<<"openai.types.realtime.response_create_event_param:ResponseCreateEventParam">>]};
 client(realtime, <<"session.update">>) ->
     {union, [<<"openai.types.realtime.session_update_event_param:SessionUpdateEventParam">>]};
+client(responses, <<"content_part_buffer.create">>) ->
+    {union, [
+        <<"openai.types.responses.response_content_part_buffer_create_event_param:ResponseContentPartBufferCreateEventParam">>
+    ]};
+client(responses, <<"content_part_buffer.append">>) ->
+    {union, [
+        <<"openai.types.responses.response_content_part_buffer_append_event_param:ResponseContentPartBufferAppendEventParam">>
+    ]};
+client(responses, <<"content_part_buffer.delete">>) ->
+    {union, [
+        <<"openai.types.responses.response_content_part_buffer_delete_event_param:ResponseContentPartBufferDeleteEventParam">>
+    ]};
+client(beta_responses, <<"content_part_buffer.create">>) ->
+    client(responses, <<"content_part_buffer.create">>);
+client(beta_responses, <<"content_part_buffer.append">>) ->
+    client(responses, <<"content_part_buffer.append">>);
+client(beta_responses, <<"content_part_buffer.delete">>) ->
+    client(responses, <<"content_part_buffer.delete">>);
 client(responses, <<"response.create">>) ->
     {union, [<<"openai.types.responses.responses_client_event_param:ResponseCreate">>]};
 client(responses, <<"response.steer">>) ->
@@ -1554,7 +1587,24 @@ fields(<<"websocket:types.beta.beta_responses_server_event:BetaResponseOutputIte
                 {chat,
                     <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>},
                 {chat,
-                    <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}
+                    <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>},
+                {chat,
+                    <<"resource:types.beta.beta_response_configuration_update_item:BetaResponseConfigurationUpdateItem">>},
+                {chat, <<"resource:types.beta.beta_response_clock_call:BetaResponseClockCall">>},
+                {chat,
+                    <<"resource:types.beta.beta_response_clock_call_output:BetaResponseClockCallOutput">>},
+                {chat,
+                    <<"resource:types.beta.beta_response_current_time_reminder:BetaResponseCurrentTimeReminder">>},
+                {chat,
+                    <<"resource:types.beta.beta_response_reasoning_deadline:BetaResponseReasoningDeadline">>},
+                {chat,
+                    <<"resource:types.beta.beta_response_video_metadata_call:BetaResponseVideoMetadataCall">>},
+                {chat,
+                    <<"resource:types.beta.beta_response_video_metadata_call_output:BetaResponseVideoMetadataCallOutput">>},
+                {chat,
+                    <<"resource:types.beta.beta_response_video_read_call:BetaResponseVideoReadCall">>},
+                {chat,
+                    <<"resource:types.beta.beta_response_video_read_call_output:BetaResponseVideoReadCallOutput">>}
             ]}},
         {<<"output_index">>, <<"output_index">>, required, raw},
         {<<"sequence_number">>, <<"sequence_number">>, required, raw},
@@ -1615,7 +1665,24 @@ fields(<<"websocket:types.beta.beta_responses_server_event:BetaResponseOutputIte
                 {chat,
                     <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>},
                 {chat,
-                    <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}
+                    <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>},
+                {chat,
+                    <<"resource:types.beta.beta_response_configuration_update_item:BetaResponseConfigurationUpdateItem">>},
+                {chat, <<"resource:types.beta.beta_response_clock_call:BetaResponseClockCall">>},
+                {chat,
+                    <<"resource:types.beta.beta_response_clock_call_output:BetaResponseClockCallOutput">>},
+                {chat,
+                    <<"resource:types.beta.beta_response_current_time_reminder:BetaResponseCurrentTimeReminder">>},
+                {chat,
+                    <<"resource:types.beta.beta_response_reasoning_deadline:BetaResponseReasoningDeadline">>},
+                {chat,
+                    <<"resource:types.beta.beta_response_video_metadata_call:BetaResponseVideoMetadataCall">>},
+                {chat,
+                    <<"resource:types.beta.beta_response_video_metadata_call_output:BetaResponseVideoMetadataCallOutput">>},
+                {chat,
+                    <<"resource:types.beta.beta_response_video_read_call:BetaResponseVideoReadCall">>},
+                {chat,
+                    <<"resource:types.beta.beta_response_video_read_call_output:BetaResponseVideoReadCallOutput">>}
             ]}},
         {<<"output_index">>, <<"output_index">>, required, raw},
         {<<"sequence_number">>, <<"sequence_number">>, required, raw},
@@ -1924,6 +1991,9 @@ fields(<<"websocket:types.beta.beta_responses_server_event:BetaResponseWsErrorAg
     [{<<"agent_name">>, <<"agent_name">>, required, raw}];
 fields(<<"websocket:types.beta.beta_responses_server_event:BetaResponseWsErrorError">>) ->
     [
+        {<<"details">>, <<"details">>, null,
+            {chat,
+                <<"websocket:types.beta.beta_responses_server_event:BetaResponseWsErrorErrorDetails">>}},
         {<<"code">>, <<"code">>, null, raw},
         {<<"message">>, <<"message">>, required, raw},
         {<<"param">>, <<"param">>, null, raw},
@@ -1932,6 +2002,11 @@ fields(<<"websocket:types.beta.beta_responses_server_event:BetaResponseWsErrorEr
         {<<"misalignment">>, <<"misalignment">>, null,
             {chat,
                 <<"websocket:types.beta.beta_responses_server_event:BetaResponseWsErrorErrorMisalignment">>}}
+    ];
+fields(<<"websocket:types.beta.beta_responses_server_event:BetaResponseWsErrorErrorDetails">>) ->
+    [
+        {<<"buffer_id">>, <<"buffer_id">>, null, raw},
+        {<<"expires_at">>, <<"expires_at">>, null, raw}
     ];
 fields(<<"websocket:types.beta.beta_responses_server_event:BetaResponseWsErrorErrorMisalignment">>) ->
     [
@@ -2567,7 +2642,21 @@ fields(<<"websocket:types.responses.responses_server_event:ResponseOutputItemWsA
                 {chat,
                     <<"resource:types.responses.response_custom_tool_call:ResponseCustomToolCall">>},
                 {chat,
-                    <<"types.responses.response_custom_tool_call_output_item:ResponseCustomToolCallOutputItem">>}
+                    <<"types.responses.response_custom_tool_call_output_item:ResponseCustomToolCallOutputItem">>},
+                {chat,
+                    <<"types.responses.response_configuration_update_item:ResponseConfigurationUpdateItem">>},
+                {chat, <<"types.responses.response_clock_call:ResponseClockCall">>},
+                {chat, <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>},
+                {chat,
+                    <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>},
+                {chat, <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>},
+                {chat,
+                    <<"types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>},
+                {chat,
+                    <<"types.responses.response_video_metadata_call_output:ResponseVideoMetadataCallOutput">>},
+                {chat, <<"types.responses.response_video_read_call:ResponseVideoReadCall">>},
+                {chat,
+                    <<"types.responses.response_video_read_call_output:ResponseVideoReadCallOutput">>}
             ]}},
         {<<"output_index">>, <<"output_index">>, required, raw},
         {<<"sequence_number">>, <<"sequence_number">>, required, raw},
@@ -2623,7 +2712,21 @@ fields(<<"websocket:types.responses.responses_server_event:ResponseOutputItemWsD
                 {chat,
                     <<"resource:types.responses.response_custom_tool_call:ResponseCustomToolCall">>},
                 {chat,
-                    <<"types.responses.response_custom_tool_call_output_item:ResponseCustomToolCallOutputItem">>}
+                    <<"types.responses.response_custom_tool_call_output_item:ResponseCustomToolCallOutputItem">>},
+                {chat,
+                    <<"types.responses.response_configuration_update_item:ResponseConfigurationUpdateItem">>},
+                {chat, <<"types.responses.response_clock_call:ResponseClockCall">>},
+                {chat, <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>},
+                {chat,
+                    <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>},
+                {chat, <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>},
+                {chat,
+                    <<"types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>},
+                {chat,
+                    <<"types.responses.response_video_metadata_call_output:ResponseVideoMetadataCallOutput">>},
+                {chat, <<"types.responses.response_video_read_call:ResponseVideoReadCall">>},
+                {chat,
+                    <<"types.responses.response_video_read_call_output:ResponseVideoReadCallOutput">>}
             ]}},
         {<<"output_index">>, <<"output_index">>, required, raw},
         {<<"sequence_number">>, <<"sequence_number">>, required, raw},
@@ -2864,6 +2967,9 @@ fields(<<"websocket:types.responses.responses_server_event:ResponseWsError">>) -
     ];
 fields(<<"websocket:types.responses.responses_server_event:ResponseWsErrorError">>) ->
     [
+        {<<"details">>, <<"details">>, null,
+            {chat,
+                <<"websocket:types.responses.responses_server_event:ResponseWsErrorErrorDetails">>}},
         {<<"code">>, <<"code">>, null, raw},
         {<<"message">>, <<"message">>, required, raw},
         {<<"param">>, <<"param">>, null, raw},
@@ -2872,6 +2978,11 @@ fields(<<"websocket:types.responses.responses_server_event:ResponseWsErrorError"
         {<<"misalignment">>, <<"misalignment">>, null,
             {chat,
                 <<"websocket:types.responses.responses_server_event:ResponseWsErrorErrorMisalignment">>}}
+    ];
+fields(<<"websocket:types.responses.responses_server_event:ResponseWsErrorErrorDetails">>) ->
+    [
+        {<<"buffer_id">>, <<"buffer_id">>, null, raw},
+        {<<"expires_at">>, <<"expires_at">>, null, raw}
     ];
 fields(<<"websocket:types.responses.responses_server_event:ResponseWsErrorErrorMisalignment">>) ->
     [
@@ -2906,6 +3017,58 @@ fields(<<"websocket:types.responses.responses_server_event:ResponseWsQueued">>) 
         {<<"sequence_number">>, <<"sequence_number">>, required, raw},
         {<<"type">>, <<"type">>, required, raw},
         {<<"stream_id">>, <<"stream_id">>, null, raw}
+    ];
+fields(
+    <<"websocket:types.responses.response_content_part_buffer_created_event:ResponseContentPartBufferCreatedEvent">>
+) ->
+    [{Key, Key, required, raw} || Key <- [<<"buffer_id">>, <<"expires_at">>, <<"type">>]] ++
+        [
+            {<<"stream_id">>, <<"stream_id">>, null, raw},
+            {<<"content">>, <<"content">>, required,
+                {chat,
+                    <<"websocket:types.responses.response_content_part_buffer_audio:ResponseContentPartBufferAudio">>}}
+        ];
+fields(
+    <<"websocket:types.responses.response_content_part_buffer_appended_event:ResponseContentPartBufferAppendedEvent">>
+) ->
+    [{Key, Key, required, raw} || Key <- [<<"buffer_id">>, <<"expires_at">>, <<"type">>]] ++
+        [{<<"stream_id">>, <<"stream_id">>, null, raw}];
+fields(
+    <<"websocket:types.responses.response_content_part_buffer_deleted_event:ResponseContentPartBufferDeletedEvent">>
+) ->
+    [{Key, Key, required, raw} || Key <- [<<"buffer_id">>, <<"type">>]] ++
+        [{<<"stream_id">>, <<"stream_id">>, null, raw}];
+fields(
+    <<"websocket:types.responses.response_content_part_buffer_audio:ResponseContentPartBufferAudio">>
+) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"format">>, <<"format">>, required,
+            {resource_union,
+                [
+                    {Name,
+                        {chat,
+                            <<"websocket:types.responses.response_input_audio_format:EncodedAudioFormatParam">>}}
+                 || Name <- [
+                        <<"audio/wav">>,
+                        <<"audio/mpeg">>,
+                        <<"audio/mp4">>,
+                        <<"audio/webm">>,
+                        <<"audio/ogg">>
+                    ]
+                ] ++
+                    [
+                        {<<"audio/pcm">>,
+                            {chat,
+                                <<"websocket:types.responses.response_input_audio_format:RawAudioFormatParam">>}}
+                    ]}}
+    ];
+fields(<<"websocket:types.responses.response_input_audio_format:EncodedAudioFormatParam">>) ->
+    [{<<"type">>, <<"type">>, required, raw}];
+fields(<<"websocket:types.responses.response_input_audio_format:RawAudioFormatParam">>) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"sample_rate">>, <<"sample_rate">>, required, raw}
     ];
 fields(_) ->
     [].

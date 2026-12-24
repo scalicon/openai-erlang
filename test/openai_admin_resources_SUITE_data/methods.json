@@ -27579,7 +27579,10 @@
             "zero": 0,
             "empty": "",
             "null": null
-          }
+          },
+          "deleted_at": null,
+          "spend_limit": null,
+          "status": null
         },
         "json": {
           "id": "fixture",
@@ -27629,7 +27632,10 @@
             "zero": 0,
             "empty": "",
             "null": null
-          }
+          },
+          "deleted_at": null,
+          "spend_limit": null,
+          "status": null
         }
       },
       {
@@ -28225,7 +28231,10 @@
             "zero": 0,
             "empty": "",
             "null": null
-          }
+          },
+          "deleted_at": null,
+          "spend_limit": null,
+          "status": null
         },
         "json": {
           "id": "fixture",
@@ -28275,7 +28284,10 @@
             "zero": 0,
             "empty": "",
             "null": null
-          }
+          },
+          "deleted_at": null,
+          "spend_limit": null,
+          "status": null
         }
       },
       {
@@ -28898,7 +28910,10 @@
             "zero": 0,
             "empty": "",
             "null": null
-          }
+          },
+          "deleted_at": null,
+          "spend_limit": null,
+          "status": null
         },
         "json": {
           "id": "fixture",
@@ -28948,7 +28963,10 @@
             "zero": 0,
             "empty": "",
             "null": null
-          }
+          },
+          "deleted_at": null,
+          "spend_limit": null,
+          "status": null
         }
       },
       {
@@ -38733,7 +38751,8 @@
               "zero": 0,
               "empty": "",
               "null": null
-            }
+            },
+            "spend_limit": null
           },
           "created_at": 2,
           "name": "fixture",
@@ -38760,7 +38779,8 @@
               "zero": 0,
               "empty": "",
               "null": null
-            }
+            },
+            "spend_limit": null
           },
           "created_at": 2,
           "name": "fixture",
@@ -40256,7 +40276,8 @@
             "zero": 0,
             "empty": "",
             "null": null
-          }
+          },
+          "spend_limit": null
         },
         "json": {
           "id": "fixture",
@@ -40270,7 +40291,8 @@
             "zero": 0,
             "empty": "",
             "null": null
-          }
+          },
+          "spend_limit": null
         }
       },
       {
@@ -43351,7 +43373,8 @@
             "zero": 0,
             "empty": "",
             "null": null
-          }
+          },
+          "notification_channel": null
         },
         "json": {
           "currency": "fixture",
@@ -43372,7 +43395,8 @@
             "zero": 0,
             "empty": "",
             "null": null
-          }
+          },
+          "notification_channel": null
         }
       },
       {
@@ -43741,7 +43765,8 @@
             "zero": 0,
             "empty": "",
             "null": null
-          }
+          },
+          "notification_channel": null
         },
         "json": {
           "currency": "fixture",
@@ -43762,7 +43787,8 @@
             "zero": 0,
             "empty": "",
             "null": null
-          }
+          },
+          "notification_channel": null
         }
       },
       {
@@ -51625,7 +51651,8 @@
             "zero": 0,
             "empty": "",
             "null": null
-          }
+          },
+          "notification_channel": null
         },
         "json": {
           "currency": "fixture",
@@ -51646,7 +51673,8 @@
             "zero": 0,
             "empty": "",
             "null": null
-          }
+          },
+          "notification_channel": null
         }
       },
       {
@@ -52003,7 +52031,8 @@
             "zero": 0,
             "empty": "",
             "null": null
-          }
+          },
+          "notification_channel": null
         },
         "json": {
           "currency": "fixture",
@@ -52024,7 +52053,8 @@
             "zero": 0,
             "empty": "",
             "null": null
-          }
+          },
+          "notification_channel": null
         }
       },
       {
@@ -52585,7 +52615,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -52644,7 +52675,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -53490,7 +53522,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -53549,7 +53582,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -54347,7 +54381,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -54406,7 +54441,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -55254,7 +55290,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -55313,7 +55350,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -56147,7 +56185,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -56206,7 +56245,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -57971,7 +58011,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -58030,7 +58071,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -58876,7 +58918,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -58935,7 +58978,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -59813,7 +59857,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -59872,7 +59917,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -60726,7 +60772,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -60785,7 +60832,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -61583,7 +61631,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -61642,7 +61691,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -62492,7 +62542,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,
@@ -62551,7 +62602,8 @@
                     "zero": 0,
                     "empty": "",
                     "null": null
-                  }
+                  },
+                  "completion_window": null
                 }
               ],
               "start_time": 2,

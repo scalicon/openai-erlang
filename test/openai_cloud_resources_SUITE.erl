@@ -21,7 +21,7 @@
 ]).
 -export([parameters/1, invalid/1, limits/1, retries/1, bulk_owner_death/1]).
 -export([capture_replay/1]).
--export([upload_mailbox/1, upload_ids/1, grader_variants/1]).
+-export([upload_mailbox/1, upload_ids/1]).
 -export([cleanup_confirmation/1]).
 
 all() ->
@@ -42,8 +42,7 @@ all() ->
         capture_replay,
         upload_mailbox,
         cleanup_confirmation,
-        upload_ids,
-        grader_variants
+        upload_ids
     ].
 
 suite() ->
@@ -368,116 +367,6 @@ upload_ids(_) ->
         end
     ).
 
-grader_variants(Config) ->
-    {ok, B} = file:read_file(filename:join(proplists:get_value(data_dir, Config), "graders.json")),
-    lists:foreach(
-        fun(
-            #{
-                <<"module">> := MB,
-                <<"method">> := FB,
-                <<"mode">> := ModeB,
-                <<"data">> := Data,
-                <<"params">> := Params,
-                <<"expected">> := Expected
-            }
-        ) ->
-            Module = binary_to_atom(MB),
-            Function = binary_to_atom(FB),
-            Mode = binary_to_atom(ModeB),
-            Args =
-                case Function of
-                    retrieve -> [<<"job">>];
-                    _ -> [Params]
-                end,
-            Path =
-                case Function of
-                    retrieve -> <<"/v1/fine_tuning/jobs/job">>;
-                    _ -> <<"/v1/fine_tuning/alpha/graders/validate">>
-                end,
-            Bytes = iolist_to_binary(json:encode(Data)),
-            lists:foreach(
-                fun(Kind) ->
-                    with(
-                        #{Path => [step(Bytes)], <<"/v1/models">> => [step(<<"{\"data\":[]}">>)]},
-                        fun(C) ->
-                            {ok, Container} = apply(
-                                Module, Function, [C | Args] ++ [options(Kind, Mode)]
-                            ),
-                            V =
-                                case Kind of
-                                    normal ->
-                                        Container;
-                                    raw ->
-                                        ?assertEqual(Bytes, openai_response:body(Container)),
-                                        ?assertEqual(
-                                            <<"req_basic">>, openai_response:request_id(Container)
-                                        ),
-                                        {ok, R} = openai_response:parse(Container),
-                                        ?assertEqual({ok, R}, openai_response:parse(Container)),
-                                        R;
-                                    body ->
-                                        {ok, R} = openai_body:parse(Container),
-                                        ?assertEqual({ok, R}, openai_body:parse(Container)),
-                                        ?assertEqual({ok, Bytes}, openai_body:read(Container)),
-                                        ?assertMatch(
-                                            #{request_id := <<"req_basic">>},
-                                            openai_body:metadata(Container)
-                                        ),
-                                        R
-                                end,
-                            ?assertMatch(
-                                #{status := 200, request_id := <<"req_basic">>},
-                                openai_response:metadata(V)
-                            ),
-                            lists:foreach(
-                                fun(
-                                    #{
-                                        <<"options">> := O,
-                                        <<"native">> := Native,
-                                        <<"json">> := JSON
-                                    }
-                                ) ->
-                                    Opt = maps:from_list([
-                                        {binary_to_atom(K), X}
-                                     || {K, X} <- maps:to_list(O)
-                                    ]),
-                                    ?assertEqual(
-                                        Native, openai_response:to_map(V, Opt#{mode => native})
-                                    ),
-                                    ?assertEqual(
-                                        JSON, openai_response:to_map(V, Opt#{mode => json})
-                                    ),
-                                    ?assertEqual(JSON, json:decode(openai_response:to_json(V, Opt)))
-                                end,
-                                Expected
-                            ),
-                            {ok, _} = openai_models:list(C),
-                            Ps = [{P, monitor(process, P)} || P <- resources()],
-                            ok = openai:close(C),
-                            lists:foreach(
-                                fun({P, M}) ->
-                                    down(P, M)
-                                end,
-                                Ps
-                            ),
-                            case Kind of
-                                body ->
-                                    {ok, V} = openai_body:parse(Container),
-                                    ok = openai_body:release(Container);
-                                raw ->
-                                    ?assertEqual({ok, V}, openai_response:parse(Container));
-                                _ ->
-                                    ok
-                            end
-                        end
-                    )
-                end,
-                [normal, raw, body]
-            )
-        end,
-        json:decode(B)
-    ).
-
 init_per_testcase(_, C) ->
     {ok, _} = application:ensure_all_started(openai),
     {ok, _} = application:ensure_all_started(cowboy),
@@ -500,61 +389,6 @@ cases() ->
         {openai_batches, retrieve, [<<"fixture">>], batch, false, <<"/v1/batches/fixture">>},
         {openai_batches, list, [#{}], batch, true, <<"/v1/batches">>},
         {openai_batches, cancel, [<<"fixture">>], batch, false, <<"/v1/batches/fixture/cancel">>},
-        {openai_fine_tuning_alpha_graders, run,
-            [
-                #{
-                    grader => #{
-                        type => <<"string_check">>,
-                        name => <<"check">>,
-                        input => <<"ok">>,
-                        reference => <<"ok">>,
-                        operation => <<"eq">>
-                    },
-                    model_sample => <<"fixture">>
-                }
-            ],
-            grader_run_response, false, <<"/v1/fine_tuning/alpha/graders/run">>},
-        {openai_fine_tuning_alpha_graders, validate,
-            [
-                #{
-                    grader => #{
-                        type => <<"string_check">>,
-                        name => <<"check">>,
-                        input => <<"ok">>,
-                        reference => <<"ok">>,
-                        operation => <<"eq">>
-                    }
-                }
-            ],
-            grader_validate_response, false, <<"/v1/fine_tuning/alpha/graders/validate">>},
-        {openai_fine_tuning_checkpoints_permissions, create,
-            [<<"fixture">>, #{project_ids => <<"fixture">>}], permission_create_response, true,
-            <<"/v1/fine_tuning/checkpoints/fixture/permissions">>},
-        {openai_fine_tuning_checkpoints_permissions, retrieve, [<<"fixture">>, #{}],
-            permission_retrieve_response, false,
-            <<"/v1/fine_tuning/checkpoints/fixture/permissions">>},
-        {openai_fine_tuning_checkpoints_permissions, list, [<<"fixture">>, #{}],
-            permission_list_response, true, <<"/v1/fine_tuning/checkpoints/fixture/permissions">>},
-        {openai_fine_tuning_checkpoints_permissions, delete,
-            [#{fine_tuned_model_checkpoint => <<"fixture">>, permission_id => <<"fixture">>}],
-            permission_delete_response, false,
-            <<"/v1/fine_tuning/checkpoints/fixture/permissions/fixture">>},
-        {openai_fine_tuning_jobs, create,
-            [#{model => <<"fixture">>, training_file => <<"fixture">>}], fine_tuning_job, false,
-            <<"/v1/fine_tuning/jobs">>},
-        {openai_fine_tuning_jobs, retrieve, [<<"fixture">>], fine_tuning_job, false,
-            <<"/v1/fine_tuning/jobs/fixture">>},
-        {openai_fine_tuning_jobs, list, [#{}], fine_tuning_job, true, <<"/v1/fine_tuning/jobs">>},
-        {openai_fine_tuning_jobs, cancel, [<<"fixture">>], fine_tuning_job, false,
-            <<"/v1/fine_tuning/jobs/fixture/cancel">>},
-        {openai_fine_tuning_jobs, list_events, [<<"fixture">>, #{}], fine_tuning_job_event, true,
-            <<"/v1/fine_tuning/jobs/fixture/events">>},
-        {openai_fine_tuning_jobs, pause, [<<"fixture">>], fine_tuning_job, false,
-            <<"/v1/fine_tuning/jobs/fixture/pause">>},
-        {openai_fine_tuning_jobs, resume, [<<"fixture">>], fine_tuning_job, false,
-            <<"/v1/fine_tuning/jobs/fixture/resume">>},
-        {openai_fine_tuning_jobs_checkpoints, list, [<<"fixture">>, #{}],
-            fine_tuning_job_checkpoint, true, <<"/v1/fine_tuning/jobs/fixture/checkpoints">>},
         {openai_vector_stores, create, [#{}], vector_store, false, <<"/v1/vector_stores">>},
         {openai_vector_stores, retrieve, [<<"fixture">>], vector_store, false,
             <<"/v1/vector_stores/fixture">>},
@@ -808,7 +642,16 @@ capture_replay(Config) ->
                 [normal, raw, body]
             )
         end,
-        json:decode(Bytes)
+        [
+            Row
+         || #{<<"module">> := Module, <<"method">> := Method} = Row <- json:decode(Bytes),
+            lists:any(
+                fun({Owner, Function, _, _, _, _}) ->
+                    atom_to_binary(Owner) =:= Module andalso atom_to_binary(Function) =:= Method
+                end,
+                cases()
+            )
+        ]
     ).
 
 parameters(_) ->
@@ -842,7 +685,7 @@ parameters(_) ->
     end),
     Counter = atomics:new(1, []),
     with(
-        #{<<"/v1/fine_tuning/checkpoints/check/permissions">> => [step(<<"{\"data\":[]}">>)]},
+        #{<<"/v1/vector_stores">> => [step(<<"{\"data\":[]}">>)]},
         #{
             api_key => fun() ->
                 atomics:add(Counter, 1, 1),
@@ -851,7 +694,7 @@ parameters(_) ->
             admin_api_key => <<"admin">>
         },
         fun(C) ->
-            {ok, _} = openai_fine_tuning_checkpoints_permissions:list(C, <<"check">>, #{}),
+            {ok, _} = openai_vector_stores:list(C, #{}),
             ?assertEqual(<<"Bearer bearer">>, maps:get(authorization, observed())),
             ?assertEqual(1, atomics:get(Counter, 1))
         end
@@ -870,7 +713,6 @@ invalid(_) ->
         fun(C) ->
             Calls = [
                 {openai_batches, create, [C, #{}]},
-                {openai_fine_tuning_jobs, create, [C, #{model => <<"m">>}]},
                 {openai_vector_stores, create, [C, #{name => <<"a">>, <<"name">> => <<"b">>}]},
                 {openai_vector_stores, retrieve, [C, <<>>]},
                 {openai_vector_stores_files, retrieve, [C, #{vector_store_id => <<"vs">>}]},
@@ -1122,7 +964,11 @@ model_graph(Config) ->
                 Expected
             )
         end,
-        json:decode(B)
+        [
+            Row
+         || #{<<"mode">> := Name} = Row <- json:decode(B),
+            lists:member(binary_to_atom(Name), [Mode || {_, _, _, Mode, _, _} <- cases()])
+        ]
     ).
 
 polling(_) ->

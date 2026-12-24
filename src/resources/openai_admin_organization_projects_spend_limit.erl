@@ -17,7 +17,15 @@
 -type update_params() :: #{
     currency => binary() | omit | undefined,
     interval => binary() | omit | undefined,
+    notification_channel => notification_channel() | null | omit | undefined,
     threshold_amount => integer() | omit | undefined,
+    binary() => openai_request:named_value()
+}.
+
+-type notification_channel() :: #{
+    type => binary() | omit | undefined,
+    recipients => [binary()] | omit | undefined,
+    subject_prefix => binary() | null | omit | undefined,
     binary() => openai_request:named_value()
 }.
 
@@ -87,7 +95,7 @@ update(Client, ProjectId, Params, Options) ->
         #{
             method => post,
             path => [<<"/organization/projects/">>, #{id => ProjectId}, <<"/spend_limit">>],
-            keys => [currency, interval, threshold_amount],
+            keys => [currency, interval, threshold_amount, notification_channel],
             required => [currency, interval, threshold_amount],
             schema =>
                 <<"openai.types.admin.organization.projects.spend_limit_update_params:SpendLimitUpdateParams">>,

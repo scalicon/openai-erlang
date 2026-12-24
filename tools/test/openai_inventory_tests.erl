@@ -282,21 +282,21 @@ overloads_and_annotations_test() ->
 -spec reference(file:filename_all()) -> ok.
 reference(Root) ->
     {ok, C} = openai_inventory:catalog(Root),
-    ?assertEqual(436, length(maps:get(resources, C))),
-    ?assertEqual(377, length(maps:get(api_md_paths, C))),
+    ?assertEqual(477, length(maps:get(resources, C))),
+    ?assertEqual(418, length(maps:get(api_md_paths, C))),
     ?assertEqual(59, length(maps:get(additional_source_paths, C))),
     ?assertEqual([], maps:get(missing_from_source, C)),
     Paths = [maps:get(path, R) || R <- maps:get(resources, C)],
     ExpectedFile = filename:join([
-        filename:dirname(?FILE), "data", "openai_v3_52_0_resource_paths.term"
+        filename:dirname(?FILE), "data", "openai_v3_76_1_resource_paths.term"
     ]),
     {ok, [Expected]} = file:consult(ExpectedFile),
-    ?assertEqual(436, length(Expected)),
+    ?assertEqual(477, length(Expected)),
     ?assertEqual(Expected, lists:usort(Expected)),
     assert_resource_paths(Expected, Paths),
     assert_resource_paths(Expected, [maps:get(path, R) || R <- maps:get(async_resources, C)]),
     io:format(
-        "Pinned reference acceptance: exact 436 sync/async paths / 377 api.md / 59 source-only PASS~n"
+        "Pinned reference acceptance: exact 477 sync/async paths / 418 api.md / 59 source-only PASS~n"
     ),
     ok.
 

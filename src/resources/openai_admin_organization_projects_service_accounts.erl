@@ -25,8 +25,16 @@
 
 -type options() :: openai_request:resource_options().
 
+-type spend_limit() :: #{
+    currency => binary() | omit | undefined,
+    interval => binary() | omit | undefined,
+    threshold_amount => integer() | omit | undefined,
+    binary() => openai_request:named_value()
+}.
+
 %% Required across atom/binary spellings: name.
 -type create_params() :: #{
+    spend_limit => spend_limit() | null | omit | undefined,
     name => binary() | omit | undefined,
     create_service_account_only => boolean() | null | omit | undefined,
     expires_in_seconds => integer() | null | omit | undefined,
@@ -61,7 +69,7 @@ create(Client, ProjectId, Params, Options) ->
         #{
             method => post,
             path => [<<"/organization/projects/">>, #{id => ProjectId}, <<"/service_accounts">>],
-            keys => [name, create_service_account_only, expires_in_seconds],
+            keys => [name, create_service_account_only, expires_in_seconds, spend_limit],
             required => [name],
             schema =>
                 <<"openai.types.admin.organization.projects.service_account_create_params:ServiceAccountCreateParams">>,

@@ -16,9 +16,14 @@
 %% the builder rejects unknown names and atom/binary collisions before credentials.
 %% omit/undefined omit a value; null is supplied JSON null, without server-policy
 %% validation. Required groups below are checked independently of optional fields.
-% edit: required image, prompt.
+% edit: required prompt; input image selection is validated by the service.
 % generate: required prompt.
 -type edit_params() :: #{
+    encrypted_edit_state => binary() | omit | undefined,
+    images => [object_value()] | omit | undefined,
+    moderation => binary() | null | omit | undefined,
+    previous_request_id => binary() | omit | undefined,
+    store => boolean() | omit | undefined,
     image =>
         openai_upload:part() | [openai_upload:part()] | object_value() | null | omit | undefined,
     prompt => binary() | null | omit | undefined,
@@ -74,7 +79,7 @@
 edit(C, P) ->
     edit(C, P, #{}).
 
--doc "Pinned images.edit; POST /images/edits. Named fields: image, prompt, background, complexity, frame_count, frame_duration_ms, input_fidelity, markup, mask, model, n, output_compression, output_format, partial_images, quality, response_format, safety_identifier, size, stream, svg, user.".
+-doc "Edit images or continue a stored edit. File parts select multipart; URL/file-ID references and previous_request_id use JSON when no file part is supplied. The service validates input combinations.".
 -spec edit(openai:client(), edit_params(), options()) -> result().
 edit(C, P, O) ->
     openai:request_resource(
@@ -84,7 +89,9 @@ edit(C, P, O) ->
             path => <<"/images/edits">>,
             resource_id => undefined,
             allowed_params => [
+                encrypted_edit_state,
                 image,
+                images,
                 prompt,
                 background,
                 complexity,
@@ -94,22 +101,25 @@ edit(C, P, O) ->
                 markup,
                 mask,
                 model,
+                moderation,
                 n,
                 output_compression,
                 output_format,
                 partial_images,
+                previous_request_id,
                 quality,
                 response_format,
                 safety_identifier,
                 size,
+                store,
                 stream,
                 svg,
                 user
             ],
-            required_param_sets => [[image, prompt]],
+            required_param_sets => [[prompt]],
             response_kind => image_edit,
             file_fields => [image, markup, mask],
-            encoding => multipart,
+            encoding => multipart_if_files,
             body_policy => always
         },
         P,

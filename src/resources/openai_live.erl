@@ -20,6 +20,9 @@
 }.
 -type media_session_config_param__media_session_config_param() :: #{
     model => binary() | omit | undefined,
+    idle_timeout_s => integer() | omit | undefined,
+    speech_eagerness => binary() | omit | undefined,
+    wake_policy => map() | omit | undefined,
     audio => media_session_config_param__audio() | omit | undefined,
     client => client_config_param__client_config_param() | omit | undefined,
     delegation =>

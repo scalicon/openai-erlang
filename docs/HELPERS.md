@@ -11,6 +11,7 @@ performs one direct HTTP operation.
 - [Query and tool builders](#query-and-tool-builders)
 - [Application tool workflows](#application-tool-workflows)
 - [Webhook unwrap](#webhook-unwrap)
+- [Embedding billing](#embedding-billing)
 - [Buffered structured parsing](#buffered-structured-parsing)
 - [Responses SSE streams](#responses-sse-streams)
 - [Chat streaming helpers](#chat-streaming-helpers)
@@ -27,6 +28,16 @@ performs one direct HTTP operation.
 - [Application audio capture and playback](#application-audio-capture-and-playback)
 
 ## WebSocket workflows
+
+`openai_responses_connection_content_part_buffer` and
+`openai_beta_responses_connection_content_part_buffer` provide `create/2`,
+`append/2` and `delete/2`. Wait for the matching server acknowledgement.
+Pass pre-encoded base64 as a binary or supply `{bytes, Binary}`,
+`{path, Filename}` or `{io, BinaryFilePid}` for local encoding. A borrowed file
+is read from its current position and stays open. File input is synchronous.
+The 1 MiB frame ceiling includes base64 expansion and the JSON envelope.
+Named lanes scope buffer commands. An outstanding unscoped steering reply
+can temporarily prevent a default-lane create with `busy`.
 
 The [typed connections](API.md#typed-websocket-protocols) perform the actual WSS
 operations. Helpers add explicit lifecycle/projection; they make no extra HTTP
@@ -309,7 +320,40 @@ and common SDK primitives. The pinned Python SDK is an external
 behavioral reference, not an Erlang runtime dependency. Implementation,
 local/reference coverage and positive live coverage are distinct.
 
+## Embedding billing
+
+`openai_embedding_billing:new(Model)` creates a private owner-local pool.
+Use `bind(Pool, Client, #{key_alias => Alias})` with a fixed API key, verified
+organization and project, the standard OpenAI endpoint, redirects disabled
+and no transport hooks or custom headers. Only supply `verified_funding_source`
+and `verified_organization_name` after independent verification. Never use a
+credential as an alias. Both constructors return `{ok, Handle}`.
+
+Each worker holds its own borrowed Client. Matching bindings share billing state.
+The pool retains neither workers nor pending issues. Keep the original worker
+and issue together until confirmation. Repeated ambiguous denials with the
+same worker, scope generation and code share an opaque confirmation token.
+Changing a scope invalidates its outstanding confirmations. Replacing a
+binding invalidates its previous workers and their confirmations.
+
+`create(Worker, #{input => Input, timeout_ms => Timeout})` sends at most one
+request. A `{paused, Issue}` result requires application handling. Confirm
+an ambiguous denial with `confirm_issue(Worker, Issue)` only after checking
+its scope. Read `{ok, States}` from `snapshot(Worker)` before verifying a
+billing change, then use `confirm_change(Worker, Before)`. A current pause may
+be supplied as `probe` for one unsent job. Reconcile uncertain outcomes before
+resubmission. `close(Pool)` removes local state and leaves borrowed Clients open.
+
 ## Buffered structured parsing
+
+Responses parsing and streaming apply developer `additional_tools` and
+`configuration_update.tools` history to parser selection. A replacement
+clears active tools while retaining definitions for later references, including
+namespace members. Explicit `extra_body` input or tools take precedence.
+A stream stops using a text parser after a different format replaces it.
+The Computer and Responses runners do not execute dynamic tool updates.
+The service may reject tool updates when the organization lacks access.
+This also applies to input token counting.
 
 | Public function | Counterpart / result |
 |---|---|
@@ -406,7 +450,7 @@ The `raw_bytes` and `decoded_bytes` keys in the request `body_limits` map apply 
 and to parsed-raw selected by the exact `true` raw header, including gzip bodies.
 Invalid limits return `invalid_argument` before credential callbacks or HTTP.
 See [contracts](CONTRACTS.md#structured-parsing) and the
-[runnable example](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/structured_parse.erl).
+[runnable example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/structured_parse.erl).
 
 ## Responses SSE streams
 
@@ -473,8 +517,8 @@ Options reuse phase timeout, optional total deadline, retries and extras;
 `stream_limits` optionally sets nonnegative `line_bytes`, `event_bytes`,
 `snapshot_bytes` or `null`, with no default byte cap. See
 [stream contracts](CONTRACTS.md#event-streams) for limits, errors and lifecycle.
-Python counterparts: [raw Stream](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/_streaming.py),
-[Responses stream/state](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/lib/streaming/responses/_responses.py).
+Python counterparts: [raw Stream](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/src/openai/_streaming.py),
+[Responses stream/state](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/src/openai/lib/streaming/responses/_responses.py).
 
 ### Typed text format
 
@@ -634,7 +678,7 @@ returns immediately. Otherwise the helper waits, retrieves, then checks elapsed
 time; this is not an added HTTP deadline. Exhaustion returns `timeout` with
 `phase => file_processing`. Client close interrupts waiting. See
 [polling and binary details](CONTRACTS.md#resource-specific-behavior).
-Counterpart: pinned [Files](https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/resources/files.py).
+Counterpart: pinned [Files](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/src/openai/resources/files.py).
 
 Both options accept nonnegative integers only; this helper has no per-request
 raw/Body or HTTP-extra options. After a nonterminal initial result it sleeps,
@@ -675,7 +719,7 @@ Counterparts: `client.uploads.create/complete/cancel/upload_file_chunked` and
 Binary source requires filename and bytes; `{file,Path}` infers basename/stat size,
 explicit metadata wins. The helper does not retry the whole workflow or automatically
 cancel a remote Upload. For explicit finally cleanup of IDs, use the low-level
-methods as in [uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/0.1.0/examples/uploads_chunked.erl).
+methods as in [uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/uploads_chunked.erl).
 Completed Upload contains a File; delete that File separately when no longer needed.
 
 Explicit `response_mode` is rejected by this helper. Request extras and
@@ -1178,6 +1222,10 @@ Optional callbacks are `on_event`, `cancelled`, `approve_safety_checks`,
 `before_action`, `on_diagnostic`, `approve_mcp` and `before_early_call`.
 `request_options` uses existing HTTP override rules. With a ledger or MCP tool,
 the runner forces HTTP `max_retries => 0`; otherwise Client/request retries apply.
+Before a retry wait and again before resuming, the HTTP driver consults the
+cursor owner. An exception from the cancellation predicate stops the run with
+`cancelled` and preserves the runner's partial results. Predicate details
+are private. The predicate does not interrupt a blocking socket operation.
 Logical steps rotate an effective idempotency key; failed functions are never
 automatically retried. No hidden callback deadline or WSS fallback is added.
 

@@ -3,9 +3,13 @@
 
 -module(openai_webhook_resources_SUITE).
 
+-moduledoc "Local webhook resource/model contracts and signature-before-parsing checks using fake secrets.".
+
 -include_lib("stdlib/include/assert.hrl").
 
 -export([model_graph/1, unwrap/1, validation/1, pagination/1, body_limits/1, neighbor/1]).
+-export([health_events/1]).
+-export([health_event_subscription/1]).
 -export([
     all/0, suite/0, init_per_testcase/2, end_per_testcase/2, methods/1, errors/1, invalid_ids/1
 ]).
@@ -20,7 +24,9 @@ all() ->
         validation,
         pagination,
         body_limits,
-        neighbor
+        neighbor,
+        health_events,
+        health_event_subscription
     ].
 
 suite() ->
@@ -39,6 +45,70 @@ rows(Config) ->
         filename:join(proplists:get_value(data_dir, Config), "methods.json")
     ),
     json:decode(Bytes).
+
+-doc "New health event literals pass create/update/test through the public HTTP API in all modes; fixtures do not establish authentic delivery.".
+health_event_subscription(Config) ->
+    Selected = [
+        Row
+     || Row <- rows(Config),
+        lists:member(
+            maps:get(<<"name">>, Row),
+            [<<"webhooks.create">>, <<"webhooks.update">>, <<"webhooks.test">>]
+        )
+    ],
+    ?assertEqual(3, length(Selected)),
+    lists:foreach(
+        fun(Original) ->
+            lists:foreach(
+                fun(Type) ->
+                    Values =
+                        case maps:get(<<"method">>, Original) of
+                            <<"test">> -> #{<<"event_type">> => Type};
+                            _ -> #{<<"event_types">> => [Type]}
+                        end,
+                    Params = maps:merge(maps:get(<<"kwargs">>, Original), Values),
+                    Expected = maps:merge(maps:get(<<"expected">>, Original), Values),
+                    Row = Original#{
+                        <<"kwargs">> := Params,
+                        <<"expected">> := Expected,
+                        <<"body">> := iolist_to_binary(json:encode(Expected))
+                    },
+                    lists:foreach(
+                        fun(Kind) ->
+                            with(Row, 200, fun(Client) ->
+                                {ok, Container} = call(Client, Row, options(Row, Kind)),
+                                Info = observed(),
+                                ?assertEqual(<<"POST">>, maps:get(method, Info)),
+                                ?assertEqual(
+                                    maps:get(<<"path">>, maps:get(<<"request">>, Row)),
+                                    maps:get(path, Info)
+                                ),
+                                ?assertEqual(
+                                    maps:without(maps:get(<<"path_ids">>, Row), Params),
+                                    json:decode(maps:get(body, Info))
+                                ),
+                                try
+                                    Value = parse(Row, Kind, Container),
+                                    check(Row, Value),
+                                    ?assertEqual(
+                                        <<"req_webhook_fixture">>, openai_response:request_id(Value)
+                                    )
+                                after
+                                    case Kind of
+                                        body -> ok = openai_body:release(Container);
+                                        _ -> ok
+                                    end
+                                end
+                            end)
+                        end,
+                        [normal, raw, body]
+                    )
+                end,
+                [<<"health.alert.triggered">>, <<"health.alert.resolved">>]
+            )
+        end,
+        Selected
+    ).
 
 methods(Config) ->
     lists:foreach(
@@ -362,6 +432,45 @@ model_graph(Config) ->
         end,
         json:decode(Bytes)
     ).
+
+-doc "Triggered/resolved health events parse original signed bytes, preserve metadata and do not retrieve the alert automatically.".
+health_events(_) ->
+    {ok, Client} = openai:new(#{
+        api_key => <<"fake-webhook_fixture">>,
+        webhook_secret => <<"fake-webhook-secret">>,
+        trust_env => false
+    }),
+    try
+        lists:foreach(
+            fun(Type) ->
+                Data = #{
+                    <<"id">> => <<"event_fixture">>,
+                    <<"created_at">> => 1,
+                    <<"object">> => <<"event">>,
+                    <<"type">> => Type,
+                    <<"data">> => #{<<"id">> => <<"alert_fixture">>}
+                },
+                Payload = iolist_to_binary(json:encode(Data)),
+                Headers = signed(Payload),
+                {ok, Parsed} = openai_webhooks:unwrap(Client, Payload, Headers),
+                ?assertEqual(Data, openai_response:to_map(Parsed)),
+                ?assertEqual(Data, openai_response:to_map(Parsed, #{exclude_unset => false})),
+                ?assertEqual(Payload, openai_response:body(Parsed)),
+                ?assertEqual({ok, Parsed}, openai_webhooks:unwrap(Client, Payload, Headers)),
+                ?assertEqual(
+                    #{status => undefined, headers => [], request_id => undefined},
+                    openai_response:metadata(Parsed)
+                ),
+                ?assertMatch(
+                    {error, #{kind := invalid_webhook_signature}},
+                    openai_webhooks:unwrap(Client, <<Payload/binary, " ">>, Headers)
+                )
+            end,
+            [<<"health.alert.triggered">>, <<"health.alert.resolved">>]
+        )
+    after
+        ok = openai:close(Client)
+    end.
 
 unwrap(Config) ->
     {ok, Bytes} = file:read_file(

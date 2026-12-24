@@ -22,6 +22,7 @@
     unknown_length/1,
     live_capture/1,
     backpressure/1,
+    early_upload_reply/1,
     reference_vectors/1,
     read_timeout/1,
     auth_replay/1,
@@ -50,6 +51,7 @@ all() ->
         unknown_length,
         live_capture,
         backpressure,
+        early_upload_reply,
         reference_vectors,
         read_timeout,
         auth_replay,
@@ -530,6 +532,10 @@ live_capture(Config) ->
         ok = openai_https_fixture:stop(F)
     end.
 
+-doc "A completed 413 takes precedence over a concurrent write to the retired Gun stream.".
+early_upload_reply(_) ->
+    pressure(direct, raced).
+
 backpressure(_) ->
     lists:foreach(
         fun({Mode, Action}) ->
@@ -561,6 +567,14 @@ pressure(Mode, Action) ->
             pressure_headers(S, <<>>),
             Parent ! {pressure_headers, self()},
             case Action of
+                raced ->
+                    receive
+                        send_reply -> ok
+                    after 5000 -> error(no_reply_signal)
+                    end,
+                    ok = ssl:send(
+                        S, <<"HTTP/1.1 413 Too Large\r\nContent-Length: 5\r\n\r\nearly">>
+                    );
                 early ->
                     ok = ssl:send(
                         S, <<"HTTP/1.1 413 Too Large\r\nContent-Length: 5\r\n\r\nearly">>
@@ -628,6 +642,13 @@ pressure(Mode, Action) ->
         next => fun
             (1024, _) ->
                 {eof, 1024};
+            (1, Max) when Action =:= raced ->
+                receive
+                    continue_upload -> ok
+                after 5000 -> error(no_upload_signal)
+                end,
+                atomics:add(Count, 1, 1),
+                {ok, binary:copy(<<"x">>, Max), 2};
             (N, Max) ->
                 atomics:add(Count, 1, 1),
                 {ok, binary:copy(<<"x">>, Max), N + 1}
@@ -662,8 +683,24 @@ pressure(Mode, Action) ->
             end,
         GM = monitor(process, Gun),
         case Action of
-            early -> ok;
-            _ -> pressure_blocked(Worker, Count)
+            early ->
+                ok;
+            raced ->
+                true = erlang:suspend_process(Driver),
+                try
+                    Receiver ! send_reply,
+                    wait_pressure_message(
+                        Driver, gun_data, erlang:monotonic_time(millisecond) + 5000
+                    ),
+                    Worker ! continue_upload,
+                    wait_pressure_message(
+                        Driver, upload_transport_failed, erlang:monotonic_time(millisecond) + 5000
+                    )
+                after
+                    true = erlang:resume_process(Driver)
+                end;
+            _ ->
+                pressure_blocked(Worker, Count)
         end,
         case Action of
             drain ->
@@ -697,7 +734,7 @@ pressure(Mode, Action) ->
                     {pressure_result, Owner, {error, #{kind := cancelled}}} -> ok
                 after 1000 -> error(no_cancel_result)
                 end;
-            early ->
+            A when A =:= early; A =:= raced ->
                 receive
                     {pressure_result, Owner, EarlyResult} ->
                         case EarlyResult of
@@ -754,6 +791,21 @@ pressure(Mode, Action) ->
             _ -> openai_https_fixture:stop(Proxy)
         end,
         openai_https_fixture:stop(F)
+    end.
+
+wait_pressure_message(Driver, Tag, Until) ->
+    {messages, Messages} = process_info(Driver, messages),
+    case lists:any(fun(M) -> is_tuple(M) andalso element(1, M) =:= Tag end, Messages) of
+        true ->
+            ok;
+        false ->
+            case erlang:monotonic_time(millisecond) < Until of
+                true ->
+                    erlang:yield(),
+                    wait_pressure_message(Driver, Tag, Until);
+                false ->
+                    error({missing_driver_message, Tag})
+            end
     end.
 
 %% Never include message contents, callback state, credentials or upload bytes.

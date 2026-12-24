@@ -3,6 +3,8 @@
 
 -module(openai_media_SUITE).
 
+-moduledoc "Local media request, multipart, binary/SSE response, limits and resource-cleanup contracts.".
+
 -include_lib("stdlib/include/assert.hrl").
 
 -export([all/0, suite/0, init_per_testcase/2, end_per_testcase/2]).
@@ -13,6 +15,7 @@
     streaming/1,
     model_vectors/1,
     parameters/1,
+    image_edit_inputs/1,
     limits/1,
     pages/1,
     chunked/1,
@@ -40,6 +43,7 @@ all() ->
         streaming,
         model_vectors,
         parameters,
+        image_edit_inputs,
         limits,
         pages,
         chunked,
@@ -385,6 +389,120 @@ model_vectors(Cfg) ->
         end,
         [V || V <- j(Cfg, "models.json") ++ j(Cfg, "nested-models.json"), released_vector(V)]
     ).
+
+-doc "Image URL/file-ID inputs and stored edits select JSON; file parts preserve multipart in normal/raw/Body modes.".
+image_edit_inputs(_) ->
+    Path = <<"/v1/images/edits">>,
+    Response = #{
+        <<"created">> => 1,
+        <<"model">> => <<"image-model-fixture">>,
+        <<"data">> => [
+            #{
+                <<"b64_json">> => <<"Zml4dHVyZQ==">>,
+                <<"encrypted_edit_state">> => <<"state_fixture">>
+            }
+        ]
+    },
+    Requests = [
+        {
+            #{
+                prompt => <<"edit">>,
+                images => [#{image_url => <<"https://images.invalid/one.png">>, file_id => omit}],
+                moderation => <<"low">>,
+                encrypted_edit_state => <<"state_fixture">>,
+                store => false
+            },
+            #{
+                <<"prompt">> => <<"edit">>,
+                <<"images">> => [#{<<"image_url">> => <<"https://images.invalid/one.png">>}],
+                <<"moderation">> => <<"low">>,
+                <<"encrypted_edit_state">> => <<"state_fixture">>,
+                <<"store">> => false
+            }
+        },
+        {
+            #{
+                prompt => <<"continue">>,
+                previous_request_id => <<"req_stored_fixture">>,
+                image => omit
+            },
+            #{<<"prompt">> => <<"continue">>, <<"previous_request_id">> => <<"req_stored_fixture">>}
+        },
+        {
+            #{
+                prompt => <<"id">>,
+                images => [#{file_id => <<"file_fixture">>, image_url => undefined}]
+            },
+            #{<<"prompt">> => <<"id">>, <<"images">> => [#{<<"file_id">> => <<"file_fixture">>}]}
+        },
+        {#{prompt => <<"server validates missing images">>}, #{
+            <<"prompt">> => <<"server validates missing images">>
+        }}
+    ],
+    lists:foreach(
+        fun(Kind) ->
+            lists:foreach(
+                fun({Params, Expected}) ->
+                    with(#{Path => [step(encoded(Response), <<"POST">>)]}, fun(Client) ->
+                        {ok, Container} = openai_images:edit(
+                            Client, Params, options(Kind, images_response)
+                        ),
+                        #{method := <<"POST">>, path := Path, headers := Headers, body := Body} = observed(),
+                        ?assertEqual(<<"application/json">>, maps:get(<<"content-type">>, Headers)),
+                        ?assertEqual(Expected, json:decode(Body)),
+                        image_result(Kind, Container, Response)
+                    end)
+                end,
+                Requests
+            ),
+            with(#{Path => [step(encoded(Response), <<"POST">>)]}, fun(Client) ->
+                {ok, Container} = openai_images:edit(
+                    Client,
+                    #{
+                        prompt => <<"file">>,
+                        image => {<<"fixture.png">>, <<"fake-image-bytes">>, <<"image/png">>}
+                    },
+                    options(Kind, images_response)
+                ),
+                #{headers := Headers, body := Body} = observed(),
+                ?assertMatch(
+                    <<"multipart/form-data;", _/binary>>, maps:get(<<"content-type">>, Headers)
+                ),
+                ?assertNotEqual(nomatch, binary:match(Body, <<"fake-image-bytes">>)),
+                image_result(Kind, Container, Response)
+            end)
+        end,
+        [normal, raw, body]
+    ).
+
+image_result(Kind, Container, Expected) ->
+    try
+        Parsed =
+            case Kind of
+                normal ->
+                    Container;
+                raw ->
+                    {ok, Value} = openai_response:parse(Container),
+                    ?assertEqual({ok, Value}, openai_response:parse(Container)),
+                    Value;
+                body ->
+                    {ok, Value} = openai_body:parse(Container),
+                    ?assertEqual({ok, Value}, openai_body:parse(Container)),
+                    Value
+            end,
+        ?assertEqual(<<"req_media">>, openai_response:request_id(Parsed)),
+        ?assertEqual(Expected, openai_response:to_map(Parsed)),
+        Full = openai_response:to_map(Parsed, #{exclude_unset => false}),
+        ?assertEqual(<<"image-model-fixture">>, maps:get(<<"model">>, Full)),
+        [Image] = maps:get(<<"data">>, Full),
+        ?assertEqual(<<"state_fixture">>, maps:get(<<"encrypted_edit_state">>, Image)),
+        ?assertEqual(null, maps:get(<<"url">>, Image))
+    after
+        case Kind of
+            body -> ok = openai_body:release(Container);
+            _ -> ok
+        end
+    end.
 
 parameters(_) ->
     with(#{<<"/v1/images/edits">> => [step(encoded(obj()), <<"POST">>)]}, fun(C) ->

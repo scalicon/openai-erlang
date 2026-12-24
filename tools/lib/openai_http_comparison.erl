@@ -180,9 +180,9 @@ smoke(Python, Adapter, Reference, Timeout) ->
                                 #{
                                     result => <<"PASS">>,
                                     scope => <<"buffered HTTP smoke only">>,
-                                    reference_version => <<"3.52.0">>,
+                                    reference_version => <<"3.76.1">>,
                                     reference_commit =>
-                                        <<"311924f055110122991cc23b988a1836793551a1">>,
+                                        <<"81c165b9793f72bc6d5f1d55ba318b2adde8a27f">>,
                                     commit_verification => <<"unverified">>,
                                     differences => Differences,
                                     limits => limitations()
@@ -625,7 +625,7 @@ decode_records(Bytes) ->
         #{<<"reference_error">> := Code} -> reference_error(Code);
         _ -> ok
     end,
-    #{<<"sdk_version">> := <<"3.52.0">>, <<"results">> := Records} = Data,
+    #{<<"sdk_version">> := <<"3.76.1">>, <<"results">> := Records} = Data,
     case length(Records) =:= 2 of
         true -> ok;
         false -> fail(adapter_scenario_count)
@@ -961,7 +961,7 @@ header_metadata() ->
     }.
 
 python_source(File) ->
-    <<"https://github.com/openai/openai-python/blob/311924f055110122991cc23b988a1836793551a1/src/openai/",
+    <<"https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/src/openai/",
         File/binary>>.
 
 differences() ->

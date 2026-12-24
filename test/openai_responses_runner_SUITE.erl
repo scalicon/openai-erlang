@@ -25,6 +25,7 @@
     api_failures/1,
     partial_outputs/1,
     cancellation_isolation/1,
+    retry_cancellation/1,
     parsed_contract/1,
     native_fallback/1,
     cancellation_closes_client/1
@@ -48,6 +49,7 @@ all() ->
         api_failures,
         partial_outputs,
         cancellation_isolation,
+        retry_cancellation,
         parsed_contract,
         native_fallback,
         cancellation_closes_client
@@ -147,6 +149,26 @@ pull_edits(_) ->
         {ok, Cursor} = openai_responses_runner:iterate(Runner, #{input => <<"hello">>}, #{}),
         {ok, Turn, Next} = openai_responses_runner:next(Cursor),
         ?assertMatch({error, _}, openai_responses_runner:next(Cursor)),
+        Audio = #{
+            <<"type">> => <<"input_audio">>,
+            <<"format">> => #{<<"type">> => <<"audio/pcm">>, <<"sample_rate">> => 8000}
+        },
+        Clip = fun(N) ->
+            Audio#{
+                <<"audio_url">> =>
+                    <<"data:audio/pcm;base64,", (base64:encode(binary:copy(<<0>>, N)))/binary>>
+            }
+        end,
+        lists:foreach(
+            fun(Part) ->
+                ?assertMatch(
+                    {error, _},
+                    openai_responses_runner:supply_outputs(Turn, [output(<<"a">>, [Part])])
+                )
+            end,
+            [Clip(198), Clip(201), (Clip(200))#{<<"file_id">> => <<"duplicate">>}]
+        ),
+        ok = openai_responses_runner:supply_outputs(Turn, [output(<<"a">>, [Clip(200)])]),
         ok = openai_responses_runner:supply_outputs(Turn, [output(<<"a">>, <<"first">>)]),
         ok = openai_responses_runner:supply_outputs(Turn, [output(<<"a">>, <<"override">>)]),
         ok = openai_responses_runner:append_user_text(Turn, <<"fresh observation">>),
@@ -183,7 +205,24 @@ validation(_) ->
         [
             [call(<<"a">>, <<"echo">>), call(<<"a">>, <<"echo">>)],
             [call(<<"a">>, <<"echo">>), call(<<"b">>, <<"unknown">>)],
-            [(call(<<"a">>, <<"echo">>))#{<<"arguments">> := <<"not JSON">>}]
+            [(call(<<"a">>, <<"echo">>))#{<<"arguments">> := <<"not JSON">>}],
+            [
+                #{
+                    <<"type">> => <<"current_time_reminder">>,
+                    <<"id">> => <<"time">>,
+                    <<"current_time">> => <<"2026-02-29T12:00:00Z">>
+                },
+                message()
+            ],
+            [
+                #{
+                    <<"type">> => <<"reasoning_deadline">>,
+                    <<"id">> => <<"deadline">>,
+                    <<"reason">> => <<"updated">>,
+                    <<"deadline">> => <<"2026-02-28T24:00:00Z">>
+                },
+                message()
+            ]
         ]
     ).
 
@@ -1035,6 +1074,54 @@ native_fallback(_) ->
         end,
         [42, <<"scalar">>, false, null, [], [#{<<"value">> => 1}]]
     ).
+
+-doc "A retry observer signals the owner predicate. Cancellation or a failing predicate prevents any second send.".
+retry_cancellation(_) ->
+    Step = #{
+        response => #{
+            status => 500,
+            headers => #{<<"retry-after-ms">> => <<"1">>},
+            body => <<"{}">>
+        }
+    },
+    lists:foreach(
+        fun(Stop) ->
+            with_steps([Step], fun(Client, Fixture) ->
+                Owner = self(),
+                Ref = make_ref(),
+                {ok, Copy} = openai:copy(Client, #{
+                    max_retries => 1,
+                    on_retry => fun(_) -> Owner ! {retry, Ref} end
+                }),
+                {ok, Runner} = openai_responses_runner:new(Copy, #{}),
+                Predicate = fun() ->
+                    receive
+                        {retry, Ref} ->
+                            Owner ! {checked, Ref, self()},
+                            Stop()
+                    after 0 -> false
+                    end
+                end,
+                ?assertMatch(
+                    {error, #{kind := cancelled, returned_outputs := []}},
+                    openai_responses_runner:run(Runner, #{input => <<"hello">>}, #{
+                        cancelled => Predicate
+                    })
+                ),
+                receive
+                    {checked, Ref, Owner} -> ok
+                after 0 -> error(missing_retry_check)
+                end,
+                ok = openai_https_fixture:assert_complete(Fixture),
+                {ok, #{status := closed}} = openai_responses_runner:close(Runner)
+            end)
+        end,
+        [fun() -> true end, fun failing_predicate/0]
+    ).
+
+-spec failing_predicate() -> no_return().
+failing_predicate() ->
+    error(private_predicate_failure).
 
 -doc "Closing Client from cancelled/0 immediately before the tool callback prevents that callback, even when cancelled/0 returns false; no second HTTP call is made.".
 cancellation_closes_client(_) ->

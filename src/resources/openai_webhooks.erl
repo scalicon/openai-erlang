@@ -60,7 +60,7 @@ verify_signature(Client, Payload, Headers) ->
 
 -doc """
 Verify exact UTF-8 payload bytes using HMAC-SHA256, without parsing JSON.
-secret overrides the Client snapshot (including an empty binary); null/undefined
+secret overrides the Client snapshot. Empty decoded keys are invalid. null/undefined
 inherit. tolerance is an integer in seconds, default 300; a negative value rejects
 every timestamp. Invalid inputs return invalid_argument; stale/future timestamps
 or mismatched signatures return invalid_webhook_signature. Errors contain no inputs.
@@ -121,6 +121,7 @@ match(Payload, #{signature := Signature, timestamp := Timestamp, webhook_id := I
             <<"whsec_", Encoded/binary>> -> decode_secret(Encoded);
             _ -> Secret
         end,
+    true = byte_size(Key) > 0,
     Expected = base64:encode(
         crypto:mac(hmac, sha256, Key, [ID, <<".">>, Timestamp, <<".">>, Payload])
     ),

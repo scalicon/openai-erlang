@@ -1,0 +1,9 @@
+{
+  "reference_version": "3.76.1",
+  "commit_sha": "81c165b9793f72bc6d5f1d55ba318b2adde8a27f",
+  "source": "src/openai/resources/beta/agents/sessions/sessions.py:Sessions.create",
+  "reason": "environment is optional in the new reference; historical request/response fixtures retain their original provenance",
+  "required_fields": {
+    "beta.agents.sessions.create": []
+  }
+}

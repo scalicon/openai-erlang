@@ -25,6 +25,7 @@ values without string projection; a missing code field remains absent.
     | internal_server_error
     | api_status_error.
 -type http() :: #{
+    call_summary => map(),
     status := 200..599,
     headers := [{binary(), binary()}],
     body := binary(),

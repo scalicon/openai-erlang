@@ -87,6 +87,7 @@
 %% Wire enum values: ["project_id", "user_id", "api_key_id", "model", "batch", "service_tier", "api_source"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: start_time.
 -type completions_params() :: #{
+    api_source => binary() | omit | undefined,
     start_time => integer() | omit | undefined,
     api_key_ids => [binary()] | omit | undefined,
     batch => boolean() | omit | undefined,
@@ -104,6 +105,8 @@
 %% Wire enum values: ["project_id", "user_id", "line_item", "api_key_id", "api_source"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: start_time.
 -type costs_params() :: #{
+    api_source => binary() | omit | undefined,
+    model_families => binary() | [binary()] | omit | undefined,
     start_time => integer() | omit | undefined,
     api_key_ids => [binary()] | omit | undefined,
     bucket_width => binary() | omit | undefined,
@@ -376,6 +379,7 @@ completions(Client, Params, Options) ->
             method => get,
             path => [<<"/organization/usage/completions">>],
             keys => [
+                api_source,
                 start_time,
                 api_key_ids,
                 batch,
@@ -397,6 +401,7 @@ completions(Client, Params, Options) ->
             security => #{admin_api_key_auth => true},
             required_param_sets => [[start_time]],
             query_keys => [
+                api_source,
                 start_time,
                 api_key_ids,
                 batch,
@@ -428,6 +433,8 @@ costs(Client, Params, Options) ->
             method => get,
             path => [<<"/organization/costs">>],
             keys => [
+                api_source,
+                model_families,
                 start_time,
                 api_key_ids,
                 bucket_width,
@@ -446,6 +453,8 @@ costs(Client, Params, Options) ->
             security => #{admin_api_key_auth => true},
             required_param_sets => [[start_time]],
             query_keys => [
+                api_source,
+                model_families,
                 start_time,
                 api_key_ids,
                 bucket_width,

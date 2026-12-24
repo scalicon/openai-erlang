@@ -20,6 +20,8 @@
 %% Wire enum values: ["auto", "default", "flex", "priority", "fast", "ultrafast"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: model.
 -type create_params() :: #{
+    default_environment =>
+        #{atom() | binary() => openai_request:named_value()} | null | omit | undefined,
     model => binary() | omit | undefined,
     compaction => agent_create_params__compaction() | null | omit | undefined,
     experimental => agent_create_params__experimental() | omit | undefined,
@@ -56,6 +58,8 @@
 %% Wire enum values: ["auto", "default", "flex", "priority", "fast", "ultrafast"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
 -type update_params() :: #{
+    default_environment =>
+        #{atom() | binary() => openai_request:named_value()} | null | omit | undefined,
     compaction => agent_update_params__compaction() | null | omit | undefined,
     experimental => agent_update_params__experimental() | omit | undefined,
     instructions => binary() | null | omit | undefined,
@@ -232,6 +236,7 @@ create(Client, Params, Options) ->
             method => post,
             path => [<<"/agents">>],
             keys => [
+                default_environment,
                 model,
                 compaction,
                 experimental,
@@ -352,6 +357,7 @@ update(Client, AgentId, Params, Options) ->
             method => post,
             path => [<<"/agents/">>, #{id => AgentId}],
             keys => [
+                default_environment,
                 compaction,
                 experimental,
                 instructions,

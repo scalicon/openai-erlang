@@ -118,7 +118,14 @@ get(
             Waiters = (maps:get(waiters, Entry))#{
                 M => #{from => From, timer => Timer, request => Request}
             },
-            New = ensure_job(View, Entry#{waiters := Waiters}),
+            %% A refresh uses the initiating request's phases and retry deadline.
+            %% Never reuse those from the request which populated the cache.
+            Current =
+                case Source of
+                    #{kind := x509} -> Entry#{source := Source};
+                    _ -> Entry
+                end,
+            New = ensure_job(View, Current#{waiters := Waiters}),
             {noreply, store(View, New, Cache)}
     end.
 

@@ -42,6 +42,7 @@
 -type create_params() :: #{
     access_programs => map() | omit | undefined,
     background => boolean() | null | omit | undefined,
+    background_options => map() | omit | undefined,
     context_management => [map()] | null | omit | undefined,
     conversation => binary() | map() | null | omit | undefined,
     generate => boolean() | omit | undefined,
@@ -63,6 +64,7 @@
     reasoning => map() | null | omit | undefined,
     safety_identifier => binary() | null | omit | undefined,
     service_tier => binary() | null | omit | undefined,
+    storage_routing => map() | omit | undefined,
     store => boolean() | null | omit | undefined,
     stream => boolean() | null | omit | undefined,
     stream_id => binary() | omit | undefined,

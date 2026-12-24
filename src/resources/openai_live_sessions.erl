@@ -42,6 +42,7 @@
 }.
 -type session_accept_params__session() :: #{
     model => binary() | omit | undefined,
+    speech_eagerness => binary() | omit | undefined,
     type => binary() | omit | undefined,
     audio => session_accept_params__session_audio() | omit | undefined,
     delegation =>

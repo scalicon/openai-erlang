@@ -25,6 +25,7 @@
         | external_storage_create_params__provider_azure()
         | external_storage_create_params__provider_gcp()
         | external_storage_create_params__provider_oci()
+        | external_storage_create_params__provider_custom_endpoint()
         | omit
         | undefined,
     binary() => openai_request:named_value()
@@ -38,6 +39,14 @@
     project_id => binary() | null | omit | undefined,
     binary() => openai_request:named_value()
 }.
+%% Custom endpoint policy is enforced by the service; no endpoint is contacted locally.
+-type external_storage_create_params__provider_custom_endpoint() :: #{
+    endpoint_url => binary() | omit | undefined,
+    type => binary() | omit | undefined,
+    geography => binary() | omit | undefined,
+    binary() => openai_request:named_value()
+}.
+
 %% Wire enum values: ["aws"]. Erlang specs express JSON strings as binary().
 -type external_storage_create_params__provider_aws() :: #{
     bucket => binary() | omit | undefined,

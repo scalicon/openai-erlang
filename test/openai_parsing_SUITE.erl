@@ -929,7 +929,46 @@ tools(_) ->
                 ?assertMatch({ok, #{values := [{_, V}]}}, openai_response:parsed(R)),
                 [Saved] = maps:get(<<"output">>, openai_response:to_map(R)),
                 ?assertEqual(false, maps:get(<<"parsed_arguments">>, Saved))
-            end)
+            end),
+            Ref = #{<<"type">> => <<"function">>, <<"name">> => <<"f">>},
+            Target =
+                case Namespace of
+                    <<"ns">> -> Ref#{<<"namespace">> => Namespace};
+                    _ -> Ref
+                end,
+            Update = #{<<"type">> => <<"configuration_update">>},
+            Clear = Update#{<<"tools">> => #{<<"replace">> => []}},
+            Definition = Update#{
+                <<"tools">> => #{<<"replace">> => [#{<<"definition">> => hd(Ts)}]}
+            },
+            {Clean, Extra} = openai_parsing:wire_history(#{input => [Definition]}, #{
+                extra_body => #{<<"input">> => [Definition]}
+            }),
+            ?assertEqual(
+                maps:get(input, Clean), maps:get(<<"input">>, maps:get(extra_body, Extra))
+            ),
+            ?assert(is_binary(iolist_to_binary(json:encode(maps:get(input, Clean))))),
+            Add = Update#{<<"tools">> => #{<<"add">> => [#{<<"reference">> => Target}]}},
+            lists:foreach(
+                fun({History, Expected}) ->
+                    with(responses, [step((response())#{<<"output">> := [Call]})], fun(C) ->
+                        {ok, Parsed} = call(responses, C, #{tools => Ts, input => History}, #{}),
+                        ?assertMatch(
+                            {ok, #{values := [{_, Expected}]}}, openai_response:parsed(Parsed)
+                        )
+                    end)
+                end,
+                [
+                    {[Clear], null},
+                    {
+                        [Clear, Add],
+                        case Namespace of
+                            <<"other">> -> null;
+                            _ -> #{<<"ok">> => true}
+                        end
+                    }
+                ]
+            )
         end,
         [null, <<"f">>, <<"ns">>, <<"other">>]
     ).

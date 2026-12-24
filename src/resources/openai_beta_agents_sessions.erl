@@ -20,8 +20,22 @@
 
 %% Wire enum values: ["none", "auto_review"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: [false]. Erlang specs express JSON strings as binary().
-%% Required across atom/binary spellings: environment.
+%% No required top-level fields; environment omission uses the agent's default.
 -type create_params() :: #{
+    access_programs =>
+        #{cyber => binary() | null | omit | undefined, binary() => openai_request:named_value()}
+        | omit
+        | undefined,
+    events => [#{atom() | binary() => openai_request:named_value()}] | null | omit | undefined,
+    expires_after =>
+        #{
+            anchor => binary() | omit | undefined,
+            minutes => integer() | omit | undefined,
+            binary() => openai_request:named_value()
+        }
+        | null
+        | omit
+        | undefined,
     environment =>
         environment_param__environment_param_none()
         | environment_param__environment_param_open_a_i_hosted()
@@ -50,6 +64,7 @@
 %% Wire enum values: ["asc", "desc"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
 -type list_params() :: #{
+    fleet_id => binary() | omit | undefined,
     'after' => binary() | omit | undefined,
     agent_id => binary() | omit | undefined,
     limit => integer() | omit | undefined,
@@ -60,6 +75,21 @@
 %% Wire enum values: ["none", "auto_review"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
 -type update_params() :: #{
+    access_programs =>
+        #{cyber => binary() | null | omit | undefined, binary() => openai_request:named_value()}
+        | null
+        | omit
+        | undefined,
+    expires_after =>
+        #{
+            anchor => binary() | omit | undefined,
+            minutes => integer() | omit | undefined,
+            binary() => openai_request:named_value()
+        }
+        | null
+        | omit
+        | undefined,
+    vault_ids => [binary()] | null | omit | undefined,
     agent => session_update_params__agent() | omit | undefined,
     metadata => #{binary() => binary()} | null | omit | undefined,
     prompt_cache_options => session_update_params__prompt_cache_options() | null | omit | undefined,
@@ -116,6 +146,8 @@
 }.
 %% Wire enum values: ["auto", "default", "flex", "priority", "fast", "ultrafast"]. Erlang specs express JSON strings as binary().
 -type session_create_params__agent() :: #{
+    default_environment =>
+        #{atom() | binary() => openai_request:named_value()} | null | omit | undefined,
     compaction => session_create_params__agent_compaction() | null | omit | undefined,
     experimental => session_create_params__agent_experimental() | omit | undefined,
     instructions => binary() | null | omit | undefined,
@@ -412,7 +444,7 @@
 create(Client, Params) ->
     create(Client, Params, #{}).
 
--doc "POST /agents/sessions; required Params environment; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc "POST /agents/sessions; environment is optional and no default is inserted. Initial events and expiry are passed to the service without implicit setup or polling.".
 -spec create(openai:client(), create_params(), options()) -> openai:result().
 create(Client, Params, Options) ->
     openai_agent_stream:create(
@@ -421,6 +453,9 @@ create(Client, Params, Options) ->
             method => post,
             path => [<<"/agents/sessions">>],
             keys => [
+                access_programs,
+                events,
+                expires_after,
                 environment,
                 output_type,
                 tool_handlers,
@@ -435,10 +470,10 @@ create(Client, Params, Options) ->
                 stream_options,
                 vault_ids
             ],
-            required => [environment],
+            required => [],
             schema =>
                 <<"openai.types.beta.agents.session_create_params:SessionCreateParamsNonStreaming">>,
-            required_param_sets => [[environment], [environment, stream]],
+            required_param_sets => [[]],
             mode => beta_agents_sessions_create,
             event_mode => beta_agent_event,
             page_kind => none,
@@ -490,7 +525,7 @@ list(Client, Params, Options) ->
         #{
             method => get,
             path => [<<"/agents/sessions">>],
-            keys => ['after', agent_id, limit, metadata, order],
+            keys => ['after', agent_id, fleet_id, limit, metadata, order],
             required => [],
             schema => <<"openai.types.beta.agents.session_list_params:SessionListParams">>,
             required_param_sets => [[]],
@@ -498,7 +533,7 @@ list(Client, Params, Options) ->
             page_kind => cursor,
             beta => <<"agents=v1">>,
             stream => false,
-            query_keys => ['after', agent_id, limit, metadata, order],
+            query_keys => ['after', agent_id, fleet_id, limit, metadata, order],
             encoding => json
         },
         Params,
@@ -544,7 +579,16 @@ update(Client, SessionId, Params, Options) ->
         #{
             method => post,
             path => [<<"/agents/sessions/">>, #{id => SessionId}],
-            keys => [agent, metadata, prompt_cache_options, review, spend_control],
+            keys => [
+                access_programs,
+                agent,
+                expires_after,
+                metadata,
+                prompt_cache_options,
+                review,
+                spend_control,
+                vault_ids
+            ],
             required => [],
             schema => <<"openai.types.beta.agents.session_update_params:SessionUpdateParams">>,
             required_param_sets => [[]],

@@ -34,10 +34,12 @@ send(#{'$openai_responses_ws_lane' := Token, stream := Stream} = Lane, Event) ->
     case call(Lane, epoch) of
         {ok, Epoch} ->
             case command(Event, Stream) of
-                {ok, Data, Create} ->
+                {ok, Data, Command} ->
                     case openai_protocol_connection:encode(responses, Data) of
-                        {ok, Bytes} -> call(Lane, {lane_send, Token, Create, Epoch, {text, Bytes}});
-                        Error -> Error
+                        {ok, Bytes} ->
+                            call(Lane, {lane_send, Token, Command, Epoch, {text, Bytes}});
+                        Error ->
+                            Error
                     end;
                 Error ->
                     Error
@@ -52,21 +54,29 @@ command(Event, Stream) ->
     case openai_response:protocol_data(Event) of
         {ok, Data} ->
             Type = maps:get(type, Data, maps:get(<<"type">>, Data, null)),
-            Create = Type =:= <<"response.create">>,
+            Command =
+                case Type of
+                    <<"response.create">> -> create;
+                    <<"content_part_buffer.create">> -> buffer;
+                    <<"content_part_buffer.append">> -> buffer;
+                    <<"content_part_buffer.delete">> -> buffer;
+                    _ -> steer
+                end,
+            Scoped = Command =/= steer,
             Named = maps:get(stream_id, Data, maps:get(<<"stream_id">>, Data, Stream)),
             case
                 (maps:is_key(stream_id, Data) andalso maps:is_key(<<"stream_id">>, Data)) orelse
-                    (Create andalso Named =/= Stream)
+                    (Scoped andalso Named =/= Stream)
             of
                 true ->
                     invalid();
                 false ->
                     Wire =
-                        case Create andalso Stream =/= null of
+                        case Scoped andalso Stream =/= null of
                             true -> (maps:remove(stream_id, Data))#{<<"stream_id">> => Stream};
                             false -> Data
                         end,
-                    {ok, Wire, Create}
+                    {ok, Wire, Command}
             end;
         Error ->
             Error

@@ -2,7 +2,7 @@
 <!-- For bug reports and feature requests, open an issue: -->
 <!-- https://github.com/scalicon/openai-erlang/issues -->
 <!-- Read the contribution and development guide: -->
-<!-- https://github.com/scalicon/openai-erlang/blob/0.1.0/docs/CONTRIBUTING.md -->
+<!-- https://github.com/scalicon/openai-erlang/blob/main/docs/CONTRIBUTING.md -->
 
 ## Changes
 

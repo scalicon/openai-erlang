@@ -5,13 +5,14 @@ the current Erlang SDK. Use [API.md](API.md) for parameters, modes and defaults,
 [HELPERS.md](HELPERS.md) for composed workflows, and the
 [API mapping](PYTHON-ERLANG-API-MAPPING.md) for public methods and source links.
 [TRANSPORT.md](TRANSPORT.md) covers architecture and developer build commands.
-The behavioral reference is OpenAI Python SDK **3.52.0**, pinned to
-[`311924f055110122991cc23b988a1836793551a1`](https://github.com/openai/openai-python/tree/311924f055110122991cc23b988a1836793551a1).
+The behavioral reference is OpenAI Python SDK **3.76.1**, pinned to
+[`81c165b9793f72bc6d5f1d55ba318b2adde8a27f`](https://github.com/openai/openai-python/tree/81c165b9793f72bc6d5f1d55ba318b2adde8a27f).
 Implementation, local/reference checks and positive live coverage are distinct.
 
 ## Contents
 
 - [Reference scope and OpenAPI differences](#reference-scope-and-openapi-differences)
+- [Excluded deprecated API](#excluded-deprecated-api)
 - [Lifetime, ownership and cleanup](#lifetime-ownership-and-cleanup)
 - [Configuration and precedence](#configuration-and-precedence)
 - [Requests, URLs and transport security](#requests-urls-and-transport-security)
@@ -33,27 +34,31 @@ Implementation, local/reference checks and positive live coverage are distinct.
 
 ## Reference scope and OpenAPI differences
 
-The pinned SDK contract is retained where it differs from the reviewed OpenAPI
-snapshot (SHA-256 `dafa58d27d20c67c4c479a463599929a386cbf11bb2a04ec91f073a10abab944`).
+For Python 3.76.1 the wire reference is the [transformed OpenAPI document](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/api_reference/openapi.transformed.yml)
+bundled with the SDK. Its upstream pre-transformation revision is unknown.
+
+The OpenAPI column below records an earlier snapshot (SHA-256
+`dafa58d27d20c67c4c479a463599929a386cbf11bb2a04ec91f073a10abab944`).
 The static comparison covered 224 explicitly enumerated operations, not every
 public API, nested schema or response contract. It is not a full OpenAPI audit
 or a claim of complete conformance. The [deprecated API exclusion](RELEASE_NOTES.md)
 is a separate release-scope decision.
 
-| Erlang method / field | Reviewed OpenAPI snapshot | Pinned Python 3.52.0 | Current Erlang contract |
+| Erlang method / field | Reviewed OpenAPI snapshot | Pinned Python 3.76.1 | Current Erlang contract |
 |---|---|---|---|
-| `openai_conversations:create/2,3` — `safety_identifier` | Field is present in `CreateConversationBody` | No named parameter | No named parameter; pass the wire field through `extra_body` in Options |
-| `openai_admin_organization_spend_limit:update/2,3` — `notification_channel` | Field is present in the update body | No named parameter | No named parameter; pass the wire field through `extra_body` in Options |
-| `openai_admin_organization_projects_spend_limit:update/3,4` — `notification_channel` | Field is present in the update body | No named parameter | No named parameter; pass the wire field through `extra_body` in Options |
+| `openai_conversations:create/2,3` — `safety_identifier` | Field is present in `CreateConversationBody` | Named parameter | Named parameter; null is retained and omit/undefined leave it absent |
+| `openai_admin_organization_spend_limit:update/2,3` — `notification_channel` | Field is present in the update body | Named parameter | Named parameter; null resets notification settings; omit/undefined leave them unchanged |
+| `openai_admin_organization_projects_spend_limit:update/3,4` — `notification_channel` | Field is present in the update body | Named parameter | Named parameter; null resets notification settings; omit/undefined leave them unchanged |
 | `openai_skills:create/2,3` — `files` | Required by `CreateSkillBody` | May be omitted before sending the request | May be omitted before sending the request; no local required-field rejection |
 | `openai_skills_versions:create/3,4` — `files` | Required by `CreateSkillVersionBody` | May be omitted before sending the request | May be omitted before sending the request; no local required-field rejection |
 
-For the first three methods, unknown keys directly in Params are rejected with
-`invalid_argument`, including binary spellings such as `<<"safety_identifier">>`
-and `<<"notification_channel">>`. Use the existing `extra_body` key in Options,
-for example `#{extra_body => #{<<"safety_identifier">> => <<"user_example">>}}`;
-this is a wire extension, not a named typed parameter or a guarantee of server
-acceptance. Other required parameters still apply. Allowing omission of `files`
+`notification_channel` accepts an email settings
+map with `type`, optional `recipients` and optional `subject_prefix`.
+An empty recipients list clears additional recipients; a null or empty subject
+prefix clears the prefix. Nested omit/undefined fields are left absent.
+Unknown keys directly in Params remain `invalid_argument`; `extra_body` remains
+the explicit extension channel, without a guarantee of server acceptance.
+Other required parameters still apply. Allowing omission of `files`
 likewise does not establish that the server accepts an empty Skill upload.
 
 ## Lifetime, ownership and cleanup
@@ -572,6 +577,23 @@ in [parsing](#structured-parsing), not the ordinary raw Response contract.
 
 ## Timeouts and retries
 
+`openai:rate_limit_retry_budget(Client, Milliseconds, Options)` returns
+`{ok, DerivedClient}` sharing the HTTP context. The monotonic 429 retry budget
+starts at derivation. Nested budgets can only shorten it. A zero budget refuses
+the wait while allowing the first request. An explicit budget permits server
+delays over 120 seconds for 429 only. The total request deadline still applies.
+`max_saved_error_bytes` bounds the decoded streamed 429 retained before retry
+(default 4 MiB, zero skips capture). Ordinary body limits still apply.
+
+`on_retry` receives the one-based `attempt`, `next_attempt`, `max_attempts`,
+`reason`, `server_delay`, `planned_delay` and `delay_source` before backoff.
+`on_call_finished` receives the transport outcome at buffered completion or
+stream handoff, before application parsing. It includes `attempts_sent`,
+`retries_sent`, `stop_reason`, `total_wait` and `elapsed`. Event durations are
+seconds. Both events include a local `call_id`, status and request ID when
+available. Observer return values and exceptions do not select retries.
+Observers should return promptly and avoid re-entering the Client.
+
 HTTP time units are integer milliseconds; [API](API.md#options) lists defaults
 and accepted settings. Phase map replacement requires all four fields; scalar
 sets all phases, null disables them, missing/undefined inherits. Request settings
@@ -732,7 +754,7 @@ HTTP request. Traversing twice can fetch subsequent pages twice.
 | next_cursor | Truthy next becomes after |
 | token | Truthy next becomes page |
 
-Falsy data stops traversal. Cursor kinds construct supported non-strict has_more
+Falsy data stops ordinary traversal. Token pages are the exception when effective `has_more=true` and a truthy `next` token are supplied: an empty page may still have a continuation. When token `has_more` is absent/null, the base empty-data stopping rule applies. This matches the updated pinned TokenPage contract; it does not add prefetch or automatic polling. Cursor kinds construct supported non-strict has_more
 booleans from booleans, numeric 0/1 and case-insensitive strings 0/1, false/true,
 f/t, off/on, n/y, no/yes. Whitespace is not trimmed; invalid values stay as received.
 Predicates and serialization use that effective value. Effective false stops
@@ -1161,8 +1183,8 @@ applications interpret results; they do not add server policy validation.
 ## Webhook verification
 
 Verification uses the Client's immutable secret snapshot, including after HTTP
-close, without API-key callbacks/network. Explicit secret, even empty, overrides;
-absent/null/undefined inherits. Original UTF-8 payload bytes and ordered header
+close, without API-key callbacks/network. An explicit secret overrides the snapshot. Empty decoded keys return `invalid_argument`.
+An absent, null or undefined override inherits the Client secret. Original UTF-8 payload bytes and ordered header
 pairs are required, not re-encoded JSON. Required header names are case-insensitive,
 first matching pair wins. Tolerance is integer seconds, default 300; inclusive
 Now±tolerance accepts, zero means current second and negative rejects all.
@@ -1198,6 +1220,10 @@ status. It is not model inference. Client/Body cleanup never deletes endpoints o
 proves cancellation of already queued deliveries. Endpoint registration, update,
 rotation and deletion require explicit application intent; there is no automatic
 remote rollback. Endpoint list is cursor-paginated; event-type discovery is not.
+
+## Excluded deprecated API
+
+Legacy Completions and self-serve fine-tuning operations are excluded from the current public API under the deprecated-endpoint release policy. Their removal is a breaking change from the published API; see the [exact removed functions and routes](RELEASE_NOTES.md#020). Shared CompletionUsage and passive webhook schemas remain supported where used by active APIs. Existing Evals, Videos, Assistants and retired beta Realtime exclusions also remain in force. Generic HTTP access does not provide resource-specific replacement helpers or guarantee remote service availability.
 
 ## Raw Realtime WebSockets
 
@@ -1322,7 +1348,7 @@ and unknown attempted frames; it does not automatically roll back or replay a
 create. An error kind alone does not prove that an admitted write was unattempted.
 
 The default lane preserves JSON-native fallback as tagged receive results,
-including `{ok, null}`. Pinned Python 3.52.0 uses `None` both for JSON null and
+including `{ok, null}`. Pinned Python 3.76.1 uses `None` both for JSON null and
 for an empty router pop, so its lane receiver consumes that null without returning
 it. Erlang intentionally retains the explicit value. This is a language adaptation
 for non-model messages, not a claim that null is a valid server protocol event.
@@ -1522,6 +1548,8 @@ intentional ownership adaptation; it does not claim Python stream replay or
 native device conformance.
 
 ## WSS reconnect and credential refresh
+
+For Responses and Beta Responses deferred managers, enabling `on_reconnecting` with a positive `max_retries` rejects queued connection-local audio-buffer traffic with `invalid_argument`. This includes `content_part_buffer.create`, `.append`, `.delete` and `response.create` input content containing a `content_part_buffer_reference`. Rejection does not mutate the queue. With no reconnect callback or zero retries, the queue retains its ordinary behavior. Raw malformed/non-object JSON also retains its transport behavior. This restriction concerns queued frames; it does not prohibit an ordinary send on an already open connection. Attempted frames are never automatically replayed by the SDK.
 
 Azure recovery retains original connection options separately from the prepared
 wire query. Replacing extra query parameters reconstructs deployment from the

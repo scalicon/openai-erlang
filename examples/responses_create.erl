@@ -60,7 +60,8 @@ run(BaseURL, CAFile) ->
 cleanup(Client, ID) ->
     case openai_responses:delete(Client, ID, #{response_mode => {raw, none}}) of
         {ok, RawResponse} ->
-            #{status := Status} = openai_response:metadata(RawResponse),
+            #{status := Status, call_summary := #{attempts_sent := 1}} =
+                openai_response:metadata(RawResponse),
             {ok, null} = openai_response:parse(RawResponse),
             io:format("Delete status: ~p; parsed null~n", [Status]);
         {error, Error} ->

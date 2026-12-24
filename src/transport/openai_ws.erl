@@ -716,24 +716,78 @@ manager_enqueue(Frame, From, State) ->
             reply(error_result(invalid_argument), From, State);
         Size when Size > ?MAX_MESSAGE_BYTES -> reply(error_result(body_too_large), From, State);
         Size ->
-            Active =
-                case maps:is_key(manager_active, State) of
-                    true -> 1;
-                    false -> 0
-                end,
-            Count = length(maps:get(pending_frames, State)) + Active,
-            case
-                Count >= ?MAX_SEND_MESSAGES orelse
-                    Size + maps:get(pending_bytes, State) > maps:get(send_bytes, State)
-            of
-                true ->
-                    reply(error_result(capacity_exceeded), From, State);
-                false ->
-                    reply(ok, From, State#{
-                        pending_frames := maps:get(pending_frames, State) ++ [Frame],
-                        pending_bytes := maps:get(pending_bytes, State) + Size
-                    })
+            case queued_audio_allowed(Frame, State) of
+                true -> manager_enqueue_admitted(Frame, Size, From, State);
+                false -> reply(error_result(invalid_argument), From, State)
             end
+    end.
+
+%% Connection-local audio buffers cannot survive a reconnect. This applies only
+%% to deferred frames; an ordinary send on an open connection keeps its contract.
+queued_audio_allowed({_, Bytes}, #{protocol := Namespace, prepared := Prepared}) when
+    Namespace =:= responses; Namespace =:= beta_responses
+->
+    Policy = maps:get(reconnect, Prepared),
+    case maps:get(callback, Policy) =/= null andalso maps:get(max_attempts, Policy) > 0 of
+        false ->
+            true;
+        true ->
+            Event =
+                try
+                    json:decode(Bytes)
+                catch
+                    error:_ -> null
+                end,
+            not connection_audio_event(Event)
+    end;
+queued_audio_allowed(_, _) ->
+    true.
+
+connection_audio_event(#{<<"type">> := Type}) when
+    Type =:= <<"content_part_buffer.create">>;
+    Type =:= <<"content_part_buffer.append">>;
+    Type =:= <<"content_part_buffer.delete">>
+->
+    true;
+connection_audio_event(#{<<"type">> := <<"response.create">>, <<"input">> := Items}) when
+    is_list(Items)
+->
+    lists:any(
+        fun
+            (#{<<"content">> := Content}) when is_list(Content) ->
+                lists:any(
+                    fun
+                        (#{<<"type">> := <<"content_part_buffer_reference">>}) -> true;
+                        (_) -> false
+                    end,
+                    Content
+                );
+            (_) ->
+                false
+        end,
+        Items
+    );
+connection_audio_event(_) ->
+    false.
+
+manager_enqueue_admitted(Frame, Size, From, State) ->
+    Active =
+        case maps:is_key(manager_active, State) of
+            true -> 1;
+            false -> 0
+        end,
+    Count = length(maps:get(pending_frames, State)) + Active,
+    case
+        Count >= ?MAX_SEND_MESSAGES orelse
+            Size + maps:get(pending_bytes, State) > maps:get(send_bytes, State)
+    of
+        true ->
+            reply(error_result(capacity_exceeded), From, State);
+        false ->
+            reply(ok, From, State#{
+                pending_frames := maps:get(pending_frames, State) ++ [Frame],
+                pending_bytes := maps:get(pending_bytes, State) + Size
+            })
     end.
 
 receive_request(_, From, #{queue := [Body | Rest]} = S) ->
@@ -1577,11 +1631,16 @@ session_request(epoch, From, #{stage := open, gun := {Gun, _}} = State) ->
 session_request(epoch, From, State) ->
     reply(error_result(connection_error), From, State);
 session_request(
-    {lane_send, Token, Create, Gun, Frame},
+    {lane_send, Token, Kind, Gun, {text, Bytes} = Frame},
     From,
     #{stage := open, gun := {Gun, _}, response_session := {Ref, Router}} = State
 ) ->
-    case openai_responses_ws_router:prepare(Router, Token, Create) of
+    Command =
+        case Kind of
+            create -> {create, Bytes};
+            _ -> Kind
+        end,
+    case openai_responses_ws_router:prepare(Router, Token, Command) of
         {ok, New} ->
             %% prepare is pure: retain the previous lane/cache on local refusal.
             case admit_send(Frame, From, State) of

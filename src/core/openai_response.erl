@@ -41,6 +41,7 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     model/1,
     is_raw/1,
     output_text/1,
+    session_cyber_access_program/1,
     output_parsed/1,
     message_output_text/1,
     encoding/1,
@@ -54,6 +55,31 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
 
 -type resource_mode() ::
     webhooks_create
+    | admin_text_watermarking
+    | admin_projects_text_watermarking
+    | admin_health_rule
+    | admin_health_rule_deleted
+    | admin_health_alert
+    | admin_health_rules_list
+    | beta_agents_memory_store
+    | beta_agents_memory_stores_list
+    | beta_agents_history_store
+    | beta_agents_history_stores_list
+    | beta_agents_history_store_deleted
+    | beta_agents_history_stores_sessions_list
+    | beta_agents_memory_note
+    | beta_agents_memory_notes_list
+    | beta_agents_memory_note_deleted
+    | beta_agents_outcome_evaluation
+    | beta_agents_outcome_evaluations_list
+    | admin_webhooks_create
+    | admin_webhooks_retrieve
+    | admin_webhooks_update
+    | admin_webhooks_list
+    | admin_webhooks_delete
+    | admin_webhooks_rotate_secret
+    | admin_webhooks_test
+    | admin_webhooks_event_types_list
     | webhooks_delete
     | webhooks_list
     | webhooks_retrieve
@@ -154,15 +180,6 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     | image_gen_event
     | image_edit_event
     | batch
-    | grader_run_response
-    | grader_validate_response
-    | permission_create_response
-    | permission_retrieve_response
-    | permission_list_response
-    | permission_delete_response
-    | fine_tuning_job
-    | fine_tuning_job_event
-    | fine_tuning_job_checkpoint
     | vector_store
     | vector_store_deleted
     | vector_store_search_response
@@ -170,7 +187,6 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     | vector_store_file_deleted
     | file_content_response
     | vector_store_file_batch
-    | completion
     | container_create_response
     | container_list_response
     | container_retrieve_response
@@ -337,14 +353,6 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     | admin_workload_identity_providers_federation_rules_retrieve
     | admin_workload_identity_providers_federation_rules_update.
 
-%% Pinned GraderInputs array variants differ from singular score/label items.
--define(GRADER_ARRAY_TYPES, [
-    {<<"input_text">>, {chat, <<"types.responses.response_input_text:ResponseInputText">>}},
-    {<<"output_text">>, {chat, <<"types.graders.grader_inputs:GraderInputItemOutputText">>}},
-    {<<"input_image">>, {chat, <<"types.graders.grader_inputs:GraderInputItemInputImage">>}},
-    {<<"input_audio">>, {chat, <<"types.responses.response_input_audio:ResponseInputAudio">>}}
-]).
-
 -define(RESOURCE_MODE(M),
     ((M) =:= embedding_response orelse (M) =:= embedding_response_explicit orelse
         (M) =:= file_object orelse (M) =:= file_deleted orelse (M) =:= model orelse
@@ -355,11 +363,8 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
         (M) =:= voice_deleted orelse (M) =:= images_response orelse (M) =:= upload orelse
         (M) =:= upload_part orelse (M) =:= transcription_event orelse (M) =:= image_gen_event orelse
         (M) =:= image_edit_event orelse
-        (M) =:= batch orelse (M) =:= grader_run_response orelse (M) =:= grader_validate_response orelse
-        (M) =:= permission_create_response orelse (M) =:= permission_retrieve_response orelse
-        (M) =:= permission_list_response orelse (M) =:= permission_delete_response orelse
-        (M) =:= fine_tuning_job orelse (M) =:= fine_tuning_job_event orelse
-        (M) =:= fine_tuning_job_checkpoint orelse (M) =:= vector_store orelse
+        (M) =:= batch orelse
+        (M) =:= vector_store orelse
         (M) =:= vector_store_deleted orelse (M) =:= vector_store_search_response orelse
         (M) =:= vector_store_file orelse (M) =:= vector_store_file_deleted orelse
         (M) =:= file_content_response orelse (M) =:= vector_store_file_batch orelse
@@ -432,6 +437,31 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
         (M) =:= beta_responses_input_items_list orelse
         (M) =:= beta_responses_input_tokens_count orelse
         (M) =:= webhooks_create orelse
+        (M) =:= admin_text_watermarking orelse
+        (M) =:= admin_projects_text_watermarking orelse
+        (M) =:= admin_health_rule orelse
+        (M) =:= admin_health_rule_deleted orelse
+        (M) =:= admin_health_alert orelse
+        (M) =:= admin_health_rules_list orelse
+        (M) =:= beta_agents_memory_store orelse
+        (M) =:= beta_agents_memory_stores_list orelse
+        (M) =:= beta_agents_history_store orelse
+        (M) =:= beta_agents_history_stores_list orelse
+        (M) =:= beta_agents_history_store_deleted orelse
+        (M) =:= beta_agents_history_stores_sessions_list orelse
+        (M) =:= beta_agents_memory_note orelse
+        (M) =:= beta_agents_memory_notes_list orelse
+        (M) =:= beta_agents_memory_note_deleted orelse
+        (M) =:= beta_agents_outcome_evaluation orelse
+        (M) =:= beta_agents_outcome_evaluations_list orelse
+        (M) =:= admin_webhooks_create orelse
+        (M) =:= admin_webhooks_retrieve orelse
+        (M) =:= admin_webhooks_update orelse
+        (M) =:= admin_webhooks_list orelse
+        (M) =:= admin_webhooks_delete orelse
+        (M) =:= admin_webhooks_rotate_secret orelse
+        (M) =:= admin_webhooks_test orelse
+        (M) =:= admin_webhooks_event_types_list orelse
         (M) =:= webhooks_delete orelse
         (M) =:= webhooks_list orelse
         (M) =:= webhooks_retrieve orelse
@@ -440,7 +470,7 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
         (M) =:= webhooks_update orelse
         (M) =:= webhooks_event_types_list orelse
         (M) =:= webhook_event orelse
-        (M) =:= completion orelse (M) =:= container_create_response orelse
+        (M) =:= container_create_response orelse
         (M) =:= container_list_response orelse (M) =:= container_retrieve_response orelse
         (M) =:= file_create_response orelse (M) =:= file_list_response orelse
         (M) =:= file_retrieve_response orelse (M) =:= content_provenance_check orelse
@@ -539,7 +569,9 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
         (M) =:= admin_workload_identity_providers_federation_rules_update)
 ).
 
--type mode() ::
+-type mode() :: json | non_json_mode().
+
+-type non_json_mode() ::
     {body,
         resource_mode()
         | responses
@@ -559,7 +591,6 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     | responses
     | compaction
     | input_token_count
-    | json
     | text
     | binary
     | none
@@ -606,6 +637,7 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
 }.
 
 -type metadata() :: #{
+    call_summary => map(),
     status := 200..599 | undefined,
     headers := [{binary(), binary()}],
     request_id := binary() | undefined
@@ -739,6 +771,16 @@ source_data(#{
 source_data(#{'$openai_response' := true, data := Data}) ->
     Data.
 
+-doc "Read an explicit Agent session cyber program without inserting a default into the response.".
+-spec session_cyber_access_program(response()) -> binary() | null.
+session_cyber_access_program(Response) ->
+    case source_data(Response) of
+        #{<<"access_programs">> := #{<<"cyber">> := Program}} when is_binary(Program) ->
+            Program;
+        _ ->
+            null
+    end.
+
 -doc false.
 -spec is_raw(response() | openai_request:json_value()) -> boolean().
 is_raw(#{'$openai_response' := true, mode := {raw, _}}) ->
@@ -779,7 +821,6 @@ is_raw(_) ->
     | incomplete
     | reasoning
     | {list, descriptor()}
-    | {grader_content, [{binary(), descriptor()}]}
     | output
     | content.
 
@@ -885,7 +926,8 @@ protocol_data(#{'$openai_response' := true} = Response) ->
         Map when is_map(Map) -> {ok, Map};
         _ -> error_value(invalid_argument)
     end;
-protocol_data(Map) when is_map(Map) -> {ok, Map};
+protocol_data(Map) when is_map(Map) ->
+    {ok, Map};
 protocol_data(_) ->
     error_value(invalid_argument).
 
@@ -921,6 +963,7 @@ close_stream_cursor(_) ->
 -spec from_stream(map(), metadata()) -> {ok, response()} | {error, openai:error()}.
 from_stream(Data, Meta) ->
     protect(fun() ->
+        validate_configuration_strict(Data, responses),
         {ok, (value(<<>>, responses, Data, Meta))#{stream_model => true}}
     end).
 
@@ -946,9 +989,20 @@ none returns null without decoding, and
 {raw, Mode} defers parsing. Non-2xx
 results are classified here; the underlying HTTP transport remains raw.
 """.
--spec from_http(openai_error:http(), mode()) -> result().
+-spec from_http
+    (openai_error:http(), json) -> result();
+    (openai_error:http(), non_json_mode()) ->
+        {ok,
+            response()
+            | openai_stream:stream()
+            | binary()
+            | number()
+            | boolean()
+            | null
+            | [openai_request:json_value()]}
+        | {error, openai:error()}.
 from_http(#{stream_cursor := Stream, status := Status, headers := Headers} = Http, Mode) ->
-    Meta = #{status => Status, headers => Headers, request_id => header_id(Headers)},
+    Meta = http_metadata(Status, Headers, Http),
     Cursor =
         case Mode of
             {raw, E} when E =:= beta_agent_event; E =:= beta_response_event ->
@@ -956,14 +1010,12 @@ from_http(#{stream_cursor := Stream, status := Status, headers := Headers} = Htt
             E when E =:= beta_agent_event; E =:= beta_response_event ->
                 openai_stream:as_resource(Stream, E);
             {raw, M} when
-                M =:= completion;
                 M =:= transcription_event;
                 M =:= image_gen_event;
                 M =:= image_edit_event
             ->
                 openai_stream:as_media(Stream, M);
             M when
-                M =:= completion;
                 M =:= transcription_event;
                 M =:= image_gen_event;
                 M =:= image_edit_event
@@ -989,13 +1041,21 @@ from_http(#{status := Status} = Http, Mode) when Status >= 200, Status < 300 ->
     protect(fun() ->
         true = valid_mode(Mode),
         #{body := Bytes, headers := Headers} = Http,
-        Meta = #{status => Status, headers => Headers, request_id => header_id(Headers)},
+        Meta = http_metadata(Status, Headers, Http),
         parse_buffer(Bytes, raw_mode(Mode, maps:get(raw_response, Http, undefined)), Meta)
     end);
 from_http(#{status := _, body := Bytes, headers := Headers} = Http, _) ->
     case openai_content:decode(Bytes, Headers) of
         {ok, Decoded} -> {error, openai_error:from_http(Http#{body := Decoded, raw_body => Bytes})};
         Error -> Error
+    end.
+
+-spec http_metadata(200..599, openai_http:headers(), openai_error:http()) -> metadata().
+http_metadata(Status, Headers, Http) ->
+    Base = #{status => Status, headers => Headers, request_id => header_id(Headers)},
+    case Http of
+        #{call_summary := Summary} -> Base#{call_summary => Summary};
+        _ -> Base
     end.
 
 valid_mode(Mode) when
@@ -1094,14 +1154,56 @@ adapt(Bytes, Mode, Meta) when
     Mode =:= chat_completion_deleted
 ->
     case model_data(Bytes, Meta) of
-        {json, Data} when is_map(Data) -> {ok, value(Bytes, Mode, Data, Meta)};
-        {json, Data} -> {ok, Data};
-        {text, Text} -> {ok, Text}
+        {json, Data} when is_map(Data) ->
+            validate_configuration_strict(Data, Mode),
+            {ok, value(Bytes, Mode, Data, Meta)};
+        {json, Data} ->
+            {ok, Data};
+        {text, Text} ->
+            {ok, Text}
     end;
 adapt(Bytes, text, Meta) ->
     {ok, text(Bytes, Meta)};
 adapt(Bytes, binary, Meta) ->
     {ok, value(Bytes, binary, null, Meta)}.
+
+%% The pinned HTTP parser rejects non-boolean configuration strict before
+%% non-strict model coercion. This does not validate arbitrary JSON schemas.
+validate_configuration_strict(Data, responses) ->
+    validate_configuration_output(maps:get(<<"output">>, Data, undefined));
+validate_configuration_strict(
+    #{<<"type">> := <<"response.output_item.done">>} = Data, stream_event
+) ->
+    validate_configuration_output([maps:get(<<"item">>, Data, undefined)]);
+validate_configuration_strict(
+    #{<<"type">> := <<"response.completed">>, <<"response">> := Response}, stream_event
+) when
+    is_map(Response)
+->
+    validate_configuration_strict(Response, responses);
+validate_configuration_strict(_, _) ->
+    ok.
+
+validate_configuration_output(Items) when is_list(Items) ->
+    lists:foreach(
+        fun
+            (
+                #{
+                    <<"type">> := <<"configuration_update">>,
+                    <<"text">> := #{<<"format">> := #{<<"type">> := <<"json_schema">>} = Format}
+                }
+            ) ->
+                case maps:get(<<"strict">>, Format, null) of
+                    Value when Value =:= null; is_boolean(Value) -> ok;
+                    _ -> throw(invalid_response)
+                end;
+            (_) ->
+                ok
+        end,
+        Items
+    );
+validate_configuration_output(_) ->
+    ok.
 
 json_content(#{headers := Headers}) ->
     Type = content_type(Headers),
@@ -1139,13 +1241,20 @@ protocol_model(#{<<"namespace">> := Name, <<"fallback">> := Fallback, <<"data">>
         end,
     child(Data, openai_ws_event_schema:server(Namespace, Type), Options).
 
-protocol_namespace(<<"realtime">>) -> realtime;
-protocol_namespace(<<"responses">>) -> responses;
-protocol_namespace(<<"beta_responses">>) -> beta_responses;
-protocol_namespace(<<"translations">>) -> translations;
-protocol_namespace(<<"live">>) -> live;
-protocol_namespace(<<"live_forks">>) -> live_forks;
-protocol_namespace(<<"live_sideband">>) -> live_sideband.
+protocol_namespace(<<"realtime">>) ->
+    realtime;
+protocol_namespace(<<"responses">>) ->
+    responses;
+protocol_namespace(<<"beta_responses">>) ->
+    beta_responses;
+protocol_namespace(<<"translations">>) ->
+    translations;
+protocol_namespace(<<"live">>) ->
+    live;
+protocol_namespace(<<"live_forks">>) ->
+    live_forks;
+protocol_namespace(<<"live_sideband">>) ->
+    live_sideband.
 
 -spec value(binary(), mode(), openai_partial_json:value(), metadata()) -> response().
 value(Bytes, Mode, Data, Meta) ->
@@ -1673,6 +1782,64 @@ model_resource(Data, Mode, Opts) ->
             model(Data, Type, Opts#{unchecked => true, resource_model => true})
     end.
 
+media_type(beta_agents_memory_store) ->
+    {chat, <<"resource:types.beta.agents.memory_store:MemoryStore">>};
+media_type(beta_agents_memory_stores_list) ->
+    media_type(beta_agents_memory_store);
+media_type(beta_agents_history_store) ->
+    {chat, <<"resource:types.beta.agents.history_store:HistoryStore">>};
+media_type(beta_agents_history_stores_list) ->
+    media_type(beta_agents_history_store);
+media_type(beta_agents_history_store_deleted) ->
+    {chat, <<"resource:types.beta.agents.history_store_deleted:HistoryStoreDeleted">>};
+media_type(beta_agents_history_stores_sessions_list) ->
+    media_type(beta_agents_sessions_retrieve);
+media_type(beta_agents_memory_note) ->
+    {chat, <<"resource:types.beta.agents.memory_stores.memory_note:MemoryNote">>};
+media_type(beta_agents_memory_notes_list) ->
+    {chat, <<"resource:types.beta.agents.memory_stores.memory_note_metadata:MemoryNoteMetadata">>};
+media_type(beta_agents_memory_note_deleted) ->
+    {chat, <<"resource:types.beta.agents.memory_stores.memory_note_deleted:MemoryNoteDeleted">>};
+media_type(beta_agents_outcome_evaluation) ->
+    {chat, <<"resource:types.beta.agents.sessions.outcome_evaluation:OutcomeEvaluation">>};
+media_type(beta_agents_outcome_evaluations_list) ->
+    media_type(beta_agents_outcome_evaluation);
+media_type(admin_health_rule) ->
+    {chat, <<"resource:types.admin.organization.health.health_alert_rule:HealthAlertRule">>};
+media_type(admin_health_rules_list) ->
+    media_type(admin_health_rule);
+media_type(admin_health_rule_deleted) ->
+    {chat,
+        <<"resource:types.admin.organization.health.deleted_health_alert_rule:DeletedHealthAlertRule">>};
+media_type(admin_health_alert) ->
+    {chat, <<"resource:types.admin.organization.health.health_alert:HealthAlert">>};
+media_type(admin_webhooks_create) ->
+    {chat,
+        <<"resource:types.admin.organization.organization_webhook_endpoint_with_secret:OrganizationWebhookEndpointWithSecret">>};
+media_type(admin_webhooks_rotate_secret) ->
+    media_type(admin_webhooks_create);
+media_type(admin_webhooks_retrieve) ->
+    {chat,
+        <<"resource:types.admin.organization.organization_webhook_endpoint:OrganizationWebhookEndpoint">>};
+media_type(admin_webhooks_update) ->
+    media_type(admin_webhooks_retrieve);
+media_type(admin_webhooks_list) ->
+    media_type(admin_webhooks_retrieve);
+media_type(admin_webhooks_delete) ->
+    {chat,
+        <<"resource:types.admin.organization.organization_webhook_deletion:OrganizationWebhookDeletion">>};
+media_type(admin_webhooks_test) ->
+    {chat,
+        <<"resource:types.admin.organization.organization_webhook_test_result:OrganizationWebhookTestResult">>};
+media_type(admin_webhooks_event_types_list) ->
+    {chat,
+        <<"resource:types.admin.organization.organization_webhook_event_type_list:OrganizationWebhookEventTypeList">>};
+media_type(admin_text_watermarking) ->
+    {chat,
+        <<"resource:types.admin.organization.organization_text_watermarking:OrganizationTextWatermarking">>};
+media_type(admin_projects_text_watermarking) ->
+    {chat,
+        <<"resource:types.admin.organization.projects.project_text_watermarking:ProjectTextWatermarking">>};
 media_type(webhooks_create) ->
     {chat, <<"resource:types.webhooks.webhook_endpoint_with_secret:WebhookEndpointWithSecret">>};
 media_type(webhooks_delete) ->
@@ -1691,6 +1858,12 @@ media_type(webhooks_event_types_list) ->
     {chat, <<"resource:types.webhooks.webhook_event_type_list:WebhookEventTypeList">>};
 media_type(webhook_event) ->
     {chat_union, [
+        {<<"health.alert.triggered">>,
+            {chat,
+                <<"resource:types.webhooks.health_alert_triggered_webhook_event:HealthAlertTriggeredWebhookEvent">>}},
+        {<<"health.alert.resolved">>,
+            {chat,
+                <<"resource:types.webhooks.health_alert_resolved_webhook_event:HealthAlertResolvedWebhookEvent">>}},
         {<<"agent.environment.expired">>,
             {chat,
                 <<"resource:types.webhooks.agent_environment_expired_webhook_event:AgentEnvironmentExpiredWebhookEvent">>}},
@@ -2585,8 +2758,6 @@ media_type(beta_response_event) ->
             {chat,
                 <<"resource:types.beta.beta_response_custom_tool_call_input_done_event:BetaResponseCustomToolCallInputDoneEvent">>}}
     ]};
-media_type(completion) ->
-    {chat, <<"resource:types.completion:Completion">>};
 media_type(container_create_response) ->
     {chat, <<"resource:types.container_create_response:ContainerCreateResponse">>};
 media_type(container_list_response) ->
@@ -3061,25 +3232,6 @@ media_type(admin_workload_identity_providers_federation_rules_update) ->
         <<"resource:types.admin.organization.workload_identity_providers.federation_rule:FederationRule">>};
 media_type(batch) ->
     {chat, <<"types.batch:Batch">>};
-media_type(grader_run_response) ->
-    {chat, <<"types.fine_tuning.alpha.grader_run_response:GraderRunResponse">>};
-media_type(grader_validate_response) ->
-    {chat, <<"types.fine_tuning.alpha.grader_validate_response:GraderValidateResponse">>};
-media_type(permission_create_response) ->
-    {chat, <<"types.fine_tuning.checkpoints.permission_create_response:PermissionCreateResponse">>};
-media_type(permission_retrieve_response) ->
-    {chat,
-        <<"types.fine_tuning.checkpoints.permission_retrieve_response:PermissionRetrieveResponse">>};
-media_type(permission_list_response) ->
-    {chat, <<"types.fine_tuning.checkpoints.permission_list_response:PermissionListResponse">>};
-media_type(permission_delete_response) ->
-    {chat, <<"types.fine_tuning.checkpoints.permission_delete_response:PermissionDeleteResponse">>};
-media_type(fine_tuning_job) ->
-    {chat, <<"types.fine_tuning.fine_tuning_job:FineTuningJob">>};
-media_type(fine_tuning_job_event) ->
-    {chat, <<"types.fine_tuning.fine_tuning_job_event:FineTuningJobEvent">>};
-media_type(fine_tuning_job_checkpoint) ->
-    {chat, <<"types.fine_tuning.jobs.fine_tuning_job_checkpoint:FineTuningJobCheckpoint">>};
 media_type(vector_store) ->
     {chat, <<"types.vector_store:VectorStore">>};
 media_type(vector_store_deleted) ->
@@ -3356,6 +3508,9 @@ checked_value(V, {object, Rule}) when is_map(V) ->
     );
 checked_value(V, object) when is_map(V) ->
     {ok, V};
+%% Strict comparison arrays do not coerce a JSON boolean to 0 or 1.
+checked_value(V, {one_of, [string, integer, number]}) when is_boolean(V) ->
+    error;
 checked_value(V, {one_of, Rules}) ->
     %% Prefer a branch matching the JSON value's original kind before coercion.
     %% This is scoped to the finite list-model descriptors, including containers.
@@ -3454,6 +3609,10 @@ json_scalar_projection(V, {object, Rule}) when is_map(V) ->
         end,
         V
     );
+json_scalar_projection(true, {one_of, [string, integer, number]}) ->
+    1;
+json_scalar_projection(false, {one_of, [string, integer, number]}) ->
+    0;
 json_scalar_projection(V, {one_of, Rules}) ->
     Exact = [R || R <- Rules, original_kind(V, R)],
     Matches =
@@ -3552,10 +3711,6 @@ child_unchecked(V, {list, Type}) when is_list(V) ->
         end,
         V
     );
-child_unchecked(V, {grader_content, _}) when is_list(V) ->
-    child_unchecked(V, {list, {chat_union, ?GRADER_ARRAY_TYPES}});
-child_unchecked(V, {grader_content, Types}) ->
-    child_unchecked(V, {chat_union, Types});
 child_unchecked(V, {json_union, Types}) when is_list(V) ->
     case [T || {list, _} = T <- Types] of
         [Type | _] -> child_unchecked(V, Type);
@@ -3645,10 +3800,6 @@ child(V, {resource_union, Types}, Opts) when is_map(V) ->
     model(Data, Type, Opts#{unchecked => Loose});
 child(V, {resource_union, _}, _) ->
     V;
-child(V, {grader_content, _}, Opts) when is_list(V) ->
-    child(V, {list, {chat_union, ?GRADER_ARRAY_TYPES}}, Opts);
-child(V, {grader_content, Types}, Opts) ->
-    child(V, {chat_union, Types}, Opts);
 child(#{<<"type">> := Tag} = V, {chat_union, Types}, Opts) ->
     case lists:keyfind(Tag, 1, Types) of
         {_, Type} ->
@@ -4497,6 +4648,12 @@ checks(
     ];
 checks({chat, <<"types.responses.response_configuration_update_item:Reasoning">>}) ->
     [
+        {<<"experimental">>,
+            {one_of, [
+                {model,
+                    <<"types.responses.response_configuration_update_item:ReasoningExperimental">>},
+                null
+            ]}},
         {<<"effort">>,
             {one_of, [
                 {enum, [
@@ -4515,6 +4672,12 @@ checks(
     {chat, <<"types.responses.response_configuration_update_item:ResponseConfigurationUpdateItem">>}
 ) ->
     [
+        {<<"tools">>,
+            {one_of, [
+                {model, <<"types.responses.replace_tool_update:ReplaceToolUpdate">>},
+                {model, <<"types.responses.incremental_tool_update:IncrementalToolUpdate">>},
+                null
+            ]}},
         {<<"id">>, string},
         {<<"type">>, {enum, [<<"configuration_update">>]}},
         {<<"reasoning">>,
@@ -4590,7 +4753,8 @@ checks(
                     {one_of, [
                         {model, <<"types.responses.response_input_text:ResponseInputText">>},
                         {model, <<"types.responses.response_input_image:ResponseInputImage">>},
-                        {model, <<"types.responses.response_input_file:ResponseInputFile">>}
+                        {model, <<"types.responses.response_input_file:ResponseInputFile">>},
+                        {model, <<"types.responses.response_tool_audio:ResponseToolAudio">>}
                     ]}}
             ]}},
         {<<"type">>, {enum, [<<"custom_tool_call_output">>]}},
@@ -4794,7 +4958,8 @@ checks(
                     {one_of, [
                         {model, <<"types.responses.response_input_text:ResponseInputText">>},
                         {model, <<"types.responses.response_input_image:ResponseInputImage">>},
-                        {model, <<"types.responses.response_input_file:ResponseInputFile">>}
+                        {model, <<"types.responses.response_input_file:ResponseInputFile">>},
+                        {model, <<"types.responses.response_tool_audio:ResponseToolAudio">>}
                     ]}}
             ]}},
         {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
@@ -4845,6 +5010,15 @@ checks({chat, <<"types.responses.response_function_web_search:ActionSearchSource
     ];
 checks({chat, <<"types.responses.response_function_web_search:ResponseFunctionWebSearch">>}) ->
     [
+        {<<"results">>,
+            {one_of, [
+                {array,
+                    {one_of, [
+                        {model, <<"types.responses.response_function_web_search:ResultText">>},
+                        {model, <<"types.responses.response_function_web_search:ResultImage">>}
+                    ]}},
+                null
+            ]}},
         {<<"id">>, string},
         {<<"action">>,
             {one_of, [
@@ -4900,7 +5074,11 @@ checks({chat, <<"types.responses.response_input_message_item:ResponseInputMessag
                 {one_of, [
                     {model, <<"types.responses.response_input_text:ResponseInputText">>},
                     {model, <<"types.responses.response_input_image:ResponseInputImage">>},
-                    {model, <<"types.responses.response_input_file:ResponseInputFile">>}
+                    {model, <<"types.responses.response_input_file:ResponseInputFile">>},
+                    {model,
+                        <<"types.responses.response_returned_input_audio:ResponseReturnedInputAudio">>},
+                    {model,
+                        <<"types.responses.response_returned_video_reference:ResponseReturnedVideoReference">>}
                 ]}}},
         {<<"role">>, {enum, [<<"user">>, <<"system">>, <<"developer">>]}},
         {<<"type">>, {enum, [<<"message">>]}},
@@ -5477,6 +5655,9 @@ checks({chat, <<"types.responses.web_search_tool:UserLocation">>}) ->
     ];
 checks({chat, <<"types.responses.web_search_tool:WebSearchTool">>}) ->
     [
+        {<<"image_settings">>,
+            {one_of, [{model, <<"types.responses.web_search_tool:ImageSettings">>}, null]}},
+        {<<"search_content_types">>, {one_of, [{array, {enum, [<<"text">>, <<"image">>]}}, null]}},
         {<<"type">>, {enum, [<<"web_search">>, <<"web_search_2025_08_26">>]}},
         {<<"external_web_access">>, {one_of, [boolean, null]}},
         {<<"filters">>, {one_of, [{model, <<"types.responses.web_search_tool:Filters">>}, null]}},
@@ -5492,7 +5673,10 @@ checks({chat, <<"types.shared.comparison_filter:ComparisonFilter">>}) ->
             {enum, [
                 <<"eq">>, <<"ne">>, <<"gt">>, <<"gte">>, <<"lt">>, <<"lte">>, <<"in">>, <<"nin">>
             ]}},
-        {<<"value">>, {one_of, [string, number, boolean, {array, {one_of, [string, number]}}]}}
+        {<<"value">>,
+            {one_of, [
+                string, integer, number, boolean, {array, {one_of, [string, integer, number]}}
+            ]}}
     ];
 checks({chat, <<"types.shared.compound_filter:CompoundFilter">>}) ->
     [
@@ -5881,12 +6065,14 @@ checks({chat, <<"types.audio.voice_deleted:VoiceDeleted">>}) ->
     ];
 checks({chat, <<"types.image:Image">>}) ->
     [
+        {<<"encrypted_edit_state">>, {one_of, [string, null]}},
         {<<"b64_json">>, {one_of, [string, null]}},
         {<<"revised_prompt">>, {one_of, [string, null]}},
         {<<"url">>, {one_of, [string, null]}}
     ];
 checks({chat, <<"types.image_edit_completed_event:ImageEditCompletedEvent">>}) ->
     [
+        {<<"model">>, {one_of, [string, null]}},
         {<<"b64_json">>, string},
         {<<"background">>, {enum, [<<"transparent">>, <<"opaque">>, <<"auto">>]}},
         {<<"created_at">>, integer},
@@ -5931,6 +6117,7 @@ checks({chat, <<"types.image_edit_partial_image_event:ImageEditPartialImageEvent
     ];
 checks({chat, <<"types.image_gen_completed_event:ImageGenCompletedEvent">>}) ->
     [
+        {<<"model">>, {one_of, [string, null]}},
         {<<"b64_json">>, string},
         {<<"background">>, {enum, [<<"transparent">>, <<"opaque">>, <<"auto">>]}},
         {<<"created_at">>, integer},
@@ -5975,6 +6162,7 @@ checks({chat, <<"types.image_gen_partial_image_event:ImageGenPartialImageEvent">
     ];
 checks({chat, <<"types.images_response:ImagesResponse">>}) ->
     [
+        {<<"model">>, {one_of, [string, null]}},
         {<<"created">>, integer},
         {<<"background">>, {one_of, [{enum, [<<"transparent">>, <<"opaque">>]}, null]}},
         {<<"data">>, {one_of, [{array, {model, <<"types.image:Image">>}}, null]}},
@@ -6100,413 +6288,6 @@ checks({chat, <<"types.batch_usage:InputTokensDetails">>}) ->
     [{<<"cached_tokens">>, integer}];
 checks({chat, <<"types.batch_usage:OutputTokensDetails">>}) ->
     [{<<"reasoning_tokens">>, integer}];
-checks({chat, <<"types.fine_tuning.alpha.grader_run_response:GraderRunResponse">>}) ->
-    [
-        {<<"metadata">>, {model, <<"types.fine_tuning.alpha.grader_run_response:Metadata">>}},
-        {<<"model_grader_token_usage_per_model">>, {object, any}},
-        {<<"reward">>, number},
-        {<<"sub_rewards">>, {object, any}}
-    ];
-checks({chat, <<"types.fine_tuning.alpha.grader_run_response:Metadata">>}) ->
-    [
-        {<<"errors">>, {model, <<"types.fine_tuning.alpha.grader_run_response:MetadataErrors">>}},
-        {<<"execution_time">>, number},
-        {<<"name">>, string},
-        {<<"sampled_model_name">>, {one_of, [string, null]}},
-        {<<"scores">>, {object, any}},
-        {<<"token_usage">>, {one_of, [integer, null]}},
-        {<<"type">>, string}
-    ];
-checks({chat, <<"types.fine_tuning.alpha.grader_run_response:MetadataErrors">>}) ->
-    [
-        {<<"formula_parse_error">>, boolean},
-        {<<"invalid_variable_error">>, boolean},
-        {<<"model_grader_parse_error">>, boolean},
-        {<<"model_grader_refusal_error">>, boolean},
-        {<<"model_grader_server_error">>, boolean},
-        {<<"model_grader_server_error_details">>, {one_of, [string, null]}},
-        {<<"other_error">>, boolean},
-        {<<"python_grader_runtime_error">>, boolean},
-        {<<"python_grader_runtime_error_details">>, {one_of, [string, null]}},
-        {<<"python_grader_server_error">>, boolean},
-        {<<"python_grader_server_error_type">>, {one_of, [string, null]}},
-        {<<"sample_parse_error">>, boolean},
-        {<<"truncated_observation_error">>, boolean},
-        {<<"unresponsive_reward_error">>, boolean}
-    ];
-checks({chat, <<"types.fine_tuning.alpha.grader_validate_response:GraderValidateResponse">>}) ->
-    [
-        {<<"grader">>,
-            {one_of, [
-                {model, <<"types.graders.string_check_grader:StringCheckGrader">>},
-                {model, <<"types.graders.text_similarity_grader:TextSimilarityGrader">>},
-                {model, <<"types.graders.python_grader:PythonGrader">>},
-                {model, <<"types.graders.score_model_grader:ScoreModelGrader">>},
-                {model, <<"types.graders.multi_grader:MultiGrader">>},
-                null
-            ]}}
-    ];
-checks(
-    {chat, <<"types.fine_tuning.checkpoints.permission_create_response:PermissionCreateResponse">>}
-) ->
-    [
-        {<<"id">>, string},
-        {<<"created_at">>, integer},
-        {<<"object">>, {enum, [<<"checkpoint.permission">>]}},
-        {<<"project_id">>, string}
-    ];
-checks(
-    {chat, <<"types.fine_tuning.checkpoints.permission_delete_response:PermissionDeleteResponse">>}
-) ->
-    [
-        {<<"id">>, string},
-        {<<"deleted">>, boolean},
-        {<<"object">>, {enum, [<<"checkpoint.permission">>]}}
-    ];
-checks({chat, <<"types.fine_tuning.checkpoints.permission_list_response:PermissionListResponse">>}) ->
-    [
-        {<<"id">>, string},
-        {<<"created_at">>, integer},
-        {<<"object">>, {enum, [<<"checkpoint.permission">>]}},
-        {<<"project_id">>, string}
-    ];
-checks({chat, <<"types.fine_tuning.checkpoints.permission_retrieve_response:Data">>}) ->
-    [
-        {<<"id">>, string},
-        {<<"created_at">>, integer},
-        {<<"object">>, {enum, [<<"checkpoint.permission">>]}},
-        {<<"project_id">>, string}
-    ];
-checks(
-    {chat,
-        <<"types.fine_tuning.checkpoints.permission_retrieve_response:PermissionRetrieveResponse">>}
-) ->
-    [
-        {<<"data">>,
-            {array, {model, <<"types.fine_tuning.checkpoints.permission_retrieve_response:Data">>}}},
-        {<<"has_more">>, boolean},
-        {<<"object">>, {enum, [<<"list">>]}},
-        {<<"first_id">>, {one_of, [string, null]}},
-        {<<"last_id">>, {one_of, [string, null]}}
-    ];
-checks({chat, <<"types.fine_tuning.dpo_hyperparameters:DpoHyperparameters">>}) ->
-    [
-        {<<"batch_size">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}},
-        {<<"beta">>, {one_of, [{enum, [<<"auto">>]}, number, null]}},
-        {<<"learning_rate_multiplier">>, {one_of, [{enum, [<<"auto">>]}, number, null]}},
-        {<<"n_epochs">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}}
-    ];
-checks({chat, <<"types.fine_tuning.dpo_method:DpoMethod">>}) ->
-    [
-        {<<"hyperparameters">>,
-            {one_of, [
-                {model, <<"types.fine_tuning.dpo_hyperparameters:DpoHyperparameters">>}, null
-            ]}}
-    ];
-checks({chat, <<"types.fine_tuning.fine_tuning_job:Error">>}) ->
-    [
-        {<<"code">>, string},
-        {<<"message">>, string},
-        {<<"param">>, {one_of, [string, null]}}
-    ];
-checks({chat, <<"types.fine_tuning.fine_tuning_job:FineTuningJob">>}) ->
-    [
-        {<<"id">>, string},
-        {<<"created_at">>, integer},
-        {<<"error">>, {one_of, [{model, <<"types.fine_tuning.fine_tuning_job:Error">>}, null]}},
-        {<<"fine_tuned_model">>, {one_of, [string, null]}},
-        {<<"finished_at">>, {one_of, [integer, null]}},
-        {<<"hyperparameters">>, {model, <<"types.fine_tuning.fine_tuning_job:Hyperparameters">>}},
-        {<<"model">>, string},
-        {<<"object">>, {enum, [<<"fine_tuning.job">>]}},
-        {<<"organization_id">>, string},
-        {<<"result_files">>, {array, string}},
-        {<<"seed">>, integer},
-        {<<"status">>,
-            {enum, [
-                <<"validating_files">>,
-                <<"queued">>,
-                <<"running">>,
-                <<"succeeded">>,
-                <<"failed">>,
-                <<"cancelled">>
-            ]}},
-        {<<"trained_tokens">>, {one_of, [integer, null]}},
-        {<<"training_file">>, string},
-        {<<"validation_file">>, {one_of, [string, null]}},
-        {<<"estimated_finish">>, {one_of, [integer, null]}},
-        {<<"integrations">>,
-            {one_of, [
-                {array,
-                    {model,
-                        <<"types.fine_tuning.fine_tuning_job_wandb_integration_object:FineTuningJobWandbIntegrationObject">>}},
-                null
-            ]}},
-        {<<"metadata">>, {one_of, [{object, string}, null]}},
-        {<<"method">>, {one_of, [{model, <<"types.fine_tuning.fine_tuning_job:Method">>}, null]}}
-    ];
-checks({chat, <<"types.fine_tuning.fine_tuning_job:Hyperparameters">>}) ->
-    [
-        {<<"batch_size">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}},
-        {<<"learning_rate_multiplier">>, {one_of, [{enum, [<<"auto">>]}, number, null]}},
-        {<<"n_epochs">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}}
-    ];
-checks({chat, <<"types.fine_tuning.fine_tuning_job:Method">>}) ->
-    [
-        {<<"type">>, {enum, [<<"supervised">>, <<"dpo">>, <<"reinforcement">>]}},
-        {<<"dpo">>, {one_of, [{model, <<"types.fine_tuning.dpo_method:DpoMethod">>}, null]}},
-        {<<"reinforcement">>,
-            {one_of, [
-                {model, <<"types.fine_tuning.reinforcement_method:ReinforcementMethod">>}, null
-            ]}},
-        {<<"supervised">>,
-            {one_of, [{model, <<"types.fine_tuning.supervised_method:SupervisedMethod">>}, null]}}
-    ];
-checks({chat, <<"types.fine_tuning.fine_tuning_job_event:FineTuningJobEvent">>}) ->
-    [
-        {<<"id">>, string},
-        {<<"created_at">>, integer},
-        {<<"level">>, {enum, [<<"info">>, <<"warn">>, <<"error">>]}},
-        {<<"message">>, string},
-        {<<"object">>, {enum, [<<"fine_tuning.job.event">>]}},
-        {<<"data">>, {one_of, [any, null]}},
-        {<<"type">>, {one_of, [{enum, [<<"message">>, <<"metrics">>]}, null]}}
-    ];
-checks(
-    {chat, <<"types.fine_tuning.fine_tuning_job_wandb_integration:FineTuningJobWandbIntegration">>}
-) ->
-    [
-        {<<"project">>, string},
-        {<<"entity">>, {one_of, [string, null]}},
-        {<<"name">>, {one_of, [string, null]}},
-        {<<"tags">>, {one_of, [{array, string}, null]}}
-    ];
-checks(
-    {chat,
-        <<"types.fine_tuning.fine_tuning_job_wandb_integration_object:FineTuningJobWandbIntegrationObject">>}
-) ->
-    [
-        {<<"type">>, {enum, [<<"wandb">>]}},
-        {<<"wandb">>,
-            {model,
-                <<"types.fine_tuning.fine_tuning_job_wandb_integration:FineTuningJobWandbIntegration">>}}
-    ];
-checks({chat, <<"types.fine_tuning.jobs.fine_tuning_job_checkpoint:FineTuningJobCheckpoint">>}) ->
-    [
-        {<<"id">>, string},
-        {<<"created_at">>, integer},
-        {<<"fine_tuned_model_checkpoint">>, string},
-        {<<"fine_tuning_job_id">>, string},
-        {<<"metrics">>, {model, <<"types.fine_tuning.jobs.fine_tuning_job_checkpoint:Metrics">>}},
-        {<<"object">>, {enum, [<<"fine_tuning.job.checkpoint">>]}},
-        {<<"step_number">>, integer}
-    ];
-checks({chat, <<"types.fine_tuning.jobs.fine_tuning_job_checkpoint:Metrics">>}) ->
-    [
-        {<<"full_valid_loss">>, {one_of, [number, null]}},
-        {<<"full_valid_mean_token_accuracy">>, {one_of, [number, null]}},
-        {<<"step">>, {one_of, [number, null]}},
-        {<<"train_loss">>, {one_of, [number, null]}},
-        {<<"train_mean_token_accuracy">>, {one_of, [number, null]}},
-        {<<"valid_loss">>, {one_of, [number, null]}},
-        {<<"valid_mean_token_accuracy">>, {one_of, [number, null]}}
-    ];
-checks({chat, <<"types.fine_tuning.reinforcement_hyperparameters:ReinforcementHyperparameters">>}) ->
-    [
-        {<<"batch_size">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}},
-        {<<"compute_multiplier">>, {one_of, [{enum, [<<"auto">>]}, number, null]}},
-        {<<"eval_interval">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}},
-        {<<"eval_samples">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}},
-        {<<"learning_rate_multiplier">>, {one_of, [{enum, [<<"auto">>]}, number, null]}},
-        {<<"n_epochs">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}},
-        {<<"reasoning_effort">>,
-            {one_of, [{enum, [<<"default">>, <<"low">>, <<"medium">>, <<"high">>]}, null]}}
-    ];
-checks({chat, <<"types.fine_tuning.reinforcement_method:ReinforcementMethod">>}) ->
-    [
-        {<<"grader">>,
-            {one_of, [
-                {model, <<"types.graders.string_check_grader:StringCheckGrader">>},
-                {model, <<"types.graders.text_similarity_grader:TextSimilarityGrader">>},
-                {model, <<"types.graders.python_grader:PythonGrader">>},
-                {model, <<"types.graders.score_model_grader:ScoreModelGrader">>},
-                {model, <<"types.graders.multi_grader:MultiGrader">>}
-            ]}},
-        {<<"hyperparameters">>,
-            {one_of, [
-                {model,
-                    <<"types.fine_tuning.reinforcement_hyperparameters:ReinforcementHyperparameters">>},
-                null
-            ]}}
-    ];
-checks({chat, <<"types.fine_tuning.supervised_hyperparameters:SupervisedHyperparameters">>}) ->
-    [
-        {<<"batch_size">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}},
-        {<<"learning_rate_multiplier">>, {one_of, [{enum, [<<"auto">>]}, number, null]}},
-        {<<"n_epochs">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}}
-    ];
-checks({chat, <<"types.fine_tuning.supervised_method:SupervisedMethod">>}) ->
-    [
-        {<<"hyperparameters">>,
-            {one_of, [
-                {model,
-                    <<"types.fine_tuning.supervised_hyperparameters:SupervisedHyperparameters">>},
-                null
-            ]}}
-    ];
-checks({chat, <<"types.graders.label_model_grader:Input">>}) ->
-    [
-        {<<"content">>,
-            {one_of, [
-                string,
-                {model, <<"types.responses.response_input_text:ResponseInputText">>},
-                {model, <<"types.graders.label_model_grader:InputContentOutputText">>},
-                {model, <<"types.graders.label_model_grader:InputContentInputImage">>},
-                {model, <<"types.responses.response_input_audio:ResponseInputAudio">>},
-                {array,
-                    {one_of, [
-                        string,
-                        {model, <<"types.responses.response_input_text:ResponseInputText">>},
-                        {model, <<"types.graders.grader_inputs:GraderInputItemOutputText">>},
-                        {model, <<"types.graders.grader_inputs:GraderInputItemInputImage">>},
-                        {model, <<"types.responses.response_input_audio:ResponseInputAudio">>}
-                    ]}}
-            ]}},
-        {<<"role">>, {enum, [<<"user">>, <<"assistant">>, <<"system">>, <<"developer">>]}},
-        {<<"type">>, {one_of, [{enum, [<<"message">>]}, null]}}
-    ];
-checks({chat, <<"types.graders.label_model_grader:InputContentInputImage">>}) ->
-    [
-        {<<"image_url">>, string},
-        {<<"type">>, {enum, [<<"input_image">>]}},
-        {<<"detail">>, {one_of, [string, null]}}
-    ];
-checks({chat, <<"types.graders.label_model_grader:InputContentOutputText">>}) ->
-    [
-        {<<"text">>, string},
-        {<<"type">>, {enum, [<<"output_text">>]}}
-    ];
-checks({chat, <<"types.graders.label_model_grader:LabelModelGrader">>}) ->
-    [
-        {<<"input">>, {array, {model, <<"types.graders.label_model_grader:Input">>}}},
-        {<<"labels">>, {array, string}},
-        {<<"model">>, string},
-        {<<"name">>, string},
-        {<<"passing_labels">>, {array, string}},
-        {<<"type">>, {enum, [<<"label_model">>]}}
-    ];
-checks({chat, <<"types.graders.multi_grader:MultiGrader">>}) ->
-    [
-        {<<"calculate_output">>, string},
-        {<<"graders">>,
-            {one_of, [
-                {model, <<"types.graders.string_check_grader:StringCheckGrader">>},
-                {model, <<"types.graders.text_similarity_grader:TextSimilarityGrader">>},
-                {model, <<"types.graders.python_grader:PythonGrader">>},
-                {model, <<"types.graders.score_model_grader:ScoreModelGrader">>},
-                {model, <<"types.graders.label_model_grader:LabelModelGrader">>}
-            ]}},
-        {<<"name">>, string},
-        {<<"type">>, {enum, [<<"multi">>]}}
-    ];
-checks({chat, <<"types.graders.python_grader:PythonGrader">>}) ->
-    [
-        {<<"name">>, string},
-        {<<"source">>, string},
-        {<<"type">>, {enum, [<<"python">>]}},
-        {<<"image_tag">>, {one_of, [string, null]}}
-    ];
-checks({chat, <<"types.graders.score_model_grader:Input">>}) ->
-    [
-        {<<"content">>,
-            {one_of, [
-                string,
-                {model, <<"types.responses.response_input_text:ResponseInputText">>},
-                {model, <<"types.graders.score_model_grader:InputContentOutputText">>},
-                {model, <<"types.graders.score_model_grader:InputContentInputImage">>},
-                {model, <<"types.responses.response_input_audio:ResponseInputAudio">>},
-                {array,
-                    {one_of, [
-                        string,
-                        {model, <<"types.responses.response_input_text:ResponseInputText">>},
-                        {model, <<"types.graders.grader_inputs:GraderInputItemOutputText">>},
-                        {model, <<"types.graders.grader_inputs:GraderInputItemInputImage">>},
-                        {model, <<"types.responses.response_input_audio:ResponseInputAudio">>}
-                    ]}}
-            ]}},
-        {<<"role">>, {enum, [<<"user">>, <<"assistant">>, <<"system">>, <<"developer">>]}},
-        {<<"type">>, {one_of, [{enum, [<<"message">>]}, null]}}
-    ];
-checks({chat, <<"types.graders.score_model_grader:InputContentInputImage">>}) ->
-    [
-        {<<"image_url">>, string},
-        {<<"type">>, {enum, [<<"input_image">>]}},
-        {<<"detail">>, {one_of, [string, null]}}
-    ];
-checks({chat, <<"types.graders.score_model_grader:InputContentOutputText">>}) ->
-    [
-        {<<"text">>, string},
-        {<<"type">>, {enum, [<<"output_text">>]}}
-    ];
-checks({chat, <<"types.graders.score_model_grader:SamplingParams">>}) ->
-    [
-        {<<"max_completions_tokens">>, {one_of, [integer, null]}},
-        {<<"reasoning_effort">>,
-            {one_of, [
-                {enum, [
-                    <<"none">>,
-                    <<"minimal">>,
-                    <<"low">>,
-                    <<"medium">>,
-                    <<"high">>,
-                    <<"xhigh">>,
-                    <<"max">>
-                ]},
-                null
-            ]}},
-        {<<"seed">>, {one_of, [integer, null]}},
-        {<<"temperature">>, {one_of, [number, null]}},
-        {<<"top_p">>, {one_of, [number, null]}}
-    ];
-checks({chat, <<"types.graders.score_model_grader:ScoreModelGrader">>}) ->
-    [
-        {<<"input">>, {array, {model, <<"types.graders.score_model_grader:Input">>}}},
-        {<<"model">>, string},
-        {<<"name">>, string},
-        {<<"type">>, {enum, [<<"score_model">>]}},
-        {<<"range">>, {one_of, [{array, number}, null]}},
-        {<<"sampling_params">>,
-            {one_of, [{model, <<"types.graders.score_model_grader:SamplingParams">>}, null]}}
-    ];
-checks({chat, <<"types.graders.string_check_grader:StringCheckGrader">>}) ->
-    [
-        {<<"input">>, string},
-        {<<"name">>, string},
-        {<<"operation">>, {enum, [<<"eq">>, <<"ne">>, <<"like">>, <<"ilike">>]}},
-        {<<"reference">>, string},
-        {<<"type">>, {enum, [<<"string_check">>]}}
-    ];
-checks({chat, <<"types.graders.text_similarity_grader:TextSimilarityGrader">>}) ->
-    [
-        {<<"evaluation_metric">>,
-            {enum, [
-                <<"cosine">>,
-                <<"fuzzy_match">>,
-                <<"bleu">>,
-                <<"gleu">>,
-                <<"meteor">>,
-                <<"rouge_1">>,
-                <<"rouge_2">>,
-                <<"rouge_3">>,
-                <<"rouge_4">>,
-                <<"rouge_5">>,
-                <<"rouge_l">>
-            ]}},
-        {<<"input">>, string},
-        {<<"name">>, string},
-        {<<"reference">>, string},
-        {<<"type">>, {enum, [<<"text_similarity">>]}}
-    ];
 checks({chat, <<"types.other_file_chunking_strategy_object:OtherFileChunkingStrategyObject">>}) ->
     [{<<"type">>, {enum, [<<"other">>]}}];
 checks({chat, <<"types.responses.response_input_audio:InputAudio">>}) ->
@@ -6631,42 +6412,8 @@ checks({chat, <<"types.vector_stores.vector_store_file_deleted:VectorStoreFileDe
         {<<"deleted">>, boolean},
         {<<"object">>, {enum, [<<"vector_store.file.deleted">>]}}
     ];
-checks({chat, <<"types.graders.grader_inputs:GraderInputItemOutputText">>}) ->
-    [{<<"text">>, string}, {<<"type">>, {enum, [<<"output_text">>]}}];
-checks({chat, <<"types.graders.grader_inputs:GraderInputItemInputImage">>}) ->
-    [
-        {<<"image_url">>, string},
-        {<<"type">>, {enum, [<<"input_image">>]}},
-        {<<"detail">>, {one_of, [string, null]}}
-    ];
 checks({chat, <<"resource:types.audio.transcription_language:TranscriptionLanguage">>}) ->
     [{<<"code">>, string}];
-checks({chat, <<"resource:types.completion:Completion">>}) ->
-    [
-        {<<"id">>, string},
-        {<<"choices">>, {array, {model, <<"resource:types.completion_choice:CompletionChoice">>}}},
-        {<<"created">>, integer},
-        {<<"model">>, string},
-        {<<"object">>, {enum, [<<"text_completion">>]}},
-        {<<"system_fingerprint">>, {one_of, [string, null]}},
-        {<<"usage">>,
-            {one_of, [{model, <<"resource:types.completion_usage:CompletionUsage">>}, null]}}
-    ];
-checks({chat, <<"resource:types.completion_choice:CompletionChoice">>}) ->
-    [
-        {<<"finish_reason">>, {enum, [<<"stop">>, <<"length">>, <<"content_filter">>]}},
-        {<<"index">>, integer},
-        {<<"logprobs">>,
-            {one_of, [{model, <<"resource:types.completion_choice:Logprobs">>}, null]}},
-        {<<"text">>, string}
-    ];
-checks({chat, <<"resource:types.completion_choice:Logprobs">>}) ->
-    [
-        {<<"text_offset">>, {one_of, [{array, integer}, null]}},
-        {<<"token_logprobs">>, {one_of, [{array, number}, null]}},
-        {<<"tokens">>, {one_of, [{array, string}, null]}},
-        {<<"top_logprobs">>, {one_of, [{array, {object, number}}, null]}}
-    ];
 checks({chat, <<"resource:types.completion_usage:CompletionTokensDetails">>}) ->
     [
         {<<"accepted_prediction_tokens">>, {one_of, [integer, null]}},
@@ -8242,6 +7989,17 @@ checks({chat, <<"resource:types.live.response_item_create_event:ResponseItemCrea
             {one_of, [
                 {model, <<"resource:types.responses.easy_input_message:EasyInputMessage">>},
                 {model, <<"resource:types.responses.response_input_item:Message">>},
+                {model, <<"types.responses.response_clock_call:ResponseClockCall">>},
+                {model, <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>},
+                {model,
+                    <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>},
+                {model,
+                    <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>},
+                {model,
+                    <<"types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>},
+                {model, <<"video_metadata_output_input">>},
+                {model, <<"video_read_input">>},
+                {model, <<"video_read_output_input">>},
                 {model,
                     <<"resource:types.responses.response_output_message:ResponseOutputMessage">>},
                 {model,
@@ -8302,6 +8060,7 @@ checks({chat, <<"resource:types.live.responses_delegation_config:Reasoning">>}) 
     ];
 checks({chat, <<"resource:types.live.responses_delegation_config:ResponsesDelegationConfig">>}) ->
     [
+        {<<"include_input_audio">>, {one_of, [boolean, null]}},
         {<<"model">>, string},
         {<<"instructions">>, {one_of, [string, null]}},
         {<<"max_output_tokens">>, {one_of, [integer, null]}},
@@ -8539,7 +8298,33 @@ checks({chat, <<"resource:types.live.responses_delegation_config:ToolFileSearch"
 checks({chat, <<"resource:types.live.responses_delegation_config:ToolImageGeneration">>}) ->
     [{<<"type">>, {enum, [<<"image_generation">>]}}];
 checks({chat, <<"resource:types.live.responses_delegation_config:ToolMcp">>}) ->
-    [{<<"type">>, {enum, [<<"mcp">>]}}];
+    [
+        {<<"type">>, {enum, [<<"mcp">>]}},
+        {<<"allowed_callers">>,
+            {one_of, [{array, {enum, [<<"direct">>, <<"programmatic">>]}}, null]}},
+        {<<"allowed_tools">>,
+            {one_of, [
+                {array, string},
+                {model,
+                    <<"resource:types.live.responses_delegation_config:ToolMcpAllowedToolsLiveMCPToolFilterParam">>},
+                null
+            ]}},
+        {<<"authorization">>, {one_of, [string, null]}},
+        {<<"connector_id">>, {one_of, [string, null]}},
+        {<<"defer_loading">>, {one_of, [boolean, null]}},
+        {<<"headers">>, {one_of, [{object, string}, null]}},
+        {<<"require_approval">>,
+            {one_of, [
+                {enum, [<<"always">>, <<"never">>]},
+                {model,
+                    <<"resource:types.live.responses_delegation_config:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParam">>},
+                null
+            ]}},
+        {<<"server_description">>, {one_of, [string, null]}},
+        {<<"server_label">>, {one_of, [string, null]}},
+        {<<"server_url">>, {one_of, [string, null]}},
+        {<<"tunnel_id">>, {one_of, [string, null]}}
+    ];
 checks({chat, <<"resource:types.live.responses_delegation_config:ToolNamespace">>}) ->
     [{<<"type">>, {enum, [<<"namespace">>]}}];
 checks({chat, <<"resource:types.live.responses_delegation_config:ToolProgrammaticToolCalling">>}) ->
@@ -8940,7 +8725,7 @@ checks({chat, <<"resource:types.live.responses_delegation_update_config:ToolFile
 checks({chat, <<"resource:types.live.responses_delegation_update_config:ToolImageGeneration">>}) ->
     [{<<"type">>, {enum, [<<"image_generation">>]}}];
 checks({chat, <<"resource:types.live.responses_delegation_update_config:ToolMcp">>}) ->
-    [{<<"type">>, {enum, [<<"mcp">>]}}];
+    checks({chat, <<"resource:types.live.responses_delegation_config:ToolMcp">>});
 checks({chat, <<"resource:types.live.responses_delegation_update_config:ToolNamespace">>}) ->
     [{<<"type">>, {enum, [<<"namespace">>]}}];
 checks(
@@ -9215,6 +9000,7 @@ checks({chat, <<"resource:types.live.session_config:DelegationResponses">>}) ->
     ];
 checks({chat, <<"resource:types.live.session_config:SessionConfig">>}) ->
     [
+        {<<"speech_eagerness">>, {one_of, [{enum, [<<"low">>, <<"medium">>, <<"high">>]}, null]}},
         {<<"model">>, {one_of, [string, {enum, [<<"gpt-live-1">>]}]}},
         {<<"audio">>, {one_of, [{model, <<"resource:types.live.session_config:Audio">>}, null]}},
         {<<"client">>,
@@ -9325,6 +9111,7 @@ checks({chat, <<"resource:types.live.session_resource:DelegationResponses">>}) -
     ];
 checks({chat, <<"resource:types.live.session_resource:SessionResource">>}) ->
     [
+        {<<"speech_eagerness">>, {one_of, [{enum, [<<"low">>, <<"medium">>, <<"high">>]}, null]}},
         {<<"id">>, string},
         {<<"expires_at">>, integer},
         {<<"model">>, {one_of, [string, {enum, [<<"gpt-live-1">>]}]}},
@@ -9427,7 +9214,11 @@ checks({chat, <<"resource:types.live.session_updated_event:SessionUpdatedEvent">
         {<<"client_event_id">>, {one_of, [string, null]}}
     ];
 checks({chat, <<"resource:types.live.session_usage:SessionUsage">>}) ->
-    [{<<"seconds">>, number}];
+    [
+        {<<"active_seconds">>, {one_of, [integer, null]}},
+        {<<"paused_seconds">>, {one_of, [integer, null]}},
+        {<<"seconds">>, number}
+    ];
 checks({chat, <<"resource:types.live.session_usage_updated_event:ContextWindow">>}) ->
     [{<<"usage_ratio">>, number}];
 checks({chat, <<"resource:types.live.session_usage_updated_event:SessionUsageUpdatedEvent">>}) ->
@@ -12353,6 +12144,12 @@ checks(
     ];
 checks({chat, <<"resource:types.responses.response_configuration_update_item:Reasoning">>}) ->
     [
+        {<<"experimental">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.responses.response_configuration_update_item:ReasoningExperimental">>},
+                null
+            ]}},
         {<<"effort">>,
             {one_of, [
                 {enum, [
@@ -12372,6 +12169,12 @@ checks(
         <<"resource:types.responses.response_configuration_update_item:ResponseConfigurationUpdateItem">>}
 ) ->
     [
+        {<<"tools">>,
+            {one_of, [
+                {model, <<"types.responses.replace_tool_update:ReplaceToolUpdate">>},
+                {model, <<"types.responses.incremental_tool_update:IncrementalToolUpdate">>},
+                null
+            ]}},
         {<<"id">>, string},
         {<<"type">>, {enum, [<<"configuration_update">>]}},
         {<<"reasoning">>,
@@ -12397,6 +12200,12 @@ checks({chat, <<"resource:types.responses.response_configuration_update_item:Tex
     ];
 checks({chat, <<"resource:types.responses.response_configuration_update_item_param:Reasoning">>}) ->
     [
+        {<<"experimental">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.responses.response_configuration_update_item_param:ReasoningExperimental">>},
+                null
+            ]}},
         {<<"effort">>,
             {one_of, [
                 {enum, [
@@ -12416,6 +12225,12 @@ checks(
         <<"resource:types.responses.response_configuration_update_item_param:ResponseConfigurationUpdateItemParam">>}
 ) ->
     [
+        {<<"tools">>,
+            {one_of, [
+                {model, <<"types.responses.replace_tool_update:ReplaceToolUpdate">>},
+                {model, <<"types.responses.incremental_tool_update:IncrementalToolUpdate">>},
+                null
+            ]}},
         {<<"type">>, {enum, [<<"configuration_update">>]}},
         {<<"id">>, {one_of, [string, null]}},
         {<<"reasoning">>,
@@ -12496,7 +12311,9 @@ checks(
                         {model,
                             <<"resource:types.responses.response_input_image:ResponseInputImage">>},
                         {model,
-                            <<"resource:types.responses.response_input_file:ResponseInputFile">>}
+                            <<"resource:types.responses.response_input_file:ResponseInputFile">>},
+                        {model,
+                            <<"resource:types.responses.response_tool_audio:ResponseToolAudio">>}
                     ]}}
             ]}},
         {<<"type">>, {enum, [<<"custom_tool_call_output">>]}},
@@ -12770,7 +12587,9 @@ checks(
                         {model,
                             <<"resource:types.responses.response_input_image:ResponseInputImage">>},
                         {model,
-                            <<"resource:types.responses.response_input_file:ResponseInputFile">>}
+                            <<"resource:types.responses.response_input_file:ResponseInputFile">>},
+                        {model,
+                            <<"resource:types.responses.response_tool_audio:ResponseToolAudio">>}
                     ]}}
             ]}},
         {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
@@ -12824,6 +12643,17 @@ checks(
     {chat, <<"resource:types.responses.response_function_web_search:ResponseFunctionWebSearch">>}
 ) ->
     [
+        {<<"results">>,
+            {one_of, [
+                {array,
+                    {one_of, [
+                        {model,
+                            <<"resource:types.responses.response_function_web_search:ResultText">>},
+                        {model,
+                            <<"resource:types.responses.response_function_web_search:ResultImage">>}
+                    ]}},
+                null
+            ]}},
         {<<"id">>, string},
         {<<"action">>,
             {one_of, [
@@ -13030,7 +12860,9 @@ checks({chat, <<"resource:types.responses.response_input_item:FunctionCallOutput
                         {model,
                             <<"resource:types.responses.response_input_image_content:ResponseInputImageContent">>},
                         {model,
-                            <<"resource:types.responses.response_input_file_content:ResponseInputFileContent">>}
+                            <<"resource:types.responses.response_input_file_content:ResponseInputFileContent">>},
+                        {model,
+                            <<"resource:types.responses.response_tool_audio:ResponseToolAudio">>}
                     ]}}
             ]}},
         {<<"type">>, {enum, [<<"function_call_output">>]}},
@@ -14048,6 +13880,9 @@ checks({chat, <<"resource:types.responses.web_search_tool:UserLocation">>}) ->
     ];
 checks({chat, <<"resource:types.responses.web_search_tool:WebSearchTool">>}) ->
     [
+        {<<"image_settings">>,
+            {one_of, [{model, <<"resource:types.responses.web_search_tool:ImageSettings">>}, null]}},
+        {<<"search_content_types">>, {one_of, [{array, {enum, [<<"text">>, <<"image">>]}}, null]}},
         {<<"type">>, {enum, [<<"web_search">>, <<"web_search_2025_08_26">>]}},
         {<<"external_web_access">>, {one_of, [boolean, null]}},
         {<<"filters">>,
@@ -14094,7 +13929,10 @@ checks({chat, <<"resource:types.shared.comparison_filter:ComparisonFilter">>}) -
             {enum, [
                 <<"eq">>, <<"ne">>, <<"gt">>, <<"gte">>, <<"lt">>, <<"lte">>, <<"in">>, <<"nin">>
             ]}},
-        {<<"value">>, {one_of, [string, number, boolean, {array, {one_of, [string, number]}}]}}
+        {<<"value">>,
+            {one_of, [
+                string, integer, number, boolean, {array, {one_of, [string, integer, number]}}
+            ]}}
     ];
 checks({chat, <<"resource:types.shared.compound_filter:CompoundFilter">>}) ->
     [
@@ -14894,7 +14732,9 @@ checks(
                     {model,
                         <<"resource:types.admin.organization.gcp_external_storage_provider:GcpExternalStorageProvider">>},
                     {model,
-                        <<"resource:types.admin.organization.oci_external_storage_provider:OciExternalStorageProvider">>}
+                        <<"resource:types.admin.organization.oci_external_storage_provider:OciExternalStorageProvider">>},
+                    {model,
+                        <<"resource:types.admin.organization.audit_log_list_response:ExternalStorageRegisteredDataProviderCustomEndpoint">>}
                 ]},
                 null
             ]}}
@@ -15503,7 +15343,9 @@ checks(
                 {model,
                     <<"resource:types.admin.organization.gcp_external_storage_provider:GcpExternalStorageProvider">>},
                 {model,
-                    <<"resource:types.admin.organization.oci_external_storage_provider:OciExternalStorageProvider">>}
+                    <<"resource:types.admin.organization.oci_external_storage_provider:OciExternalStorageProvider">>},
+                {model,
+                    <<"resource:types.admin.organization.custom_endpoint_provider:CustomEndpointProvider">>}
             ]}},
         {<<"status">>, {enum, [<<"pending">>, <<"validated">>, <<"degraded">>, <<"unhealthy">>]}}
     ];
@@ -15746,6 +15588,14 @@ checks(
 checks({chat, <<"resource:types.admin.organization.organization_spend_limit:Enforcement">>}) ->
     [{<<"status">>, {one_of, [string, {enum, [<<"inactive">>, <<"enforcing">>]}]}}];
 checks(
+    {chat, <<"resource:types.admin.organization.organization_spend_limit:NotificationChannel">>}
+) ->
+    [
+        {<<"recipients">>, {array, string}},
+        {<<"type">>, {enum, [<<"email">>]}},
+        {<<"subject_prefix">>, {one_of, [string, null]}}
+    ];
+checks(
     {chat, <<"resource:types.admin.organization.organization_spend_limit:OrganizationSpendLimit">>}
 ) ->
     [
@@ -15754,7 +15604,13 @@ checks(
             {model, <<"resource:types.admin.organization.organization_spend_limit:Enforcement">>}},
         {<<"interval">>, {one_of, [string, {enum, [<<"month">>]}]}},
         {<<"object">>, {enum, [<<"organization.spend_limit">>]}},
-        {<<"threshold_amount">>, integer}
+        {<<"threshold_amount">>, integer},
+        {<<"notification_channel">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.organization_spend_limit:NotificationChannel">>},
+                null
+            ]}}
     ];
 checks(
     {chat,
@@ -16061,7 +15917,29 @@ checks({chat, <<"resource:types.admin.organization.projects.project_api_key:Proj
             {model, <<"resource:types.admin.organization.projects.project_api_key:Owner">>}},
         {<<"owner_project_access">>, {enum, [<<"active">>, <<"inactive">>]}},
         {<<"redacted_value">>, string},
-        {<<"expires_at">>, {one_of, [integer, null]}}
+        {<<"expires_at">>, {one_of, [integer, null]}},
+        {<<"deleted_at">>, {one_of, [integer, null]}},
+        {<<"spend_limit">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.project_api_key_spend_limit:ProjectAPIKeySpendLimit">>},
+                null
+            ]}},
+        {<<"status">>, {one_of, [{enum, [<<"active">>, <<"inactive">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.project_api_key_spend_limit:Enforcement">>}) ->
+    [{<<"status">>, {enum, [<<"inactive">>, <<"enforcing">>]}}];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.project_api_key_spend_limit:ProjectAPIKeySpendLimit">>}
+) ->
+    [
+        {<<"currency">>, {enum, [<<"USD">>]}},
+        {<<"enforcement">>,
+            {model,
+                <<"resource:types.admin.organization.project_api_key_spend_limit:Enforcement">>}},
+        {<<"interval">>, {enum, [<<"month">>]}},
+        {<<"threshold_amount">>, integer}
     ];
 checks(
     {chat,
@@ -16220,6 +16098,14 @@ checks(
 checks({chat, <<"resource:types.admin.organization.projects.project_spend_limit:Enforcement">>}) ->
     [{<<"status">>, {one_of, [string, {enum, [<<"inactive">>, <<"enforcing">>]}]}}];
 checks(
+    {chat, <<"resource:types.admin.organization.projects.project_spend_limit:NotificationChannel">>}
+) ->
+    [
+        {<<"recipients">>, {array, string}},
+        {<<"type">>, {enum, [<<"email">>]}},
+        {<<"subject_prefix">>, {one_of, [string, null]}}
+    ];
+checks(
     {chat, <<"resource:types.admin.organization.projects.project_spend_limit:ProjectSpendLimit">>}
 ) ->
     [
@@ -16229,7 +16115,13 @@ checks(
                 <<"resource:types.admin.organization.projects.project_spend_limit:Enforcement">>}},
         {<<"interval">>, {one_of, [string, {enum, [<<"month">>]}]}},
         {<<"object">>, {enum, [<<"project.spend_limit">>]}},
-        {<<"threshold_amount">>, integer}
+        {<<"threshold_amount">>, integer},
+        {<<"notification_channel">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.projects.project_spend_limit:NotificationChannel">>},
+                null
+            ]}}
     ];
 checks(
     {chat,
@@ -16265,7 +16157,13 @@ checks(
         {<<"name">>, string},
         {<<"object">>, {enum, [<<"organization.project.service_account.api_key">>]}},
         {<<"value">>, string},
-        {<<"expires_at">>, {one_of, [integer, null]}}
+        {<<"expires_at">>, {one_of, [integer, null]}},
+        {<<"spend_limit">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.project_api_key_spend_limit:ProjectAPIKeySpendLimit">>},
+                null
+            ]}}
     ];
 checks(
     {chat,
@@ -16303,7 +16201,13 @@ checks(
         {<<"name">>, string},
         {<<"object">>, {enum, [<<"organization.project.service_account.api_key">>]}},
         {<<"value">>, string},
-        {<<"expires_at">>, {one_of, [integer, null]}}
+        {<<"expires_at">>, {one_of, [integer, null]}},
+        {<<"spend_limit">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.project_api_key_spend_limit:ProjectAPIKeySpendLimit">>},
+                null
+            ]}}
     ];
 checks(
     {chat, <<"resource:types.admin.organization.projects.user_delete_response:UserDeleteResponse">>}
@@ -16525,6 +16429,7 @@ checks(
         <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, {one_of, [{enum, [<<"2h">>, <<"8h">>, <<"unlabeled">>]}, null]}},
         {<<"input_tokens">>, integer},
         {<<"num_model_requests">>, integer},
         {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
@@ -16754,6 +16659,7 @@ checks(
         <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, {one_of, [{enum, [<<"2h">>, <<"8h">>, <<"unlabeled">>]}, null]}},
         {<<"input_tokens">>, integer},
         {<<"num_model_requests">>, integer},
         {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
@@ -16986,6 +16892,7 @@ checks(
         <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, {one_of, [{enum, [<<"2h">>, <<"8h">>, <<"unlabeled">>]}, null]}},
         {<<"input_tokens">>, integer},
         {<<"num_model_requests">>, integer},
         {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
@@ -17216,6 +17123,7 @@ checks(
         <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, {one_of, [{enum, [<<"2h">>, <<"8h">>, <<"unlabeled">>]}, null]}},
         {<<"input_tokens">>, integer},
         {<<"num_model_requests">>, integer},
         {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
@@ -17368,6 +17276,10 @@ checks(
         <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationCostsResult">>}
 ) ->
     [
+        {<<"completion_window">>, {one_of, [{enum, [<<"2h">>, <<"8h">>, <<"unlabeled">>]}, null]}},
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"model_family">>, {one_of, [string, null]}},
+        {<<"token_type">>, {one_of, [string, null]}},
         {<<"object">>, {enum, [<<"organization.costs.result">>]}},
         {<<"amount">>,
             {one_of, [
@@ -17445,6 +17357,7 @@ checks(
         <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, {one_of, [{enum, [<<"2h">>, <<"8h">>, <<"unlabeled">>]}, null]}},
         {<<"input_tokens">>, integer},
         {<<"num_model_requests">>, integer},
         {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
@@ -17718,6 +17631,7 @@ checks(
         <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, {one_of, [{enum, [<<"2h">>, <<"8h">>, <<"unlabeled">>]}, null]}},
         {<<"input_tokens">>, integer},
         {<<"num_model_requests">>, integer},
         {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
@@ -17947,6 +17861,7 @@ checks(
         <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, {one_of, [{enum, [<<"2h">>, <<"8h">>, <<"unlabeled">>]}, null]}},
         {<<"input_tokens">>, integer},
         {<<"num_model_requests">>, integer},
         {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
@@ -18177,6 +18092,7 @@ checks(
         <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, {one_of, [{enum, [<<"2h">>, <<"8h">>, <<"unlabeled">>]}, null]}},
         {<<"input_tokens">>, integer},
         {<<"num_model_requests">>, integer},
         {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
@@ -18402,6 +18318,7 @@ checks(
         <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, {one_of, [{enum, [<<"2h">>, <<"8h">>, <<"unlabeled">>]}, null]}},
         {<<"input_tokens">>, integer},
         {<<"num_model_requests">>, integer},
         {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
@@ -18631,6 +18548,7 @@ checks(
         <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, {one_of, [{enum, [<<"2h">>, <<"8h">>, <<"unlabeled">>]}, null]}},
         {<<"input_tokens">>, integer},
         {<<"num_model_requests">>, integer},
         {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
@@ -18860,6 +18778,7 @@ checks(
         <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, {one_of, [{enum, [<<"2h">>, <<"8h">>, <<"unlabeled">>]}, null]}},
         {<<"input_tokens">>, integer},
         {<<"num_model_requests">>, integer},
         {<<"object">>, {enum, [<<"organization.usage.completions.result">>]}},
@@ -19162,6 +19081,14 @@ checks(
     ];
 checks({chat, <<"resource:types.beta.agent:Agent">>}) ->
     [
+        {<<"default_environment">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceNone">>},
+                {model,
+                    <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHosted">>},
+                null
+            ]}},
         {<<"id">>, string},
         {<<"created_at">>, integer},
         {<<"instructions">>, {one_of, [string, null]}},
@@ -19192,7 +19119,11 @@ checks({chat, <<"resource:types.beta.agent:Agent">>}) ->
                     {model,
                         <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceComputerUse">>},
                     {model,
-                        <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceAutomations">>}
+                        <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceAutomations">>},
+                    {model,
+                        <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceMemory">>},
+                    {model,
+                        <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceHistory">>}
                 ]}}},
         {<<"updated_at">>, integer},
         {<<"compaction">>, {one_of, [{model, <<"resource:types.beta.agent:Compaction">>}, null]}},
@@ -19386,7 +19317,8 @@ checks({chat, <<"resource:types.beta.agent_reasoning:AgentReasoning">>}) ->
                     <<"medium">>,
                     <<"high">>,
                     <<"xhigh">>,
-                    <<"max">>
+                    <<"max">>,
+                    <<"persistent">>
                 ]},
                 null
             ]}},
@@ -19454,7 +19386,9 @@ checks({chat, <<"resource:types.beta.agent_session:Agent">>}) ->
                     {model, <<"resource:types.beta.agent_tool:AgentToolResourceMcp">>},
                     {model, <<"resource:types.beta.agent_tool:AgentToolResourceWebSearch">>},
                     {model, <<"resource:types.beta.agent_tool:AgentToolResourceComputerUse">>},
-                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceAutomations">>}
+                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceAutomations">>},
+                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceMemory">>},
+                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceHistory">>}
                 ]}}},
         {<<"compaction">>,
             {one_of, [{model, <<"resource:types.beta.agent_session:AgentCompaction">>}, null]}},
@@ -19467,6 +19401,12 @@ checks({chat, <<"resource:types.beta.agent_session:AgentExperimental">>}) ->
     [{<<"time_awareness">>, boolean}];
 checks({chat, <<"resource:types.beta.agent_session:AgentSession">>}) ->
     [
+        {<<"outcome">>, {one_of, [{model, <<"resource:types.beta.agent_session:Outcome">>}, null]}},
+        {<<"expires_after">>,
+            {one_of, [
+                {model, <<"resource:types.beta.agent_session_expiration:AgentSessionExpiration">>},
+                null
+            ]}},
         {<<"id">>, string},
         {<<"agent">>, {model, <<"resource:types.beta.agent_session:Agent">>}},
         {<<"created_at">>, integer},
@@ -19493,14 +19433,19 @@ checks({chat, <<"resource:types.beta.agent_session:AgentSession">>}) ->
                         <<"resource:types.beta.agent_session:RequiredActionSessionRequiredActionResourceEnvironmentConnection">>}
                 ]}}},
         {<<"status">>,
-            {enum, [<<"idle">>, <<"in_progress">>, <<"requires_action">>, <<"failed">>]}},
+            {enum, [
+                <<"idle">>,
+                <<"in_progress">>,
+                <<"requires_action">>,
+                <<"failed">>,
+                <<"budget_reached">>
+            ]}},
         {<<"usage">>, {one_of, [{model, <<"resource:types.beta.token_usage:TokenUsage">>}, null]}},
         {<<"vault_ids">>, {array, string}},
         {<<"prompt_cache_options">>,
             {one_of, [{model, <<"resource:types.beta.agent_session:PromptCacheOptions">>}, null]}},
         {<<"review">>, {one_of, [{enum, [<<"none">>, <<"auto_review">>]}, null]}},
-        {<<"spend_control">>,
-            {one_of, [{model, <<"resource:types.beta.agent_session:SpendControl">>}, null]}}
+        {<<"spend_control">>, {model, <<"resource:types.beta.agent_session:SpendControl">>}}
     ];
 checks({chat, <<"resource:types.beta.agent_session:PromptCacheOptions">>}) ->
     [{<<"ttl">>, {enum, [<<"30m">>, <<"12h">>]}}];
@@ -19610,7 +19555,7 @@ checks(
 checks({chat, <<"resource:types.beta.agent_session:SpendControl">>}) ->
     [
         {<<"consumed">>, {one_of, [integer, null]}},
-        {<<"limit">>, integer}
+        {<<"limit">>, {one_of, [integer, null]}}
     ];
 checks(
     {chat, <<"resource:types.beta.agent_session_assistant_message:AgentSessionAssistantMessage">>}
@@ -20406,7 +20351,9 @@ checks({chat, <<"resource:types.beta.agents.automation_agent_config:AutomationAg
                     {model, <<"resource:types.beta.agent_tool:AgentToolResourceMcp">>},
                     {model, <<"resource:types.beta.agent_tool:AgentToolResourceWebSearch">>},
                     {model, <<"resource:types.beta.agent_tool:AgentToolResourceComputerUse">>},
-                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceAutomations">>}
+                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceAutomations">>},
+                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceMemory">>},
+                    {model, <<"resource:types.beta.agent_tool:AgentToolResourceHistory">>}
                 ]}}},
         {<<"compaction">>,
             {one_of, [
@@ -21039,6 +20986,8 @@ checks({chat, <<"resource:types.beta.beta_apply_patch_tool:BetaApplyPatchTool">>
     ];
 checks({chat, <<"resource:types.beta.beta_compacted_response:BetaCompactedResponse">>}) ->
     [
+        {<<"safety_identifier">>, {one_of, [string, null]}},
+        {<<"service_tier">>, {one_of, [string, null]}},
         {<<"id">>, string},
         {<<"created_at">>, integer},
         {<<"object">>, {enum, [<<"response.compaction">>]}},
@@ -21097,7 +21046,25 @@ checks({chat, <<"resource:types.beta.beta_compacted_response:BetaCompactedRespon
                     {model,
                         <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>},
                     {model,
-                        <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}
+                        <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_configuration_update_item:BetaResponseConfigurationUpdateItem">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_clock_call:BetaResponseClockCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_clock_call_output:BetaResponseClockCallOutput">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_current_time_reminder:BetaResponseCurrentTimeReminder">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_reasoning_deadline:BetaResponseReasoningDeadline">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_video_metadata_call:BetaResponseVideoMetadataCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_video_metadata_call_output:BetaResponseVideoMetadataCallOutput">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_video_read_call:BetaResponseVideoReadCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_video_read_call_output:BetaResponseVideoReadCallOutput">>}
                 ]}}},
         {<<"usage">>, {model, <<"resource:types.beta.beta_response_usage:BetaResponseUsage">>}},
         {<<"image">>,
@@ -21279,7 +21246,10 @@ checks({chat, <<"resource:types.beta.beta_file_search_tool:FiltersComparisonFilt
             {enum, [
                 <<"eq">>, <<"ne">>, <<"gt">>, <<"gte">>, <<"lt">>, <<"lte">>, <<"in">>, <<"nin">>
             ]}},
-        {<<"value">>, {one_of, [string, number, boolean, {array, {one_of, [string, number]}}]}}
+        {<<"value">>,
+            {one_of, [
+                string, integer, number, boolean, {array, {one_of, [string, integer, number]}}
+            ]}}
     ];
 checks({chat, <<"resource:types.beta.beta_file_search_tool:FiltersCompoundFilter">>}) ->
     [
@@ -21302,7 +21272,10 @@ checks(
             {enum, [
                 <<"eq">>, <<"ne">>, <<"gt">>, <<"gte">>, <<"lt">>, <<"lte">>, <<"in">>, <<"nin">>
             ]}},
-        {<<"value">>, {one_of, [string, number, boolean, {array, {one_of, [string, number]}}]}}
+        {<<"value">>,
+            {one_of, [
+                string, integer, number, boolean, {array, {one_of, [string, integer, number]}}
+            ]}}
     ];
 checks({chat, <<"resource:types.beta.beta_file_search_tool:RankingOptions">>}) ->
     [
@@ -21438,6 +21411,18 @@ checks({chat, <<"resource:types.beta.beta_response:BetaResponse">>}) ->
                 string,
                 {array,
                     {one_of, [
+                        {model, <<"types.responses.response_clock_call:ResponseClockCall">>},
+                        {model,
+                            <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>},
+                        {model,
+                            <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>},
+                        {model,
+                            <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_video_metadata_call:BetaResponseVideoMetadataCall">>},
+                        {model, <<"beta_video_metadata_output_input">>},
+                        {model, <<"beta_video_read_input">>},
+                        {model, <<"beta_video_read_output_input">>},
                         {model,
                             <<"resource:types.beta.beta_easy_input_message:BetaEasyInputMessage">>},
                         {model, <<"resource:types.beta.beta_response_input_item:Message">>},
@@ -21674,7 +21659,25 @@ checks({chat, <<"resource:types.beta.beta_response:BetaResponse">>}) ->
                     {model,
                         <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>},
                     {model,
-                        <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}
+                        <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_configuration_update_item:BetaResponseConfigurationUpdateItem">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_clock_call:BetaResponseClockCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_clock_call_output:BetaResponseClockCallOutput">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_current_time_reminder:BetaResponseCurrentTimeReminder">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_reasoning_deadline:BetaResponseReasoningDeadline">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_video_metadata_call:BetaResponseVideoMetadataCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_video_metadata_call_output:BetaResponseVideoMetadataCallOutput">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_video_read_call:BetaResponseVideoReadCall">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_video_read_call_output:BetaResponseVideoReadCallOutput">>}
                 ]}}},
         {<<"parallel_tool_calls">>, boolean},
         {<<"temperature">>, {one_of, [number, null]}},
@@ -21713,7 +21716,10 @@ checks({chat, <<"resource:types.beta.beta_response:BetaResponse">>}) ->
                     {model, <<"resource:types.beta.beta_tool_search_tool:BetaToolSearchTool">>},
                     {model,
                         <<"resource:types.beta.beta_web_search_preview_tool:BetaWebSearchPreviewTool">>},
-                    {model, <<"resource:types.beta.beta_apply_patch_tool:BetaApplyPatchTool">>}
+                    {model, <<"resource:types.beta.beta_apply_patch_tool:BetaApplyPatchTool">>},
+                    {model, <<"resource:types.beta.beta_clock_tool:BetaClockTool">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_video_read_tool:BetaResponseVideoReadTool">>}
                 ]}}},
         {<<"top_p">>, {one_of, [number, null]}},
         {<<"background">>, {one_of, [boolean, null]}},
@@ -21803,7 +21809,11 @@ checks({chat, <<"resource:types.beta.beta_response:IncompleteDetails">>}) ->
         {<<"reason">>,
             {one_of, [
                 {enum, [
-                    <<"max_output_tokens">>, <<"max_messages">>, <<"content_filter">>, <<"steered">>
+                    <<"max_output_tokens">>,
+                    <<"max_messages">>,
+                    <<"content_filter">>,
+                    <<"steered">>,
+                    <<"reasoning_deadline_exceeded">>
                 ]},
                 null
             ]}}
@@ -21899,6 +21909,8 @@ checks({chat, <<"resource:types.beta.beta_response:PromptCacheOptions">>}) ->
     ];
 checks({chat, <<"resource:types.beta.beta_response:Reasoning">>}) ->
     [
+        {<<"experimental">>,
+            {one_of, [{model, <<"resource:types.beta.beta_response:ReasoningExperimental">>}, null]}},
         {<<"context">>,
             {one_of, [{enum, [<<"auto">>, <<"current_turn">>, <<"all_turns">>]}, null]}},
         {<<"effort">>,
@@ -22233,6 +22245,13 @@ checks(
         <<"resource:types.beta.beta_response_configuration_update_item:BetaResponseConfigurationUpdateItem">>}
 ) ->
     [
+        {<<"tools">>,
+            {one_of, [
+                {model, <<"resource:types.beta.beta_replace_tool_update:BetaReplaceToolUpdate">>},
+                {model,
+                    <<"resource:types.beta.beta_incremental_tool_update:BetaIncrementalToolUpdate">>},
+                null
+            ]}},
         {<<"id">>, string},
         {<<"type">>, {enum, [<<"configuration_update">>]}},
         {<<"agent">>,
@@ -22254,6 +22273,12 @@ checks(
     ];
 checks({chat, <<"resource:types.beta.beta_response_configuration_update_item:Reasoning">>}) ->
     [
+        {<<"experimental">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.beta_response_configuration_update_item:ReasoningExperimental">>},
+                null
+            ]}},
         {<<"effort">>,
             {one_of, [
                 {enum, [
@@ -22373,7 +22398,9 @@ checks(
                         {model,
                             <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>},
                         {model,
-                            <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}
+                            <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_tool_audio:BetaResponseToolAudio">>}
                     ]}}
             ]}},
         {<<"type">>, {enum, [<<"custom_tool_call_output">>]}},
@@ -22711,7 +22738,9 @@ checks(
                         {model,
                             <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>},
                         {model,
-                            <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}
+                            <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_tool_audio:BetaResponseToolAudio">>}
                     ]}}
             ]}},
         {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
@@ -22783,6 +22812,17 @@ checks(
         <<"resource:types.beta.beta_response_function_web_search:BetaResponseFunctionWebSearch">>}
 ) ->
     [
+        {<<"results">>,
+            {one_of, [
+                {array,
+                    {one_of, [
+                        {model,
+                            <<"resource:types.beta.beta_response_function_web_search:ResultText">>},
+                        {model,
+                            <<"resource:types.beta.beta_response_function_web_search:ResultImage">>}
+                    ]}},
+                null
+            ]}},
         {<<"id">>, string},
         {<<"action">>,
             {one_of, [
@@ -22852,7 +22892,11 @@ checks(
                     {model,
                         <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>},
                     {model,
-                        <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}
+                        <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_returned_input_audio:BetaResponseReturnedInputAudio">>},
+                    {model,
+                        <<"resource:types.beta.beta_response_returned_video_reference:BetaResponseReturnedVideoReference">>}
                 ]}}},
         {<<"role">>, {enum, [<<"user">>, <<"system">>, <<"developer">>]}},
         {<<"type">>, {enum, [<<"message">>]}},
@@ -24167,6 +24211,9 @@ checks({chat, <<"resource:types.beta.beta_web_search_preview_tool:UserLocation">
     ];
 checks({chat, <<"resource:types.beta.beta_web_search_tool:BetaWebSearchTool">>}) ->
     [
+        {<<"image_settings">>,
+            {one_of, [{model, <<"resource:types.beta.beta_web_search_tool:ImageSettings">>}, null]}},
+        {<<"search_content_types">>, {one_of, [{array, {enum, [<<"text">>, <<"image">>]}}, null]}},
         {<<"type">>, {enum, [<<"web_search">>, <<"web_search_2025_08_26">>]}},
         {<<"external_web_access">>, {one_of, [boolean, null]}},
         {<<"filters">>,
@@ -24705,6 +24752,7 @@ checks({chat, <<"resource:types.beta.session_turn_error:SessionTurnError">>}) ->
     ];
 checks({chat, <<"resource:types.beta.subagent:Subagent">>}) ->
     [
+        {<<"usage">>, {one_of, [{model, <<"resource:types.beta.token_usage:TokenUsage">>}, null]}},
         {<<"id">>, string},
         {<<"closed_at">>, {one_of, [integer, null]}},
         {<<"instructions">>,
@@ -25476,7 +25524,24 @@ checks(
                 {model,
                     <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>},
                 {model,
-                    <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}
+                    <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>},
+                {model,
+                    <<"resource:types.beta.beta_response_configuration_update_item:BetaResponseConfigurationUpdateItem">>},
+                {model, <<"resource:types.beta.beta_response_clock_call:BetaResponseClockCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_clock_call_output:BetaResponseClockCallOutput">>},
+                {model,
+                    <<"resource:types.beta.beta_response_current_time_reminder:BetaResponseCurrentTimeReminder">>},
+                {model,
+                    <<"resource:types.beta.beta_response_reasoning_deadline:BetaResponseReasoningDeadline">>},
+                {model,
+                    <<"resource:types.beta.beta_response_video_metadata_call:BetaResponseVideoMetadataCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_video_metadata_call_output:BetaResponseVideoMetadataCallOutput">>},
+                {model,
+                    <<"resource:types.beta.beta_response_video_read_call:BetaResponseVideoReadCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_video_read_call_output:BetaResponseVideoReadCallOutput">>}
             ]}},
         {<<"output_index">>, integer},
         {<<"sequence_number">>, integer},
@@ -25543,7 +25608,24 @@ checks(
                 {model,
                     <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>},
                 {model,
-                    <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}
+                    <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>},
+                {model,
+                    <<"resource:types.beta.beta_response_configuration_update_item:BetaResponseConfigurationUpdateItem">>},
+                {model, <<"resource:types.beta.beta_response_clock_call:BetaResponseClockCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_clock_call_output:BetaResponseClockCallOutput">>},
+                {model,
+                    <<"resource:types.beta.beta_response_current_time_reminder:BetaResponseCurrentTimeReminder">>},
+                {model,
+                    <<"resource:types.beta.beta_response_reasoning_deadline:BetaResponseReasoningDeadline">>},
+                {model,
+                    <<"resource:types.beta.beta_response_video_metadata_call:BetaResponseVideoMetadataCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_video_metadata_call_output:BetaResponseVideoMetadataCallOutput">>},
+                {model,
+                    <<"resource:types.beta.beta_response_video_read_call:BetaResponseVideoReadCall">>},
+                {model,
+                    <<"resource:types.beta.beta_response_video_read_call_output:BetaResponseVideoReadCallOutput">>}
             ]}},
         {<<"output_index">>, integer},
         {<<"sequence_number">>, integer},
@@ -26560,6 +26642,41 @@ checks(
         {<<"object">>, {enum, [<<"event">>]}},
         {<<"type">>, {enum, [<<"safety.warning_issued">>]}}
     ];
+%% Organization and project endpoint models have identical field contracts at
+%% the pinned reference. Keep their distinct public descriptors and share checks.
+checks(
+    {chat,
+        <<"resource:types.admin.organization.organization_webhook_endpoint:OrganizationWebhookEndpoint">>}
+) ->
+    checks({chat, <<"resource:types.webhooks.webhook_endpoint:WebhookEndpoint">>});
+checks(
+    {chat,
+        <<"resource:types.admin.organization.organization_webhook_endpoint_with_secret:OrganizationWebhookEndpointWithSecret">>}
+) ->
+    checks(
+        {chat, <<"resource:types.webhooks.webhook_endpoint_with_secret:WebhookEndpointWithSecret">>}
+    );
+checks(
+    {chat,
+        <<"resource:types.admin.organization.organization_webhook_deletion:OrganizationWebhookDeletion">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, {enum, [true]}},
+        {<<"object">>, {enum, [<<"webhook_endpoint.deleted">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.organization_webhook_test_result:OrganizationWebhookTestResult">>}
+) ->
+    checks(
+        {chat, <<"resource:types.webhooks.webhook_endpoint_test_result:WebhookEndpointTestResult">>}
+    );
+checks(
+    {chat,
+        <<"resource:types.admin.organization.organization_webhook_event_type_list:OrganizationWebhookEventTypeList">>}
+) ->
+    checks({chat, <<"resource:types.webhooks.webhook_event_type_list:WebhookEventTypeList">>});
 checks({chat, <<"resource:types.webhooks.webhook_endpoint:WebhookEndpoint">>}) ->
     [
         {<<"id">>, string},
@@ -26602,6 +26719,8 @@ checks({chat, <<"resource:types.webhooks.webhook_event_type_list:WebhookEventTyp
     ];
 checks({chat, <<"types.responses.compacted_response:CompactedResponse">>}) ->
     [
+        {<<"safety_identifier">>, {one_of, [string, null]}},
+        {<<"service_tier">>, {one_of, [string, null]}},
         {<<"id">>, string},
         {<<"created_at">>, integer},
         {<<"object">>, {enum, [<<"response.compaction">>]}},
@@ -26649,7 +26768,23 @@ checks({chat, <<"types.responses.compacted_response:CompactedResponse">>}) ->
                     {model,
                         <<"resource:types.responses.response_custom_tool_call:ResponseCustomToolCall">>},
                     {model,
-                        <<"types.responses.response_custom_tool_call_output_item:ResponseCustomToolCallOutputItem">>}
+                        <<"types.responses.response_custom_tool_call_output_item:ResponseCustomToolCallOutputItem">>},
+                    {model,
+                        <<"types.responses.response_configuration_update_item:ResponseConfigurationUpdateItem">>},
+                    {model, <<"types.responses.response_clock_call:ResponseClockCall">>},
+                    {model,
+                        <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>},
+                    {model,
+                        <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>},
+                    {model,
+                        <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>},
+                    {model,
+                        <<"types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>},
+                    {model,
+                        <<"types.responses.response_video_metadata_call_output:ResponseVideoMetadataCallOutput">>},
+                    {model, <<"types.responses.response_video_read_call:ResponseVideoReadCall">>},
+                    {model,
+                        <<"types.responses.response_video_read_call_output:ResponseVideoReadCallOutput">>}
                 ]}}},
         {<<"usage">>, {model, <<"types.responses.response_usage:ResponseUsage">>}},
         {<<"image">>, {one_of, [{model, <<"types.responses.compacted_response:Image">>}, null]}}
@@ -26688,7 +26823,11 @@ checks({chat, <<"types.responses.response:IncompleteDetails">>}) ->
         {<<"reason">>,
             {one_of, [
                 {enum, [
-                    <<"max_output_tokens">>, <<"max_messages">>, <<"content_filter">>, <<"steered">>
+                    <<"max_output_tokens">>,
+                    <<"max_messages">>,
+                    <<"content_filter">>,
+                    <<"steered">>,
+                    <<"reasoning_deadline_exceeded">>
                 ]},
                 null
             ]}}
@@ -26797,6 +26936,18 @@ checks({chat, <<"types.responses.response:Response">>}) ->
                     {one_of, [
                         {model, <<"types.responses.easy_input_message:EasyInputMessage">>},
                         {model, <<"resource:types.responses.response_input_item:Message">>},
+                        {model, <<"types.responses.response_clock_call:ResponseClockCall">>},
+                        {model,
+                            <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>},
+                        {model,
+                            <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>},
+                        {model,
+                            <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>},
+                        {model,
+                            <<"types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>},
+                        {model, <<"video_metadata_output_input">>},
+                        {model, <<"video_read_input">>},
+                        {model, <<"video_read_output_input">>},
                         {model,
                             <<"types.responses.response_output_message:ResponseOutputMessage">>},
                         {model,
@@ -27017,7 +27168,23 @@ checks({chat, <<"types.responses.response:Response">>}) ->
                     {model,
                         <<"resource:types.responses.response_custom_tool_call:ResponseCustomToolCall">>},
                     {model,
-                        <<"types.responses.response_custom_tool_call_output_item:ResponseCustomToolCallOutputItem">>}
+                        <<"types.responses.response_custom_tool_call_output_item:ResponseCustomToolCallOutputItem">>},
+                    {model,
+                        <<"types.responses.response_configuration_update_item:ResponseConfigurationUpdateItem">>},
+                    {model, <<"types.responses.response_clock_call:ResponseClockCall">>},
+                    {model,
+                        <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>},
+                    {model,
+                        <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>},
+                    {model,
+                        <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>},
+                    {model,
+                        <<"types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>},
+                    {model,
+                        <<"types.responses.response_video_metadata_call_output:ResponseVideoMetadataCallOutput">>},
+                    {model, <<"types.responses.response_video_read_call:ResponseVideoReadCall">>},
+                    {model,
+                        <<"types.responses.response_video_read_call_output:ResponseVideoReadCallOutput">>}
                 ]}}},
         {<<"parallel_tool_calls">>, boolean},
         {<<"temperature">>, {one_of, [number, null]}},
@@ -27052,7 +27219,9 @@ checks({chat, <<"types.responses.response:Response">>}) ->
                     {model, <<"types.responses.namespace_tool:NamespaceTool">>},
                     {model, <<"types.responses.tool_search_tool:ToolSearchTool">>},
                     {model, <<"types.responses.web_search_preview_tool:WebSearchPreviewTool">>},
-                    {model, <<"types.responses.apply_patch_tool:ApplyPatchTool">>}
+                    {model, <<"types.responses.apply_patch_tool:ApplyPatchTool">>},
+                    {model, <<"types.responses.clock_tool:ClockTool">>},
+                    {model, <<"types.responses.response_video_read_tool:ResponseVideoReadTool">>}
                 ]}}},
         {<<"top_p">>, {one_of, [number, null]}},
         {<<"background">>, {one_of, [boolean, null]}},
@@ -27533,6 +27702,7 @@ checks({chat, <<"types.responses.tool_choice_types:ToolChoiceTypes">>}) ->
     ];
 checks({chat, <<"types.shared.reasoning:Reasoning">>}) ->
     [
+        {<<"experimental">>, {one_of, [{model, <<"types.shared.reasoning:Experimental">>}, null]}},
         {<<"context">>,
             {one_of, [{enum, [<<"auto">>, <<"current_turn">>, <<"all_turns">>]}, null]}},
         {<<"effort">>,
@@ -27565,8 +27735,1007 @@ checks(
     checks({chat, <<"types.responses.response_input_image_content:ResponseInputImageContent">>});
 checks({chat, <<"resource:types.responses.response_input_text_content:ResponseInputTextContent">>}) ->
     checks({chat, <<"types.responses.response_input_text_content:ResponseInputTextContent">>});
+checks(
+    {chat,
+        <<"resource:types.admin.organization.organization_text_watermarking:OrganizationTextWatermarking">>}
+) ->
+    [
+        {<<"enabled_model_ids">>, {array, string}},
+        {<<"object">>, {enum, [<<"organization.text_watermarking">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_text_watermarking:ProjectTextWatermarking">>}
+) ->
+    [
+        {<<"enabled_model_ids">>, {array, string}},
+        {<<"object">>, {enum, [<<"project.text_watermarking">>]}},
+        {<<"source">>, {enum, [<<"organization_default">>, <<"project_override">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.health.health_alert_rule:HealthAlertRule">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"enabled">>, boolean},
+        {<<"name">>, string},
+        {<<"object">>, {enum, [<<"health.alert_rule">>]}},
+        {<<"organization_id">>, string},
+        {<<"updated_at">>, integer},
+        {<<"version">>, integer},
+        {<<"condition">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.health.health_alert_rule:ConditionErrorRate">>},
+                {model,
+                    <<"resource:types.admin.organization.health.health_alert_rule:ConditionPromptCacheHitRate">>},
+                {model,
+                    <<"resource:types.admin.organization.health.health_alert_rule:ConditionRateLimitUtilization">>},
+                {model,
+                    <<"resource:types.admin.organization.health.health_alert_rule:ConditionServiceTierFallbackRate">>}
+            ]}},
+        {<<"filters">>,
+            {model, <<"resource:types.admin.organization.health.health_alert_rule:Filters">>}},
+        {<<"notifications">>,
+            {model, <<"resource:types.admin.organization.health.health_alert_rule:Notifications">>}}
+    ];
+checks({chat, <<"resource:types.admin.organization.health.health_alert_rule:ConditionErrorRate">>}) ->
+    [
+        {<<"status_class">>, {enum, [<<"all">>, <<"4xx">>, <<"5xx">>]}},
+        {<<"status_codes">>, {one_of, [{array, integer}, null]}},
+        {<<"threshold">>, number},
+        {<<"type">>, {enum, [<<"error_rate">>]}},
+        {<<"window_seconds">>, integer}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.health.health_alert_rule:ConditionPromptCacheHitRate">>}
+) ->
+    [{<<"threshold">>, number}, {<<"type">>, {enum, [<<"prompt_cache_hit_rate">>]}}];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.health.health_alert_rule:ConditionRateLimitUtilization">>}
+) ->
+    [
+        {<<"consecutive_minutes">>, integer},
+        {<<"metric">>, {enum, [<<"rpm">>, <<"tpm">>]}},
+        {<<"threshold">>, number},
+        {<<"type">>, {enum, [<<"rate_limit_utilization">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.health.health_alert_rule:ConditionServiceTierFallbackRate">>}
+) ->
+    [
+        {<<"source_tier">>, {enum, [<<"fast">>]}},
+        {<<"threshold">>, number},
+        {<<"type">>, {enum, [<<"service_tier_fallback_rate">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.health.health_alert_rule:Filters">>}) ->
+    [
+        {<<"models">>, {array, string}},
+        {<<"observability_tags">>, {array, string}},
+        {<<"project_ids">>, {array, string}},
+        {<<"service_tiers">>,
+            {array, {enum, [<<"default">>, <<"priority">>, <<"flex">>, <<"scale">>]}}}
+    ];
+checks({chat, <<"resource:types.admin.organization.health.health_alert_rule:Notifications">>}) ->
+    [
+        {<<"email">>,
+            {model,
+                <<"resource:types.admin.organization.health.health_alert_rule:NotificationsEmail">>}},
+        {<<"webhook">>,
+            {model,
+                <<"resource:types.admin.organization.health.health_alert_rule:NotificationsWebhook">>}}
+    ];
+checks({chat, <<"resource:types.admin.organization.health.health_alert_rule:NotificationsEmail">>}) ->
+    [
+        {<<"addresses">>, {array, string}},
+        {<<"enabled">>, boolean},
+        {<<"org_owners">>, boolean},
+        {<<"project_owners">>, boolean}
+    ];
+checks(
+    {chat, <<"resource:types.admin.organization.health.health_alert_rule:NotificationsWebhook">>}
+) ->
+    [{<<"enabled">>, boolean}];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.health.deleted_health_alert_rule:DeletedHealthAlertRule">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"health.alert_rule.deleted">>]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.health.health_alert:HealthAlert">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"alert_rule_id">>, string},
+        {<<"created_at">>, integer},
+        {<<"dimensions">>,
+            {model, <<"resource:types.admin.organization.health.health_alert:Dimensions">>}},
+        {<<"measurement">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.admin.organization.health.health_alert:MeasurementErrorRate">>},
+                {model,
+                    <<"resource:types.admin.organization.health.health_alert:MeasurementPromptCacheHitRate">>},
+                {model,
+                    <<"resource:types.admin.organization.health.health_alert:MeasurementRateLimitUtilization">>},
+                {model,
+                    <<"resource:types.admin.organization.health.health_alert:MeasurementServiceTierFallbackRate">>}
+            ]}},
+        {<<"object">>, {enum, [<<"health.alert">>, <<"service_health.alert">>]}},
+        {<<"occurred_at">>, integer},
+        {<<"type">>, {enum, [<<"triggered">>, <<"resolved">>]}},
+        {<<"window">>, {model, <<"resource:types.admin.organization.health.health_alert:Window">>}},
+        {<<"group_by">>, {one_of, [{array, string}, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.health.health_alert:Dimensions">>}) ->
+    [
+        {<<"model">>, {one_of, [string, null]}},
+        {<<"project_id">>, {one_of, [string, null]}},
+        {<<"service_tier">>, {one_of, [string, null]}},
+        {<<"http_status">>, {one_of, [integer, null]}},
+        {<<"observability_tag">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.admin.organization.health.health_alert:MeasurementErrorRate">>}) ->
+    [
+        {<<"error_count">>, integer},
+        {<<"request_count">>, integer},
+        {<<"threshold">>, number},
+        {<<"type">>, {enum, [<<"error_rate">>]}},
+        {<<"value">>, number}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.health.health_alert:MeasurementPromptCacheHitRate">>}
+) ->
+    [
+        {<<"cached_input_token_count">>, integer},
+        {<<"input_token_count">>, integer},
+        {<<"threshold">>, number},
+        {<<"type">>, {enum, [<<"prompt_cache_hit_rate">>]}},
+        {<<"value">>, number}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.health.health_alert:MeasurementRateLimitUtilization">>}
+) ->
+    [
+        {<<"consecutive_minutes">>, integer},
+        {<<"metric">>, {enum, [<<"rpm">>, <<"tpm">>]}},
+        {<<"rate_limit_scope">>, string},
+        {<<"threshold">>, number},
+        {<<"type">>, {enum, [<<"rate_limit_utilization">>]}},
+        {<<"value">>, number}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.health.health_alert:MeasurementServiceTierFallbackRate">>}
+) ->
+    [
+        {<<"eligible_attempt_count">>, integer},
+        {<<"fallback_count">>, integer},
+        {<<"source_tier">>, {enum, [<<"fast">>]}},
+        {<<"threshold">>, number},
+        {<<"type">>, {enum, [<<"service_tier_fallback_rate">>]}},
+        {<<"value">>, number}
+    ];
+checks({chat, <<"resource:types.admin.organization.health.health_alert:Window">>}) ->
+    [{<<"ended_at">>, integer}, {<<"started_at">>, integer}];
+checks({chat, <<"resource:types.beta.agents.memory_store:MemoryStore">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"metadata">>, {one_of, [{object, string}, null]}},
+        {<<"name">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.agents.history_store:HistoryStore">>}) ->
+    checks({chat, <<"resource:types.beta.agents.memory_store:MemoryStore">>});
+checks({chat, <<"resource:types.beta.agents.history_store_deleted:HistoryStoreDeleted">>}) ->
+    [{<<"id">>, string}, {<<"deleted">>, boolean}];
+checks({chat, <<"resource:types.beta.agents.memory_stores.memory_note:MemoryNote">>}) ->
+    [
+        {<<"content">>, string}
+        | checks(
+            {chat,
+                <<"resource:types.beta.agents.memory_stores.memory_note_metadata:MemoryNoteMetadata">>}
+        )
+    ];
+checks(
+    {chat, <<"resource:types.beta.agents.memory_stores.memory_note_metadata:MemoryNoteMetadata">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"path">>, string},
+        {<<"revision">>, integer},
+        {<<"updated_at">>, integer}
+    ];
+checks(
+    {chat, <<"resource:types.beta.agents.memory_stores.memory_note_deleted:MemoryNoteDeleted">>}
+) ->
+    [{<<"id">>, string}, {<<"deleted">>, boolean}];
+checks({chat, <<"resource:types.beta.agents.sessions.outcome_evaluation:OutcomeEvaluation">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"iteration">>, integer},
+        {<<"outcome_id">>, string},
+        {<<"session_id">>, string},
+        {<<"status">>,
+            {enum, [
+                <<"queued">>, <<"in_progress">>, <<"completed">>, <<"interrupted">>, <<"failed">>
+            ]}},
+        {<<"turn_id">>, string},
+        {<<"feedback">>, {one_of, [string, null]}},
+        {<<"error">>,
+            {one_of, [
+                {model, <<"resource:types.beta.agents.sessions.outcome_evaluation:Error">>}, null
+            ]}},
+        {<<"usage">>, {one_of, [{model, <<"resource:types.beta.token_usage:TokenUsage">>}, null]}},
+        {<<"verdict">>, {one_of, [{enum, [<<"pass">>, <<"needs_revision">>]}, null]}}
+    ];
+checks({chat, <<"resource:types.beta.agents.sessions.outcome_evaluation:Error">>}) ->
+    [{<<"code">>, string}, {<<"message">>, string}];
+checks({chat, <<"resource:types.beta.agent_session_expiration:AgentSessionExpiration">>}) ->
+    [{<<"anchor">>, {enum, [<<"last_active_at">>]}}, {<<"minutes">>, integer}];
+checks({chat, <<"types.shared.reasoning:Experimental">>}) ->
+    [
+        {<<"persistent">>,
+            {one_of, [{model, <<"types.shared.reasoning:ExperimentalPersistent">>}, null]}}
+    ];
+checks({chat, <<"types.shared.reasoning:ExperimentalPersistent">>}) ->
+    [{<<"deadline">>, {enum, [<<"24h">>]}}];
+checks(
+    {chat,
+        <<"resource:types.webhooks.health_alert_triggered_webhook_event:HealthAlertTriggeredWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"object">>, {enum, [<<"event">>]}},
+        {<<"type">>, {enum, [<<"health.alert.triggered">>]}},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.health_alert_triggered_webhook_event:Data">>}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.webhooks.health_alert_resolved_webhook_event:HealthAlertResolvedWebhookEvent">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"object">>, {enum, [<<"event">>]}},
+        {<<"type">>, {enum, [<<"health.alert.resolved">>]}},
+        {<<"data">>,
+            {model, <<"resource:types.webhooks.health_alert_resolved_webhook_event:Data">>}}
+    ];
+checks({chat, <<"resource:types.webhooks.health_alert_triggered_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks({chat, <<"resource:types.webhooks.health_alert_resolved_webhook_event:Data">>}) ->
+    [{<<"id">>, string}];
+checks({chat, <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceNone">>}) ->
+    [{<<"type">>, {enum, [<<"none">>]}}];
+checks(
+    {chat, <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHosted">>}
+) ->
+    [
+        {<<"container_size">>, {one_of, [{enum, [<<"small">>, <<"medium">>, <<"large">>]}, null]}},
+        {<<"desktop">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedDesktop">>},
+                null
+            ]}},
+        {<<"network">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedNetwork">>},
+                null
+            ]}},
+        {<<"packages">>,
+            {model,
+                <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedPackages">>}},
+        {<<"setup_commands">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedSetupCommand">>}},
+                null
+            ]}},
+        {<<"type">>, {enum, [<<"openai_hosted">>]}},
+        {<<"skills">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedSkill">>}},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedDesktop">>}
+) ->
+    [{<<"enabled">>, boolean}];
+checks(
+    {chat,
+        <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedNetwork">>}
+) ->
+    [
+        {<<"access">>, {enum, [<<"enabled">>, <<"disabled">>, <<"restricted">>]}},
+        {<<"allowed_domains">>, {array, string}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedPackages">>}
+) ->
+    [
+        {<<"npm">>, {array, string}},
+        {<<"python">>, {array, string}},
+        {<<"system">>, {array, string}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedSetupCommand">>}
+) ->
+    [{<<"command">>, string}, {<<"cwd">>, {one_of, [string, null]}}];
+checks(
+    {chat,
+        <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedSkill">>}
+) ->
+    [
+        {<<"skill_id">>, string},
+        {<<"type">>, {enum, [<<"skill_reference">>]}},
+        {<<"version">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_session:Outcome">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"input">>,
+            {one_of, [
+                string,
+                {array,
+                    {one_of, [
+                        {model,
+                            <<"resource:types.beta.input_content:InputContentResourceInputText">>},
+                        {model,
+                            <<"resource:types.beta.input_content:InputContentResourceInputImage">>}
+                    ]}}
+            ]}},
+        {<<"max_iterations">>, integer},
+        {<<"model">>, string},
+        {<<"remaining_iterations">>, integer}
+    ];
+checks({chat, <<"types.responses.web_search_tool:ImageSettings">>}) ->
+    [{<<"caption">>, {one_of, [boolean, null]}}, {<<"max_results">>, {one_of, [integer, null]}}];
+checks({chat, <<"resource:types.responses.web_search_tool:ImageSettings">>}) ->
+    checks({chat, <<"types.responses.web_search_tool:ImageSettings">>});
+checks({chat, <<"resource:types.beta.beta_web_search_tool:ImageSettings">>}) ->
+    checks({chat, <<"types.responses.web_search_tool:ImageSettings">>});
+checks({chat, <<"types.responses.response_function_web_search:ResultText">>}) ->
+    [
+        {<<"type">>, {enum, [<<"text_result">>]}},
+        {<<"snippet">>, {one_of, [string, null]}},
+        {<<"title">>, {one_of, [string, null]}},
+        {<<"url">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.responses.response_function_web_search:ResultText">>}) ->
+    checks({chat, <<"types.responses.response_function_web_search:ResultText">>});
+checks({chat, <<"resource:types.beta.beta_response_function_web_search:ResultText">>}) ->
+    checks({chat, <<"types.responses.response_function_web_search:ResultText">>});
+checks({chat, <<"types.responses.response_function_web_search:ResultImage">>}) ->
+    [
+        {<<"type">>, {enum, [<<"image_result">>]}},
+        {<<"image_url">>, string},
+        {<<"source_website_url">>, string},
+        {<<"caption">>, {one_of, [string, null]}},
+        {<<"thumbnail_url">>, {one_of, [string, null]}},
+        {<<"image_height">>, {one_of, [integer, null]}},
+        {<<"image_width">>, {one_of, [integer, null]}},
+        {<<"thumbnail_height">>, {one_of, [integer, null]}},
+        {<<"thumbnail_width">>, {one_of, [integer, null]}}
+    ];
+checks({chat, <<"resource:types.responses.response_function_web_search:ResultImage">>}) ->
+    checks({chat, <<"types.responses.response_function_web_search:ResultImage">>});
+checks({chat, <<"resource:types.beta.beta_response_function_web_search:ResultImage">>}) ->
+    checks({chat, <<"types.responses.response_function_web_search:ResultImage">>});
+checks({chat, <<"types.responses.response_configuration_update_item:ReasoningExperimental">>}) ->
+    [{<<"persistent">>, {model, <<"types.shared.reasoning:ExperimentalPersistent">>}}];
+checks(
+    {chat, <<"resource:types.responses.response_configuration_update_item:ReasoningExperimental">>}
+) ->
+    checks({chat, <<"types.responses.response_configuration_update_item:ReasoningExperimental">>});
+checks(
+    {chat, <<"resource:types.beta.beta_response_configuration_update_item:ReasoningExperimental">>}
+) ->
+    checks({chat, <<"types.responses.response_configuration_update_item:ReasoningExperimental">>});
+checks(
+    {chat,
+        <<"resource:types.responses.response_configuration_update_item_param:ReasoningExperimental">>}
+) ->
+    checks({chat, <<"types.shared.reasoning:Experimental">>});
+checks({chat, <<"resource:types.beta.beta_response:ReasoningExperimental">>}) ->
+    checks({chat, <<"types.shared.reasoning:Experimental">>});
+checks(
+    {chat,
+        <<"resource:types.live.responses_delegation_config:ToolMcpAllowedToolsLiveMCPToolFilterParam">>}
+) ->
+    [
+        {<<"read_only">>, {one_of, [boolean, null]}},
+        {<<"tool_names">>, {one_of, [{array, string}, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.live.responses_delegation_config:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParam">>}
+) ->
+    [
+        {<<"always">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.live.responses_delegation_config:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParamAlways">>},
+                null
+            ]}},
+        {<<"never">>,
+            {one_of, [
+                {model,
+                    <<"resource:types.live.responses_delegation_config:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParamNever">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.live.responses_delegation_config:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParamAlways">>}
+) ->
+    checks(
+        {chat,
+            <<"resource:types.live.responses_delegation_config:ToolMcpAllowedToolsLiveMCPToolFilterParam">>}
+    );
+checks(
+    {chat,
+        <<"resource:types.live.responses_delegation_config:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParamNever">>}
+) ->
+    checks(
+        {chat,
+            <<"resource:types.live.responses_delegation_config:ToolMcpAllowedToolsLiveMCPToolFilterParam">>}
+    );
+checks({chat, <<"types.responses.replace_tool_update:ReplaceToolUpdate">>}) ->
+    [
+        {<<"replace">>,
+            {array,
+                {one_of, [
+                    {model, <<"types.responses.tool_definition_entry:ToolDefinitionEntry">>},
+                    {model, <<"types.responses.tool_reference_entry:ToolReferenceEntry">>}
+                ]}}}
+    ];
+checks({chat, <<"types.responses.incremental_tool_update:IncrementalToolUpdate">>}) ->
+    [
+        {<<"add">>,
+            {one_of, [
+                {array,
+                    {one_of, [
+                        {model, <<"types.responses.tool_definition_entry:ToolDefinitionEntry">>},
+                        {model, <<"types.responses.tool_reference_entry:ToolReferenceEntry">>}
+                    ]}},
+                null
+            ]}},
+        {<<"remove">>,
+            {one_of, [
+                {array, {one_of, [{model, Name} || {_, {chat, Name}} <- tool_reference_type()]}},
+                null
+            ]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_replace_tool_update:BetaReplaceToolUpdate">>}) ->
+    checks({chat, <<"types.responses.replace_tool_update:ReplaceToolUpdate">>});
+checks({chat, <<"resource:types.beta.beta_incremental_tool_update:BetaIncrementalToolUpdate">>}) ->
+    checks({chat, <<"types.responses.incremental_tool_update:IncrementalToolUpdate">>});
+checks({chat, <<"types.responses.tool_definition_entry:ToolDefinitionEntry">>}) ->
+    [{<<"definition">>, {one_of, [{model, Name} || {_, {chat, Name}} <- tool_definition_type()]}}];
+checks({chat, <<"types.responses.tool_reference_entry:ToolReferenceEntry">>}) ->
+    [{<<"reference">>, {one_of, [{model, Name} || {_, {chat, Name}} <- tool_reference_type()]}}];
+checks({chat, <<"types.responses.function_tool_reference:FunctionToolReference">>}) ->
+    [
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"function">>]}},
+        {<<"namespace">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.custom_tool_reference:CustomToolReference">>}) ->
+    [
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"custom">>]}},
+        {<<"namespace">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.namespace_tool_reference:NamespaceToolReference">>}) ->
+    [{<<"name">>, string}, {<<"type">>, {enum, [<<"namespace">>]}}];
+checks({chat, <<"types.responses.mcp_tool_reference:McpToolReference">>}) ->
+    [
+        {<<"server_label">>, string},
+        {<<"type">>, {enum, [<<"mcp">>]}},
+        {<<"name">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.responses.hosted_tool_reference:HostedToolReference">>}) ->
+    [
+        {<<"type">>,
+            {enum, [
+                Name
+             || {Name, _} <- tool_reference_type(),
+                not lists:member(Name, [<<"function">>, <<"custom">>, <<"namespace">>, <<"mcp">>])
+            ]}}
+    ];
+checks({chat, <<"types.responses.clock_tool:ClockTool">>}) ->
+    [{<<"type">>, {enum, [<<"clock">>]}}];
+checks({chat, <<"types.responses.response_video_metadata:ResponseVideoMetadata">>}) ->
+    [
+        {<<"duration_seconds">>, number},
+        {<<"has_audio">>, boolean},
+        {<<"height">>, integer},
+        {<<"width">>, integer},
+        {<<"source_fps">>, {one_of, [number, null]}}
+    ];
+checks({chat, <<"types.responses.response_video_frame_options:Crop">>}) ->
+    [{Key, integer} || Key <- [<<"height">>, <<"width">>, <<"x">>, <<"y">>]];
+checks({chat, <<"types.responses.response_video_frame_options:Size">>}) ->
+    [{<<"height">>, integer}, {<<"width">>, integer}];
+checks({chat, <<"types.responses.response_video_frame_options:ResponseVideoFrameOptions">>}) ->
+    [
+        {<<"fps">>, number},
+        {<<"crop">>,
+            {one_of, [{model, <<"types.responses.response_video_frame_options:Crop">>}, null]}},
+        {<<"size">>,
+            {one_of, [{model, <<"types.responses.response_video_frame_options:Size">>}, null]}}
+    ];
+checks({chat, <<"types.responses.response_video_media:Audio">>}) ->
+    [{<<"start_seconds">>, number}, {<<"audio_url">>, {one_of, [string, null]}}];
+checks({chat, <<"types.responses.response_video_media:Frame">>}) ->
+    [{<<"timestamp_seconds">>, number}, {<<"image_url">>, {one_of, [string, null]}}];
+checks({chat, <<"types.responses.response_video_media:PromptCacheBreakpoint">>}) ->
+    checks({chat, <<"types.responses.response_input_text:PromptCacheBreakpoint">>});
+checks({chat, <<"types.responses.response_video_media:ResponseVideoMedia">>}) ->
+    [
+        {<<"audio">>, {one_of, [{model, <<"types.responses.response_video_media:Audio">>}, null]}},
+        {<<"frames">>,
+            {one_of, [{array, {model, <<"types.responses.response_video_media:Frame">>}}, null]}},
+        {<<"prompt_cache_breakpoint">>,
+            {one_of, [
+                {model, <<"types.responses.response_video_media:PromptCacheBreakpoint">>}, null
+            ]}}
+    ];
+checks({chat, <<"beta_video_", Tail/binary>>}) ->
+    checks({chat, <<"video_", Tail/binary>>}) ++
+        [
+            {<<"agent">>,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_configuration_update_item:Agent">>},
+                    null
+                ]}}
+        ];
+checks({chat, <<"video_metadata_output_input">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"call_id">>, string},
+        {<<"execution">>, {one_of, [{enum, [<<"client">>, <<"server">>]}, null]}},
+        {<<"output">>,
+            {one_of, [
+                {model, <<"types.responses.response_video_metadata:ResponseVideoMetadata">>}, string
+            ]}},
+        {<<"type">>, {enum, [<<"video_metadata_call_output">>]}}
+    ];
+checks({chat, <<"video_read_input">>}) ->
+    [
+        {<<"status">>, {enum, [<<"completed">>]}},
+        {<<"execution">>, {enum, [<<"client">>, <<"server">>]}},
+        {<<"modalities">>, {array, {enum, [<<"frames">>, <<"audio">>]}}},
+        {<<"start_seconds">>, number},
+        {<<"end_seconds">>, number}
+    ] ++
+        [
+            Entry
+         || {K, _} = Entry <- checks(
+                {chat, <<"types.responses.response_video_read_call:ResponseVideoReadCall">>}
+            ),
+            not lists:member(K, [
+                <<"status">>,
+                <<"execution">>,
+                <<"modalities">>,
+                <<"start_seconds">>,
+                <<"end_seconds">>
+            ])
+        ];
+checks({chat, <<"video_read_output_input">>}) ->
+    [
+        {<<"id">>, {one_of, [string, null]}},
+        {<<"call_id">>, string},
+        {<<"execution">>, {enum, [<<"client">>, <<"server">>]}},
+        {<<"status">>, {enum, [<<"completed">>]}},
+        {<<"output">>, {one_of, [{model, <<"video_media_input">>}, string]}},
+        {<<"type">>, {enum, [<<"video_read_call_output">>]}}
+    ];
+checks({chat, <<"video_media_input">>}) ->
+    [
+        {<<"audio">>, {one_of, [{model, <<"video_audio_input">>}, null]}},
+        {<<"frames">>, {one_of, [{array, {model, <<"video_frame_input">>}}, null]}},
+        {<<"prompt_cache_breakpoint">>,
+            {one_of, [
+                {model, <<"types.responses.response_video_media:PromptCacheBreakpoint">>}, null
+            ]}}
+    ];
+checks({chat, <<"video_audio_input">>}) ->
+    [{<<"audio_url">>, string}, {<<"start_seconds">>, number}];
+checks({chat, <<"video_frame_input">>}) ->
+    [{<<"image_url">>, string}, {<<"timestamp_seconds">>, number}];
+checks({chat, <<"types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"execution">>, {enum, [<<"client">>, <<"server">>]}},
+        {<<"type">>, {enum, [<<"video_metadata_call">>]}},
+        {<<"file_id">>, {one_of, [string, null]}},
+        {<<"video_id">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat, <<"resource:types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>}
+) ->
+    checks({chat, <<"types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>});
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_video_metadata_call:BetaResponseVideoMetadataCall">>}
+) ->
+    checks({chat, <<"types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>}) ++
+        [
+            {<<"agent">>,
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_response_video_metadata_call:Agent">>}, null
+                ]}}
+        ];
+checks({chat, <<"resource:types.beta.beta_response_video_metadata_call:Agent">>}) ->
+    checks({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>});
+checks(
+    {chat,
+        <<"types.responses.response_video_metadata_call_output:ResponseVideoMetadataCallOutput">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"execution">>, {enum, [<<"client">>, <<"server">>]}},
+        {<<"output">>,
+            {one_of, [
+                {model, <<"types.responses.response_video_metadata:ResponseVideoMetadata">>}, string
+            ]}},
+        {<<"type">>, {enum, [<<"video_metadata_call_output">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.responses.response_video_metadata_call_output:ResponseVideoMetadataCallOutput">>}
+) ->
+    checks(
+        {chat,
+            <<"types.responses.response_video_metadata_call_output:ResponseVideoMetadataCallOutput">>}
+    );
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_video_metadata_call_output:BetaResponseVideoMetadataCallOutput">>}
+) ->
+    checks(
+        {chat,
+            <<"types.responses.response_video_metadata_call_output:ResponseVideoMetadataCallOutput">>}
+    ) ++
+        [
+            {<<"agent">>,
+                {one_of, [
+                    {model,
+                        <<"resource:types.beta.beta_response_video_metadata_call_output:Agent">>},
+                    null
+                ]}}
+        ];
+checks({chat, <<"resource:types.beta.beta_response_video_metadata_call_output:Agent">>}) ->
+    checks({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>});
+checks({chat, <<"types.responses.response_video_read_call:ResponseVideoReadCall">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"video_read_call">>]}},
+        {<<"compression">>, {one_of, [number, null]}},
+        {<<"end_seconds">>, {one_of, [number, null]}},
+        {<<"execution">>, {one_of, [{enum, [<<"client">>, <<"server">>]}, null]}},
+        {<<"file_id">>, {one_of, [string, null]}},
+        {<<"frames">>,
+            {one_of, [
+                {model,
+                    <<"types.responses.response_video_frame_options:ResponseVideoFrameOptions">>},
+                null
+            ]}},
+        {<<"modalities">>, {one_of, [{array, {enum, [<<"frames">>, <<"audio">>]}}, null]}},
+        {<<"start_seconds">>, {one_of, [number, null]}},
+        {<<"video_id">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.responses.response_video_read_call:ResponseVideoReadCall">>}) ->
+    checks({chat, <<"types.responses.response_video_read_call:ResponseVideoReadCall">>});
+checks({chat, <<"resource:types.beta.beta_response_video_read_call:BetaResponseVideoReadCall">>}) ->
+    checks({chat, <<"types.responses.response_video_read_call:ResponseVideoReadCall">>}) ++
+        [
+            {<<"agent">>,
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_response_video_read_call:Agent">>}, null
+                ]}}
+        ];
+checks({chat, <<"resource:types.beta.beta_response_video_read_call:Agent">>}) ->
+    checks({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>});
+checks({chat, <<"types.responses.response_video_read_call_output:ResponseVideoReadCallOutput">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"execution">>, {enum, [<<"client">>, <<"server">>]}},
+        {<<"status">>, {enum, [<<"in_progress">>, <<"completed">>, <<"incomplete">>]}},
+        {<<"type">>, {enum, [<<"video_read_call_output">>]}},
+        {<<"output">>,
+            {one_of, [
+                {one_of, [
+                    {model, <<"types.responses.response_video_media:ResponseVideoMedia">>}, string
+                ]},
+                null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.responses.response_video_read_call_output:ResponseVideoReadCallOutput">>}
+) ->
+    checks(
+        {chat, <<"types.responses.response_video_read_call_output:ResponseVideoReadCallOutput">>}
+    );
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_video_read_call_output:BetaResponseVideoReadCallOutput">>}
+) ->
+    checks(
+        {chat, <<"types.responses.response_video_read_call_output:ResponseVideoReadCallOutput">>}
+    ) ++
+        [
+            {<<"agent">>,
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_response_video_read_call_output:Agent">>},
+                    null
+                ]}}
+        ];
+checks({chat, <<"resource:types.beta.beta_response_video_read_call_output:Agent">>}) ->
+    checks({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>});
+checks({chat, <<"types.responses.response_clock_call:ResponseClockCall">>}) ->
+    [{<<"id">>, string}, {<<"call_id">>, string}, {<<"type">>, {enum, [<<"clock_call">>]}}];
+checks({chat, <<"resource:types.responses.response_clock_call:ResponseClockCall">>}) ->
+    checks({chat, <<"types.responses.response_clock_call:ResponseClockCall">>});
+checks({chat, <<"resource:types.beta.beta_response_clock_call:BetaResponseClockCall">>}) ->
+    checks({chat, <<"types.responses.response_clock_call:ResponseClockCall">>}) ++
+        [
+            {<<"agent">>,
+                {one_of, [{model, <<"resource:types.beta.beta_response_clock_call:Agent">>}, null]}}
+        ];
+checks({chat, <<"resource:types.beta.beta_response_clock_call:Agent">>}) ->
+    checks({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>});
+checks({chat, <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"call_id">>, string},
+        {<<"output">>, string},
+        {<<"type">>, {enum, [<<"clock_call_output">>]}}
+    ];
+checks({chat, <<"resource:types.responses.response_clock_call_output:ResponseClockCallOutput">>}) ->
+    checks({chat, <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>});
+checks(
+    {chat, <<"resource:types.beta.beta_response_clock_call_output:BetaResponseClockCallOutput">>}
+) ->
+    checks({chat, <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>}) ++
+        [
+            {<<"agent">>,
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_response_clock_call_output:Agent">>}, null
+                ]}}
+        ];
+checks({chat, <<"resource:types.beta.beta_response_clock_call_output:Agent">>}) ->
+    checks({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>});
+checks({chat, <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"current_time">>, string},
+        {<<"type">>, {enum, [<<"current_time_reminder">>]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>}
+) ->
+    checks(
+        {chat, <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>}
+    );
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_current_time_reminder:BetaResponseCurrentTimeReminder">>}
+) ->
+    checks({chat, <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>}) ++
+        [
+            {<<"agent">>,
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_response_current_time_reminder:Agent">>},
+                    null
+                ]}}
+        ];
+checks({chat, <<"resource:types.beta.beta_response_current_time_reminder:Agent">>}) ->
+    checks({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>});
+checks({chat, <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"deadline">>, string},
+        {<<"reason">>, {enum, [<<"activated">>, <<"turn_start">>, <<"updated">>]}},
+        {<<"type">>, {enum, [<<"reasoning_deadline">>]}}
+    ];
+checks(
+    {chat, <<"resource:types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>}
+) ->
+    checks({chat, <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>});
+checks(
+    {chat, <<"resource:types.beta.beta_response_reasoning_deadline:BetaResponseReasoningDeadline">>}
+) ->
+    checks({chat, <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>}) ++
+        [
+            {<<"agent">>,
+                {one_of, [
+                    {model, <<"resource:types.beta.beta_response_reasoning_deadline:Agent">>}, null
+                ]}}
+        ];
+checks({chat, <<"resource:types.beta.beta_response_reasoning_deadline:Agent">>}) ->
+    checks({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>});
+checks({chat, <<"resource:types.beta.agent_tool:AgentToolResourceMemory">>}) ->
+    [
+        {<<"type">>, {enum, [<<"memory">>]}},
+        {<<"instructions">>, {one_of, [string, null]}},
+        {<<"store_id">>, {one_of, [string, null]}},
+        {<<"memory_store_id">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"resource:types.beta.agent_tool:AgentToolResourceHistory">>}) ->
+    [{<<"type">>, {enum, [<<"history">>]}}, {<<"store_id">>, {one_of, [string, null]}}];
+checks({chat, <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceMemory">>}) ->
+    checks({chat, <<"resource:types.beta.agent_tool:AgentToolResourceMemory">>});
+checks({chat, <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceHistory">>}) ->
+    checks({chat, <<"resource:types.beta.agent_tool:AgentToolResourceHistory">>});
+checks({chat, <<"resource:types.beta.beta_clock_tool:BetaClockTool">>}) ->
+    checks({chat, <<"types.responses.clock_tool:ClockTool">>});
+checks({chat, <<"types.responses.response_video_read_tool:ResponseVideoReadTool">>}) ->
+    [
+        {<<"type">>, {enum, [<<"video_read">>]}},
+        {<<"execution">>, {enum, [<<"client">>, <<"server">>]}}
+    ];
+checks({chat, <<"resource:types.beta.beta_response_video_read_tool:BetaResponseVideoReadTool">>}) ->
+    checks({chat, <<"types.responses.response_video_read_tool:ResponseVideoReadTool">>});
+checks(
+    {chat, <<"resource:types.admin.organization.custom_endpoint_provider:CustomEndpointProvider">>}
+) ->
+    [
+        {<<"endpoint_url">>, string},
+        {<<"signing_secret_hint">>, string},
+        {<<"type">>, {enum, [<<"custom_endpoint">>]}},
+        {<<"signing_secret">>, {one_of, [string, null]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:ExternalStorageRegisteredDataProviderCustomEndpoint">>}
+) ->
+    [{<<"type">>, {enum, [<<"custom_endpoint">>]}}];
+checks({chat, <<"types.responses.response_tool_audio:ResponseToolAudio">>}) ->
+    [
+        {<<"type">>, {enum, [<<"input_audio">>]}},
+        {<<"audio_url">>, {one_of, [string, null]}},
+        {<<"file_id">>, {one_of, [string, null]}},
+        {<<"format">>, {one_of, [{model, <<"types.responses.response_tool_audio:Format">>}, null]}},
+        {<<"prompt_cache_breakpoint">>,
+            {one_of, [
+                {model, <<"types.responses.response_input_text:PromptCacheBreakpoint">>}, null
+            ]}}
+    ];
+checks({chat, <<"types.responses.response_tool_audio:Format">>}) ->
+    [{<<"type">>, string}, {<<"sample_rate">>, {one_of, [integer, null]}}];
+checks({chat, <<"types.responses.response_returned_input_audio:ResponseReturnedInputAudio">>}) ->
+    checks({chat, <<"types.responses.response_tool_audio:ResponseToolAudio">>});
+checks({chat, <<"resource:types.responses.response_tool_audio:ResponseToolAudio">>}) ->
+    checks({chat, <<"types.responses.response_tool_audio:ResponseToolAudio">>});
+checks(
+    {chat, <<"resource:types.responses.response_returned_input_audio:ResponseReturnedInputAudio">>}
+) ->
+    checks({chat, <<"types.responses.response_tool_audio:ResponseToolAudio">>});
+checks({chat, <<"resource:types.beta.beta_response_tool_audio:BetaResponseToolAudio">>}) ->
+    checks({chat, <<"types.responses.response_tool_audio:ResponseToolAudio">>});
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_returned_input_audio:BetaResponseReturnedInputAudio">>}
+) ->
+    checks({chat, <<"types.responses.response_tool_audio:ResponseToolAudio">>});
+checks(
+    {chat, <<"types.responses.response_returned_video_reference:ResponseReturnedVideoReference">>}
+) ->
+    [
+        {<<"execution">>, {enum, [<<"client">>, <<"server">>]}},
+        {<<"type">>, {enum, [<<"input_video_reference">>]}},
+        {<<"file_id">>, {one_of, [string, null]}},
+        {<<"video_id">>, {one_of, [string, null]}},
+        {<<"prompt_cache_breakpoint">>,
+            {one_of, [
+                {model, <<"types.responses.response_input_text:PromptCacheBreakpoint">>}, null
+            ]}}
+    ];
+checks(
+    {chat,
+        <<"resource:types.responses.response_returned_video_reference:ResponseReturnedVideoReference">>}
+) ->
+    checks(
+        {chat,
+            <<"types.responses.response_returned_video_reference:ResponseReturnedVideoReference">>}
+    );
+checks(
+    {chat,
+        <<"resource:types.beta.beta_response_returned_video_reference:BetaResponseReturnedVideoReference">>}
+) ->
+    checks(
+        {chat,
+            <<"types.responses.response_returned_video_reference:ResponseReturnedVideoReference">>}
+    );
 checks(_) ->
     [].
+
+tool_reference_type() ->
+    [
+        {<<"function">>,
+            {chat, <<"types.responses.function_tool_reference:FunctionToolReference">>}},
+        {<<"custom">>, {chat, <<"types.responses.custom_tool_reference:CustomToolReference">>}},
+        {<<"namespace">>,
+            {chat, <<"types.responses.namespace_tool_reference:NamespaceToolReference">>}},
+        {<<"mcp">>, {chat, <<"types.responses.mcp_tool_reference:McpToolReference">>}}
+    ] ++
+        [
+            {Name, {chat, <<"types.responses.hosted_tool_reference:HostedToolReference">>}}
+         || Name <-
+                [
+                    <<"code_interpreter">>,
+                    <<"programmatic_tool_calling">>,
+                    <<"clock">>,
+                    <<"tool_search">>,
+                    <<"file_search">>,
+                    <<"web_search">>,
+                    <<"web_search_preview">>,
+                    <<"web_search_preview_2025_03_11">>,
+                    <<"web_search_2025_08_26">>,
+                    <<"image_generation">>,
+                    <<"computer">>,
+                    <<"computer_use_preview">>,
+                    <<"shell">>,
+                    <<"apply_patch">>
+                ]
+        ].
+
+tool_definition_type() ->
+    [
+        {<<"function">>, {chat, <<"types.responses.namespace_tool:ToolFunction">>}},
+        {<<"file_search">>, {chat, <<"types.responses.file_search_tool:FileSearchTool">>}},
+        {<<"computer">>, {chat, <<"types.responses.computer_tool:ComputerTool">>}},
+        {<<"computer_use_preview">>,
+            {chat, <<"types.responses.computer_use_preview_tool:ComputerUsePreviewTool">>}},
+        {<<"web_search">>, {chat, <<"types.responses.web_search_tool:WebSearchTool">>}},
+        {<<"web_search_2025_08_26">>, {chat, <<"types.responses.web_search_tool:WebSearchTool">>}},
+        {<<"mcp">>, {chat, <<"types.responses.tool:Mcp">>}},
+        {<<"code_interpreter">>, {chat, <<"types.responses.tool:CodeInterpreter">>}},
+        {<<"clock">>, {chat, <<"types.responses.clock_tool:ClockTool">>}},
+        {<<"programmatic_tool_calling">>,
+            {chat, <<"types.responses.tool:ProgrammaticToolCalling">>}},
+        {<<"image_generation">>, {chat, <<"types.responses.tool:ImageGeneration">>}},
+        {<<"shell">>, {chat, <<"types.responses.function_shell_tool:FunctionShellTool">>}},
+        {<<"custom">>, {chat, <<"types.responses.custom_tool:CustomTool">>}},
+        {<<"namespace">>, {chat, <<"types.responses.namespace_tool:NamespaceTool">>}},
+        {<<"tool_search">>, {chat, <<"types.responses.tool_search_tool:ToolSearchTool">>}},
+        {<<"web_search_preview">>,
+            {chat, <<"types.responses.web_search_preview_tool:WebSearchPreviewTool">>}},
+        {<<"web_search_preview_2025_03_11">>,
+            {chat, <<"types.responses.web_search_preview_tool:WebSearchPreviewTool">>}},
+        {<<"apply_patch">>, {chat, <<"types.responses.apply_patch_tool:ApplyPatchTool">>}},
+        {<<"video_read">>,
+            {chat, <<"types.responses.response_video_read_tool:ResponseVideoReadTool">>}}
+    ].
 
 response_item_type() ->
     {chat_union, [
@@ -27633,7 +28802,25 @@ response_item_type() ->
             {chat, <<"types.responses.response_custom_tool_call_item:ResponseCustomToolCallItem">>}},
         {<<"custom_tool_call_output">>,
             {chat,
-                <<"types.responses.response_custom_tool_call_output_item:ResponseCustomToolCallOutputItem">>}}
+                <<"types.responses.response_custom_tool_call_output_item:ResponseCustomToolCallOutputItem">>}},
+        {<<"clock_call">>, {chat, <<"types.responses.response_clock_call:ResponseClockCall">>}},
+        {<<"clock_call_output">>,
+            {chat, <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>}},
+        {<<"current_time_reminder">>,
+            {chat,
+                <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>}},
+        {<<"reasoning_deadline">>,
+            {chat, <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>}},
+        {<<"video_metadata_call">>,
+            {chat, <<"types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>}},
+        {<<"video_metadata_call_output">>,
+            {chat,
+                <<"types.responses.response_video_metadata_call_output:ResponseVideoMetadataCallOutput">>}},
+        {<<"video_read_call">>,
+            {chat, <<"types.responses.response_video_read_call:ResponseVideoReadCall">>}},
+        {<<"video_read_call_output">>,
+            {chat,
+                <<"types.responses.response_video_read_call_output:ResponseVideoReadCallOutput">>}}
     ]}.
 
 %% Explicit descriptors for the audited ordinary Responses subset only.
@@ -29305,12 +30492,19 @@ fields(
     ];
 fields({chat, <<"types.responses.response_configuration_update_item:Reasoning">>}) ->
     [
+        {<<"experimental">>, <<"experimental">>, null,
+            {chat, <<"types.responses.response_configuration_update_item:ReasoningExperimental">>}},
         {<<"effort">>, <<"effort">>, null, raw}
     ];
 fields(
     {chat, <<"types.responses.response_configuration_update_item:ResponseConfigurationUpdateItem">>}
 ) ->
     [
+        {<<"tools">>, <<"tools">>, null,
+            {json_union, [
+                {chat, <<"types.responses.replace_tool_update:ReplaceToolUpdate">>},
+                {chat, <<"types.responses.incremental_tool_update:IncrementalToolUpdate">>}
+            ]}},
         {<<"id">>, <<"id">>, required, raw},
         {<<"type">>, <<"type">>, required, raw},
         {<<"reasoning">>, <<"reasoning">>, null,
@@ -29386,7 +30580,9 @@ fields(
                         {<<"input_image">>,
                             {chat, <<"types.responses.response_input_image:ResponseInputImage">>}},
                         {<<"input_file">>,
-                            {chat, <<"types.responses.response_input_file:ResponseInputFile">>}}
+                            {chat, <<"types.responses.response_input_file:ResponseInputFile">>}},
+                        {<<"input_audio">>,
+                            {chat, <<"types.responses.response_tool_audio:ResponseToolAudio">>}}
                     ]}}
             ]}},
         {<<"type">>, <<"type">>, required, raw},
@@ -29581,7 +30777,9 @@ fields(
                         {<<"input_image">>,
                             {chat, <<"types.responses.response_input_image:ResponseInputImage">>}},
                         {<<"input_file">>,
-                            {chat, <<"types.responses.response_input_file:ResponseInputFile">>}}
+                            {chat, <<"types.responses.response_input_file:ResponseInputFile">>}},
+                        {<<"input_audio">>,
+                            {chat, <<"types.responses.response_tool_audio:ResponseToolAudio">>}}
                     ]}}
             ]}},
         {<<"status">>, <<"status">>, required, raw},
@@ -29626,6 +30824,14 @@ fields({chat, <<"types.responses.response_function_web_search:ActionSearchSource
     ];
 fields({chat, <<"types.responses.response_function_web_search:ResponseFunctionWebSearch">>}) ->
     [
+        {<<"results">>, <<"results">>, null,
+            {list,
+                {resource_union, [
+                    {<<"text_result">>,
+                        {chat, <<"types.responses.response_function_web_search:ResultText">>}},
+                    {<<"image_result">>,
+                        {chat, <<"types.responses.response_function_web_search:ResultImage">>}}
+                ]}}},
         {<<"id">>, <<"id">>, required, raw},
         {<<"action">>, <<"action">>, required,
             {chat_union, [
@@ -29680,7 +30886,13 @@ fields({chat, <<"types.responses.response_input_message_item:ResponseInputMessag
                     {<<"input_image">>,
                         {chat, <<"types.responses.response_input_image:ResponseInputImage">>}},
                     {<<"input_file">>,
-                        {chat, <<"types.responses.response_input_file:ResponseInputFile">>}}
+                        {chat, <<"types.responses.response_input_file:ResponseInputFile">>}},
+                    {<<"input_audio">>,
+                        {chat,
+                            <<"types.responses.response_returned_input_audio:ResponseReturnedInputAudio">>}},
+                    {<<"input_video_reference">>,
+                        {chat,
+                            <<"types.responses.response_returned_video_reference:ResponseReturnedVideoReference">>}}
                 ]}}},
         {<<"role">>, <<"role">>, required, raw},
         {<<"type">>, <<"type">>, required, raw},
@@ -30175,6 +31387,9 @@ fields({chat, <<"types.responses.web_search_tool:UserLocation">>}) ->
     ];
 fields({chat, <<"types.responses.web_search_tool:WebSearchTool">>}) ->
     [
+        {<<"image_settings">>, <<"image_settings">>, null,
+            {chat, <<"types.responses.web_search_tool:ImageSettings">>}},
+        {<<"search_content_types">>, <<"search_content_types">>, null, {list, raw}},
         {<<"type">>, <<"type">>, required, raw},
         {<<"external_web_access">>, <<"external_web_access">>, null, raw},
         {<<"filters">>, <<"filters">>, null, {chat, <<"types.responses.web_search_tool:Filters">>}},
@@ -30540,12 +31755,14 @@ fields({chat, <<"types.audio.voice_deleted:VoiceDeleted">>}) ->
     ];
 fields({chat, <<"types.image:Image">>}) ->
     [
+        {<<"encrypted_edit_state">>, <<"encrypted_edit_state">>, null, raw},
         {<<"b64_json">>, <<"b64_json">>, null, raw},
         {<<"revised_prompt">>, <<"revised_prompt">>, null, raw},
         {<<"url">>, <<"url">>, null, raw}
     ];
 fields({chat, <<"types.image_edit_completed_event:ImageEditCompletedEvent">>}) ->
     [
+        {<<"model">>, <<"model">>, null, raw},
         {<<"b64_json">>, <<"b64_json">>, required, raw},
         {<<"background">>, <<"background">>, required, raw},
         {<<"created_at">>, <<"created_at">>, required, raw},
@@ -30582,6 +31799,7 @@ fields({chat, <<"types.image_edit_partial_image_event:ImageEditPartialImageEvent
     ];
 fields({chat, <<"types.image_gen_completed_event:ImageGenCompletedEvent">>}) ->
     [
+        {<<"model">>, <<"model">>, null, raw},
         {<<"b64_json">>, <<"b64_json">>, required, raw},
         {<<"background">>, <<"background">>, required, raw},
         {<<"created_at">>, <<"created_at">>, required, raw},
@@ -30618,6 +31836,7 @@ fields({chat, <<"types.image_gen_partial_image_event:ImageGenPartialImageEvent">
     ];
 fields({chat, <<"types.images_response:ImagesResponse">>}) ->
     [
+        {<<"model">>, <<"model">>, null, raw},
         {<<"created">>, <<"created">>, required, raw},
         {<<"background">>, <<"background">>, null, raw},
         {<<"data">>, <<"data">>, null, {list, {chat, <<"types.image:Image">>}}},
@@ -30733,373 +31952,6 @@ fields({chat, <<"types.batch_usage:InputTokensDetails">>}) ->
     [{<<"cached_tokens">>, <<"cached_tokens">>, required, raw}];
 fields({chat, <<"types.batch_usage:OutputTokensDetails">>}) ->
     [{<<"reasoning_tokens">>, <<"reasoning_tokens">>, required, raw}];
-fields({chat, <<"types.fine_tuning.alpha.grader_run_response:GraderRunResponse">>}) ->
-    [
-        {<<"metadata">>, <<"metadata">>, required,
-            {chat, <<"types.fine_tuning.alpha.grader_run_response:Metadata">>}},
-        {<<"model_grader_token_usage_per_model">>, <<"api_model_grader_token_usage_per_model">>,
-            required, raw},
-        {<<"reward">>, <<"reward">>, required, chat_float},
-        {<<"sub_rewards">>, <<"sub_rewards">>, required, raw}
-    ];
-fields({chat, <<"types.fine_tuning.alpha.grader_run_response:Metadata">>}) ->
-    [
-        {<<"errors">>, <<"errors">>, required,
-            {chat, <<"types.fine_tuning.alpha.grader_run_response:MetadataErrors">>}},
-        {<<"execution_time">>, <<"execution_time">>, required, chat_float},
-        {<<"name">>, <<"name">>, required, raw},
-        {<<"sampled_model_name">>, <<"sampled_model_name">>, null, raw},
-        {<<"scores">>, <<"scores">>, required, raw},
-        {<<"token_usage">>, <<"token_usage">>, null, raw},
-        {<<"type">>, <<"type">>, required, raw}
-    ];
-fields({chat, <<"types.fine_tuning.alpha.grader_run_response:MetadataErrors">>}) ->
-    [
-        {<<"formula_parse_error">>, <<"formula_parse_error">>, required, raw},
-        {<<"invalid_variable_error">>, <<"invalid_variable_error">>, required, raw},
-        {<<"model_grader_parse_error">>, <<"api_model_grader_parse_error">>, required, raw},
-        {<<"model_grader_refusal_error">>, <<"api_model_grader_refusal_error">>, required, raw},
-        {<<"model_grader_server_error">>, <<"api_model_grader_server_error">>, required, raw},
-        {<<"model_grader_server_error_details">>, <<"api_model_grader_server_error_details">>, null,
-            raw},
-        {<<"other_error">>, <<"other_error">>, required, raw},
-        {<<"python_grader_runtime_error">>, <<"python_grader_runtime_error">>, required, raw},
-        {<<"python_grader_runtime_error_details">>, <<"python_grader_runtime_error_details">>, null,
-            raw},
-        {<<"python_grader_server_error">>, <<"python_grader_server_error">>, required, raw},
-        {<<"python_grader_server_error_type">>, <<"python_grader_server_error_type">>, null, raw},
-        {<<"sample_parse_error">>, <<"sample_parse_error">>, required, raw},
-        {<<"truncated_observation_error">>, <<"truncated_observation_error">>, required, raw},
-        {<<"unresponsive_reward_error">>, <<"unresponsive_reward_error">>, required, raw}
-    ];
-fields({chat, <<"types.fine_tuning.alpha.grader_validate_response:GraderValidateResponse">>}) ->
-    [
-        {<<"grader">>, <<"grader">>, null,
-            {chat_union, [
-                {<<"string_check">>,
-                    {chat, <<"types.graders.string_check_grader:StringCheckGrader">>}},
-                {<<"text_similarity">>,
-                    {chat, <<"types.graders.text_similarity_grader:TextSimilarityGrader">>}},
-                {<<"python">>, {chat, <<"types.graders.python_grader:PythonGrader">>}},
-                {<<"score_model">>,
-                    {chat, <<"types.graders.score_model_grader:ScoreModelGrader">>}},
-                {<<"multi">>, {chat, <<"types.graders.multi_grader:MultiGrader">>}}
-            ]}}
-    ];
-fields(
-    {chat, <<"types.fine_tuning.checkpoints.permission_create_response:PermissionCreateResponse">>}
-) ->
-    [
-        {<<"id">>, <<"id">>, required, raw},
-        {<<"created_at">>, <<"created_at">>, required, raw},
-        {<<"object">>, <<"object">>, required, raw},
-        {<<"project_id">>, <<"project_id">>, required, raw}
-    ];
-fields(
-    {chat, <<"types.fine_tuning.checkpoints.permission_delete_response:PermissionDeleteResponse">>}
-) ->
-    [
-        {<<"id">>, <<"id">>, required, raw},
-        {<<"deleted">>, <<"deleted">>, required, raw},
-        {<<"object">>, <<"object">>, required, raw}
-    ];
-fields({chat, <<"types.fine_tuning.checkpoints.permission_list_response:PermissionListResponse">>}) ->
-    [
-        {<<"id">>, <<"id">>, required, raw},
-        {<<"created_at">>, <<"created_at">>, required, raw},
-        {<<"object">>, <<"object">>, required, raw},
-        {<<"project_id">>, <<"project_id">>, required, raw}
-    ];
-fields({chat, <<"types.fine_tuning.checkpoints.permission_retrieve_response:Data">>}) ->
-    [
-        {<<"id">>, <<"id">>, required, raw},
-        {<<"created_at">>, <<"created_at">>, required, raw},
-        {<<"object">>, <<"object">>, required, raw},
-        {<<"project_id">>, <<"project_id">>, required, raw}
-    ];
-fields(
-    {chat,
-        <<"types.fine_tuning.checkpoints.permission_retrieve_response:PermissionRetrieveResponse">>}
-) ->
-    [
-        {<<"data">>, <<"data">>, required,
-            {list, {chat, <<"types.fine_tuning.checkpoints.permission_retrieve_response:Data">>}}},
-        {<<"has_more">>, <<"has_more">>, required, raw},
-        {<<"object">>, <<"object">>, required, raw},
-        {<<"first_id">>, <<"first_id">>, null, raw},
-        {<<"last_id">>, <<"last_id">>, null, raw}
-    ];
-fields({chat, <<"types.fine_tuning.dpo_hyperparameters:DpoHyperparameters">>}) ->
-    [
-        {<<"batch_size">>, <<"batch_size">>, null, raw},
-        {<<"beta">>, <<"beta">>, null, raw},
-        {<<"learning_rate_multiplier">>, <<"learning_rate_multiplier">>, null, raw},
-        {<<"n_epochs">>, <<"n_epochs">>, null, raw}
-    ];
-fields({chat, <<"types.fine_tuning.dpo_method:DpoMethod">>}) ->
-    [
-        {<<"hyperparameters">>, <<"hyperparameters">>, null,
-            {chat, <<"types.fine_tuning.dpo_hyperparameters:DpoHyperparameters">>}}
-    ];
-fields({chat, <<"types.fine_tuning.fine_tuning_job:Error">>}) ->
-    [
-        {<<"code">>, <<"code">>, required, raw},
-        {<<"message">>, <<"message">>, required, raw},
-        {<<"param">>, <<"param">>, null, raw}
-    ];
-fields({chat, <<"types.fine_tuning.fine_tuning_job:FineTuningJob">>}) ->
-    [
-        {<<"id">>, <<"id">>, required, raw},
-        {<<"created_at">>, <<"created_at">>, required, raw},
-        {<<"error">>, <<"error">>, null, {chat, <<"types.fine_tuning.fine_tuning_job:Error">>}},
-        {<<"fine_tuned_model">>, <<"fine_tuned_model">>, null, raw},
-        {<<"finished_at">>, <<"finished_at">>, null, raw},
-        {<<"hyperparameters">>, <<"hyperparameters">>, required,
-            {chat, <<"types.fine_tuning.fine_tuning_job:Hyperparameters">>}},
-        {<<"model">>, <<"model">>, required, raw},
-        {<<"object">>, <<"object">>, required, raw},
-        {<<"organization_id">>, <<"organization_id">>, required, raw},
-        {<<"result_files">>, <<"result_files">>, required, {list, raw}},
-        {<<"seed">>, <<"seed">>, required, raw},
-        {<<"status">>, <<"status">>, required, raw},
-        {<<"trained_tokens">>, <<"trained_tokens">>, null, raw},
-        {<<"training_file">>, <<"training_file">>, required, raw},
-        {<<"validation_file">>, <<"validation_file">>, null, raw},
-        {<<"estimated_finish">>, <<"estimated_finish">>, null, raw},
-        {<<"integrations">>, <<"integrations">>, null,
-            {list,
-                {chat,
-                    <<"types.fine_tuning.fine_tuning_job_wandb_integration_object:FineTuningJobWandbIntegrationObject">>}}},
-        {<<"metadata">>, <<"metadata">>, null, raw},
-        {<<"method">>, <<"method">>, null, {chat, <<"types.fine_tuning.fine_tuning_job:Method">>}}
-    ];
-fields({chat, <<"types.fine_tuning.fine_tuning_job:Hyperparameters">>}) ->
-    [
-        {<<"batch_size">>, <<"batch_size">>, null, raw},
-        {<<"learning_rate_multiplier">>, <<"learning_rate_multiplier">>, null, raw},
-        {<<"n_epochs">>, <<"n_epochs">>, null, raw}
-    ];
-fields({chat, <<"types.fine_tuning.fine_tuning_job:Method">>}) ->
-    [
-        {<<"type">>, <<"type">>, required, raw},
-        {<<"dpo">>, <<"dpo">>, null, {chat, <<"types.fine_tuning.dpo_method:DpoMethod">>}},
-        {<<"reinforcement">>, <<"reinforcement">>, null,
-            {chat, <<"types.fine_tuning.reinforcement_method:ReinforcementMethod">>}},
-        {<<"supervised">>, <<"supervised">>, null,
-            {chat, <<"types.fine_tuning.supervised_method:SupervisedMethod">>}}
-    ];
-fields({chat, <<"types.fine_tuning.fine_tuning_job_event:FineTuningJobEvent">>}) ->
-    [
-        {<<"id">>, <<"id">>, required, raw},
-        {<<"created_at">>, <<"created_at">>, required, raw},
-        {<<"level">>, <<"level">>, required, raw},
-        {<<"message">>, <<"message">>, required, raw},
-        {<<"object">>, <<"object">>, required, raw},
-        {<<"data">>, <<"data">>, null, raw},
-        {<<"type">>, <<"type">>, null, raw}
-    ];
-fields(
-    {chat, <<"types.fine_tuning.fine_tuning_job_wandb_integration:FineTuningJobWandbIntegration">>}
-) ->
-    [
-        {<<"project">>, <<"project">>, required, raw},
-        {<<"entity">>, <<"entity">>, null, raw},
-        {<<"name">>, <<"name">>, null, raw},
-        {<<"tags">>, <<"tags">>, null, {list, raw}}
-    ];
-fields(
-    {chat,
-        <<"types.fine_tuning.fine_tuning_job_wandb_integration_object:FineTuningJobWandbIntegrationObject">>}
-) ->
-    [
-        {<<"type">>, <<"type">>, required, raw},
-        {<<"wandb">>, <<"wandb">>, required,
-            {chat,
-                <<"types.fine_tuning.fine_tuning_job_wandb_integration:FineTuningJobWandbIntegration">>}}
-    ];
-fields({chat, <<"types.fine_tuning.jobs.fine_tuning_job_checkpoint:FineTuningJobCheckpoint">>}) ->
-    [
-        {<<"id">>, <<"id">>, required, raw},
-        {<<"created_at">>, <<"created_at">>, required, raw},
-        {<<"fine_tuned_model_checkpoint">>, <<"fine_tuned_model_checkpoint">>, required, raw},
-        {<<"fine_tuning_job_id">>, <<"fine_tuning_job_id">>, required, raw},
-        {<<"metrics">>, <<"metrics">>, required,
-            {chat, <<"types.fine_tuning.jobs.fine_tuning_job_checkpoint:Metrics">>}},
-        {<<"object">>, <<"object">>, required, raw},
-        {<<"step_number">>, <<"step_number">>, required, raw}
-    ];
-fields({chat, <<"types.fine_tuning.jobs.fine_tuning_job_checkpoint:Metrics">>}) ->
-    [
-        {<<"full_valid_loss">>, <<"full_valid_loss">>, null, chat_float},
-        {<<"full_valid_mean_token_accuracy">>, <<"full_valid_mean_token_accuracy">>, null,
-            chat_float},
-        {<<"step">>, <<"step">>, null, chat_float},
-        {<<"train_loss">>, <<"train_loss">>, null, chat_float},
-        {<<"train_mean_token_accuracy">>, <<"train_mean_token_accuracy">>, null, chat_float},
-        {<<"valid_loss">>, <<"valid_loss">>, null, chat_float},
-        {<<"valid_mean_token_accuracy">>, <<"valid_mean_token_accuracy">>, null, chat_float}
-    ];
-fields({chat, <<"types.fine_tuning.reinforcement_hyperparameters:ReinforcementHyperparameters">>}) ->
-    [
-        {<<"batch_size">>, <<"batch_size">>, null, raw},
-        {<<"compute_multiplier">>, <<"compute_multiplier">>, null, raw},
-        {<<"eval_interval">>, <<"eval_interval">>, null, raw},
-        {<<"eval_samples">>, <<"eval_samples">>, null, raw},
-        {<<"learning_rate_multiplier">>, <<"learning_rate_multiplier">>, null, raw},
-        {<<"n_epochs">>, <<"n_epochs">>, null, raw},
-        {<<"reasoning_effort">>, <<"reasoning_effort">>, null, raw}
-    ];
-fields({chat, <<"types.fine_tuning.reinforcement_method:ReinforcementMethod">>}) ->
-    [
-        {<<"grader">>, <<"grader">>, required,
-            {chat_union, [
-                {<<"string_check">>,
-                    {chat, <<"types.graders.string_check_grader:StringCheckGrader">>}},
-                {<<"text_similarity">>,
-                    {chat, <<"types.graders.text_similarity_grader:TextSimilarityGrader">>}},
-                {<<"python">>, {chat, <<"types.graders.python_grader:PythonGrader">>}},
-                {<<"score_model">>,
-                    {chat, <<"types.graders.score_model_grader:ScoreModelGrader">>}},
-                {<<"multi">>, {chat, <<"types.graders.multi_grader:MultiGrader">>}}
-            ]}},
-        {<<"hyperparameters">>, <<"hyperparameters">>, null,
-            {chat,
-                <<"types.fine_tuning.reinforcement_hyperparameters:ReinforcementHyperparameters">>}}
-    ];
-fields({chat, <<"types.fine_tuning.supervised_hyperparameters:SupervisedHyperparameters">>}) ->
-    [
-        {<<"batch_size">>, <<"batch_size">>, null, raw},
-        {<<"learning_rate_multiplier">>, <<"learning_rate_multiplier">>, null, raw},
-        {<<"n_epochs">>, <<"n_epochs">>, null, raw}
-    ];
-fields({chat, <<"types.fine_tuning.supervised_method:SupervisedMethod">>}) ->
-    [
-        {<<"hyperparameters">>, <<"hyperparameters">>, null,
-            {chat, <<"types.fine_tuning.supervised_hyperparameters:SupervisedHyperparameters">>}}
-    ];
-fields({chat, <<"types.graders.label_model_grader:Input">>}) ->
-    [
-        {<<"content">>, <<"content">>, required,
-            {grader_content, [
-                {<<"input_text">>,
-                    {chat, <<"types.responses.response_input_text:ResponseInputText">>}},
-                {<<"output_text">>,
-                    {chat, <<"types.graders.label_model_grader:InputContentOutputText">>}},
-                {<<"input_image">>,
-                    {chat, <<"types.graders.label_model_grader:InputContentInputImage">>}},
-                {<<"input_audio">>,
-                    {chat, <<"types.responses.response_input_audio:ResponseInputAudio">>}}
-            ]}},
-        {<<"role">>, <<"role">>, required, raw},
-        {<<"type">>, <<"type">>, null, raw}
-    ];
-fields({chat, <<"types.graders.label_model_grader:InputContentInputImage">>}) ->
-    [
-        {<<"image_url">>, <<"image_url">>, required, raw},
-        {<<"type">>, <<"type">>, required, raw},
-        {<<"detail">>, <<"detail">>, null, raw}
-    ];
-fields({chat, <<"types.graders.label_model_grader:InputContentOutputText">>}) ->
-    [
-        {<<"text">>, <<"text">>, required, raw},
-        {<<"type">>, <<"type">>, required, raw}
-    ];
-fields({chat, <<"types.graders.label_model_grader:LabelModelGrader">>}) ->
-    [
-        {<<"input">>, <<"input">>, required,
-            {list, {chat, <<"types.graders.label_model_grader:Input">>}}},
-        {<<"labels">>, <<"labels">>, required, {list, raw}},
-        {<<"model">>, <<"model">>, required, raw},
-        {<<"name">>, <<"name">>, required, raw},
-        {<<"passing_labels">>, <<"passing_labels">>, required, {list, raw}},
-        {<<"type">>, <<"type">>, required, raw}
-    ];
-fields({chat, <<"types.graders.multi_grader:MultiGrader">>}) ->
-    [
-        {<<"calculate_output">>, <<"calculate_output">>, required, raw},
-        {<<"graders">>, <<"graders">>, required,
-            {chat_union, [
-                {<<"string_check">>,
-                    {chat, <<"types.graders.string_check_grader:StringCheckGrader">>}},
-                {<<"text_similarity">>,
-                    {chat, <<"types.graders.text_similarity_grader:TextSimilarityGrader">>}},
-                {<<"python">>, {chat, <<"types.graders.python_grader:PythonGrader">>}},
-                {<<"score_model">>,
-                    {chat, <<"types.graders.score_model_grader:ScoreModelGrader">>}},
-                {<<"label_model">>, {chat, <<"types.graders.label_model_grader:LabelModelGrader">>}}
-            ]}},
-        {<<"name">>, <<"name">>, required, raw},
-        {<<"type">>, <<"type">>, required, raw}
-    ];
-fields({chat, <<"types.graders.python_grader:PythonGrader">>}) ->
-    [
-        {<<"name">>, <<"name">>, required, raw},
-        {<<"source">>, <<"source">>, required, raw},
-        {<<"type">>, <<"type">>, required, raw},
-        {<<"image_tag">>, <<"image_tag">>, null, raw}
-    ];
-fields({chat, <<"types.graders.score_model_grader:Input">>}) ->
-    [
-        {<<"content">>, <<"content">>, required,
-            {grader_content, [
-                {<<"input_text">>,
-                    {chat, <<"types.responses.response_input_text:ResponseInputText">>}},
-                {<<"output_text">>,
-                    {chat, <<"types.graders.score_model_grader:InputContentOutputText">>}},
-                {<<"input_image">>,
-                    {chat, <<"types.graders.score_model_grader:InputContentInputImage">>}},
-                {<<"input_audio">>,
-                    {chat, <<"types.responses.response_input_audio:ResponseInputAudio">>}}
-            ]}},
-        {<<"role">>, <<"role">>, required, raw},
-        {<<"type">>, <<"type">>, null, raw}
-    ];
-fields({chat, <<"types.graders.score_model_grader:InputContentInputImage">>}) ->
-    [
-        {<<"image_url">>, <<"image_url">>, required, raw},
-        {<<"type">>, <<"type">>, required, raw},
-        {<<"detail">>, <<"detail">>, null, raw}
-    ];
-fields({chat, <<"types.graders.score_model_grader:InputContentOutputText">>}) ->
-    [
-        {<<"text">>, <<"text">>, required, raw},
-        {<<"type">>, <<"type">>, required, raw}
-    ];
-fields({chat, <<"types.graders.score_model_grader:SamplingParams">>}) ->
-    [
-        {<<"max_completions_tokens">>, <<"max_completions_tokens">>, null, raw},
-        {<<"reasoning_effort">>, <<"reasoning_effort">>, null, raw},
-        {<<"seed">>, <<"seed">>, null, raw},
-        {<<"temperature">>, <<"temperature">>, null, chat_float},
-        {<<"top_p">>, <<"top_p">>, null, chat_float}
-    ];
-fields({chat, <<"types.graders.score_model_grader:ScoreModelGrader">>}) ->
-    [
-        {<<"input">>, <<"input">>, required,
-            {list, {chat, <<"types.graders.score_model_grader:Input">>}}},
-        {<<"model">>, <<"model">>, required, raw},
-        {<<"name">>, <<"name">>, required, raw},
-        {<<"type">>, <<"type">>, required, raw},
-        {<<"range">>, <<"range">>, null, {list, chat_float}},
-        {<<"sampling_params">>, <<"sampling_params">>, null,
-            {chat, <<"types.graders.score_model_grader:SamplingParams">>}}
-    ];
-fields({chat, <<"types.graders.string_check_grader:StringCheckGrader">>}) ->
-    [
-        {<<"input">>, <<"input">>, required, raw},
-        {<<"name">>, <<"name">>, required, raw},
-        {<<"operation">>, <<"operation">>, required, raw},
-        {<<"reference">>, <<"reference">>, required, raw},
-        {<<"type">>, <<"type">>, required, raw}
-    ];
-fields({chat, <<"types.graders.text_similarity_grader:TextSimilarityGrader">>}) ->
-    [
-        {<<"evaluation_metric">>, <<"evaluation_metric">>, required, raw},
-        {<<"input">>, <<"input">>, required, raw},
-        {<<"name">>, <<"name">>, required, raw},
-        {<<"reference">>, <<"reference">>, required, raw},
-        {<<"type">>, <<"type">>, required, raw}
-    ];
 fields({chat, <<"types.other_file_chunking_strategy_object:OtherFileChunkingStrategyObject">>}) ->
     [{<<"type">>, <<"type">>, required, raw}];
 fields({chat, <<"types.responses.response_input_audio:InputAudio">>}) ->
@@ -31228,43 +32080,8 @@ fields({chat, <<"types.vector_stores.vector_store_file_deleted:VectorStoreFileDe
         {<<"deleted">>, <<"deleted">>, required, raw},
         {<<"object">>, <<"object">>, required, raw}
     ];
-fields({chat, <<"types.graders.grader_inputs:GraderInputItemOutputText">>}) ->
-    [{<<"text">>, <<"text">>, required, raw}, {<<"type">>, <<"type">>, required, raw}];
-fields({chat, <<"types.graders.grader_inputs:GraderInputItemInputImage">>}) ->
-    [
-        {<<"image_url">>, <<"image_url">>, required, raw},
-        {<<"type">>, <<"type">>, required, raw},
-        {<<"detail">>, <<"detail">>, null, raw}
-    ];
 fields({chat, <<"resource:types.audio.transcription_language:TranscriptionLanguage">>}) ->
     [{<<"code">>, <<"code">>, required, raw}];
-fields({chat, <<"resource:types.completion:Completion">>}) ->
-    [
-        {<<"id">>, <<"id">>, required, raw},
-        {<<"choices">>, <<"choices">>, required,
-            {list, {chat, <<"resource:types.completion_choice:CompletionChoice">>}}},
-        {<<"created">>, <<"created">>, required, raw},
-        {<<"model">>, <<"model">>, required, raw},
-        {<<"object">>, <<"object">>, required, raw},
-        {<<"system_fingerprint">>, <<"system_fingerprint">>, null, raw},
-        {<<"usage">>, <<"usage">>, null,
-            {chat, <<"resource:types.completion_usage:CompletionUsage">>}}
-    ];
-fields({chat, <<"resource:types.completion_choice:CompletionChoice">>}) ->
-    [
-        {<<"finish_reason">>, <<"finish_reason">>, required, raw},
-        {<<"index">>, <<"index">>, required, raw},
-        {<<"logprobs">>, <<"logprobs">>, null,
-            {chat, <<"resource:types.completion_choice:Logprobs">>}},
-        {<<"text">>, <<"text">>, required, raw}
-    ];
-fields({chat, <<"resource:types.completion_choice:Logprobs">>}) ->
-    [
-        {<<"text_offset">>, <<"text_offset">>, null, {list, raw}},
-        {<<"token_logprobs">>, <<"token_logprobs">>, null, {list, chat_float}},
-        {<<"tokens">>, <<"tokens">>, null, {list, raw}},
-        {<<"top_logprobs">>, <<"top_logprobs">>, null, {list, {json_object, chat_float}}}
-    ];
 fields({chat, <<"resource:types.completion_usage:CompletionTokensDetails">>}) ->
     [
         {<<"accepted_prediction_tokens">>, <<"accepted_prediction_tokens">>, null, raw},
@@ -32869,6 +33686,23 @@ fields({chat, <<"resource:types.live.response_item_create_event:ResponseItemCrea
                 {<<"message">>,
                     {chat, <<"resource:types.responses.easy_input_message:EasyInputMessage">>}},
                 {<<"message">>, {chat, <<"resource:types.responses.response_input_item:Message">>}},
+                {<<"clock_call">>,
+                    {chat, <<"types.responses.response_clock_call:ResponseClockCall">>}},
+                {<<"clock_call_output">>,
+                    {chat,
+                        <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>}},
+                {<<"current_time_reminder">>,
+                    {chat,
+                        <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>}},
+                {<<"reasoning_deadline">>,
+                    {chat,
+                        <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>}},
+                {<<"video_metadata_call">>,
+                    {chat,
+                        <<"types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>}},
+                {<<"video_metadata_call_output">>, {chat, <<"video_metadata_output_input">>}},
+                {<<"video_read_call">>, {chat, <<"video_read_input">>}},
+                {<<"video_read_call_output">>, {chat, <<"video_read_output_input">>}},
                 {<<"message">>,
                     {chat,
                         <<"resource:types.responses.response_output_message:ResponseOutputMessage">>}},
@@ -32953,6 +33787,7 @@ fields({chat, <<"resource:types.live.responses_delegation_config:Reasoning">>}) 
     ];
 fields({chat, <<"resource:types.live.responses_delegation_config:ResponsesDelegationConfig">>}) ->
     [
+        {<<"include_input_audio">>, <<"include_input_audio">>, null, raw},
         {<<"model">>, <<"model">>, required, raw},
         {<<"instructions">>, <<"instructions">>, null, raw},
         {<<"max_output_tokens">>, <<"max_output_tokens">>, null, raw},
@@ -33195,7 +34030,35 @@ fields({chat, <<"resource:types.live.responses_delegation_config:ToolFileSearch"
 fields({chat, <<"resource:types.live.responses_delegation_config:ToolImageGeneration">>}) ->
     [{<<"type">>, <<"type">>, required, raw}];
 fields({chat, <<"resource:types.live.responses_delegation_config:ToolMcp">>}) ->
-    [{<<"type">>, <<"type">>, required, raw}];
+    required([<<"type">>]) ++
+        [
+            {<<"allowed_callers">>, <<"allowed_callers">>, null, {list, raw}},
+            {<<"allowed_tools">>, <<"allowed_tools">>, null,
+                {json_union, [
+                    {list, raw},
+                    {chat,
+                        <<"resource:types.live.responses_delegation_config:ToolMcpAllowedToolsLiveMCPToolFilterParam">>}
+                ]}},
+            {<<"require_approval">>, <<"require_approval">>, null,
+                {json_union, [
+                    raw,
+                    {chat,
+                        <<"resource:types.live.responses_delegation_config:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParam">>}
+                ]}}
+        ] ++
+        [
+            {Key, Key, null, raw}
+         || Key <- [
+                <<"authorization">>,
+                <<"connector_id">>,
+                <<"defer_loading">>,
+                <<"headers">>,
+                <<"server_description">>,
+                <<"server_label">>,
+                <<"server_url">>,
+                <<"tunnel_id">>
+            ]
+        ];
 fields({chat, <<"resource:types.live.responses_delegation_config:ToolNamespace">>}) ->
     [{<<"type">>, <<"type">>, required, raw}];
 fields({chat, <<"resource:types.live.responses_delegation_config:ToolProgrammaticToolCalling">>}) ->
@@ -33587,7 +34450,7 @@ fields({chat, <<"resource:types.live.responses_delegation_update_config:ToolFile
 fields({chat, <<"resource:types.live.responses_delegation_update_config:ToolImageGeneration">>}) ->
     [{<<"type">>, <<"type">>, required, raw}];
 fields({chat, <<"resource:types.live.responses_delegation_update_config:ToolMcp">>}) ->
-    [{<<"type">>, <<"type">>, required, raw}];
+    fields({chat, <<"resource:types.live.responses_delegation_config:ToolMcp">>});
 fields({chat, <<"resource:types.live.responses_delegation_update_config:ToolNamespace">>}) ->
     [{<<"type">>, <<"type">>, required, raw}];
 fields(
@@ -33817,6 +34680,7 @@ fields({chat, <<"resource:types.live.session_config:DelegationResponses">>}) ->
     ];
 fields({chat, <<"resource:types.live.session_config:SessionConfig">>}) ->
     [
+        {<<"speech_eagerness">>, <<"speech_eagerness">>, null, raw},
         {<<"model">>, <<"model">>, required, raw},
         {<<"audio">>, <<"audio">>, null, {chat, <<"resource:types.live.session_config:Audio">>}},
         {<<"client">>, <<"client">>, null,
@@ -33889,6 +34753,7 @@ fields({chat, <<"resource:types.live.session_resource:DelegationResponses">>}) -
     ];
 fields({chat, <<"resource:types.live.session_resource:SessionResource">>}) ->
     [
+        {<<"speech_eagerness">>, <<"speech_eagerness">>, null, raw},
         {<<"id">>, <<"id">>, required, raw},
         {<<"expires_at">>, <<"expires_at">>, required, raw},
         {<<"model">>, <<"model">>, required, raw},
@@ -33979,7 +34844,11 @@ fields({chat, <<"resource:types.live.session_updated_event:SessionUpdatedEvent">
         {<<"client_event_id">>, <<"client_event_id">>, null, raw}
     ];
 fields({chat, <<"resource:types.live.session_usage:SessionUsage">>}) ->
-    [{<<"seconds">>, <<"seconds">>, required, chat_float}];
+    [
+        {<<"active_seconds">>, <<"active_seconds">>, null, raw},
+        {<<"paused_seconds">>, <<"paused_seconds">>, null, raw},
+        {<<"seconds">>, <<"seconds">>, required, chat_float}
+    ];
 fields({chat, <<"resource:types.live.session_usage_updated_event:ContextWindow">>}) ->
     [{<<"usage_ratio">>, <<"usage_ratio">>, required, chat_float}];
 fields({chat, <<"resource:types.live.session_usage_updated_event:SessionUsageUpdatedEvent">>}) ->
@@ -36600,12 +37469,22 @@ fields(
         {<<"image_url">>, <<"image_url">>, null, raw}
     ];
 fields({chat, <<"resource:types.responses.response_configuration_update_item:Reasoning">>}) ->
-    [{<<"effort">>, <<"effort">>, null, raw}];
+    [
+        {<<"experimental">>, <<"experimental">>, null,
+            {chat,
+                <<"resource:types.responses.response_configuration_update_item:ReasoningExperimental">>}},
+        {<<"effort">>, <<"effort">>, null, raw}
+    ];
 fields(
     {chat,
         <<"resource:types.responses.response_configuration_update_item:ResponseConfigurationUpdateItem">>}
 ) ->
     [
+        {<<"tools">>, <<"tools">>, null,
+            {json_union, [
+                {chat, <<"types.responses.replace_tool_update:ReplaceToolUpdate">>},
+                {chat, <<"types.responses.incremental_tool_update:IncrementalToolUpdate">>}
+            ]}},
         {<<"id">>, <<"id">>, required, raw},
         {<<"type">>, <<"type">>, required, raw},
         {<<"reasoning">>, <<"reasoning">>, null,
@@ -36625,12 +37504,22 @@ fields({chat, <<"resource:types.responses.response_configuration_update_item:Tex
             ]}}
     ];
 fields({chat, <<"resource:types.responses.response_configuration_update_item_param:Reasoning">>}) ->
-    [{<<"effort">>, <<"effort">>, null, raw}];
+    [
+        {<<"experimental">>, <<"experimental">>, null,
+            {chat,
+                <<"resource:types.responses.response_configuration_update_item_param:ReasoningExperimental">>}},
+        {<<"effort">>, <<"effort">>, null, raw}
+    ];
 fields(
     {chat,
         <<"resource:types.responses.response_configuration_update_item_param:ResponseConfigurationUpdateItemParam">>}
 ) ->
     [
+        {<<"tools">>, <<"tools">>, null,
+            {json_union, [
+                {chat, <<"types.responses.replace_tool_update:ReplaceToolUpdate">>},
+                {chat, <<"types.responses.incremental_tool_update:IncrementalToolUpdate">>}
+            ]}},
         {<<"type">>, <<"type">>, required, raw},
         {<<"id">>, <<"id">>, null, raw},
         {<<"reasoning">>, <<"reasoning">>, null,
@@ -36707,7 +37596,10 @@ fields(
                                 <<"resource:types.responses.response_input_image:ResponseInputImage">>}},
                         {<<"input_file">>,
                             {chat,
-                                <<"resource:types.responses.response_input_file:ResponseInputFile">>}}
+                                <<"resource:types.responses.response_input_file:ResponseInputFile">>}},
+                        {<<"input_audio">>,
+                            {chat,
+                                <<"resource:types.responses.response_tool_audio:ResponseToolAudio">>}}
                     ]}}
             ]}},
         {<<"type">>, <<"type">>, required, raw},
@@ -36966,7 +37858,10 @@ fields(
                                 <<"resource:types.responses.response_input_image:ResponseInputImage">>}},
                         {<<"input_file">>,
                             {chat,
-                                <<"resource:types.responses.response_input_file:ResponseInputFile">>}}
+                                <<"resource:types.responses.response_input_file:ResponseInputFile">>}},
+                        {<<"input_audio">>,
+                            {chat,
+                                <<"resource:types.responses.response_tool_audio:ResponseToolAudio">>}}
                     ]}}
             ]}},
         {<<"status">>, <<"status">>, required, raw},
@@ -37015,6 +37910,16 @@ fields(
     {chat, <<"resource:types.responses.response_function_web_search:ResponseFunctionWebSearch">>}
 ) ->
     [
+        {<<"results">>, <<"results">>, null,
+            {list,
+                {resource_union, [
+                    {<<"text_result">>,
+                        {chat,
+                            <<"resource:types.responses.response_function_web_search:ResultText">>}},
+                    {<<"image_result">>,
+                        {chat,
+                            <<"resource:types.responses.response_function_web_search:ResultImage">>}}
+                ]}}},
         {<<"id">>, <<"id">>, required, raw},
         {<<"action">>, <<"action">>, required,
             {resource_union, [
@@ -37229,7 +38134,10 @@ fields({chat, <<"resource:types.responses.response_input_item:FunctionCallOutput
                                 <<"resource:types.responses.response_input_image_content:ResponseInputImageContent">>}},
                         {<<"input_file">>,
                             {chat,
-                                <<"resource:types.responses.response_input_file_content:ResponseInputFileContent">>}}
+                                <<"resource:types.responses.response_input_file_content:ResponseInputFileContent">>}},
+                        {<<"input_audio">>,
+                            {chat,
+                                <<"resource:types.responses.response_tool_audio:ResponseToolAudio">>}}
                     ]}}
             ]}},
         {<<"type">>, <<"type">>, required, raw},
@@ -38084,6 +38992,9 @@ fields({chat, <<"resource:types.responses.web_search_tool:UserLocation">>}) ->
     ];
 fields({chat, <<"resource:types.responses.web_search_tool:WebSearchTool">>}) ->
     [
+        {<<"image_settings">>, <<"image_settings">>, null,
+            {chat, <<"resource:types.responses.web_search_tool:ImageSettings">>}},
+        {<<"search_content_types">>, <<"search_content_types">>, null, {list, raw}},
         {<<"type">>, <<"type">>, required, raw},
         {<<"external_web_access">>, <<"external_web_access">>, null, raw},
         {<<"filters">>, <<"filters">>, null,
@@ -38552,7 +39463,10 @@ fields(
                         <<"resource:types.admin.organization.gcp_external_storage_provider:GcpExternalStorageProvider">>}},
                 {<<"oci">>,
                     {chat,
-                        <<"resource:types.admin.organization.oci_external_storage_provider:OciExternalStorageProvider">>}}
+                        <<"resource:types.admin.organization.oci_external_storage_provider:OciExternalStorageProvider">>}},
+                {<<"custom_endpoint">>,
+                    {chat,
+                        <<"resource:types.admin.organization.audit_log_list_response:ExternalStorageRegisteredDataProviderCustomEndpoint">>}}
             ]}}
     ];
 fields(
@@ -39094,7 +40008,10 @@ fields(
                         <<"resource:types.admin.organization.gcp_external_storage_provider:GcpExternalStorageProvider">>}},
                 {<<"oci">>,
                     {chat,
-                        <<"resource:types.admin.organization.oci_external_storage_provider:OciExternalStorageProvider">>}}
+                        <<"resource:types.admin.organization.oci_external_storage_provider:OciExternalStorageProvider">>}},
+                {<<"custom_endpoint">>,
+                    {chat,
+                        <<"resource:types.admin.organization.custom_endpoint_provider:CustomEndpointProvider">>}}
             ]}},
         {<<"status">>, <<"status">>, required, raw}
     ];
@@ -39328,6 +40245,14 @@ fields(
 fields({chat, <<"resource:types.admin.organization.organization_spend_limit:Enforcement">>}) ->
     [{<<"status">>, <<"status">>, required, raw}];
 fields(
+    {chat, <<"resource:types.admin.organization.organization_spend_limit:NotificationChannel">>}
+) ->
+    [
+        {<<"recipients">>, <<"recipients">>, required, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"subject_prefix">>, <<"subject_prefix">>, null, raw}
+    ];
+fields(
     {chat, <<"resource:types.admin.organization.organization_spend_limit:OrganizationSpendLimit">>}
 ) ->
     [
@@ -39336,7 +40261,10 @@ fields(
             {chat, <<"resource:types.admin.organization.organization_spend_limit:Enforcement">>}},
         {<<"interval">>, <<"interval">>, required, raw},
         {<<"object">>, <<"object">>, required, raw},
-        {<<"threshold_amount">>, <<"threshold_amount">>, required, raw}
+        {<<"threshold_amount">>, <<"threshold_amount">>, required, raw},
+        {<<"notification_channel">>, <<"notification_channel">>, null,
+            {chat,
+                <<"resource:types.admin.organization.organization_spend_limit:NotificationChannel">>}}
     ];
 fields(
     {chat,
@@ -39608,7 +40536,25 @@ fields({chat, <<"resource:types.admin.organization.projects.project_api_key:Proj
             {chat, <<"resource:types.admin.organization.projects.project_api_key:Owner">>}},
         {<<"owner_project_access">>, <<"owner_project_access">>, required, raw},
         {<<"redacted_value">>, <<"redacted_value">>, required, raw},
-        {<<"expires_at">>, <<"expires_at">>, null, raw}
+        {<<"expires_at">>, <<"expires_at">>, null, raw},
+        {<<"deleted_at">>, <<"deleted_at">>, null, raw},
+        {<<"spend_limit">>, <<"spend_limit">>, null,
+            {chat,
+                <<"resource:types.admin.organization.project_api_key_spend_limit:ProjectAPIKeySpendLimit">>}},
+        {<<"status">>, <<"status">>, null, raw}
+    ];
+fields({chat, <<"resource:types.admin.organization.project_api_key_spend_limit:Enforcement">>}) ->
+    [{<<"status">>, <<"status">>, required, raw}];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.project_api_key_spend_limit:ProjectAPIKeySpendLimit">>}
+) ->
+    [
+        {<<"currency">>, <<"currency">>, required, raw},
+        {<<"enforcement">>, <<"enforcement">>, required,
+            {chat, <<"resource:types.admin.organization.project_api_key_spend_limit:Enforcement">>}},
+        {<<"interval">>, <<"interval">>, required, raw},
+        {<<"threshold_amount">>, <<"threshold_amount">>, required, raw}
     ];
 fields(
     {chat,
@@ -39756,6 +40702,14 @@ fields(
 fields({chat, <<"resource:types.admin.organization.projects.project_spend_limit:Enforcement">>}) ->
     [{<<"status">>, <<"status">>, required, raw}];
 fields(
+    {chat, <<"resource:types.admin.organization.projects.project_spend_limit:NotificationChannel">>}
+) ->
+    [
+        {<<"recipients">>, <<"recipients">>, required, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"subject_prefix">>, <<"subject_prefix">>, null, raw}
+    ];
+fields(
     {chat, <<"resource:types.admin.organization.projects.project_spend_limit:ProjectSpendLimit">>}
 ) ->
     [
@@ -39765,7 +40719,10 @@ fields(
                 <<"resource:types.admin.organization.projects.project_spend_limit:Enforcement">>}},
         {<<"interval">>, <<"interval">>, required, raw},
         {<<"object">>, <<"object">>, required, raw},
-        {<<"threshold_amount">>, <<"threshold_amount">>, required, raw}
+        {<<"threshold_amount">>, <<"threshold_amount">>, required, raw},
+        {<<"notification_channel">>, <<"notification_channel">>, null,
+            {chat,
+                <<"resource:types.admin.organization.projects.project_spend_limit:NotificationChannel">>}}
     ];
 fields(
     {chat,
@@ -39801,7 +40758,10 @@ fields(
         {<<"name">>, <<"name">>, required, raw},
         {<<"object">>, <<"object">>, required, raw},
         {<<"value">>, <<"value">>, required, raw},
-        {<<"expires_at">>, <<"expires_at">>, null, raw}
+        {<<"expires_at">>, <<"expires_at">>, null, raw},
+        {<<"spend_limit">>, <<"spend_limit">>, null,
+            {chat,
+                <<"resource:types.admin.organization.project_api_key_spend_limit:ProjectAPIKeySpendLimit">>}}
     ];
 fields(
     {chat,
@@ -39836,7 +40796,10 @@ fields(
         {<<"name">>, <<"name">>, required, raw},
         {<<"object">>, <<"object">>, required, raw},
         {<<"value">>, <<"value">>, required, raw},
-        {<<"expires_at">>, <<"expires_at">>, null, raw}
+        {<<"expires_at">>, <<"expires_at">>, null, raw},
+        {<<"spend_limit">>, <<"spend_limit">>, null,
+            {chat,
+                <<"resource:types.admin.organization.project_api_key_spend_limit:ProjectAPIKeySpendLimit">>}}
     ];
 fields(
     {chat, <<"resource:types.admin.organization.projects.user_delete_response:UserDeleteResponse">>}
@@ -40047,6 +41010,7 @@ fields(
         <<"resource:types.admin.organization.usage_audio_speeches_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, <<"completion_window">>, null, raw},
         {<<"input_tokens">>, <<"input_tokens">>, required, raw},
         {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
         {<<"object">>, <<"object">>, required, raw},
@@ -40270,6 +41234,7 @@ fields(
         <<"resource:types.admin.organization.usage_audio_transcriptions_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, <<"completion_window">>, null, raw},
         {<<"input_tokens">>, <<"input_tokens">>, required, raw},
         {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
         {<<"object">>, <<"object">>, required, raw},
@@ -40496,6 +41461,7 @@ fields(
         <<"resource:types.admin.organization.usage_code_interpreter_sessions_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, <<"completion_window">>, null, raw},
         {<<"input_tokens">>, <<"input_tokens">>, required, raw},
         {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
         {<<"object">>, <<"object">>, required, raw},
@@ -40720,6 +41686,7 @@ fields(
         <<"resource:types.admin.organization.usage_completions_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, <<"completion_window">>, null, raw},
         {<<"input_tokens">>, <<"input_tokens">>, required, raw},
         {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
         {<<"object">>, <<"object">>, required, raw},
@@ -40882,6 +41849,10 @@ fields(
         <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationCostsResult">>}
 ) ->
     [
+        {<<"completion_window">>, <<"completion_window">>, null, raw},
+        {<<"model">>, <<"model">>, null, raw},
+        {<<"model_family">>, <<"api_model_family">>, null, raw},
+        {<<"token_type">>, <<"token_type">>, null, raw},
         {<<"object">>, <<"object">>, required, raw},
         {<<"amount">>, <<"amount">>, null,
             {chat,
@@ -40942,6 +41913,7 @@ fields(
         <<"resource:types.admin.organization.usage_costs_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, <<"completion_window">>, null, raw},
         {<<"input_tokens">>, <<"input_tokens">>, required, raw},
         {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
         {<<"object">>, <<"object">>, required, raw},
@@ -41208,6 +42180,7 @@ fields(
         <<"resource:types.admin.organization.usage_embeddings_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, <<"completion_window">>, null, raw},
         {<<"input_tokens">>, <<"input_tokens">>, required, raw},
         {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
         {<<"object">>, <<"object">>, required, raw},
@@ -41430,6 +42403,7 @@ fields(
         <<"resource:types.admin.organization.usage_file_search_calls_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, <<"completion_window">>, null, raw},
         {<<"input_tokens">>, <<"input_tokens">>, required, raw},
         {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
         {<<"object">>, <<"object">>, required, raw},
@@ -41654,6 +42628,7 @@ fields(
         <<"resource:types.admin.organization.usage_images_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, <<"completion_window">>, null, raw},
         {<<"input_tokens">>, <<"input_tokens">>, required, raw},
         {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
         {<<"object">>, <<"object">>, required, raw},
@@ -41873,6 +42848,7 @@ fields(
         <<"resource:types.admin.organization.usage_moderations_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, <<"completion_window">>, null, raw},
         {<<"input_tokens">>, <<"input_tokens">>, required, raw},
         {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
         {<<"object">>, <<"object">>, required, raw},
@@ -42095,6 +43071,7 @@ fields(
         <<"resource:types.admin.organization.usage_vector_stores_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, <<"completion_window">>, null, raw},
         {<<"input_tokens">>, <<"input_tokens">>, required, raw},
         {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
         {<<"object">>, <<"object">>, required, raw},
@@ -42318,6 +43295,7 @@ fields(
         <<"resource:types.admin.organization.usage_web_search_calls_response:DataResultOrganizationUsageCompletionsResult">>}
 ) ->
     [
+        {<<"completion_window">>, <<"completion_window">>, null, raw},
         {<<"input_tokens">>, <<"input_tokens">>, required, raw},
         {<<"num_model_requests">>, <<"num_model_requests">>, required, raw},
         {<<"object">>, <<"object">>, required, raw},
@@ -42620,6 +43598,15 @@ fields(
     ];
 fields({chat, <<"resource:types.beta.agent:Agent">>}) ->
     [
+        {<<"default_environment">>, <<"default_environment">>, null,
+            {resource_union, [
+                {<<"none">>,
+                    {chat,
+                        <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceNone">>}},
+                {<<"openai_hosted">>,
+                    {chat,
+                        <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHosted">>}}
+            ]}},
         {<<"id">>, <<"id">>, required, raw},
         {<<"created_at">>, <<"created_at">>, required, raw},
         {<<"instructions">>, <<"instructions">>, null, raw},
@@ -42656,7 +43643,13 @@ fields({chat, <<"resource:types.beta.agent:Agent">>}) ->
                             <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceComputerUse">>}},
                     {<<"automations">>,
                         {chat,
-                            <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceAutomations">>}}
+                            <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceAutomations">>}},
+                    {<<"memory">>,
+                        {chat,
+                            <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceMemory">>}},
+                    {<<"history">>,
+                        {chat,
+                            <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceHistory">>}}
                 ]}}},
         {<<"updated_at">>, <<"updated_at">>, required, raw},
         {<<"compaction">>, <<"compaction">>, null,
@@ -42900,7 +43893,11 @@ fields({chat, <<"resource:types.beta.agent_session:Agent">>}) ->
                     {<<"computer_use">>,
                         {chat, <<"resource:types.beta.agent_tool:AgentToolResourceComputerUse">>}},
                     {<<"automations">>,
-                        {chat, <<"resource:types.beta.agent_tool:AgentToolResourceAutomations">>}}
+                        {chat, <<"resource:types.beta.agent_tool:AgentToolResourceAutomations">>}},
+                    {<<"memory">>,
+                        {chat, <<"resource:types.beta.agent_tool:AgentToolResourceMemory">>}},
+                    {<<"history">>,
+                        {chat, <<"resource:types.beta.agent_tool:AgentToolResourceHistory">>}}
                 ]}}},
         {<<"compaction">>, <<"compaction">>, null,
             {chat, <<"resource:types.beta.agent_session:AgentCompaction">>}},
@@ -42913,6 +43910,10 @@ fields({chat, <<"resource:types.beta.agent_session:AgentExperimental">>}) ->
     [{<<"time_awareness">>, <<"time_awareness">>, required, raw}];
 fields({chat, <<"resource:types.beta.agent_session:AgentSession">>}) ->
     [
+        {<<"outcome">>, <<"outcome">>, null,
+            {chat, <<"resource:types.beta.agent_session:Outcome">>}},
+        {<<"expires_after">>, <<"expires_after">>, null,
+            {chat, <<"resource:types.beta.agent_session_expiration:AgentSessionExpiration">>}},
         {<<"id">>, <<"id">>, required, raw},
         {<<"agent">>, <<"agent">>, required, {chat, <<"resource:types.beta.agent_session:Agent">>}},
         {<<"created_at">>, <<"created_at">>, required, raw},
@@ -42950,7 +43951,7 @@ fields({chat, <<"resource:types.beta.agent_session:AgentSession">>}) ->
         {<<"prompt_cache_options">>, <<"prompt_cache_options">>, null,
             {chat, <<"resource:types.beta.agent_session:PromptCacheOptions">>}},
         {<<"review">>, <<"review">>, null, raw},
-        {<<"spend_control">>, <<"spend_control">>, null,
+        {<<"spend_control">>, <<"spend_control">>, required,
             {chat, <<"resource:types.beta.agent_session:SpendControl">>}}
     ];
 fields({chat, <<"resource:types.beta.agent_session:PromptCacheOptions">>}) ->
@@ -43063,7 +44064,7 @@ fields(
 fields({chat, <<"resource:types.beta.agent_session:SpendControl">>}) ->
     [
         {<<"consumed">>, <<"consumed">>, null, raw},
-        {<<"limit">>, <<"limit">>, required, raw}
+        {<<"limit">>, <<"limit">>, null, raw}
     ];
 fields(
     {chat, <<"resource:types.beta.agent_session_assistant_message:AgentSessionAssistantMessage">>}
@@ -43906,7 +44907,11 @@ fields({chat, <<"resource:types.beta.agents.automation_agent_config:AutomationAg
                     {<<"computer_use">>,
                         {chat, <<"resource:types.beta.agent_tool:AgentToolResourceComputerUse">>}},
                     {<<"automations">>,
-                        {chat, <<"resource:types.beta.agent_tool:AgentToolResourceAutomations">>}}
+                        {chat, <<"resource:types.beta.agent_tool:AgentToolResourceAutomations">>}},
+                    {<<"memory">>,
+                        {chat, <<"resource:types.beta.agent_tool:AgentToolResourceMemory">>}},
+                    {<<"history">>,
+                        {chat, <<"resource:types.beta.agent_tool:AgentToolResourceHistory">>}}
                 ]}}},
         {<<"compaction">>, <<"compaction">>, null,
             {chat, <<"resource:types.beta.agents.automation_agent_config:Compaction">>}},
@@ -44529,6 +45534,8 @@ fields({chat, <<"resource:types.beta.beta_apply_patch_tool:BetaApplyPatchTool">>
     ];
 fields({chat, <<"resource:types.beta.beta_compacted_response:BetaCompactedResponse">>}) ->
     [
+        {<<"safety_identifier">>, <<"safety_identifier">>, null, raw},
+        {<<"service_tier">>, <<"service_tier">>, null, raw},
         {<<"id">>, <<"id">>, required, raw},
         {<<"created_at">>, <<"created_at">>, required, raw},
         {<<"object">>, <<"object">>, required, raw},
@@ -44619,7 +45626,34 @@ fields({chat, <<"resource:types.beta.beta_compacted_response:BetaCompactedRespon
                             <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>}},
                     {<<"custom_tool_call_output">>,
                         {chat,
-                            <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}}
+                            <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}},
+                    {<<"configuration_update">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_configuration_update_item:BetaResponseConfigurationUpdateItem">>}},
+                    {<<"clock_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_clock_call:BetaResponseClockCall">>}},
+                    {<<"clock_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_clock_call_output:BetaResponseClockCallOutput">>}},
+                    {<<"current_time_reminder">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_current_time_reminder:BetaResponseCurrentTimeReminder">>}},
+                    {<<"reasoning_deadline">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_reasoning_deadline:BetaResponseReasoningDeadline">>}},
+                    {<<"video_metadata_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_video_metadata_call:BetaResponseVideoMetadataCall">>}},
+                    {<<"video_metadata_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_video_metadata_call_output:BetaResponseVideoMetadataCallOutput">>}},
+                    {<<"video_read_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_video_read_call:BetaResponseVideoReadCall">>}},
+                    {<<"video_read_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_video_read_call_output:BetaResponseVideoReadCallOutput">>}}
                 ]}}},
         {<<"usage">>, <<"usage">>, required,
             {chat, <<"resource:types.beta.beta_response_usage:BetaResponseUsage">>}},
@@ -44943,6 +45977,24 @@ fields({chat, <<"resource:types.beta.beta_response:BetaResponse">>}) ->
                                 <<"resource:types.beta.beta_easy_input_message:BetaEasyInputMessage">>}},
                         {<<"message">>,
                             {chat, <<"resource:types.beta.beta_response_input_item:Message">>}},
+                        {<<"clock_call">>,
+                            {chat, <<"types.responses.response_clock_call:ResponseClockCall">>}},
+                        {<<"clock_call_output">>,
+                            {chat,
+                                <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>}},
+                        {<<"current_time_reminder">>,
+                            {chat,
+                                <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>}},
+                        {<<"reasoning_deadline">>,
+                            {chat,
+                                <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>}},
+                        {<<"video_metadata_call">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_video_metadata_call:BetaResponseVideoMetadataCall">>}},
+                        {<<"video_metadata_call_output">>,
+                            {chat, <<"beta_video_metadata_output_input">>}},
+                        {<<"video_read_call">>, {chat, <<"beta_video_read_input">>}},
+                        {<<"video_read_call_output">>, {chat, <<"beta_video_read_output_input">>}},
                         {<<"message">>,
                             {chat,
                                 <<"resource:types.beta.beta_response_output_message:BetaResponseOutputMessage">>}},
@@ -45132,7 +46184,34 @@ fields({chat, <<"resource:types.beta.beta_response:BetaResponse">>}) ->
                             <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>}},
                     {<<"custom_tool_call_output">>,
                         {chat,
-                            <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}}
+                            <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}},
+                    {<<"configuration_update">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_configuration_update_item:BetaResponseConfigurationUpdateItem">>}},
+                    {<<"clock_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_clock_call:BetaResponseClockCall">>}},
+                    {<<"clock_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_clock_call_output:BetaResponseClockCallOutput">>}},
+                    {<<"current_time_reminder">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_current_time_reminder:BetaResponseCurrentTimeReminder">>}},
+                    {<<"reasoning_deadline">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_reasoning_deadline:BetaResponseReasoningDeadline">>}},
+                    {<<"video_metadata_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_video_metadata_call:BetaResponseVideoMetadataCall">>}},
+                    {<<"video_metadata_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_video_metadata_call_output:BetaResponseVideoMetadataCallOutput">>}},
+                    {<<"video_read_call">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_video_read_call:BetaResponseVideoReadCall">>}},
+                    {<<"video_read_call_output">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_video_read_call_output:BetaResponseVideoReadCallOutput">>}}
                 ]}}},
         {<<"parallel_tool_calls">>, <<"parallel_tool_calls">>, required, raw},
         {<<"temperature">>, <<"temperature">>, null, chat_float},
@@ -45185,7 +46264,11 @@ fields({chat, <<"resource:types.beta.beta_response:BetaResponse">>}) ->
                         {chat,
                             <<"resource:types.beta.beta_web_search_preview_tool:BetaWebSearchPreviewTool">>}},
                     {<<"apply_patch">>,
-                        {chat, <<"resource:types.beta.beta_apply_patch_tool:BetaApplyPatchTool">>}}
+                        {chat, <<"resource:types.beta.beta_apply_patch_tool:BetaApplyPatchTool">>}},
+                    {<<"clock">>, {chat, <<"resource:types.beta.beta_clock_tool:BetaClockTool">>}},
+                    {<<"video_read">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_video_read_tool:BetaResponseVideoReadTool">>}}
                 ]}}},
         {<<"top_p">>, <<"top_p">>, null, chat_float},
         {<<"background">>, <<"background">>, null, raw},
@@ -45318,6 +46401,8 @@ fields({chat, <<"resource:types.beta.beta_response:PromptCacheOptions">>}) ->
     ];
 fields({chat, <<"resource:types.beta.beta_response:Reasoning">>}) ->
     [
+        {<<"experimental">>, <<"experimental">>, null,
+            {chat, <<"resource:types.beta.beta_response:ReasoningExperimental">>}},
         {<<"context">>, <<"context">>, null, raw},
         {<<"effort">>, <<"effort">>, null, raw},
         {<<"generate_summary">>, <<"generate_summary">>, null, raw},
@@ -45604,6 +46689,12 @@ fields(
         <<"resource:types.beta.beta_response_configuration_update_item:BetaResponseConfigurationUpdateItem">>}
 ) ->
     [
+        {<<"tools">>, <<"tools">>, null,
+            {json_union, [
+                {chat, <<"resource:types.beta.beta_replace_tool_update:BetaReplaceToolUpdate">>},
+                {chat,
+                    <<"resource:types.beta.beta_incremental_tool_update:BetaIncrementalToolUpdate">>}
+            ]}},
         {<<"id">>, <<"id">>, required, raw},
         {<<"type">>, <<"type">>, required, raw},
         {<<"agent">>, <<"agent">>, null,
@@ -45614,7 +46705,12 @@ fields(
             {chat, <<"resource:types.beta.beta_response_configuration_update_item:Text">>}}
     ];
 fields({chat, <<"resource:types.beta.beta_response_configuration_update_item:Reasoning">>}) ->
-    [{<<"effort">>, <<"effort">>, null, raw}];
+    [
+        {<<"experimental">>, <<"experimental">>, null,
+            {chat,
+                <<"resource:types.beta.beta_response_configuration_update_item:ReasoningExperimental">>}},
+        {<<"effort">>, <<"effort">>, null, raw}
+    ];
 fields({chat, <<"resource:types.beta.beta_response_configuration_update_item:Text">>}) ->
     [
         {<<"format">>, <<"format">>, required,
@@ -45717,7 +46813,10 @@ fields(
                                 <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>}},
                         {<<"input_file">>,
                             {chat,
-                                <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}}
+                                <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}},
+                        {<<"input_audio">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_tool_audio:BetaResponseToolAudio">>}}
                     ]}}
             ]}},
         {<<"type">>, <<"type">>, required, raw},
@@ -45988,7 +47087,10 @@ fields(
                                 <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>}},
                         {<<"input_file">>,
                             {chat,
-                                <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}}
+                                <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}},
+                        {<<"input_audio">>,
+                            {chat,
+                                <<"resource:types.beta.beta_response_tool_audio:BetaResponseToolAudio">>}}
                     ]}}
             ]}},
         {<<"status">>, <<"status">>, required, raw},
@@ -46051,6 +47153,16 @@ fields(
         <<"resource:types.beta.beta_response_function_web_search:BetaResponseFunctionWebSearch">>}
 ) ->
     [
+        {<<"results">>, <<"results">>, null,
+            {list,
+                {resource_union, [
+                    {<<"text_result">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_function_web_search:ResultText">>}},
+                    {<<"image_result">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_function_web_search:ResultImage">>}}
+                ]}}},
         {<<"id">>, <<"id">>, required, raw},
         {<<"action">>, <<"action">>, required,
             {resource_union, [
@@ -46117,7 +47229,13 @@ fields(
                             <<"resource:types.beta.beta_response_input_image:BetaResponseInputImage">>}},
                     {<<"input_file">>,
                         {chat,
-                            <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}}
+                            <<"resource:types.beta.beta_response_input_file:BetaResponseInputFile">>}},
+                    {<<"input_audio">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_returned_input_audio:BetaResponseReturnedInputAudio">>}},
+                    {<<"input_video_reference">>,
+                        {chat,
+                            <<"resource:types.beta.beta_response_returned_video_reference:BetaResponseReturnedVideoReference">>}}
                 ]}}},
         {<<"role">>, <<"role">>, required, raw},
         {<<"type">>, <<"type">>, required, raw},
@@ -47216,6 +48334,9 @@ fields({chat, <<"resource:types.beta.beta_web_search_preview_tool:UserLocation">
     ];
 fields({chat, <<"resource:types.beta.beta_web_search_tool:BetaWebSearchTool">>}) ->
     [
+        {<<"image_settings">>, <<"image_settings">>, null,
+            {chat, <<"resource:types.beta.beta_web_search_tool:ImageSettings">>}},
+        {<<"search_content_types">>, <<"search_content_types">>, null, {list, raw}},
         {<<"type">>, <<"type">>, required, raw},
         {<<"external_web_access">>, <<"external_web_access">>, null, raw},
         {<<"filters">>, <<"filters">>, null,
@@ -47730,6 +48851,7 @@ fields({chat, <<"resource:types.beta.session_turn_error:SessionTurnError">>}) ->
     ];
 fields({chat, <<"resource:types.beta.subagent:Subagent">>}) ->
     [
+        {<<"usage">>, <<"usage">>, null, {chat, <<"resource:types.beta.token_usage:TokenUsage">>}},
         {<<"id">>, <<"id">>, required, raw},
         {<<"closed_at">>, <<"closed_at">>, null, raw},
         {<<"instructions">>, <<"instructions">>, null,
@@ -48442,7 +49564,34 @@ fields(
                         <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>}},
                 {<<"custom_tool_call_output">>,
                     {chat,
-                        <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}}
+                        <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}},
+                {<<"configuration_update">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_configuration_update_item:BetaResponseConfigurationUpdateItem">>}},
+                {<<"clock_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_clock_call:BetaResponseClockCall">>}},
+                {<<"clock_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_clock_call_output:BetaResponseClockCallOutput">>}},
+                {<<"current_time_reminder">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_current_time_reminder:BetaResponseCurrentTimeReminder">>}},
+                {<<"reasoning_deadline">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_reasoning_deadline:BetaResponseReasoningDeadline">>}},
+                {<<"video_metadata_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_video_metadata_call:BetaResponseVideoMetadataCall">>}},
+                {<<"video_metadata_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_video_metadata_call_output:BetaResponseVideoMetadataCallOutput">>}},
+                {<<"video_read_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_video_read_call:BetaResponseVideoReadCall">>}},
+                {<<"video_read_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_video_read_call_output:BetaResponseVideoReadCallOutput">>}}
             ]}},
         {<<"output_index">>, <<"output_index">>, required, raw},
         {<<"sequence_number">>, <<"sequence_number">>, required, raw},
@@ -48540,7 +49689,34 @@ fields(
                         <<"resource:types.beta.beta_response_custom_tool_call:BetaResponseCustomToolCall">>}},
                 {<<"custom_tool_call_output">>,
                     {chat,
-                        <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}}
+                        <<"resource:types.beta.beta_response_custom_tool_call_output_item:BetaResponseCustomToolCallOutputItem">>}},
+                {<<"configuration_update">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_configuration_update_item:BetaResponseConfigurationUpdateItem">>}},
+                {<<"clock_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_clock_call:BetaResponseClockCall">>}},
+                {<<"clock_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_clock_call_output:BetaResponseClockCallOutput">>}},
+                {<<"current_time_reminder">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_current_time_reminder:BetaResponseCurrentTimeReminder">>}},
+                {<<"reasoning_deadline">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_reasoning_deadline:BetaResponseReasoningDeadline">>}},
+                {<<"video_metadata_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_video_metadata_call:BetaResponseVideoMetadataCall">>}},
+                {<<"video_metadata_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_video_metadata_call_output:BetaResponseVideoMetadataCallOutput">>}},
+                {<<"video_read_call">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_video_read_call:BetaResponseVideoReadCall">>}},
+                {<<"video_read_call_output">>,
+                    {chat,
+                        <<"resource:types.beta.beta_response_video_read_call_output:BetaResponseVideoReadCallOutput">>}}
             ]}},
         {<<"output_index">>, <<"output_index">>, required, raw},
         {<<"sequence_number">>, <<"sequence_number">>, required, raw},
@@ -49491,6 +50667,39 @@ fields(
         {<<"object">>, <<"object">>, required, raw},
         {<<"type">>, <<"type">>, required, raw}
     ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.organization_webhook_endpoint:OrganizationWebhookEndpoint">>}
+) ->
+    fields({chat, <<"resource:types.webhooks.webhook_endpoint:WebhookEndpoint">>});
+fields(
+    {chat,
+        <<"resource:types.admin.organization.organization_webhook_endpoint_with_secret:OrganizationWebhookEndpointWithSecret">>}
+) ->
+    fields(
+        {chat, <<"resource:types.webhooks.webhook_endpoint_with_secret:WebhookEndpointWithSecret">>}
+    );
+fields(
+    {chat,
+        <<"resource:types.admin.organization.organization_webhook_deletion:OrganizationWebhookDeletion">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.organization_webhook_test_result:OrganizationWebhookTestResult">>}
+) ->
+    fields(
+        {chat, <<"resource:types.webhooks.webhook_endpoint_test_result:WebhookEndpointTestResult">>}
+    );
+fields(
+    {chat,
+        <<"resource:types.admin.organization.organization_webhook_event_type_list:OrganizationWebhookEventTypeList">>}
+) ->
+    fields({chat, <<"resource:types.webhooks.webhook_event_type_list:WebhookEventTypeList">>});
 fields({chat, <<"resource:types.webhooks.webhook_endpoint:WebhookEndpoint">>}) ->
     [
         {<<"id">>, <<"id">>, required, raw},
@@ -49533,6 +50742,8 @@ fields({chat, <<"resource:types.webhooks.webhook_event_type_list:WebhookEventTyp
     ];
 fields({chat, <<"types.responses.compacted_response:CompactedResponse">>}) ->
     [
+        {<<"safety_identifier">>, <<"safety_identifier">>, null, raw},
+        {<<"service_tier">>, <<"service_tier">>, null, raw},
         {<<"id">>, <<"id">>, required, raw},
         {<<"created_at">>, <<"created_at">>, required, raw},
         {<<"object">>, <<"object">>, required, raw},
@@ -49608,7 +50819,33 @@ fields({chat, <<"types.responses.compacted_response:CompactedResponse">>}) ->
                             <<"resource:types.responses.response_custom_tool_call:ResponseCustomToolCall">>}},
                     {<<"custom_tool_call_output">>,
                         {chat,
-                            <<"types.responses.response_custom_tool_call_output_item:ResponseCustomToolCallOutputItem">>}}
+                            <<"types.responses.response_custom_tool_call_output_item:ResponseCustomToolCallOutputItem">>}},
+                    {<<"configuration_update">>,
+                        {chat,
+                            <<"types.responses.response_configuration_update_item:ResponseConfigurationUpdateItem">>}},
+                    {<<"clock_call">>,
+                        {chat, <<"types.responses.response_clock_call:ResponseClockCall">>}},
+                    {<<"clock_call_output">>,
+                        {chat,
+                            <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>}},
+                    {<<"current_time_reminder">>,
+                        {chat,
+                            <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>}},
+                    {<<"reasoning_deadline">>,
+                        {chat,
+                            <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>}},
+                    {<<"video_metadata_call">>,
+                        {chat,
+                            <<"types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>}},
+                    {<<"video_metadata_call_output">>,
+                        {chat,
+                            <<"types.responses.response_video_metadata_call_output:ResponseVideoMetadataCallOutput">>}},
+                    {<<"video_read_call">>,
+                        {chat,
+                            <<"types.responses.response_video_read_call:ResponseVideoReadCall">>}},
+                    {<<"video_read_call_output">>,
+                        {chat,
+                            <<"types.responses.response_video_read_call_output:ResponseVideoReadCallOutput">>}}
                 ]}}},
         {<<"usage">>, <<"usage">>, required,
             {chat, <<"types.responses.response_usage:ResponseUsage">>}},
@@ -49740,6 +50977,24 @@ fields({chat, <<"types.responses.response:Response">>}) ->
                             {chat, <<"types.responses.easy_input_message:EasyInputMessage">>}},
                         {<<"message">>,
                             {chat, <<"resource:types.responses.response_input_item:Message">>}},
+                        {<<"clock_call">>,
+                            {chat, <<"types.responses.response_clock_call:ResponseClockCall">>}},
+                        {<<"clock_call_output">>,
+                            {chat,
+                                <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>}},
+                        {<<"current_time_reminder">>,
+                            {chat,
+                                <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>}},
+                        {<<"reasoning_deadline">>,
+                            {chat,
+                                <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>}},
+                        {<<"video_metadata_call">>,
+                            {chat,
+                                <<"types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>}},
+                        {<<"video_metadata_call_output">>,
+                            {chat, <<"video_metadata_output_input">>}},
+                        {<<"video_read_call">>, {chat, <<"video_read_input">>}},
+                        {<<"video_read_call_output">>, {chat, <<"video_read_output_input">>}},
                         {<<"message">>,
                             {chat,
                                 <<"types.responses.response_output_message:ResponseOutputMessage">>}},
@@ -49906,7 +51161,33 @@ fields({chat, <<"types.responses.response:Response">>}) ->
                             <<"resource:types.responses.response_custom_tool_call:ResponseCustomToolCall">>}},
                     {<<"custom_tool_call_output">>,
                         {chat,
-                            <<"types.responses.response_custom_tool_call_output_item:ResponseCustomToolCallOutputItem">>}}
+                            <<"types.responses.response_custom_tool_call_output_item:ResponseCustomToolCallOutputItem">>}},
+                    {<<"configuration_update">>,
+                        {chat,
+                            <<"types.responses.response_configuration_update_item:ResponseConfigurationUpdateItem">>}},
+                    {<<"clock_call">>,
+                        {chat, <<"types.responses.response_clock_call:ResponseClockCall">>}},
+                    {<<"clock_call_output">>,
+                        {chat,
+                            <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>}},
+                    {<<"current_time_reminder">>,
+                        {chat,
+                            <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>}},
+                    {<<"reasoning_deadline">>,
+                        {chat,
+                            <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>}},
+                    {<<"video_metadata_call">>,
+                        {chat,
+                            <<"types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>}},
+                    {<<"video_metadata_call_output">>,
+                        {chat,
+                            <<"types.responses.response_video_metadata_call_output:ResponseVideoMetadataCallOutput">>}},
+                    {<<"video_read_call">>,
+                        {chat,
+                            <<"types.responses.response_video_read_call:ResponseVideoReadCall">>}},
+                    {<<"video_read_call_output">>,
+                        {chat,
+                            <<"types.responses.response_video_read_call_output:ResponseVideoReadCallOutput">>}}
                 ]}}},
         {<<"parallel_tool_calls">>, <<"parallel_tool_calls">>, required, raw},
         {<<"temperature">>, <<"temperature">>, null, chat_float},
@@ -49949,7 +51230,11 @@ fields({chat, <<"types.responses.response:Response">>}) ->
                     {<<"web_search_preview">>,
                         {chat, <<"types.responses.web_search_preview_tool:WebSearchPreviewTool">>}},
                     {<<"apply_patch">>,
-                        {chat, <<"types.responses.apply_patch_tool:ApplyPatchTool">>}}
+                        {chat, <<"types.responses.apply_patch_tool:ApplyPatchTool">>}},
+                    {<<"clock">>, {chat, <<"types.responses.clock_tool:ClockTool">>}},
+                    {<<"video_read">>,
+                        {chat,
+                            <<"types.responses.response_video_read_tool:ResponseVideoReadTool">>}}
                 ]}}},
         {<<"top_p">>, <<"top_p">>, null, chat_float},
         {<<"background">>, <<"background">>, null, raw},
@@ -50320,6 +51605,8 @@ fields({chat, <<"types.responses.tool_choice_types:ToolChoiceTypes">>}) ->
     [{<<"type">>, <<"type">>, required, raw}];
 fields({chat, <<"types.shared.reasoning:Reasoning">>}) ->
     [
+        {<<"experimental">>, <<"experimental">>, null,
+            {chat, <<"types.shared.reasoning:Experimental">>}},
         {<<"context">>, <<"context">>, null, raw},
         {<<"effort">>, <<"effort">>, null, raw},
         {<<"generate_summary">>, <<"generate_summary">>, null, raw},
@@ -50396,8 +51683,786 @@ fields(response_error) ->
             {<<"type">>, <<"type">>, null, raw},
             {<<"misalignment">>, <<"misalignment">>, null, opaque}
         ];
+fields({chat, <<"resource:types.admin.organization.health.health_alert_rule:HealthAlertRule">>}) ->
+    required([
+        <<"id">>,
+        <<"created_at">>,
+        <<"enabled">>,
+        <<"name">>,
+        <<"object">>,
+        <<"organization_id">>,
+        <<"updated_at">>,
+        <<"version">>
+    ]) ++
+        [
+            {<<"condition">>, <<"condition">>, required,
+                {resource_union, [
+                    {<<"error_rate">>,
+                        {chat,
+                            <<"resource:types.admin.organization.health.health_alert_rule:ConditionErrorRate">>}},
+                    {<<"prompt_cache_hit_rate">>,
+                        {chat,
+                            <<"resource:types.admin.organization.health.health_alert_rule:ConditionPromptCacheHitRate">>}},
+                    {<<"rate_limit_utilization">>,
+                        {chat,
+                            <<"resource:types.admin.organization.health.health_alert_rule:ConditionRateLimitUtilization">>}},
+                    {<<"service_tier_fallback_rate">>,
+                        {chat,
+                            <<"resource:types.admin.organization.health.health_alert_rule:ConditionServiceTierFallbackRate">>}}
+                ]}},
+            {<<"filters">>, <<"filters">>, required,
+                {chat, <<"resource:types.admin.organization.health.health_alert_rule:Filters">>}},
+            {<<"notifications">>, <<"notifications">>, required,
+                {chat,
+                    <<"resource:types.admin.organization.health.health_alert_rule:Notifications">>}}
+        ];
+fields({chat, <<"resource:types.admin.organization.health.health_alert_rule:ConditionErrorRate">>}) ->
+    required([<<"status_class">>, <<"threshold">>, <<"type">>, <<"window_seconds">>]) ++
+        [{<<"status_codes">>, <<"status_codes">>, null, {list, raw}}];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.health.health_alert_rule:ConditionPromptCacheHitRate">>}
+) ->
+    required([<<"threshold">>, <<"type">>]);
+fields(
+    {chat,
+        <<"resource:types.admin.organization.health.health_alert_rule:ConditionRateLimitUtilization">>}
+) ->
+    required([<<"consecutive_minutes">>, <<"metric">>, <<"threshold">>, <<"type">>]);
+fields(
+    {chat,
+        <<"resource:types.admin.organization.health.health_alert_rule:ConditionServiceTierFallbackRate">>}
+) ->
+    required([<<"source_tier">>, <<"threshold">>, <<"type">>]);
+fields({chat, <<"resource:types.admin.organization.health.health_alert_rule:Filters">>}) ->
+    [
+        {Key, Key, required, {list, raw}}
+     || Key <- [<<"models">>, <<"observability_tags">>, <<"project_ids">>, <<"service_tiers">>]
+    ];
+fields({chat, <<"resource:types.admin.organization.health.health_alert_rule:Notifications">>}) ->
+    [
+        {<<"email">>, <<"email">>, required,
+            {chat,
+                <<"resource:types.admin.organization.health.health_alert_rule:NotificationsEmail">>}},
+        {<<"webhook">>, <<"webhook">>, required,
+            {chat,
+                <<"resource:types.admin.organization.health.health_alert_rule:NotificationsWebhook">>}}
+    ];
+fields({chat, <<"resource:types.admin.organization.health.health_alert_rule:NotificationsEmail">>}) ->
+    [
+        {<<"addresses">>, <<"addresses">>, required, {list, raw}}
+        | required([<<"enabled">>, <<"org_owners">>, <<"project_owners">>])
+    ];
+fields(
+    {chat, <<"resource:types.admin.organization.health.health_alert_rule:NotificationsWebhook">>}
+) ->
+    required([<<"enabled">>]);
+fields(
+    {chat,
+        <<"resource:types.admin.organization.health.deleted_health_alert_rule:DeletedHealthAlertRule">>}
+) ->
+    required([<<"id">>, <<"deleted">>, <<"object">>]);
+fields({chat, <<"resource:types.admin.organization.health.health_alert:HealthAlert">>}) ->
+    required([
+        <<"id">>, <<"alert_rule_id">>, <<"created_at">>, <<"object">>, <<"occurred_at">>, <<"type">>
+    ]) ++
+        [
+            {<<"dimensions">>, <<"dimensions">>, required,
+                {chat, <<"resource:types.admin.organization.health.health_alert:Dimensions">>}},
+            {<<"measurement">>, <<"measurement">>, required,
+                {resource_union, [
+                    {<<"error_rate">>,
+                        {chat,
+                            <<"resource:types.admin.organization.health.health_alert:MeasurementErrorRate">>}},
+                    {<<"prompt_cache_hit_rate">>,
+                        {chat,
+                            <<"resource:types.admin.organization.health.health_alert:MeasurementPromptCacheHitRate">>}},
+                    {<<"rate_limit_utilization">>,
+                        {chat,
+                            <<"resource:types.admin.organization.health.health_alert:MeasurementRateLimitUtilization">>}},
+                    {<<"service_tier_fallback_rate">>,
+                        {chat,
+                            <<"resource:types.admin.organization.health.health_alert:MeasurementServiceTierFallbackRate">>}}
+                ]}},
+            {<<"window">>, <<"window">>, required,
+                {chat, <<"resource:types.admin.organization.health.health_alert:Window">>}},
+            {<<"group_by">>, <<"group_by">>, null, {list, raw}}
+        ];
+fields({chat, <<"resource:types.admin.organization.health.health_alert:Dimensions">>}) ->
+    [
+        {Key, Key, null, raw}
+     || Key <- [
+            <<"model">>,
+            <<"project_id">>,
+            <<"service_tier">>,
+            <<"http_status">>,
+            <<"observability_tag">>
+        ]
+    ];
+fields({chat, <<"resource:types.admin.organization.health.health_alert:MeasurementErrorRate">>}) ->
+    required([<<"error_count">>, <<"request_count">>, <<"threshold">>, <<"type">>, <<"value">>]);
+fields(
+    {chat,
+        <<"resource:types.admin.organization.health.health_alert:MeasurementPromptCacheHitRate">>}
+) ->
+    required([
+        <<"cached_input_token_count">>,
+        <<"input_token_count">>,
+        <<"threshold">>,
+        <<"type">>,
+        <<"value">>
+    ]);
+fields(
+    {chat,
+        <<"resource:types.admin.organization.health.health_alert:MeasurementRateLimitUtilization">>}
+) ->
+    required([
+        <<"consecutive_minutes">>,
+        <<"metric">>,
+        <<"rate_limit_scope">>,
+        <<"threshold">>,
+        <<"type">>,
+        <<"value">>
+    ]);
+fields(
+    {chat,
+        <<"resource:types.admin.organization.health.health_alert:MeasurementServiceTierFallbackRate">>}
+) ->
+    required([
+        <<"eligible_attempt_count">>,
+        <<"fallback_count">>,
+        <<"source_tier">>,
+        <<"threshold">>,
+        <<"type">>,
+        <<"value">>
+    ]);
+fields({chat, <<"resource:types.admin.organization.health.health_alert:Window">>}) ->
+    required([<<"ended_at">>, <<"started_at">>]);
+fields({chat, <<"resource:types.beta.agents.memory_store:MemoryStore">>}) ->
+    required([<<"id">>, <<"created_at">>]) ++
+        [{<<"metadata">>, <<"metadata">>, null, raw}, {<<"name">>, <<"name">>, null, raw}];
+fields({chat, <<"resource:types.beta.agents.history_store:HistoryStore">>}) ->
+    fields({chat, <<"resource:types.beta.agents.memory_store:MemoryStore">>});
+fields({chat, <<"resource:types.beta.agents.history_store_deleted:HistoryStoreDeleted">>}) ->
+    required([<<"id">>, <<"deleted">>]);
+fields({chat, <<"resource:types.beta.agents.memory_stores.memory_note:MemoryNote">>}) ->
+    required([<<"content">>]) ++
+        fields(
+            {chat,
+                <<"resource:types.beta.agents.memory_stores.memory_note_metadata:MemoryNoteMetadata">>}
+        );
+fields(
+    {chat, <<"resource:types.beta.agents.memory_stores.memory_note_metadata:MemoryNoteMetadata">>}
+) ->
+    required([<<"id">>, <<"created_at">>, <<"path">>, <<"revision">>, <<"updated_at">>]);
+fields(
+    {chat, <<"resource:types.beta.agents.memory_stores.memory_note_deleted:MemoryNoteDeleted">>}
+) ->
+    required([<<"id">>, <<"deleted">>]);
+fields({chat, <<"resource:types.beta.agents.sessions.outcome_evaluation:OutcomeEvaluation">>}) ->
+    required([
+        <<"id">>, <<"iteration">>, <<"outcome_id">>, <<"session_id">>, <<"status">>, <<"turn_id">>
+    ]) ++
+        [
+            {<<"feedback">>, <<"feedback">>, null, raw},
+            {<<"verdict">>, <<"verdict">>, null, raw},
+            {<<"error">>, <<"error">>, null,
+                {chat, <<"resource:types.beta.agents.sessions.outcome_evaluation:Error">>}},
+            {<<"usage">>, <<"usage">>, null,
+                {chat, <<"resource:types.beta.token_usage:TokenUsage">>}}
+        ];
+fields({chat, <<"resource:types.beta.agents.sessions.outcome_evaluation:Error">>}) ->
+    required([<<"code">>, <<"message">>]);
+fields({chat, <<"resource:types.beta.agent_session_expiration:AgentSessionExpiration">>}) ->
+    required([<<"anchor">>, <<"minutes">>]);
+fields({chat, <<"types.shared.reasoning:Experimental">>}) ->
+    [
+        {<<"persistent">>, <<"persistent">>, null,
+            {chat, <<"types.shared.reasoning:ExperimentalPersistent">>}}
+    ];
+fields({chat, <<"types.shared.reasoning:ExperimentalPersistent">>}) ->
+    required([<<"deadline">>]);
+fields(
+    {chat,
+        <<"resource:types.webhooks.health_alert_triggered_webhook_event:HealthAlertTriggeredWebhookEvent">>}
+) ->
+    required([<<"id">>, <<"created_at">>, <<"object">>, <<"type">>]) ++
+        [
+            {<<"data">>, <<"data">>, required,
+                {chat, <<"resource:types.webhooks.health_alert_triggered_webhook_event:Data">>}}
+        ];
+fields(
+    {chat,
+        <<"resource:types.webhooks.health_alert_resolved_webhook_event:HealthAlertResolvedWebhookEvent">>}
+) ->
+    required([<<"id">>, <<"created_at">>, <<"object">>, <<"type">>]) ++
+        [
+            {<<"data">>, <<"data">>, required,
+                {chat, <<"resource:types.webhooks.health_alert_resolved_webhook_event:Data">>}}
+        ];
+fields({chat, <<"resource:types.webhooks.health_alert_triggered_webhook_event:Data">>}) ->
+    required([<<"id">>]);
+fields({chat, <<"resource:types.webhooks.health_alert_resolved_webhook_event:Data">>}) ->
+    required([<<"id">>]);
+fields({chat, <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceNone">>}) ->
+    required([<<"type">>]);
+fields(
+    {chat, <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHosted">>}
+) ->
+    [
+        {<<"container_size">>, <<"container_size">>, null, raw},
+        {<<"desktop">>, <<"desktop">>, null,
+            {chat,
+                <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedDesktop">>}},
+        {<<"network">>, <<"network">>, null,
+            {chat,
+                <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedNetwork">>}},
+        {<<"packages">>, <<"packages">>, required,
+            {chat,
+                <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedPackages">>}},
+        {<<"setup_commands">>, <<"setup_commands">>, null,
+            {list,
+                {chat,
+                    <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedSetupCommand">>}}},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"skills">>, <<"skills">>, null,
+            {list,
+                {chat,
+                    <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedSkill">>}}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedDesktop">>}
+) ->
+    required([<<"enabled">>]);
+fields(
+    {chat,
+        <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedNetwork">>}
+) ->
+    [
+        {<<"access">>, <<"access">>, required, raw},
+        {<<"allowed_domains">>, <<"allowed_domains">>, required, {list, raw}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedPackages">>}
+) ->
+    [{Key, Key, required, {list, raw}} || Key <- [<<"npm">>, <<"python">>, <<"system">>]];
+fields(
+    {chat,
+        <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedSetupCommand">>}
+) ->
+    required([<<"command">>]) ++ [{<<"cwd">>, <<"cwd">>, null, raw}];
+fields(
+    {chat,
+        <<"resource:types.beta.agent:DefaultEnvironmentAgentEnvironmentResourceOpenAIHostedSkill">>}
+) ->
+    required([<<"skill_id">>, <<"type">>]) ++ [{<<"version">>, <<"version">>, null, raw}];
+fields({chat, <<"resource:types.beta.agent_session:Outcome">>}) ->
+    required([<<"id">>, <<"max_iterations">>, <<"model">>, <<"remaining_iterations">>]) ++
+        [
+            {<<"input">>, <<"input">>, required,
+                {json_union, [
+                    raw,
+                    {list,
+                        {resource_union, [
+                            {<<"input_text">>,
+                                {chat,
+                                    <<"resource:types.beta.input_content:InputContentResourceInputText">>}},
+                            {<<"input_image">>,
+                                {chat,
+                                    <<"resource:types.beta.input_content:InputContentResourceInputImage">>}}
+                        ]}}
+                ]}}
+        ];
+fields({chat, <<"types.responses.web_search_tool:ImageSettings">>}) ->
+    [{<<"caption">>, <<"caption">>, null, raw}, {<<"max_results">>, <<"max_results">>, null, raw}];
+fields({chat, <<"resource:types.responses.web_search_tool:ImageSettings">>}) ->
+    fields({chat, <<"types.responses.web_search_tool:ImageSettings">>});
+fields({chat, <<"resource:types.beta.beta_web_search_tool:ImageSettings">>}) ->
+    fields({chat, <<"types.responses.web_search_tool:ImageSettings">>});
+fields({chat, <<"types.responses.response_function_web_search:ResultText">>}) ->
+    required([<<"type">>]) ++
+        [{Key, Key, null, raw} || Key <- [<<"snippet">>, <<"title">>, <<"url">>]];
+fields({chat, <<"resource:types.responses.response_function_web_search:ResultText">>}) ->
+    fields({chat, <<"types.responses.response_function_web_search:ResultText">>});
+fields({chat, <<"resource:types.beta.beta_response_function_web_search:ResultText">>}) ->
+    fields({chat, <<"types.responses.response_function_web_search:ResultText">>});
+fields({chat, <<"types.responses.response_function_web_search:ResultImage">>}) ->
+    required([<<"type">>, <<"image_url">>, <<"source_website_url">>]) ++
+        [
+            {Key, Key, null, raw}
+         || Key <- [
+                <<"caption">>,
+                <<"thumbnail_url">>,
+                <<"image_height">>,
+                <<"image_width">>,
+                <<"thumbnail_height">>,
+                <<"thumbnail_width">>
+            ]
+        ];
+fields({chat, <<"resource:types.responses.response_function_web_search:ResultImage">>}) ->
+    fields({chat, <<"types.responses.response_function_web_search:ResultImage">>});
+fields({chat, <<"resource:types.beta.beta_response_function_web_search:ResultImage">>}) ->
+    fields({chat, <<"types.responses.response_function_web_search:ResultImage">>});
+fields({chat, <<"types.responses.response_configuration_update_item:ReasoningExperimental">>}) ->
+    [
+        {<<"persistent">>, <<"persistent">>, required,
+            {chat, <<"types.shared.reasoning:ExperimentalPersistent">>}}
+    ];
+fields(
+    {chat, <<"resource:types.responses.response_configuration_update_item:ReasoningExperimental">>}
+) ->
+    fields({chat, <<"types.responses.response_configuration_update_item:ReasoningExperimental">>});
+fields(
+    {chat, <<"resource:types.beta.beta_response_configuration_update_item:ReasoningExperimental">>}
+) ->
+    fields({chat, <<"types.responses.response_configuration_update_item:ReasoningExperimental">>});
+fields(
+    {chat,
+        <<"resource:types.responses.response_configuration_update_item_param:ReasoningExperimental">>}
+) ->
+    fields({chat, <<"types.shared.reasoning:Experimental">>});
+fields({chat, <<"resource:types.beta.beta_response:ReasoningExperimental">>}) ->
+    fields({chat, <<"types.shared.reasoning:Experimental">>});
+fields(
+    {chat,
+        <<"resource:types.live.responses_delegation_config:ToolMcpAllowedToolsLiveMCPToolFilterParam">>}
+) ->
+    [
+        {<<"read_only">>, <<"read_only">>, null, raw},
+        {<<"tool_names">>, <<"tool_names">>, null, {list, raw}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.live.responses_delegation_config:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParam">>}
+) ->
+    [
+        {<<"always">>, <<"always">>, null,
+            {chat,
+                <<"resource:types.live.responses_delegation_config:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParamAlways">>}},
+        {<<"never">>, <<"never">>, null,
+            {chat,
+                <<"resource:types.live.responses_delegation_config:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParamNever">>}}
+    ];
+fields(
+    {chat,
+        <<"resource:types.live.responses_delegation_config:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParamAlways">>}
+) ->
+    fields(
+        {chat,
+            <<"resource:types.live.responses_delegation_config:ToolMcpAllowedToolsLiveMCPToolFilterParam">>}
+    );
+fields(
+    {chat,
+        <<"resource:types.live.responses_delegation_config:ToolMcpRequireApprovalLiveMCPRequireApprovalFilterParamNever">>}
+) ->
+    fields(
+        {chat,
+            <<"resource:types.live.responses_delegation_config:ToolMcpAllowedToolsLiveMCPToolFilterParam">>}
+    );
+fields({chat, <<"types.responses.replace_tool_update:ReplaceToolUpdate">>}) ->
+    [
+        {<<"replace">>, <<"replace">>, required,
+            {list,
+                {json_union, [
+                    {chat, <<"types.responses.tool_definition_entry:ToolDefinitionEntry">>},
+                    {chat, <<"types.responses.tool_reference_entry:ToolReferenceEntry">>}
+                ]}}}
+    ];
+fields({chat, <<"types.responses.incremental_tool_update:IncrementalToolUpdate">>}) ->
+    [
+        {<<"add">>, <<"add">>, null,
+            {list,
+                {json_union, [
+                    {chat, <<"types.responses.tool_definition_entry:ToolDefinitionEntry">>},
+                    {chat, <<"types.responses.tool_reference_entry:ToolReferenceEntry">>}
+                ]}}},
+        {<<"remove">>, <<"remove">>, null, {list, {resource_union, tool_reference_type()}}}
+    ];
+fields({chat, <<"resource:types.beta.beta_replace_tool_update:BetaReplaceToolUpdate">>}) ->
+    fields({chat, <<"types.responses.replace_tool_update:ReplaceToolUpdate">>});
+fields({chat, <<"resource:types.beta.beta_incremental_tool_update:BetaIncrementalToolUpdate">>}) ->
+    fields({chat, <<"types.responses.incremental_tool_update:IncrementalToolUpdate">>});
+fields({chat, <<"types.responses.tool_definition_entry:ToolDefinitionEntry">>}) ->
+    [{<<"definition">>, <<"definition">>, required, {resource_union, tool_definition_type()}}];
+fields({chat, <<"types.responses.tool_reference_entry:ToolReferenceEntry">>}) ->
+    [{<<"reference">>, <<"reference">>, required, {resource_union, tool_reference_type()}}];
+fields({chat, <<"types.responses.function_tool_reference:FunctionToolReference">>}) ->
+    required([<<"name">>, <<"type">>]) ++ [{<<"namespace">>, <<"namespace">>, null, raw}];
+fields({chat, <<"types.responses.custom_tool_reference:CustomToolReference">>}) ->
+    fields({chat, <<"types.responses.function_tool_reference:FunctionToolReference">>});
+fields({chat, <<"types.responses.namespace_tool_reference:NamespaceToolReference">>}) ->
+    required([<<"name">>, <<"type">>]);
+fields({chat, <<"types.responses.mcp_tool_reference:McpToolReference">>}) ->
+    required([<<"server_label">>, <<"type">>]) ++ [{<<"name">>, <<"name">>, null, raw}];
+fields({chat, <<"types.responses.hosted_tool_reference:HostedToolReference">>}) ->
+    required([<<"type">>]);
+fields({chat, <<"types.responses.clock_tool:ClockTool">>}) ->
+    required([<<"type">>]);
+fields({chat, <<"types.responses.response_video_metadata:ResponseVideoMetadata">>}) ->
+    required([<<"has_audio">>, <<"height">>, <<"width">>]) ++
+        [
+            {<<"duration_seconds">>, <<"duration_seconds">>, required, chat_float},
+            {<<"source_fps">>, <<"source_fps">>, null, chat_float}
+        ];
+fields({chat, <<"types.responses.response_video_frame_options:Crop">>}) ->
+    required([<<"height">>, <<"width">>, <<"x">>, <<"y">>]);
+fields({chat, <<"types.responses.response_video_frame_options:Size">>}) ->
+    required([<<"height">>, <<"width">>]);
+fields({chat, <<"types.responses.response_video_frame_options:ResponseVideoFrameOptions">>}) ->
+    [
+        {<<"fps">>, <<"fps">>, required, chat_float},
+        {<<"crop">>, <<"crop">>, null,
+            {chat, <<"types.responses.response_video_frame_options:Crop">>}},
+        {<<"size">>, <<"size">>, null,
+            {chat, <<"types.responses.response_video_frame_options:Size">>}}
+    ];
+fields({chat, <<"types.responses.response_video_media:Audio">>}) ->
+    [
+        {<<"start_seconds">>, <<"start_seconds">>, required, chat_float},
+        {<<"audio_url">>, <<"audio_url">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_video_media:Frame">>}) ->
+    [
+        {<<"timestamp_seconds">>, <<"timestamp_seconds">>, required, chat_float},
+        {<<"image_url">>, <<"image_url">>, null, raw}
+    ];
+fields({chat, <<"types.responses.response_video_media:PromptCacheBreakpoint">>}) ->
+    fields({chat, <<"types.responses.response_input_text:PromptCacheBreakpoint">>});
+fields({chat, <<"types.responses.response_video_media:ResponseVideoMedia">>}) ->
+    [
+        {<<"audio">>, <<"audio">>, null, {chat, <<"types.responses.response_video_media:Audio">>}},
+        {<<"frames">>, <<"frames">>, null,
+            {list, {chat, <<"types.responses.response_video_media:Frame">>}}},
+        {<<"prompt_cache_breakpoint">>, <<"prompt_cache_breakpoint">>, null,
+            {chat, <<"types.responses.response_video_media:PromptCacheBreakpoint">>}}
+    ];
+fields({chat, <<"beta_video_", Tail/binary>>}) ->
+    fields({chat, <<"video_", Tail/binary>>}) ++
+        [
+            {<<"agent">>, <<"agent">>, null,
+                {chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>}}
+        ];
+fields({chat, <<"video_metadata_output_input">>}) ->
+    [
+        {Key, Alias,
+            case Key of
+                <<"id">> -> null;
+                <<"execution">> -> null;
+                _ -> Default
+            end,
+            Cast}
+     || {Key, Alias, Default, Cast} <- fields(
+            {chat,
+                <<"types.responses.response_video_metadata_call_output:ResponseVideoMetadataCallOutput">>}
+        )
+    ];
+fields({chat, <<"video_read_input">>}) ->
+    [
+        {Key, Alias,
+            case
+                lists:member(Key, [
+                    <<"modalities">>, <<"execution">>, <<"start_seconds">>, <<"end_seconds">>
+                ])
+            of
+                true -> required;
+                false -> Default
+            end,
+            Cast}
+     || {Key, Alias, Default, Cast} <- fields(
+            {chat, <<"types.responses.response_video_read_call:ResponseVideoReadCall">>}
+        )
+    ];
+fields({chat, <<"video_read_output_input">>}) ->
+    required([<<"call_id">>, <<"execution">>, <<"status">>, <<"type">>]) ++
+        [
+            {<<"id">>, <<"id">>, null, raw},
+            {<<"output">>, <<"output">>, required,
+                {json_union, [{chat, <<"video_media_input">>}, raw]}}
+        ];
+fields({chat, <<"video_media_input">>}) ->
+    [
+        {<<"audio">>, <<"audio">>, null, {chat, <<"video_audio_input">>}},
+        {<<"frames">>, <<"frames">>, null, {list, {chat, <<"video_frame_input">>}}},
+        {<<"prompt_cache_breakpoint">>, <<"prompt_cache_breakpoint">>, null,
+            {chat, <<"types.responses.response_video_media:PromptCacheBreakpoint">>}}
+    ];
+fields({chat, <<"video_audio_input">>}) ->
+    [
+        {<<"audio_url">>, <<"audio_url">>, required, raw},
+        {<<"start_seconds">>, <<"start_seconds">>, required, chat_float}
+    ];
+fields({chat, <<"video_frame_input">>}) ->
+    [
+        {<<"image_url">>, <<"image_url">>, required, raw},
+        {<<"timestamp_seconds">>, <<"timestamp_seconds">>, required, chat_float}
+    ];
+fields({chat, <<"types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>}) ->
+    required([<<"id">>, <<"call_id">>, <<"execution">>, <<"type">>]) ++
+        [{Key, Key, null, raw} || Key <- [<<"file_id">>, <<"video_id">>]];
+fields(
+    {chat, <<"resource:types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>}
+) ->
+    fields({chat, <<"types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>});
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_video_metadata_call:BetaResponseVideoMetadataCall">>}
+) ->
+    fields({chat, <<"types.responses.response_video_metadata_call:ResponseVideoMetadataCall">>}) ++
+        [
+            {<<"agent">>, <<"agent">>, null,
+                {chat, <<"resource:types.beta.beta_response_video_metadata_call:Agent">>}}
+        ];
+fields({chat, <<"resource:types.beta.beta_response_video_metadata_call:Agent">>}) ->
+    fields({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>});
+fields(
+    {chat,
+        <<"types.responses.response_video_metadata_call_output:ResponseVideoMetadataCallOutput">>}
+) ->
+    required([<<"id">>, <<"call_id">>, <<"execution">>, <<"type">>]) ++
+        [
+            {<<"output">>, <<"output">>, required,
+                {json_union, [
+                    {chat, <<"types.responses.response_video_metadata:ResponseVideoMetadata">>}, raw
+                ]}}
+        ];
+fields(
+    {chat,
+        <<"resource:types.responses.response_video_metadata_call_output:ResponseVideoMetadataCallOutput">>}
+) ->
+    fields(
+        {chat,
+            <<"types.responses.response_video_metadata_call_output:ResponseVideoMetadataCallOutput">>}
+    );
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_video_metadata_call_output:BetaResponseVideoMetadataCallOutput">>}
+) ->
+    fields(
+        {chat,
+            <<"types.responses.response_video_metadata_call_output:ResponseVideoMetadataCallOutput">>}
+    ) ++
+        [
+            {<<"agent">>, <<"agent">>, null,
+                {chat, <<"resource:types.beta.beta_response_video_metadata_call_output:Agent">>}}
+        ];
+fields({chat, <<"resource:types.beta.beta_response_video_metadata_call_output:Agent">>}) ->
+    fields({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>});
+fields({chat, <<"types.responses.response_video_read_call:ResponseVideoReadCall">>}) ->
+    required([<<"id">>, <<"call_id">>, <<"status">>, <<"type">>]) ++
+        [
+            {Key, Key, null, chat_float}
+         || Key <- [<<"compression">>, <<"end_seconds">>, <<"start_seconds">>]
+        ] ++
+        [{Key, Key, null, raw} || Key <- [<<"execution">>, <<"file_id">>, <<"video_id">>]] ++
+        [
+            {<<"modalities">>, <<"modalities">>, null, {list, raw}},
+            {<<"frames">>, <<"frames">>, null,
+                {chat,
+                    <<"types.responses.response_video_frame_options:ResponseVideoFrameOptions">>}}
+        ];
+fields({chat, <<"resource:types.responses.response_video_read_call:ResponseVideoReadCall">>}) ->
+    fields({chat, <<"types.responses.response_video_read_call:ResponseVideoReadCall">>});
+fields({chat, <<"resource:types.beta.beta_response_video_read_call:BetaResponseVideoReadCall">>}) ->
+    fields({chat, <<"types.responses.response_video_read_call:ResponseVideoReadCall">>}) ++
+        [
+            {<<"agent">>, <<"agent">>, null,
+                {chat, <<"resource:types.beta.beta_response_video_read_call:Agent">>}}
+        ];
+fields({chat, <<"resource:types.beta.beta_response_video_read_call:Agent">>}) ->
+    fields({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>});
+fields({chat, <<"types.responses.response_video_read_call_output:ResponseVideoReadCallOutput">>}) ->
+    required([<<"id">>, <<"call_id">>, <<"execution">>, <<"status">>, <<"type">>]) ++
+        [
+            {<<"output">>, <<"output">>, null,
+                {json_union, [
+                    {chat, <<"types.responses.response_video_media:ResponseVideoMedia">>}, raw
+                ]}}
+        ];
+fields(
+    {chat,
+        <<"resource:types.responses.response_video_read_call_output:ResponseVideoReadCallOutput">>}
+) ->
+    fields(
+        {chat, <<"types.responses.response_video_read_call_output:ResponseVideoReadCallOutput">>}
+    );
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_video_read_call_output:BetaResponseVideoReadCallOutput">>}
+) ->
+    fields(
+        {chat, <<"types.responses.response_video_read_call_output:ResponseVideoReadCallOutput">>}
+    ) ++
+        [
+            {<<"agent">>, <<"agent">>, null,
+                {chat, <<"resource:types.beta.beta_response_video_read_call_output:Agent">>}}
+        ];
+fields({chat, <<"resource:types.beta.beta_response_video_read_call_output:Agent">>}) ->
+    fields({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>});
+fields({chat, <<"types.responses.response_clock_call:ResponseClockCall">>}) ->
+    required([<<"id">>, <<"call_id">>, <<"type">>]);
+fields({chat, <<"resource:types.responses.response_clock_call:ResponseClockCall">>}) ->
+    fields({chat, <<"types.responses.response_clock_call:ResponseClockCall">>});
+fields({chat, <<"resource:types.beta.beta_response_clock_call:BetaResponseClockCall">>}) ->
+    fields({chat, <<"types.responses.response_clock_call:ResponseClockCall">>}) ++
+        [
+            {<<"agent">>, <<"agent">>, null,
+                {chat, <<"resource:types.beta.beta_response_clock_call:Agent">>}}
+        ];
+fields({chat, <<"resource:types.beta.beta_response_clock_call:Agent">>}) ->
+    fields({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>});
+fields({chat, <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>}) ->
+    required([<<"id">>, <<"call_id">>, <<"output">>, <<"type">>]);
+fields({chat, <<"resource:types.responses.response_clock_call_output:ResponseClockCallOutput">>}) ->
+    fields({chat, <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>});
+fields(
+    {chat, <<"resource:types.beta.beta_response_clock_call_output:BetaResponseClockCallOutput">>}
+) ->
+    fields({chat, <<"types.responses.response_clock_call_output:ResponseClockCallOutput">>}) ++
+        [
+            {<<"agent">>, <<"agent">>, null,
+                {chat, <<"resource:types.beta.beta_response_clock_call_output:Agent">>}}
+        ];
+fields({chat, <<"resource:types.beta.beta_response_clock_call_output:Agent">>}) ->
+    fields({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>});
+fields({chat, <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>}) ->
+    required([<<"id">>, <<"current_time">>, <<"type">>]);
+fields(
+    {chat,
+        <<"resource:types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>}
+) ->
+    fields(
+        {chat, <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>}
+    );
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_current_time_reminder:BetaResponseCurrentTimeReminder">>}
+) ->
+    fields({chat, <<"types.responses.response_current_time_reminder:ResponseCurrentTimeReminder">>}) ++
+        [
+            {<<"agent">>, <<"agent">>, null,
+                {chat, <<"resource:types.beta.beta_response_current_time_reminder:Agent">>}}
+        ];
+fields({chat, <<"resource:types.beta.beta_response_current_time_reminder:Agent">>}) ->
+    fields({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>});
+fields({chat, <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>}) ->
+    required([<<"id">>, <<"deadline">>, <<"reason">>, <<"type">>]);
+fields(
+    {chat, <<"resource:types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>}
+) ->
+    fields({chat, <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>});
+fields(
+    {chat, <<"resource:types.beta.beta_response_reasoning_deadline:BetaResponseReasoningDeadline">>}
+) ->
+    fields({chat, <<"types.responses.response_reasoning_deadline:ResponseReasoningDeadline">>}) ++
+        [
+            {<<"agent">>, <<"agent">>, null,
+                {chat, <<"resource:types.beta.beta_response_reasoning_deadline:Agent">>}}
+        ];
+fields({chat, <<"resource:types.beta.beta_response_reasoning_deadline:Agent">>}) ->
+    fields({chat, <<"resource:types.beta.beta_response_configuration_update_item:Agent">>});
+fields({chat, <<"resource:types.beta.agent_tool:AgentToolResourceMemory">>}) ->
+    required([<<"type">>]) ++
+        [
+            {Key, Key, null, raw}
+         || Key <-
+                [<<"instructions">>, <<"store_id">>, <<"memory_store_id">>]
+        ];
+fields({chat, <<"resource:types.beta.agent_tool:AgentToolResourceHistory">>}) ->
+    required([<<"type">>]) ++ [{<<"store_id">>, <<"store_id">>, null, raw}];
+fields({chat, <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceMemory">>}) ->
+    fields({chat, <<"resource:types.beta.agent_tool:AgentToolResourceMemory">>});
+fields({chat, <<"resource:types.beta.persisted_agent_tool:PersistedAgentToolResourceHistory">>}) ->
+    fields({chat, <<"resource:types.beta.agent_tool:AgentToolResourceHistory">>});
+fields({chat, <<"resource:types.beta.beta_clock_tool:BetaClockTool">>}) ->
+    fields({chat, <<"types.responses.clock_tool:ClockTool">>});
+fields({chat, <<"types.responses.response_video_read_tool:ResponseVideoReadTool">>}) ->
+    required([<<"type">>, <<"execution">>]);
+fields({chat, <<"resource:types.beta.beta_response_video_read_tool:BetaResponseVideoReadTool">>}) ->
+    fields({chat, <<"types.responses.response_video_read_tool:ResponseVideoReadTool">>});
+fields(
+    {chat, <<"resource:types.admin.organization.custom_endpoint_provider:CustomEndpointProvider">>}
+) ->
+    required([<<"endpoint_url">>, <<"signing_secret_hint">>, <<"type">>]) ++
+        [{<<"signing_secret">>, <<"signing_secret">>, null, raw}];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.audit_log_list_response:ExternalStorageRegisteredDataProviderCustomEndpoint">>}
+) ->
+    required([<<"type">>]);
+fields({chat, <<"types.responses.response_tool_audio:ResponseToolAudio">>}) ->
+    required([<<"type">>]) ++
+        [
+            {<<"audio_url">>, <<"audio_url">>, null, raw},
+            {<<"file_id">>, <<"file_id">>, null, raw},
+            {<<"format">>, <<"format">>, null,
+                {chat, <<"types.responses.response_tool_audio:Format">>}},
+            {<<"prompt_cache_breakpoint">>, <<"prompt_cache_breakpoint">>, null,
+                {chat, <<"types.responses.response_input_text:PromptCacheBreakpoint">>}}
+        ];
+fields({chat, <<"types.responses.response_tool_audio:Format">>}) ->
+    required([<<"type">>]) ++ [{<<"sample_rate">>, <<"sample_rate">>, null, raw}];
+fields({chat, <<"types.responses.response_returned_input_audio:ResponseReturnedInputAudio">>}) ->
+    fields({chat, <<"types.responses.response_tool_audio:ResponseToolAudio">>});
+fields({chat, <<"resource:types.responses.response_tool_audio:ResponseToolAudio">>}) ->
+    fields({chat, <<"types.responses.response_tool_audio:ResponseToolAudio">>});
+fields(
+    {chat, <<"resource:types.responses.response_returned_input_audio:ResponseReturnedInputAudio">>}
+) ->
+    fields({chat, <<"types.responses.response_tool_audio:ResponseToolAudio">>});
+fields({chat, <<"resource:types.beta.beta_response_tool_audio:BetaResponseToolAudio">>}) ->
+    fields({chat, <<"types.responses.response_tool_audio:ResponseToolAudio">>});
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_returned_input_audio:BetaResponseReturnedInputAudio">>}
+) ->
+    fields({chat, <<"types.responses.response_tool_audio:ResponseToolAudio">>});
+fields(
+    {chat, <<"types.responses.response_returned_video_reference:ResponseReturnedVideoReference">>}
+) ->
+    required([<<"execution">>, <<"type">>]) ++
+        [
+            {<<"file_id">>, <<"file_id">>, null, raw},
+            {<<"video_id">>, <<"video_id">>, null, raw},
+            {<<"prompt_cache_breakpoint">>, <<"prompt_cache_breakpoint">>, null,
+                {chat, <<"types.responses.response_input_text:PromptCacheBreakpoint">>}}
+        ];
+fields(
+    {chat,
+        <<"resource:types.responses.response_returned_video_reference:ResponseReturnedVideoReference">>}
+) ->
+    fields(
+        {chat,
+            <<"types.responses.response_returned_video_reference:ResponseReturnedVideoReference">>}
+    );
+fields(
+    {chat,
+        <<"resource:types.beta.beta_response_returned_video_reference:BetaResponseReturnedVideoReference">>}
+) ->
+    fields(
+        {chat,
+            <<"types.responses.response_returned_video_reference:ResponseReturnedVideoReference">>}
+    );
 fields(incomplete) ->
     [{<<"reason">>, <<"reason">>, null, raw}];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.organization_text_watermarking:OrganizationTextWatermarking">>}
+) ->
+    [
+        {<<"enabled_model_ids">>, <<"enabled_model_ids">>, required, {list, raw}},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"resource:types.admin.organization.projects.project_text_watermarking:ProjectTextWatermarking">>}
+) ->
+    [
+        {<<"enabled_model_ids">>, <<"enabled_model_ids">>, required, {list, raw}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"source">>, <<"source">>, required, raw}
+    ];
 fields(reasoning) ->
     [
         {N, N, null, raw}

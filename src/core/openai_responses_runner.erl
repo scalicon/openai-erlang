@@ -357,8 +357,11 @@ advance(State) ->
             true -> Request#{<<"input">> => History, <<"stream">> => true};
             false -> Request#{<<"input">> => History}
         end,
+    RequestClient = openai_client:with_retry_check(maps:get(client, Attempt), fun() ->
+        cancelled(Attempt)
+    end),
     Result = openai_responses:create(
-        maps:get(client, Attempt),
+        RequestClient,
         RequestParams,
         openai_request:without_raw_header(RequestOptions#{extra_body => Wire})
     ),

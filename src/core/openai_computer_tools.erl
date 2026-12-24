@@ -158,6 +158,14 @@ prepare(Params, Options) when is_map(Params) ->
                 Text when is_binary(Text) -> [#{<<"role">> => <<"user">>, <<"content">> => Text}];
                 Values when is_list(Values) -> Values
             end,
+        false = lists:any(
+            fun
+                (#{<<"type">> := <<"additional_tools">>}) -> true;
+                (#{<<"type">> := <<"configuration_update">>, <<"tools">> := _}) -> true;
+                (_) -> false
+            end,
+            Input
+        ),
         Include = maps:get(include, Params, []),
         true = is_list(Include),
         Request = Params#{

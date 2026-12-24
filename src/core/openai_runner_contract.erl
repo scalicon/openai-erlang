@@ -458,6 +458,7 @@ preflight(Response, State) ->
     require(maps:get(<<"status">>, Response, null) =:= <<"completed">>, invalid_response, State),
     Items = maps:get(<<"output">>, Response, invalid),
     require(is_list(Items), invalid_response, State),
+    validate_clocks(Items, maps:get(history, State), invalid_response, State),
     {Native, Seen} = history_ids(maps:get(history, State)),
     Initial = State#{
         pending := [], seen := Seen, native_ids := Native, used_approvals := []
@@ -483,6 +484,8 @@ validate_item(Item, State) when is_map(Item) ->
             end
     },
     case Kind of
+        Timing when Timing =:= <<"current_time_reminder">>; Timing =:= <<"reasoning_deadline">> ->
+            Next;
         <<"message">> ->
             require(
                 maps:get(<<"status">>, Item, null) =:= <<"completed">> andalso
@@ -634,6 +637,10 @@ server_item(Item, State) ->
     ),
     require(selected(Item, State), excluded_tool, State),
     case Kind of
+        <<"clock_call">> ->
+            State;
+        <<"clock_call_output">> ->
+            State;
         <<"mcp_approval_request">> ->
             pending(Item, mcp_item(Item, Matching, State));
         <<"mcp_call">> ->
@@ -882,9 +889,14 @@ server_types() ->
         <<"file_search">>,
         <<"code_interpreter">>,
         <<"image_generation">>,
+        <<"clock">>,
         <<"mcp">>
     ].
 
+server_item_types(<<"clock_call">>) ->
+    [<<"clock">>];
+server_item_types(<<"clock_call_output">>) ->
+    [<<"clock">>];
 server_item_types(<<"web_search_call">>) ->
     lists:sublist(server_types(), 4);
 server_item_types(<<"file_search_call">>) ->
@@ -900,6 +912,75 @@ server_item_types(Kind) when
 server_item_types(_) ->
     [].
 
+%% Calls may overlap, but every output consumes exactly one preceding call.
+validate_clocks(Items, Previous, Error, State) ->
+    Occupied = maps:from_list([{CallID, used} || #{<<"call_id">> := CallID} <- Previous]),
+    Calls = lists:foldl(
+        fun
+            (#{<<"type">> := Kind} = Item, Acc) when
+                Kind =:= <<"clock_call">>; Kind =:= <<"clock_call_output">>
+            ->
+                ID = maps:get(<<"call_id">>, Item, null),
+                require(text(ID), Error, State),
+                case Kind of
+                    <<"clock_call">> ->
+                        require(not maps:is_key(ID, Acc), Error, State),
+                        Acc#{ID => pending};
+                    _ ->
+                        require(
+                            maps:get(ID, Acc, missing) =:= pending andalso
+                                timestamp(maps:get(<<"output">>, Item, null)),
+                            Error,
+                            State
+                        ),
+                        Acc#{ID => complete}
+                end;
+            (#{<<"type">> := Kind} = Item, Acc) when
+                Kind =:= <<"current_time_reminder">>; Kind =:= <<"reasoning_deadline">>
+            ->
+                require(text(maps:get(<<"id">>, Item, null)), Error, State),
+                Valid =
+                    case Kind of
+                        <<"current_time_reminder">> ->
+                            timestamp(maps:get(<<"current_time">>, Item, null));
+                        _ ->
+                            timestamp(maps:get(<<"deadline">>, Item, null)) andalso
+                                lists:member(maps:get(<<"reason">>, Item, null), [
+                                    <<"activated">>, <<"turn_start">>, <<"updated">>
+                                ])
+                    end,
+                require(Valid, Error, State),
+                Acc;
+            (#{<<"call_id">> := ID}, Acc) ->
+                require(maps:get(ID, Acc, used) =:= used, Error, State),
+                Acc#{ID => used};
+            (_, Acc) ->
+                Acc
+        end,
+        Occupied,
+        Items
+    ),
+    require(not lists:member(pending, maps:values(Calls)), Error, State).
+
+timestamp(Value) when is_binary(Value) ->
+    case
+        re:run(
+            Value,
+            <<"^([0-9]{4})-([0-9]{2})-([0-9]{2})[Tt](?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:[.][0-9]+)?(?:Z|[+]00:00)\\z">>,
+            [{capture, all_but_first, binary}]
+        )
+    of
+        {match, [Y, M, D]} ->
+            Y =/= <<"0000">> andalso
+                calendar:valid_date(
+                    binary_to_integer(Y), binary_to_integer(M), binary_to_integer(D)
+                );
+        nomatch ->
+            false
+    end;
+timestamp(_) ->
+    false.
+
 -spec history([map()], map()) -> ok.
 history(History, State) ->
     require(
@@ -908,6 +989,7 @@ history(History, State) ->
         State
     ),
     {_, _} = history_ids(History),
+    validate_clocks(History, [], invalid_history, State),
     Defined = [
         maps:get(<<"id">>, Item)
      || Item <- History,
@@ -1039,7 +1121,16 @@ history(History, State) ->
                             lists:member(Role, [
                                 <<"user">>, <<"assistant">>, <<"system">>, <<"developer">>
                             ]) andalso
-                                (text(Content) orelse output(Content) =/= error orelse
+                                (text(Content) orelse
+                                    (output(Content) =/= error andalso
+                                        (Role =:= <<"user">> orelse
+                                            not lists:any(
+                                                fun
+                                                    (#{<<"type">> := <<"input_audio">>}) -> true;
+                                                    (_) -> false
+                                                end,
+                                                Content
+                                            ))) orelse
                                     (Role =:= <<"assistant">> andalso message_parts(Content))),
                         require(
                             ValidMessage orelse
@@ -1048,6 +1139,9 @@ history(History, State) ->
                             State
                         ),
                         {Calls, Returned};
+                    <<"configuration_update">> ->
+                        require(not maps:is_key(<<"tools">>, Item), invalid_history, State),
+                        {Calls, Returned};
                     Kind ->
                         case server_item_types(Kind) of
                             [] ->
@@ -1055,7 +1149,8 @@ history(History, State) ->
                                     lists:member(Kind, [
                                         <<"reasoning">>,
                                         <<"compaction">>,
-                                        <<"configuration_update">>,
+                                        <<"current_time_reminder">>,
+                                        <<"reasoning_deadline">>,
                                         <<"compaction_trigger">>
                                     ]),
                                     invalid_history,
@@ -1142,6 +1237,16 @@ output(Values) when is_list(Values) ->
 output(_) ->
     error.
 
+output_block(#{<<"type">> := <<"input_audio">>} = Part) ->
+    maps:keys(Part) --
+        [<<"type">>, <<"audio_url">>, <<"file_id">>, <<"format">>, <<"prompt_cache_breakpoint">>] =:=
+        [] andalso
+        valid_cache(maps:get(<<"prompt_cache_breakpoint">>, Part, null)) andalso
+        audio_source(
+            maps:find(<<"file_id">>, Part),
+            maps:find(<<"audio_url">>, Part),
+            maps:get(<<"format">>, Part, absent)
+        );
 output_block(#{<<"type">> := Kind} = Block) ->
     Allowed =
         case Kind of
@@ -1192,12 +1297,67 @@ output_block(#{<<"type">> := Kind} = Block) ->
                                 <<"auto">>, <<"low">>, <<"high">>
                             ])
                 end andalso
-                lists:member(maps:get(<<"prompt_cache_breakpoint">>, Block, null), [
-                    null, #{<<"mode">> => <<"explicit">>}
-                ])
+                valid_cache(maps:get(<<"prompt_cache_breakpoint">>, Block, null))
     end;
 output_block(_) ->
     false.
+
+valid_cache(null) ->
+    true;
+valid_cache(#{<<"mode">> := <<"explicit">>} = Cache) ->
+    maps:keys(Cache) -- [<<"mode">>, <<"ttl">>] =:= [] andalso
+        lists:member(maps:get(<<"ttl">>, Cache, <<"30m">>), [<<"30m">>, <<"12h">>]);
+valid_cache(_) ->
+    false.
+
+audio_source({ok, ID}, error, Format) ->
+    nonblank(ID) andalso audio_format(undefined, Format, undefined);
+audio_source(error, {ok, <<"data:", Rest/binary>>}, Format) when
+    byte_size(Rest) =< 50 * 1024 * 1024 - 5
+->
+    case binary:split(Rest, <<";base64,">>) of
+        [Mime, Payload] when byte_size(Payload) rem 4 =:= 0, byte_size(Payload) > 0 ->
+            Canonical =
+                case Mime of
+                    <<"audio/wave">> -> <<"audio/wav">>;
+                    <<"audio/x-wav">> -> <<"audio/wav">>;
+                    <<"audio/mp3">> -> <<"audio/mpeg">>;
+                    <<"audio/m4a">> -> <<"audio/mp4">>;
+                    <<"audio/x-m4a">> -> <<"audio/mp4">>;
+                    _ -> Mime
+                end,
+            Padding =
+                case binary:part(Payload, byte_size(Payload) - 2, 2) of
+                    <<"==">> -> 2;
+                    <<_, $=>> -> 1;
+                    _ -> 0
+                end,
+            audio_format(Canonical, Format, byte_size(Payload) div 4 * 3 - Padding) andalso
+                re:run(Payload, <<"^[A-Za-z0-9+/]+={0,2}\\z">>, [{capture, none}]) =:= match;
+        _ ->
+            false
+    end;
+audio_source(_, _, _) ->
+    false.
+
+audio_format(undefined, absent, _) ->
+    true;
+audio_format(Mime, absent, _) ->
+    container_format(Mime);
+audio_format(Mime, #{<<"type">> := T}, _) when Mime =/= undefined, Mime =/= T -> false;
+audio_format(_, #{<<"type">> := <<"audio/pcm">>, <<"sample_rate">> := Rate} = Format, Bytes) ->
+    map_size(Format) =:= 2 andalso is_integer(Rate) andalso Rate >= 8000 andalso Rate =< 48000 andalso
+        (Bytes =:= undefined orelse
+            (Bytes rem 2 =:= 0 andalso Bytes * 40 >= Rate andalso Bytes =< Rate * 2400));
+audio_format(_, #{<<"type">> := Type} = Format, _) ->
+    map_size(Format) =:= 1 andalso container_format(Type);
+audio_format(_, _, _) ->
+    false.
+
+container_format(Type) ->
+    lists:member(Type, [
+        <<"audio/wav">>, <<"audio/mpeg">>, <<"audio/mp4">>, <<"audio/webm">>, <<"audio/ogg">>
+    ]).
 
 message_parts(Parts) when is_list(Parts) ->
     lists:all(

@@ -23,6 +23,7 @@ See docs/CONTRACTS.md.
 -export([new/1, with_options/2, copy/2, is_closed/1, close/1, platform_headers/0]).
 -export([request/3, get/3, post/3, put/3, patch/3, delete/3]).
 -export([get_api_list/3]).
+-export([rate_limit_retry_budget/3]).
 
 -export_type([
     transport/0,
@@ -110,6 +111,14 @@ See docs/CONTRACTS.md.
 -spec new(options()) -> {ok, client()} | {error, error()}.
 new(Options) ->
     openai_client:new(Options).
+
+-doc "Derive a shared-context Client with a monotonic 429 retry deadline in milliseconds. Nested budgets only shorten the allowance.".
+-spec rate_limit_retry_budget(client(), non_neg_integer(), #{
+    max_saved_error_bytes => non_neg_integer()
+}) ->
+    {ok, client()} | {error, error()}.
+rate_limit_retry_budget(Client, Milliseconds, Options) ->
+    openai_client:rate_limit_retry_budget(Client, Milliseconds, Options).
 
 -doc "Derives immutable overrides sharing the original client context and close lifecycle.".
 -spec with_options(client(), copy_options()) -> {ok, client()} | {error, error()}.
@@ -199,8 +208,6 @@ request_checked(Client, Request, #{response_mode := Mode} = Options, Materialize
             Mode =:= responses orelse Mode =:= {raw, responses} orelse
             Mode =:= chat_completion orelse Mode =:= {raw, chat_completion} orelse
             Mode =:= {body, responses} orelse Mode =:= {body, chat_completion} orelse
-            Mode =:= completion orelse Mode =:= {raw, completion} orelse
-            Mode =:= {body, completion} orelse
             lists:member(Mode, [
                 beta_agent_event,
                 beta_response_event,
@@ -413,15 +420,6 @@ resource_mode(Mode) ->
         image_gen_event,
         image_edit_event,
         batch,
-        grader_run_response,
-        grader_validate_response,
-        permission_create_response,
-        permission_retrieve_response,
-        permission_list_response,
-        permission_delete_response,
-        fine_tuning_job,
-        fine_tuning_job_event,
-        fine_tuning_job_checkpoint,
         vector_store,
         vector_store_deleted,
         vector_store_search_response,
@@ -429,7 +427,6 @@ resource_mode(Mode) ->
         vector_store_file_deleted,
         file_content_response,
         vector_store_file_batch,
-        completion,
         container_create_response,
         container_list_response,
         container_retrieve_response,
@@ -521,6 +518,31 @@ resource_mode(Mode) ->
         beta_agent_event,
         beta_response_event,
         webhooks_create,
+        admin_text_watermarking,
+        admin_projects_text_watermarking,
+        admin_health_rule,
+        admin_health_rule_deleted,
+        admin_health_alert,
+        admin_health_rules_list,
+        beta_agents_memory_store,
+        beta_agents_memory_stores_list,
+        beta_agents_history_store,
+        beta_agents_history_stores_list,
+        beta_agents_history_store_deleted,
+        beta_agents_history_stores_sessions_list,
+        beta_agents_memory_note,
+        beta_agents_memory_notes_list,
+        beta_agents_memory_note_deleted,
+        beta_agents_outcome_evaluation,
+        beta_agents_outcome_evaluations_list,
+        admin_webhooks_create,
+        admin_webhooks_retrieve,
+        admin_webhooks_update,
+        admin_webhooks_list,
+        admin_webhooks_delete,
+        admin_webhooks_rotate_secret,
+        admin_webhooks_test,
+        admin_webhooks_event_types_list,
         webhooks_delete,
         webhooks_list,
         webhooks_retrieve,

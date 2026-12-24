@@ -1,0 +1,28 @@
+{
+  "definitions": [
+    {"params": {"type": "function", "name": "fixture", "description": {"$omit": true}, "parameters": {"type": "object", "properties": {"retained": {"type": "string", "default": null}}}}, "wire": {"type": "function", "name": "fixture", "parameters": {"type": "object", "properties": {"retained": {"type": "string", "default": null}}}}},
+    {"params": {"type": "file_search", "vector_store_ids": [], "max_num_results": {"$omit": true}}, "wire": {"type": "file_search", "vector_store_ids": []}},
+    {"params": {"type": "computer", "environment": "linux"}, "wire": {"type": "computer", "environment": "linux"}},
+    {"params": {"type": "computer_use_preview", "display_width": 8, "display_height": 4, "environment": "linux"}, "wire": {"type": "computer_use_preview", "display_width": 8, "display_height": 4, "environment": "linux"}},
+    {"params": {"type": "web_search", "filters": {"allowed_domains": {"$omit": true}}, "user_location": {"type": "approximate", "city": {"$omit": true}}, "image_settings": {"caption": true, "max_results": {"$omit": true}}}, "wire": {"type": "web_search", "filters": {}, "user_location": {"type": "approximate"}, "image_settings": {"caption": true}}},
+    {"params": {"type": "mcp", "server_label": "fixture", "server_url": "https://fixture.invalid/mcp", "allowed_tools": {"tool_names": ["fixture"], "read_only": {"$omit": true}}, "require_approval": {"always": {"tool_names": ["fixture"], "read_only": {"$omit": true}}, "never": {"$omit": true}}}, "wire": {"type": "mcp", "server_label": "fixture", "server_url": "https://fixture.invalid/mcp", "allowed_tools": {"tool_names": ["fixture"]}, "require_approval": {"always": {"tool_names": ["fixture"]}}}},
+    {"params": {"type": "code_interpreter", "container": {"type": "auto", "file_ids": [], "memory_limit": {"$omit": true}}}, "wire": {"type": "code_interpreter", "container": {"type": "auto", "file_ids": []}}},
+    {"params": {"type": "clock"}, "wire": {"type": "clock"}},
+    {"params": {"type": "programmatic_tool_calling"}, "wire": {"type": "programmatic_tool_calling"}},
+    {"params": {"type": "image_generation", "input_image_mask": {"file_id": "file_fixture", "image_url": {"$omit": true}}, "svg": {"model": "model_fixture", "reasoning": {"effort": {"$omit": true}}}}, "wire": {"type": "image_generation", "input_image_mask": {"file_id": "file_fixture"}, "svg": {"model": "model_fixture", "reasoning": {}}}},
+    {"params": {"type": "shell"}, "wire": {"type": "shell"}},
+    {"params": {"type": "custom", "name": "fixture", "description": {"$omit": true}}, "wire": {"type": "custom", "name": "fixture"}},
+    {"params": {"type": "namespace", "name": "fixture", "tools": [{"type": "function", "name": "nested", "description": {"$omit": true}}]}, "wire": {"type": "namespace", "name": "fixture", "tools": [{"type": "function", "name": "nested"}]}},
+    {"params": {"type": "tool_search"}, "wire": {"type": "tool_search"}},
+    {"params": {"type": "web_search_preview", "user_location": {"type": "approximate", "city": {"$omit": true}}}, "wire": {"type": "web_search_preview", "user_location": {"type": "approximate"}}},
+    {"params": {"type": "apply_patch"}, "wire": {"type": "apply_patch"}},
+    {"params": {"type": "video_read", "execution": "client"}, "wire": {"type": "video_read", "execution": "client"}}
+  ],
+  "references": [
+    {"params": {"type": "function", "name": "fixture", "namespace": {"$omit": true}}, "wire": {"type": "function", "name": "fixture"}},
+    {"params": {"type": "custom", "name": "fixture", "namespace": {"$omit": true}}, "wire": {"type": "custom", "name": "fixture"}},
+    {"params": {"type": "namespace", "name": "fixture"}, "wire": {"type": "namespace", "name": "fixture"}},
+    {"params": {"type": "mcp", "server_label": "fixture", "name": {"$omit": true}}, "wire": {"type": "mcp", "server_label": "fixture"}},
+    {"params": {"type": "clock"}, "wire": {"type": "clock"}}
+  ]
+}

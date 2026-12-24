@@ -30,6 +30,13 @@
     manager_recovery_data/1,
     handshake_reference/1
 ]).
+-export([manager_audio_reconnect_queue/1]).
+-export([manager_audio_during_flush/1]).
+-export([content_part_buffer_helpers/1]).
+-export([content_part_buffer_events/1]).
+-export([response_create_options/1]).
+-export([clock_output_events/1]).
+-export([video_output_events/1]).
 
 suite() -> [{timetrap, {seconds, 90}}].
 all() ->
@@ -50,14 +57,548 @@ all() ->
         manager_cleanup_errors,
         translation_finishing,
         manager_recovery_data,
-        handshake_reference
+        handshake_reference,
+        manager_audio_reconnect_queue,
+        manager_audio_during_flush,
+        content_part_buffer_helpers,
+        content_part_buffer_events,
+        response_create_options,
+        clock_output_events,
+        video_output_events
     ].
+
+-doc "Synthetic video item events cross stable/Beta WSS with nested defaults and string diagnostics; no video or device execution.".
+video_output_events(_) ->
+    Call = #{
+        <<"id">> => <<"video_fixture">>,
+        <<"call_id">> => <<"call_fixture">>,
+        <<"execution">> => <<"server">>
+    },
+    MetadataCall = Call#{<<"type">> => <<"video_metadata_call">>},
+    Metadata = #{
+        <<"duration_seconds">> => 1.0, <<"has_audio">> => true, <<"height">> => 4, <<"width">> => 8
+    },
+    MetadataOutput = Call#{
+        <<"type">> => <<"video_metadata_call_output">>, <<"output">> => Metadata
+    },
+    Read = Call#{<<"type">> => <<"video_read_call">>, <<"status">> => <<"completed">>},
+    Output = Call#{<<"type">> => <<"video_read_call_output">>, <<"status">> => <<"completed">>},
+    Rows = [
+        {MetadataCall, MetadataCall#{<<"file_id">> => null, <<"video_id">> => null}},
+        {MetadataOutput, MetadataOutput#{<<"output">> => Metadata#{<<"source_fps">> => null}}},
+        {Read,
+            maps:merge(
+                #{
+                    <<"compression">> => null,
+                    <<"end_seconds">> => null,
+                    <<"file_id">> => null,
+                    <<"frames">> => null,
+                    <<"modalities">> => null,
+                    <<"start_seconds">> => null,
+                    <<"video_id">> => null
+                },
+                Read
+            )},
+        {Output#{<<"output">> => #{}}, Output#{
+            <<"output">> => #{
+                <<"audio">> => null,
+                <<"frames">> => null,
+                <<"prompt_cache_breakpoint">> => null
+            }
+        }},
+        {Output#{<<"output">> => <<"synthetic diagnostic">>}, Output#{
+            <<"output">> => <<"synthetic diagnostic">>
+        }},
+        {Output, Output#{<<"output">> => null}}
+    ],
+    lists:foreach(
+        fun(Namespace) ->
+            with_connection(Namespace, #{}, fun(Connection, Peer, _) ->
+                Protocol = connection_module(Namespace),
+                lists:foreach(
+                    fun({Item, Expected}) ->
+                        lists:foreach(
+                            fun(Type) ->
+                                Data = #{
+                                    <<"type">> => Type,
+                                    <<"item">> => Item,
+                                    <<"output_index">> => 0,
+                                    <<"sequence_number">> => 1
+                                },
+                                Bytes = iolist_to_binary(json:encode(Data)),
+                                ok = Protocol:send_raw(Connection, {text, Bytes}),
+                                {ok, Event} = Protocol:recv(Connection, 2000),
+                                observed(Peer, {text, Bytes}),
+                                ?assertEqual(
+                                    item_agent_default(Namespace, Expected),
+                                    maps:get(
+                                        <<"item">>,
+                                        openai_response:to_map(Event, #{exclude_unset => false})
+                                    )
+                                ),
+                                ?assertEqual(Data, openai_response:source_data(Event)),
+                                ?assertEqual(Data, json:decode(openai_response:to_json(Event)))
+                            end,
+                            [<<"response.output_item.added">>, <<"response.output_item.done">>]
+                        )
+                    end,
+                    Rows
+                )
+            end)
+        end,
+        [responses, beta_responses]
+    ).
+
+-doc "Synthetic clock/deadline added/done events cross actual stable/Beta WSS connections and preserve typed item projections.".
+clock_output_events(_) ->
+    Items = [
+        #{
+            <<"id">> => <<"clock_fixture">>,
+            <<"type">> => <<"clock_call">>,
+            <<"call_id">> => <<"call_fixture">>
+        },
+        #{
+            <<"id">> => <<"clock_output_fixture">>,
+            <<"type">> => <<"clock_call_output">>,
+            <<"call_id">> => <<"call_fixture">>,
+            <<"output">> => <<"2026-12-24T00:00:00Z">>
+        },
+        #{
+            <<"id">> => <<"time_fixture">>,
+            <<"type">> => <<"current_time_reminder">>,
+            <<"current_time">> => <<"2026-12-24T00:00:00Z">>
+        },
+        #{
+            <<"id">> => <<"deadline_fixture">>,
+            <<"type">> => <<"reasoning_deadline">>,
+            <<"reason">> => <<"activated">>,
+            <<"deadline">> => <<"2026-12-25T00:00:00Z">>
+        }
+    ],
+    lists:foreach(
+        fun(Namespace) ->
+            with_connection(Namespace, #{}, fun(Connection, Peer, _) ->
+                Protocol = connection_module(Namespace),
+                lists:foreach(
+                    fun(Item) ->
+                        lists:foreach(
+                            fun(Type) ->
+                                Data = #{
+                                    <<"type">> => Type,
+                                    <<"item">> => Item,
+                                    <<"output_index">> => 0,
+                                    <<"sequence_number">> => 1
+                                },
+                                Bytes = iolist_to_binary(json:encode(Data)),
+                                ok = Protocol:send_raw(Connection, {text, Bytes}),
+                                {ok, Event} = Protocol:recv(Connection, 2000),
+                                observed(Peer, {text, Bytes}),
+                                ?assertEqual(
+                                    item_agent_default(Namespace, Item),
+                                    maps:get(
+                                        <<"item">>,
+                                        openai_response:to_map(Event, #{exclude_unset => false})
+                                    )
+                                ),
+                                ?assertEqual(Data, openai_response:source_data(Event)),
+                                ?assertEqual(Data, json:decode(openai_response:to_json(Event)))
+                            end,
+                            [<<"response.output_item.added">>, <<"response.output_item.done">>]
+                        )
+                    end,
+                    Items
+                )
+            end)
+        end,
+        [responses, beta_responses]
+    ).
+
+item_agent_default(beta_responses, Item) ->
+    Item#{<<"agent">> => maps:get(<<"agent">>, Item, null)};
+item_agent_default(_, Item) ->
+    Item.
+
+-doc "Stable and Beta create preserve new nested execution options on the actual WSS frame, including omission and null.".
+response_create_options(_) ->
+    lists:foreach(
+        fun(Namespace) ->
+            with_connection(Namespace, #{}, fun(Connection, Peer, _) ->
+                Protocol = connection_module(Namespace),
+                lists:foreach(
+                    fun({Params, Expected}) ->
+                        ok = Protocol:create(Connection, Params),
+                        {ok, Bytes} = Protocol:recv_bytes(Connection, 2000),
+                        ?assertEqual(
+                            Expected#{<<"type">> => <<"response.create">>}, json:decode(Bytes)
+                        ),
+                        observed(Peer, {text, Bytes})
+                    end,
+                    [
+                        {
+                            #{
+                                background_options => #{
+                                    completion_window => <<"2h">>, continuation_id => omit
+                                },
+                                storage_routing => #{routing_key => <<"fixture-key">>}
+                            },
+                            #{
+                                <<"background_options">> => #{<<"completion_window">> => <<"2h">>},
+                                <<"storage_routing">> => #{<<"routing_key">> => <<"fixture-key">>}
+                            }
+                        },
+                        {#{background_options => omit, storage_routing => undefined}, #{}},
+                        {#{background_options => null, storage_routing => null}, #{
+                            <<"background_options">> => null, <<"storage_routing">> => null
+                        }},
+                        {
+                            #{
+                                reasoning => #{
+                                    <<"experimental">> => #{
+                                        <<"persistent">> => #{
+                                            <<"deadline">> => <<"24h">>, <<"absent">> => omit
+                                        }
+                                    },
+                                    <<"effort">> => null
+                                }
+                            },
+                            #{
+                                <<"reasoning">> => #{
+                                    <<"experimental">> => #{
+                                        <<"persistent">> => #{
+                                            <<"deadline">> => <<"24h">>
+                                        }
+                                    },
+                                    <<"effort">> => null
+                                }
+                            }
+                        }
+                    ]
+                )
+            end)
+        end,
+        [responses, beta_responses]
+    ).
 
 init_per_testcase(_, Config) ->
     {ok, _} = application:ensure_all_started(openai),
     {ok, _} = application:ensure_all_started(cowboy),
     Config.
 end_per_testcase(_, _) -> ok = application:stop(openai).
+
+-doc "Synthetic content-buffer acknowledgements preserve nested PCM/encoded formats and stream defaults in both namespaces.".
+content_part_buffer_events(_) ->
+    Created = #{
+        <<"type">> => <<"content_part_buffer.created">>,
+        <<"buffer_id">> => <<"buffer_fixture">>,
+        <<"expires_at">> => 300
+    },
+    Rows = [
+        Created#{
+            <<"content">> => #{
+                <<"type">> => <<"input_audio">>,
+                <<"format">> => #{<<"type">> => <<"audio/wav">>}
+            }
+        },
+        Created#{
+            <<"content">> => #{
+                <<"type">> => <<"input_audio">>,
+                <<"format">> => #{<<"type">> => <<"audio/pcm">>, <<"sample_rate">> => 16000}
+            }
+        },
+        #{
+            <<"type">> => <<"content_part_buffer.appended">>,
+            <<"buffer_id">> => <<"buffer_fixture">>,
+            <<"expires_at">> => 300
+        },
+        #{<<"type">> => <<"content_part_buffer.deleted">>, <<"buffer_id">> => <<"buffer_fixture">>}
+    ],
+    lists:foreach(
+        fun(Namespace) ->
+            Module = connection_module(Namespace),
+            lists:foreach(
+                fun(Data) ->
+                    Bytes = iolist_to_binary(json:encode(Data)),
+                    {ok, Event} = Module:parse_event(Bytes),
+                    ?assertEqual({ok, Event}, Module:parse_event(Bytes)),
+                    ?assertEqual(Data, project(Event, #{})),
+                    Expected = Data#{<<"stream_id">> => null},
+                    ?assertEqual(Expected, project(Event, #{exclude_unset => false})),
+                    ?assertEqual(
+                        Expected,
+                        json:decode(openai_response:to_json(Event, #{exclude_unset => false}))
+                    ),
+                    ?assertEqual(Data, openai_response:source_data(Event))
+                end,
+                Rows
+            )
+        end,
+        [responses, beta_responses]
+    ).
+
+-doc "All stable/Beta content-buffer builders send exact local WSS JSON; invalid named Params emit no frame.".
+content_part_buffer_helpers(_) ->
+    lists:foreach(
+        fun({Namespace, Builder}) ->
+            with_connection(Namespace, #{}, fun(Connection, Peer, _) ->
+                Protocol = connection_module(Namespace),
+                Content = #{
+                    <<"type">> => <<"input_audio">>,
+                    <<"format">> => #{
+                        <<"type">> => <<"audio/pcm">>,
+                        <<"sample_rate">> => 16000,
+                        <<"absent">> => omit
+                    }
+                },
+                WireContent = #{
+                    <<"type">> => <<"input_audio">>,
+                    <<"format">> => #{
+                        <<"type">> => <<"audio/pcm">>, <<"sample_rate">> => 16000
+                    }
+                },
+                lists:foreach(
+                    fun({Method, Type, Params, Expected}) ->
+                        ok = apply(Builder, Method, [Connection, Params]),
+                        {ok, Bytes} = Protocol:recv_bytes(Connection, 2000),
+                        ?assertEqual(Expected#{<<"type">> => Type}, json:decode(Bytes)),
+                        observed(Peer, {text, Bytes}),
+                        ?assertMatch(
+                            {error, #{kind := invalid_argument}},
+                            apply(Builder, Method, [Connection, Params#{unknown_parameter => true}])
+                        ),
+                        ?assertMatch(
+                            {error, #{kind := invalid_argument}},
+                            apply(Builder, Method, [Connection, #{}])
+                        ),
+                        receive
+                            {fixture_ws, Peer, {text, _}} -> error(invalid_buffer_frame_sent)
+                        after 0 -> ok
+                        end
+                    end,
+                    [
+                        {create, <<"content_part_buffer.create">>,
+                            #{
+                                buffer_id => <<"buffer_fixture">>,
+                                content => Content,
+                                stream_id => omit
+                            },
+                            #{
+                                <<"buffer_id">> => <<"buffer_fixture">>,
+                                <<"content">> => WireContent
+                            }},
+                        {append, <<"content_part_buffer.append">>,
+                            #{
+                                buffer_id => <<"buffer_fixture">>,
+                                data => <<"AA==">>,
+                                stream_id => <<"lane_fixture">>
+                            },
+                            #{
+                                <<"buffer_id">> => <<"buffer_fixture">>,
+                                <<"data">> => <<"AA==">>,
+                                <<"stream_id">> => <<"lane_fixture">>
+                            }},
+                        {append, <<"content_part_buffer.append">>,
+                            #{buffer_id => <<"buffer_fixture">>, data => {bytes, <<1, 2, 3>>}}, #{
+                                <<"buffer_id">> => <<"buffer_fixture">>, <<"data">> => <<"AQID">>
+                            }},
+                        {delete, <<"content_part_buffer.delete">>,
+                            #{buffer_id => <<"buffer_fixture">>}, #{
+                                <<"buffer_id">> => <<"buffer_fixture">>
+                            }}
+                    ]
+                )
+            end)
+        end,
+        [
+            {responses, openai_responses_connection_content_part_buffer},
+            {beta_responses, openai_beta_responses_connection_content_part_buffer}
+        ]
+    ).
+
+-doc "A credential barrier holds flush deterministically; audio rejection preserves queued FIFO and subsequent ordinary open sends.".
+manager_audio_during_flush(_) ->
+    lists:foreach(
+        fun(Namespace) ->
+            with_fixture(fun(Client) ->
+                Parent = self(),
+                Module = manager_module(Namespace),
+                {ok, Gated} = openai:copy(Client, #{
+                    api_key => fun() ->
+                        Parent ! {audio_credentials_waiting, self()},
+                        receive
+                            release_audio_credentials -> <<"fake-audio-queue">>
+                        end
+                    end
+                }),
+                First = {text, <<"first">>},
+                Tail = {binary, <<"tail">>},
+                {Owner, Monitor} = spawn_monitor(fun() ->
+                    {ok, Manager} = Module:new(Gated, #{
+                        on_reconnecting => fun(_) -> null end, max_retries => 1
+                    }),
+                    ok = Module:send_raw(Manager, First),
+                    Parent ! {audio_manager, self(), Manager},
+                    receive
+                        open_audio_manager -> ok
+                    end,
+                    Parent ! {audio_manager_opened, self(), Module:open(Manager)},
+                    receive
+                        finish_audio_owner -> ok
+                    end
+                end),
+                Manager =
+                    receive
+                        {audio_manager, Owner, Handle} -> Handle
+                    after 2000 -> error(no_audio_manager)
+                    end,
+                Driver = driver(manager_connection(Manager)),
+                run_with_cleanup(
+                    fun() ->
+                        Owner ! open_audio_manager,
+                        Worker =
+                            receive
+                                {audio_credentials_waiting, Pid} -> Pid
+                            after 2000 -> error(no_audio_credentials)
+                            end,
+                        true = erlang:suspend_process(Owner),
+                        Worker ! release_audio_credentials,
+                        receive
+                            {fixture_ws, _, {request, _}} -> ok
+                        after 2000 -> error(no_audio_handshake)
+                        end,
+                        Peer =
+                            receive
+                                {fixture_ws, Ready, ready} -> Ready
+                            after 2000 -> error(no_audio_peer)
+                            end,
+                        await_manager_state(Driver, fun(State) ->
+                            maps:get(stage, State) =:= open
+                        end),
+                        ?assertEqual(true, maps:get(manager_flushing, sys:get_state(Driver))),
+                        Bad = {text, <<"{\"type\":\"content_part_buffer.create\"}">>},
+                        ?assertMatch(
+                            {error, #{kind := invalid_argument}}, Module:send_raw(Manager, Bad)
+                        ),
+                        ?assertEqual({ok, [First]}, Module:unsent_frames(Manager)),
+                        ok = Module:send_raw(Manager, Tail),
+                        true = erlang:resume_process(Owner),
+                        receive
+                            {audio_manager_opened, Owner, {ok, _}} -> ok
+                        after 3000 -> error(audio_flush_failed)
+                        end,
+                        observed(Peer, First),
+                        observed(Peer, Tail),
+                        ?assertEqual({ok, []}, Module:unsent_frames(Manager)),
+                        %% The same connection-local frame is allowed as an immediate send.
+                        ok = Module:send_raw(Manager, Bad),
+                        observed(Peer, Bad)
+                    end,
+                    [
+                        fun() ->
+                            try
+                                erlang:resume_process(Owner)
+                            catch
+                                error:badarg -> ok
+                            end
+                        end,
+                        fun() -> ok = Module:close(Manager) end,
+                        fun() ->
+                            Owner ! finish_audio_owner,
+                            receive
+                                {'DOWN', Monitor, process, Owner, _} -> ok
+                            after 3000 -> error(audio_owner_not_stopped)
+                            end
+                        end,
+                        fun() -> ok = openai:close(Gated) end
+                    ]
+                )
+            end)
+        end,
+        [responses, beta_responses]
+    ).
+
+-doc "Deferred Responses audio-buffer traffic is rejected only with active reconnect; raw JSON fallbacks and queue state are preserved.".
+manager_audio_reconnect_queue(_) ->
+    Forbidden =
+        [
+            #{<<"type">> => Type}
+         || Type <- [
+                <<"content_part_buffer.create">>,
+                <<"content_part_buffer.append">>,
+                <<"content_part_buffer.delete">>
+            ]
+        ] ++
+            [
+                #{
+                    <<"type">> => <<"response.create">>,
+                    <<"input">> => [
+                        #{<<"content">> => [#{<<"type">> => <<"content_part_buffer_reference">>}]}
+                    ]
+                }
+            ],
+    Allowed = [<<"not-json">>, <<"[]">>, <<"{\"type\":\"response.create\",\"input\":[]}">>, <<>>],
+    lists:foreach(
+        fun(Namespace) ->
+            with_fixture(fun(Client) ->
+                Module = manager_module(Namespace),
+                lists:foreach(
+                    fun({Options, Reject}) ->
+                        lists:foreach(
+                            fun(FrameKind) ->
+                                {ok, Manager} = Module:new(Client, Options),
+                                try
+                                    BadFrames = [
+                                        {FrameKind, iolist_to_binary(json:encode(Event))}
+                                     || Event <- Forbidden
+                                    ],
+                                    lists:foreach(
+                                        fun(Frame) ->
+                                            case Reject of
+                                                true ->
+                                                    ?assertMatch(
+                                                        {error, #{kind := invalid_argument}},
+                                                        Module:send_raw(Manager, Frame)
+                                                    );
+                                                false ->
+                                                    ok = Module:send_raw(Manager, Frame)
+                                            end
+                                        end,
+                                        BadFrames
+                                    ),
+                                    GoodFrames = [{FrameKind, Bytes} || Bytes <- Allowed],
+                                    lists:foreach(
+                                        fun(Frame) ->
+                                            ok = Module:send_raw(Manager, Frame)
+                                        end,
+                                        GoodFrames
+                                    ),
+                                    Expected =
+                                        case Reject of
+                                            true -> GoodFrames;
+                                            false -> BadFrames ++ GoodFrames
+                                        end,
+                                    ?assertEqual({ok, Expected}, Module:unsent_frames(Manager)),
+                                    receive
+                                        {fixture_ws, _, {request, _}} ->
+                                            error(eager_manager_connection)
+                                    after 0 -> ok
+                                    end
+                                after
+                                    ok = Module:close(Manager)
+                                end
+                            end,
+                            [text, binary]
+                        )
+                    end,
+                    [
+                        {#{on_reconnecting => fun(_) -> null end, max_retries => 1}, true},
+                        {#{on_reconnecting => fun(_) -> null end, max_retries => 0}, false},
+                        {#{}, false}
+                    ]
+                )
+            end)
+        end,
+        [responses, beta_responses]
+    ).
 
 -doc "All58 public builders, required/all/null kwargs, binary/atom named keys, exact unchanged pinned sync/async serializer output, and safe validation before writes.".
 nested_reference(Config) ->

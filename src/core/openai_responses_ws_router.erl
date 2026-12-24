@@ -34,6 +34,7 @@
     limits := limits(),
     isolate := boolean(),
     lanes := map(),
+    default => map(),
     order := [null | binary()],
     events := non_neg_integer(),
     bytes := non_neg_integer(),
@@ -121,6 +122,11 @@ register(Stream, #{lanes := Lanes, limits := Limits, ended := Ended} = State) ->
                 error => null,
                 closed_epoch => null,
                 in_flight => false,
+                buffers => 0,
+                steers => 0,
+                ambiguous => 0,
+                pending_ids => undefined,
+                preceding => 0,
                 received => 0,
                 consumed => 0,
                 accumulator => accumulator()
@@ -172,7 +178,111 @@ dispatch(State, Event, Bytes, Size) ->
             {ok, Map} -> Map;
             _ -> #{}
         end,
-    dispatch_data(State, Event, Data, Bytes, Size).
+    Updated =
+        case Data of
+            #{<<"type">> := <<"response.steer.accepted">>} ->
+                steer_reply(State);
+            #{<<"type">> := <<"response.steer.failed">>} ->
+                case maps:get(<<"steer">>, Data, null) of
+                    #{<<"id">> := ID} when ID =/= null -> State;
+                    _ -> steer_reply(State)
+                end;
+            _ ->
+                State
+        end,
+    dispatch_data(Updated, Event, Data, Bytes, Size).
+
+steer_reply(#{default := #{steers := Count} = Default} = State) when Count > 0 ->
+    put(null, reconcile(Default#{steers := Count - 1}), State);
+steer_reply(State) ->
+    State.
+
+reconcile(#{ambiguous := 0} = Lane) ->
+    Lane;
+reconcile(#{buffers := B, steers := S, ambiguous := A} = Lane) ->
+    Remaining = B + S - A,
+    case Remaining > 0 andalso B > 0 andalso S > 0 of
+        true ->
+            Lane;
+        false ->
+            Lane#{
+                buffers := min(B, Remaining),
+                steers := min(S, Remaining),
+                ambiguous := 0,
+                steer_failed => S > 0 orelse maps:get(steer_failed, Lane, false)
+            }
+    end.
+
+buffer_reply(#{buffers := Count, preceding := Prior} = Lane) ->
+    reconcile(Lane#{buffers := max(0, Count - 1), preceding := max(0, Prior - 1)}).
+
+control(#{<<"type">> := Kind}, Lane) when
+    Kind =:= <<"content_part_buffer.created">>;
+    Kind =:= <<"content_part_buffer.appended">>;
+    Kind =:= <<"content_part_buffer.deleted">>
+->
+    {buffer_reply(Lane), false};
+control(#{<<"type">> := <<"error">>, <<"error">> := Error} = Data, Lane) when is_map(Error) ->
+    case maps:get(<<"sequence_number">>, Data, null) of
+        null -> control_error(Error, Lane);
+        _ -> {Lane#{pending_ids := undefined}, false}
+    end;
+control(#{<<"type">> := Kind}, Lane) when
+    Kind =:= <<"response.created">>;
+    Kind =:= <<"response.completed">>;
+    Kind =:= <<"response.failed">>;
+    Kind =:= <<"response.incomplete">>
+->
+    {Lane#{pending_ids := undefined}, false};
+control(_, Lane) ->
+    {Lane, false}.
+
+control_error(Error, #{pending_ids := IDs, steers := S, buffers := B} = Lane) ->
+    Earlier =
+        case IDs of
+            undefined -> B;
+            _ -> maps:get(preceding, Lane)
+        end,
+    Details = maps:get(<<"details">>, Error, null),
+    Param = maps:get(<<"param">>, Error, null),
+    Buffer =
+        is_map(Details) orelse Param =:= <<"buffer_id">> orelse
+            maps:get(<<"code">>, Error, null) =:= <<"buffer_not_found">>,
+    ID =
+        case Details of
+            #{<<"buffer_id">> := Value} -> Value;
+            _ -> null
+        end,
+    Referenced =
+        is_list(IDs) andalso IDs =/= [] andalso
+            (not is_binary(ID) orelse lists:member(ID, IDs)),
+    Steer =
+        case Param of
+            <<"input.", _/binary>> -> true;
+            <<"input[", _/binary>> -> true;
+            _ -> lists:member(Param, [<<"input">>, <<"previous_response_id">>])
+        end,
+    Shared = lists:member(Param, [null, <<"type">>, <<"stream_id">>]),
+    BufferField =
+        case Param of
+            <<"content.", _/binary>> -> true;
+            _ -> Param =:= <<"content">> orelse Param =:= <<"data">>
+        end,
+    Misaligned = maps:get(<<"misalignment">>, Error, null) =/= null,
+    case true of
+        _ when Buffer, Earlier =:= 0, Referenced -> {Lane#{pending_ids := undefined}, false};
+        _ when Buffer -> {buffer_reply(Lane), true};
+        _ when Misaligned -> {Lane#{pending_ids := undefined}, false};
+        _ when S > 0, IDs =:= undefined, (Steer orelse (Shared andalso Earlier =:= 0)) ->
+            {reconcile(Lane#{steers := S - 1, steer_failed => maps:get(in_flight, Lane)}), true};
+        _ when Earlier =:= 0 -> {Lane#{pending_ids := undefined}, false};
+        _ when S > 0, Shared ->
+            {reconcile(Lane#{ambiguous := maps:get(ambiguous, Lane) + 1}), true};
+        _ when not BufferField, not Shared ->
+            {Lane#{pending_ids := undefined}, false};
+        _ ->
+            {buffer_reply(Lane), true}
+    end.
 
 dispatch_data(State, Event, Data, Bytes, Size) ->
     Stream0 = maps:get(<<"stream_id">>, Data, null),
@@ -218,8 +328,13 @@ enqueue(Stream, Lane, Event, Data, _Bytes, Size, #{limits := Limits, isolate := 
             Created =
                 maps:get(<<"stream_id">>, Data, null) =:= Stream andalso
                     maps:get(<<"type">>, Data, null) =:= <<"response.created">>,
-            New = Lane#{
-                queue := maps:get(queue, Lane) ++ [{Event, Data, Size}],
+            {Accounted, Control} =
+                case maps:get(<<"stream_id">>, Data, null) of
+                    Stream -> control(Data, Lane);
+                    _ -> {Lane, false}
+                end,
+            New = Accounted#{
+                queue := maps:get(queue, Lane) ++ [{Event, Data, Size, Control}],
                 bytes := maps:get(bytes, Lane) + Size,
                 received := maps:get(received, Lane) +
                     case Created of
@@ -282,13 +397,13 @@ pop(State, Token) ->
         {_, #{error := Error}} when is_map(Error) -> {error, Error};
         {_, #{closed := true}} ->
             failure(closed);
-        {Stream, #{queue := [{Event, Data, Size} | Rest]} = Lane} ->
+        {Stream, #{queue := [{Event, Data, Size, Control} | Rest]} = Lane} ->
             Ready = State#{
                 events := maps:get(events, State) - 1, bytes := maps:get(bytes, State) - Size
             },
             Consumed = Lane#{queue := Rest, bytes := maps:get(bytes, Lane) - Size},
             New =
-                case maps:get(<<"stream_id">>, Data, null) =:= Stream of
+                case not Control andalso maps:get(<<"stream_id">>, Data, null) =:= Stream of
                     false ->
                         Consumed;
                     true ->
@@ -338,6 +453,8 @@ final(State, Token) ->
             failure(closed);
         {_, #{error := Error}} when is_map(Error) -> {error, Error};
         {_, #{accumulator := #{error := Error}}} when is_map(Error) -> {error, Error};
+        {_, #{steer_failed := true}} ->
+            failure(api_error);
         {_, #{accumulator := #{final := Final}, received := Received, consumed := Consumed}} when
             Final =/= null, Received =< Consumed
         ->
@@ -348,21 +465,59 @@ final(State, Token) ->
             pending
     end.
 
--spec prepare(state(), reference(), boolean()) -> {ok, state()} | {error, openai:error()}.
+-spec prepare(state(), reference(), {create, binary()} | buffer | steer) ->
+    {ok, state()} | {error, openai:error()}.
 prepare(#{ended := true}, _, _) ->
     failure(closed);
-prepare(State, Token, Create) ->
+prepare(State, Token, Command) ->
     case find(Token, State) of
         error ->
             failure(closed);
         {_, #{closed := true}} ->
             failure(closed);
-        {_, #{in_flight := true}} when Create -> failure(busy);
-        {Stream, Lane} when Create ->
-            {ok, put(Stream, Lane#{accumulator := accumulator(), in_flight := true}, State)};
+        {_, #{ambiguous := N}} when N > 0, Command =/= steer -> failure(busy);
+        {_, #{in_flight := true}} when is_tuple(Command) -> failure(busy);
+        {_, #{steers := S}} when S > 0, is_tuple(Command) -> failure(busy);
+        {Stream, Lane} when is_tuple(Command) ->
+            {create, Bytes} = Command,
+            Data = json:decode(Bytes),
+            IDs = [
+                maps:get(<<"buffer_id">>, Part, null)
+             || #{<<"content">> := Content} <- list_value(maps:get(<<"input">>, Data, [])),
+                #{<<"type">> := <<"content_part_buffer_reference">>} = Part <- list_value(Content)
+            ],
+            case lists:all(fun(ID) -> is_binary(ID) andalso ID =/= <<>> end, IDs) of
+                false ->
+                    failure(invalid_argument);
+                true ->
+                    {ok,
+                        put(
+                            Stream,
+                            Lane#{
+                                accumulator := accumulator(),
+                                in_flight := true,
+                                preceding := maps:get(buffers, Lane),
+                                pending_ids := IDs,
+                                steer_failed => false
+                            },
+                            State
+                        )}
+            end;
+        {Stream, Lane} when Command =:= buffer ->
+            {ok, put(Stream, Lane#{buffers := maps:get(buffers, Lane) + 1}, State)};
         _ ->
-            {ok, State}
+            case maps:get(default, State) of
+                #{closed := true} ->
+                    failure(closed);
+                #{pending_ids := undefined, ambiguous := 0, steers := S} = Default ->
+                    {ok, put(null, Default#{steers := S + 1}, State)};
+                _ ->
+                    failure(busy)
+            end
     end.
+
+list_value(Value) when is_list(Value) -> Value;
+list_value(_) -> [].
 
 -spec reconnected(state(), term()) -> state().
 reconnected(#{lanes := Lanes, order := Order} = State, Epoch) ->
@@ -372,7 +527,20 @@ reconnected(#{lanes := Lanes, order := Order} = State, Epoch) ->
         end,
         Lanes
     ),
-    State#{lanes := Kept, order := [ID || ID <- Order, maps:is_key(ID, Kept)], epoch := Epoch}.
+    Reset = maps:map(
+        fun(_, Lane) ->
+            Lane#{
+                buffers := 0, steers := 0, ambiguous := 0, pending_ids := undefined, preceding := 0
+            }
+        end,
+        Kept
+    ),
+    State#{
+        lanes := Reset,
+        default => maps:get(null, Reset, maps:get(default, State)),
+        order := [ID || ID <- Order, maps:is_key(ID, Kept)],
+        epoch := Epoch
+    }.
 
 -spec finish(state(), null | openai:error()) -> state().
 finish(State, Error) ->

@@ -218,7 +218,10 @@ prepare_directory(Client, Selection, Options) ->
             ok = options(Options),
             #{root := Root, destination := Destination, include := Patterns} = Selection,
             true = is_list(Patterns) andalso Patterns =/= [],
-            {ok, #file_info{type = directory}} = file:read_link_info(Root),
+            {ok, #file_info{type = directory, inode = Inode, major_device = Device}} =
+                file:read_link_info(Root),
+            Directory = #file_info{type = directory, inode = Inode, major_device = Device},
+            ok = check_directory(filename:absname(Root), Directory),
             WildcardRoot = unicode:characters_to_list(Root, file:native_name_encoding()),
             ok = destination(<<Destination/binary, "/a">>),
             Files = lists:foldl(
@@ -252,6 +255,7 @@ prepare_directory(Client, Selection, Options) ->
                 Patterns
             ),
             true = map_size(Files) > 0,
+            ok = check_directory(Root, Directory),
             {ok, Files}
         catch
             _:_ -> invalid()
@@ -260,6 +264,12 @@ prepare_directory(Client, Selection, Options) ->
         {ok, FilesToPrepare} -> prepare(Client, FilesToPrepare, Options);
         Error -> Error
     end.
+
+check_directory(Path, #file_info{inode = Inode, major_device = Device}) ->
+    {ok, #file_info{type = directory, inode = Inode, major_device = Device}} = file:read_link_info(
+        Path
+    ),
+    ok.
 
 -spec no_links(file:name_all(), [file:name_all()]) -> ok.
 no_links(_, []) ->

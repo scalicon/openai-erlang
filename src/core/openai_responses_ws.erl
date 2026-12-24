@@ -79,6 +79,7 @@ operation(Namespace, create) when Namespace =:= stable; Namespace =:= beta ->
     Common = [
         access_programs,
         background,
+        background_options,
         context_management,
         conversation,
         generate,
@@ -100,6 +101,7 @@ operation(Namespace, create) when Namespace =:= stable; Namespace =:= beta ->
         reasoning,
         safety_identifier,
         service_tier,
+        storage_routing,
         store,
         stream,
         stream_id,

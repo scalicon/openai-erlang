@@ -35,6 +35,8 @@ clean(Options) ->
                         trust_env,
                         protocols,
                         event_hooks,
+                        on_retry,
+                        on_call_finished,
                         tls,
                         transport_limits
                     ]))
@@ -55,6 +57,8 @@ validate(Options, Specific) ->
         trust_env,
         protocols,
         event_hooks,
+        on_retry,
+        on_call_finished,
         proxy,
         proxy_resolver,
         transport_limits,

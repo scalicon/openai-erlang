@@ -6,6 +6,7 @@
 -moduledoc "Internal buffered retry policy. Clock and jitter inputs are explicit; no waiting or I/O.".
 
 -export([valid/1, eligible/2, delay_ms/4, numeric/2, date_delay/2]).
+-export([retry_after/2]).
 
 -type hint() :: absent | nonfinite | excessive | number().
 -type result() :: openai_http:result().
@@ -143,7 +144,6 @@ number(Sign, Digits, Exponent, Scale) ->
                     <<First, ".", Fraction/binary, "e", (integer_to_binary(Order))/binary>>
                 )
             of
-                Float when Float > 120000 / Scale, Sign =:= 1 -> excessive;
                 Float -> Sign * Float * Scale
             catch
                 error:badarg -> overflow(Sign);
