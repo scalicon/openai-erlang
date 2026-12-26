@@ -20,12 +20,17 @@
 %% Native discovery carries one auth owner/view while recursive profile traversal
 %% retains its own visited set; executable/MFA gates are unchanged.
 
+-type target() :: {pid(), reference()} | undefined | {select, {pid(), reference()} | undefined}.
+-type acquisition() :: {ok, acquired()} | {error, openai:error()}.
+
+-doc "Start a refresh using the configured provider chain.".
 -spec refresh(openai_providers:definition(), map()) -> {ok, map()} | {error, openai:error()}.
 refresh(#{name := bedrock} = Definition, State) ->
     refresh(Definition, State, undefined, undefined);
 refresh(_, _) ->
     failure(unsupported_option).
 
+-doc "Refresh the selected provider under the caller's timeout and ownership rules.".
 -spec refresh(
     openai_providers:definition(),
     map(),
@@ -57,6 +62,8 @@ refresh(#{name := bedrock, source := Source}, State, Target, View) ->
 refresh(_, _, _, _) ->
     failure(unsupported_option).
 
+%% Dispatch credential acquisition to the configured source.
+-spec acquire(map(), map(), target(), reference() | undefined) -> acquisition().
 acquire(_, #{type := aws_remote} = State, Target, View) ->
     remote(State, Target, View);
 acquire(_, #{type := aws_env}, _, _) ->
@@ -105,6 +112,7 @@ acquire(Source, _, Target, View) ->
             end
     end.
 
+-doc "Resolve the AWS region from configuration and environment.".
 -spec region(map()) -> {ok, binary()} | {error, openai:error()}.
 region(Source) ->
     try
@@ -119,6 +127,8 @@ region(Source) ->
         _:_ -> failure(credential_provider_failed)
     end.
 
+%% Select the AWS profile used for discovery.
+-spec profile(map()) -> {binary(), boolean()}.
 profile(#{type := aws_profile, profile := Profile}) ->
     {Profile, true};
 profile(_) ->
@@ -131,11 +141,15 @@ profile(_) ->
         false
     }.
 
+%% Locate the profile in the shared AWS configuration.
+-spec config_profile(nonempty_binary()) -> nonempty_binary().
 config_profile(<<"default">>) ->
     <<"default">>;
 config_profile(Profile) ->
     <<"profile ", Profile/binary>>.
 
+%% Collect the static credentials provided by the environment.
+-spec environment() -> absent | {ok, acquired()}.
 environment() ->
     case env("AWS_ACCESS_KEY_ID", <<>>) of
         <<>> ->
@@ -156,6 +170,7 @@ environment() ->
             }}
     end.
 
+%% Resolve profile credentials while tracking nested role lookups.
 -spec profile_credentials(binary(), map(), auth_owner(), [binary()]) ->
     {ok, acquired()} | {error, openai:error()}.
 profile_credentials(Profile, Config, #{target := Target, view := View}, Visited) ->
@@ -191,6 +206,7 @@ profile_credentials(Profile, Config, #{target := Target, view := View}, Visited)
             end
     end.
 
+%% Acquire source credentials and exchange them for the configured role.
 -spec role(binary(), map(), auth_owner(), [binary()]) ->
     {ok, acquired()} | {error, openai:error()}.
 role(Profile, Full, #{target := Target, view := View}, Visited) ->
@@ -261,6 +277,8 @@ role(Profile, Full, #{target := Target, view := View}, Visited) ->
             end
     end.
 
+%% Run the remote credential exchange for the selected provider.
+-spec remote(map(), target(), reference() | undefined) -> acquisition().
 remote(State, {select, Target}, View) ->
     case maps:get(mode, State) of
         metadata ->
@@ -282,16 +300,23 @@ remote(State, Target, View) ->
     end,
     remote_state(State, Target, View).
 
+%% Find the recipient for source selection updates.
+-spec selection_target(target()) -> {select, {pid(), reference()} | undefined}.
 selection_target({select, _} = Target) ->
     Target;
 selection_target(Target) ->
     {select, Target}.
 
+%% Keep selection notifications scoped to the acquisition call.
+-spec with_sink(map(), undefined | {pid(), reference(), reference()}) -> map().
 with_sink(#{type := aws_remote} = State, Sink) ->
     State#{source_sink => Sink};
 with_sink(State, _) ->
     State.
 
+%% Retain refresh state for the chosen remote provider.
+-spec remote_state(map(), {pid(), reference()} | undefined, reference() | undefined) ->
+    acquisition().
 remote_state(_, undefined, _) ->
     failure(unsupported_option);
 remote_state(#{mode := login, config := C, cache_file := File} = State, Target, View) ->
@@ -388,12 +413,19 @@ mfa_fields(#{<<"mfa_serial">> := Serial, mfa_token_provider := Callback} = Confi
 mfa_fields(_, State) ->
     {[], State}.
 
+%% Copy optional credential fields when present.
+-spec optional_fields(#{binary() => term()}, nonempty_list({binary(), binary()})) ->
+    [{binary(), binary()}].
 optional_fields(C, Keys) ->
     [{Wire, V} || {Key, Wire} <- Keys, V <- [maps:get(Key, C, null)], is_binary(V)].
 
+%% Generate a role session name when none is configured.
+-spec session_name() -> <<_:64, _:_*8>>.
 session_name() ->
     <<"botocore-session-", (integer_to_binary(erlang:system_time(second)))/binary>>.
 
+%% Resolve the SSO session referenced by the selected profile.
+-spec sso(map(), target(), reference() | undefined) -> acquisition().
 sso(Full, Target, View) ->
     Session = maps:get(<<"sso_session">>, Full, null),
     {C, CacheKey} =
@@ -430,24 +462,34 @@ sso(Full, Target, View) ->
 
 -ifdef(TEST).
 
+%% Merge the test source overrides into the credential lookup configuration.
+-spec source_config(map(), #{binary() => binary() | map()}) -> map().
 source_config(Source, Config) ->
     maps:merge(
         Config, maps:with([test_home, test_metadata_peer, source_sink, mfa_token_provider], Source)
     ).
 
+%% Read SSO cache files relative to the configured fixture home.
+-spec sso_home(map()) -> string().
 sso_home(Config) ->
     maps:get(test_home, Config, default_home()).
 
 -else.
 
+%% Prepare the source profile used to assume a role.
+-spec source_config(map(), map()) -> map().
 source_config(Source, Config) ->
     maps:merge(Config, maps:with([source_sink, mfa_token_provider], Source)).
 
+%% Find the SSO token cache under the selected home directory.
+-spec sso_home(map()) -> string().
 sso_home(_) ->
     default_home().
 
 -endif.
 
+%% Continue with lower priority profile credential sources.
+-spec lower_profile(map(), map(), target(), reference() | undefined) -> acquisition().
 lower_profile(#{<<"login_session">> := Session} = Full, _, Target, View) ->
     Directory =
         case os:getenv("AWS_LOGIN_CACHE_DIRECTORY") of
@@ -476,6 +518,8 @@ lower_profile(Full, Config, Target, View) ->
             end
     end.
 
+%% Resolve instance or container metadata credentials.
+-spec metadata(default | ecs | imds, map(), target(), reference() | undefined) -> acquisition().
 metadata(_, _, undefined, _) ->
     failure(unsupported_option);
 metadata(Mode, Config, Target, View) ->
@@ -491,6 +535,8 @@ metadata(Mode, Config, Target, View) ->
             remote(#{type => aws_remote, mode => metadata, config => Source}, Target, View)
     end.
 
+%% Check the legacy credential file selected by the environment.
+-spec legacy() -> absent | {ok, acquired()}.
 legacy() ->
     case os:getenv("AWS_CREDENTIAL_FILE") of
         false ->
@@ -518,6 +564,8 @@ legacy() ->
             end
     end.
 
+%% List the default Boto credential file locations.
+-spec boto_files() -> absent | {ok, acquired()}.
 boto_files() ->
     Paths =
         case os:getenv("BOTO_CONFIG") of
@@ -526,6 +574,8 @@ boto_files() ->
         end,
     boto_files(Paths).
 
+%% Search the supplied Boto files for credentials.
+-spec boto_files([file:filename_all()]) -> absent | {ok, acquired()}.
 boto_files([]) ->
     absent;
 boto_files([Path | Rest]) ->
@@ -545,6 +595,8 @@ boto_files([Path | Rest]) ->
             error(credential_file_unavailable)
     end.
 
+%% Resolve home and environment references in a configured path.
+-spec expand(binary() | string()) -> binary() | string().
 expand(Path) ->
     Expanded = expand_variables(unicode:characters_to_list(Path)),
     case Expanded of
@@ -552,6 +604,8 @@ expand(Path) ->
         _ -> Expanded
     end.
 
+%% Expand environment references embedded in the path.
+-spec expand_variables(string()) -> string().
 expand_variables([]) ->
     [];
 expand_variables([$$, ${ | Rest]) ->
@@ -577,6 +631,8 @@ expand_variables([$$ | Rest]) ->
 expand_variables([C | Rest]) ->
     [C | expand_variables(Rest)].
 
+%% Read a variable name and retain the unconsumed path.
+-spec variable(string(), nonempty_string()) -> string().
 variable(Name, Original) ->
     case Name of
         [] ->
@@ -588,6 +644,8 @@ variable(Name, Original) ->
             end
     end.
 
+%% Construct credentials from static key material.
+-spec static(map()) -> absent | {ok, acquired()}.
 static(Config) ->
     case maps:get(<<"aws_access_key_id">>, Config, <<>>) of
         <<>> ->
@@ -612,12 +670,16 @@ static(Config) ->
             }}
     end.
 
+%% Interpret an optional credential expiration.
+-spec expiry(null | binary()) -> infinity | integer().
 expiry(null) ->
     infinity;
 expiry(Value) ->
     At = calendar:rfc3339_to_system_time(binary_to_list(Value), [{unit, millisecond}]),
     erlang:monotonic_time(millisecond) + At - erlang:system_time(millisecond).
 
+%% Read the selected credentials or configuration file.
+-spec file(nonempty_list($A..$Z | $_), nonempty_list(1..127)) -> binary().
 file(Environment, Relative) ->
     Path =
         case os:getenv(Environment) of
@@ -630,6 +692,8 @@ file(Environment, Relative) ->
         {error, _} -> erlang:error(credential_file_unavailable)
     end.
 
+%% Determine the default directory for user credentials.
+-spec default_home() -> string().
 default_home() ->
     case os:getenv("HOME") of
         false ->
@@ -639,6 +703,8 @@ default_home() ->
             Home
     end.
 
+%% Check whether the requested profile section exists.
+-spec has_section(binary(), nonempty_binary()) -> boolean().
 has_section(Bytes, Wanted) ->
     lists:any(
         fun(Line) ->
@@ -651,6 +717,7 @@ has_section(Bytes, Wanted) ->
     ).
 
 %% Keep nested profile/service dictionaries nested, never credential aliases.
+-spec section(binary(), binary()) -> #{binary() => binary() | map()}.
 section(Bytes, Wanted) ->
     {_, Result, _, _} = lists:foldl(
         fun(Line0, {Current, Acc, Parent, Seen}) ->
@@ -707,12 +774,16 @@ section(Bytes, Wanted) ->
     ),
     Result.
 
+%% Split a configuration assignment into key and value.
+-spec ini_pair(binary()) -> {binary(), binary()}.
 ini_pair(Line) ->
     [K, V] = re:split(Line, <<"[=:]">>, [{parts, 2}, {return, binary}]),
     Key = string:lowercase(string:trim(K)),
     true = Key =/= <<>>,
     {Key, string:trim(V)}.
 
+%% Normalize the profile section header.
+-spec section_name(binary()) -> binary().
 section_name(Rest) ->
     true = byte_size(Rest) > 0 andalso binary:last(Rest) =:= $],
     Name = binary:part(Rest, 0, byte_size(Rest) - 1),
@@ -724,6 +795,8 @@ section_name(Rest) ->
             Name
     end.
 
+%% Extract per-service settings from the shared configuration.
+-spec service_config(map(), binary()) -> map().
 service_config(C, Bytes) ->
     case maps:find(<<"services">>, C) of
         {ok, Name} when is_binary(Name) ->
@@ -738,17 +811,24 @@ service_config(C, Bytes) ->
             C
     end.
 
+%% Fall back when an environment variable is missing or empty.
+-spec nonempty_env(nonempty_list($A..$Z | $_ | $0..$9), binary() | null) -> binary() | null.
 nonempty_env(Name, Default) ->
     case env(Name, Default) of
         <<>> -> Default;
         Value -> Value
     end.
 
+%% Read an optional environment setting with a default.
+-spec env(nonempty_string(), binary() | null) -> binary() | null.
 env(Name, Default) ->
     case os:getenv(Name) of
         false -> Default;
         Value -> unicode:characters_to_binary(Value)
     end.
 
+%% Report provider failure without leaking credential values.
+-spec failure(credential_provider_failed | unsupported_option) ->
+    {error, #{kind := credential_provider_failed | unsupported_option, message := <<_:368>>}}.
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Native credential acquisition did not complete">>}}.

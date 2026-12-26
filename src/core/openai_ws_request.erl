@@ -9,6 +9,7 @@
 
 -export_type([options/0, prepared/0]).
 
+-doc "Model, query and header settings for a WebSocket handshake.".
 -type options() :: #{
     model => binary() | omit | undefined,
     call_id => binary() | omit | undefined,
@@ -30,6 +31,7 @@
     total_timeout_ms => openai_timeout:duration() | undefined
 }.
 
+-doc "Resolved WebSocket handshake target and request settings.".
 -type prepared() :: #{
     wire_headers => [{binary(), binary()}],
     url := binary(),
@@ -46,6 +48,7 @@
 
 -type failure() :: {error, openai:error()}.
 
+-doc "Reject WebSocket URLs that cannot use the verified transport.".
 -spec valid_url(term()) -> boolean().
 valid_url(null) ->
     true;
@@ -70,10 +73,12 @@ valid_url(URL) when is_binary(URL) ->
 valid_url(_) ->
     false.
 
+-doc "Equivalent to `prepare(Config, Options, realtime)`.".
 -spec prepare(openai_client:config(), options()) -> {ok, prepared()} | failure().
 prepare(Config, Options) ->
     prepare(Config, Options, realtime).
 
+%% Build the handshake URL and headers before opening a socket.
 -doc false.
 -spec prepare(openai_client:config(), options(), openai_ws_event_schema:namespace()) ->
     {ok, prepared()} | failure().
@@ -233,6 +238,7 @@ prepare(Config0, Options0, Namespace) ->
         _:_ -> failure(invalid_argument)
     end.
 
+-doc "Merge connection headers with client and request defaults.".
 -spec headers(openai_client:config(), binary() | null, #{
     headers := openai_request:headers(), _ => _
 }) ->
@@ -271,6 +277,8 @@ headers(Config, Key, #{headers := Extra}) ->
     %% Admin-only/empty-provider may reach the configured WS endpoint unauthenticated.
     openai_request:merge_headers([Auth, Defaults, Extra]).
 
+%% Add the model selector to the handshake query.
+-spec add_model(options(), [{binary(), term()}]) -> [{binary(), term()}].
 add_model(Options, Extra) ->
     case maps:get(model, Options, omit) of
         V when V =:= omit; V =:= undefined -> pairs(Extra);
@@ -283,9 +291,14 @@ add_model(Options, Extra) ->
             error(badarg)
     end.
 
+%% Replace an existing option with its per-handshake value.
+-spec replace(binary(), binary(), [{binary(), binary() | omit | undefined}]) ->
+    nonempty_list({binary(), term()}).
 replace(K, V, Pairs) ->
     [{N, X} || {N, X} <- pairs(Pairs), N =/= K] ++ [{K, V}].
 
+%% Resolve handshake query precedence before encoding.
+-spec ws_query(openai_request:query_defaults(), binary(), openai_request:query()) -> binary().
 ws_query(Defaults, Raw, Extra) ->
     {ok, Checked} = openai_request:merge_query(#{}, Extra),
     E = [{K, V} || {K, V} <- pairs(Checked), V =/= undefined],
@@ -295,6 +308,8 @@ ws_query(Defaults, Raw, Extra) ->
     Encoded = lists:append([extra_item(K, V) || {K, V} <- E]),
     iolist_to_binary(uri_string:compose_query(merge_encoded(B1, Encoded))).
 
+%% Validate one extra query entry.
+-spec extra_item(binary(), term()) -> [{binary(), binary()}].
 extra_item(_, omit) ->
     [];
 extra_item(K, null) ->
@@ -304,27 +319,40 @@ extra_item(K, List) when is_list(List) ->
 extra_item(K, V) ->
     decode(openai_request:encode_query([{K, V}])).
 
+%% Merge additional query parameters with an existing encoded query.
+-spec merge_encoded([{binary(), term()}], [{binary(), term()}]) -> [{binary(), term()}].
 merge_encoded(Left, Right) ->
     [{K, V} || {K, V} <- Left, not lists:keymember(K, 1, Right)] ++ Right.
 
+%% Split the encoded query into key and value pairs.
+-spec pairs(openai_request:query()) -> [{binary(), term()}].
 pairs(Map) when is_map(Map) ->
     lists:sort(maps:to_list(Map));
 pairs(List) ->
     List.
 
+%% Decode an escaped query component.
+-spec decode(binary()) -> [{binary(), binary() | true}] | {error, atom(), term()}.
 decode(<<>>) ->
     [];
 decode(Binary) when is_binary(Binary) ->
     uri_string:dissect_query(Binary).
 
+%% Convert a WebSocket URL to the corresponding HTTPS origin.
+-spec as_https(uri_string:uri_map()) -> binary().
 as_https(U) ->
     URL = uri_string:recompose(U#{scheme => <<"https">>}),
     true = is_binary(URL),
     URL.
 
+%% Return a sanitized handshake configuration error.
+-spec failure(invalid_argument | unsupported_option) ->
+    {error, #{kind := invalid_argument | unsupported_option, message := <<_:408>>}}.
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Invalid or unsupported Realtime connection settings">>}}.
 
+%% Resolve the session endpoint relative to the selected base URL.
+-spec session_path(options(), binary()) -> binary().
 session_path(Options, Suffix) ->
     ID = maps:get(session_id, Options),
     true = is_binary(ID),

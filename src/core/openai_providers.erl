@@ -11,6 +11,7 @@
 -export_type([provider/0, vertex_options/0, bedrock_options/0, definition/0, mfa_token_provider/0]).
 
 -type optional_binary() :: binary() | null | undefined.
+-doc "Endpoint, project and Google credential discovery for Vertex.".
 -type vertex_options() :: #{
     project => optional_binary(),
     location => optional_binary(),
@@ -19,7 +20,9 @@
     credentials => map() | openai_auth:auth() | null | undefined
 }.
 %% Opt-in, noninteractive MFA: device ARN in; secret token binary out.
+-doc "Application callback returning the MFA token for the requested serial number.".
 -type mfa_token_provider() :: fun((binary()) -> binary()).
+-doc "AWS region and credential sources for Bedrock.".
 -type bedrock_options() :: #{
     mfa_token_provider => mfa_token_provider() | null | undefined,
     endpoint => mantle | runtime | null | undefined,
@@ -33,6 +36,7 @@
     profile => optional_binary(),
     credential_provider => fun(() -> openai_sigv4:credentials()) | null | undefined
 }.
+-doc "Resolved provider authentication and routing policy for request preparation.".
 -type definition() :: #{
     name := vertex | bedrock | azure,
     adapter_options => map(),
@@ -47,6 +51,7 @@
     region => binary() | null,
     region_source => explicit | environment | profile | null
 }.
+-doc "Provider selection supplied when constructing a client.".
 -opaque provider() :: {openai_provider, reference(), definition()}.
 
 -doc "Capture Vertex routing and a lazy token/Google credential source without invoking it.".
@@ -152,6 +157,7 @@ adapter(Definition) ->
     {openai_provider, make_ref(), Definition}.
 
 %% Internal decomposition of an opaque factory value, never an extensible hook.
+-doc "Recover a validated provider definition from its opaque handle.".
 -spec definition(provider()) -> {ok, definition()} | {error, openai:error()}.
 definition({openai_provider, Ref, #{name := Name, base_url := _, source := _} = Definition}) when
     is_reference(Ref), (Name =:= vertex orelse Name =:= bedrock orelse Name =:= azure)
@@ -160,6 +166,7 @@ definition({openai_provider, Ref, #{name := Name, base_url := _, source := _} = 
 definition(_) ->
     failure().
 
+-doc "Resolve routing and credentials before starting provider requests.".
 -spec configure(provider()) -> {ok, definition()} | {error, openai:error()}.
 configure(Provider) ->
     case definition(Provider) of
@@ -198,6 +205,7 @@ configure(Provider) ->
     end.
 
 %% Final wire validation precedes every credential callback or native lookup.
+-doc "Reject endpoints outside the provider’s allowed origin before signing.".
 -spec preflight(definition(), openai_request:wire()) -> ok | {error, openai:error()}.
 preflight(#{name := Name, base_url := Base}, #{url := URL, headers := Headers}) ->
     try
@@ -229,6 +237,7 @@ preflight(#{name := Name, base_url := Base}, #{url := URL, headers := Headers}) 
         _:_ -> failure()
     end.
 
+-doc "Apply the selected provider’s credentials to the final wire request.".
 -spec authorize(
     definition(),
     openai_request:wire(),
@@ -323,19 +332,27 @@ authorize(#{name := Name}, #{headers := Headers} = Wire, Token) when is_binary(T
 authorize(_, _, _) ->
     credential_failure().
 
+%% Extract a normalized scheme, host and port for credential isolation.
+-spec origin(binary()) -> {binary(), binary(), inet:port_number()}.
 origin(URL) ->
     #{scheme := Scheme, host := Host} = U = uri_string:parse(URL),
     {string:lowercase(Scheme), string:lowercase(Host), maps:get(port, U, 443)}.
 
+%% Get the wall-clock timestamp for signing.
+-spec timestamp() -> binary().
 timestamp() ->
     {{Y, M, D}, {H, I, S}} = calendar:universal_time(),
     iolist_to_binary(io_lib:format("~4..0B~2..0B~2..0BT~2..0B~2..0B~2..0BZ", [Y, M, D, H, I, S])).
 
+%% Report unavailable provider credentials without including token values.
+-spec credential_failure() -> {error, #{kind := credential_provider_failed, message := <<_:296>>}}.
 credential_failure() ->
     {error, #{
         kind => credential_provider_failed, message => <<"Provider credential resolution failed">>
     }}.
 
+%% Construct the regional Vertex endpoint from the configured project and location.
+-spec vertex_url(vertex_options()) -> binary().
 vertex_url(Options) ->
     Project = truthy(optional_binary(project, Options), env("GOOGLE_CLOUD_PROJECT")),
     Location = truthy(optional_binary(location, Options), env("GOOGLE_CLOUD_LOCATION")),
@@ -349,6 +366,7 @@ vertex_url(Options) ->
     <<"https://", Host/binary, "/v1/projects/", Project/binary, "/locations/", Location/binary,
         "/publishers/openai/v1">>.
 
+%% Resolve an explicit runtime endpoint or the regional default.
 -spec bedrock_base(map()) -> binary() | null.
 bedrock_base(Options) ->
     Given =
@@ -377,6 +395,8 @@ bedrock_base(Options) ->
             uri_string:recompose(URL#{path => Root})
     end.
 
+%% Choose the Bedrock bearer or AWS credential source.
+-spec bedrock_source(bedrock_options()) -> #{type := atom(), atom() => term()}.
 bedrock_source(Options) ->
     Access = optional_binary(access_key_id, Options),
     Secret = optional_binary(secret_access_key, Options),
@@ -421,6 +441,24 @@ bedrock_source(Options) ->
             #{type => aws_default}
     end.
 
+%% Resolve signing region from explicit options, environment or endpoint.
+-spec bedrock_region(bedrock_options(), binary() | null, #{
+    type :=
+        aws_default
+        | aws_profile
+        | aws_provider
+        | aws_static
+        | bearer
+        | environment_bearer
+        | token_provider,
+    callback => null | fun(() -> binary() | map()),
+    credentials => #{
+        access_key_id := binary(), secret_access_key := binary(), session_token := binary() | null
+    },
+    mfa_token_provider => mfa_token_provider() | null,
+    profile => binary() | null,
+    token => binary() | null
+}) -> {binary() | null, environment | explicit | null}.
 bedrock_region(Options, Base, #{type := Type}) ->
     case optional_binary(region, Options) of
         null ->
@@ -443,18 +481,22 @@ bedrock_region(Options, Base, #{type := Type}) ->
             {Region, explicit}
     end.
 
--spec region(binary() | null) -> ok.
+%% Validate a region before including it in a service hostname.
+-spec region(nonempty_binary() | null) -> ok.
 region(null) ->
     ok;
 region(Region) ->
     match(Region, <<"^[a-z]{2,8}(?:-[a-z0-9]+)+-[0-9]+$">>).
 
+%% Construct the Bedrock service endpoint for the selected region and route.
+-spec bedrock_url(mantle | runtime, nonempty_binary()) -> <<_:64, _:_*8>>.
 bedrock_url(mantle, Region) ->
     <<"https://bedrock-mantle.", Region/binary, ".api.aws/openai/v1">>;
 bedrock_url(runtime, Region) ->
     {Suffix, _} = runtime_suffix(Region),
     <<"https://bedrock-runtime.", Region/binary, ".", Suffix/binary, "/openai/v1">>.
 
+%% Separate the regional runtime prefix from its DNS suffix.
 -spec runtime_suffix(binary()) -> {binary(), binary()}.
 runtime_suffix(<<"cn-", _/binary>>) ->
     {<<"amazonaws.com.cn">>, <<"api.amazonwebservices.com.cn">>};
@@ -471,6 +513,7 @@ runtime_suffix(<<"us-isof-", _/binary>>) ->
 runtime_suffix(_) ->
     {<<"amazonaws.com">>, <<"api.aws">>}.
 
+%% Validate and normalize an explicit provider endpoint.
 -spec canonical_endpoint(binary() | null) -> null | {mantle | runtime, binary()}.
 canonical_endpoint(null) ->
     null;
@@ -501,6 +544,7 @@ canonical_endpoint(Base) ->
             null
     end.
 
+%% Require a service root without ambiguous path or authority components.
 -doc false.
 -spec root_url(binary()) -> binary().
 root_url(Value) ->
@@ -518,6 +562,8 @@ root_url(Value) ->
     check(is_integer(Port) andalso Port > 0 andalso Port =< 65535),
     Value.
 
+%% Reject unknown provider configuration keys.
+-spec keys(vertex_options() | bedrock_options(), [atom()]) -> ok.
 keys(Options, Allowed) ->
     check(is_map(Options)),
     check(
@@ -529,12 +575,15 @@ keys(Options, Allowed) ->
         )
     ).
 
+%% Read an optional field while respecting omission.
+-spec optional(atom(), vertex_options() | bedrock_options()) -> term().
 optional(Key, Options) ->
     case maps:get(Key, Options, null) of
         undefined -> null;
         Value -> Value
     end.
 
+%% Require a binary when an optional provider string is supplied.
 -spec optional_binary(atom(), map()) -> binary() | null.
 optional_binary(Key, Options) ->
     Value = optional(Key, Options),
@@ -545,12 +594,14 @@ optional_binary(Key, Options) ->
     ),
     Value.
 
+%% Check callback arity for a supplied provider function.
 -spec optional_fun(atom(), map()) -> fun(() -> term()) | null.
 optional_fun(Key, Options) ->
     Value = optional(Key, Options),
     check(Value =:= null orelse is_function(Value, 0)),
     Value.
 
+%% Read a nonempty environment setting as bytes.
 -spec env(string()) -> binary() | null.
 env(Name) ->
     case os:getenv(Name) of
@@ -558,6 +609,7 @@ env(Name) ->
         Value -> unicode:characters_to_binary(Value)
     end.
 
+%% Resolve a boolean setting with a supplied default.
 -spec truthy(binary() | null, binary() | null) -> binary() | null.
 truthy(null, Fallback) ->
     Fallback;
@@ -566,27 +618,34 @@ truthy(<<>>, Fallback) ->
 truthy(Value, _) ->
     Value.
 
+%% Reject surrounding whitespace in provider identifiers.
 -spec trimmed(binary() | null) -> binary() | null.
 trimmed(null) ->
     null;
 trimmed(Value) ->
     truthy(string:trim(Value), null).
 
+%% Accept an absent credential or a nonempty value.
 -spec nonempty_or_null(binary() | null) -> ok.
 nonempty_or_null(null) ->
     ok;
 nonempty_or_null(Value) ->
     check(string:trim(Value) =/= <<>>).
 
+%% Require the endpoint component to match its expected pattern.
+-spec match(nonempty_binary(), nonempty_binary()) -> ok.
 match(Value, Pattern) ->
     check(is_binary(Value)),
     check(re:run(Value, Pattern) =/= nomatch).
 
+%% Stop provider construction when a prerequisite fails.
+-spec check(true) -> ok.
 check(true) ->
     ok;
 check(false) ->
     throw(invalid).
 
+%% Normalize validation failures without leaking provider configuration.
 -spec protect(fun(() -> {ok, provider()})) -> {ok, provider()} | {error, openai:error()}.
 protect(Fun) ->
     try
@@ -595,6 +654,7 @@ protect(Fun) ->
         _:_ -> failure()
     end.
 
+%% Return a safe error for an unsupported provider configuration.
 -spec failure() -> {error, openai:error()}.
 failure() ->
     {error, #{kind => invalid_argument, message => <<"Invalid provider configuration">>}}.

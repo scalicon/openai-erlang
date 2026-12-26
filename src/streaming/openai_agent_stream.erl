@@ -9,9 +9,11 @@
 
 -export_type([params/0, runtime/0, result/0, partial_result/0, handler/0]).
 
+-doc "Explicit application handler for a session tool call.".
 -type handler() :: fun(
     (#{binary() => openai_request:json_value()}) -> binary() | map() | list() | null
 ).
+-doc "Initial session input and tool execution settings.".
 -type params() :: #{
     input := binary() | [map()],
     text_format => openai_parsing:descriptor() | null,
@@ -19,6 +21,7 @@
     on_tool_error => fun((map()) -> term()) | null,
     idempotency_key => binary()
 }.
+-doc "Session tool handlers and settings retained for event processing.".
 -type runtime() :: #{
     client := openai:client(),
     session_id := binary() | undefined,
@@ -28,12 +31,14 @@
     options := openai_request:resource_options(),
     high_level := boolean()
 }.
+-doc "Collected turn data after terminal event processing.".
 -type result() :: #{
     turn := map(),
     messages := [map()],
     output_text := binary(),
     parsed := [{[binary() | non_neg_integer()], openai_partial_json:value()}]
 }.
+-doc "Data collected before the turn or its tool processing failed.".
 -type partial_result() :: #{
     turn := map() | null,
     messages := [map()],
@@ -58,6 +63,7 @@
     result => result()
 }.
 
+%% Open a session event stream with the selected workflow options.
 -doc false.
 -spec open(openai:client(), binary(), params(), openai_request:resource_options()) ->
     {ok, openai_stream:stream()} | failure().
@@ -127,6 +133,7 @@ open(Client, SessionID, Params, Options) ->
             Error
     end.
 
+%% Subscribe to session events using the supplied client and settings.
 -spec subscribe(runtime(), map()) -> {ok, openai_stream:stream()} | failure().
 subscribe(#{client := Client, session_id := SessionID, options := Options} = Runtime, Event) ->
     case openai_beta_agents_sessions_events:stream(Client, SessionID, #{}, Options) of
@@ -157,6 +164,7 @@ subscribe(#{client := Client, session_id := SessionID, options := Options} = Run
             Error
     end.
 
+%% Prepare tool handlers, submission policy and result collection state.
 -spec runtime(openai:client(), binary() | undefined, map(), openai_request:resource_options()) ->
     runtime().
 runtime(Client, SessionID, Params, Options) ->
@@ -202,6 +210,7 @@ runtime(Client, SessionID, Params, Options) ->
         high_level => false
     }.
 
+%% Construct headers for the initial session request.
 -spec headers(openai_request:resource_options()) -> openai_request:headers().
 headers(Options) ->
     case maps:get(extra_headers, Options, null) of
@@ -210,6 +219,7 @@ headers(Options) ->
         Values -> Values
     end.
 
+%% Filter workflow settings out of the HTTP request options.
 -spec request_options(openai_request:resource_options()) -> openai_request:resource_options().
 request_options(Options) ->
     Options#{extra_headers => internal_headers(Options)}.
@@ -226,6 +236,7 @@ internal_headers(Options) ->
         string:lowercase(Header) =/= <<"idempotency-key">>
     ].
 
+%% Submit initial input and create the stream for the session.
 -doc false.
 -spec create(
     openai:client(), openai_request:resource_endpoint(), map(), openai_request:resource_options()
@@ -287,6 +298,7 @@ create(Client, Endpoint, Params, Options) ->
             Error
     end.
 
+%% Normalize workflow options before comparing or applying them.
 -spec canonical_config(map()) -> map().
 canonical_config(Config) ->
     maps:fold(
@@ -303,17 +315,20 @@ canonical_config(Config) ->
         Config
     ).
 
+%% Attach workflow state to the stream before reading events.
 -spec configure(openai:result(), runtime()) -> openai:result().
 configure({ok, Value}, Runtime) ->
     openai_response:configure_agent_stream({ok, Value}, Runtime);
 configure(Error, _) ->
     Error.
 
+%% Equivalent to `openai_stream:as_agents(Stream, Runtime)`.
 -doc false.
 -spec bind(openai_stream:stream(), runtime()) -> openai_stream:stream().
 bind(Stream, Runtime) ->
     openai_stream:as_agents(Stream, Runtime).
 
+%% Initialize turn tracking and optional result collection.
 -spec new_state(runtime()) -> state().
 new_state(Runtime) ->
     #{
@@ -331,6 +346,7 @@ new_state(Runtime) ->
         ended => false
     }.
 
+%% Select the event protocol for the current session.
 -spec protocol(openai_stream:stream()) -> {ok, map()} | failure().
 protocol(Stream) ->
     case openai_stream:state(Stream) of
@@ -351,6 +367,7 @@ protocol(Stream) ->
             Error
     end.
 
+-doc "Enable result collection before consuming events needed for the final snapshot.".
 -spec with_result_collection(openai_stream:stream()) -> {ok, openai_stream:stream()} | failure().
 with_result_collection(Stream) ->
     case protocol(Stream) of
@@ -365,6 +382,7 @@ with_result_collection(Stream) ->
             Error
     end.
 
+%% Pull one session event and handle pending tool work under the stream owner's control.
 -doc false.
 -spec next(openai_stream:stream()) -> openai_stream:result().
 next(Stream) ->
@@ -382,6 +400,7 @@ next(Stream) ->
             Error
     end.
 
+%% Read until an event is available or the session reaches a terminal boundary.
 -spec read(openai_stream:stream(), map()) -> openai_stream:result().
 read(Stream, #{agents := State} = Protocol) ->
     case openai_stream:raw_next(Stream) of
@@ -438,6 +457,7 @@ read(Stream, #{agents := State} = Protocol) ->
             end_error(Stream, Protocol, Error)
     end.
 
+%% Return the event after storing the latest workflow state.
 -spec deliver(openai_stream:stream(), map(), state()) -> openai_stream:result().
 deliver(Stream, Event, #{boundary := Boundary, runtime := #{high_level := HighLevel}}) ->
     Cleanup =
@@ -457,6 +477,7 @@ deliver(Stream, Event, #{boundary := Boundary, runtime := #{high_level := HighLe
             Error
     end.
 
+%% Preserve collected data when event processing ends with an error.
 -spec end_error(openai_stream:stream(), map(), openai:error()) -> failure().
 end_error(Stream, #{agents := State} = Protocol, Error) ->
     _ = openai_stream:state(Stream, Protocol#{
@@ -469,6 +490,7 @@ end_error(Stream, #{agents := State} = Protocol, Error) ->
             {error, Cleanup#{original_result => {error, Error}, partial_result => partial(State)}}
     end.
 
+%% Apply an event to turn state before reporting it to the caller.
 -spec accept(map(), state()) -> state() | duplicate.
 accept(Event, State) ->
     EventID = maps:get(<<"event_id">>, Event, undefined),
@@ -487,6 +509,7 @@ accept(Event, State) ->
             collect(Event, State#{started := true, recent := RecentIDs})
     end.
 
+%% Update the optional result snapshot for the current turn.
 -spec collect(map(), state()) -> state().
 collect(Event, #{boundary := true} = State) ->
     pending(Event, State);
@@ -552,6 +575,7 @@ collect(Event, State) ->
         end,
     snapshot_limit(pending(Event, New)).
 
+%% Check retained data against the configured snapshot limit.
 -spec snapshot_limit(state()) -> state().
 snapshot_limit(#{collect := true, runtime := #{options := Options}} = State) ->
     Limits =
@@ -572,6 +596,7 @@ snapshot_limit(#{collect := true, runtime := #{options := Options}} = State) ->
 snapshot_limit(State) ->
     State.
 
+%% Collect the current message for the final result.
 -spec message(map(), state()) -> state().
 message(
     #{<<"item">> := Item, <<"output_index">> := Index},
@@ -604,6 +629,7 @@ message(
 message(_, State) ->
     State.
 
+%% Track outstanding tool requests by call identifier.
 -spec pending(map(), state()) -> state().
 pending(
     #{
@@ -631,6 +657,7 @@ pending(
 pending(_, State) ->
     State.
 
+%% Dispatch a pending call only to its registered handler.
 -spec dispatch(openai_stream:stream(), state()) -> ok | failure().
 dispatch(_, #{pending := undefined}) ->
     ok;
@@ -645,6 +672,7 @@ dispatch(Stream, #{pending := #{session_id := SessionID, call := Call}, runtime 
             Error
     end.
 
+%% Invoke the application handler without leaking private callback data.
 -spec invoke(map(), runtime()) -> map().
 invoke(
     #{
@@ -702,6 +730,7 @@ invoke(
             Base#{<<"success">> => false, <<"error">> => <<"Tool handler failed.">>}
     end.
 
+%% Retain the tool result until it can be submitted.
 -spec stage(arguments | execution | output, fun(() -> term())) -> term().
 stage(Stage, Callback) ->
     try
@@ -710,6 +739,7 @@ stage(Stage, Callback) ->
         Class:Reason -> throw({callback_failure, Stage, {Class, Reason}})
     end.
 
+%% Submit a tool result using its own attempt budget and idempotency key.
 -spec submit(#{runtime := runtime(), session_id := binary(), event := map(), key := binary()}, [
     100 | 300 | 600 | done
 ]) -> ok | failure().
@@ -752,6 +782,10 @@ submit(
             Error
     end.
 
+-doc """
+Drain the turn and release network resources. Read the cached outcome until the owner closes
+the cursor.
+""".
 -spec get_final_result(openai_stream:stream()) -> {ok, result()} | failure().
 get_final_result(Stream) ->
     case with_result_collection(Stream) of
@@ -759,6 +793,7 @@ get_final_result(Stream) ->
         Error -> Error
     end.
 
+%% Resolve the final outcome using the current turn and collected data.
 -spec final(openai_stream:stream()) -> {ok, result()} | failure().
 final(Stream) ->
     case protocol(Stream) of
@@ -804,6 +839,7 @@ final(Stream) ->
             Error
     end.
 
+%% Finish stream I/O and retain the immutable result on the cursor.
 -spec cache_result(openai_stream:stream(), map()) -> {ok, result()} | failure().
 cache_result(Stream, #{agents := State} = Protocol) ->
     case outcome(State) of
@@ -820,6 +856,7 @@ cache_result(Stream, #{agents := State} = Protocol) ->
             Error
     end.
 
+%% Recognize a failure before the normal terminal boundary.
 -spec early_outcome(state()) -> ok | failed | cancelled | requires_action.
 early_outcome(#{failed := true}) ->
     failed;
@@ -841,6 +878,7 @@ early_outcome(#{required_actions := Actions, runtime := #{handlers := Handlers}}
         false -> ok
     end.
 
+%% Classify a completed, failed or incomplete turn.
 -spec outcome(state()) -> {ok, result()} | failure().
 outcome(
     #{
@@ -863,6 +901,7 @@ outcome(#{turn := #{<<"status">> := <<"cancelled">>}} = State) ->
 outcome(State) ->
     failure(incomplete, State).
 
+%% Apply the configured result parser to the collected output.
 -spec parse_result(result(), undefined | openai_parsing:descriptor(), state()) ->
     {ok, result()} | failure().
 parse_result(Result, Format, State) ->
@@ -893,6 +932,7 @@ parse(
 parse(_, _) ->
     failure(invalid_argument).
 
+%% Validate the parsed value before returning a successful result.
 -spec validated_result(result(), undefined | openai_parsing:descriptor()) -> result().
 validated_result(Result, undefined) ->
     Result;
@@ -914,6 +954,7 @@ validated_result(#{messages := Messages} = Result, #{parse := Validator}) ->
     ],
     Result#{parsed := [{[<<"output_parsed">>], hd(Values)}]}.
 
+%% Gather the available turn data for an error result.
 -spec partial(state()) -> partial_result().
 partial(#{turn := Turn, messages := Messages}) ->
     Sorted = [Message || {_, _, Message} <- lists:sort(maps:values(Messages))],
@@ -941,6 +982,7 @@ partial(#{turn := Turn, messages := Messages}) ->
         parsed => []
     }.
 
+%% Generate an independent idempotency key for a submission.
 -spec key() -> <<_:288>>.
 key() ->
     <<Prefix:48, _:4, Middle:12, _:2, Suffix:62>> = crypto:strong_rand_bytes(16),
@@ -948,6 +990,7 @@ key() ->
     <<First:8/binary, Second:4/binary, Third:4/binary, Fourth:4/binary, Last:12/binary>> = Hex,
     <<First/binary, "-", Second/binary, "-", Third/binary, "-", Fourth/binary, "-", Last/binary>>.
 
+%% Construct a workflow failure without private callback state.
 -spec failure(collection_started_late | invalid_argument | session_not_idle) ->
     {error, #{
         kind := collection_started_late | invalid_argument | session_not_idle, message := <<_:232>>
@@ -955,6 +998,7 @@ key() ->
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Agent stream operation failed">>}}.
 
+%% Attach available partial data to the workflow failure.
 -spec failure(atom(), state()) -> failure().
 failure(Kind, State) ->
     {error, #{

@@ -3,7 +3,7 @@
 
 -module(openai_realtime_calls).
 
--moduledoc "Finite realtime.calls resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on realtime.calls: accept, create, hangup, refer, reject. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([
     accept/3, accept/4, create/2, create/3, hangup/2, hangup/3, refer/3, refer/4, reject/3, reject/4
@@ -11,9 +11,17 @@
 
 -export_type([options/0, accept_params/0, create_params/0, refer_params/0, reject_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: type.
+-doc """
+Request fields for the accept operation, separate from transport settings. Supported keys
+include `type`, `audio`, `include`, `instructions`.
+""".
 -type accept_params() :: #{
     type => binary() | omit | undefined,
     audio => realtime_audio_config_param__realtime_audio_config_param() | omit | undefined,
@@ -48,6 +56,10 @@
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: sdp.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `sdp`, `session`.
+""".
 -type create_params() :: #{
     sdp => binary() | omit | undefined,
     session =>
@@ -57,11 +69,19 @@
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: target_uri.
+-doc """
+Request fields for the refer operation, separate from transport settings. Supported keys
+include `target_uri`.
+""".
 -type refer_params() :: #{
     target_uri => binary() | omit | undefined,
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the reject operation, separate from transport settings. Supported keys
+include `status_code`.
+""".
 -type reject_params() :: #{
     status_code => integer() | omit | undefined,
     binary() => openai_request:named_value()
@@ -330,11 +350,15 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `accept(Client, CallId, Params, #{})`.".
 -spec accept(openai:client(), binary(), accept_params()) -> openai:result().
 accept(Client, CallId, Params) ->
     accept(Client, CallId, Params, #{}).
 
--doc "POST /realtime/calls/{call_id}/accept; required Params type; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /realtime/calls/{call_id}/accept`. Use bearer authentication and supply `type`. In Body
+mode, close the handle after use.
+""".
 -spec accept(openai:client(), binary(), accept_params(), options()) -> openai:result().
 accept(Client, CallId, Params, Options) ->
     openai_request:resource_call(
@@ -371,11 +395,15 @@ accept(Client, CallId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(Client, Params) ->
     create(Client, Params, #{}).
 
--doc "POST /realtime/calls; required Params sdp; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /realtime/calls`. Use bearer authentication and supply `sdp`. In Body mode, close the
+handle after use.
+""".
 -spec create(openai:client(), create_params(), options()) -> openai:result().
 create(Client, Params, Options) ->
     openai_request:resource_call(
@@ -397,11 +425,15 @@ create(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `hangup(Client, CallId, #{})`.".
 -spec hangup(openai:client(), binary()) -> openai:result().
 hangup(Client, CallId) ->
     hangup(Client, CallId, #{}).
 
--doc "POST /realtime/calls/{call_id}/hangup; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /realtime/calls/{call_id}/hangup`. Use bearer authentication. In Body mode, close the
+handle after use.
+""".
 -spec hangup(openai:client(), binary(), options()) -> openai:result().
 hangup(Client, CallId, Options) ->
     openai_request:resource_call(
@@ -423,11 +455,15 @@ hangup(Client, CallId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `refer(Client, CallId, Params, #{})`.".
 -spec refer(openai:client(), binary(), refer_params()) -> openai:result().
 refer(Client, CallId, Params) ->
     refer(Client, CallId, Params, #{}).
 
--doc "POST /realtime/calls/{call_id}/refer; required Params target_uri; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /realtime/calls/{call_id}/refer`. Use bearer authentication and supply `target_uri`. In
+Body mode, close the handle after use.
+""".
 -spec refer(openai:client(), binary(), refer_params(), options()) -> openai:result().
 refer(Client, CallId, Params, Options) ->
     openai_request:resource_call(
@@ -449,11 +485,15 @@ refer(Client, CallId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `reject(Client, CallId, Params, #{})`.".
 -spec reject(openai:client(), binary(), reject_params()) -> openai:result().
 reject(Client, CallId, Params) ->
     reject(Client, CallId, Params, #{}).
 
--doc "POST /realtime/calls/{call_id}/reject; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /realtime/calls/{call_id}/reject`. Use bearer authentication. In Body mode, close the
+handle after use.
+""".
 -spec reject(openai:client(), binary(), reject_params(), options()) -> openai:result().
 reject(Client, CallId, Params, Options) ->
     openai_request:resource_call(

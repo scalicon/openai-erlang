@@ -9,6 +9,7 @@
 
 -export_type([options/0, normalized/0]).
 
+-doc "Supported frame, queue and handshake limits. Time options use seconds.".
 -type options() :: #{
     max_size => pos_integer(),
     max_queue => pos_integer(),
@@ -17,6 +18,7 @@
     ping_interval => number() | null
 }.
 
+-doc "Validated WebSocket limits and millisecond timers for the transport.".
 -type normalized() :: #{
     max_size := pos_integer(),
     max_queue := pos_integer(),
@@ -26,6 +28,7 @@
     ping_ms := pos_integer() | null
 }.
 
+-doc "Reject unsupported socket options before creating a driver.".
 -spec normalize(term()) -> {ok, normalized()} | {error, openai:error()}.
 normalize(Options) when is_map(Options) ->
     case maps:keys(Options) -- [max_size, max_queue, open_timeout, close_timeout, ping_interval] of
@@ -35,6 +38,8 @@ normalize(Options) when is_map(Options) ->
 normalize(_) ->
     failure(invalid_argument).
 
+%% Convert timeout seconds to driver budgets and resolve queue and frame bounds.
+-spec values(options()) -> {ok, normalized()} | {error, openai:error()}.
 values(Options) ->
     Size = maps:get(max_size, Options, 1048576),
     Queue = maps:get(max_queue, Options, 16),
@@ -64,6 +69,7 @@ values(Options) ->
     end.
 
 %% Native option seconds are rounded up once; Gun timers use bounded integer ms.
+-spec duration(_) -> invalid | null | integer().
 duration(null) ->
     null;
 duration(Seconds) when is_number(Seconds), Seconds >= 0, Seconds =< 4294967.295 ->
@@ -71,4 +77,7 @@ duration(Seconds) when is_number(Seconds), Seconds >= 0, Seconds =< 4294967.295 
 duration(_) ->
     invalid.
 
+%% Distinguish malformed settings from unsupported transport options.
+-spec failure(invalid_argument | unsupported_option) ->
+    {error, #{kind := invalid_argument | unsupported_option, message := <<_:312>>}}.
 failure(Kind) -> {error, #{kind => Kind, message => <<"Invalid or unsupported WebSocket option">>}}.

@@ -9,12 +9,15 @@
 
 -export_type([options/0, params/0]).
 
+-doc "Encoding rules for arrays and nested query objects.".
 -type options() :: #{
     array_format => repeat | comma | indices | brackets, nested_format => dots | brackets
 }.
+-doc "Binary query names with JSON values or omission markers.".
 -type params() :: #{binary() => openai_request:json_value() | omit | undefined}.
 -type failure() :: {error, openai:error()}.
 
+-doc "Parse an encoded query while retaining repeated parameter names.".
 -spec parse(binary()) -> {ok, #{binary() => [binary()]}} | failure().
 parse(Bytes) when is_binary(Bytes) ->
     safely(fun() ->
@@ -39,10 +42,12 @@ parse(Bytes) when is_binary(Bytes) ->
 parse(_) ->
     invalid().
 
+-doc "Equivalent to `stringify(Params, #{})`.".
 -spec stringify(params()) -> {ok, binary()} | failure().
 stringify(Params) ->
     stringify(Params, #{}).
 
+-doc "Serialize parameters using the requested array convention.".
 -spec stringify(params(), options()) -> {ok, binary()} | failure().
 stringify(Params, Options) ->
     case stringify_items(Params, Options) of
@@ -55,10 +60,12 @@ stringify(Params, Options) ->
             Error
     end.
 
+-doc "Equivalent to `stringify_items(Params, #{})`.".
 -spec stringify_items(params()) -> {ok, [{binary(), binary()}]} | failure().
 stringify_items(Params) ->
     stringify_items(Params, #{}).
 
+-doc "Encode entries into ordered query pairs.".
 -spec stringify_items(params(), options()) -> {ok, [{binary(), binary()}]} | failure().
 stringify_items(Params, Options) when is_map(Params), is_map(Options) ->
     safely(fun() ->
@@ -77,6 +84,7 @@ stringify_items(Params, Options) when is_map(Params), is_map(Options) ->
 stringify_items(_, _) ->
     invalid().
 
+%% Expand nested map keys into bracketed query names.
 -spec flatten_map(map(), options()) -> [{binary(), binary()}].
 flatten_map(Params, Options) ->
     lists:append([
@@ -87,6 +95,7 @@ flatten_map(Params, Options) ->
      || {Key, Value} <- lists:sort(maps:to_list(Params))
     ]).
 
+%% Apply field omission and collection handling before scalar conversion.
 -spec item(binary(), term(), options()) -> [{binary(), binary()}].
 item(_, Value, _) when Value =:= null; Value =:= omit; Value =:= undefined ->
     [];
@@ -125,6 +134,7 @@ item(Key, Values, #{array_format := Format} = Options) when is_list(Values) ->
 item(Key, Value, _) ->
     [{Key, primitive(Value)}].
 
+%% Convert one supported scalar to its URL representation.
 -spec primitive(binary() | boolean() | integer() | float()) -> binary().
 primitive(true) ->
     <<"true">>;
@@ -138,12 +148,14 @@ primitive(Value) when is_binary(Value) ->
     true = utf8(Value),
     Value.
 
+%% Reject invalid UTF-8 before encoding query data.
 -spec utf8(term()) -> boolean().
 utf8(Value) when is_binary(Value) ->
     unicode:characters_to_binary(Value) =:= Value;
 utf8(_) ->
     false.
 
+%% Translate encoding exceptions into safe parameter errors.
 -spec safely(fun(() -> T)) -> {ok, T} | failure().
 safely(Fun) ->
     try
@@ -152,6 +164,7 @@ safely(Fun) ->
         _:_ -> invalid()
     end.
 
+%% Reject a query value without echoing it.
 -spec invalid() -> failure().
 invalid() ->
     {error, #{kind => invalid_argument, message => <<"Invalid query-string arguments">>}}.

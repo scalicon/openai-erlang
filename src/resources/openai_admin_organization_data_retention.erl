@@ -3,26 +3,37 @@
 
 -module(openai_admin_organization_data_retention).
 
--moduledoc "Finite admin.organization.data_retention resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on admin.organization.data_retention: retrieve, update. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([retrieve/1, retrieve/2, update/2, update/3]).
 
 -export_type([options/0, update_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Wire enum values: ["zero_data_retention", "modified_abuse_monitoring", "enhanced_zero_data_retention", "enhanced_modified_abuse_monitoring"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: retention_type.
+-doc """
+Request fields for the update operation, separate from transport settings. Supported keys
+include `retention_type`.
+""".
 -type update_params() :: #{
     retention_type => binary() | omit | undefined,
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `retrieve(Client, #{})`.".
 -spec retrieve(openai:client()) -> openai:result().
 retrieve(Client) ->
     retrieve(Client, #{}).
 
--doc "GET /organization/data_retention; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/data_retention`. Use an admin key. In Body mode, close the handle after use.
+""".
 -spec retrieve(openai:client(), options()) -> openai:result().
 retrieve(Client, Options) ->
     openai_request:resource_call(
@@ -45,11 +56,15 @@ retrieve(Client, Options) ->
         Options
     ).
 
+-doc "Equivalent to `update(Client, Params, #{})`.".
 -spec update(openai:client(), update_params()) -> openai:result().
 update(Client, Params) ->
     update(Client, Params, #{}).
 
--doc "POST /organization/data_retention; required Params retention_type; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /organization/data_retention`. Use an admin key and supply `retention_type`. In Body
+mode, close the handle after use.
+""".
 -spec update(openai:client(), update_params(), options()) -> openai:result().
 update(Client, Params, Options) ->
     openai_request:resource_call(

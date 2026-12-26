@@ -9,12 +9,19 @@
 
 -export_type([state/0]).
 
+-doc "Decoder chain for an encoded response. Release it after the last chunk or an error.".
 -opaque state() :: #{stages := [map()], input := binary()}.
 
+-type decoder() :: #{
+    z := zlib:zstream(), name := binary(), first := boolean(), active := boolean()
+}.
+
+-doc "Equivalent to `new(Headers, bounded)`.".
 -spec new([{binary(), binary()}]) -> {ok, state()} | {error, openai:error()}.
 new(Headers) ->
     new(Headers, bounded).
 
+%% Initialize the decoder chain for the content encodings and byte limits.
 -doc false.
 -spec new([{binary(), binary()}], bounded | unbounded) -> {ok, state()} | {error, openai:error()}.
 new(Headers, Mode) ->
@@ -35,6 +42,8 @@ new(Headers, Mode) ->
             }}
     end.
 
+%% Create the state for a single decoding step.
+-spec stage(binary()) -> decoder().
 stage(Name) ->
     Z = zlib:open(),
     ok = zlib:inflateInit(
@@ -46,10 +55,12 @@ stage(Name) ->
     ),
     #{z => Z, name => Name, first => true, active => false}.
 
+-doc "Supply another block of encoded bytes to the decoder.".
 -spec push(binary(), state()) -> state().
 push(Bytes, #{input := <<>>} = State) ->
     State#{input := Bytes}.
 
+-doc "Take available decoded bytes before asking for more input.".
 -spec next(state()) -> {data, binary(), state()} | {more, state()} | {error, openai:error()}.
 next(#{stages := Stages, input := Input} = State) ->
     try pull(Stages, Input) of
@@ -63,6 +74,8 @@ next(#{stages := Stages, input := Input} = State) ->
         _:_ -> failure()
     end.
 
+%% Pull data through the remaining decoding stages.
+-spec pull([decoder()], binary()) -> {binary(), [decoder()], binary()}.
 pull([], Input) ->
     {Input, [], <<>>};
 pull(Stages, Input) ->
@@ -90,6 +103,8 @@ pull(Stages, Input) ->
             end
     end.
 
+%% Determine whether an upstream stage can still supply bytes.
+-spec upstream_active([decoder()]) -> boolean().
 upstream_active(Stages) ->
     lists:any(
         fun(S) ->
@@ -98,6 +113,8 @@ upstream_active(Stages) ->
         Stages
     ).
 
+%% Advance decompression within the output budget.
+-spec inflate(iodata(), decoder()) -> {binary(), decoder()}.
 inflate(Bytes, #{z := Z} = Stage) ->
     Result =
         try
@@ -119,6 +136,7 @@ inflate(Bytes, #{z := Z} = Stage) ->
         {finished, Out} -> {iolist_to_binary(Out), Stage#{active := false, first := false}}
     end.
 
+-doc "Release the inflater even if reading stopped before EOF.".
 -spec close(state()) -> ok.
 close(#{stages := Stages}) ->
     lists:foreach(
@@ -132,15 +150,19 @@ close(#{stages := Stages}) ->
         Stages
     ).
 
+%% Report malformed or unsupported compressed content.
+-spec failure() -> {error, #{kind := invalid_response, message := <<_:224>>}}.
 failure() ->
     {error, #{kind => invalid_response, message => <<"HTTP content decoding failed">>}}.
 
+%% Equivalent to `decode_unbounded(Bytes, Headers, null)`.
 -doc false.
 -spec decode_unbounded(binary(), [{binary(), binary()}]) ->
     {ok, binary()} | {error, openai:error()}.
 decode_unbounded(Bytes, Headers) ->
     decode_unbounded(Bytes, Headers, null).
 
+%% Decode without applying the buffered response limit.
 -doc false.
 -spec decode_unbounded(binary(), [{binary(), binary()}], non_neg_integer() | null | undefined) ->
     {ok, binary()} | {error, openai:error()}.
@@ -156,6 +178,9 @@ decode_unbounded(Bytes, Headers, Limit) ->
             Error
     end.
 
+%% Collect the unbounded decoder's chunks until EOF.
+-spec collect_unbounded(state(), [binary()], non_neg_integer(), non_neg_integer() | null) ->
+    {ok, binary()} | {error, openai:error()}.
 collect_unbounded(State, Acc, Count, Limit) ->
     case next(State) of
         {data, Bytes, New} ->
@@ -172,6 +197,7 @@ collect_unbounded(State, Acc, Count, Limit) ->
             Error
     end.
 
+%% Decode content using the supplied encoding.
 -doc false.
 -spec decode(binary(), [{binary(), binary()}]) -> {ok, binary()} | {error, openai:error()}.
 decode(Bytes, Headers) ->
@@ -186,6 +212,8 @@ decode(Bytes, Headers) ->
             Error
     end.
 
+%% Collect output while propagating decoder failures.
+-spec collect(state(), [binary()], non_neg_integer()) -> {ok, binary()} | {error, openai:error()}.
 collect(State, Acc, N) ->
     case next(State) of
         {data, B, New} when N + byte_size(B) =< 1048576 ->

@@ -14,6 +14,7 @@
 %% Idle retention is independent, bounded by configured connection capacity.
 -define(DEFAULT_MAX_IDLE_CONNECTIONS, 8).
 
+-doc "Shared context limits selected at client creation.".
 -type options() :: #{
     max_requests => pos_integer(),
     max_connections => pos_integer(),
@@ -22,6 +23,7 @@
     pool_wait => boolean(),
     max_waiters => non_neg_integer()
 }.
+-doc "Request and connection capacity, idle retention and optional bounded wait policy.".
 -type settings() :: #{
     max_requests := pos_integer(),
     max_connections := pos_integer(),
@@ -31,6 +33,7 @@
     max_waiters := non_neg_integer()
 }.
 
+-doc "Validate shared pool capacities and clamp default idle retention to the connection limit.".
 -spec normalize(term()) -> {ok, settings()} | {error, openai:error()}.
 normalize(Options) when is_map(Options) ->
     try
@@ -72,6 +75,7 @@ normalize(Options) when is_map(Options) ->
 normalize(_) ->
     invalid().
 
+-doc "Read a context limit with the SDK default for legacy configurations.".
 -spec value(map(), atom()) -> term().
 value(#{transport_limits := Limits}, Key) ->
     maps:get(Key, Limits);
@@ -88,6 +92,7 @@ value(_, pool_wait) ->
 value(_, max_waiters) ->
     0.
 
+%% Reject inconsistent pool limits before allocating a context.
 -spec invalid() -> {error, openai:error()}.
 invalid() ->
     {error, #{kind => invalid_argument, message => <<"Invalid context transport limits">>}}.

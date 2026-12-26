@@ -11,8 +11,11 @@
 
 -export_type([connection/0, message/0, close_options/0]).
 
+-doc "WebSocket connection handle. Close it to release the transport.".
 -type connection() :: openai_ws:connection().
+-doc "Raw text or binary frame exchanged with the Realtime endpoint.".
 -type message() :: openai_ws:message().
+-doc "Per-call settings for the close operation.".
 -type close_options() :: #{code => integer(), reason => binary()}.
 
 -doc """
@@ -25,7 +28,10 @@ input or full send capacity is rejected without closing it. No JSON serializatio
 send_raw(Connection, Message) ->
     openai_protocol_connection:send_raw(Connection, realtime, Message).
 
--doc "Receive original bytes of one complete text/binary application message; owner-only, no timeout.".
+-doc """
+Receive original bytes of one complete text/binary application message; owner-only, no timeout.
+Equivalent to `recv_bytes(Connection, null)`.
+""".
 -spec recv_bytes(connection()) -> {ok, binary()} | {error, openai:error()}.
 recv_bytes(Connection) ->
     recv_bytes(Connection, null).
@@ -35,7 +41,10 @@ recv_bytes(Connection) ->
 recv_bytes(Connection, Timeout) ->
     openai_protocol_connection:recv_bytes(Connection, realtime, Timeout).
 
--doc "Idempotent session close with code 1000/empty reason; does not close the HTTP Client.".
+-doc """
+Idempotent session close with code 1000/empty reason; does not close the HTTP Client.
+Equivalent to `close(Connection, #{})`.
+""".
 -spec close(connection()) -> ok | {error, openai:error()}.
 close(Connection) ->
     close(Connection, #{}).
@@ -49,7 +58,10 @@ close(Connection, Options) ->
 -spec send(connection(), map() | openai_response:response()) -> ok | {error, openai:error()}.
 send(Connection, Event) -> openai_protocol_connection:send(Connection, realtime, Event).
 
--doc "Consume the owner queue; timeout uses milliseconds, null unlimited, zero poll.".
+-doc """
+Consume the owner queue; timeout uses milliseconds, null unlimited, zero poll. Equivalent to
+`recv(Connection, null)`.
+""".
 -spec recv(connection()) -> {ok, openai_protocol_connection:event()} | {error, openai:error()}.
 recv(Connection) -> recv(Connection, null).
 

@@ -3,15 +3,23 @@
 
 -module(openai_realtime_translations_client_secrets).
 
--moduledoc "Finite realtime.translations.client_secrets resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on realtime.translations.client_secrets: create. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([create/2, create/3]).
 
 -export_type([options/0, create_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: session.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `session`, `expires_after`.
+""".
 -type create_params() :: #{
     session =>
         realtime_translation_session_create_request_param__realtime_translation_session_create_request_param()
@@ -63,11 +71,15 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(Client, Params) ->
     create(Client, Params, #{}).
 
--doc "POST /realtime/translations/client_secrets; required Params session; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /realtime/translations/client_secrets`. Use bearer authentication and supply `session`.
+In Body mode, close the handle after use.
+""".
 -spec create(openai:client(), create_params(), options()) -> openai:result().
 create(Client, Params, Options) ->
     openai_request:resource_call(

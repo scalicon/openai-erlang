@@ -9,12 +9,14 @@
 
 -export_type([resolved/0]).
 
+-doc "Validated proxy endpoint with its own authentication and transport settings.".
 -type resolved() :: #{
     url := binary(),
     headers := [{binary(), binary()}],
     tls := [ssl:tls_client_option()]
 }.
 
+-doc "Check explicit proxy settings without making network requests.".
 -spec valid(term()) -> boolean().
 valid(null) ->
     true;
@@ -65,6 +67,7 @@ valid(#{url := URL} = Proxy) ->
 valid(_) ->
     false.
 
+-doc "Resolve proxy credentials and transport independently of the target.".
 -spec resolve(openai_client:proxy(), boolean()) -> {ok, null | resolved()} | {error, invalid_proxy}.
 resolve(null, _) ->
     {ok, null};
@@ -108,6 +111,7 @@ resolve(_, _) ->
     fragment => unicode:chardata()
 }.
 
+%% Prepare proxy authorization for the CONNECT leg.
 -spec auth(#{url := term(), atom() => term()}, parsed_uri()) -> term().
 auth(Proxy, URI) ->
     case maps:find(auth, Proxy) of
@@ -127,6 +131,7 @@ auth(Proxy, URI) ->
             end
     end.
 
+%% Check the supported proxy credential representation.
 -spec valid_auth(term()) -> boolean().
 valid_auth(undefined) ->
     true;
@@ -135,6 +140,7 @@ valid_auth({User, Password}) ->
 valid_auth(_) ->
     false.
 
+%% Require complete UTF-8 proxy text.
 -spec utf8(term()) -> boolean().
 utf8(Value) when is_binary(Value) ->
     unicode:characters_to_binary(Value) =:= Value andalso

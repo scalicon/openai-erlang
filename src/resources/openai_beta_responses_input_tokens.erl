@@ -3,12 +3,16 @@
 
 -module(openai_beta_responses_input_tokens).
 
--moduledoc "Finite beta.responses.input_tokens resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on beta.responses.input_tokens: count. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([count/2, count/3]).
 
 -export_type([options/0, count_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Wire enum values: ["friendly", "pragmatic"]. Erlang specs express JSON strings as binary().
@@ -16,6 +20,10 @@
 %% Wire enum values: ["auto", "disabled"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["responses_multi_agent=v1"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the count operation, separate from transport settings. Supported keys
+include `conversation`, `input`, `instructions`, `model`.
+""".
 -type count_params() :: #{
     conversation =>
         binary()
@@ -2210,11 +2218,15 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `count(Client, Params, #{})`.".
 -spec count(openai:client(), count_params()) -> openai:result().
 count(Client, Params) ->
     count(Client, Params, #{}).
 
--doc "POST /responses/input_tokens?beta=true; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /responses/input_tokens?beta=true`. Use bearer authentication. In Body mode, close the
+handle after use.
+""".
 -spec count(openai:client(), count_params(), options()) -> openai:result().
 count(Client, Params, Options) ->
     openai_request:resource_call(

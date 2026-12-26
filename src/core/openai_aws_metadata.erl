@@ -33,6 +33,7 @@
     v1_disabled => boolean()
 }.
 
+-doc "Choose the available container or instance metadata source.".
 -spec select(map()) -> {ok, source()} | absent.
 select(Config) ->
     case select(ecs, Config) of
@@ -40,6 +41,7 @@ select(Config) ->
         Result -> Result
     end.
 
+-doc "Resolve the metadata endpoint from the selected settings.".
 -spec select(ecs | imds, map()) -> {ok, source()} | absent.
 select(ecs, Config) ->
     case
@@ -108,6 +110,7 @@ select(imds, Config) ->
                 })}
     end.
 
+-doc "Fetch temporary credentials within the current refresh budget.".
 -spec refresh(map(), {pid(), reference()}, reference()) -> {ok, map()} | {error, openai:error()}.
 refresh(#{kind := Kind} = Source, Target, View) ->
     try
@@ -166,6 +169,9 @@ refresh(#{kind := Kind} = Source, Target, View) ->
         _:_ -> failure()
     end.
 
+%% Request a metadata session token before reading instance credentials.
+-spec token(#{kind := aws_ecs | aws_imds, atom() => term()}, {pid(), reference()}, reference()) ->
+    null | binary().
 token(Source, Target, View) ->
     URL = <<(maps:get(url, Source))/binary, "/latest/api/token">>,
     Headers = [
@@ -183,6 +189,7 @@ token(Source, Target, View) ->
         _ -> null
     end.
 
+%% Decode the metadata result and check its expiration.
 -spec response(attempt_source(), metadata_request(), auth_owner()) -> openai_request:json_value().
 response(Source, #{url := URL, headers := Headers}, #{target := Target, view := View}) ->
     {ok, #{status := 200, body := Body}} = attempt(
@@ -193,6 +200,7 @@ response(Source, #{url := URL, headers := Headers}, #{target := Target, view := 
     ),
     json:decode(Body).
 
+%% Perform one metadata request with the remaining timeout.
 -spec attempt(attempt_source(), metadata_request(), auth_owner(), non_neg_integer()) ->
     openai_http:result().
 attempt(_, #{url := _, headers := _}, #{target := _, view := _}, 0) ->
@@ -249,6 +257,8 @@ attempt(Source, #{url := URL, headers := Headers}, #{target := Target, view := V
             Result
     end.
 
+%% Prepare container authentication headers only when configured.
+-spec container_headers() -> [{<<_:104>>, binary()}].
 container_headers() ->
     Token =
         case os:getenv("AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE") of
@@ -266,17 +276,23 @@ container_headers() ->
             [{<<"Authorization">>, Token}]
     end.
 
+%% Read a metadata setting with its fallback.
+-spec setting(nonempty_string(), binary(), #{binary() => binary()}, 1) -> non_neg_integer().
 setting(Name, Key, Config, Default) ->
     N = binary_to_integer(env(Name, maps:get(Key, Config, integer_to_binary(Default)))),
     true = N >= 0,
     N.
 
+%% Use the fallback when the environment setting is absent.
+-spec env(nonempty_string(), binary() | null) -> binary() | null.
 env(Name, Default) ->
     case os:getenv(Name) of
         false -> Default;
         V -> bytes(V)
     end.
 
+%% Convert environment text to bytes for the metadata request.
+-spec bytes(string()) -> binary().
 bytes(Value) ->
     Bytes = unicode:characters_to_binary(Value),
     true = is_binary(Bytes),
@@ -284,6 +300,8 @@ bytes(Value) ->
 
 -ifdef(TEST).
 
+%% Pass the configured metadata peer to the local test transport.
+-spec routing(map(), source()) -> source().
 routing(Config, Source) ->
     case maps:find(test_metadata_peer, Config) of
         {ok, Peer} -> Source#{test_peer => Peer};
@@ -292,14 +310,19 @@ routing(Config, Source) ->
 
 -else.
 
+%% Preserve the validated production route without applying endpoint overrides.
+-spec routing(map(), source()) -> source().
 routing(_, Source) ->
     Source.
 
 -endif.
 
+%% Report failure without including metadata contents.
+-spec failure() -> {error, #{kind := credential_provider_failed, message := <<_:248>>}}.
 failure() ->
     {error, #{kind => credential_provider_failed, message => <<"AWS metadata acquisition failed">>}}.
 
+-doc "Determine the lifetime of credentials returned by the metadata service.".
 -spec expiration(aws_ecs | aws_imds, integer(), integer(), 120..600) -> integer().
 expiration(aws_imds, Expires, Now, Jitter) ->
     Window = (900 + Jitter) * 1000,

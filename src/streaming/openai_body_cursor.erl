@@ -18,6 +18,17 @@
     format_status/1
 ]).
 
+-type state() :: #{
+    owner := pid(),
+    body := pid(),
+    ref := reference(),
+    tail := binary(),
+    ended := boolean(),
+    protocol := map(),
+    atom() => term()
+}.
+
+-doc "Release the network cursor after the body finishes.".
 -spec release(pid()) -> ok | {error, openai:error()}.
 release(Pid) ->
     M = monitor(process, Pid),
@@ -34,11 +45,13 @@ release(Pid) ->
         demonitor(M, [flush])
     end.
 
+-doc "Equivalent to `start(Body, Owner, Metadata, #{})`.".
 -spec start(pid(), pid(), openai_response:metadata()) ->
     {ok, openai_stream:stream(), pid()} | {error, openai:error()}.
 start(Body, Owner, Metadata) ->
     start(Body, Owner, Metadata, #{}).
 
+-doc "Start a monitored cursor for the requested response.".
 -spec start(pid(), pid(), openai_response:metadata(), openai_sse:limits()) ->
     {ok, openai_stream:stream(), pid()} | {error, openai:error()}.
 start(Body, Owner, Metadata, Limits) ->
@@ -54,7 +67,10 @@ start(Body, Owner, Metadata, Limits) ->
         _ -> failure(internal_error)
     end.
 
+%% Initialize the transport request and its lifecycle monitors.
 -doc false.
+-spec init(#{body := pid(), owner := pid(), ref := reference(), limits := map(), metadata := map()}) ->
+    {ok, state()}.
 init(#{body := Body, owner := Owner, ref := Ref, limits := Limits, metadata := Metadata}) ->
     {ok, #{
         body => Body,
@@ -71,7 +87,10 @@ init(#{body := Body, owner := Owner, ref := Ref, limits := Limits, metadata := M
         ended => false
     }}.
 
+%% Route reads and close requests through the cursor owner.
 -doc false.
+-spec handle_call(term(), gen_server:from(), state()) ->
+    {reply, term(), state()} | {noreply, state()} | {stop, normal, term(), state()}.
 handle_call(release, _, S) ->
     reply_waiter(failure(closed), S),
     reply_closers(ok, S),
@@ -110,6 +129,8 @@ handle_call({sse, _, _}, _, S) ->
 handle_call(_, _, S) ->
     {reply, failure(invalid_argument), S}.
 
+%% Advance a pending read only when its input is ready.
+-spec progress(state()) -> state().
 progress(#{ended := true} = S) ->
     deliver(eos, S);
 progress(#{tail := Tail, parser := Parser} = S) ->
@@ -144,16 +165,22 @@ progress(#{tail := Tail, parser := Parser} = S) ->
             terminal(Error, S)
     end.
 
+%% Hand the current network result to the waiting reader.
+-spec deliver(eos | {ok, term()} | {error, openai:error()}, state()) -> state().
 deliver(Reply, S) ->
     reply_waiter(Reply, S),
     S#{waiter := undefined}.
 
+%% Reply once to the stored reader and clear its reference.
+-spec reply_waiter(term(), state()) -> ok.
 reply_waiter(Reply, #{waiter := From}) when From =/= undefined ->
     gen_server:reply(From, Reply);
 reply_waiter(_, _) ->
     ok.
 
+%% Handle transport events, monitor notifications and close timeouts.
 -doc false.
+-spec handle_info(term(), state()) -> {noreply, state()} | {stop, normal, state()}.
 handle_info({body_close_budget, Token}, #{close_token := Token} = S) ->
     close_finished(failure(cleanup_timeout), S);
 handle_info({'DOWN', M, process, _, _}, #{body_monitor := M} = S) ->
@@ -191,22 +218,55 @@ handle_info(Message, #{pending := Pending} = S) when Pending =/= undefined ->
 handle_info(_, S) ->
     {noreply, S}.
 
+%% Handle asynchronous control messages for this cursor.
 -doc false.
+-spec handle_cast(term(), state()) -> {noreply, state()}.
 handle_cast(_, S) ->
     {noreply, S}.
 
+%% Clean up the transport when the cursor process exits.
 -doc false.
+-spec terminate(term(), state()) -> ok.
 terminate(_, S) ->
     cancel_close_timer(S),
     ok.
 
+%% Exclude request and response data from OTP reports.
 -doc false.
+-spec format_status(map()) -> #{state := redacted}.
 format_status(_) ->
     #{state => redacted}.
 
+%% Return a cursor failure without transport internals.
+-spec failure(
+    api_error
+    | cleanup_timeout
+    | closed
+    | concurrent_read
+    | connection_error
+    | internal_error
+    | invalid_argument
+    | invalid_response
+    | not_owner
+) ->
+    {error, #{
+        kind :=
+            api_error
+            | cleanup_timeout
+            | closed
+            | concurrent_read
+            | connection_error
+            | internal_error
+            | invalid_argument
+            | invalid_response
+            | not_owner,
+        message := <<_:264>>
+    }}.
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"HTTP body cursor operation failed">>}}.
 
+%% Begin transport shutdown and retain callers waiting for completion.
+-spec begin_close(term(), state()) -> state().
 begin_close(Action, #{close_action := _} = S) ->
     S#{close_action := Action};
 begin_close(Action, S) ->
@@ -224,6 +284,8 @@ begin_close(Action, S) ->
         tail := <<>>
     }.
 
+%% Resolve a pending close once transport cleanup finishes.
+-spec close_finished(term(), state()) -> {noreply, state()} | {stop, normal, state()}.
 close_finished(Result, S) ->
     cancel_close_timer(S),
     case maps:get(close_action, S) of
@@ -248,6 +310,8 @@ close_finished(Result, S) ->
                 )}
     end.
 
+%% Send the same cleanup outcome to all waiting closers.
+-spec reply_closers(term(), state()) -> ok.
 reply_closers(Result, #{close_action := {stop, Waiters}}) ->
     lists:foreach(
         fun(From) ->
@@ -260,15 +324,21 @@ reply_closers(Result, #{close_action := {ack, From}}) ->
 reply_closers(_, _) ->
     ok.
 
+%% Cancel the outstanding cleanup timer.
+-spec cancel_close_timer(state()) -> ok.
 cancel_close_timer(#{close_timer := Timer}) ->
     _ = erlang:cancel_timer(Timer),
     ok;
 cancel_close_timer(_) ->
     ok.
 
+%% Record the terminal result and stop further reads.
+-spec terminal({error, openai:error()}, state()) -> state().
 terminal(Error, S) ->
     begin_close({deliver, Error}, S).
 
+%% Interpret a response flag using the supported truth values.
+-spec truthy(openai_request:json_value()) -> boolean().
 truthy(Value) when
     Value =:= null; Value =:= false; Value == 0; Value =:= <<>>; Value =:= []
 ->

@@ -3,7 +3,7 @@
 
 -module(openai_beta_agents_vaults).
 
--moduledoc "Finite beta.agents.vaults resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on beta.agents.vaults: create, delete, list, retrieve, update. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([
     create/2, create/3,
@@ -15,9 +15,17 @@
 
 -export_type([options/0, create_params/0, list_params/0, update_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `metadata`, `name`.
+""".
 -type create_params() :: #{
     metadata => #{binary() => binary()} | null | omit | undefined,
     name => binary() | omit | undefined,
@@ -27,6 +35,10 @@
 %% Wire enum values: ["active", "archived"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["active", "archived"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`limit`, `metadata`, `order`, `status`.
+""".
 -type list_params() :: #{
     'after' => binary() | omit | undefined,
     limit => integer() | omit | undefined,
@@ -36,17 +48,22 @@
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the update operation, separate from transport settings. Supported keys
+include `metadata`, `name`.
+""".
 -type update_params() :: #{
     metadata => #{binary() => binary()} | omit | undefined,
     name => binary() | null | omit | undefined,
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(Client, Params) ->
     create(Client, Params, #{}).
 
--doc "POST /vaults; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc "`POST /vaults`. Use bearer authentication. In Body mode, close the handle after use.".
 -spec create(openai:client(), create_params(), options()) -> openai:result().
 create(Client, Params, Options) ->
     openai_request:resource_call(
@@ -69,11 +86,15 @@ create(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `delete(Client, VaultId, #{})`.".
 -spec delete(openai:client(), binary()) -> openai:result().
 delete(Client, VaultId) ->
     delete(Client, VaultId, #{}).
 
--doc "DELETE /vaults/{vault_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`DELETE /vaults/{vault_id}`. Use bearer authentication. In Body mode, close the handle after
+use.
+""".
 -spec delete(openai:client(), binary(), options()) -> openai:result().
 delete(Client, VaultId, Options) ->
     openai_request:resource_call(
@@ -96,11 +117,15 @@ delete(Client, VaultId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `list(Client, Params, #{})`.".
 -spec list(openai:client(), list_params()) -> openai_page:result().
 list(Client, Params) ->
     list(Client, Params, #{}).
 
--doc "GET /vaults; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /vaults`. Use bearer authentication. Fetch one page without prefetching subsequent pages.
+In Body mode, close the handle after use.
+""".
 -spec list(openai:client(), list_params(), options()) -> openai_page:result().
 list(Client, Params, Options) ->
     openai_request:resource_call(
@@ -123,11 +148,14 @@ list(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `retrieve(Client, VaultId, #{})`.".
 -spec retrieve(openai:client(), binary()) -> openai:result().
 retrieve(Client, VaultId) ->
     retrieve(Client, VaultId, #{}).
 
--doc "GET /vaults/{vault_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /vaults/{vault_id}`. Use bearer authentication. In Body mode, close the handle after use.
+""".
 -spec retrieve(openai:client(), binary(), options()) -> openai:result().
 retrieve(Client, VaultId, Options) ->
     openai_request:resource_call(
@@ -150,11 +178,14 @@ retrieve(Client, VaultId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `update(Client, VaultId, Params, #{})`.".
 -spec update(openai:client(), binary(), update_params()) -> openai:result().
 update(Client, VaultId, Params) ->
     update(Client, VaultId, Params, #{}).
 
--doc "POST /vaults/{vault_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /vaults/{vault_id}`. Use bearer authentication. In Body mode, close the handle after use.
+""".
 -spec update(openai:client(), binary(), update_params(), options()) -> openai:result().
 update(Client, VaultId, Params, Options) ->
     openai_request:resource_call(

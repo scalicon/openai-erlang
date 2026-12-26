@@ -9,6 +9,7 @@
 
 -export_type([state/0, options/0, fragment/0, update/0]).
 
+-doc "Active turn and buffered speech used to group transcript fragments.".
 -opaque state() :: #{
     '$openai_transcript_grouping' := true,
     options := map(),
@@ -20,6 +21,7 @@
     last_assistant_end := null | number()
 }.
 
+-doc "Turn separation, silence and acknowledgment settings in milliseconds.".
 -type options() :: #{
     min_turn_separation_ms => number() | null,
     assistant_silence_ms => number() | null,
@@ -27,9 +29,11 @@
     backchannel_isolation_ms => number() | null,
     additional_acknowledgments => [binary()] | null
 }.
+-doc "Time-bounded speech from one speaker, with timestamps in milliseconds.".
 -type fragment() :: #{
     speaker := user | assistant, text := binary(), start_ms := integer(), end_ms := integer()
 }.
+-doc "Transcript segment update represented with wire field names.".
 -type update() :: #{binary() => term()}.
 
 -doc "Validate timing options in milliseconds; null inherits the pinned default.".
@@ -107,7 +111,10 @@ process(#{'$openai_transcript_grouping' := true} = State, Fragments) when is_lis
 process(_, _) ->
     invalid().
 
--doc "Advance source time without an incoming user fragment.".
+-doc """
+Advance source time without an incoming user fragment. Equivalent to `advance(State, Time,
+false)`.
+""".
 -spec advance(state(), number()) -> {ok, [update()], state()} | {error, openai:error()}.
 advance(State, Time) -> advance(State, Time, false).
 
@@ -175,11 +182,14 @@ close(#{'$openai_transcript_grouping' := true} = State, Time, Reason) when is_nu
 close(_, _, _) ->
     invalid().
 
+%% Identify the speaker currently holding the turn.
 -doc false.
 -spec speaker(state()) -> user | assistant | null.
 speaker(#{current := #{speaker := Speaker}}) -> Speaker;
 speaker(_) -> null.
 
+%% Process fragments in time order and combine emitted updates.
+-spec process_ordered([fragment()], state()) -> {[update()], state()}.
 process_ordered([], State) ->
     {[], State};
 process_ordered([First | _] = Fragments, State) ->
@@ -207,6 +217,8 @@ process_ordered([First | _] = Fragments, State) ->
         Fragments
     ).
 
+%% Finish turns whose deadlines precede the next fragment.
+-spec expire_before(integer(), state()) -> {[update()], state()}.
 expire_before(Time, State) ->
     case deadline(State) of
         Boundary when is_number(Boundary), Boundary < Time ->
@@ -217,6 +229,8 @@ expire_before(Time, State) ->
             {[], State}
     end.
 
+%% Advance silence and backchannel timers for the active speaker.
+-spec advance_state(integer(), boolean(), state()) -> {[update()], state()}.
 advance_state(Time, User, #{current := Current, buffered := Buffered} = State) ->
     Promote =
         is_map(Current) andalso is_map(Buffered) andalso
@@ -242,6 +256,8 @@ advance_state(Time, User, #{current := Current, buffered := Buffered} = State) -
             end
     end.
 
+%% Route a fragment according to its speaker and current turn.
+-spec ingest(fragment(), state()) -> {[update()], state()}.
 ingest(Fragment, #{current := null} = State) ->
     {Turn, New} = new_turn(Fragment, State),
     emit_current(New#{current := Turn});
@@ -276,6 +292,16 @@ ingest(Fragment, State0) ->
             end
     end.
 
+%% Resolve a speaker change with any buffered interjection.
+-spec switch(
+    #{
+        speaker := user | assistant,
+        text := nonempty_binary(),
+        start_ms := integer(),
+        end_ms := integer()
+    },
+    state()
+) -> {[update()], state()}.
 switch(Fragment, State) ->
     Buffered = maybe_drop(State, null, Fragment),
     {First, New0} = finish_current(speaker_change, State),
@@ -287,6 +313,8 @@ switch(Fragment, State) ->
     {Last, New} = emit_current(New1#{current := Current, buffered := null}),
     {First ++ Last, New}.
 
+%% Assign the next turn identifier and initial timestamps.
+-spec new_turn(fragment(), state()) -> {map(), state()}.
 new_turn(Fragment, #{prefix := Prefix, next := Next} = State) ->
     {
         Fragment#{
@@ -298,6 +326,8 @@ new_turn(Fragment, #{prefix := Prefix, next := Next} = State) ->
         State#{next := Next + 1}
     }.
 
+%% Extend a turn with another fragment and update its end time.
+-spec append(map(), fragment(), boolean()) -> map().
 append(Turn, Fragment, Separate) ->
     Text = maps:get(text, Turn),
     Delta = maps:get(text, Fragment),
@@ -315,6 +345,8 @@ append(Turn, Fragment, Separate) ->
         end_ms := max(maps:get(end_ms, Turn), maps:get(end_ms, Fragment))
     }.
 
+%% Hold a possible acknowledgment until its role is clear.
+-spec buffer(fragment(), boolean() | unchanged, state()) -> state().
 buffer(Fragment, CanDrop, State) ->
     {Turn, New} =
         case maps:get(buffered, State) of
@@ -328,6 +360,8 @@ buffer(Fragment, CanDrop, State) ->
         end,
     New#{buffered := Buffered}.
 
+%% Promote a buffered fragment to an active turn.
+-spec promote(state()) -> {[update()], state()}.
 promote(#{buffered := null} = State) ->
     {[], State};
 promote(#{buffered := Buffered} = State) ->
@@ -335,11 +369,15 @@ promote(#{buffered := Buffered} = State) ->
     {Last, New} = emit_current(New0#{current := Buffered, buffered := null}),
     {First ++ Last, New}.
 
+%% Finish the current turn if one is active.
+-spec finish_current(atom(), state()) -> {[update()], state()}.
 finish_current(_, #{current := null} = State) ->
     {[], State};
 finish_current(Reason, #{current := Current} = State) ->
     finish_turn(Current, Reason, State#{current := null}).
 
+%% Emit the terminal update and record the last speaking interval.
+-spec finish_turn(map(), atom(), state()) -> {[update()], state()}.
 finish_turn(Turn, Reason, State) ->
     New =
         case maps:get(speaker, Turn) of
@@ -353,10 +391,14 @@ finish_turn(Turn, Reason, State) ->
         end,
     {Events, New}.
 
+%% Produce an update for the active turn when available.
+-spec emit_current(state()) -> {[update()], state()}.
 emit_current(#{current := Current} = State) ->
     {Turn, Events, New} = emit_turn(Current, State),
     {Events, New#{current := Turn}}.
 
+%% Record the current turn snapshot as an emitted update.
+-spec emit_turn(map(), state()) -> {map(), [update()], state()}.
 emit_turn(#{text := <<>>} = Turn, State) ->
     {Turn, [], State};
 emit_turn(Turn, State) ->
@@ -371,6 +413,8 @@ emit_turn(Turn, State) ->
         end,
     {Current, [snapshot(Current)], New}.
 
+%% Project turn data into the public transcript update.
+-spec snapshot(map()) -> update().
 snapshot(Turn) ->
     maps:from_list([
         {
@@ -383,6 +427,8 @@ snapshot(Turn) ->
      || Key <- [id, previous_id, speaker, text, start_ms, end_ms]
     ]).
 
+%% Check whether a short utterance could be a backchannel.
+-spec might_be_backchannel(state()) -> boolean().
 might_be_backchannel(
     #{
         current := #{speaker := user},
@@ -393,10 +439,14 @@ might_be_backchannel(
 might_be_backchannel(_) ->
     false.
 
+%% Determine whether the user continued after an interjection.
+-spec user_continued(state()) -> boolean().
 user_continued(State) ->
     might_be_backchannel(State) andalso maps:get(can_drop, maps:get(buffered, State)) andalso
         maps:get(end_ms, maps:get(current, State)) > maps:get(end_ms, maps:get(buffered, State)).
 
+%% Check whether the assistant spoke within the isolation window.
+-spec recent_assistant(state()) -> boolean().
 recent_assistant(
     #{current := Current, buffered := Buffered, last_assistant_end := End} = State
 ) when is_map(Current), is_map(Buffered), is_number(End) ->
@@ -405,12 +455,16 @@ recent_assistant(
 recent_assistant(_) ->
     false.
 
+%% Decide whether to retain a candidate backchannel.
+-spec keep_backchannel(state(), integer()) -> boolean().
 keep_backchannel(State, Time) ->
     might_be_backchannel(State) andalso maps:get(can_drop, maps:get(buffered, State)) andalso
         not user_continued(State) andalso not recent_assistant(State) andalso
         Time <
             maps:get(end_ms, maps:get(buffered, State)) + option(backchannel_isolation_ms, State).
 
+%% Resolve a pending acknowledgment against the next turn.
+-spec maybe_drop(state(), integer() | null, null | fragment()) -> null | map().
 maybe_drop(State, Time, Next) ->
     Buffered = maps:get(buffered, State),
     case might_be_backchannel(State) of
@@ -441,6 +495,8 @@ maybe_drop(State, Time, Next) ->
             end
     end.
 
+%% Check whether the acknowledgment forms an independent turn.
+-spec standalone_ack(fragment(), null | map(), state()) -> boolean().
 standalone_ack(Fragment, Previous, State) ->
     {Start, Text} =
         case Previous of
@@ -452,6 +508,8 @@ standalone_ack(Fragment, Previous, State) ->
             normalize(<<Text/binary, (maps:get(text, Fragment))/binary>>), acknowledgments(State)
         ).
 
+%% Match a short turn against the configured acknowledgment rules.
+-spec possible_ack(fragment(), state()) -> boolean().
 possible_ack(Fragment, State) ->
     Buffered = maps:get(buffered, State),
     {Start, Prefix} =
@@ -470,6 +528,8 @@ possible_ack(Fragment, State) ->
             acknowledgments(State)
         ).
 
+%% Combine built-in and configured acknowledgment vocabulary.
+-spec acknowledgments(state()) -> nonempty_list(binary()).
 acknowledgments(State) ->
     [
         <<"aha">>,
@@ -496,6 +556,8 @@ acknowledgments(State) ->
             Value =/= <<>>
         ].
 
+%% Normalize transcript text for acknowledgment matching.
+-spec normalize(binary()) -> binary().
 normalize(Text) ->
     Characters = string:lowercase(
         unicode:characters_to_list(binary:replace(Text, <<"-">>, <<" ">>, [global]))
@@ -536,6 +598,8 @@ normalize(Text) ->
         ])
     ).
 
+%% Remove surrounding characters that do not contribute to a word.
+-spec trim([char() | binary()], [char()]) -> [char() | binary()].
 trim([Character | Rest], Set) ->
     case lists:member(Character, Set) of
         true -> trim(Rest, Set);
@@ -543,6 +607,10 @@ trim([Character | Rest], Set) ->
     end;
 trim([], _) ->
     [].
+%% Split Unicode text into words while retaining character order.
+-spec split_whitespace([binary() | char()], nonempty_list(1..16#10FFFF), [binary() | char()], [
+    [binary() | char()]
+]) -> [[binary() | char()]].
 split_whitespace([], _, [], Parts) ->
     lists:reverse(Parts);
 split_whitespace([], _, Current, Parts) ->
@@ -554,16 +622,26 @@ split_whitespace([Character | Rest], Set, Current, Parts) ->
         false -> split_whitespace(Rest, Set, [Character | Current], Parts)
     end.
 
+%% Recognize letters and numbers for acknowledgment comparison.
+-spec letter_or_number(char()) -> boolean().
 letter_or_number(Character) ->
     re:run(unicode:characters_to_binary([Character]), <<"^[\\p{L}\\p{N}]$">>, [
         unicode, {capture, none}
     ]) =:= match.
+%% Check the transcript text encoding.
+-spec valid_text(binary()) -> boolean().
 valid_text(Value) -> is_binary(Value) andalso unicode:characters_to_binary(Value) =:= Value.
+%% Require a speaker, text and a valid time interval.
+-spec valid_fragment(map()) -> boolean().
 valid_fragment(#{speaker := Speaker, text := Text, start_ms := Start, end_ms := End}) ->
     (Speaker =:= user orelse Speaker =:= assistant) andalso valid_text(Text) andalso
         is_integer(Start) andalso Start >= 0 andalso is_integer(End) andalso End >= Start;
 valid_fragment(_) ->
     false.
+%% Resolve a grouping option against its default.
+-spec option(atom(), state()) -> non_neg_integer() | [binary()] | boolean().
 option(Key, State) -> maps:get(Key, maps:get(options, State)).
+%% Report invalid grouping input without echoing the transcript.
+-spec invalid() -> {error, #{kind := invalid_argument, message := <<_:264>>}}.
 invalid() ->
     {error, #{kind => invalid_argument, message => <<"Invalid transcript grouping input">>}}.

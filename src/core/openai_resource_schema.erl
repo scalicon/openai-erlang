@@ -10,8 +10,10 @@
 -export_type([shape/0]).
 
 %% Finite pinned TypedDict positions for JSON omission, not validation.
+-doc "Field descriptor used to project a nested resource value.".
 -type shape() :: raw | binary() | {list, shape()} | {union, [shape()]}.
 
+-doc "Return declared wire fields, aliases and nested descriptors for a resource.".
 -spec fields(binary()) -> #{binary() => shape()}.
 fields(<<"openai.types.beta.agents.session_create_params:AccessPrograms">>) ->
     #{<<"cyber">> => raw};
@@ -10378,6 +10380,7 @@ fields(_) ->
 
 %% Only these new resource identities use unlimited-by-default buffered Body
 %% materialization. Existing generic Client/Page/text contracts are unchanged.
+-doc "Check whether a schema produces a projected resource value.".
 -spec materializes(atom()) -> boolean().
 materializes(Mode) ->
     lists:member(Mode, [

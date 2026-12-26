@@ -92,6 +92,7 @@
 %% Named HTTP regions: global, us, eu, ae, au, in, jp (UTF-8 binaries).
 -type data_residency() :: binary().
 
+-doc "Explicit proxy configuration or null for a direct connection.".
 -type proxy() ::
     null
     | binary()
@@ -102,6 +103,7 @@
         tls => openai_tls:settings()
     }.
 
+-doc "Resolved TLS, routing and HTTP protocol settings for the shared context.".
 -type transport() :: #{
     proxy_routes => [openai_proxy_routes:route()],
     http_client => openai_adapter_worker:definition() | null,
@@ -118,6 +120,7 @@
         }
 }.
 
+-doc "Client settings before provider and environment defaults are resolved.".
 -type options() :: #{
     workload_identity => openai_auth:identity() | openai_auth:auth() | null | undefined,
     provider => openai_providers:provider() | null | undefined,
@@ -190,6 +193,7 @@
     set_default_query => openai_request:query_defaults()
 }.
 
+-doc "Effective request settings after applying client overrides.".
 -type config() :: #{
     auth_owner => undefined | pid(),
     auth_signing => map() | null,
@@ -270,6 +274,7 @@
     default_query => openai_request:query_defaults()
 }.
 
+-doc "Immutable client view. Copies share a context and closing any view closes that context.".
 -opaque client() :: #{
     retry_check => fun(() -> boolean()),
     coordinator := pid(),
@@ -278,6 +283,7 @@
     provider_adapter => openai_azure | openai_bedrock
 }.
 
+-doc "Admission to a transport resource until confirmed release.".
 -type lease() :: #{
     coordinator := pid(),
     context := reference(),
@@ -288,6 +294,7 @@
     route => #{tunnel => gun:stream_ref(), protocol => http | http2, adapter => boolean()}
 }.
 
+-doc "Trust policy used when selecting a reusable connection.".
 -type trust() :: system | [binary()] | transport().
 
 -type reuse_key() :: {binary(), inet:port_number(), trust()}.
@@ -410,6 +417,7 @@
 
 -type diagnostic() :: #{tag := fault_tag(), stack := [mfa()]}.
 
+-doc "Failure details returned by client and request operations.".
 -type error() :: #{
     kind := error_kind(),
     message := binary(),
@@ -548,10 +556,12 @@ with_options(Client, Options) ->
     with_provider_options(Client, Options).
 
 %% Internal adapter delegation bypasses dispatch only after facade validation.
+-doc "Attach the provider adapter to a derived client handle.".
 -spec provider_adapter(client(), openai_azure | openai_bedrock) -> client().
 provider_adapter(Client, Adapter) ->
     Client#{provider_adapter => Adapter}.
 
+-doc "Apply provider overrides without allowing changes to shared transport limits.".
 -spec with_provider_options(client(), options()) -> {ok, client()} | failure().
 with_provider_options(_, #{transport_limits := Limits}) when Limits =/= undefined ->
     failure(invalid_argument, <<"transport_limits belongs to new shared contexts only">>);
@@ -614,6 +624,7 @@ cancel(#{context := Context} = Client, Attempt) when is_reference(Attempt) ->
 cancel(_, _) ->
     invalid_handle().
 
+-doc "Derive a client with a shared deadline and bounded retention of rate-limit errors.".
 -spec rate_limit_retry_budget(client(), non_neg_integer(), map()) -> {ok, client()} | failure().
 rate_limit_retry_budget(#{overrides := Parent} = Client, Milliseconds, Options) when
     is_integer(Milliseconds), Milliseconds >= 0, is_map(Options)
@@ -635,11 +646,13 @@ rate_limit_retry_budget(#{overrides := Parent} = Client, Milliseconds, Options) 
 rate_limit_retry_budget(_, _, _) ->
     failure(invalid_argument, <<"Invalid rate limit retry budget">>).
 
+%% Install the runner’s cooperative cancellation predicate on a client view.
 -doc false.
 -spec with_retry_check(client(), fun(() -> boolean())) -> client().
 with_retry_check(Client, Callback) ->
     Client#{retry_check => Callback}.
 
+%% Look up the optional cancellation check for retry boundaries.
 -doc false.
 -spec retry_check(client()) -> undefined | fun(() -> boolean()).
 retry_check(Client) ->
@@ -679,6 +692,7 @@ http_await_cleanup(#{coordinator := Pid, context := Context}, Ref, Budget) ->
 
 %% Connection timeout is managed by the coordinator, not by a caller abandoning
 %% an RPC. This internal wait also observes coordinator death via gen_server.
+-spec transport_call(client(), request(), operation()) -> reply().
 transport_call(#{coordinator := Pid}, Request, Operation) when is_pid(Pid) ->
     try
         gen_server:call(Pid, Request, infinity)
@@ -693,10 +707,13 @@ transport_call(_, _, _) ->
 close(Client) ->
     close_with_budget(Client, call_timeout()).
 
+-doc "Give an internal credential context a two-second close budget.".
 -spec auth_close(client()) -> ok | failure().
 auth_close(Client) ->
     close_with_budget(Client, 2000).
 
+%% Monitor the coordinator until cleanup completes or the caller’s budget expires.
+-spec close_with_budget(client(), timeout()) -> ok | failure().
 close_with_budget(
     #{coordinator := Pid, context := Context, overrides := Overrides} = Client, Wait
 ) when
@@ -739,6 +756,7 @@ waiting or guarantee an overall new/1 deadline.
 start_link(Context, Config) ->
     gen_server:start_link(openai_client, {Context, Config}, [{timeout, call_timeout()}]).
 
+%% Initialize shared transport capacity, ownership and connection bookkeeping.
 -doc false.
 -spec init({reference(), config()}) -> {ok, state()}.
 init({Context, Config}) ->
@@ -760,6 +778,7 @@ init({Context, Config}) ->
         auth => openai_auth_cache:new()
     }}.
 
+%% Serialize configuration, admission, cancellation and shutdown requests.
 -doc false.
 -spec handle_call(request(), gen_server:from(), state()) ->
     {reply, reply(), state()}
@@ -960,6 +979,7 @@ handle_call(
 handle_call(_, _, State) ->
     {reply, invalid_handle(), State}.
 
+%% Resume deferred coordinator work after initialization.
 -doc false.
 -spec handle_continue(close, state()) -> {stop, closed_reason(), state()} | {noreply, state()}.
 handle_continue(close, State) ->
@@ -975,11 +995,13 @@ handle_continue(close, State) ->
         )
     ).
 
+%% Handle asynchronous coordinator notifications without a caller reply.
 -doc false.
 -spec handle_cast(term(), state()) -> {noreply, state()}.
 handle_cast(_, State) ->
     {noreply, State}.
 
+%% Reconcile resource monitors, timers and worker completions with pending callers.
 -doc false.
 -spec handle_info(term(), state()) -> {noreply, state()} | {stop, closed_reason(), state()}.
 handle_info(pool_drain, State) ->
@@ -1103,6 +1125,7 @@ handle_info({http_result_sent, Ref, Pid}, #{requests := Requests} = State) ->
 handle_info(_, State) ->
     {noreply, State}.
 
+%% Tear down remaining context resources during coordinator shutdown.
 -doc false.
 -spec terminate(term(), state()) -> ok.
 terminate(_, #{connections := Connections, requests := Requests, auth := Cache}) ->
@@ -1144,9 +1167,12 @@ format_status(Status) ->
         Status
     ).
 
+%% Return the control-call budget in milliseconds.
+-spec call_timeout() -> 1000.
 call_timeout() ->
     1000.
 
+%% Apply cookie operations in the shared context so reads and updates are ordered.
 -spec cookie_action(term(), state()) -> {reply, term(), state()}.
 cookie_action(Action, #{cookies := Jar} = State) ->
     try
@@ -1170,6 +1196,7 @@ cookie_action(Action, #{cookies := Jar} = State) ->
             {reply, failure(internal_error, <<"Cookie operation failed">>), State}
     end.
 
+%% Reuse an eligible connection or admit a new connection attempt.
 -spec acquire_connection(connection_admission(), gen_server:from(), state()) ->
     {reply, failure(), state()} | {noreply, state()}.
 acquire_connection(
@@ -1201,6 +1228,7 @@ acquire_connection(
             )
     end.
 
+%% Start the connection worker and track it until readiness or failure.
 -spec start_connection(connection_admission(), gen_server:from(), state()) ->
     {reply, failure(), state()} | {noreply, state()}.
 start_connection(
@@ -1265,6 +1293,7 @@ register_connection(
             {reply, failure(cancelled, <<"Stale connection attempt">>), State}
     end.
 
+%% Publish a usable connection only to the matching pending attempt.
 -spec connection_ready(connection_identity(), #{tunnel => gun:stream_ref()}, state()) ->
     {noreply, state()}.
 connection_ready(
@@ -1318,6 +1347,8 @@ connection_ready(
             {noreply, State}
     end.
 
+%% Report a failed connection attempt and begin resource reclamation.
+-spec connection_failed(reference(), reference(), pid(), state()) -> {noreply, state()}.
 connection_failed(Attempt, Lease, Worker, #{connections := Entries} = State) ->
     case maps:find(Attempt, Entries) of
         {ok, #{lease := Lease, worker := Worker} = Entry} ->
@@ -1326,6 +1357,8 @@ connection_failed(Attempt, Lease, Worker, #{connections := Entries} = State) ->
             {noreply, State}
     end.
 
+%% Expire the matching attempt without affecting a later holder.
+-spec timeout_attempt(reference(), reference(), state()) -> {noreply, state()}.
 timeout_attempt(Attempt, Lease, #{connections := Entries} = State) ->
     case maps:find(Attempt, Entries) of
         {ok, #{lease := Lease, phase := connecting} = Entry} ->
@@ -1335,6 +1368,9 @@ timeout_attempt(Attempt, Lease, #{connections := Entries} = State) ->
             {noreply, State}
     end.
 
+%% Select exclusive or shared-stream cancellation for a tracked attempt.
+-spec stop_attempt(reference(), reference() | any, undefined | gen_server:from(), state()) ->
+    {noreply, state()} | {reply, ok | failure(), state()}.
 stop_attempt(Attempt, Lease, From, State) ->
     case multiplex_member(Attempt, State) of
         {ok, Physical, Entry, Member} ->
@@ -1346,6 +1382,9 @@ stop_attempt(Attempt, Lease, From, State) ->
             stop_exclusive(Attempt, Lease, From, State)
     end.
 
+%% Retire an exclusive connection before returning its capacity.
+-spec stop_exclusive(reference(), reference() | any, undefined | gen_server:from(), state()) ->
+    {noreply, state()} | {reply, ok | failure(), state()}.
 stop_exclusive(Attempt, Lease, From, #{connections := Entries} = State) ->
     case maps:find(Attempt, Entries) of
         {ok, #{lease := Stored, waiters := Waiters} = Entry} when
@@ -1358,9 +1397,12 @@ stop_exclusive(Attempt, Lease, From, #{connections := Entries} = State) ->
             {reply, ok, State}
     end.
 
+%% Record shutdown progress and any pending cleanup acknowledgement.
+-spec put_stopping(reference(), entry(), failure(), state()) -> state().
 put_stopping(Attempt, Entry, Error, #{connections := Entries} = State) ->
     State#{connections := Entries#{Attempt := stop_entry(Entry, Error)}}.
 
+%% Initiate termination of the resources associated with a connection entry.
 -spec stop_entry(entry(), failure()) -> entry().
 stop_entry(Entry, Error) ->
     reply_pending(Entry, Error),
@@ -1368,6 +1410,8 @@ stop_entry(Entry, Error) ->
     stop_worker(Entry),
     Entry#{phase := stopping, from := undefined}.
 
+%% Signal a live transport worker to stop.
+-spec stop_worker(#{worker := pid() | undefined, gun := pid() | undefined, atom() => term()}) -> ok.
 stop_worker(#{worker := Worker, gun := Gun}) ->
     case Worker of
         undefined -> ok;
@@ -1383,11 +1427,15 @@ stop_worker(#{worker := Worker, gun := Gun}) ->
             ok
     end.
 
+%% Reply only when an entry still has a pending caller.
+-spec reply_pending(#{from := undefined | gen_server:from(), atom() => term()}, reply()) -> ok.
 reply_pending(#{from := undefined}, _) ->
     ok;
 reply_pending(#{from := From}, Reply) ->
     gen_server:reply(From, Reply).
 
+%% Begin draining all connections owned by the closing context.
+-spec stop_all(state()) -> state().
 stop_all(#{connections := Entries} = State) ->
     maps:foreach(
         fun(_, #{pid := Pid}) ->
@@ -1403,6 +1451,8 @@ stop_all(#{connections := Entries} = State) ->
         Entries
     ).
 
+%% Apply a monitor notification to the corresponding resource record.
+-spec resource_down(reference(), state()) -> {noreply, state()} | {stop, closed_reason(), state()}.
 resource_down(Monitor, #{connections := Entries} = State) ->
     Remaining = maps:fold(
         fun(Attempt, Entry, Acc) ->
@@ -1429,6 +1479,7 @@ resource_down(Monitor, #{connections := Entries} = State) ->
     ),
     transition(finish_requests(State#{connections := Remaining, requests := Requests})).
 
+%% Remove a terminated resource from the entry’s pending cleanup set.
 -spec entry_down(reference(), entry()) -> entry().
 entry_down(Monitor, #{holder_monitor := Monitor} = Entry) ->
     stop_entry(Entry, failure(cancelled, <<"Connection holder terminated">>));
@@ -1445,11 +1496,13 @@ entry_down(Monitor, #{gun_monitor := Monitor} = Entry) ->
 entry_down(_, Entry) ->
     Entry.
 
+%% Check whether every resource required for cleanup has terminated.
 -spec completed(entry()) -> boolean().
 completed(#{adapter_confirmed := false}) -> false;
 completed(#{worker := undefined, gun := undefined}) -> true;
 completed(_) -> false.
 
+%% Finish an entry and acknowledge its pending cleanup.
 -spec finalize(entry()) -> ok.
 finalize(Entry) ->
     maps:foreach(
@@ -1522,6 +1575,7 @@ pool_wait(Kind, Admission, From, #{config := Config, pool_waiters := Waiters} = 
             end
     end.
 
+%% Classify queue overflow, timeout or closure for the waiting caller.
 -spec pool_error(openai_timeout:deadline(), openai_timeout:deadline()) -> failure().
 pool_error(Phase, Total) ->
     {error, Error} = failure(timeout, <<"Capacity wait expired">>),
@@ -1533,6 +1587,7 @@ pool_error(Phase, Total) ->
             end
     }}.
 
+%% Check for work still awaiting admission in the selected pool.
 -spec pool_pending(request | connection, state()) -> boolean().
 pool_pending(Kind, State) ->
     not maps:get(pool_draining, State, false) andalso
@@ -1543,12 +1598,14 @@ pool_pending(Kind, State) ->
             maps:get(pool_waiters, State)
         ).
 
+%% Discard queued requests during context shutdown.
 -spec pool_clear(#{monitor := reference(), timer := reference() | undefined, atom() => term()}) ->
     ok.
 pool_clear(#{monitor := Monitor, timer := Timer}) ->
     demonitor(Monitor, [flush]),
     cancel_timer(Timer).
 
+%% Remove a waiter and release its timer and monitor.
 -spec pool_drop(fun((map()) -> boolean()), state(), failure()) -> state().
 pool_drop(Predicate, #{pool_waiters := Waiters} = State, Error) ->
     {Removed, Kept} = lists:partition(Predicate, Waiters),
@@ -1561,6 +1618,7 @@ pool_drop(Predicate, #{pool_waiters := Waiters} = State, Error) ->
     ),
     State#{pool_waiters := Kept}.
 
+%% Determine which admission deadline, if any, has expired.
 -spec pool_expired(reference(), state()) -> state().
 pool_expired(Ref, #{pool_waiters := Waiters} = State) ->
     case [W || W <- Waiters, maps:get(id, W) =:= Ref] of
@@ -1592,6 +1650,7 @@ pool_expired(Ref, #{pool_waiters := Waiters} = State) ->
             State
     end.
 
+%% Wake eligible waiters without resetting their budgets.
 -spec pool_drain(state()) -> state().
 pool_drain(#{status := running} = State0) ->
     State = retire_expired_idle(State0),
@@ -1605,6 +1664,7 @@ pool_drain(State) ->
         closed()
     ).
 
+%% Advance one queue in admission order while capacity is available.
 -spec pool_drain_kind(request | connection, state()) -> state().
 pool_drain_kind(Kind, #{pool_waiters := Waiters} = State) ->
     case [W || W <- Waiters, maps:get(kind, W) =:= Kind] of
@@ -1689,6 +1749,7 @@ pool_drain_kind(Kind, #{pool_waiters := Waiters} = State) ->
             end
     end.
 
+%% Check capacity and origin compatibility before waking a waiter.
 -spec pool_eligible(request | connection, map(), state()) -> boolean().
 pool_eligible(request, _, #{config := Config} = State) ->
     public_requests(State) < openai_limits:value(Config, max_requests);
@@ -1707,10 +1768,12 @@ pool_eligible(connection, #{config := #{base_url := URL}, transport := Trust}, #
             maps:values(Entries)
         ).
 
+%% Count idle entries still eligible for reuse.
 -spec idle_current(entry()) -> boolean().
 idle_current(Entry) ->
     openai_timeout:remaining(maps:get(idle_deadline, Entry, infinity)) =/= 0.
 
+%% Retire connections past their keepalive deadline.
 -spec retire_expired_idle(state()) -> state().
 retire_expired_idle(#{connections := Entries} = State) ->
     maps:fold(
@@ -1727,6 +1790,7 @@ retire_expired_idle(#{connections := Entries} = State) ->
         Entries
     ).
 
+%% Select an idle entry to retire so capacity can be reclaimed.
 -spec pool_retire(request | connection, state()) -> state().
 pool_retire(connection, #{connections := Entries} = State) ->
     case [{A, E} || {A, #{phase := idle} = E} <- maps:to_list(Entries)] of
@@ -1736,6 +1800,7 @@ pool_retire(connection, #{connections := Entries} = State) ->
 pool_retire(request, State) ->
     State.
 
+%% Count ordinary requests separately from private authentication traffic.
 -spec public_requests(state()) -> non_neg_integer().
 public_requests(#{requests := Requests} = State) ->
     length([
@@ -1746,11 +1811,15 @@ public_requests(#{requests := Requests} = State) ->
             not request_owns_resources(Ref, R, State))
     ]).
 
+%% Advance draining and queue admission after a resource transition.
+-spec transition(state()) -> {noreply, state()} | {stop, closed_reason(), state()}.
 transition(State0) ->
     ActiveIO = [View || #{auth_io := View} <- maps:values(maps:get(requests, State0))],
     Cache = openai_auth_cache:settle(maps:get(auth, State0), ActiveIO),
     transition_complete(finish_requests(State0#{auth := Cache})).
 
+%% Determine whether shutdown can be acknowledged or more cleanup is needed.
+-spec transition_complete(state()) -> {noreply, state()} | {stop, closed_reason(), state()}.
 transition_complete(
     #{
         status := closing,
@@ -1775,6 +1844,8 @@ transition_complete(State) ->
     end,
     {noreply, State}.
 
+%% Close an owned transport adapter while preserving borrowed adapters.
+-spec close_adapter(reference(), state()) -> {noreply, state()} | {stop, closed_reason(), state()}.
 close_adapter(Context, #{config := Config} = State) ->
     case maps:get(http_client, Config, null) of
         #{ownership := owned, driver := #{close := Close}} ->
@@ -1806,15 +1877,20 @@ close_adapter(Context, #{config := Config} = State) ->
             {stop, {shutdown, {client_closed, Context}}, State}
     end.
 
+%% Report failure to establish a usable connection without peer details.
+-spec connection_error() -> {error, #{kind := connection_error, message := binary()}}.
 connection_error() ->
     failure(connection_error, <<"Connection failed">>).
 
 %% HTTP phases are timed by the worker. Legacy acquire keeps its explicit budget.
+-spec connection_timer(timeout() | null, reference(), reference()) -> undefined | reference().
 connection_timer(Timeout, Attempt, Lease) when is_integer(Timeout) ->
     erlang:send_after(Timeout, self(), {connect_timeout, Attempt, Lease});
 connection_timer(#{connect := _}, _, _) ->
     undefined.
 
+%% Cancel an outstanding timer if one was registered.
+-spec cancel_timer(undefined | reference()) -> ok.
 cancel_timer(undefined) ->
     ok;
 cancel_timer(Ref) ->
@@ -1834,6 +1910,9 @@ reuse_key(URL, Trust) ->
         end,
     {string:lowercase(Host), maps:get(port, URI, 443), CAs}.
 
+%% Select a reusable lease according to the negotiated protocol.
+-spec checkout(connection_admission(), gen_server:from(), state()) ->
+    {noreply, state()} | {reply, reply(), state()}.
 checkout(
     #{config := #{base_url := URL}, transport := Trust, attempt_ref := Attempt} = Admission,
     From,
@@ -1853,6 +1932,9 @@ checkout(
             checkout_exclusive(Admission, From, State)
     end.
 
+%% Put one idle connection under exclusive control of an attempt.
+-spec checkout_exclusive(connection_admission(), gen_server:from(), state()) ->
+    {noreply, state()} | {reply, reply(), state()}.
 checkout_exclusive(
     #{
         attempt_ref := Attempt,
@@ -1914,6 +1996,8 @@ checkout_exclusive(
             )
     end.
 
+%% Return the lease using protocol-specific cleanup rules.
+-spec checkin(reference(), reference(), state()) -> {reply, ok | failure(), state()}.
 checkin(Attempt, Lease, State) ->
     case multiplex_member(Attempt, State) of
         {ok, Physical, Entry, #{lease := Lease} = Member} ->
@@ -1922,6 +2006,8 @@ checkin(Attempt, Lease, State) ->
             checkin_exclusive(Attempt, Lease, State)
     end.
 
+%% Restore idle retention or retire the exclusive connection.
+-spec checkin_exclusive(reference(), reference(), state()) -> {reply, ok | failure(), state()}.
 checkin_exclusive(Attempt, Lease, #{connections := Entries, status := Status} = State) ->
     case maps:find(Attempt, Entries) of
         {ok, #{lease := Lease, phase := ready} = Entry} when Status =:= running ->
@@ -1956,6 +2042,7 @@ checkin_exclusive(Attempt, Lease, #{connections := Entries, status := Status} = 
 %% Physical entries retain the existing worker/Gun monitors. HTTP/2 members
 %% hold independent request leases; capacity is returned only after stream I/O
 %% completes or Gun confirms RST_STREAM. No HTTP/1 lease is shared.
+-spec multiplex_available(entry()) -> boolean().
 multiplex_available(#{multiplex := Members, phase := Phase, peer_stream_limit := Limit} = Entry) ->
     not maps:get(draining, Entry, false) andalso
         (Phase =:= ready orelse (Phase =:= idle andalso idle_current(Entry))) andalso
@@ -1963,6 +2050,8 @@ multiplex_available(#{multiplex := Members, phase := Phase, peer_stream_limit :=
 multiplex_available(_) ->
     false.
 
+%% Check whether a request belongs to this multiplexed connection.
+-spec multiplex_member(reference(), state()) -> error | {ok, reference(), entry(), map()}.
 multiplex_member(Attempt, #{connections := Entries}) ->
     case
         [
@@ -1976,6 +2065,9 @@ multiplex_member(Attempt, #{connections := Entries}) ->
         [] -> error
     end.
 
+%% Reserve an HTTP/2 stream on a compatible connection.
+-spec multiplex_checkout(reference(), reference(), entry(), gen_server:from(), state()) ->
+    {reply, reply(), state()}.
 multiplex_checkout(Physical, Attempt, Entry, From, #{connections := Entries} = State) ->
     cancel_timer(maps:get(timer, Entry)),
     Holder = element(1, From),
@@ -2001,6 +2093,8 @@ multiplex_checkout(Physical, Attempt, Entry, From, #{connections := Entries} = S
     },
     {reply, {ok, Handle}, State#{connections := Entries#{Physical := Updated}}}.
 
+%% Update peer concurrency limits for the negotiated HTTP/2 connection.
+-spec multiplex_settings(reference(), pid(), map(), state()) -> state().
 multiplex_settings(Physical, Worker, Settings, #{connections := Entries} = State) ->
     case maps:find(Physical, Entries) of
         {ok, #{worker := Worker} = Entry} ->
@@ -2017,6 +2111,8 @@ multiplex_settings(Physical, Worker, Settings, #{connections := Entries} = State
             State
     end.
 
+%% Associate an admitted attempt with its wire stream.
+-spec multiplex_stream(reference(), pid(), pid(), gun:stream_ref(), state()) -> state().
 multiplex_stream(Physical, Worker, Holder, Stream, #{connections := Entries} = State) ->
     case maps:find(Physical, Entries) of
         {ok, #{worker := Worker, multiplex := Members} = Entry} ->
@@ -2034,6 +2130,8 @@ multiplex_stream(Physical, Worker, Holder, Stream, #{connections := Entries} = S
             State
     end.
 
+%% Record completion of the matching HTTP/2 stream.
+-spec multiplex_done(reference(), pid(), {atom(), gun:stream_ref()}, state()) -> state().
 multiplex_done(Physical, Worker, {Event, Stream}, #{connections := Entries} = State) ->
     case maps:find(Physical, Entries) of
         {ok, #{worker := Worker, multiplex := Members} = Entry} ->
@@ -2075,9 +2173,14 @@ multiplex_done(Physical, Worker, {Event, Stream}, #{connections := Entries} = St
             State
     end.
 
+%% Acknowledge a stream waiter after cleanup.
+-spec reply_stream_waiter(undefined | gen_server:from()) -> ok.
 reply_stream_waiter(undefined) -> ok;
 reply_stream_waiter(From) -> gen_server:reply(From, ok).
 
+%% Release one stream while preserving its neighbors.
+-spec release_stream(reference(), reference(), gun:stream_ref(), gen_server:from(), state()) ->
+    {noreply, state()} | {reply, reply(), state()}.
 release_stream(Attempt, Lease, Stream, From, State) ->
     case multiplex_member(Attempt, State) of
         {ok, Physical, Entry, #{lease := Lease} = Member} ->
@@ -2086,6 +2189,9 @@ release_stream(Attempt, Lease, Stream, From, State) ->
             stop_attempt(Attempt, Lease, From, State)
     end.
 
+%% Apply release policy to a shared connection entry.
+-spec multiplex_release({reference(), reference()}, entry(), map(), gen_server:from(), state()) ->
+    {noreply, state()} | {reply, reply(), state()}.
 multiplex_release({Physical, Attempt}, Entry, #{done := true} = Member, _From, State) ->
     multiplex_checkin(Physical, Attempt, Entry, Member, State);
 multiplex_release({Physical, Attempt}, Entry, Member, From, #{connections := Entries} = State) ->
@@ -2117,6 +2223,9 @@ multiplex_release({Physical, Attempt}, Entry, Member, From, #{connections := Ent
                 )}
     end.
 
+%% Return a completed stream slot without reviving a draining connection.
+-spec multiplex_checkin(reference(), reference(), entry(), map(), state()) ->
+    {reply, ok | failure(), state()}.
 multiplex_checkin(Physical, Attempt, Entry, Member, #{connections := Entries} = State) ->
     clear_holder(Member),
     Members = maps:remove(Attempt, maps:get(multiplex, Entry)),
@@ -2136,6 +2245,8 @@ multiplex_checkin(Physical, Attempt, Entry, Member, #{connections := Entries} = 
         _ -> {reply, ok, Next}
     end.
 
+%% Reconcile all stream owners when their shared connection goes down.
+-spec multiplex_down(reference(), reference(), entry()) -> entry().
 multiplex_down(Physical, Monitor, #{multiplex := Members} = Entry) ->
     maps:foreach(
         fun(Attempt, Member) ->
@@ -2152,6 +2263,7 @@ multiplex_down(Physical, Monitor, #{multiplex := Members} = Entry) ->
 multiplex_down(_, Monitor, Entry) ->
     entry_down(Monitor, Entry).
 
+%% Schedule expiry for the current idle generation.
 -spec idle_timer(reference(), reference(), reference(), openai_timeout:deadline()) ->
     reference() | undefined.
 idle_timer(_, _, _, infinity) ->
@@ -2159,12 +2271,17 @@ idle_timer(_, _, _, infinity) ->
 idle_timer(Attempt, Lease, Tag, Deadline) ->
     erlang:send_after(openai_timeout:wait(Deadline), self(), {idle_expired, Attempt, Lease, Tag}).
 
+%% Remove exclusive holder metadata before reuse.
+-spec clear_holder(#{holder_monitor := undefined | reference(), term() => term()}) -> ok.
 clear_holder(#{holder_monitor := undefined}) ->
     ok;
 clear_holder(#{holder_monitor := Monitor}) ->
     demonitor(Monitor, [flush]),
     ok.
 
+%% Admit a caller immediately or enqueue it within the configured bound.
+-spec register_request(request_admission(), gen_server:from(), state()) ->
+    {noreply, state()} | {reply, reply(), state()}.
 register_request(
     #{config := Config, request_ref := Ref, total_deadline := Deadline} = Admission,
     From,
@@ -2212,6 +2329,7 @@ register_request(
             )
     end.
 
+%% Monitor the admitted owner and start its request driver.
 -spec register_admitted(request_admission(), gen_server:from(), state()) ->
     {reply, {ok, config()} | failure(), state()} | {noreply, state()}.
 register_admitted(
@@ -2257,6 +2375,9 @@ register_admitted(
             {reply, {ok, Config}, State#{requests := Requests#{Ref => Driver}}}
     end.
 
+%% Cancel only the matching active request.
+-spec cancel_request(reference(), gen_server:from(), state()) ->
+    {noreply, state()} | {reply, reply(), state()}.
 cancel_request(Ref, From, #{requests := Requests} = State0) ->
     Queued = lists:any(
         fun(W) ->
@@ -2306,6 +2427,7 @@ cancel_tool_requests(Scopes, #{requests := Requests} = State) ->
         failure(cancelled, <<"Tool operation cancelled">>)
     ).
 
+%% Check whether the cancellation scope covers this request.
 -spec scope_matches([reference()], [reference()]) -> boolean().
 scope_matches(Registered, Cancelled) ->
     lists:any(
@@ -2315,6 +2437,8 @@ scope_matches(Registered, Cancelled) ->
         Registered
     ).
 
+%% Acknowledge finished requests after their owned resources have gone away.
+-spec finish_requests(state()) -> state().
 finish_requests(#{requests := Requests} = State) ->
     Remaining = maps:filter(
         fun(Ref, Driver) ->
@@ -2335,6 +2459,8 @@ finish_requests(#{requests := Requests} = State) ->
     ),
     State#{requests := Remaining}.
 
+%% Find outstanding connection resources associated with a driver.
+-spec request_owns_resources(reference(), driver(), state()) -> boolean().
 request_owns_resources(Ref, Driver, State) ->
     ConnectionOwned = lists:any(
         fun(#{holder := Holder} = Entry) ->
@@ -2353,12 +2479,15 @@ request_owns_resources(Ref, Driver, State) ->
         end,
     ConnectionOwned orelse AuthOwned.
 
+%% Tag private authentication I/O so it does not consume ordinary request slots.
+-spec mark_auth_request(reference(), reference(), state()) -> state().
 mark_auth_request(Ref, View, #{requests := Requests} = State) ->
     case maps:find(Ref, Requests) of
         {ok, Driver} -> State#{requests := Requests#{Ref := Driver#{auth_view => View}}};
         error -> State
     end.
 
+%% Build a context from validated options and resolved credentials.
 -spec new_config({ok, config()} | failure()) -> {ok, client()} | failure().
 new_config({ok, Config0}) ->
     {ok, Limits} = openai_limits:normalize(
@@ -2388,11 +2517,13 @@ new_config(Error) ->
 
 %% Internal standalone auth owner uses exactly the existing context lifecycle.
 %% No credential/environment discovery is performed by this constructor.
+-doc "Equivalent to `new_auth(undefined)`.".
 -spec new_auth() -> {ok, client()} | failure().
 new_auth() -> new_auth(undefined).
 
 %% Internal auth contexts used by long-lived WSS follow that driver rather than
 %% the public Client creator. Ordinary Client lifetime remains independent.
+-doc "Create a private authentication context bound to the supplied owner.".
 -spec new_auth(undefined | pid()) -> {ok, client()} | failure().
 new_auth(Owner) ->
     new_config(
@@ -2409,6 +2540,7 @@ new_auth(Owner) ->
         }}
     ).
 
+-doc "Obtain a cached token or join the in-flight refresh for this view.".
 -spec auth_token(client() | {pid(), reference()}, map(), token_wait()) ->
     {ok,
         binary()
@@ -2428,6 +2560,7 @@ auth_token({Pid, Context}, Source, #{
 auth_token(_, _, #{view := _, total_deadline := _, request_ref := _}) ->
     invalid_handle().
 
+-doc "Invalidate only the token generation observed by the caller.".
 -spec auth_invalidate(client() | {pid(), reference()}, reference(), binary() | null) ->
     ok | failure().
 auth_invalidate(#{coordinator := Pid, context := Context}, View, Expected) ->
@@ -2437,9 +2570,13 @@ auth_invalidate({Pid, Context}, View, Expected) when is_pid(Pid), is_reference(C
 auth_invalidate(_, _, _) ->
     invalid_handle().
 
+%% Equivalent to `auth_call(Pid, Message, infinity)`.
+-spec auth_call(pid(), request()) -> reply().
 auth_call(Pid, Message) ->
     auth_call(Pid, Message, infinity).
 
+%% Submit an internal credential operation to its owning context.
+-spec auth_call(pid(), request(), timeout()) -> reply().
 auth_call(Pid, Message, Wait) ->
     try
         gen_server:call(Pid, Message, Wait)
@@ -2451,6 +2588,7 @@ auth_call(Pid, Message, Wait) ->
 %% Only a currently tracked refresh job may register private auth I/O. Its
 %% drivers and connections remain in the same cleanup registry, but do not
 %% consume public admission slots while those slots wait for authentication.
+-doc "Create a restricted transport view for registered credential refresh work.".
 -spec auth_transport({pid(), reference()}, reference(), binary(), map()) ->
     {ok, client()} | failure().
 auth_transport({Pid, Context}, View, URL, Options) ->
@@ -2483,6 +2621,12 @@ auth_transport({Pid, Context}, View, URL, Options) ->
             failure(invalid_argument, <<"Invalid auth transport settings">>)
     end.
 
+%% Validate the TLS and routing policy for private authentication requests.
+-spec auth_transport_options(map()) ->
+    {
+        {error, invalid_tls} | {ok, [ssl:tls_client_option()]},
+        {error, invalid_proxy} | {ok, null | openai_proxy:resolved()}
+    }.
 auth_transport_options(#{resolved_transport := #{tls := TLS, proxy := Proxy}}) ->
     {{ok, TLS}, {ok, Proxy}};
 auth_transport_options(Options) ->
@@ -2495,6 +2639,7 @@ auth_transport_options(Options) ->
         resolve_proxy(maps:get(proxy, Options, null), Env)
     }.
 
+%% Start a supervised context and return its initial client view.
 -spec start_context(pid(), config()) -> {ok, client()} | failure().
 start_context(Supervisor, Config) ->
     Context = make_ref(),
@@ -2517,6 +2662,7 @@ start_context(Supervisor, Config) ->
         exit:Reason -> call_error(new, Reason)
     end.
 
+%% Merge overrides into a new view without mutating the shared context.
 -spec derive(client(), normalized_options(), boolean()) -> {ok, client()} | failure().
 derive(#{context := Context, overrides := Parent} = Client, Options, ResetWS) when is_map(Parent) ->
     case call(Client, {config, Context, Parent}, with_options) of
@@ -2538,6 +2684,7 @@ derive(#{context := Context, overrides := Parent} = Client, Options, ResetWS) wh
 derive(_, _, _) ->
     invalid_handle().
 
+%% Validate copy options and determine the effective routing policy.
 -spec derived_options(config(), normalized_options()) -> {ok, normalized_options()} | failure().
 derived_options(Config, Options0) ->
     case routing_copy(Config, Options0) of
@@ -2550,6 +2697,8 @@ derived_options(Config, Options0) ->
             Error
     end.
 
+%% Resolve endpoint and residency changes on a copied view.
+-spec routing_copy(config(), normalized_options()) -> {ok, normalized_options()} | failure().
 routing_copy(Config, Options) ->
     Old = maps:get(workload_identity, Config, null),
     Next =
@@ -2598,6 +2747,9 @@ routing_copy(Config, Options) ->
         _:_ -> failure(invalid_argument, <<"Unsupported X.509 residency">>)
     end.
 
+%% Select workload identity or ordinary credential inheritance.
+-spec workload_copy_or_ordinary(config(), normalized_options()) ->
+    {ok, normalized_options()} | failure().
 workload_copy_or_ordinary(Config, Options) ->
     Explicit = maps:get(workload_identity, Options, null),
     Next =
@@ -2616,6 +2768,8 @@ workload_copy_or_ordinary(Config, Options) ->
             workload_copy(Config, Options#{workload_identity => Next}, Explicit =:= null)
     end.
 
+%% Check whether a copy switches authentication strategy.
+-spec workload_transition(config(), normalized_options()) -> normalized_options().
 workload_transition(#{workload_identity := Identity}, #{api_key := <<>>} = Options) when
     Identity =/= null
 ->
@@ -2623,6 +2777,9 @@ workload_transition(#{workload_identity := Identity}, #{api_key := <<>>} = Optio
 workload_transition(_, Options) ->
     Options.
 
+%% Construct a workload identity view without inheriting conflicting credentials.
+-spec workload_copy(config(), normalized_options(), boolean()) ->
+    {ok, normalized_options()} | failure().
 workload_copy(Config, Options, Inherit) ->
     case workload_definition(Options) of
         {ok, Defined} ->
@@ -2646,6 +2803,9 @@ workload_copy(Config, Options, Inherit) ->
             Error
     end.
 
+%% Merge standard request defaults and explicit credential overrides.
+-spec ordinary_derived_options(config(), normalized_options()) ->
+    {ok, normalized_options()} | failure().
 ordinary_derived_options(#{provider := Provider} = Config, Options) when Provider =/= null ->
     Inherited = maps:without(
         [
@@ -2679,6 +2839,7 @@ ordinary_derived_options(Config, Options0) ->
             Error
     end.
 
+%% Resolve WebSocket settings after endpoint changes.
 -spec websocket_option(config(), normalized_options()) -> normalized_options().
 websocket_option(Config, #{websocket_base_url := Given} = Options) when
     Given =:= null; Given =:= <<>>
@@ -2739,6 +2900,7 @@ admin_option(Existing, Options) ->
         false -> failure(invalid_argument, <<"Invalid admin credential value">>)
     end.
 
+%% Send a monitored coordinator call and normalize process exits.
 -spec call(client(), request(), operation()) -> reply().
 call(#{coordinator := Pid, context := Context, overrides := Overrides}, Request, Operation) when
     is_pid(Pid), node(Pid) =:= node(), is_reference(Context), is_map(Overrides)
@@ -2751,6 +2913,7 @@ call(#{coordinator := Pid, context := Context, overrides := Overrides}, Request,
 call(_, _, _) ->
     invalid_handle().
 
+%% Interpret the coordinator’s close reply within the remaining budget.
 -spec close_result(reply(), close_wait()) -> ok | failure().
 close_result(closing, #{
     client_pid := Pid, monitor := Monitor, context_ref := Context, wait_budget_ms := Wait
@@ -2778,6 +2941,7 @@ close_result({error, _} = Error, #{
 }) ->
     Error.
 
+%% Wait for confirmed coordinator exit.
 -spec await_closed(close_wait(), unconfirmed | closing) ->
     ok | close_wait_failure().
 await_closed(
@@ -2788,6 +2952,8 @@ await_closed(
     after Wait -> close_timeout(termination, State)
     end.
 
+%% Classify termination according to the outstanding operation.
+-spec down_result(term(), reference()) -> ok | failure().
 down_result({shutdown, {client_closed, Context}}, Context) ->
     ok;
 down_result(noproc, _) ->
@@ -2801,9 +2967,13 @@ down_result({shutdown, _}, _) ->
 down_result(Reason, _) ->
     internal_error(close, Reason).
 
+%% Report an interrupted shutdown without claiming successful cleanup.
+-spec interrupted_close() -> {error, #{kind := closed, message := binary()}}.
 interrupted_close() ->
     failure(closed, <<"Context stopped before resource cleanup was confirmed">>).
 
+%% Report unconfirmed closure when the bounded wait expires.
+-spec close_timeout(acceptance | termination, closing | unconfirmed) -> close_wait_failure().
 close_timeout(Phase, State) ->
     {error, #{
         kind => timeout,
@@ -2841,11 +3011,22 @@ call_error(Operation, timeout) ->
 call_error(Operation, Reason) ->
     internal_error(Operation, Reason).
 
+%% Distinguish a closed context from an unavailable operation.
+-spec unavailable(operation()) ->
+    {error, #{kind := closed | application_not_started, message := binary()}}.
 unavailable(new) ->
     failure(application_not_started, <<"The openai application is not running">>);
 unavailable(_) ->
     closed().
 
+%% Build a sanitized coordinator fault without callback arguments.
+-spec internal_error(operation(), term()) ->
+    {error, #{
+        kind := client_start_failed | internal_error,
+        operation := operation(),
+        cause := diagnostic(),
+        message := nonempty_binary()
+    }}.
 internal_error(new, Reason) ->
     {error, #{
         kind => client_start_failed,
@@ -2861,12 +3042,15 @@ internal_error(Operation, Reason) ->
         cause => diagnostic(Reason)
     }}.
 
+%% Reduce exception details to safe diagnostic fields.
 -spec diagnostic(term()) -> diagnostic().
 diagnostic({Reason, Stack}) when is_list(Stack) ->
     #{tag => fault_tag(Reason), stack => [frame(F) || F <- Stack, is_frame(F)]};
 diagnostic(Reason) ->
     #{tag => fault_tag(Reason), stack => []}.
 
+%% Recognize stack frames eligible for diagnostic output.
+-spec is_frame(term()) -> boolean().
 is_frame({M, F, A, _}) when is_atom(M), is_atom(F), is_integer(A) ->
     A >= 0 andalso A =< 255;
 is_frame({M, F, A, _}) when is_atom(M), is_atom(F), is_list(A) ->
@@ -2874,11 +3058,14 @@ is_frame({M, F, A, _}) when is_atom(M), is_atom(F), is_list(A) ->
 is_frame(_) ->
     false.
 
+%% Keep module, function and arity without exposing argument values.
+-spec frame({module(), atom(), arity() | [term()], [term()]}) -> mfa().
 frame({M, F, A, _}) when is_integer(A) ->
     {M, F, A};
 frame({M, F, A, _}) ->
     {M, F, length(A)}.
 
+%% Classify a failure without retaining arbitrary exception data.
 -spec fault_tag(term()) -> fault_tag().
 fault_tag({Tag, _}) ->
     fault_tag(Tag);
@@ -2899,6 +3086,7 @@ fault_tag(Tag) ->
         false -> unexpected_exit
     end.
 
+%% Normalize constructor options before starting any process.
 -spec options(options()) -> {ok, normalized_options()} | failure().
 %% Presence matters: explicit base_url=null conflicts too; undefined is absent.
 options(#{data_residency := Region, base_url := Base}) when
@@ -2952,6 +3140,9 @@ options(Options) when is_map(Options) ->
 options(_) ->
     failure(invalid_argument, <<"Options must be a map">>).
 
+%% Validate one supplied setting before adding it to the configuration.
+-spec option(atom(), term(), {ok, normalized_options()} | failure()) ->
+    {ok, normalized_options()} | failure().
 option(_, _, {error, _} = Error) ->
     Error;
 option(Key, Value, {ok, Acc}) when
@@ -3001,6 +3192,8 @@ option(Key, Value, {ok, Acc}) when
 option(_, _, _) ->
     failure(unsupported_option, <<"Unsupported Client option">>).
 
+%% Check the accepted value domain for a specific client setting.
+-spec valid_option(atom(), term()) -> boolean().
 valid_option(_, undefined) ->
     true;
 valid_option(provider, null) ->
@@ -3097,11 +3290,15 @@ valid_option(Key, Value) when Key =:= default_headers; Key =:= set_default_heade
 valid_option(Key, Value) when Key =:= default_query; Key =:= set_default_query ->
     is_map(Value) andalso openai_request:validate_query(Value) =:= ok.
 
+%% Require complete UTF-8 input for textual configuration.
+-spec utf8(term()) -> boolean().
 utf8(Value) when is_binary(Value) ->
     unicode:characters_to_binary(Value, utf8, utf8) =:= Value;
 utf8(_) ->
     false.
 
+%% Validate the endpoint before transport resolution.
+-spec valid_url(term()) -> boolean().
 valid_url(Value) ->
     try uri_string:parse(Value) of
         #{scheme := Scheme, host := Host} = Uri ->
@@ -3141,6 +3338,9 @@ residency_options(Options) ->
             }
     end.
 
+%% Resolve the service URL from the selected data residency.
+-spec residency_url(null | binary(), openai_auth:identity() | openai_auth:auth() | null) ->
+    nonempty_binary().
 residency_url(Region, Identity) ->
     case openai_x509:is_identity(Identity) of
         true -> openai_x509:base_url(Region);
@@ -3148,6 +3348,7 @@ residency_url(Region, Identity) ->
         false -> <<"https://", Region/binary, ".api.openai.com/v1">>
     end.
 
+%% Select an authentication strategy after processing explicit and environment values.
 -spec credentials(normalized_options()) -> {ok, config()} | failure().
 credentials(#{provider := Provider} = Options) when Provider =/= null ->
     provider_new(Options);
@@ -3173,6 +3374,8 @@ credentials(#{api_key := _} = Options) ->
 credentials(Options) ->
     environment_credentials(os:getenv("OPENAI_API_KEY"), Options).
 
+%% Validate a workload identity definition and its provider.
+-spec workload_definition(normalized_options()) -> {ok, normalized_options()} | failure().
 workload_definition(#{workload_identity := Identity} = Options) ->
     case maps:get(api_key, Options, null) of
         null ->
@@ -3187,6 +3390,8 @@ workload_definition(#{workload_identity := Identity} = Options) ->
             failure(invalid_argument, <<"api_key and workload_identity are mutually exclusive">>)
     end.
 
+%% Extract the subject source used by the credential exchange.
+-spec workload_source(openai_auth:identity() | openai_auth:auth()) -> {ok, map()} | failure().
 workload_source(Identity) when is_map(Identity) ->
     openai_auth:source(Identity, #{});
 workload_source(Auth) ->
@@ -3201,12 +3406,16 @@ workload_source(Auth) ->
             Error
     end.
 
+%% Resolve provider authentication for a new client.
+-spec provider_new(normalized_options()) -> {ok, config()} | failure().
 provider_new(Options) ->
     case provider_config(Options) of
         {ok, Config} -> client_headers(#{}, Config);
         Error -> Error
     end.
 
+%% Inherit provider configuration except where explicitly overridden.
+-spec provider_copy(config(), normalized_options()) -> {ok, normalized_options()} | failure().
 provider_copy(Config, Options) ->
     case provider_config(Options) of
         {ok, Normalized} ->
@@ -3243,6 +3452,8 @@ provider_copy(Config, Options) ->
             Error
     end.
 
+%% Validate the provider definition before attaching it to a view.
+-spec provider_config(normalized_options()) -> {ok, normalized_options()} | failure().
 provider_config(#{provider := Provider} = Options) ->
     Conflicts = [
         K
@@ -3254,6 +3465,9 @@ provider_config(#{provider := Provider} = Options) ->
         _ -> failure(invalid_argument, <<"Provider conflicts with account routing or credentials">>)
     end.
 
+%% Populate the effective provider route and authentication fields.
+-spec configure_provider(normalized_options(), openai_providers:provider()) ->
+    {ok, normalized_options()} | failure().
 configure_provider(Options, Provider) ->
     case openai_providers:configure(Provider) of
         {ok, #{base_url := URL} = Runtime} when is_binary(URL) ->
@@ -3272,12 +3486,16 @@ configure_provider(Options, Provider) ->
             Error
     end.
 
+%% Resolve administrative credentials separately from ordinary API keys.
+-spec admin_credentials(normalized_options()) -> {ok, config()} | failure().
 admin_credentials(Options) ->
     case admin_option(#{}, Options) of
         {ok, WithAdmin} -> checked_credentials(WithAdmin);
         Error -> Error
     end.
 
+%% Reject conflicting credential sources before starting a context.
+-spec checked_credentials(normalized_options()) -> {ok, normalized_options()} | failure().
 checked_credentials(#{api_key := null, admin_api_key := null}) ->
     failure(missing_credentials, <<"Set api_key/admin_api_key or their environment variables">>);
 checked_credentials(#{api_key := <<>>, admin_api_key := null}) ->
@@ -3288,6 +3506,8 @@ checked_credentials(Options) ->
         Error -> Error
     end.
 
+%% Resolve the configured endpoint and service default.
+-spec base_url(normalized_options()) -> {ok, normalized_options()} | failure().
 base_url(#{base_url := null} = Options) ->
     base_url(maps:remove(base_url, Options));
 base_url(#{base_url := <<>>}) ->
@@ -3341,6 +3561,7 @@ identity_options(Existing, Options) ->
             Error
     end.
 
+%% Apply explicit identity settings before environment fallbacks.
 -spec identity_option(organization | project, string(), normalized_options(), normalized_options()) ->
     {ok, normalized_options()} | failure().
 identity_option(Key, Environment, Existing, Options) ->
@@ -3464,6 +3685,7 @@ client_headers(Existing, Options) ->
             Error
     end.
 
+%% Resolve default query values and explicit replacements.
 -spec client_query(normalized_options(), normalized_options()) -> normalized_options().
 client_query(Existing, Options) ->
     Query =
@@ -3495,6 +3717,7 @@ client_query(Existing, Options) ->
         false -> Clean
     end.
 
+%% Freeze TLS and proxy settings for the client view.
 -spec transport_options(normalized_options(), normalized_options()) ->
     {ok, normalized_options()} | failure().
 transport_options(Existing, #{http_client := _}) when map_size(Existing) > 0 ->
@@ -3562,15 +3785,18 @@ transport_options(Existing, Options) ->
             end
     end.
 
+%% Equivalent to `openai_proxy:valid(Value)`.
 -spec valid_proxy(term()) -> boolean().
 valid_proxy(Value) ->
     openai_proxy:valid(Value).
 
+%% Equivalent to `openai_proxy:resolve(Value, Env)`.
 -spec resolve_proxy(proxy(), boolean()) ->
     {ok, null | openai_proxy:resolved()} | {error, invalid_proxy}.
 resolve_proxy(Value, Env) ->
     openai_proxy:resolve(Value, Env).
 
+%% Read configured environment header defaults.
 -spec environment_headers() -> {ok, openai_request:headers()} | failure().
 environment_headers() ->
     case os:getenv("OPENAI_CUSTOM_HEADERS") of
@@ -3595,6 +3821,7 @@ environment_headers() ->
             end
     end.
 
+%% Normalize header dictionaries before merging ordered overrides.
 -spec dictionary_headers(openai_request:headers(), openai_request:headers()) ->
     openai_request:headers().
 dictionary_headers(Left, Right) ->
@@ -3612,6 +3839,8 @@ dictionary_headers(Left, Right) ->
         Left ++ Right
     ).
 
+%% Apply credential environment defaults only where permitted.
+-spec environment_credentials(false | string(), normalized_options()) -> {ok, config()} | failure().
 environment_credentials(false, Options) ->
     admin_credentials(Options#{api_key => null});
 environment_credentials([], Options) ->
@@ -3623,11 +3852,18 @@ environment_credentials(Env, Options) ->
         false -> failure(invalid_argument, <<"Invalid OPENAI_API_KEY value">>)
     end.
 
+%% Return a typed client error with a safe message.
+-spec failure(Kind, Message) -> {error, #{kind := Kind, message := Message}} when
+    Kind :: error_kind(), Message :: <<_:64, _:_*8>>.
 failure(Kind, Message) ->
     {error, #{kind => Kind, message => Message}}.
 
+%% Signal that the shared context has already closed.
+-spec closed() -> {error, #{kind := closed, message := binary()}}.
 closed() ->
     failure(closed, <<"The client context is closed or unavailable">>).
 
+%% Reject a value that cannot identify a client context.
+-spec invalid_handle() -> {error, #{kind := invalid_argument, message := binary()}}.
 invalid_handle() ->
     failure(invalid_argument, <<"Invalid client handle">>).

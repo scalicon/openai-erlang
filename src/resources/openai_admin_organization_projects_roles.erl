@@ -3,7 +3,7 @@
 
 -module(openai_admin_organization_projects_roles).
 
--moduledoc "Finite admin.organization.projects.roles resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on admin.organization.projects.roles: create, delete, list, retrieve, update. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([
     create/3, create/4,
@@ -23,39 +23,62 @@
     update_ids/0
 ]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: permissions, role_name.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `permissions`, `role_name`, `description`.
+""".
 -type create_params() :: #{
     permissions => [binary()] | omit | undefined,
     role_name => binary() | omit | undefined,
     description => binary() | null | omit | undefined,
     binary() => openai_request:named_value()
 }.
+-doc "Path identifiers supplied before URL escaping for delete.".
 -type delete_ids() :: #{project_id := binary(), role_id := binary()}.
 %% Wire enum values: ["asc", "desc"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`limit`, `order`.
+""".
 -type list_params() :: #{
     'after' => binary() | omit | undefined,
     limit => integer() | omit | undefined,
     order => binary() | omit | undefined,
     binary() => openai_request:named_value()
 }.
+-doc "Path identifiers supplied before URL escaping for retrieve.".
 -type retrieve_ids() :: #{project_id := binary(), role_id := binary()}.
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the update operation, separate from transport settings. Supported keys
+include `description`, `permissions`, `role_name`.
+""".
 -type update_params() :: #{
     description => binary() | null | omit | undefined,
     permissions => [binary()] | null | omit | undefined,
     role_name => binary() | null | omit | undefined,
     binary() => openai_request:named_value()
 }.
+-doc "Path identifiers supplied before URL escaping for update.".
 -type update_ids() :: #{project_id := binary(), role_id := binary()}.
 
+-doc "Equivalent to `create(Client, ProjectId, Params, #{})`.".
 -spec create(openai:client(), binary(), create_params()) -> openai:result().
 create(Client, ProjectId, Params) ->
     create(Client, ProjectId, Params, #{}).
 
--doc "POST /projects/{project_id}/roles; required Params permissions, role_name; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /projects/{project_id}/roles`. Use an admin key and supply `permissions`, `role_name`. In
+Body mode, close the handle after use.
+""".
 -spec create(openai:client(), binary(), create_params(), options()) -> openai:result().
 create(Client, ProjectId, Params, Options) ->
     openai_request:resource_call(
@@ -79,11 +102,15 @@ create(Client, ProjectId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `delete(Client, IDs, #{})`.".
 -spec delete(openai:client(), delete_ids()) -> openai:result().
 delete(Client, IDs) ->
     delete(Client, IDs, #{}).
 
--doc "DELETE /projects/{project_id}/roles/{role_id}; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`DELETE /projects/{project_id}/roles/{role_id}`. Use an admin key. In Body mode, close the
+handle after use.
+""".
 -spec delete(openai:client(), delete_ids(), options()) -> openai:result().
 delete(Client, #{project_id := ProjectId, role_id := RoleId} = IDs, Options) when
     map_size(IDs) =:= 2
@@ -110,11 +137,15 @@ delete(Client, #{project_id := ProjectId, role_id := RoleId} = IDs, Options) whe
 delete(_, _, _) ->
     {error, #{kind => invalid_argument, message => <<"Invalid resource identifiers">>}}.
 
+-doc "Equivalent to `list(Client, ProjectId, Params, #{})`.".
 -spec list(openai:client(), binary(), list_params()) -> openai_page:result().
 list(Client, ProjectId, Params) ->
     list(Client, ProjectId, Params, #{}).
 
--doc "GET /projects/{project_id}/roles; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /projects/{project_id}/roles`. Use an admin key. Fetch one page without prefetching
+subsequent pages. In Body mode, close the handle after use.
+""".
 -spec list(openai:client(), binary(), list_params(), options()) -> openai_page:result().
 list(Client, ProjectId, Params, Options) ->
     openai_request:resource_call(
@@ -138,11 +169,15 @@ list(Client, ProjectId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `retrieve(Client, IDs, #{})`.".
 -spec retrieve(openai:client(), retrieve_ids()) -> openai:result().
 retrieve(Client, IDs) ->
     retrieve(Client, IDs, #{}).
 
--doc "GET /projects/{project_id}/roles/{role_id}; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /projects/{project_id}/roles/{role_id}`. Use an admin key. In Body mode, close the handle
+after use.
+""".
 -spec retrieve(openai:client(), retrieve_ids(), options()) -> openai:result().
 retrieve(Client, #{project_id := ProjectId, role_id := RoleId} = IDs, Options) when
     map_size(IDs) =:= 2
@@ -169,11 +204,15 @@ retrieve(Client, #{project_id := ProjectId, role_id := RoleId} = IDs, Options) w
 retrieve(_, _, _) ->
     {error, #{kind => invalid_argument, message => <<"Invalid resource identifiers">>}}.
 
+-doc "Equivalent to `update(Client, IDs, Params, #{})`.".
 -spec update(openai:client(), update_ids(), update_params()) -> openai:result().
 update(Client, IDs, Params) ->
     update(Client, IDs, Params, #{}).
 
--doc "POST /projects/{project_id}/roles/{role_id}; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /projects/{project_id}/roles/{role_id}`. Use an admin key. In Body mode, close the handle
+after use.
+""".
 -spec update(openai:client(), update_ids(), update_params(), options()) -> openai:result().
 update(Client, #{project_id := ProjectId, role_id := RoleId} = IDs, Params, Options) when
     map_size(IDs) =:= 2

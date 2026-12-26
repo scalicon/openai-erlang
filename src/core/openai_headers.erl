@@ -7,6 +7,7 @@
 
 -export([platform/0, defaults/0, merge_defaults/2, read_timeout/1]).
 
+-doc "Identify the SDK, VM and platform through standard request headers.".
 -spec platform() -> nonempty_list({<<_:64, _:_*8>>, binary()}).
 platform() ->
     [
@@ -18,6 +19,7 @@ platform() ->
         {<<"X-Stainless-Runtime-Version">>, list_to_binary(erlang:system_info(otp_release))}
     ].
 
+-doc "Combine the versioned user agent with platform metadata.".
 -spec defaults() -> openai_request:headers().
 defaults() ->
     [{<<"User-Agent">>, <<"OpenAI/Erlang ", (version())/binary>>} | platform()] ++
@@ -41,6 +43,7 @@ merge_defaults(Base, Custom) ->
         Custom
     ).
 
+-doc "Encode a finite read timeout in seconds and omit a disabled timeout.".
 -spec read_timeout(openai_timeout:duration()) -> openai_request:headers().
 read_timeout(null) ->
     [];
@@ -54,12 +57,16 @@ read_timeout(Milliseconds) ->
         end,
     [{<<"x-stainless-read-timeout">>, Value}].
 
+%% Read the application version for outbound metadata.
+-spec version() -> binary() | {error | incomplete, binary(), unicode:chardata()}.
 version() ->
     case application:get_key(openai, vsn) of
         {ok, V} -> unicode:characters_to_binary(V);
         undefined -> <<"unknown">>
     end.
 
+%% Map the runtime OS tuple to the request header spelling.
+-spec os_name({unix, atom()} | {win32, atom()}) -> <<_:40, _:_*16>>.
 os_name({unix, darwin}) ->
     <<"MacOS">>;
 os_name({unix, linux}) ->
@@ -73,6 +80,8 @@ os_name({win32, _}) ->
 os_name(_) ->
     <<"Unknown">>.
 
+%% Normalize the VM architecture identifier for platform headers.
+-spec architecture() -> <<_:24, _:_*8>>.
 architecture() ->
     Machine = hd(string:split(erlang:system_info(system_architecture), "-")),
     case Machine of

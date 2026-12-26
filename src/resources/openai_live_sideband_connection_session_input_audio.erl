@@ -9,8 +9,10 @@
 
 -export_type([unmute_params/0, mute_params/0]).
 
+-doc "Request fields for the unmute operation, separate from transport settings.".
 -type unmute_params() :: #{event_id => openai_request:named_value()}.
 
+-doc "Request fields for the mute operation, separate from transport settings.".
 -type mute_params() :: #{event_id => openai_request:named_value()}.
 
 -doc "Send session.input_audio.unmute; successful send does not assert server acceptance or completion.".

@@ -3,7 +3,7 @@
 
 -module(openai_beta_agents_vaults_credentials).
 
--moduledoc "Finite beta.agents.vaults.credentials resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on beta.agents.vaults.credentials: create, delete, list, retrieve, update. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([
     create/3, create/4,
@@ -23,9 +23,17 @@
     update_ids/0
 ]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: auth, name.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `auth`, `name`, `metadata`.
+""".
 -type create_params() :: #{
     auth =>
         credential_auth_create_param__create_vault_credential_auth_param_mcp_oauth()
@@ -37,11 +45,16 @@
     metadata => #{binary() => binary()} | omit | undefined,
     binary() => openai_request:named_value()
 }.
+-doc "Path identifiers supplied before URL escaping for delete.".
 -type delete_ids() :: #{vault_id := binary(), credential_id := binary()}.
 %% Wire enum values: ["asc", "desc"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["active", "archived"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["active", "archived"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`limit`, `metadata`, `order`, `status`.
+""".
 -type list_params() :: #{
     'after' => binary() | omit | undefined,
     limit => integer() | omit | undefined,
@@ -50,8 +63,13 @@
     status => binary() | [binary()] | omit | undefined,
     binary() => openai_request:named_value()
 }.
+-doc "Path identifiers supplied before URL escaping for retrieve.".
 -type retrieve_ids() :: #{vault_id := binary(), credential_id := binary()}.
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the update operation, separate from transport settings. Supported keys
+include `auth`, `metadata`.
+""".
 -type update_params() :: #{
     auth =>
         credential_auth_rotate_param__rotate_vault_credential_auth_param_mcp_oauth()
@@ -62,6 +80,7 @@
     metadata => #{binary() => binary()} | omit | undefined,
     binary() => openai_request:named_value()
 }.
+-doc "Path identifiers supplied before URL escaping for update.".
 -type update_ids() :: #{vault_id := binary(), credential_id := binary()}.
 %% Wire enum values: ["mcp_oauth"]. Erlang specs express JSON strings as binary().
 -type credential_auth_create_param__create_vault_credential_auth_param_mcp_oauth() :: #{
@@ -185,11 +204,15 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `create(Client, VaultId, Params, #{})`.".
 -spec create(openai:client(), binary(), create_params()) -> openai:result().
 create(Client, VaultId, Params) ->
     create(Client, VaultId, Params, #{}).
 
--doc "POST /vaults/{vault_id}/credentials; required Params auth, name; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /vaults/{vault_id}/credentials`. Use bearer authentication and supply `auth`, `name`. In
+Body mode, close the handle after use.
+""".
 -spec create(openai:client(), binary(), create_params(), options()) -> openai:result().
 create(Client, VaultId, Params, Options) ->
     openai_request:resource_call(
@@ -213,11 +236,15 @@ create(Client, VaultId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `delete(Client, IDs, #{})`.".
 -spec delete(openai:client(), delete_ids()) -> openai:result().
 delete(Client, IDs) ->
     delete(Client, IDs, #{}).
 
--doc "DELETE /vaults/{vault_id}/credentials/{credential_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`DELETE /vaults/{vault_id}/credentials/{credential_id}`. Use bearer authentication. In Body
+mode, close the handle after use.
+""".
 -spec delete(openai:client(), delete_ids(), options()) -> openai:result().
 delete(Client, #{vault_id := VaultId, credential_id := CredentialId} = IDs, Options) when
     map_size(IDs) =:= 2
@@ -244,11 +271,15 @@ delete(Client, #{vault_id := VaultId, credential_id := CredentialId} = IDs, Opti
 delete(_, _, _) ->
     {error, #{kind => invalid_argument, message => <<"Invalid resource identifiers">>}}.
 
+-doc "Equivalent to `list(Client, VaultId, Params, #{})`.".
 -spec list(openai:client(), binary(), list_params()) -> openai_page:result().
 list(Client, VaultId, Params) ->
     list(Client, VaultId, Params, #{}).
 
--doc "GET /vaults/{vault_id}/credentials; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /vaults/{vault_id}/credentials`. Use bearer authentication. Fetch one page without
+prefetching subsequent pages. In Body mode, close the handle after use.
+""".
 -spec list(openai:client(), binary(), list_params(), options()) -> openai_page:result().
 list(Client, VaultId, Params, Options) ->
     openai_request:resource_call(
@@ -272,11 +303,15 @@ list(Client, VaultId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `retrieve(Client, IDs, #{})`.".
 -spec retrieve(openai:client(), retrieve_ids()) -> openai:result().
 retrieve(Client, IDs) ->
     retrieve(Client, IDs, #{}).
 
--doc "GET /vaults/{vault_id}/credentials/{credential_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /vaults/{vault_id}/credentials/{credential_id}`. Use bearer authentication. In Body mode,
+close the handle after use.
+""".
 -spec retrieve(openai:client(), retrieve_ids(), options()) -> openai:result().
 retrieve(Client, #{vault_id := VaultId, credential_id := CredentialId} = IDs, Options) when
     map_size(IDs) =:= 2
@@ -303,11 +338,15 @@ retrieve(Client, #{vault_id := VaultId, credential_id := CredentialId} = IDs, Op
 retrieve(_, _, _) ->
     {error, #{kind => invalid_argument, message => <<"Invalid resource identifiers">>}}.
 
+-doc "Equivalent to `update(Client, IDs, Params, #{})`.".
 -spec update(openai:client(), update_ids(), update_params()) -> openai:result().
 update(Client, IDs, Params) ->
     update(Client, IDs, Params, #{}).
 
--doc "POST /vaults/{vault_id}/credentials/{credential_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /vaults/{vault_id}/credentials/{credential_id}`. Use bearer authentication. In Body mode,
+close the handle after use.
+""".
 -spec update(openai:client(), update_ids(), update_params(), options()) -> openai:result().
 update(Client, #{vault_id := VaultId, credential_id := CredentialId} = IDs, Params, Options) when
     map_size(IDs) =:= 2

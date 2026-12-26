@@ -3,29 +3,43 @@
 
 -module(openai_beta_agents_sessions_subagents_turns_items).
 
--moduledoc "Finite beta.agents.sessions.subagents.turns.items resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on beta.agents.sessions.subagents.turns.items: list. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([list/3, list/4]).
 
 -export_type([options/0, list_params/0, list_ids/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Wire enum values: ["asc", "desc"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`limit`, `order`.
+""".
 -type list_params() :: #{
     'after' => binary() | omit | undefined,
     limit => integer() | omit | undefined,
     order => binary() | omit | undefined,
     binary() => openai_request:named_value()
 }.
+-doc "Path identifiers supplied before URL escaping for list.".
 -type list_ids() :: #{session_id := binary(), subagent_id := binary(), turn_id := binary()}.
 
+-doc "Equivalent to `list(Client, IDs, Params, #{})`.".
 -spec list(openai:client(), list_ids(), list_params()) -> openai_page:result().
 list(Client, IDs, Params) ->
     list(Client, IDs, Params, #{}).
 
--doc "GET /agents/sessions/{session_id}/subagents/{subagent_id}/turns/{turn_id}/items; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /agents/sessions/{session_id}/subagents/{subagent_id}/turns/{turn_id}/items`. Use bearer
+authentication. Fetch one page without prefetching subsequent pages. In Body mode, close the
+handle after use.
+""".
 -spec list(openai:client(), list_ids(), list_params(), options()) -> openai_page:result().
 list(
     Client,

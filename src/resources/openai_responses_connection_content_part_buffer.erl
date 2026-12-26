@@ -9,14 +9,23 @@
 
 -export_type([create_params/0, append_params/0, delete_params/0]).
 
+-doc """
+Request fields for the create operation, separate from transport settings. Required keys
+include `buffer_id`.
+""".
 -type create_params() :: #{
     buffer_id := binary(), content := map(), stream_id => binary() | omit | undefined
 }.
+-doc """
+Request fields for the append operation, separate from transport settings. Required keys
+include `buffer_id`, `data`.
+""".
 -type append_params() :: #{
     buffer_id := binary(),
     data := binary() | {bytes, binary()} | {path, file:filename_all()} | {io, file:io_device()},
     stream_id => binary() | omit | undefined
 }.
+-doc "Request fields for the delete operation, separate from transport settings.".
 -type delete_params() :: #{buffer_id := binary(), stream_id => binary() | omit | undefined}.
 
 -doc "Send content_part_buffer.create; wait for the server acknowledgement before appending. Send success is not server acceptance.".

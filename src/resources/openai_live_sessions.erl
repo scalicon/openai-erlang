@@ -3,7 +3,7 @@
 
 -module(openai_live_sessions).
 
--moduledoc "Finite live.sessions resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on live.sessions: accept, download_recording, fork, hangup, refer, reject. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([
     accept/3, accept/4,
@@ -16,14 +16,26 @@
 
 -export_type([options/0, accept_params/0, fork_params/0, refer_params/0, reject_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: session.
+-doc """
+Request fields for the accept operation, separate from transport settings. Supported keys
+include `session`.
+""".
 -type accept_params() :: #{
     session => session_accept_params__session() | omit | undefined,
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: transport.
+-doc """
+Request fields for the fork operation, separate from transport settings. Supported keys include
+`transport`, `session`.
+""".
 -type fork_params() :: #{
     transport => session_fork_params__transport() | omit | undefined,
     session =>
@@ -31,11 +43,19 @@
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: target_uri.
+-doc """
+Request fields for the refer operation, separate from transport settings. Supported keys
+include `target_uri`.
+""".
 -type refer_params() :: #{
     target_uri => binary() | omit | undefined,
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: status_code.
+-doc """
+Request fields for the reject operation, separate from transport settings. Supported keys
+include `status_code`.
+""".
 -type reject_params() :: #{
     status_code => integer() | omit | undefined,
     binary() => openai_request:named_value()
@@ -936,11 +956,15 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `accept(Client, SessionId, Params, #{})`.".
 -spec accept(openai:client(), binary(), accept_params()) -> openai:result().
 accept(Client, SessionId, Params) ->
     accept(Client, SessionId, Params, #{}).
 
--doc "POST /live/sessions/{session_id}/accept; required Params session; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /live/sessions/{session_id}/accept`. Use bearer authentication and supply `session`. In
+Body mode, close the handle after use.
+""".
 -spec accept(openai:client(), binary(), accept_params(), options()) -> openai:result().
 accept(Client, SessionId, Params, Options) ->
     openai_request:resource_call(
@@ -962,11 +986,15 @@ accept(Client, SessionId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `download_recording(Client, SessionId, #{})`.".
 -spec download_recording(openai:client(), binary()) -> openai:result().
 download_recording(Client, SessionId) ->
     download_recording(Client, SessionId, #{}).
 
--doc "GET /live/sessions/{session_id}/content; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /live/sessions/{session_id}/content`. Use bearer authentication. In Body mode, close the
+handle after use.
+""".
 -spec download_recording(openai:client(), binary(), options()) -> openai:result().
 download_recording(Client, SessionId, Options) ->
     openai_request:resource_call(
@@ -988,11 +1016,15 @@ download_recording(Client, SessionId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `fork(Client, SessionId, Params, #{})`.".
 -spec fork(openai:client(), binary(), fork_params()) -> openai:result().
 fork(Client, SessionId, Params) ->
     fork(Client, SessionId, Params, #{}).
 
--doc "POST /live/sessions/{session_id}/fork; required Params transport; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /live/sessions/{session_id}/fork`. Use bearer authentication and supply `transport`. In
+Body mode, close the handle after use.
+""".
 -spec fork(openai:client(), binary(), fork_params(), options()) -> openai:result().
 fork(Client, SessionId, Params, Options) ->
     openai_request:resource_call(
@@ -1013,11 +1045,15 @@ fork(Client, SessionId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `hangup(Client, SessionId, #{})`.".
 -spec hangup(openai:client(), binary()) -> openai:result().
 hangup(Client, SessionId) ->
     hangup(Client, SessionId, #{}).
 
--doc "POST /live/sessions/{session_id}/hangup; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /live/sessions/{session_id}/hangup`. Use bearer authentication. In Body mode, close the
+handle after use.
+""".
 -spec hangup(openai:client(), binary(), options()) -> openai:result().
 hangup(Client, SessionId, Options) ->
     openai_request:resource_call(
@@ -1039,11 +1075,15 @@ hangup(Client, SessionId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `refer(Client, SessionId, Params, #{})`.".
 -spec refer(openai:client(), binary(), refer_params()) -> openai:result().
 refer(Client, SessionId, Params) ->
     refer(Client, SessionId, Params, #{}).
 
--doc "POST /live/sessions/{session_id}/refer; required Params target_uri; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /live/sessions/{session_id}/refer`. Use bearer authentication and supply `target_uri`. In
+Body mode, close the handle after use.
+""".
 -spec refer(openai:client(), binary(), refer_params(), options()) -> openai:result().
 refer(Client, SessionId, Params, Options) ->
     openai_request:resource_call(
@@ -1065,11 +1105,15 @@ refer(Client, SessionId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `reject(Client, SessionId, Params, #{})`.".
 -spec reject(openai:client(), binary(), reject_params()) -> openai:result().
 reject(Client, SessionId, Params) ->
     reject(Client, SessionId, Params, #{}).
 
--doc "POST /live/sessions/{session_id}/reject; required Params status_code; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /live/sessions/{session_id}/reject`. Use bearer authentication and supply `status_code`.
+In Body mode, close the handle after use.
+""".
 -spec reject(openai:client(), binary(), reject_params(), options()) -> openai:result().
 reject(Client, SessionId, Params, Options) ->
     openai_request:resource_call(

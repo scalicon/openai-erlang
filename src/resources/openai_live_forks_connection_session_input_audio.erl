@@ -9,10 +9,16 @@
 
 -export_type([unmute_params/0, mute_params/0, append_params/0]).
 
+-doc "Request fields for the unmute operation, separate from transport settings.".
 -type unmute_params() :: #{event_id => openai_request:named_value()}.
 
+-doc "Request fields for the mute operation, separate from transport settings.".
 -type mute_params() :: #{event_id => openai_request:named_value()}.
 
+-doc """
+Request fields for the append operation, separate from transport settings. Required keys
+include `audio`.
+""".
 -type append_params() :: #{
     audio := openai_request:named_value(), event_id => openai_request:named_value()
 }.

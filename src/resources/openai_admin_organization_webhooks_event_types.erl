@@ -9,13 +9,24 @@
 
 -export_type([options/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
--doc "Retrieve the event types available to the authenticated organization.".
+-doc """
+Retrieve the event types available to the authenticated organization. Equivalent to
+`list(Client, #{})`.
+""".
 -spec list(openai:client()) -> openai:result().
 list(Client) ->
     list(Client, #{}).
 
+-doc """
+Retrieve the webhook event types available to the authenticated organization. This response is
+not paginated.
+""".
 -spec list(openai:client(), options()) -> openai:result().
 list(Client, Options) ->
     openai_request:resource_call(

@@ -9,6 +9,7 @@
 
 -export_type([manager/0]).
 
+-doc "Deferred WebSocket connection with a bounded queue of unsent frames.".
 -opaque manager() :: openai_protocol_manager:manager().
 
 -doc "Validate and snapshot Client/options; opening/authentication is deferred until open/1. The creator owns reads and entry.".

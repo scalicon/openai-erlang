@@ -9,31 +9,51 @@
 
 -export_type([options/0, update_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
+-doc """
+Request fields for the update operation, separate from transport settings. Supported keys
+include `enabled_model_ids`.
+""".
 -type update_params() :: #{
     enabled_model_ids => [binary()] | omit | undefined,
     binary() => openai_request:named_value()
 }.
 
--doc "Retrieve the organization's text-watermarking configuration; requires admin credentials.".
+-doc """
+Retrieve the organization's text-watermarking configuration; requires admin credentials.
+Equivalent to `retrieve(Client, #{})`.
+""".
 -spec retrieve(openai:client()) -> openai:result().
 retrieve(Client) ->
     retrieve(Client, #{}).
 
+-doc "Fetch the selected organization text watermarking using per-call request options.".
 -spec retrieve(openai:client(), options()) -> openai:result().
 retrieve(Client, Options) ->
     request(Client, get, #{}, Options).
 
--doc "Replace selected model IDs; an empty list disables watermarking. Server policy validates the selection.".
+-doc """
+Replace selected model IDs; an empty list disables watermarking. Server policy validates the
+selection. Equivalent to `update(Client, Params, #{})`.
+""".
 -spec update(openai:client(), update_params()) -> openai:result().
 update(Client, Params) ->
     update(Client, Params, #{}).
 
+-doc "Apply the supplied changes to the selected organization text watermarking.".
 -spec update(openai:client(), update_params(), options()) -> openai:result().
 update(Client, Params, Options) ->
     request(Client, post, Params, Options).
 
+%% Build the organization text watermarking route and dispatch with the operation’s
+%% authentication and response mode.
+-spec request(openai:client(), get | post | delete, update_params(), options()) ->
+    openai:result() | openai_page:result().
 request(Client, Method, Params, Options) ->
     openai_request:resource_call(
         Client,

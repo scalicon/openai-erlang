@@ -7,6 +7,7 @@
 
 -export([members/0, explicit/0, read_only/0, rich_reads/0, kinds/0, tools/1, arguments/2]).
 
+-doc "List the browser operations with their argument declarations.".
 -spec members() -> [{binary(), atom(), binary(), [{binary(), atom()}]}].
 members() ->
     [
@@ -129,6 +130,7 @@ members() ->
             [{<<"grant_id"/utf8>>, file_grant}]}
     ].
 
+-doc "List operations that require explicit selection.".
 -spec explicit() -> nonempty_list(<<_:64, _:_*8>>).
 explicit() ->
     [
@@ -144,6 +146,7 @@ explicit() ->
         <<"upload_file"/utf8>>
     ].
 
+-doc "Identify operations classified as read-only.".
 -spec read_only() -> nonempty_list(<<_:32, _:_*8>>).
 read_only() ->
     [
@@ -157,6 +160,7 @@ read_only() ->
         <<"zoom"/utf8>>
     ].
 
+-doc "Identify reads that expose richer page contents.".
 -spec rich_reads() -> nonempty_list(<<_:32, _:_*8>>).
 rich_reads() ->
     [
@@ -167,6 +171,7 @@ rich_reads() ->
         <<"read_page_scoped"/utf8>>
     ].
 
+-doc "Return the allowed browser operation categories.".
 -spec kinds() -> #{binary() => #{binary() => openai_request:json_value()}}.
 kinds() ->
     #{
@@ -295,6 +300,7 @@ kinds() ->
         }
     }.
 
+-doc "Build tool declarations for the selected browser members.".
 -spec tools([binary()]) -> [map()].
 tools(Names) ->
     [
@@ -318,6 +324,7 @@ tools(Names) ->
      || {Name, _, Description, Fields} <- members(), lists:member(Name, Names)
     ].
 
+-doc "Check supplied arguments against the named member's schema.".
 -spec arguments(binary(), binary()) -> {ok, map()} | error.
 arguments(Name, Bytes) when is_binary(Bytes) ->
     Parsed =
@@ -346,6 +353,8 @@ arguments(Name, Bytes) when is_binary(Bytes) ->
 arguments(_, _) ->
     error.
 
+%% Validate a field against its declared kind.
+-spec valid(openai_request:json_value(), atom()) -> boolean().
 valid(Value, string) ->
     text(Value, infinity, true);
 valid(Value, nullable) ->
@@ -436,9 +445,13 @@ valid(Value, Kind) ->
         _ -> false
     end.
 
+%% Require an integer within the declared bounds.
+-spec integer(openai_request:json_value(), non_neg_integer(), pos_integer()) -> boolean().
 integer(Value, Min, Max) ->
     is_integer(Value) andalso Value >= Min andalso Value =< Max.
 
+%% Check text length against the schema bounds.
+-spec text(openai_request:json_value(), timeout(), boolean()) -> boolean().
 text(Value, Limit, Empty) when is_binary(Value) ->
     (Empty orelse byte_size(Value) > 0) andalso
         (Limit =:= infinity orelse byte_size(Value) =< Limit) andalso

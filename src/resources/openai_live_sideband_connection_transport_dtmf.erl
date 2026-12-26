@@ -9,6 +9,10 @@
 
 -export_type([send_params/0]).
 
+-doc """
+Request fields for the send operation, separate from transport settings. Required keys include
+`event`.
+""".
 -type send_params() :: #{
     event := openai_request:named_value(), event_id => openai_request:named_value()
 }.

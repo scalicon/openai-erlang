@@ -21,6 +21,7 @@
 
 -define(EXCHANGE, <<"https://mtls.auth.openai.com/oauth/token">>).
 
+-doc "Recognize a certificate identity descriptor.".
 -spec is_identity(term()) -> boolean().
 is_identity(#{type := x509}) ->
     true;
@@ -30,6 +31,7 @@ is_identity(Auth) ->
         _ -> false
     end.
 
+-doc "Resolve the service URL for certificate authentication.".
 -spec base_url(null | <<_:16, _:_*32>>) -> <<_:192, _:_*24>>.
 base_url(null) ->
     <<"https://mtls.api.openai.com/v1">>;
@@ -40,6 +42,7 @@ base_url(<<"us">>) ->
 base_url(<<"eu">>) ->
     <<"https://mtls-eu.api.openai.com/v1">>.
 
+-doc "Build an exchange source for the configured identity and endpoint.".
 -spec source(map(), openai_auth:options()) -> {ok, map()} | {error, openai:error()}.
 source(Identity, Options) ->
     try
@@ -58,9 +61,12 @@ source(Identity, Options) ->
         _:_ -> invalid()
     end.
 
+%% Require nonempty text for certificate options.
+-spec text(binary()) -> boolean().
 text(B) ->
     is_binary(B) andalso byte_size(B) > 0 andalso unicode:characters_to_binary(B) =:= B.
 
+-doc "Check the identity and target before initiating the exchange.".
 -spec preflight(binary(), #{url := binary(), headers := [{binary(), binary()}], _ => _}) ->
     ok | {error, openai:error()}.
 preflight(Base, #{url := URL, headers := Headers}) ->
@@ -88,12 +94,15 @@ preflight(Base, #{url := URL, headers := Headers}) ->
         _:_ -> invalid()
     end.
 
+%% Reduce the service URL to its authentication origin.
+-spec origin(binary()) -> {binary(), inet:port_number()}.
 origin(URL) ->
     #{scheme := Scheme, host := Host} = URI = uri_string:parse(URL),
     true = string:lowercase(Scheme) =:= <<"https">>,
     true = maps:keys(maps:with([userinfo, fragment], URI)) =:= [],
     {string:lowercase(Host), maps:get(port, URI, 443)}.
 
+-doc "Request new credentials for the selected identity.".
 -spec refresh(
     #{
         kind := x509,
@@ -134,6 +143,7 @@ refresh(#{identity := Identity, options := Options} = Source, Target, View) ->
             Error
     end.
 
+%% Perform a certificate exchange with bounded retries.
 -spec exchange(openai:client(), openai_request:json_value(), exchange_security(), exchange_retry()) ->
     {ok, map()} | {error, openai:error()}.
 exchange(Client, Payload, #{phases := Timeout, identity := Identity}, #{
@@ -178,6 +188,8 @@ exchange(Client, Payload, #{phases := Timeout, identity := Identity}, #{
             response(Result, Identity)
     end.
 
+%% Wait for the retry delay within the remaining budget.
+-spec wait_retry(none | {atom(), integer()}, non_neg_integer()) -> atom().
 wait_retry(none, Delay) ->
     receive
     after Delay -> ok
@@ -194,6 +206,7 @@ wait_retry({Kind, End}, Delay) ->
             end
     end.
 
+-doc "Select a server delay or the retry policy fallback.".
 -spec retry_delay(openai_http:result(), non_neg_integer(), integer()) ->
     stop | {retry, non_neg_integer()}.
 retry_delay({ok, #{status := Status, headers := Headers}}, Attempt, Now) ->
@@ -213,6 +226,8 @@ retry_delay({error, #{kind := Kind}}, Attempt, Now) when
 retry_delay(_, _, _) ->
     stop.
 
+%% Calculate the delay for this attempt.
+-spec delay(openai_http:headers(), non_neg_integer(), integer()) -> stop | {retry, integer()}.
 delay(Headers, Attempt, Now) ->
     case number(proplists:get_value(<<"retry-after-ms">>, Headers), 1) of
         {ok, MS} when MS >= 0, MS =< 120000 -> {retry, ceil(MS)};
@@ -228,6 +243,8 @@ delay(Headers, Attempt, Now) ->
             end
     end.
 
+%% Parse a numeric setting with a fallback.
+-spec number(undefined | binary(), number()) -> excessive | invalid | {ok, number()}.
 number(undefined, _) ->
     invalid;
 number(B, Scale) ->
@@ -247,6 +264,8 @@ number(B, Scale) ->
             end
     end.
 
+%% Convert the configured duration to seconds.
+-spec seconds(undefined | binary(), number()) -> excessive | invalid | {ok, number()}.
 seconds(undefined, _) ->
     invalid;
 seconds(B, Now) ->
@@ -260,6 +279,10 @@ seconds(B, Now) ->
             N
     end.
 
+%% Extract credentials from a successful exchange response.
+-spec response(openai_http:result(), map()) ->
+    {ok, #{token := binary(), expires := integer(), refresh := integer()}}
+    | {error, openai:error()}.
 response({ok, #{status := Status, body := Bytes} = HTTP}, Identity) when
     Status >= 200, Status < 300
 ->
@@ -308,16 +331,25 @@ response({error, #{kind := Kind}} = Error, _) when Kind =:= connection_error; Ki
 response(Error, _) ->
     Error.
 
+%% Identify exchange errors eligible for another attempt.
+-spec transient(openai_http:response()) -> boolean().
 transient(#{status := Status, headers := Headers}) ->
     lists:member(Status, [408, 409, 429]) orelse Status >= 500 orelse
         (not lists:member(Status, [400, 401, 403]) andalso
             proplists:get_value(<<"x-should-retry">>, Headers) =:= <<"true">>).
 
+%% Construct a sanitized failure with the retry classification.
+-spec failure(credential_provider_failed, boolean()) ->
+    {error, #{
+        auth_transient := boolean(), kind := credential_provider_failed, message := <<_:232>>
+    }}.
 failure(Kind, Transient) ->
     {error, #{
         kind => Kind, message => <<"Credential acquisition failed">>, auth_transient => Transient
     }}.
 
+%% Reject an invalid certificate configuration without exposing key material.
+-spec invalid() -> {error, #{kind := invalid_argument, message := <<_:392>>}}.
 invalid() ->
     {error, #{
         kind => invalid_argument, message => <<"Invalid X.509 workload configuration or authority">>

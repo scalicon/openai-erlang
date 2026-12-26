@@ -9,33 +9,53 @@
 
 -export_type([options/0, update_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% source wire values: organization_default or project_override.
+-doc """
+Request fields for the update operation, separate from transport settings. Supported keys
+include `enabled_model_ids`, `source`.
+""".
 -type update_params() :: #{
     enabled_model_ids => [binary()] | omit | undefined,
     source => binary() | omit | undefined,
     binary() => openai_request:named_value()
 }.
 
--doc "Retrieve a project's effective text-watermarking configuration.".
+-doc """
+Retrieve a project's effective text-watermarking configuration. Equivalent to `retrieve(Client,
+ProjectID, #{})`.
+""".
 -spec retrieve(openai:client(), binary()) -> openai:result().
 retrieve(Client, ProjectID) ->
     retrieve(Client, ProjectID, #{}).
 
+-doc "Fetch the selected organization project text watermarking using per-call request options.".
 -spec retrieve(openai:client(), binary(), options()) -> openai:result().
 retrieve(Client, ProjectID, Options) ->
     request(Client, get, ProjectID, #{}, Options).
 
--doc "Select a project override, or restore organization_default inheritance without a model list.".
+-doc """
+Select a project override, or restore organization_default inheritance without a model list.
+Equivalent to `update(Client, ProjectID, Params, #{})`.
+""".
 -spec update(openai:client(), binary(), update_params()) -> openai:result().
 update(Client, ProjectID, Params) ->
     update(Client, ProjectID, Params, #{}).
 
+-doc "Apply the supplied changes to the selected organization project text watermarking.".
 -spec update(openai:client(), binary(), update_params(), options()) -> openai:result().
 update(Client, ProjectID, Params, Options) ->
     request(Client, post, ProjectID, Params, Options).
 
+%% Build the organization project text watermarking route and dispatch with the operation’s
+%% authentication and response mode.
+-spec request(openai:client(), get | post | delete, binary(), update_params(), options()) ->
+    openai:result() | openai_page:result().
 request(Client, Method, ProjectID, Params, Options) ->
     openai_request:resource_call(
         Client,

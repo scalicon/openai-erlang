@@ -11,8 +11,10 @@
 
 %% Both variants remain opaque to callers; new/reset return the exact empty
 %% variant, while event accumulation may retain it or return progressed state.
+-doc "Response accumulation state before or after the first event.".
 -type state() :: initial_state() | accumulated_state().
 
+-doc "Empty accumulator before binding to an incoming response.".
 -opaque initial_state() :: #{
     '$openai_responses_ws_accumulator' := true,
     stream := null,
@@ -26,6 +28,7 @@
     shell_counts := #{}
 }.
 
+-doc "Accumulation snapshot after processing response events.".
 -opaque accumulated_state() :: #{
     '$openai_responses_ws_accumulator' := true,
     stream := null | binary(),
@@ -38,6 +41,12 @@
     error := null | openai:error(),
     shell_counts := map()
 }.
+
+-type item() :: #{id := null | binary(), type := null | binary(), data := map(), atom() => term()}.
+-type rich_event() ::
+    {part, binary(), atom()}
+    | {status, binary(), binary()}
+    | {text, binary(), code | command | reasoning | summary, binary(), binary(), none | binary()}.
 
 -doc "Create a pure empty projection; one state per lane/turn, without I/O or limits on caller-owned immutable values.".
 -spec new() -> initial_state().
@@ -139,6 +148,8 @@ get_final_response(#{'$openai_responses_ws_accumulator' := true, final := Respon
 get_final_response(_) ->
     {error, error_value(invalid_argument)}.
 
+%% Apply one event to the bound response without modifying earlier snapshots.
+-spec event(term(), map(), state()) -> state().
 event(<<"response.output_text.annotation.added">>, Data, State) ->
     annotation(Data, State);
 event(Kind, Data, State) ->
@@ -166,6 +177,8 @@ event(Kind, Data, State) ->
             end
     end.
 
+%% Recognize event names understood by the accumulator.
+-spec known(term()) -> boolean().
 known(Kind) ->
     response_kind(Kind) orelse rich_spec(Kind) =/= none orelse
         lists:member(Kind, [
@@ -186,6 +199,8 @@ known(Kind) ->
             <<"error">>
         ]).
 
+%% Identify events carrying a response lifecycle transition.
+-spec response_kind(term()) -> boolean().
 response_kind(Kind) ->
     lists:member(Kind, [
         <<"response.created">>,
@@ -195,9 +210,13 @@ response_kind(Kind) ->
         <<"response.failed">>,
         <<"response.incomplete">>
     ]).
+%% Check whether the event ends the active response.
+-spec terminal(binary()) -> boolean().
 terminal(Kind) ->
     lists:member(Kind, [<<"response.completed">>, <<"response.failed">>, <<"response.incomplete">>]).
 
+%% Record the response identity, snapshot and terminal outcome.
+-spec response_event(binary(), map(), state()) -> accumulated_state().
 response_event(Kind, Data, State) ->
     Terminal = terminal(Kind),
     try
@@ -249,6 +268,8 @@ response_event(Kind, Data, State) ->
         throw:{invalid_ws_event, Error, _} -> throw({invalid_ws_event, Error, Terminal})
     end.
 
+%% Merge an incremental event into its output item.
+-spec progress(binary(), map(), state()) -> state().
 progress(Kind, Data, State) ->
     Index = index(Data, <<"output_index">>),
     case lists:member(Kind, [<<"response.output_item.added">>, <<"response.output_item.done">>]) of
@@ -259,6 +280,8 @@ progress(Kind, Data, State) ->
             progress_fields(Kind, Data, Index, State)
     end.
 
+%% Resolve item and part positions before applying a delta.
+-spec progress_fields(binary(), map(), non_neg_integer(), state()) -> state().
 progress_fields(Kind, Data, Index, State) ->
     Value =
         case Kind of
@@ -336,6 +359,8 @@ progress_fields(Kind, Data, Index, State) ->
             index_shells(bind(Data, State#{output := Items#{Index => New}}))
     end.
 
+%% Recognize events that address an output content part.
+-spec content_kind(binary()) -> boolean().
 content_kind(Kind) ->
     lists:member(Kind, [
         <<"response.content_part.added">>,
@@ -346,6 +371,8 @@ content_kind(Kind) ->
         <<"response.refusal.done">>
     ]).
 
+%% Detect a delta incompatible with the current item's family.
+-spec family_mismatch(item(), binary(), binary()) -> boolean().
 family_mismatch(#{type := Type, data := Raw, id := ID}, Incoming, Kind) when
     (Type =:= <<"function_call">> orelse Type =:= <<"custom_tool_call">>),
     not is_map_key(<<"id">>, Raw)
@@ -368,6 +395,8 @@ family_mismatch(#{type := Type, data := Raw, id := ID}, Incoming, Kind) when
 family_mismatch(_, _, _) ->
     false.
 
+%% Apply a delta or a completed value to the selected item.
+-spec change(binary(), map(), non_neg_integer(), binary(), term(), item()) -> item().
 change(<<"response.output_text.", Operation/binary>>, Data, Position, Value, _, Item) ->
     Texts = update_parts(maps:get(text, Item), Position, Value, Operation, <<>>),
     Content = maps:get(content, Item),
@@ -408,11 +437,35 @@ change(Kind, _, _, Value, _, Item) ->
     Operation = lists:last(binary:split(Kind, <<".">>, [global])),
     Item#{arguments := fragments(maps:get(arguments, Item), Value, Operation)}.
 
+%% Replace a completed part or extend its pending fragments.
+-spec update_parts(
+    #{non_neg_integer() => [binary()]}, non_neg_integer(), binary(), binary(), binary()
+) -> #{non_neg_integer() => [binary()]}.
 update_parts(Parts, Position, Value, Operation, Seed) ->
     Parts#{Position => fragments(maps:get(Position, Parts, [Seed]), Value, Operation)}.
+%% Collect successive fragments while respecting authoritative done values.
+-spec fragments([binary()], binary(), binary()) -> [binary()].
 fragments(_, Value, <<"done">>) -> [Value];
 fragments(Old, Value, <<"delta">>) -> Old ++ [Value].
 
+%% Initialize an output slot before detailed item data arrives.
+-spec empty_item(null | binary()) ->
+    #{
+        annotations := #{},
+        arguments := [],
+        call_id := null,
+        content := #{},
+        data := #{},
+        id := null | binary(),
+        input := [],
+        name := null,
+        refusals := #{},
+        retired := #{},
+        rich := #{},
+        shell := #{},
+        text := #{},
+        type := null
+    }.
 empty_item(ID) ->
     #{
         id => ID,
@@ -431,6 +484,9 @@ empty_item(ID) ->
         shell => #{}
     }.
 
+%% Merge an output item at its index and check its identity.
+-spec add_item(non_neg_integer(), null | map(), #{non_neg_integer() => item()}) ->
+    #{non_neg_integer() => item()}.
 add_item(_, null, Items) ->
     Items;
 add_item(Index, Raw, Items) ->
@@ -462,6 +518,39 @@ add_item(Index, Raw, Items) ->
             Items#{Index => Item}
     end.
 
+%% Populate accumulation fields from an existing item snapshot.
+-spec seed_item(binary(), map(), #{
+    annotations := #{},
+    arguments := [],
+    call_id := null | binary(),
+    content := #{},
+    data := map(),
+    id := null | binary(),
+    input := [],
+    name := null | binary(),
+    refusals := #{},
+    retired := map(),
+    rich := #{},
+    shell := #{},
+    text := #{},
+    type := binary()
+}) ->
+    #{
+        annotations := #{},
+        arguments := [binary()],
+        call_id := null | binary(),
+        content := map(),
+        data := map(),
+        id := null | binary(),
+        input := [binary()],
+        name := null | binary(),
+        refusals := #{},
+        retired := map(),
+        rich := #{},
+        shell := #{},
+        text := map(),
+        type := binary()
+    }.
 seed_item(<<"message">>, Raw, Item) ->
     case maps:get(<<"content">>, Raw, null) of
         null ->
@@ -513,6 +602,8 @@ seed_item(<<"reasoning">>, Raw, Item) ->
 seed_item(_, _, Item) ->
     Item.
 
+%% Attach an annotation to the indexed content part.
+-spec annotation(map(), state()) -> state().
 annotation(
     Data,
     #{bound := Bound, terminal := Terminal, error := Error, stream := Stream, output := Items} =
@@ -544,6 +635,13 @@ annotation(
             State
     end.
 
+%% Select the target and value field for a structured event.
+-spec rich_spec(term()) ->
+    none
+    | {part, <<_:64, _:_*8>>, command_add | shell_delta | shell_done | summary_add | summary_done}
+    | {status, binary(), binary()}
+    | {text, <<_:64, _:_*8>>, code | command | reasoning | summary, <<_:32, _:_*8>>,
+        <<_:32, _:_*8>>, none | <<_:104>>}.
 rich_spec(<<"response.reasoning_summary_text.", Operation/binary>>) when
     Operation =:= <<"delta">>; Operation =:= <<"done">>
 ->
@@ -601,9 +699,13 @@ rich_spec(Kind) when is_binary(Kind) ->
 rich_spec(_) ->
     none.
 
+%% Resolve the event key carrying the delta or completed value.
+-spec value_key(<<_:32, _:_*8>>, <<_:32, _:_*24>>) -> <<_:32, _:_*8>>.
 value_key(<<"delta">>, _) -> <<"delta">>;
 value_key(<<"done">>, Key) -> Key.
 
+%% Apply structured progress to the referenced output slot.
+-spec rich(binary(), rich_event(), map(), state()) -> state().
 rich(Kind, Spec, Data, #{output := Items} = State) ->
     Index = index(Data, <<"output_index">>),
     ID =
@@ -620,6 +722,8 @@ rich(Kind, Spec, Data, #{output := Items} = State) ->
             State
     end.
 
+%% Update an item or one of its nested parts from the event.
+-spec rich_item(rich_event(), map(), item(), state()) -> item().
 rich_item({status, _, Status}, _, #{data := Raw} = Item, _) ->
     Item#{data := Raw#{<<"status">> => Status}};
 rich_item({text, _, Field, Operation, Key, IndexKey}, Data, #{rich := Rich} = Item, _) ->
@@ -724,6 +828,8 @@ rich_item({part, _, Mode}, Data, #{shell := Shell, rich := Rich, call_id := Call
             Item#{shell := Shell#{Position => Part}, rich := New}
     end.
 
+%% Extract the event value appropriate to the selected field.
+-spec rich_value(map(), atom(), term()) -> binary().
 rich_value(Raw, code, _) ->
     maps:get(<<"code">>, Raw, null);
 rich_value(Raw, summary, Position) ->
@@ -736,6 +842,8 @@ rich_value(Raw, command, Position) ->
     require(is_map(Action)),
     at(array(maps:get(<<"commands">>, Action, null)), Position).
 
+%% Store the accumulated value under the model's wire key.
+-spec set_rich(map(), code | command | summary, non_neg_integer() | none, binary()) -> map().
 set_rich(Raw, code, _, Value) ->
     Raw#{<<"code">> => Value};
 set_rich(Raw, summary, Position, Value) ->
@@ -747,11 +855,17 @@ set_rich(Raw, command, Position, Value) ->
     Commands = maps:get(<<"commands">>, Action),
     Raw#{<<"action">> => Action#{<<"commands">> => replace(Commands, Position, Value, false)}}.
 
+%% Read a list-valued field using an empty list for absent data.
+-spec array(maybe_improper_list()) -> maybe_improper_list().
 array(Value) when is_list(Value) -> Value;
 array(_) -> invalid().
+%% Get an indexed part while checking its position.
+-spec at(nonempty_list(Value), non_neg_integer()) -> Value.
 at(Values, Position) ->
     require(Position < length(Values)),
     lists:nth(Position + 1, Values).
+%% Replace an indexed value and extend the list only when allowed.
+-spec replace([Value], non_neg_integer(), Value, boolean()) -> nonempty_list(Value).
 replace(Values, Position, Value, Append) ->
     require(Position < length(Values) orelse (Append andalso Position =:= length(Values))),
     {Before, Rest} = lists:split(Position, Values),
@@ -764,6 +878,8 @@ replace(Values, Position, Value, Append) ->
             end
         ].
 
+%% Index the response's existing item shells before merging progress.
+-spec index_shells(state()) -> state().
 index_shells(#{output := Items} = State) ->
     Counts = lists:foldl(
         fun({_Index, Item}, Acc) ->
@@ -785,6 +901,8 @@ index_shells(#{output := Items} = State) ->
     ),
     State#{shell_counts := Counts}.
 
+%% Combine the original output item with accumulated fields.
+-spec detailed_item(non_neg_integer(), item()) -> map().
 detailed_item(
     Index,
     #{
@@ -885,6 +1003,8 @@ detailed_item(
             WithContent
     end.
 
+%% Recover the underlying reasoning part for the requested position.
+-spec raw_reasoning_part(non_neg_integer(), map(), map(), map(), map()) -> map().
 raw_reasoning_part(Position, Content, Text, Refusals, Rich) ->
     Part0 = maps:get(Position, Content, #{}),
     Part1 =
@@ -902,6 +1022,8 @@ raw_reasoning_part(Position, Content, Text, Refusals, Rich) ->
         error -> Part2
     end.
 
+%% Project a part with its text and annotations.
+-spec detailed_part(non_neg_integer(), item()) -> map().
 detailed_part(Position, #{
     content := Content, text := Text, refusals := Refusals, rich := Rich, annotations := Annotations
 }) ->
@@ -924,6 +1046,8 @@ detailed_part(Position, #{
             Part
     end.
 
+%% Resolve an existing part or the shell needed for a new one.
+-spec shell_part(non_neg_integer(), map(), map()) -> map().
 shell_part(Position, Part, Rich) ->
     lists:foldl(
         fun({Field, Key}, Acc) ->
@@ -936,6 +1060,8 @@ shell_part(Position, Part, Rich) ->
         [{stdout, <<"stdout">>}, {stderr, <<"stderr">>}]
     ).
 
+%% Render ordered indexed parts into the selected output field.
+-spec project_parts(#{binary() => term()}, binary(), [{non_neg_integer(), map()}]) -> map().
 project_parts(Data, Key, Parts) ->
     Original =
         case maps:get(Key, Data, null) of
@@ -957,30 +1083,57 @@ project_parts(Data, Key, Parts) ->
         _ -> Data#{Key => Projected}
     end.
 
+%% Bind the accumulator to the response and stream identifiers.
+-spec bind(map(), state()) -> accumulated_state().
 bind(Data, State) -> State#{bound := true, stream := maps:get(<<"stream_id">>, Data, null)}.
+%% Detect a response that has already left the active stream.
+-spec retired(item(), null | binary()) -> boolean().
 retired(Item, ID) -> maps:is_key(ID, maps:get(retired, Item)).
+%% Initialize indexed state from an existing response snapshot.
+-spec seed(null | binary()) -> [binary()].
 seed(null) -> [];
 seed(Value) -> [Value].
+%% Order indexed entries by their numeric position.
+-spec sorted(#{non_neg_integer() => Value}) -> [{non_neg_integer(), Value}].
 sorted(Map) -> lists:sort(maps:to_list(Map)).
+%% Join retained fragments into one binary.
+-spec join(binary() | [binary()]) -> binary().
 join(Fragments) -> iolist_to_binary(Fragments).
+%% Require a binary event field.
+-spec text(map(), binary()) -> binary().
 text(Map, Key) when is_map(Map) ->
     Value = maps:get(Key, Map, null),
     require(is_binary(Value)),
     Value;
 text(_, _) ->
     invalid().
+%% Read optional event text while preserving absence.
+-spec optional_text(#{binary() => term()}, binary()) -> null | binary().
 optional_text(Map, Key) ->
     case maps:get(Key, Map, null) of
         null -> null;
         _ -> text(Map, Key)
     end.
+%% Read the requested event index and validate its range.
+-spec index(map(), binary()) -> non_neg_integer().
 index(Data, Key) ->
     Value = maps:get(Key, Data, null),
     require(valid_index(Value)),
     Value.
+%% Accept only supported nonnegative positions.
+-spec valid_index(integer()) -> boolean().
 valid_index(Value) -> is_integer(Value) andalso Value >= 0.
+%% Reject inconsistent event data before updating state.
+-spec require(true) -> ok.
 require(true) -> ok;
 require(false) -> invalid().
+%% Signal an invalid event to the accumulator boundary.
 -spec invalid() -> no_return().
 invalid() -> throw({invalid_ws_event, error_value(invalid_response), false}).
+%% Build a public error without returning the original frame.
+-spec error_value(api_error | invalid_argument | invalid_response | response_not_completed) ->
+    #{
+        kind := api_error | invalid_argument | invalid_response | response_not_completed,
+        message := <<_:312>>
+    }.
 error_value(Kind) -> #{kind => Kind, message => <<"Responses WebSocket accumulation failed">>}.

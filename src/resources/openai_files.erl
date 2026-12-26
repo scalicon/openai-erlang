@@ -36,13 +36,20 @@
     coordinator_monitor := reference()
 }.
 
+-doc "Request fields for the create operation, separate from transport settings.".
 -type create_params() :: #{
     atom() | binary() =>
         openai_upload:part() | openai_request:json_value() | map() | omit | undefined
 }.
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
+-doc "Polling cadence and timeout settings for a resource workflow.".
 -type poll_options() :: #{poll_interval_ms => non_neg_integer(), max_wait_ms => non_neg_integer()}.
 
+-doc "Equivalent to `create(C, P, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(C, P) ->
     create(C, P, #{}).
@@ -100,16 +107,19 @@ prepare_create(P, Options) ->
         _:_ -> invalid()
     end.
 
+-doc "Equivalent to `retrieve(C, ID, #{})`.".
 -spec retrieve(openai:client(), binary()) -> openai:result().
 retrieve(C, ID) ->
     retrieve(C, ID, #{}).
 
+-doc "Fetch file metadata by ID using the requested response representation.".
 -spec retrieve(openai:client(), binary(), options()) -> openai:result().
 retrieve(C, ID, O) ->
     existing(
         C, ID, #{method => get, response_mode => file_object, suffix => <<>>, headers => []}, O
     ).
 
+-doc "Equivalent to `delete(C, ID, #{})`.".
 -spec delete(openai:client(), binary()) -> openai:result().
 delete(C, ID) ->
     delete(C, ID, #{}).
@@ -121,6 +131,7 @@ delete(C, ID, O) ->
         C, ID, #{method => delete, response_mode => file_deleted, suffix => <<>>, headers => []}, O
     ).
 
+-doc "Equivalent to `list(C, P, #{})`.".
 -spec list(openai:client(), map()) -> openai_page:result().
 list(C, P) ->
     list(C, P, #{}).
@@ -141,6 +152,7 @@ list(C, P, O) ->
         O
     ).
 
+-doc "Equivalent to `content(C, ID, #{})`.".
 -spec content(openai:client(), binary()) -> openai:result().
 content(C, ID) ->
     content(C, ID, #{}).
@@ -160,6 +172,7 @@ content(C, ID, O) ->
         O
     ).
 
+-doc "Equivalent to `retrieve_content(C, ID, #{})`.".
 -spec retrieve_content(openai:client(), binary()) -> openai:result().
 retrieve_content(C, ID) ->
     retrieve_content(C, ID, #{}).
@@ -171,6 +184,7 @@ retrieve_content(C, ID, O) ->
         C, ID, #{method => get, response_mode => text, suffix => <<"/content">>, headers => []}, O
     ).
 
+%% Escape the file ID and combine the endpoint suffix and headers before dispatch.
 -spec existing(openai:client(), binary(), existing_endpoint(), options()) -> openai:result().
 existing(
     C, ID, #{method := Method, response_mode := Mode, suffix := Suffix, headers := Headers}, Options
@@ -210,6 +224,8 @@ existing(
 existing(_, _, #{method := _, response_mode := _, suffix := _, headers := _}, _) ->
     invalid().
 
+%% Normalize atom and binary file fields into a single wire map.
+-spec canonical(#{atom() | binary() => term()}) -> map().
 canonical(M) ->
     maps:fold(
         fun(K, V, A) ->
@@ -228,6 +244,7 @@ canonical(M) ->
         M
     ).
 
+-doc "Equivalent to `wait_for_processing(C, ID, #{})`.".
 -spec wait_for_processing(openai:client(), binary()) -> openai:result().
 wait_for_processing(C, ID) ->
     wait_for_processing(C, ID, #{}).
@@ -265,6 +282,7 @@ wait_for_processing(C, ID, Options) when is_binary(ID), byte_size(ID) > 0, is_ma
 wait_for_processing(_, _, _) ->
     invalid().
 
+%% Propagate retrieval errors and repeat status reads within the original polling budget.
 -spec poll(openai:client(), binary(), openai:result(), processing_wait()) -> openai:result().
 poll(_, _, {error, _} = Error, #{
     started_at_ms := _, poll_interval_ms := _, max_wait_ms := _, coordinator_monitor := _
@@ -313,5 +331,7 @@ poll(C, ID, {ok, Value}, #{
             {error, #{kind => invalid_response, message => <<"Invalid file processing response">>}}
     end.
 
+%% Reject malformed file parameters or options before dispatch.
+-spec invalid() -> {error, #{kind := invalid_argument, message := <<_:272>>}}.
 invalid() ->
     {error, #{kind => invalid_argument, message => <<"Invalid file parameters or options">>}}.

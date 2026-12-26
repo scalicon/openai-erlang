@@ -9,13 +9,21 @@
 
 -export_type([options/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
--doc "Retrieve one alert and its measurement, dimensions and evaluation window.".
+-doc """
+Retrieve one alert and its measurement, dimensions and evaluation window. Equivalent to
+`retrieve(Client, AlertID, #{})`.
+""".
 -spec retrieve(openai:client(), binary()) -> openai:result().
 retrieve(Client, AlertID) ->
     retrieve(Client, AlertID, #{}).
 
+-doc "Fetch the selected organization health alert using per-call request options.".
 -spec retrieve(openai:client(), binary(), options()) -> openai:result().
 retrieve(Client, AlertID, Options) ->
     openai_request:resource_call(

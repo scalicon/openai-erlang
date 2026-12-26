@@ -18,6 +18,10 @@
 %% validation. Required groups below are checked independently of optional fields.
 % edit: required prompt; input image selection is validated by the service.
 % generate: required prompt.
+-doc """
+Request fields for the edit operation, separate from transport settings. Supported keys include
+`encrypted_edit_state`, `images`, `moderation`, `previous_request_id`.
+""".
 -type edit_params() :: #{
     encrypted_edit_state => binary() | omit | undefined,
     images => [object_value()] | omit | undefined,
@@ -49,6 +53,10 @@
     user => binary() | null | omit | undefined,
     binary() => object_value() | openai_upload:part() | [openai_upload:part()] | omit | undefined
 }.
+-doc """
+Request fields for the generate operation, separate from transport settings. Supported keys
+include `prompt`, `background`, `complexity`, `frame_count`.
+""".
 -type generate_params() :: #{
     prompt => binary() | null | omit | undefined,
     background => binary() | null | omit | undefined,
@@ -71,10 +79,17 @@
     user => binary() | null | omit | undefined,
     binary() => object_value() | openai_upload:part() | [openai_upload:part()] | omit | undefined
 }.
+-doc "Resource arguments for images requests before wire encoding.".
 -type params() :: edit_params() | generate_params().
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
+-doc "Successful images operation in the requested response mode or a public error.".
 -type result() :: openai:result() | openai_page:result().
 
+-doc "Equivalent to `edit(C, P, #{})`.".
 -spec edit(openai:client(), edit_params()) -> result().
 edit(C, P) ->
     edit(C, P, #{}).
@@ -126,6 +141,7 @@ edit(C, P, O) ->
         O
     ).
 
+-doc "Equivalent to `generate(C, P, #{})`.".
 -spec generate(openai:client(), generate_params()) -> result().
 generate(C, P) ->
     generate(C, P, #{}).

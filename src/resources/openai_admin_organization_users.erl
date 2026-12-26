@@ -3,15 +3,23 @@
 
 -module(openai_admin_organization_users).
 
--moduledoc "Finite admin.organization.users resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on admin.organization.users: delete, list, retrieve, update. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([delete/2, delete/3, list/2, list/3, retrieve/2, retrieve/3, update/3, update/4]).
 
 -export_type([options/0, list_params/0, update_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`emails`, `limit`.
+""".
 -type list_params() :: #{
     'after' => binary() | omit | undefined,
     emails => [binary()] | omit | undefined,
@@ -19,6 +27,10 @@
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the update operation, separate from transport settings. Supported keys
+include `developer_persona`, `role`, `role_id`, `technical_level`.
+""".
 -type update_params() :: #{
     developer_persona => binary() | null | omit | undefined,
     role => binary() | null | omit | undefined,
@@ -27,11 +39,15 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `delete(Client, UserId, #{})`.".
 -spec delete(openai:client(), binary()) -> openai:result().
 delete(Client, UserId) ->
     delete(Client, UserId, #{}).
 
--doc "DELETE /organization/users/{user_id}; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`DELETE /organization/users/{user_id}`. Use an admin key. In Body mode, close the handle after
+use.
+""".
 -spec delete(openai:client(), binary(), options()) -> openai:result().
 delete(Client, UserId, Options) ->
     openai_request:resource_call(
@@ -54,11 +70,15 @@ delete(Client, UserId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `list(Client, Params, #{})`.".
 -spec list(openai:client(), list_params()) -> openai_page:result().
 list(Client, Params) ->
     list(Client, Params, #{}).
 
--doc "GET /organization/users; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/users`. Use an admin key. Fetch one page without prefetching subsequent
+pages. In Body mode, close the handle after use.
+""".
 -spec list(openai:client(), list_params(), options()) -> openai_page:result().
 list(Client, Params, Options) ->
     openai_request:resource_call(
@@ -81,11 +101,15 @@ list(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `retrieve(Client, UserId, #{})`.".
 -spec retrieve(openai:client(), binary()) -> openai:result().
 retrieve(Client, UserId) ->
     retrieve(Client, UserId, #{}).
 
--doc "GET /organization/users/{user_id}; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/users/{user_id}`. Use an admin key. In Body mode, close the handle after
+use.
+""".
 -spec retrieve(openai:client(), binary(), options()) -> openai:result().
 retrieve(Client, UserId, Options) ->
     openai_request:resource_call(
@@ -108,11 +132,15 @@ retrieve(Client, UserId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `update(Client, UserId, Params, #{})`.".
 -spec update(openai:client(), binary(), update_params()) -> openai:result().
 update(Client, UserId, Params) ->
     update(Client, UserId, Params, #{}).
 
--doc "POST /organization/users/{user_id}; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /organization/users/{user_id}`. Use an admin key. In Body mode, close the handle after
+use.
+""".
 -spec update(openai:client(), binary(), update_params(), options()) -> openai:result().
 update(Client, UserId, Params, Options) ->
     openai_request:resource_call(

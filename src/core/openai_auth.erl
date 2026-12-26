@@ -27,9 +27,12 @@
 
 -export_type([google_identity/0]).
 
+-doc "Google credential descriptor used as a workload identity source.".
 -type google_identity() :: #{google_credentials := map()}.
 
+-doc "Google metadata subject token settings.".
 -type gcp_options() :: #{audience => binary(), timeout => openai_timeout:duration()}.
+-doc "Azure metadata subject token settings.".
 -type azure_options() :: #{
     resource => binary(),
     api_version => binary(),
@@ -39,17 +42,21 @@
     timeout => openai_timeout:duration()
 }.
 
+-doc "Application-supplied subject token and its declared token type.".
 -type subject_provider() ::
     #{token_type := jwt | id, get_token := fun(() -> binary())}
     | #{token_type := jwt | id, metadata := map()}
     | file_provider().
+-doc "File-backed subject token read during credential refresh.".
 -type file_provider() :: #{token_type := jwt, token_file := binary()}.
+-doc "Certificate identity used to exchange a signed request for credentials.".
 -type x509_identity() :: #{
     type := x509,
     identity_provider_id := binary(),
     service_account_id := binary(),
     refresh_buffer_seconds => non_neg_integer() | float()
 }.
+-doc "Workload identity and its configured source of subject credentials.".
 -type identity() ::
     x509_identity()
     | #{
@@ -58,15 +65,20 @@
         provider := subject_provider(),
         refresh_buffer_seconds => number()
     }.
+-doc "Credential source and exchange settings for workload authentication.".
 -type options() :: #{
     token_exchange_url => binary(),
     tls => openai_tls:settings(),
     trust_env => boolean(),
     proxy => openai_client:proxy()
 }.
+-doc "Borrowed credential view whose lifetime is tied to the source client.".
 -opaque auth() :: {openai_auth, openai:client(), reference(), map()}.
 
--doc "Create an explicitly owned lazy auth context; no subject callback or exchange occurs.".
+-doc """
+Create an explicitly owned lazy auth context; no subject callback or exchange occurs.
+Equivalent to `new(Identity, #{})`.
+""".
 -spec new(identity() | google_identity()) -> {ok, auth()} | {error, openai:error()}.
 new(Identity) ->
     new(Identity, #{}).
@@ -84,7 +96,10 @@ new(Identity, Options) ->
             Error
     end.
 
--doc "Return the cached token or share one refresh. No implicit total deadline.".
+-doc """
+Return the cached token or share one refresh. No implicit total deadline. Equivalent to
+`get_token(Auth, #{})`.
+""".
 -spec get_token(auth()) -> {ok, binary()} | {error, openai:error()}.
 get_token(Auth) ->
     get_token(Auth, #{}).
@@ -116,7 +131,10 @@ get_token({openai_auth, Client, View, Source}, Options) when is_map(Options) ->
 get_token(_, _) ->
     invalid().
 
--doc "Invalidate the current token without starting an exchange.".
+-doc """
+Invalidate the current token without starting an exchange. Equivalent to
+`invalidate_token(Auth, null)`.
+""".
 -spec invalidate_token(auth()) -> ok | {error, openai:error()}.
 invalidate_token(Auth) ->
     invalidate_token(Auth, null).
@@ -157,6 +175,7 @@ k8s_service_account_token_provider(Path) ->
     end.
 
 %% Internal mapping used for explicit opt-in sharing; it transfers no ownership.
+-doc "Recover the client, view and source from a borrowed authentication handle or reject it.".
 -spec borrowed(term()) -> {ok, openai:client(), reference(), map()} | {error, openai:error()}.
 borrowed({openai_auth, Client, View, Source}) when is_reference(View), is_map(Source) ->
     {ok, Client, View, Source};
@@ -164,6 +183,7 @@ borrowed(_) ->
     invalid().
 
 %% Immutable definition only: no cache allocation, callback, file or network I/O.
+-doc "Select credentials using the explicit options and the configured defaults.".
 -spec source(identity() | google_identity(), options()) -> {ok, map()} | {error, openai:error()}.
 source(#{google_credentials := Descriptor} = Identity, Options) ->
     case
@@ -206,6 +226,8 @@ source(Identity, Options) ->
         _:_ -> invalid()
     end.
 
+%% Check the callback shape before requesting credentials.
+-spec provider(map() | function()) -> boolean().
 provider(#{token_type := Type, get_token := Fun} = P) when Type =:= jwt; Type =:= id ->
     is_function(Fun, 0) andalso maps:keys(P) -- [token_type, get_token] =:= [];
 provider(#{token_type := jwt, token_file := Path} = P) ->
@@ -219,13 +241,20 @@ provider(#{token_type := Type, metadata := Source} = P) ->
 provider(_) ->
     false.
 
+%% Validate credential text without including it in an error.
+-spec text(binary()) -> boolean().
 text(Value) ->
     is_binary(Value) andalso unicode:characters_to_binary(Value) =:= Value.
 
+%% Return a diagnostic that omits credential material.
+-spec invalid() -> {error, #{kind := invalid_argument, message := <<_:280>>}}.
 invalid() ->
     {error, #{kind => invalid_argument, message => <<"Invalid workload auth configuration">>}}.
 
--doc "Describe the fixed GCP instance identity endpoint; no metadata request at construction.".
+-doc """
+Describe the fixed GCP instance identity endpoint; no metadata request at construction.
+Equivalent to `gcp_id_token_provider(#{})`.
+""".
 -spec gcp_id_token_provider() -> {ok, subject_provider()} | {error, openai:error()}.
 gcp_id_token_provider() ->
     gcp_id_token_provider(#{}).
@@ -236,7 +265,10 @@ gcp_id_token_provider() ->
 gcp_id_token_provider(Options) ->
     metadata_provider(gcp, Options).
 
--doc "Describe the fixed Azure managed identity endpoint, without discovery or token acquisition.".
+-doc """
+Describe the fixed Azure managed identity endpoint, without discovery or token acquisition.
+Equivalent to `azure_managed_identity_token_provider(#{})`.
+""".
 -spec azure_managed_identity_token_provider() -> {ok, subject_provider()} | {error, openai:error()}.
 azure_managed_identity_token_provider() ->
     azure_managed_identity_token_provider(#{}).
@@ -247,6 +279,8 @@ azure_managed_identity_token_provider() ->
 azure_managed_identity_token_provider(Options) ->
     metadata_provider(azure, Options).
 
+%% Construct the metadata-backed credential provider for this source.
+-spec metadata_provider(atom(), map()) -> {ok, map()} | {error, openai:error()}.
 metadata_provider(Kind, Options) ->
     try
         {Type, Defaults, Allowed} =

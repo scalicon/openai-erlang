@@ -9,6 +9,10 @@
 
 -export_type([update_params/0]).
 
+-doc """
+Request fields for the update operation, separate from transport settings. Required keys
+include `session`.
+""".
 -type update_params() :: #{
     session := openai_request:named_value(), event_id => openai_request:named_value()
 }.

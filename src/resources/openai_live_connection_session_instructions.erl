@@ -9,6 +9,10 @@
 
 -export_type([append_params/0]).
 
+-doc """
+Request fields for the append operation, separate from transport settings. Required keys
+include `content`, `delegation_id`.
+""".
 -type append_params() :: #{
     content := openai_request:named_value(),
     delegation_id := openai_request:named_value(),

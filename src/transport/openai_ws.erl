@@ -34,6 +34,7 @@
 -define(MAX_MESSAGE_BYTES, 1048576).
 -define(MAX_SEND_MESSAGES, 8).
 
+-doc "WebSocket connection handle. Close it to release the transport.".
 -opaque connection() :: #{driver := pid(), context := reference()}.
 
 %% Supervisor startup is one immutable opening descriptor. Owner lifetime and
@@ -47,6 +48,7 @@
     deferred => boolean()
 }.
 
+-doc "Text or binary WebSocket frame with an unencoded byte payload.".
 -type message() :: {text | binary, binary()}.
 
 -type result() :: ok | {error, openai:error()}.
@@ -143,12 +145,16 @@
     rejected => #{status := integer(), headers := [{binary(), binary()}], body := binary()}
 }.
 
--doc "Internal resource entry: snapshot live config, start a temporary independent root child, await upgrade.".
+-doc """
+Internal resource entry: snapshot live config, start a temporary independent root child, await
+upgrade. Equivalent to `connect(Client, Options, realtime)`.
+""".
 -spec connect(openai:client(), openai_ws_request:options()) ->
     {ok, connection()} | {error, openai:error()}.
 connect(Client, Options) ->
     connect(Client, Options, realtime).
 
+%% Initiate a namespace-specific WebSocket handshake using client credentials.
 -doc false.
 -spec connect(openai:client(), openai_ws_request:options(), openai_ws_event_schema:namespace()) ->
     {ok, connection()} | {error, openai:error()}.
@@ -158,11 +164,15 @@ connect(Client, Options, Namespace) ->
         Error -> Error
     end.
 
+%% Create a deferred manager without opening a socket.
 -doc false.
 -spec manager(openai:client(), openai_ws_request:options(), openai_ws_event_schema:namespace()) ->
     {ok, connection()} | {error, openai:error()}.
 manager(Client, Options, Namespace) -> create(Client, Options, Namespace, true).
 
+%% Validate connection settings and choose immediate or deferred establishment.
+-spec create(openai:client(), map(), atom(), boolean()) ->
+    {ok, connection()} | {error, openai:error()}.
 create(Client, Options, Namespace, Deferred) ->
     Started = now_ms(),
     case openai_client:config(Client) of
@@ -202,18 +212,22 @@ create(Client, Options, Namespace, Deferred) ->
             Error
     end.
 
+-doc "Send a complete text or binary frame without waiting for peer acknowledgement.".
 -spec send_raw(connection(), message()) -> result().
 send_raw(Connection, Message) ->
     call(Connection, {send, Message}).
 
+-doc "Wait for one complete frame within the owner’s receive budget.".
 -spec recv_bytes(connection(), openai_timeout:duration()) ->
     {ok, binary()} | {error, openai:error()}.
 recv_bytes(Connection, Timeout) ->
     call(Connection, {recv, Timeout}).
 
+-doc "Close the connection using the namespace cleanup policy.".
 -spec close(connection(), #{code => integer(), reason => binary()}) -> result().
 close(Connection, Options) -> close_request(Connection, Options, {close, Options}).
 
+%% Validate the close request and wait for transport termination.
 -doc false.
 -spec close(connection(), openai_ws_event_schema:namespace(), map()) -> result().
 close(Connection, Namespace, Options) ->
@@ -222,6 +236,7 @@ close(Connection, Namespace, Options) ->
         false -> error_result(invalid_argument)
     end.
 
+%% Send a namespace operation to its owning driver.
 -doc false.
 -spec protocol_call(connection(), openai_ws_event_schema:namespace(), term()) -> term().
 protocol_call(Connection, Namespace, Request) ->
@@ -230,6 +245,7 @@ protocol_call(Connection, Namespace, Request) ->
         false -> error_result(invalid_argument)
     end.
 
+%% Release the logical session according to the underlying connection lifecycle.
 -doc false.
 -spec close_session(connection(), reference()) -> result().
 close_session(Connection, Ref) when is_reference(Ref) ->
@@ -237,6 +253,8 @@ close_session(Connection, Ref) when is_reference(Ref) ->
 close_session(_, _) ->
     error_result(invalid_argument).
 
+%% Request closure and translate a terminated driver into the appropriate close result.
+-spec close_request(connection(), map(), term()) -> result().
 close_request(#{driver := Pid, context := Ref} = Connection, Options, Request) when
     is_pid(Pid), node(Pid) =:= node(), is_reference(Ref)
 ->
@@ -264,6 +282,7 @@ close_request(#{driver := Pid, context := Ref} = Connection, Options, Request) w
 close_request(_, _, _) ->
     error_result(invalid_argument).
 
+%% Normalize driver exits at the connection boundary.
 -spec call(connection(), term()) -> term().
 call(#{driver := Pid, context := Ref}, Request) when
     is_pid(Pid), node(Pid) =:= node(), is_reference(Ref)
@@ -308,6 +327,7 @@ call(#{driver := Pid, context := Ref}, Request) when
 call(_, _) ->
     error_result(invalid_argument).
 
+-doc "Start a supervised WebSocket driver for the connection owner.".
 -spec start_link(ws_start()) ->
     {ok, pid()} | {error, term()}.
 start_link(
@@ -332,6 +352,7 @@ start_link(
         []
     ).
 
+%% Initialize monitors, deadlines and send and receive queues.
 -doc false.
 -spec init(ws_start()) ->
     {ok, state(), {continue, credentials}}.
@@ -382,6 +403,7 @@ init(
         },
         {continue, credentials}}.
 
+%% Continue the opening handshake after driver initialization.
 -doc false.
 -spec handle_continue(credentials, state()) -> action().
 handle_continue(credentials, #{stage := dormant} = S) ->
@@ -394,9 +416,13 @@ handle_continue(credentials, S) ->
         S
     ).
 
+%% Begin credential resolution with the current attempt settings.
+-spec continue_credentials(state()) -> action().
 continue_credentials(S0) ->
     next(continue_credentials_state(tick(S0))).
 
+%% Advance opening once credential information is available.
+-spec continue_credentials_state(state()) -> state().
 continue_credentials_state(S0) ->
     %% Do not start a sibling context from init/1: its common supervisor is
     %% waiting for this child's init acknowledgement. Continue runs afterwards.
@@ -440,6 +466,7 @@ continue_credentials_state(S0) ->
             S
     end.
 
+%% Serialize frame operations and lifecycle changes through the driver.
 -doc false.
 -spec handle_call(term(), gen_server:from(), state()) -> action().
 handle_call(Request, From, S) ->
@@ -450,6 +477,8 @@ handle_call(Request, From, S) ->
         S
     ).
 
+%% Route a validated owner or writer call to its namespace handler.
+-spec call_request(term(), gen_server:from(), state()) -> action().
 call_request({connection_started, Ref, Ref, Worker, Gun}, From, S) ->
     case {maps:get(ref, S), maps:get(worker, S, undefined)} of
         {Ref, {Worker, _}} ->
@@ -468,11 +497,13 @@ call_request({Ref, Request}, From, #{ref := Ref} = S0) ->
 call_request(_, From, S) ->
     reply(error_result(invalid_argument), From, S).
 
+%% Handle asynchronous driver control messages.
 -doc false.
 -spec handle_cast(term(), state()) -> action().
 handle_cast(_, S) ->
     next(tick(S)).
 
+%% Process Gun events, worker exits and expired operation deadlines.
 -doc false.
 -spec handle_info(term(), state()) -> action().
 handle_info(Message, S0) ->
@@ -484,6 +515,7 @@ handle_info(Message, S0) ->
     ).
 
 %% Crash diagnostics retain MFAs only, never exception arguments or input values.
+-spec safe(fun(() -> action()), state()) -> action().
 safe(Fun, S) ->
     try
         Fun()
@@ -500,6 +532,8 @@ safe(Fun, S) ->
             {stop, {ws_failure, Class, Frames}, S}
     end.
 
+%% Validate the current connection phase before accepting an operation.
+-spec request(term(), gen_server:from(), state()) -> action().
 request({protocol, Namespace, Request}, From, #{protocol := Namespace} = State) ->
     request(Request, From, State);
 request({protocol, _, _}, From, State) ->
@@ -710,6 +744,7 @@ admit_send(Frame, From, S) ->
 
 %% The frame handed to flush still occupies one deferred slot until manager_sent.
 %% Derive the count from its owners, avoiding a second independently updated counter.
+-spec manager_enqueue(message(), gen_server:from(), state()) -> action().
 manager_enqueue(Frame, From, State) ->
     case frame_size(Frame) of
         invalid ->
@@ -724,6 +759,7 @@ manager_enqueue(Frame, From, State) ->
 
 %% Connection-local audio buffers cannot survive a reconnect. This applies only
 %% to deferred frames; an ordinary send on an open connection keeps its contract.
+-spec queued_audio_allowed(message(), state()) -> boolean().
 queued_audio_allowed({_, Bytes}, #{protocol := Namespace, prepared := Prepared}) when
     Namespace =:= responses; Namespace =:= beta_responses
 ->
@@ -743,6 +779,8 @@ queued_audio_allowed({_, Bytes}, #{protocol := Namespace, prepared := Prepared})
 queued_audio_allowed(_, _) ->
     true.
 
+%% Identify audio events subject to per-connection queue restrictions.
+-spec connection_audio_event(openai_request:json_value()) -> boolean().
 connection_audio_event(#{<<"type">> := Type}) when
     Type =:= <<"content_part_buffer.create">>;
     Type =:= <<"content_part_buffer.append">>;
@@ -770,6 +808,9 @@ connection_audio_event(#{<<"type">> := <<"response.create">>, <<"input">> := Ite
 connection_audio_event(_) ->
     false.
 
+%% Charge one queued frame and its byte count exactly once.
+-spec manager_enqueue_admitted(message(), non_neg_integer(), gen_server:from(), state()) ->
+    action().
 manager_enqueue_admitted(Frame, Size, From, State) ->
     Active =
         case maps:is_key(manager_active, State) of
@@ -790,6 +831,8 @@ manager_enqueue_admitted(Frame, Size, From, State) ->
             })
     end.
 
+%% Return a queued frame or retain one pending receiver within its budget.
+-spec receive_request(timeout() | null, gen_server:from(), state()) -> action().
 receive_request(_, From, #{queue := [Body | Rest]} = S) ->
     credit(S),
     reply({ok, Body}, From, S#{
@@ -806,6 +849,8 @@ receive_request(0, From, S) ->
 receive_request(Timeout, From, S) ->
     next(S#{receiver => {From, openai_timeout:deadline(now_ms(), Timeout)}}).
 
+%% Start the transport upgrade under the current opening deadline.
+-spec open(term(), state()) -> state().
 open(Key, S0) ->
     S = tick(S0),
     case maps:get(stage, S) of
@@ -865,6 +910,8 @@ open(Key, S0) ->
             S
     end.
 
+%% Apply a transport or lifecycle event to the current connection generation.
+-spec event(term(), state()) -> state().
 event({reconnect_result, Worker, Ref, Result}, #{reconnector := {Worker, _, Ref, _}} = S) ->
     S#{reconnect_result => Result};
 event({'DOWN', Monitor, process, Worker, _}, #{reconnector := {Worker, Monitor, _, Delay}} = S) ->
@@ -1015,6 +1062,8 @@ event({gun_error, G, Reason}, #{gun := {G, _}} = S) ->
 event(_, S) ->
     S.
 
+%% Build the local recovery notification for a successful reconnect.
+-spec recovered_message(binary(), state()) -> state().
 recovered_message(Body, S) ->
     %% Pinned raw receivers reset recovery after a non-error event type, while
     %% returning the original bytes unchanged and leaving unknown/binary data raw.
@@ -1027,6 +1076,8 @@ recovered_message(Body, S) ->
         error:_ -> S
     end.
 
+%% Retry only recoverable closures without replaying sent frames.
+-spec maybe_reconnect({error, openai:error()}, state()) -> state().
 maybe_reconnect(Error, #{prepared := Prepared, stage := open} = S) ->
     Policy = maps:get(reconnect, Prepared),
     {error, Details} = Error,
@@ -1058,6 +1109,8 @@ maybe_reconnect(Error, #{prepared := Prepared, stage := open} = S) ->
 maybe_reconnect(Error, S) ->
     terminal(Error, S).
 
+%% Start the user reconnect decision with sanitized connection details.
+-spec reconnect_callback(state()) -> state().
 reconnect_callback(S) ->
     Prepared = maps:get(prepared, S),
     Options = maps:get(original_options, Prepared),
@@ -1076,6 +1129,8 @@ reconnect_callback(S) ->
         network := infinity
     }.
 
+%% Apply replacement overrides before requesting fresh credentials.
+-spec reconnect_override(term(), non_neg_integer(), state()) -> state().
 reconnect_override(Result, Delay, S) ->
     Prepared = maps:get(prepared, S),
     case openai_ws_reconnect:overrides(Result, maps:get(original_options, Prepared)) of
@@ -1100,6 +1155,8 @@ reconnect_override(Result, Delay, S) ->
             begin_close(error_result(invalid_argument), S)
     end.
 
+%% Expose a sanitized reconnect failure to the consumer.
+-spec failure_event(state()) -> state().
 failure_event(#{stage := Stage} = S) when
     Stage =:= closing; Stage =:= terminal; Stage =:= peer_close
 ->
@@ -1109,9 +1166,13 @@ failure_event(#{stage := open} = S) ->
 failure_event(S) ->
     begin_close(error_result(connection_error), S).
 
+%% Refuse an operation incompatible with the current driver phase.
+-spec reject(state()) -> state().
 reject(#{rejected := HTTP} = S) ->
     begin_close({error, openai_error:from_http(HTTP)}, S).
 
+%% Deliver one frame to a waiting reader or enforce bounded buffering.
+-spec incoming(binary(), state()) -> state().
 incoming(Body, #{response_session := _} = State) ->
     session_incoming(Body, State);
 incoming(Body, S0) ->
@@ -1137,11 +1198,15 @@ incoming(Body, S0) ->
             end
     end.
 
+%% Replenish Gun flow only as the application consumes frames.
+-spec credit(state()) -> ok.
 credit(#{gun := {G, _}, stream := R, stage := open}) ->
     gun:update_flow(G, R, 1);
 credit(_) ->
     ok.
 
+%% Submit the oldest admitted frame when no send is active.
+-spec start_send(state()) -> state().
 start_send(#{active := _} = S) ->
     S;
 start_send(#{sends := [Item | Rest], gun := {G, _}, stream := R, stage := open} = S) ->
@@ -1150,6 +1215,8 @@ start_send(#{sends := [Item | Rest], gun := {G, _}, stream := R, stage := open} 
 start_send(S) ->
     S.
 
+%% Collect active and pending writes for termination handling.
+-spec all_sends(state()) -> [send_item()].
 all_sends(S) ->
     maps:get(sends, S) ++
         case maps:find(active, S) of
@@ -1157,10 +1224,14 @@ all_sends(S) ->
             error -> []
         end.
 
+%% Resolve the current writer before admitting another frame.
+-spec finish_send(send_item(), result()) -> ok.
 finish_send(#{from := From, monitor := M}, Result) ->
     _ = demonitor(M, [flush]),
     gen_server:reply(From, Result).
 
+%% Reply to outstanding operations with their terminal failure.
+-spec fail_operations({error, openai:error()}, state()) -> state().
 fail_operations(Error0, S) ->
     Error = openai_websocket_error:with_recovery(
         Error0,
@@ -1189,6 +1260,8 @@ fail_operations(Error0, S) ->
     end,
     maps:without([active, receiver], S#{sends := [], error := Error}).
 
+%% Record a terminal outcome and begin connection teardown.
+-spec terminal({error, openai:error()}, state()) -> state().
 terminal(Error, S0) ->
     S = session_finish(Error, S0),
     stop_resources(
@@ -1202,6 +1275,8 @@ terminal(Error, S0) ->
         })
     ).
 
+%% Stop admission before closing the underlying transport.
+-spec begin_close({error, openai:error()}, state()) -> state().
 begin_close(Error, #{stage := closing} = S) ->
     S#{error := Error};
 begin_close(Error, S0) ->
@@ -1219,6 +1294,8 @@ begin_close(Error, S0) ->
         })
     ).
 
+%% Request shutdown of each tracked connection resource.
+-spec stop_resources(state()) -> state().
 stop_resources(S0) ->
     S =
         case
@@ -1254,6 +1331,8 @@ stop_resources(S0) ->
     end,
     S.
 
+%% Collect the processes still associated with this connection.
+-spec resources(state()) -> [resource()].
 resources(S) ->
     lists:append([
         case maps:find(K, S) of
@@ -1265,11 +1344,15 @@ resources(S) ->
      || K <- resource_keys(S)
     ]).
 
+%% Select resource slots relevant to the current cleanup phase.
+-spec resource_keys(state()) -> [atom()].
 resource_keys(#{stage := Stage}) when Stage =:= closing; Stage =:= terminal ->
     [provider, worker, gun, reconnector, auth_cleanup, auth_context];
 resource_keys(_) ->
     [provider, worker, gun, reconnector, auth_cleanup].
 
+%% Remove only a resource matching its monitor notification.
+-spec remove_resource(pid(), reference(), state()) -> false | {true, state()}.
 remove_resource(P, M, S) ->
     case
         [
@@ -1288,6 +1371,8 @@ remove_resource(P, M, S) ->
         _ -> false
     end.
 
+%% Advance expired operations and cleanup deadlines.
+-spec tick(state()) -> state().
 tick(S0) ->
     S = session_waiters(expire_receiver(owner_cancellation(S0))),
     case maps:get(stage, S) of
@@ -1342,6 +1427,8 @@ owner_cancellation(#{owner := P, owner_monitor := M} = S) ->
     after 0 -> S
     end.
 
+%% Time out a pending receive without consuming a later frame.
+-spec expire_receiver(state()) -> state().
 expire_receiver(#{receiver := {From, Deadline}} = S) ->
     case expired(Deadline) of
         true ->
@@ -1353,6 +1440,8 @@ expire_receiver(#{receiver := {From, Deadline}} = S) ->
 expire_receiver(S) ->
     S.
 
+%% Escalate cleanup only after the applicable grace period.
+-spec cleanup_tick(state()) -> state().
 cleanup_tick(#{cleanup := Deadline, escalated := false} = S) when is_integer(Deadline) ->
     case now_ms() >= Deadline - 1000 of
         true ->
@@ -1387,6 +1476,7 @@ cleanup_tick(#{cleanup := Deadline} = S) ->
             S
     end.
 
+%% Choose the next server action and wake-up time.
 -spec next(state()) ->
     {noreply, state(), timeout()} | {stop, {shutdown, {ws_closed, reference()}}, state()}.
 next(#{stage := reconnect_cleanup} = S) ->
@@ -1416,6 +1506,8 @@ next(S) ->
             {noreply, S, wait(S)}
     end.
 
+%% Compute the bounded wait until the next deadline.
+-spec wait(state()) -> timeout().
 wait(S) ->
     Receive =
         case maps:find(receiver, S) of
@@ -1440,16 +1532,24 @@ wait(S) ->
         ])
     ).
 
+%% Deliver a deferred reply and continue the driver loop.
+-spec reply(term(), gen_server:from(), state()) -> action().
 reply(Result, From, S) ->
     gen_server:reply(From, Result),
     next(S).
 
+%% Compare the operation deadline with the monotonic clock.
+-spec expired(infinity | integer()) -> boolean().
 expired(D) ->
     openai_timeout:remaining(D) =:= 0.
 
+%% Read the monotonic clock in milliseconds.
+-spec now_ms() -> integer().
 now_ms() ->
     erlang:monotonic_time(millisecond).
 
+%% Count payload bytes for queue admission.
+-spec frame_size(term()) -> invalid | non_neg_integer().
 frame_size({Type, B}) when (Type =:= text orelse Type =:= binary), is_binary(B) ->
     case Type =:= binary orelse unicode:characters_to_binary(B) =:= B of
         true -> byte_size(B);
@@ -1458,6 +1558,8 @@ frame_size({Type, B}) when (Type =:= text orelse Type =:= binary), is_binary(B) 
 frame_size(_) ->
     invalid.
 
+%% Construct the close frame for a validated shutdown request.
+-spec close_frame(map()) -> {ok, {close, integer(), binary()}} | {error, openai:error()}.
 close_frame(Options) when is_map(Options) ->
     Code = maps:get(code, Options, 1000),
     Reason = maps:get(reason, Options, <<>>),
@@ -1481,6 +1583,8 @@ close_frame(Options) when is_map(Options) ->
 close_frame(_) ->
     error_result(invalid_argument).
 
+%% Map a peer closure to a safe protocol error.
+-spec peer_error(term()) -> {error, openai:error()}.
 peer_error(close) ->
     error_result(closed);
 peer_error({close, Code, Reason}) ->
@@ -1493,14 +1597,19 @@ peer_error({close, Code, Reason}) ->
     ),
     {error, E#{ws_close => #{code => Code, reason => Reason}}}.
 
+%% Identify the WebSocket phase whose budget expired.
+-spec timeout_error(acceptance | connect | read | total | write) ->
+    {error, #{kind := timeout, phase := atom(), message := binary()}}.
 timeout_error(Phase) ->
     {error, E} = error_result(timeout),
     {error, E#{phase => Phase}}.
 
+%% Return a sanitized connection failure.
 -spec error_result(error_kind()) -> {error, openai:error()}.
 error_result(Kind) ->
     {error, #{kind => Kind, message => <<"Realtime connection operation failed">>}}.
 
+%% Release outstanding connection resources even on driver exit.
 -doc false.
 -spec terminate(term(), state()) -> ok.
 terminate(_, S) ->
@@ -1514,6 +1623,8 @@ terminate(_, S) ->
     cleanup_wait(resources(Stopping), now_ms() + ?CLEANUP_MS, false, Protected),
     ok.
 
+%% Await monitored resource termination within the cleanup budget.
+-spec cleanup_wait([resource()], integer(), boolean(), term()) -> ok.
 cleanup_wait([], _, _, _) ->
     ok;
 cleanup_wait(Resources, Deadline, Escalated, Protected) ->
@@ -1546,6 +1657,7 @@ cleanup_wait(Resources, Deadline, Escalated, Protected) ->
             end
     end.
 
+%% Remove private connection data from OTP status output.
 -doc false.
 -spec format_status(gen_server:format_status()) -> gen_server:format_status().
 format_status(Status) ->
@@ -1563,12 +1675,15 @@ format_status(Status) ->
 
 %% A generic abnormal WebSocket close must not reclassify a known TLS failure
 %% as transient. Preserve only the safe error category, never peer TLS terms.
+-spec transport_failure(term(), state()) -> state().
 transport_failure(Reason, S) ->
     case tls_failure(Reason) of
         true -> begin_close(error_result(connection_error), S);
         false -> failure_event(S)
     end.
 
+%% Identify certificate and TLS failures that must not trigger recovery.
+-spec tls_failure(term()) -> boolean().
 tls_failure({tls_alert, _}) -> true;
 tls_failure({tls_alert, _, _}) -> true;
 tls_failure({error, Reason}) -> tls_failure(Reason);
@@ -1579,6 +1694,8 @@ tls_failure(bad_cert) -> true;
 tls_failure(hostname_check_failed) -> true;
 tls_failure(_) -> false.
 
+%% Negotiate the WebSocket upgrade with bounded Gun flow.
+-spec upgrade(map(), state()) -> state().
 upgrade(Route, #{gun := {G, _}} = S) ->
     #{prepared := Prepared} = S,
     Stream = gun:ws_upgrade(
@@ -1600,25 +1717,37 @@ upgrade(Route, #{gun := {G, _}} = S) ->
     S#{stream => Stream}.
 
 %% A zero close grace is enforced by this actor; Gun must not add a hidden wait.
+-spec gun_duration(null | non_neg_integer()) -> pos_integer() | infinity.
 gun_duration(null) -> infinity;
 gun_duration(0) -> infinity;
 gun_duration(Duration) -> Duration.
 
+%% Reject new work once the driver has started closing.
+-spec closing_request(
+    await | {close, map()} | {recv, timeout()} | {send, message()} | {protocol, atom(), term()}
+) -> boolean().
 closing_request({close, _}) -> true;
 closing_request({protocol, _, {close, _}}) -> true;
 closing_request({protocol, responses, {responses, _, session_close}}) -> true;
 closing_request(_) -> false.
 
+%% Remove the first matching event registration.
+-spec remove_handler(fun((term()) -> term()), [term()]) -> [term()].
 remove_handler(_, []) -> [];
 remove_handler(Handler, [{Handler, _} | Rest]) -> Rest;
 remove_handler(Handler, [First | Rest]) -> [First | remove_handler(Handler, Rest)].
 
+%% Snapshot matching callbacks and remove one-shot handlers before dispatch.
+-spec take_handlers(binary(), #{binary() => [{fun((term()) -> term()), boolean()}]}) ->
+    {[fun((term()) -> term())], #{binary() => [{fun((term()) -> term()), boolean()}]}}.
 take_handlers(Type, Registry) ->
     Handlers = maps:get(Type, Registry, []),
     {[Handler || {Handler, _} <- Handlers], Registry#{
         Type => [Item || {_, false} = Item <- Handlers]
     }}.
 
+%% Route lane operations under the shared session’s ownership rules.
+-spec session_request(term(), gen_server:from(), state()) -> action().
 session_request(session_close, From, State) ->
     request({close, #{}}, From, State);
 session_request({lane, Stream}, From, #{response_session := {Ref, Router}} = State) ->
@@ -1688,6 +1817,8 @@ session_request(
 session_request(_, From, State) ->
     reply(error_result(invalid_argument), From, State).
 
+%% Feed an inbound event to its response lane.
+-spec session_incoming(binary(), state()) -> state().
 session_incoming(Body, #{stage := open, response_session := {Ref, Router}} = State) ->
     case openai_protocol_connection:parse(responses, Body) of
         {ok, Event} ->
@@ -1704,6 +1835,8 @@ session_incoming(Body, #{stage := open, response_session := {Ref, Router}} = Sta
 session_incoming(_, State) ->
     State.
 
+%% Resolve pending readers from the current router state.
+-spec session_waiters(state()) -> state().
 session_waiters(#{response_waiters := Waiters} = State) ->
     lists:foldl(
         fun({Token, {From, Deadline, Monitor}}, Acc) ->
@@ -1735,6 +1868,8 @@ session_waiters(#{response_waiters := Waiters} = State) ->
 session_waiters(State) ->
     State.
 
+%% Finish active lanes when their parent session terminates.
+-spec session_finish(term(), state()) -> state().
 session_finish({error, Error}, #{response_session := {Ref, Router}} = State) ->
     session_waiters(State#{
         response_session := {Ref, openai_responses_ws_router:finish(Router, Error)}
@@ -1742,6 +1877,8 @@ session_finish({error, Error}, #{response_session := {Ref, Router}} = State) ->
 session_finish(_, State) ->
     State.
 
+%% Remove a cancelled or expired lane reader without consuming its next event.
+-spec session_drop_waiter(reference(), state()) -> state().
 session_drop_waiter(Monitor, #{response_waiters := Waiters} = State) ->
     State#{response_waiters := maps:filter(fun(_, {_, _, Ref}) -> Ref =/= Monitor end, Waiters)};
 session_drop_waiter(_, State) ->

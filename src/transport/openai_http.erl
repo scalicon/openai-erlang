@@ -23,7 +23,9 @@ One driver owns one operation while a connection worker remains the Gun owner.
 -type http_init() :: #{
     coordinator_pid := pid(),
     context_ref := reference(),
-    client_overrides := openai_client:options(),
+    client_overrides :=
+        openai_client:options()
+        | #{rate_limit_budget := {integer(), non_neg_integer() | undefined}, atom() => term()},
     prepared_request := openai_request:prepared(),
     request_options := options(),
     started_at_ms := integer(),
@@ -50,10 +52,13 @@ One driver owns one operation while a connection worker remains the Gun owner.
     expected_invalidated_token := binary() | null | undefined
 }.
 
+-doc "Ordered response headers including repeated names.".
 -type headers() :: [{binary(), binary()}].
 
+-doc "Prepared input to the shared HTTP request pipeline.".
 -type request() :: openai_request:request().
 
+-doc "HTTP status, headers, payload and optional streaming cursor before resource parsing.".
 -type response() :: #{
     status := 200..599,
     headers := headers(),
@@ -65,6 +70,7 @@ One driver owns one operation while a connection worker remains the Gun owner.
     stream_cursor => openai_stream:stream()
 }.
 
+-doc "Per-request transport and response handling policy.".
 -type options() :: #{
     timeout => openai_timeout:request_timeout() | undefined,
     max_retries => non_neg_integer() | undefined,
@@ -78,6 +84,7 @@ One driver owns one operation while a connection worker remains the Gun owner.
     stream_limits => openai_sse:limits()
 }.
 
+-doc "HTTP response or transport failure before resource parsing.".
 -type result() :: {ok, response()} | {error, openai:error()}.
 
 -type state() :: #{
@@ -86,7 +93,9 @@ One driver owns one operation while a connection worker remains the Gun owner.
     from := gen_server:from() | {http_reply, reference()} | undefined,
     retry_control => reference(),
     owner := pid(),
-    overrides := openai_client:options(),
+    overrides :=
+        openai_client:options()
+        | #{rate_limit_budget := {integer(), non_neg_integer() | undefined}, atom() => term()},
     owner_monitor := reference(),
     coordinator_monitor := reference(),
     request := openai_request:prepared(),
@@ -194,6 +203,7 @@ request(Client, Request, Options) ->
             error_result(invalid_argument)
     end.
 
+%% Start a prepared HTTP request and return its driver and asynchronous reply ID.
 -doc false.
 -spec request_async(openai:client(), request(), options()) ->
     {ok, pid(), gen_server:request_id()} | {error, openai:error()}.
@@ -217,6 +227,7 @@ request_async_owned(Client, Request, Options, Alias) when is_reference(Alias) ->
             Error
     end.
 
+%% Register a monitored request driver under the caller’s client context.
 -spec start_driver(openai:client(), request(), options()) -> {ok, pid()} | {error, openai:error()}.
 start_driver(Client, Request, Options) ->
     Started = now_ms(),
@@ -260,6 +271,8 @@ cancel(Client, Ref) when is_reference(Ref) ->
 cancel(_, _) ->
     error_result(invalid_argument).
 
+%% Execute within the original start time and wait for the driver’s final reply.
+-spec execute(openai:client(), openai_request:prepared(), options(), integer()) -> result().
 execute(Client, Request, Options, Started) ->
     case openai_client:http_target(Client) of
         {ok, Coordinator, Context, Overrides} ->
@@ -308,6 +321,7 @@ execute(Client, Request, Options, Started) ->
     end.
 
 %% Run the predicate on the cursor owner. Never copy its ledger or callback to the driver.
+-spec controlled_reply(pid(), reference(), fun(() -> boolean())) -> result().
 controlled_reply(Pid, Alias, Check) ->
     receive
         {http_reply, Alias, Result} ->
@@ -326,6 +340,8 @@ controlled_reply(Pid, Alias, Check) ->
             controlled_reply(Pid, Alias, Check)
     end.
 
+%% Convert a failed driver call into a public transport error.
+-spec execute_error(term()) -> {error, openai:error()}.
 execute_error({noproc, {gen_server, call, _}}) ->
     error_result(closed);
 execute_error({normal, {gen_server, call, _}}) ->
@@ -339,6 +355,7 @@ execute_error({{shutdown, _}, {gen_server, call, _}}) ->
 execute_error(_) ->
     error_result(connection_error).
 
+%% Initialize a request driver and its ownership monitors.
 -doc false.
 -spec init(http_init()) -> no_return().
 init(#{
@@ -388,15 +405,26 @@ init(#{
             exit({shutdown, http_driver_failed})
     end.
 
+%% Read monotonic milliseconds for elapsed time and deadline arithmetic.
+-spec now_ms() -> integer().
 now_ms() ->
     erlang:monotonic_time(millisecond).
 
+%% Select a per-request option before falling back to client settings.
+-spec option(
+    max_retries | timeout,
+    options(),
+    openai_client:config(),
+    non_neg_integer() | openai_timeout:phases()
+) -> non_neg_integer() | openai_timeout:request_timeout().
 option(Key, Options, Config, Default) ->
     case maps:get(Key, Options, undefined) of
         undefined -> maps:get(Key, Config, Default);
         Value -> Value
     end.
 
+%% Resolve the total request deadline separately from phase timeouts.
+-spec total_option(options(), openai_client:config()) -> openai_timeout:duration().
 total_option(Options, Config) ->
     Key =
         case maps:is_key(timeout_ms, Options) of
@@ -408,6 +436,8 @@ total_option(Options, Config) ->
         Value -> Value
     end.
 
+%% Combine effective client settings with the prepared request.
+-spec configure(openai_client:config(), state()) -> state().
 configure(Config, State) ->
     Options = maps:get(options, State),
     Timeouts = openai_timeout:phases(option(timeout, Options, Config, openai_timeout:default())),
@@ -424,6 +454,8 @@ configure(Config, State) ->
         _ -> prepare_upload(Config, New)
     end.
 
+%% Open upload sources under the request’s cleanup scope.
+-spec prepare_upload(openai_client:config(), state()) -> state().
 prepare_upload(Config, #{request := #{body := Body, header_layers := Layers}} = State) ->
     Hint = lists:any(
         fun({K, V}) ->
@@ -440,6 +472,8 @@ prepare_upload(Config, #{request := #{body := Body, header_layers := Layers}} = 
         false -> credentials(Config, State)
     end.
 
+%% Choose the prepared upload representation for the current attempt.
+-spec select_upload(openai_client:config(), state()) -> state().
 select_upload(Config, #{request := Request} = State) ->
     NeedHash =
         case maps:get(provider, Config, null) of
@@ -510,6 +544,8 @@ select_upload(Config, #{request := Request} = State) ->
             end
     end.
 
+%% Rewind a replayable source before proceeding to the next attempt.
+-spec reset_upload(openai_client:config(), state(), acquire | credentials) -> state().
 reset_upload(Config, State, Action) ->
     Body =
         case Action of
@@ -527,6 +563,8 @@ reset_upload(Config, State, Action) ->
             State#{config => Config, stage := upload_reset, upload_next => Action}
     end.
 
+%% Determine the active timeout and start cleanup when its budget expires.
+-spec expired(state()) -> state().
 expired(#{deadline := Deadline} = State) ->
     Phase =
         case openai_timeout:remaining(Deadline) of
@@ -535,11 +573,14 @@ expired(#{deadline := Deadline} = State) ->
         end,
     interrupt_result(timeout_result(Phase), maps:remove(next_wire, State)).
 
+%% Start the selected phase without extending the total deadline.
+-spec phase(read | write, integer(), state()) -> state().
 phase(Phase, At, #{timeouts := Timeouts} = State) ->
     State#{
         phase => Phase, phase_deadline := openai_timeout:deadline(At, maps:get(Phase, Timeouts))
     }.
 
+%% Wait for driver messages within the active phase and cleanup budgets.
 -spec loop(state()) -> no_return().
 loop(#{stage := Stage, deadline := Deadline} = State) ->
     Limit =
@@ -610,6 +651,8 @@ loop(#{stage := Stage, deadline := Deadline} = State) ->
             end
     end.
 
+%% Enforce deadlines and owner monitoring before dispatching a message.
+-spec consume(term(), state()) -> state().
 consume(Message, #{stage := finishing} = State) ->
     dispatch(Message, State);
 consume(Message, #{stage := credential_cleanup} = State) ->
@@ -646,6 +689,8 @@ consume(Message, #{deadline := Deadline} = State) ->
         false -> interrupt_result(timeout_result(total), maps:remove(next_wire, State))
     end.
 
+%% Advance the HTTP driver for a reply, transport event or lifecycle signal.
+-spec dispatch(term(), state()) -> state().
 dispatch(
     {upload_ready, P, Tag, Body},
     #{
@@ -872,6 +917,7 @@ dispatch(Message, #{stage := finishing, pending := Pending, mode := Mode} = Stat
 dispatch(_, State) ->
     State.
 
+%% Attach the reply destination and begin request processing.
 -spec execute_request(gen_server:from() | {http_reply, reference()}, state()) -> state().
 execute_request(
     From,
@@ -896,6 +942,7 @@ execute_request(
     ),
     State#{from := From, pending => Pending, stage := registering}.
 
+%% Deliver a result through the caller’s selected reply protocol.
 -spec http_reply(gen_server:from() | {http_reply, reference()}, term()) -> ok.
 http_reply({http_reply, Alias}, Result) ->
     Alias ! {http_reply, Alias, Result},
@@ -916,6 +963,8 @@ credentials(Config, State) ->
             end
     end.
 
+%% Resolve organization and project routing for the attempt.
+-spec account_credentials(openai_client:config(), state()) -> state().
 account_credentials(Config, State) ->
     Security = maps:get(security, maps:get(request, State)),
     case
@@ -926,6 +975,8 @@ account_credentials(Config, State) ->
         false -> key_credentials(Config, State)
     end.
 
+%% Select the API key or start its callback under the current budget.
+-spec key_credentials(openai_client:config(), state()) -> state().
 key_credentials(Config, State) ->
     Security = maps:get(security, maps:get(request, State)),
     case {maps:get(bearer_auth, Security, false), maps:get(api_key, Config)} of
@@ -935,6 +986,8 @@ key_credentials(Config, State) ->
             before_acquire(Config#{api_key := selected_key(Config, State)}, State)
     end.
 
+%% Continue only after the credential worker has completed.
+-spec credential_complete(binary() | {error, openai:error()} | ok, state()) -> state().
 credential_complete({error, #{retry_refused := true}}, #{pending_response := Last} = State) ->
     finish(Last, false, State#{interrupted := true, stop_reason => retry_delay_exceeded});
 credential_complete({error, _} = Error, State) ->
@@ -952,6 +1005,8 @@ credential_complete(Key, State) when is_binary(Key) ->
             workload_authorized(Key, Config, State)
     end.
 
+%% Apply exchanged credentials to the pending request.
+-spec workload_authorized(binary(), openai_client:config(), state()) -> state().
 workload_authorized(Key, Config, #{wire := #{headers := Headers} = Wire} = State) ->
     {ok, Final} = openai_request:merge_headers([
         Headers,
@@ -966,6 +1021,8 @@ workload_authorized(Key, Config, #{wire := #{headers := Headers} = Wire} = State
             acquire(Config, State#{wire := Wire#{headers := Final}, workload_token => Key})
     end.
 
+%% Start or join a workload identity exchange.
+-spec workload_credentials(openai_client:config(), state()) -> state().
 workload_credentials(Config, State) ->
     Request = maps:get(request, State),
     case
@@ -985,6 +1042,8 @@ workload_credentials(Config, State) ->
             workload_wire(Config, State, Wire)
     end.
 
+%% Build the request with the workload authorization headers.
+-spec workload_wire(openai_client:config(), state(), openai_request:wire()) -> state().
 workload_wire(Config, State, #{headers := Headers} = Wire) ->
     Request = maps:get(request, State),
     case x509_preflight(Config, Wire) of
@@ -1051,6 +1110,8 @@ workload_wire(Config, State, #{headers := Headers} = Wire) ->
             end
     end.
 
+%% Compute the time remaining for credential exchange.
+-spec exchange_budget(state()) -> none | {initial, integer()} | {pending, integer()}.
 exchange_budget(#{pending_rate_limit := End}) ->
     {pending, End};
 exchange_budget(#{attempts_sent := 0, overrides := #{rate_limit_budget := {End, _}}}) ->
@@ -1058,6 +1119,7 @@ exchange_budget(#{attempts_sent := 0, overrides := #{rate_limit_budget := {End, 
 exchange_budget(_) ->
     none.
 
+%% Handle the token service reply before acquiring a service connection.
 -spec workload_token(map(), workload_request()) ->
     {ok, binary() | openai_sigv4:credentials() | openai_google_auth:credential()}
     | {error, openai:error()}.
@@ -1093,6 +1155,7 @@ workload_token(Source, #{
         view => View, total_deadline => Deadline, request_ref => Ref
     }).
 
+%% Resolve provider-specific credentials for this attempt.
 -spec provider_credentials(openai_providers:provider(), openai_client:config(), state()) -> state().
 provider_credentials(Provider, Config, State) ->
     {ok, Fallback} = openai_providers:definition(Provider),
@@ -1112,6 +1175,7 @@ provider_credentials(Provider, Config, State) ->
 %% Provider URL selection is pure and precedes every credential callback.
 -type provider_wire_input() :: #{base_url := binary(), request := openai_request:prepared()}.
 
+%% Construct the provider route and authorized wire request.
 -spec provider_wire(
     openai_providers:definition(), openai_client:config(), state(), provider_wire_input()
 ) -> state().
@@ -1146,6 +1210,8 @@ provider_wire(Definition, Config, State, #{base_url := ProviderBase, request := 
             end
     end.
 
+%% Choose the active provider credential source.
+-spec provider_source(openai_providers:definition(), openai_client:config(), state()) -> state().
 provider_source(#{name := Name, source := #{type := Type}} = Definition, Config, State) ->
     Signing = lists:member(Type, [aws_static, aws_provider, aws_default, aws_profile]),
     ExplicitFollow = maps:get(follow_redirects, maps:get(options, State), false),
@@ -1163,6 +1229,8 @@ provider_source(#{name := Name, source := #{type := Type}} = Definition, Config,
             provider_evaluate(Definition, Config, New)
     end.
 
+%% Evaluate provider credentials outside the driver loop.
+-spec provider_evaluate(openai_providers:definition(), openai_client:config(), state()) -> state().
 provider_evaluate(#{source := #{type := bearer, token := Token}} = Definition, _, State) ->
     provider_authorized(Definition, Token, State);
 provider_evaluate(#{source := #{type := environment_bearer}} = Definition, _, State) ->
@@ -1221,6 +1289,12 @@ provider_evaluate(#{source := #{type := Type}} = Definition, Config, State) when
 provider_evaluate(_, _, State) ->
     finish(error_result(unsupported_option), false, State).
 
+%% Resume dispatch with validated provider authentication.
+-spec provider_authorized(
+    openai_providers:definition(),
+    binary() | openai_sigv4:credentials() | openai_google_auth:credential(),
+    state()
+) -> state().
 provider_authorized(Definition, Credential, State) ->
     case {openai_timeout:remaining(maps:get(deadline, State)), lifecycle_message(State)} of
         {0, _} ->
@@ -1234,6 +1308,7 @@ provider_authorized(Definition, Credential, State) ->
             end
     end.
 
+%% Build authorization metadata for the selected provider.
 -spec provider_authorization(
     openai_providers:definition(),
     binary() | openai_sigv4:credentials() | openai_google_auth:credential(),
@@ -1245,6 +1320,7 @@ provider_authorization(#{name := azure} = Definition, Credential, State) ->
 provider_authorization(Definition, Credential, State) ->
     openai_providers:authorize(Definition, maps:get(wire, State), Credential).
 
+%% Select the credential appropriate to the request security requirements.
 -spec selected_key(openai_client:config(), state()) -> binary() | null.
 selected_key(Config, State) ->
     Security = maps:get(security, maps:get(request, State)),
@@ -1257,11 +1333,14 @@ selected_key(Config, State) ->
             end
     end.
 
+%% Invoke a key provider in a monitored worker.
 -spec credential_provider(fun(() -> binary()), openai_client:config(), state()) -> state().
 credential_provider(Provider, Config, State) ->
     Worker = openai_credentials:start(Provider),
     State#{config => Config, stage := credentials, credential_worker => Worker}.
 
+%% Resolve request metadata and cookies before lease acquisition.
+-spec before_acquire(openai_client:config(), state()) -> state().
 before_acquire(Config, State) ->
     case lifecycle_message(State) of
         continue ->
@@ -1288,6 +1367,9 @@ before_acquire(Config, State) ->
             interrupt(Kind, State)
     end.
 
+%% Serialize the request and apply final wire headers.
+-spec build_wire(openai_client:config(), state()) ->
+    openai_request:wire() | {error, openai:error()}.
 build_wire(#{auth_io := _} = Config, State) ->
     Result = openai_request:build_unsigned(
         #{
@@ -1331,6 +1413,9 @@ build_wire(Config, State) ->
         maps:get(request, State)
     ).
 
+%% Sign the private authentication request after its wire representation is fixed.
+-spec sign_auth_wire(openai_client:config(), openai_request:wire() | {error, openai:error()}) ->
+    openai_request:wire() | {error, openai:error()}.
 sign_auth_wire(
     #{auth_signing := #{credentials := Credentials, region := Region}},
     #{url := URL, headers := Headers} = Wire
@@ -1356,6 +1441,7 @@ sign_auth_wire(_, Result) ->
     Result.
 
 %% Observe queued cancellation/death before starting network work or sending bytes.
+-spec lifecycle_message(state()) -> continue | {stop, atom()}.
 lifecycle_message(#{owner_monitor := OwnerM, coordinator_monitor := CoordinatorM, coordinator := C}) ->
     receive
         {http_stop, Kind} -> {stop, Kind};
@@ -1365,12 +1451,16 @@ lifecycle_message(#{owner_monitor := OwnerM, coordinator_monitor := CoordinatorM
     after 0 -> continue
     end.
 
+%% Check certificate prerequisites before opening a connection.
+-spec x509_preflight(openai_client:config(), openai_request:wire()) -> ok | {error, openai:error()}.
 x509_preflight(Config, Wire) ->
     case openai_x509:is_identity(maps:get(workload_identity, Config, null)) of
         true -> openai_x509:preflight(maps:get(base_url, Config), Wire);
         false -> ok
     end.
 
+%% Request a lease under the remaining pool and total budgets.
+-spec acquire(openai_client:config(), state()) -> state().
 acquire(Config, State) ->
     case x509_preflight(Config, maps:get(wire, State)) of
         {error, _} = Error ->
@@ -1388,6 +1478,7 @@ acquire(Config, State) ->
 
 %% Keep the original wire immutable across retries/redirects: generated Cookie
 %% is a per-attempt send header, never copied to a different target origin.
+-spec cookie_query(openai_client:config(), state()) -> state().
 cookie_query(#{auth_io := _} = Config, State) ->
     acquire_checked(Config, State#{cookie_headers => maps:get(headers, maps:get(wire, State))});
 cookie_query(Config, #{coordinator := Coordinator, context := Context, wire := Wire} = State) ->
@@ -1397,6 +1488,9 @@ cookie_query(Config, #{coordinator := Coordinator, context := Context, wire := W
     ),
     State#{config => Config, pending => Pending, stage := cookie_query}.
 
+%% Pause unfinished uploads once final response headers arrive.
+-spec cookie_store({gun_response, pid(), reference(), fin | nofin, 200..599, headers()}, state()) ->
+    state().
 cookie_store(Message, State) ->
     case State of
         #{upload_worker := {P, _, Tag}, upload_complete := false} ->
@@ -1407,6 +1501,10 @@ cookie_store(Message, State) ->
     end,
     cookie_store_checked(Message, State).
 
+%% Commit response cookies before following redirects or invoking hooks.
+-spec cookie_store_checked(
+    {gun_response, pid(), reference(), fin | nofin, 200..599, headers()}, state()
+) -> state().
 cookie_store_checked(Message, #{config := #{auth_io := _}} = State) ->
     response_hook(Message, State);
 cookie_store_checked(
@@ -1422,6 +1520,7 @@ cookie_store_checked(
 
 %% Gun's existing flow=1 bounds outstanding data while the context commits the
 %% headers. Owner/cancel/total messages still take the normal interrupt path.
+-spec cookie_defer(term(), state()) -> state().
 cookie_defer(
     Message, #{lease := #{connection := Gun}, stream := Stream, gun_monitor := Monitor} = State
 ) ->
@@ -1441,6 +1540,7 @@ cookie_defer(
 
 %% Hooks receive immutable, value-redacted observations. Each attempt gets its
 %% own ordered callbacks; no observer can replace the wire or consume a stream.
+-spec request_hook(state()) -> state().
 request_hook(#{config := Config, wire := Wire} = State) ->
     case openai_hooks:callbacks(request, Config) of
         [] ->
@@ -1455,6 +1555,9 @@ request_hook(#{config := Config, wire := Wire} = State) ->
             }
     end.
 
+%% Observe response metadata before body consumption.
+-spec response_hook({gun_response, pid(), reference(), fin | nofin, 200..599, headers()}, state()) ->
+    state().
 response_hook(
     {gun_response, _, _, _, Status, Headers} = Message, #{config := Config, wire := Wire} = State
 ) ->
@@ -1475,6 +1578,8 @@ response_hook(
             }
     end.
 
+%% Resume the pending phase or propagate a sanitized observer failure.
+-spec hook_finished(hook_request | hook_response, state()) -> state().
 hook_finished(Stage, State) ->
     case {maps:get(deadline, State) > now_ms(), maps:get(hook_result, State, failed)} of
         {false, _} ->
@@ -1496,6 +1601,8 @@ hook_finished(Stage, State) ->
             lists:foldl(fun dispatch/2, response_headers(Response, Ready), Deferred)
     end.
 
+%% Admit the prepared request only after cancellation and deadline checks.
+-spec acquire_checked(openai_client:config(), state()) -> state().
 acquire_checked(
     Config,
     #{
@@ -1551,6 +1658,8 @@ client_headers(Config) ->
         [{organization, <<"OpenAI-Organization">>}, {project, <<"OpenAI-Project">>}]
     ).
 
+%% Bind the connection lease to the driver and begin sending.
+-spec send_request(openai_client:lease(), state()) -> state().
 send_request(
     Lease,
     #{
@@ -1598,6 +1707,7 @@ send_request(
             end
     end.
 
+%% Choose buffered or producer-backed transmission on the selected transport.
 -spec start_send(outbound_send(), openai_client:lease(), state()) -> state().
 start_send(
     #{
@@ -1662,6 +1772,9 @@ start_send(
     ),
     State#{stage := writing, stream => Stream, phase_deadline := infinity, upload_complete => true}.
 
+%% Consume matching response events, bounding entity accumulation and handling transport
+%% failures.
+-spec response_message(term(), state()) -> state().
 response_message(
     {gun_inform, Gun, Stream, _, _},
     #{lease := #{connection := Gun}, stream := Stream} = State
@@ -1783,6 +1896,8 @@ response_message(_, State) ->
 %% Non-success bodies and redirects use the same incremental decoded boundary
 %% as successful Body materialization. Do not wait for the complete wire body to
 %% discover a compressed expansion exceeding an explicit limit.
+-spec buffered_budget(binary(), non_neg_integer() | null, non_neg_integer(), state()) ->
+    {ok, state()} | {error, openai:error()}.
 buffered_budget(_, Limit, Size, _) when is_integer(Limit), Size > Limit ->
     error_result(body_too_large);
 buffered_budget(Data, _, _, #{options := Options} = State) ->
@@ -1816,6 +1931,9 @@ buffered_budget(Data, _, _, #{options := Options} = State) ->
             )
     end.
 
+%% Stop decoding as soon as the configured output budget is exceeded.
+-spec bounded_decode(openai_content:state(), non_neg_integer(), non_neg_integer() | null, state()) ->
+    {ok, state()} | {error, openai:error()}.
 bounded_decode(Decoder, Count, Limit, State) ->
     case openai_content:next(Decoder) of
         {more, Next} ->
@@ -1830,6 +1948,10 @@ bounded_decode(Decoder, Count, Limit, State) ->
             Error
     end.
 
+%% Handle status and headers before selecting streaming or buffered delivery.
+-spec response_headers(
+    {gun_response, pid(), reference(), fin | nofin, 200..599, headers()}, state()
+) -> state().
 response_headers(
     {gun_response, Gun, Stream, Fin, Status, Headers},
     #{lease := #{connection := Gun}, stream := Stream} = State
@@ -1883,6 +2005,8 @@ response_headers(
             end
     end.
 
+%% Finalize the entity and trailers before releasing the attempt.
+-spec response_complete(headers(), state()) -> state().
 response_complete(Trailers, #{status := Status, headers := Headers, chunks := Chunks} = State) ->
     Response = #{
         status => Status,
@@ -1949,6 +2073,7 @@ response_complete(Trailers, #{status := Status, headers := Headers, chunks := Ch
     end.
 
 %% Redirects reuse the previous request, not the credentials preparation path.
+-spec redirect_headers(openai_request:wire(), openai_client:config()) -> openai_request:wire().
 redirect_headers(#{url := URL, headers := Headers} = Wire, Config) ->
     case origin(URL) =/= origin(maps:get(base_url, Config)) of
         false ->
@@ -1971,10 +2096,14 @@ redirect_headers(#{url := URL, headers := Headers} = Wire, Config) ->
             Wire#{headers := [{K, V} || {K, V} <- Headers, not lists:member(K, Names)]}
     end.
 
+%% Extract the normalized origin used to compare redirect destinations.
+-spec origin(binary()) -> {binary(), binary(), inet:port_number()}.
 origin(URL) ->
     #{scheme := Scheme, host := Host} = URI = uri_string:parse(URL),
     {string:lowercase(Scheme), string:lowercase(Host), maps:get(port, URI, 443)}.
 
+%% Continue after resource release with retry, redirect or final reporting.
+-spec finished(state()) -> state().
 finished(#{sse := _, upload_worker := Worker} = State) ->
     case openai_upload:stop(Worker, cleanup_remaining(State)) of
         ok -> finished(maps:remove(upload_worker, State));
@@ -2054,11 +2183,15 @@ finished(State) ->
             end
     end.
 
+%% Determine whether authentication refresh may replay the original request.
+-spec auth_replayable(state()) -> boolean().
 auth_replayable(#{final := {ok, #{status := 401}}, workload_token := _} = State) ->
     not maps:get(interrupted, State);
 auth_replayable(_) ->
     false.
 
+%% Invalidate rejected credentials only for an eligible replay.
+-spec maybe_auth_replay(state(), result() | {ok, #{}}) -> state().
 maybe_auth_replay(#{final := {ok, #{status := 401}}, workload_token := Token} = State, Result) ->
     Replay = openai_upload:replayable(maps:get(body, maps:get(request, State))),
     case maps:get(auth_replayed, State, false) orelse not Replay of
@@ -2105,6 +2238,8 @@ maybe_auth_replay(#{final := {ok, #{status := 401}}, workload_token := Token} = 
 maybe_auth_replay(State, Result) ->
     report_buffered(State, Result).
 
+%% Drop attempt-local transport state while preserving the overall budget.
+-spec clear_attempt(state()) -> state().
 clear_attempt(State) ->
     case maps:find(gun_monitor, State) of
         {ok, M} -> _ = demonitor(M, [flush]);
@@ -2133,12 +2268,20 @@ clear_attempt(State) ->
 
 %% A retry starts from original input, never from the final redirect's wire/config.
 %% Reaching here confirms checkin or destructive release of the previous attempt.
+-spec retry_eligible(result(), #{
+    overrides := #{
+        rate_limit_budget => {integer(), non_neg_integer() | undefined}, atom() => term()
+    },
+    atom() => term()
+}) -> boolean().
 retry_eligible({ok, #{status := 429, headers := Headers}}, #{overrides := #{rate_limit_budget := _}}) ->
     header(<<"x-should-retry">>, Headers) =/= <<"false">> andalso
         openai_retry:retry_after(Headers, erlang:system_time(millisecond)) =/= excessive;
 retry_eligible(Result, _) ->
     openai_retry:eligible(Result, erlang:system_time(millisecond)).
 
+%% Consult the optional cancellation predicate before retrying.
+-spec retry_check(state()) -> ok.
 retry_check(
     #{
         retry_control := Alias,
@@ -2163,6 +2306,8 @@ retry_check(
 retry_check(_) ->
     ok.
 
+%% Schedule the retry delay within the original deadline.
+-spec backoff(state()) -> state().
 backoff(State) ->
     Headers =
         case maps:get(final, State) of
@@ -2275,6 +2420,7 @@ backoff(State) ->
 
 %% Python adds attempt/read-timeout headers after default-header merging. Only
 %% explicit request headers (including omit) suppress them; Client defaults do not.
+-spec retry_header(openai_request:wire(), state()) -> openai_request:wire().
 retry_header(Wire, #{config := #{auth_io := _}}) ->
     Wire;
 retry_header(
@@ -2304,6 +2450,7 @@ retry_header(
         end,
     Wire#{headers := ReadyHeaders}.
 
+%% Report a failure to confirm transport cleanup.
 -spec cleanup_failed(state()) -> no_return().
 cleanup_failed(#{sse := _} = State) ->
     report(State, error_result(cleanup_timeout));
@@ -2313,9 +2460,13 @@ cleanup_failed(State) ->
     %% Never enter retry scheduling without a cleanup acknowledgement.
     report_buffered(State, maps:get(final, State)).
 
+%% Interrupt the active phase with a classified error.
+-spec interrupt(atom(), state()) -> state().
 interrupt(Kind, State) ->
     interrupt_result(error_result(Kind), maps:remove(next_wire, State#{interrupted := true})).
 
+%% Preserve a terminal error while draining outstanding work.
+-spec interrupt_result({error, openai:error()}, state()) -> state().
 interrupt_result(_Error, #{stage := finishing, final := {error, _}} = State) ->
     case maps:get(mode, State) of
         checkin -> release_request(State);
@@ -2328,6 +2479,8 @@ interrupt_result(Error, #{stage := finishing} = State) ->
 interrupt_result(Error, State) ->
     finish(Error, false, State).
 
+%% Record the result and request cleanup before replying.
+-spec finish(result() | {ok, #{}}, boolean(), state()) -> state().
 finish(Result, Reusable, #{buffered_decoder := Decoder} = State) ->
     ok = openai_content:close(Decoder),
     finish(Result, Reusable, maps:without([buffered_decoder, buffered_decoded_count], State));
@@ -2357,6 +2510,8 @@ finish(Result, Reusable, State) ->
             release_request(New)
     end.
 
+%% Return a reusable connection only after complete upload and response processing.
+-spec release_request(state()) -> state().
 release_request(#{mode := release} = State) ->
     State;
 release_request(#{coordinator := Coordinator, context := Context, attempt := Attempt} = State) ->
@@ -2373,6 +2528,7 @@ release_request(#{coordinator := Coordinator, context := Context, attempt := Att
     Pending = gen_server:send_request(Coordinator, Message),
     State#{pending => Pending, mode => release}.
 
+%% Deliver the final result after stream and producer cleanup.
 -spec report(state(), result()) -> no_return().
 report(#{upload_worker := Worker, sse := _} = State, Result) ->
     Final =
@@ -2469,6 +2625,7 @@ report(#{sse := SSE, coordinator := Coordinator, request := #{ref := Ref}} = Sta
 report(State, Result) ->
     report_buffered(State, Result).
 
+%% Complete a buffered request with the observed call metadata.
 -spec report_buffered(state(), result()) -> no_return().
 report_buffered(#{from := undefined}, _) ->
     exit(normal);
@@ -2494,11 +2651,20 @@ report_buffered(
     Coordinator ! {http_result_sent, Ref, self()},
     exit(normal).
 
+%% Measure elapsed wait using the monotonic clock.
+-spec waited(state()) -> integer().
 waited(#{stage := backoff, wait_start := Start, waited_ms := Waited}) ->
     Waited + max(0, now_ms() - Start);
 waited(State) ->
     maps:get(waited_ms, State).
 
+%% Build an observer snapshot without payloads or credentials.
+-spec observation(state()) ->
+    #{
+        call_id := reference(),
+        status_code := integer() | null,
+        request_id := binary() | null | undefined
+    }.
 observation(State) ->
     #{
         call_id => maps:get(ref, maps:get(request, State)),
@@ -2506,6 +2672,17 @@ observation(State) ->
         request_id => header(<<"x-request-id">>, maps:get(headers, State, []))
     }.
 
+%% Summarize request outcome, attempts and timing for the completion callback.
+-spec summary(state(), result() | {ok, #{}}) ->
+    #{
+        outcome := success | cancelled | error,
+        stop_reason := atom(),
+        attempts_sent := non_neg_integer(),
+        retries_sent := non_neg_integer(),
+        total_wait := float(),
+        elapsed := float(),
+        atom() => term()
+    }.
 summary(State, Result) ->
     Sent = maps:get(attempts_sent, State),
     Outcome =
@@ -2546,6 +2723,8 @@ summary(State, Result) ->
     }.
 
 %% Observer exceptions are isolated. Cancellation still belongs to the HTTP driver.
+-spec observe(on_retry | on_call_finished, #{call_id := reference(), atom() => term()}, state()) ->
+    ok.
 observe(Key, Event, State) ->
     Config = maps:get(original_config, State, #{}),
     case maps:get(Key, Config, null) of
@@ -2577,12 +2756,16 @@ observe(Key, Event, State) ->
             ok
     end.
 
+%% Stop an outstanding observer within the available budget.
+-spec stop_observer(pid(), reference()) -> ok.
 stop_observer(Pid, M) ->
     exit(Pid, kill),
     receive
         {'DOWN', M, process, Pid, _} -> ok
     end.
 
+%% Close the source worker while preserving the original operation error.
+-spec upload_cleanup({pid(), reference(), reference()}, state(), result() | {ok, #{}}) -> result().
 upload_cleanup(Worker, State, Result) ->
     case {openai_upload:stop(Worker, cleanup_remaining(State)), Result} of
         {ok, _} -> Result;
@@ -2590,15 +2773,20 @@ upload_cleanup(Worker, State, Result) ->
         {Error, _} -> Error
     end.
 
+%% Compute the time still available for resource teardown.
+-spec cleanup_remaining(state()) -> integer().
 cleanup_remaining(State) ->
     max(0, maps:get(cleanup_deadline, State, now_ms() + ?CLEANUP_MS) - now_ms()).
 
+%% Find the requested response header without case-sensitive matching.
+-spec header(binary(), headers()) -> binary() | null | undefined.
 header(Name, Headers) ->
     case [V || {K, V} <- Headers, string:lowercase(K) =:= Name] of
         [Value | _] -> Value;
         [] -> undefined
     end.
 
+%% Reject unsupported or malformed transport options.
 -doc false.
 -spec validate_options(map()) -> ok | {error, openai:error()}.
 validate_options(Options) ->
@@ -2607,6 +2795,8 @@ validate_options(Options) ->
         false -> error_result(invalid_argument)
     end.
 
+%% Check request settings without starting network I/O.
+-spec valid_options(map()) -> boolean().
 valid_options(Options) when is_map(Options) ->
     keys(Options, [
         timeout,
@@ -2630,6 +2820,8 @@ valid_options(Options) when is_map(Options) ->
 valid_options(_) ->
     false.
 
+%% Validate the configured bounds on streamed events.
+-spec valid_stream_limits(undefined | null | openai_sse:limits()) -> boolean().
 valid_stream_limits(undefined) ->
     true;
 valid_stream_limits(Limits) when is_map(Limits) ->
@@ -2638,6 +2830,8 @@ valid_stream_limits(Limits) when is_map(Limits) ->
 valid_stream_limits(_) ->
     false.
 
+%% Hand the event cursor to its owner once headers are accepted.
+-spec sse_open(fin | nofin, state()) -> state().
 sse_open(
     Fin, #{from := From, request := #{ref := Ref}, status := Status, headers := Headers} = State
 ) ->
@@ -2709,6 +2903,8 @@ sse_open(
             end
     end.
 
+%% Serve a cursor operation under the active stream ownership contract.
+-spec sse_call(term(), gen_server:from(), state()) -> state().
 sse_call(close, From, #{sse := #{close := true, close_waiters := Waiters} = SSE} = State) ->
     State#{sse := SSE#{close_waiters := [From | Waiters]}};
 sse_call(_, From, #{sse := #{close := true}} = State) ->
@@ -2796,6 +2992,8 @@ sse_call(Action, {Caller, _} = From, #{sse := SSE, stage := Stage} = State) ->
             State
     end.
 
+%% Deliver buffered events or request more transport credit.
+-spec sse_progress(state()) -> state().
 sse_progress(#{sse := #{waiter := undefined}} = State) ->
     State#{phase_deadline := infinity};
 sse_progress(
@@ -2860,6 +3058,8 @@ sse_progress(#{sse := #{tail := Tail, parser := Parser} = SSE} = State) ->
             sse_decode(State#{sse := SSE#{tail := <<>>, parser := NewParser}})
     end.
 
+%% Decode available event bytes incrementally.
+-spec sse_decode(state()) -> state().
 sse_decode(#{sse := #{decoder := Decoder} = SSE} = State) ->
     case openai_content:next(Decoder) of
         {error, _} = Error ->
@@ -2883,14 +3083,43 @@ sse_decode(#{sse := #{decoder := Decoder} = SSE} = State) ->
             end
     end.
 
+%% Propagate a terminal event-stream failure to the waiting reader.
+-spec sse_error(Kind) -> {error, #{kind := Kind, message := <<_:184>>}} when
+    Kind ::
+        api_error
+        | cleanup_timeout
+        | closed
+        | concurrent_read
+        | invalid_argument
+        | invalid_response
+        | not_owner.
 sse_error(Kind) ->
     {error, #{kind => Kind, message => <<"Stream operation failed">>}}.
 
+%% Recognize enabled control values in request metadata.
+-spec truthy(openai_request:json_value() | undefined) -> boolean().
 truthy(V) when V =:= null; V =:= false; V =:= <<>>; V =:= []; V == 0; V =:= #{} ->
     false;
 truthy(_) ->
     true.
 
+%% Restrict option maps to known keys.
+-spec keys(map(), [
+    body_limits
+    | body_stream
+    | cacerts
+    | event_bytes
+    | follow_redirects
+    | line_bytes
+    | max_retries
+    | snapshot_bytes
+    | stream
+    | stream_limits
+    | timeout
+    | timeout_ms
+    | total_timeout_ms,
+    ...
+]) -> boolean().
 keys(Map, Allowed) ->
     lists:all(
         fun(K) ->
@@ -2899,6 +3128,8 @@ keys(Map, Allowed) ->
         maps:keys(Map)
     ).
 
+%% Accept only supported timeout values and disabled limits.
+-spec valid_timeout(options()) -> boolean().
 valid_timeout(Options) ->
     not (maps:is_key(timeout_ms, Options) andalso maps:is_key(total_timeout_ms, Options)) andalso
         lists:all(
@@ -2912,10 +3143,14 @@ valid_timeout(Options) ->
             maps:to_list(maps:with([timeout, total_timeout_ms, timeout_ms], Options))
         ).
 
+%% Report the phase that exhausted its budget.
+-spec timeout_result(atom()) -> {error, openai:error()}.
 timeout_result(Phase) ->
     {error, Error} = error_result(timeout),
     {error, Error#{phase => Phase}}.
 
+%% Check the trust settings before transport setup.
+-spec valid_trust(openai_client:trust()) -> boolean().
 valid_trust(system) ->
     true;
 valid_trust(CAs) when is_list(CAs) ->
@@ -2923,6 +3158,8 @@ valid_trust(CAs) when is_list(CAs) ->
 valid_trust(_) ->
     false.
 
+%% Convert an internal failure kind to a safe HTTP error.
+-spec error_result(atom()) -> {error, openai:error()}.
 error_result(Kind) ->
     Message =
         case Kind of
@@ -2947,6 +3184,7 @@ error_result(Kind) ->
     {error, #{kind => Kind, message => Message}}.
 
 %% Preserve a safe transport cause category, never arbitrary peer data or state.
+-spec connection_error(term()) -> {error, openai:error()}.
 connection_error({shutdown, {adapter_failure, Class, Frames}}) ->
     {error, #{
         kind => internal_error,
@@ -2957,6 +3195,9 @@ connection_error(Reason) ->
     {error, Error} = error_result(connection_error),
     {error, Error#{cause => #{tag => cause_tag(Reason), stack => []}}}.
 
+%% Reduce a transport exception to a non-sensitive diagnostic tag.
+-spec cause_tag(term()) ->
+    connection_closed | connection_refused | dns_error | tls_error | unexpected_exit.
 cause_tag({shutdown, Reason}) ->
     cause_tag(Reason);
 cause_tag({closed, _}) ->

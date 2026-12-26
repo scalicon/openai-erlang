@@ -13,12 +13,17 @@
 
 %% Destination -> local regular file. The caller retains ownership of sources
 %% and every created remote File; helpers never perform remote rollback.
+-doc "Explicit local file selection for an agent file operation.".
 -type selection() :: #{binary() => file:name_all()}.
+-doc "Directory root and pattern selection for preparing local files.".
 -type directory_selection() :: #{
     root := file:name_all(), destination := binary(), include := [binary()]
 }.
+-doc "Request fields for the upload operation, separate from transport settings.".
 -type upload_params() :: #{file := openai_upload:part(), path := binary()}.
+-doc "Validated file selection retained for a subsequent transfer.".
 -type prepared() :: #{files := [#{binary() => binary()}], uploaded_file_ids := [binary()]}.
+-doc "Completed files and remaining work reported by a transfer.".
 -type summary() :: #{
     confirmed_file_ids := [binary()],
     unknown_outcomes := [binary()],
@@ -27,6 +32,10 @@
 -type selected() :: #{destination := binary(), source := file:name_all(), identity := #file_info{}}.
 -type failure() :: {error, openai:error()}.
 
+-doc """
+Validate the entire destination map before uploading files and preserve completed entries on
+failure.
+""".
 -spec prepare(openai:client(), selection(), openai_request:resource_options()) ->
     {ok, prepared()} | failure().
 prepare(Client, Files, Options) ->
@@ -62,6 +71,7 @@ prepare(Client, Files, Options) ->
             Error
     end.
 
+%% Recheck each selected file before transfer and accumulate successful destinations.
 -spec prepare_selected(
     openai:client(), [selected()], openai_request:resource_options(), prepared()
 ) -> {ok, prepared()} | failure().
@@ -127,6 +137,7 @@ prepare_selected(
             partial(Failure, Prepared, Destination, element(1, Snapshot) =:= ok)
     end.
 
+%% Distinguish completed paths from an attempted upload with unknown outcome.
 -spec partial(failure(), prepared(), binary(), boolean()) -> failure().
 partial({error, Error}, Prepared, Destination, Attempted) ->
     Unknown =
@@ -148,6 +159,7 @@ partial({error, Error}, Prepared, Destination, Attempted) ->
         }
     }}.
 
+%% Compare device, inode and byte count against the original selection.
 -spec same_identity(#file_info{}, #file_info{}) -> boolean().
 same_identity(#file_info{inode = Inode, major_device = Device, size = Size}, #file_info{
     inode = Inode, major_device = Device, size = Size, type = regular
@@ -156,6 +168,7 @@ same_identity(#file_info{inode = Inode, major_device = Device, size = Size}, #fi
 same_identity(_, _) ->
     false.
 
+%% Resolve the local source and record its identity for a validated destination.
 -spec select(binary(), file:name_all()) -> selected().
 select(Destination, Source) ->
     ok = destination(Destination),
@@ -163,6 +176,7 @@ select(Destination, Source) ->
     {ok, #file_info{type = regular} = Identity} = file:read_link_info(Absolute),
     #{destination => Destination, source => Absolute, identity => Identity}.
 
+%% Require a safe absolute workspace path with no traversal components.
 -spec destination(<<_:64, _:_*8>>) -> ok.
 destination(<<"/workspace/", Rest/binary>> = Path) ->
     [First | _] = Components = binary:split(Rest, <<"/">>, [global]),
@@ -178,15 +192,18 @@ destination(<<"/workspace/", Rest/binary>> = Path) ->
     false = Path =:= <<"/workspace/outputs">>,
     ok.
 
+%% Require a directory separator so sibling paths cannot match a partial directory name.
 -spec prefix(binary(), binary()) -> boolean().
 prefix(Parent, Child) ->
     prefix(<<Parent/binary, "/">>, Child, literal).
 
+%% Compare path prefixes using the requested matching convention.
 -spec prefix(binary(), binary(), literal) -> boolean().
 prefix(Prefix, Value, literal) ->
     byte_size(Value) >= byte_size(Prefix) andalso
         binary:part(Value, 0, byte_size(Prefix)) =:= Prefix.
 
+%% Reject reuse of a single idempotency key for multiple uploads.
 -spec multiple_key(openai:client(), non_neg_integer(), openai_request:resource_options()) -> ok.
 multiple_key(_, Count, _) when Count =< 1 ->
     ok;
@@ -210,6 +227,10 @@ multiple_key(Client, _, Options) ->
         undefined -> ok
     end.
 
+-doc """
+Select matching files under a UTF-8 or character-list root, reject symlinks and return partial
+progress on failure.
+""".
 -spec prepare_directory(openai:client(), directory_selection(), openai_request:resource_options()) ->
     {ok, prepared()} | failure().
 prepare_directory(Client, Selection, Options) ->
@@ -265,12 +286,15 @@ prepare_directory(Client, Selection, Options) ->
         Error -> Error
     end.
 
+%% Detect directory replacement by comparing device and inode.
+-spec check_directory(file:filename_all(), #file_info{}) -> ok.
 check_directory(Path, #file_info{inode = Inode, major_device = Device}) ->
     {ok, #file_info{type = directory, inode = Inode, major_device = Device}} = file:read_link_info(
         Path
     ),
     ok.
 
+%% Inspect every path component without following symbolic links.
 -spec no_links(file:name_all(), [file:name_all()]) -> ok.
 no_links(_, []) ->
     ok;
@@ -280,6 +304,7 @@ no_links(Root, [Part | Rest]) ->
     true = Type =/= symlink,
     no_links(Path, Rest).
 
+-doc "Prepare the source and deliver it to the specified environment.".
 -spec upload(openai:client(), binary(), upload_params(), openai_request:resource_options()) ->
     {ok, #{uploaded_file_id := binary(), file := openai_response:response()}} | failure().
 upload(Client, EnvironmentID, Params, Options) ->
@@ -320,6 +345,7 @@ upload(Client, EnvironmentID, Params, Options) ->
             Error
     end.
 
+%% Attach the uploaded file ID at its environment destination.
 -spec stage(
     openai:client(),
     #{environment_id := binary(), file_id := binary(), path := binary()},
@@ -343,6 +369,7 @@ stage(Client, #{environment_id := EnvironmentID, file_id := FileID, path := Targ
             {error, Error#{uploaded_file_id => FileID}}
     end.
 
+%% Parse raw responses when needed before extracting the uploaded ID.
 -spec file_id(openai_response:response() | openai_request:json_value()) ->
     {ok, binary()} | failure().
 file_id(Response) ->
@@ -361,10 +388,12 @@ file_id(Response) ->
             Error
     end.
 
+%% Return a local validation failure without disclosing filesystem paths.
 -spec invalid() -> failure().
 invalid() ->
     {error, #{kind => invalid_argument, message => <<"Invalid agent file selection">>}}.
 
+%% Check file workflow options before starting any transfer.
 -spec options(openai_request:resource_options()) -> ok.
 options(Options) ->
     false = maps:is_key(response_mode, Options),

@@ -32,6 +32,7 @@
     timestamp := binary()
 }.
 
+-doc "Build a signed AWS subject token for Google federation.".
 -spec subject(map(), binary(), map(), federation_runtime()) ->
     binary().
 subject(S, Audience, Options, #{
@@ -98,6 +99,7 @@ subject(S, Audience, Options, #{
         Credentials
     ).
 
+-doc "Serialize the signed identity request as a federation assertion.".
 -spec assertion(assertion_scope(), openai_sigv4:credentials()) -> binary().
 assertion(
     #{verification_url := URL, region := Region, audience := Audience, timestamp := Timestamp},
@@ -135,6 +137,8 @@ assertion(
      || <<C>> <= Data
     ]).
 
+%% Include the Google target resource in the signed headers.
+-spec headers(map(), map(), {pid(), reference()}, reference()) -> openai_request:headers().
 headers(S, M, Target, View) ->
     case maps:find(<<"imdsv2_session_token_url">>, S) of
         error ->
@@ -152,6 +156,7 @@ headers(S, M, Target, View) ->
             [{<<"X-aws-ec2-metadata-token">>, Token}]
     end.
 
+%% Read a credential field using the supplied default.
 -spec get(federation_metadata(), metadata_request(), auth_owner()) -> binary().
 get(M, #{url := URL, headers := H}, #{target := Target, view := View}) ->
     {ok, #{status := 200, body := Body}} = openai_metadata:fetch(
@@ -159,11 +164,15 @@ get(M, #{url := URL, headers := H}, #{target := Target, view := View}) ->
     ),
     Body.
 
+%% Convert text to bytes before signing.
+-spec bytes(string()) -> binary().
 bytes(Value) ->
     B = unicode:characters_to_binary(Value),
     true = is_binary(B),
     B.
 
+%% Encode digest bytes as hexadecimal.
+-spec hex(byte()) -> integer().
 hex(N) when N < 10 ->
     $0 + N;
 hex(N) ->

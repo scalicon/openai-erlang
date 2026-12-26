@@ -7,10 +7,12 @@
 
 -export([start/1, start/2]).
 
+-doc "Equivalent to `start(Provider, token)`.".
 -spec start(fun(() -> binary())) -> {pid(), reference(), reference()}.
 start(Provider) ->
     start(Provider, token).
 
+-doc "Run the credential callback outside the request driver under a monitor.".
 -spec start(
     fun(
         () ->
@@ -39,6 +41,13 @@ start(Provider, Kind) ->
     ),
     {Pid, Monitor, Ref}.
 
+%% Check the provider result before returning it to the waiting process.
+-spec checked(atom(), term()) ->
+    failed
+    | binary()
+    | {error, openai:error()}
+    | openai_sigv4:credentials()
+    | #{google_token := binary(), atom() => term()}.
 checked(auth, {ok, #{google_token := Token, quota_project := Quota} = Credential}) ->
     case checked(token, Token) of
         failed ->

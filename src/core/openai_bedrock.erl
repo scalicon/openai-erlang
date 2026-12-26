@@ -9,6 +9,7 @@
 
 -export_type([options/0]).
 
+-doc "AWS endpoint, region and credential selection for a Bedrock client.".
 -type options() :: #{
     api_key => binary() | null | undefined,
     bedrock_token_provider => fun(() -> binary()) | null | undefined,
@@ -139,10 +140,12 @@ copy(Client, Options) ->
         })
     end).
 
+-doc "Derive a view that shares the client context and preserves inherited Bedrock credentials.".
 -spec with_options(openai:client(), options()) -> {ok, openai:client()} | {error, openai:error()}.
 with_options(Client, Options) ->
     copy(Client, Options).
 
+%% Resolve the runtime route, region and credential source for Bedrock.
 -spec configuration(options()) -> {openai_providers:definition(), openai:options()}.
 configuration(Options0) ->
     validate(Options0),
@@ -233,6 +236,7 @@ configuration(Options0) ->
     | base_url
     | mfa_token_provider.
 
+%% List provider-specific fields separated from ordinary client settings.
 -spec names() -> nonempty_list({legacy_option(), provider_option()}).
 names() ->
     [
@@ -248,6 +252,7 @@ names() ->
         {mfa_token_provider, mfa_token_provider}
     ].
 
+%% Extract settings handled by the shared HTTP client.
 -spec common(options()) -> openai:options().
 common(Options) ->
     maps:without(
@@ -256,10 +261,12 @@ common(Options) ->
         Options
     ).
 
+%% Validate shared client settings together with the supported Bedrock option names.
 -spec validate(map()) -> ok.
 validate(Options) ->
     openai_provider_client:validate(Options, [Key || {Key, _} <- names()]).
 
+%% Reject unsupported constructor and copy options.
 -spec allowed(map()) -> ok.
 allowed(Options) ->
     check(not maps:is_key(provider, Options)),
@@ -270,10 +277,12 @@ allowed(Options) ->
         [workload_identity, admin_api_key, data_residency]
     ).
 
+%% Equivalent to `openai_provider_client:clean(Options)`.
 -spec clean(map()) -> map().
 clean(Options) ->
     openai_provider_client:clean(Options).
 
+%% Read Bedrock environment defaults without exposing credential values.
 -spec env(string()) -> binary() | null.
 env(Name) ->
     case os:getenv(Name) of
@@ -288,6 +297,7 @@ check(true) ->
 check(false) ->
     throw(invalid).
 
+%% Normalize invalid provider settings into a public error.
 -spec protect(fun(() -> {ok, openai:client()} | {error, openai:error()})) ->
     {ok, openai:client()} | {error, openai:error()}.
 protect(Fun) ->

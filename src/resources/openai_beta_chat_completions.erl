@@ -7,10 +7,12 @@
 
 -export([parse/2, parse/3]).
 
+-doc "Equivalent to `openai_chat_completions:parse(C, P)`.".
 -spec parse(openai:client(), openai_chat_completions:parse_params()) -> openai_parsing:result().
 parse(C, P) ->
     openai_chat_completions:parse(C, P).
 
+-doc "Equivalent to `openai_chat_completions:parse(C, P, O)`.".
 -spec parse(
     openai:client(), openai_chat_completions:parse_params(), openai_chat_completions:parse_options()
 ) -> openai_parsing:result().

@@ -65,6 +65,7 @@
 -type project_lookup() :: #{url := binary(), headers := openai_request:headers()}.
 -type token_form() :: #{url := binary(), fields := [{binary(), binary()}]}.
 
+-doc "Google bearer credential with quota and usage metadata.".
 -type credential() :: #{
     google_token := binary(), quota_project := binary() | null, usage_metric => binary() | null
 }.
@@ -72,6 +73,12 @@
 -define(SCOPE, <<"https://www.googleapis.com/auth/cloud-platform">>).
 -define(TOKEN, <<"https://oauth2.googleapis.com/token">>).
 
+-type metadata_options() :: #{
+    kind := gcp_adc, timeout := openai_timeout:phases(), source_snapshot := map(), atom() => term()
+}.
+-type account() :: #{adc_file_quota => binary() | null, atom() | binary() => term()}.
+
+-doc "Validate the credential descriptor before attempting discovery.".
 -spec valid_descriptor(term()) -> boolean().
 valid_descriptor(D) when is_map(D) ->
     maps:keys(D) -- [file, info, tls, trust_env, proxy] =:= [] andalso
@@ -87,6 +94,7 @@ valid_descriptor(D) when is_map(D) ->
 valid_descriptor(_) ->
     false.
 
+-doc "Resolve Google credentials and refresh them within the caller's budget.".
 -spec refresh(map(), map(), auth_scope()) ->
     {ok, map()} | {error, openai:error()}.
 refresh(Source, State, #{target := Target, view := View, phases := Phases}) ->
@@ -172,6 +180,8 @@ refresh(Source, State, #{target := Target, view := View, phases := Phases}) ->
         _:_ -> failure(credential_provider_failed)
     end.
 
+%% Select the credential usage label for the authentication request.
+-spec usage_metric(account()) -> null | binary().
 usage_metric(#{<<"type">> := <<"authorized_user">>}) ->
     <<"cred-type/u">>;
 usage_metric(#{<<"type">> := <<"compute_engine">>}) ->
@@ -186,6 +196,8 @@ usage_metric(#{<<"type">> := <<"service_account">>} = C) ->
 usage_metric(_) ->
     null.
 
+%% Reuse the selected source when the descriptor still matches.
+-spec selected(map(), map()) -> {map(), transport_options()}.
 selected(_, #{type := google, config := Config, options := Options}) ->
     {Config, Options};
 selected(#{type := google_credentials, credentials := Descriptor}, _) ->
@@ -216,12 +228,16 @@ selected(#{type := google_default}, _) ->
             {(credential_config(read(File)))#{adc_lookup => true}, #{}}
     end.
 
+%% Read and decode a credential document without returning its contents in errors.
+-spec read(file:filename_all()) -> #{binary() => openai_request:json_value()}.
 read(Path) ->
     {ok, Bytes} = file:read_file(Path),
     Config = json:decode(Bytes),
     true = is_map(Config),
     Config#{<<"scopes">> => [?SCOPE]}.
 
+%% Extract the configuration needed to refresh the selected credential.
+-spec credential_config(#{binary() => term()}) -> map().
 credential_config(C) ->
     true = lists:all(fun is_binary/1, maps:keys(C)),
     _ =
@@ -251,17 +267,22 @@ credential_config(C) ->
         false -> throw(unsupported)
     end.
 
+%% Combine source selection with transport options for refresh.
+-spec selected_options(selected_refresh(), map()) -> selected_refresh().
 selected_options(#{source_snapshot := Snapshot, source_nested := true} = O, Config) ->
     Parent = maps:get(config, Snapshot),
     O#{source_snapshot := Snapshot#{config := Parent#{<<"source_credentials">> := Config}}};
 selected_options(#{source_snapshot := Snapshot} = O, Config) ->
     O#{source_snapshot := Snapshot#{config := Config}}.
 
+%% Publish the resolved source for subsequent refresh attempts.
+-spec publish_selection(selected_refresh()) -> ok.
 publish_selection(#{source_ready := true, source_snapshot := Snapshot} = O) ->
     openai_auth_cache:publish(maps:get(source_sink, O, undefined), Snapshot);
 publish_selection(_) ->
     ok.
 
+%% Resolve credentials embedded in an impersonation configuration.
 -spec nested_credentials(map(), map(), auth_scope()) -> {binary(), number() | infinity, map()}.
 nested_credentials(C, O, #{target := Target, view := View, phases := Phases}) ->
     case C of
@@ -276,6 +297,7 @@ nested_credentials(C, O, #{target := Target, view := View, phases := Phases}) ->
             nested_refresh(C, O, #{target => Target, view => View, phases => Phases})
     end.
 
+%% Refresh the nested source before requesting an impersonated token.
 -spec nested_refresh(map(), map(), auth_scope()) -> {binary(), number() | infinity, map()}.
 nested_refresh(C, O, #{target := Target, view := View, phases := Phases}) ->
     Nested = selected_options(O#{source_nested => true}, C),
@@ -284,6 +306,8 @@ nested_refresh(C, O, #{target := Target, view := View, phases := Phases}) ->
     }),
     {Token, Expiry, Updated#{nested_token => Token, nested_expiry => Expiry}}.
 
+%% Determine whether project discovery is needed on first use.
+-spec initial_project_lookup(account()) -> null | binary().
 initial_project_lookup(#{<<"type">> := <<"external_account">>, adc_lookup := true} = C) ->
     Number =
         case
@@ -304,6 +328,7 @@ initial_project_lookup(#{<<"type">> := <<"external_account">>, adc_lookup := tru
 initial_project_lookup(_) ->
     null.
 
+%% Attempt project discovery while retaining usable credentials.
 -spec optional_project(project_lookup(), map(), auth_scope()) -> ok.
 optional_project(#{url := URL, headers := Headers}, O, #{
     target := Target, view := View, phases := Phases
@@ -334,6 +359,7 @@ optional_project(#{url := URL, headers := Headers}, O, #{
             throw({auth_error, Error})
     end.
 
+%% Dispatch according to the credential document's type.
 -spec credentials(map(), map(), auth_scope()) -> {binary(), number() | infinity, map()}.
 credentials(#{<<"type">> := <<"authorized_user">>} = C, O, #{
     target := Target, view := View, phases := Phases
@@ -404,7 +430,9 @@ credentials(#{<<"type">> := <<"gdch_service_account">>} = C, O, #{
 credentials(_, _, #{target := _, view := _, phases := _}) ->
     throw(unsupported).
 
--spec compute_engine(map(), map(), auth_scope()) -> {binary(), number() | infinity, map()}.
+%% Acquire a compute identity using the metadata service.
+-spec compute_engine(account(), selected_refresh(), auth_scope()) ->
+    {binary(), integer() | infinity, map()}.
 compute_engine(C, O, #{target := Target, view := View, phases := Phases}) ->
     true = env("NO_GCE_CHECK", <<>>) =/= <<"true">>,
     %% These overrides cannot widen the SDK's narrow metadata peer allowlist.
@@ -477,6 +505,9 @@ compute_engine(C, O, #{target := Target, view := View, phases := Phases}) ->
     ),
     token(json:decode(TokenBody), C#{metadata_selected => true, metadata_email => Email}).
 
+%% Apply runtime-bound token settings to the metadata request.
+-spec agent_request(metadata_options(), openai_request:headers()) ->
+    {metadata_options(), openai_request:headers()}.
 agent_request(Source, Headers) ->
     Enabled0 = string:trim(env("GOOGLE_API_ENABLE_RUNTIME_BOUND_TOKEN", <<>>)),
     Enabled =
@@ -505,6 +536,8 @@ agent_request(Source, Headers) ->
             }
     end.
 
+%% Locate the agent certificate required for a bound token.
+-spec agent_certificate() -> false | {ok, binary()}.
 agent_certificate() ->
     try
         Path =
@@ -562,6 +595,8 @@ agent_certificate() ->
         _:_ -> false
     end.
 
+%% Resolve an agent file under the selected directory.
+-spec agent_path(file:filename_all(), [non_neg_integer()]) -> file:filename_all().
 agent_path(_, []) ->
     error(agent_certificate_not_ready);
 agent_path(ConfigPath, [Delay | Rest]) ->
@@ -584,6 +619,8 @@ agent_path(ConfigPath, [Delay | Rest]) ->
             end
     end.
 
+%% Select the directory for runtime-bound credentials.
+-spec agent_directory(file:filename_all()) -> boolean().
 agent_directory(Path) ->
     Absolute = filename:split(filename:absname(Path)),
     Root = filename:split("/var/run/secrets/workload-spiffe-credentials"),
@@ -597,12 +634,17 @@ agent_directory(Path) ->
             ) =/= unsafe
     end.
 
+%% Read an environment setting or use its supplied default.
+-spec env(nonempty_list($A..$Z | $_ | $0..$9), binary()) ->
+    binary() | {error | incomplete, binary(), unicode:chardata()}.
 env(Name, Default) ->
     case os:getenv(Name) of
         false -> Default;
         V -> unicode:characters_to_binary(V)
     end.
 
+%% Select TLS options for the metadata endpoint.
+-spec metadata_tls(metadata_options()) -> metadata_options().
 metadata_tls(O) ->
     Mode = string:lowercase(
         case os:getenv("GCE_METADATA_MTLS_MODE") of
@@ -632,6 +674,7 @@ metadata_tls(O) ->
             error(metadata_certificates_unavailable)
     end.
 
+%% Begin a metadata fetch with the configured retry limit.
 -spec metadata_fetch(map(), metadata_request(), auth_owner()) -> openai_http:result().
 metadata_fetch(Source, #{url := URL, headers := Headers, query := Query}, #{
     target := Target, view := View
@@ -654,6 +697,7 @@ metadata_fetch(Source, #{url := URL, headers := Headers, query := Query}, #{
         #{remaining_attempts => Count, attempts_taken => 0}
     ).
 
+%% Continue metadata attempts within the original timeout budget.
 -spec metadata_fetch(map(), metadata_request(), auth_owner(), metadata_retry()) ->
     openai_http:result().
 metadata_fetch(_, #{url := _, headers := _, query := _}, #{target := _, view := _}, #{
@@ -719,6 +763,8 @@ metadata_fetch(
             Current
     end.
 
+%% Identify the standard metadata certificate locations.
+-spec default_metadata_files() -> {nonempty_list(1..127), nonempty_list(1..127)}.
 default_metadata_files() ->
     case os:type() of
         {win32, _} ->
@@ -730,18 +776,26 @@ default_metadata_files() ->
 
 -ifdef(TEST).
 
+%% Apply test defaults and local metadata fixtures to the request options.
+-spec test_options(map(), transport_options()) -> transport_options().
 test_options(Source, Options) ->
     maps:merge(
         maps:merge(Options, maps:get(test_default_options, Source, #{})),
         maps:with([test_peer, test_mds_files, test_dmi_file, test_gke_bundle], Source)
     ).
 
+%% Choose fixture paths for the metadata certificate and key.
+-spec metadata_files(metadata_options()) -> {file:filename_all(), file:filename_all()}.
 metadata_files(O) ->
     maps:get(test_mds_files, O, default_metadata_files()).
 
+%% Read the product name from the selected DMI fixture.
+-spec gce_residency(metadata_options()) -> boolean().
 gce_residency(Source) ->
     gce_product(maps:get(test_dmi_file, Source, "/sys/class/dmi/id/product_name")).
 
+%% Resolve the test override for the GKE trust bundle.
+-spec gke_bundle(selected_refresh()) -> file:filename_all().
 gke_bundle(O) ->
     maps:get(
         test_gke_bundle,
@@ -751,23 +805,33 @@ gke_bundle(O) ->
 
 -else.
 
+%% Keep the production request options unchanged.
+-spec test_options(map(), Options) -> Options.
 test_options(_, Options) ->
     Options.
 
+%% Select certificate paths for the detected runtime.
+-spec metadata_files(metadata_options()) -> {file:filename_all(), file:filename_all()}.
 metadata_files(_) ->
     default_metadata_files().
 
+%% Check whether the host advertises Compute Engine residency.
+-spec gce_residency(metadata_options()) -> boolean().
 gce_residency(_) ->
     case os:type() of
         {unix, linux} -> gce_product("/sys/class/dmi/id/product_name");
         _ -> false
     end.
 
+%% Locate the managed Kubernetes certificate bundle.
+-spec gke_bundle(selected_refresh()) -> file:filename_all().
 gke_bundle(_) ->
     <<"/var/run/secrets/workload-spiffe-credentials/x509.credential-bundle.private-key.pem">>.
 
 -endif.
 
+%% Check the product identifier exposed by the compute host.
+-spec gce_product(nonempty_string()) -> boolean().
 gce_product(File) ->
     case file:read_file(File) of
         {ok, Bytes} ->
@@ -779,6 +843,8 @@ gce_product(File) ->
             false
     end.
 
+%% Reuse the user token only while it is valid.
+-spec cached_user(account()) -> absent | {ok, binary(), integer()}.
 cached_user(#{<<"token">> := Token, <<"expiry">> := Time}) when is_binary(Token), is_binary(Time) ->
     Expiry = calendar:rfc3339_to_system_time(binary_to_list(Time), [{unit, millisecond}]),
     Remaining = Expiry - erlang:system_time(millisecond),
@@ -789,6 +855,7 @@ cached_user(#{<<"token">> := Token, <<"expiry">> := Time}) when is_binary(Token)
 cached_user(_) ->
     absent.
 
+%% Exchange an authorized user's refresh token for access credentials.
 -spec authorized_refresh(map(), selected_refresh(), auth_scope()) ->
     {binary(), integer() | infinity, map()}.
 authorized_refresh(C, O, #{target := Target, view := View, phases := Phases}) ->
@@ -815,6 +882,7 @@ authorized_refresh(C, O, #{target := Target, view := View, phases := Phases}) ->
     }),
     token(Data, C).
 
+%% Sign the service account assertion and request an access token.
 -spec service_account(map(), selected_refresh(), auth_scope()) ->
     {binary(), integer() | infinity, map()}.
 service_account(C, O, #{target := Target, view := View, phases := Phases}) ->
@@ -842,6 +910,7 @@ service_account(C, O, #{target := Target, view := View, phases := Phases}) ->
     ),
     token(Data, C).
 
+%% Refresh an external authorized user's credentials.
 -spec external_user(map(), selected_refresh(), auth_scope()) ->
     {binary(), integer() | infinity, map()}.
 external_user(C, O, #{target := Target, view := View, phases := Phases}) ->
@@ -862,6 +931,7 @@ external_user(C, O, #{target := Target, view := View, phases := Phases}) ->
     ),
     token(Data, C).
 
+%% Resolve the subject token for an external account.
 -spec external_account(map(), selected_refresh(), auth_scope()) ->
     {binary(), integer() | infinity, map()}.
 external_account(
@@ -887,6 +957,7 @@ external_account(
 external_account(C, O, #{target := Target, view := View, phases := Phases}) ->
     external_exchange(C, O, #{target => Target, view => View, phases => Phases}).
 
+%% Exchange the external subject for Google access credentials.
 -spec external_exchange(map(), selected_refresh(), auth_scope()) ->
     {binary(), integer() | infinity, map()}.
 external_exchange(C, O, #{target := Target, view := View, phases := Phases}) ->
@@ -985,6 +1056,7 @@ external_exchange(C, O, #{target := Target, view := View, phases := Phases}) ->
             {Access, Expiry, Updated}
     end.
 
+%% Use the configured distributed cloud identity to request a token.
 -spec gdch(map(), selected_refresh(), auth_scope()) -> {binary(), integer() | infinity, map()}.
 gdch(C, O, #{target := Target, view := View, phases := Phases}) ->
     <<"1">> = maps:get(<<"format_version">>, C),
@@ -1028,6 +1100,8 @@ gdch(C, O, #{target := Target, view := View, phases := Phases}) ->
     ),
     token(json:decode(Data), C).
 
+%% Validate the impersonation endpoint before sending credentials.
+-spec validate_impersonation(account()) -> ok.
 validate_impersonation(C) ->
     URL = required(<<"service_account_impersonation_url">>, C),
     {LastSlash, _} = lists:last(binary:matches(URL, <<"/">>)),
@@ -1035,6 +1109,7 @@ validate_impersonation(C) ->
     true = LastSlash < Action,
     ok.
 
+%% Request a scoped access token for the target principal.
 -spec impersonate(map(), binary(), selected_refresh(), auth_scope()) ->
     {binary(), integer(), map()}.
 impersonate(C, Access, O, #{target := Target, view := View, phases := Phases}) ->
@@ -1076,6 +1151,7 @@ impersonate(C, Access, O, #{target := Target, view := View, phases := Phases}) -
         C
     }.
 
+%% Select the configured source of the federation subject.
 -spec subject(map(), map(), auth_scope()) -> binary().
 subject(#{<<"executable">> := _}, _, #{target := _, view := _, phases := _}) ->
     %% Fail before process launch until the OS-child cleanup gate is resolved.
@@ -1126,6 +1202,9 @@ subject(#{<<"url">> := URL} = S, O, #{target := Target, view := View, phases := 
 subject(_, _, #{target := _, view := _, phases := _}) ->
     throw(unsupported).
 
+%% Resolve the certificate-backed subject token.
+-spec certificate_subject(map(), selected_refresh()) ->
+    {binary(), #{resolved_tls := [ssl:tls_client_option()], atom() => term()}}.
 certificate_subject(Certificate, O) ->
     Explicit = maps:get(<<"certificate_config_location">>, Certificate, null),
     Default = maps:get(<<"use_default_certificate_config">>, Certificate, false),
@@ -1170,6 +1249,9 @@ certificate_subject(Certificate, O) ->
     ]),
     {Token, O#{resolved_tls => Snapshot}}.
 
+%% Capture a consistent certificate configuration for this exchange.
+-spec certificate_snapshot(binary(), binary(), selected_refresh()) ->
+    {[binary()], [{atom(), term()}]}.
 certificate_snapshot(CertFile, KeyFile, O) ->
     {ok, CertBytes} = file:read_file(CertFile),
     KeyBytes =
@@ -1197,6 +1279,8 @@ certificate_snapshot(CertFile, KeyFile, O) ->
         {certs_keys, [#{cert => Certs, key => {Type, public_key:der_encode(Type, Key)}}]} | Trust
     ]}.
 
+%% Determine the certificate paths from configuration and environment.
+-spec certificate_paths(file:filename_all(), term(), selected_refresh()) -> {binary(), binary()}.
 certificate_paths(Path, Default, O) ->
     Config =
         case filelib:is_regular(Path) of
@@ -1225,6 +1309,8 @@ certificate_paths(Path, Default, O) ->
             error(certificate_configuration_unavailable)
     end.
 
+%% Load certificate material for mutual TLS.
+-spec certificates(file:filename_all()) -> [binary()].
 certificates(Path) ->
     {ok, Bytes} = file:read_file(Path),
     [
@@ -1235,6 +1321,8 @@ certificates(Path) ->
      || {'Certificate', D, _} <- public_key:pem_decode(Bytes)
     ].
 
+%% Treat an empty environment variable as unset.
+-spec nonempty_env(nonempty_list($A..$Z | $_ | $0..$9)) -> null | nonempty_string().
 nonempty_env(Name) ->
     case os:getenv(Name) of
         false -> null;
@@ -1242,12 +1330,16 @@ nonempty_env(Name) ->
         V -> V
     end.
 
+%% Locate the application default credentials directory.
+-spec cloud_directory() -> binary() | string().
 cloud_directory() ->
     case os:getenv("CLOUDSDK_CONFIG") of
         false -> filename:join([os:getenv("HOME"), ".config", "gcloud"]);
         D -> D
     end.
 
+%% Decode the subject source according to its declared format.
+-spec subject_bytes(binary(), #{binary() => term()}) -> binary().
 subject_bytes(Bytes, S) ->
     Format = maps:get(<<"format">>, S, #{}),
     case maps:get(<<"type">>, Format, <<"text">>) of
@@ -1259,6 +1351,8 @@ subject_bytes(Bytes, S) ->
             )
     end.
 
+%% Select the scopes requested by this credential.
+-spec scope(account()) -> null | binary().
 scope(C) ->
     case maps:get(<<"scopes">>, C, null) of
         null -> null;
@@ -1266,6 +1360,9 @@ scope(C) ->
         L when is_list(L) -> iolist_to_binary(lists:join(<<" ">>, L))
     end.
 
+%% Extract the access token and expiration from the token response.
+-spec token(#{binary() => openai_request:json_value()}, account()) ->
+    {binary(), integer() | infinity, account()}.
 token(#{<<"access_token">> := Token} = Data, C) ->
     Expiry =
         case maps:get(<<"expires_in">>, Data, null) of
@@ -1288,22 +1385,29 @@ token(#{<<"access_token">> := Token} = Data, C) ->
         end,
     {checked_token(Token), Expiry, Updated}.
 
+%% Reject missing or unusable access credentials.
+-spec checked_token(binary()) -> binary().
 checked_token(Token) ->
     true =
         is_binary(Token) andalso
             binary:match(Token, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch,
     Token.
 
+%% Require a credential field without echoing its value.
+-spec required(binary(), account()) -> binary().
 required(Key, C) ->
     V = maps:get(Key, C),
     true = is_binary(V) andalso byte_size(V) > 0,
     V.
 
+%% Bound the token lifetime by the earlier expiration.
+-spec earlier(infinity | integer(), 225000) -> infinity | integer().
 earlier(infinity, _) ->
     infinity;
 earlier(Time, Buffer) ->
     Time - Buffer.
 
+%% Submit a token request using the configured authentication transport.
 -spec post(token_form(), map(), auth_scope()) -> openai_request:json_value().
 post(#{url := URL, fields := Fields}, O, #{target := Target, view := View, phases := Phases}) ->
     Bytes = request(
@@ -1321,6 +1425,7 @@ post(#{url := URL, fields := Fields}, O, #{target := Target, view := View, phase
     ),
     json:decode(Bytes).
 
+%% Start the credential request with the original timeout budget.
 -spec request(auth_http_request(), selected_refresh(), auth_scope()) -> binary().
 request(#{method := Method, url := URL, headers := Headers, body := Body}, O, #{
     target := Target, view := View, phases := Phases
@@ -1332,6 +1437,7 @@ request(#{method := Method, url := URL, headers := Headers, body := Body}, O, #{
         0
     ).
 
+%% Execute the authentication exchange with the remaining retry budget.
 -spec request(auth_http_request(), map(), auth_scope(), non_neg_integer()) -> binary().
 request(
     #{method := Method, url := URL, headers := Headers, body := Body},
@@ -1397,6 +1503,8 @@ request(
             throw({auth_error, Error})
     end.
 
+%% Check whether an OAuth failure is eligible for another attempt.
+-spec oauth_retryable(100..599, binary()) -> boolean().
 oauth_retryable(Status, _) when
     Status =:= 500; Status =:= 503; Status =:= 504; Status =:= 408; Status =:= 429
 ->
@@ -1419,6 +1527,8 @@ oauth_retryable(_, Bytes) ->
         _:_ -> false
     end.
 
+%% Serialize and sign the claims used in the token exchange.
+-spec jwt(#{binary() => null | binary() | integer()}, account(), ec | rsa) -> nonempty_binary().
 jwt(Claims, C, Algorithm) ->
     Alg =
         case Algorithm of
@@ -1445,8 +1555,13 @@ jwt(Claims, C, Algorithm) ->
         end,
     <<Bytes/binary, ".", (b64(Signature))/binary>>.
 
+%% Encode a JWT component without padding.
+-spec b64(iodata()) -> binary().
 b64(Bytes) ->
     base64:encode(iolist_to_binary(Bytes), #{mode => urlsafe, padding => false}).
 
+%% Return a sanitized credential error.
+-spec failure(credential_provider_failed | unsupported_option) ->
+    {error, #{kind := credential_provider_failed | unsupported_option, message := <<_:288>>}}.
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Google credential acquisition failed">>}}.

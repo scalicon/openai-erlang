@@ -53,6 +53,7 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
 -type chat_mode() ::
     chat_completion | chat_completion_deleted | chat_chunk | chat_event | parsed_chat_completion.
 
+-doc "Resource schema selected for decoding the response.".
 -type resource_mode() ::
     webhooks_create
     | admin_text_watermarking
@@ -569,6 +570,7 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
         (M) =:= admin_workload_identity_providers_federation_rules_update)
 ).
 
+-doc "Parsing strategy for the response payload or its raw representation.".
 -type mode() :: json | non_json_mode().
 
 -type non_json_mode() ::
@@ -607,6 +609,7 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
         | binary
         | none}.
 
+-doc "Field selection, naming and null handling for response projection.".
 -type options() :: #{
     mode => native | json,
     use_api_names => boolean(),
@@ -615,6 +618,7 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     exclude_null => boolean()
 }.
 
+-doc "Projection and encoding settings for JSON output.".
 -type json_options() :: #{
     use_api_names => boolean(),
     exclude_unset => boolean(),
@@ -636,6 +640,7 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     field_model => descriptor()
 }.
 
+-doc "HTTP status, headers and request identity where supplied by the transport.".
 -type metadata() :: #{
     call_summary => map(),
     status := 200..599 | undefined,
@@ -643,6 +648,7 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     request_id := binary() | undefined
 }.
 
+-doc "Immutable response snapshot. Reading buffered data does not require closing the value.".
 -opaque response() :: #{
     '$openai_response' := true,
     mode := mode(),
@@ -656,6 +662,9 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     parsed_values => [{[binary() | non_neg_integer()], openai_partial_json:value()}]
 }.
 
+-type model_field() :: {binary(), binary(), required | null | {atom(), term()}, atom() | tuple()}.
+-type field_check() :: atom() | {atom(), term()}.
+
 -doc "Derived structured values, separate from API data and metadata; never performs HTTP or validation.".
 -spec parsed(response()) ->
     {ok, #{values := [{[binary() | non_neg_integer()], openai_partial_json:value()}]}}
@@ -665,6 +674,7 @@ parsed(#{'$openai_response' := true} = R) ->
 parsed(_) ->
     error_value(invalid_argument).
 
+%% Associate a parsed result with the immutable response value.
 -doc false.
 -spec with_parsed(response(), [{[binary() | non_neg_integer()], openai_partial_json:value()}]) ->
     {ok, response()}.
@@ -710,6 +720,8 @@ output_parsed(#{'$openai_response' := true, mode := responses} = Response) ->
 output_parsed(_) ->
     error_value(invalid_argument).
 
+%% Interpret a model value as a condition for a computed field.
+-spec computed_truthy(openai_partial_json:value()) -> boolean().
 computed_truthy(Value) when
     Value =:= null;
     Value =:= false;
@@ -749,6 +761,7 @@ charset_encoding(Response) ->
         Error -> Error
     end.
 
+%% Select the response descriptor used for projection.
 -doc false.
 -spec model(openai:response_value()) -> {ok, response()} | {error, openai:error()}.
 model(#{'$openai_response' := true, mode := Mode, data := _, bytes := _, metadata := _} = Response) ->
@@ -759,6 +772,7 @@ model(#{'$openai_response' := true, mode := Mode, data := _, bytes := _, metadat
 model(_) ->
     error_value(invalid_response).
 
+%% Read the underlying response data before projection.
 -doc false.
 -spec source_data(response()) -> openai_partial_json:value().
 source_data(#{
@@ -781,6 +795,7 @@ session_cyber_access_program(Response) ->
             null
     end.
 
+%% Check whether the response uses raw parsing semantics.
 -doc false.
 -spec is_raw(response() | openai_request:json_value()) -> boolean().
 is_raw(#{'$openai_response' := true, mode := {raw, _}}) ->
@@ -888,6 +903,7 @@ construct(Data, Mode) when is_map(Data) ->
 construct(_, _) ->
     error_value(invalid_argument).
 
+%% Build a response from a protocol event and its metadata.
 -doc false.
 -spec from_protocol(
     map(), {websocket_event | websocket_fallback, openai_ws_event_schema:namespace()}, binary()
@@ -919,6 +935,7 @@ from_protocol(Data, {Kind, Namespace}, Bytes) when
 from_protocol(_, _, _) ->
     error_value(invalid_argument).
 
+%% Extract the original event data for protocol processing.
 -doc false.
 -spec protocol_data(term()) -> {ok, map()} | {error, openai:error()}.
 protocol_data(#{'$openai_response' := true} = Response) ->
@@ -931,6 +948,7 @@ protocol_data(Map) when is_map(Map) ->
 protocol_data(_) ->
     error_value(invalid_argument).
 
+%% Construct a response from decoded data without decoding the input again.
 -doc false.
 -spec from_decoded(binary(), binary(), mode(), metadata()) -> result().
 from_decoded(Decoded, Raw, Mode, Meta) ->
@@ -944,6 +962,7 @@ from_decoded(Decoded, Raw, Mode, Meta) ->
         end
     end).
 
+%% Wrap a media stream with its metadata and decoding mode.
 -doc false.
 -spec from_media_stream(map(), resource_mode(), metadata()) ->
     {ok, response()} | {error, openai:error()}.
@@ -952,6 +971,7 @@ from_media_stream(Data, Mode, Meta) ->
         {ok, (value(<<>>, Mode, Data, Meta))#{stream_model => true}}
     end).
 
+%% Release the cursor associated with a streaming response.
 -doc false.
 -spec close_stream_cursor(term()) -> ok | {error, openai:error()}.
 close_stream_cursor(#{'$openai_response' := true, stream_cursor := Cursor}) ->
@@ -959,6 +979,7 @@ close_stream_cursor(#{'$openai_response' := true, stream_cursor := Cursor}) ->
 close_stream_cursor(_) ->
     error_value(invalid_argument).
 
+%% Construct the response represented by the accumulated stream data.
 -doc false.
 -spec from_stream(map(), metadata()) -> {ok, response()} | {error, openai:error()}.
 from_stream(Data, Meta) ->
@@ -967,6 +988,7 @@ from_stream(Data, Meta) ->
         {ok, (value(<<>>, responses, Data, Meta))#{stream_model => true}}
     end).
 
+%% Construct a response with the supplied stream projection and metadata.
 -doc false.
 -spec from_stream(map(), metadata(), map()) -> {ok, response()} | {error, openai:error()}.
 from_stream(Data, Meta, APIData) ->
@@ -975,6 +997,7 @@ from_stream(Data, Meta, APIData) ->
         Error -> Error
     end.
 
+%% Wrap a completed Chat Completions snapshot.
 -doc false.
 -spec from_chat_stream(map(), metadata()) -> {ok, response()} | {error, openai:error()}.
 from_chat_stream(Data, Meta) ->
@@ -1050,6 +1073,7 @@ from_http(#{status := _, body := Bytes, headers := Headers} = Http, _) ->
         Error -> Error
     end.
 
+%% Collect HTTP status, headers and request identity for the response.
 -spec http_metadata(200..599, openai_http:headers(), openai_error:http()) -> metadata().
 http_metadata(Status, Headers, Http) ->
     Base = #{status => Status, headers => Headers, request_id => header_id(Headers)},
@@ -1058,6 +1082,8 @@ http_metadata(Status, Headers, Http) ->
         _ -> Base
     end.
 
+%% Recognize supported response parsing modes.
+-spec valid_mode(atom() | tuple()) -> boolean().
 valid_mode(Mode) when
     ?RESOURCE_MODE(Mode); Mode =:= file_bytes; Mode =:= media_bytes
 ->
@@ -1096,6 +1122,8 @@ valid_mode({raw, Mode}) ->
 valid_mode(_) ->
     false.
 
+%% Select raw handling only when requested by the response marker.
+-spec raw_mode(mode(), undefined | binary()) -> mode().
 raw_mode(Mode, Marker) when Marker =:= undefined; Marker =:= <<>> ->
     Mode;
 raw_mode({raw, _} = Mode, <<"true">>) ->
@@ -1105,6 +1133,8 @@ raw_mode(Mode, <<"true">>) ->
 raw_mode(_, _) ->
     throw(unsupported_option).
 
+%% Adapt buffered bytes to the representation selected by the request.
+-spec adapt(binary(), mode(), metadata()) -> {ok, response() | openai_partial_json:value()}.
 adapt(Bytes, Mode, _) when Mode =:= file_bytes; Mode =:= media_bytes ->
     {ok, Bytes};
 adapt(Bytes, webhook_event, Meta) ->
@@ -1169,6 +1199,7 @@ adapt(Bytes, binary, Meta) ->
 
 %% The pinned HTTP parser rejects non-boolean configuration strict before
 %% non-strict model coercion. This does not validate arbitrary JSON schemas.
+-spec validate_configuration_strict(openai_partial_json:value(), descriptor()) -> ok.
 validate_configuration_strict(Data, responses) ->
     validate_configuration_output(maps:get(<<"output">>, Data, undefined));
 validate_configuration_strict(
@@ -1184,6 +1215,8 @@ validate_configuration_strict(
 validate_configuration_strict(_, _) ->
     ok.
 
+%% Validate structured output configuration before decoding data.
+-spec validate_configuration_output(openai_partial_json:value()) -> ok.
 validate_configuration_output(Items) when is_list(Items) ->
     lists:foreach(
         fun
@@ -1205,16 +1238,22 @@ validate_configuration_output(Items) when is_list(Items) ->
 validate_configuration_output(_) ->
     ok.
 
+%% Determine whether the response declares JSON content.
+-spec json_content(metadata()) -> boolean().
 json_content(#{headers := Headers}) ->
     Type = content_type(Headers),
     lists:suffix("json", binary_to_list(hd(binary:split(Type, <<";">>)))).
 
+%% Look up the content type in the received headers.
+-spec content_type([{binary(), binary()}]) -> binary() | undefined.
 content_type(Headers) ->
     case [V || {K, V} <- Headers, string:lowercase(K) =:= <<"content-type">>] of
         [V | _] -> V;
         [] -> <<>>
     end.
 
+%% Decode a model payload according to the selected mode.
+-spec model_data(binary(), metadata()) -> {json, openai_request:json_value()} | {text, binary()}.
 model_data(Bytes, Meta) ->
     try json:decode(openai_text:json_bytes(Bytes)) of
         Data -> {json, Data}
@@ -1226,12 +1265,16 @@ model_data(Bytes, Meta) ->
             end
     end.
 
+%% Decode text using the charset declared by the response.
+-spec text(binary(), metadata()) -> binary().
 text(Bytes, #{headers := Headers}) ->
     case openai_text:decode(Bytes, Headers) of
         {ok, Text} -> Text;
         {error, #{kind := Kind}} -> throw(Kind)
     end.
 
+%% Project a protocol event with the selected serialization options.
+-spec protocol_model(map(), projection_options()) -> openai_partial_json:value().
 protocol_model(#{<<"namespace">> := Name, <<"fallback">> := Fallback, <<"data">> := Data}, Options) ->
     Namespace = protocol_namespace(Name),
     Type =
@@ -1241,6 +1284,9 @@ protocol_model(#{<<"namespace">> := Name, <<"fallback">> := Fallback, <<"data">>
         end,
     child(Data, openai_ws_event_schema:server(Namespace, Type), Options).
 
+%% Resolve the protocol namespace from its schema identifier.
+-spec protocol_namespace(<<_:32, _:_*8>>) ->
+    beta_responses | live | live_forks | live_sideband | realtime | responses | translations.
 protocol_namespace(<<"realtime">>) ->
     realtime;
 protocol_namespace(<<"responses">>) ->
@@ -1256,10 +1302,13 @@ protocol_namespace(<<"live_forks">>) ->
 protocol_namespace(<<"live_sideband">>) ->
     live_sideband.
 
+%% Store source bytes, decoded value and metadata in an immutable response.
 -spec value(binary(), mode(), openai_partial_json:value(), metadata()) -> response().
 value(Bytes, Mode, Data, Meta) ->
     #{'$openai_response' => true, bytes => Bytes, mode => Mode, data => Data, metadata => Meta}.
 
+%% Parse buffered bytes without initiating another HTTP request.
+-spec parse_buffer(binary(), mode(), metadata()) -> result() | {ok, openai_page:page()}.
 parse_buffer(Bytes, Mode, #{status := Status, headers := Headers, request_id := Id} = Meta) ->
     case
         protect(fun() ->
@@ -1286,7 +1335,10 @@ parse_buffer(Bytes, Mode, #{status := Status, headers := Headers, request_id := 
             Success
     end.
 
--doc "Returns API data, e.g. #{<<\"id\">> => <<\"resp_1\">>}; metadata is excluded.".
+-doc """
+Returns API data, e.g. #{<<"id">> => <<"resp_1">>}; metadata is excluded. Equivalent to
+`to_map(Response, #{})`.
+""".
 -spec to_map(response()) -> openai_partial_json:value() | {error, openai:error()}.
 to_map(Response) ->
     to_map(Response, #{}).
@@ -1327,7 +1379,10 @@ to_map(#{'$openai_response' := true, mode := Mode, data := Data}, Options) when
 to_map(_, _) ->
     error_value(invalid_argument).
 
--doc "Returns UTF-8 JSON bytes, default indent 2; API metadata is never serialized.".
+-doc """
+Returns UTF-8 JSON bytes, default indent 2; API metadata is never serialized. Equivalent to
+`to_json(Response, #{})`.
+""".
 -spec to_json(response()) -> binary() | {error, openai:error()}.
 to_json(Response) ->
     to_json(Response, #{}).
@@ -1479,6 +1534,7 @@ parse(#{'$openai_response' := true, bytes := Bytes, mode := {raw, Mode}, metadat
 parse(_) ->
     error_value(invalid_argument).
 
+%% Associate pagination context with the existing response.
 -doc false.
 -spec with_page(response() | openai_body:body(), map()) -> openai_page:result().
 with_page(#{'$openai_response' := true, mode := {raw, binary}} = Raw, Context) ->
@@ -1488,6 +1544,7 @@ with_page(#{'$openai_response' := true} = Response, Context) ->
 with_page(Body, Context) ->
     openai_body:with_page(Body, Context).
 
+%% Build the page representation with the declared item model.
 -doc false.
 -spec page_model(response(), openai_page:kind(), openai_page:item_mode()) ->
     {ok, response(), map()} | {error, openai:error()}.
@@ -1518,11 +1575,16 @@ page_model(
 page_model(_, _, _) ->
     error_value(invalid_argument).
 
+%% Convert previously decoded data to the requested parse mode.
+-spec response_decoded(response(), binary(), [{binary(), binary()}]) ->
+    {ok, binary()} | {error, openai:error()}.
 response_decoded(#{decoded_bytes := Decoded}, _, _) ->
     {ok, openai_text:json_bytes(Decoded)};
 response_decoded(_, Bytes, Headers) ->
     openai_content:decode(Bytes, Headers).
 
+%% Select the payload used for a page projection.
+-spec page_data(map(), atom()) -> map().
 page_data(Data, single) ->
     Data;
 page_data(Data, _) ->
@@ -1546,6 +1608,8 @@ output_text(#{'$openai_response' := true, mode := responses, data := Data}) ->
 output_text(_) ->
     error_value(invalid_argument).
 
+%% Collect text fragments from the response's output messages.
+-spec output_parts(map()) -> [binary()].
 output_parts(#{<<"type">> := <<"message">>, <<"content">> := Content}) ->
     lists:flatmap(
         fun
@@ -1567,6 +1631,8 @@ output_parts(#{<<"type">> := Type}) when Type =/= <<"message">> ->
 output_parts(_) ->
     throw(invalid_response).
 
+%% Apply Chat Completions defaults to projection options.
+-spec chat_options(options() | json_options(), boolean()) -> projection_options().
 chat_options(Map, Json) when is_map(Map) ->
     Mode = maps:get(mode, Map, native),
     case (Json andalso maps:is_key(mode, Map)) orelse not lists:member(Mode, [native, json]) of
@@ -1576,6 +1642,8 @@ chat_options(Map, Json) when is_map(Map) ->
 chat_options(_, _) ->
     throw(invalid_argument).
 
+%% Project JSON fields while respecting parsed chat values.
+-spec chat_json_fields(openai_partial_json:value()) -> openai_partial_json:value().
 chat_json_fields(Map) when is_map(Map) ->
     maps:map(
         fun(K, V) ->
@@ -1591,6 +1659,8 @@ chat_json_fields(List) when is_list(List) ->
 chat_json_fields(V) ->
     V.
 
+%% Convert nested chat values to their JSON representation.
+-spec chat_json_value(openai_partial_json:value()) -> openai_partial_json:value().
 chat_json_value(V) when
     V =:= json_nan; V =:= json_positive_infinity; V =:= json_negative_infinity
 ->
@@ -1607,6 +1677,8 @@ chat_json_value(V) when is_list(V) ->
 chat_json_value(V) ->
     V.
 
+%% Normalize field selection and null handling for projection.
+-spec options(options() | json_options(), boolean()) -> projection_options().
 options(Map, Json) when is_map(Map) ->
     Defaults = #{
         use_api_names => true,
@@ -1632,6 +1704,9 @@ options(Map, Json) when is_map(Map) ->
 options(_, _) ->
     throw(invalid_argument).
 
+%% Project decoded data according to a model descriptor.
+-spec model(openai_partial_json:value(), descriptor(), projection_options()) ->
+    openai_partial_json:value().
 model(Data, Type, Opts) when ?RESOURCE_MODE(Type), is_map(Data) ->
     model_resource(Data, Type, Opts);
 model(Data, chat_completion_store_message, Opts) when is_map(Data) ->
@@ -1704,6 +1779,7 @@ model(Original, Type, Opts) when is_map(Original) ->
 model(Data, _, _) ->
     Data.
 
+%% Identify the modes that use resource response schemas.
 -doc false.
 -spec is_media_mode(atom() | tuple()) -> boolean().
 is_media_mode({body, M}) ->
@@ -1730,6 +1806,7 @@ is_media_mode(M) ->
         image_edit_event
     ]).
 
+%% Set up agent stream processing for this response.
 -doc false.
 -spec configure_agent_stream(openai:result(), openai_agent_stream:runtime()) -> openai:result().
 configure_agent_stream(
@@ -1739,6 +1816,8 @@ configure_agent_stream(
 configure_agent_stream(Result, Runtime) ->
     openai_body:configure_agent_stream(Result, Runtime).
 
+%% Resolve and project a resource model for the supplied mode.
+-spec model_resource(map(), resource_mode(), projection_options()) -> openai_partial_json:value().
 model_resource(Data, Mode, Opts) ->
     Key =
         case Mode of
@@ -1782,6 +1861,9 @@ model_resource(Data, Mode, Opts) ->
             model(Data, Type, Opts#{unchecked => true, resource_model => true})
     end.
 
+%% Map the resource response mode to its model or tagged union.
+-spec media_type(resource_mode()) ->
+    {chat, nonempty_binary()} | {chat_union, [{binary(), descriptor()}]}.
 media_type(beta_agents_memory_store) ->
     {chat, <<"resource:types.beta.agents.memory_store:MemoryStore">>};
 media_type(beta_agents_memory_stores_list) ->
@@ -3291,6 +3373,8 @@ media_type(image_edit_event) ->
             {chat, <<"types.image_edit_completed_event:ImageEditCompletedEvent">>}}
     ]}.
 
+%% Read a declared field using its wire name, alias and default.
+-spec field(model_field(), map(), projection_options(), map()) -> map().
 field({Wire, Name, Default, Child}, Data, Opts, Acc) ->
     Found =
         case maps:find(Wire, Data) of
@@ -3341,11 +3425,14 @@ field({Wire, Name, Default, Child}, Data, Opts, Acc) ->
             end
     end.
 
+%% Apply the projection's null omission rule.
+-spec exclude_null(openai_partial_json:value(), projection_options()) -> boolean().
 exclude_null(V, Opts) ->
     V =:= null andalso maps:get(exclude_null, Opts).
 
 %% Finite list-model checks choose the reference's checked/loose alias path.
 %% Invalid API data is retained, not rejected as an application schema error.
+-spec model_unchecked(openai_partial_json:value(), descriptor()) -> boolean().
 model_unchecked(Data, Type) when is_map(Data) ->
     case checks(Type) of
         [] ->
@@ -3365,6 +3452,8 @@ model_unchecked(Data, Type) when is_map(Data) ->
 model_unchecked(_, _) ->
     true.
 
+%% Check whether all required model fields can be converted.
+-spec checked_model(openai_partial_json:value(), descriptor()) -> error | {ok, map()}.
 checked_model(Data, Type) when is_map(Data) ->
     lists:foldl(
         fun
@@ -3389,6 +3478,8 @@ checked_model(Data, Type) when is_map(Data) ->
 checked_model(_, _) ->
     error.
 
+%% Project a union without rejecting unknown alternatives.
+-spec loose_unions(map(), descriptor()) -> map().
 loose_unions(Data, Type) ->
     lists:foldl(
         fun
@@ -3406,6 +3497,9 @@ loose_unions(Data, Type) ->
         checks(Type)
     ).
 
+%% Check the input shape before projecting a typed value.
+-spec checked_value(openai_partial_json:value(), field_check()) ->
+    error | {ok, openai_partial_json:value()}.
 checked_value(V, any) ->
     {ok, V};
 checked_value(null, null) ->
@@ -3526,6 +3620,9 @@ checked_value(V, {one_of, Rules}) ->
 checked_value(_, _) ->
     error.
 
+%% Try the declared alternatives until one accepts the value.
+-spec checked_alternative(openai_partial_json:value(), [field_check()]) ->
+    error | {ok, openai_partial_json:value()}.
 checked_alternative(_, []) ->
     error;
 checked_alternative(V, [Rule | Rest]) ->
@@ -3534,6 +3631,8 @@ checked_alternative(V, [Rule | Rest]) ->
         Result -> Result
     end.
 
+%% Check whether the unconverted input matches the declared kind.
+-spec original_kind(openai_partial_json:value(), field_check()) -> boolean().
 original_kind(null, null) ->
     true;
 original_kind(V, string) ->
@@ -3570,6 +3669,8 @@ original_kind(V, {object, Rule}) when is_map(V) ->
 original_kind(_, _) ->
     false.
 
+%% Project known fields while preserving unsupported input shapes.
+-spec loose_value(openai_partial_json:value(), field_check()) -> openai_partial_json:value().
 loose_value(V, {one_of, Rules} = Rule) ->
     case checked_value(V, Rule) of
         {ok, N} ->
@@ -3596,6 +3697,8 @@ loose_value(V, _) ->
 
 %% JSON serialization of a non-strict scalar container can still use its float
 %% descriptor after union validation failed. Other data is not revalidated.
+-spec json_scalar_projection(openai_partial_json:value(), field_check()) ->
+    openai_partial_json:value().
 json_scalar_projection(V, number) when is_integer(V) ->
     child(V, chat_float, #{});
 json_scalar_projection(V, number) when is_boolean(V) ->
@@ -3627,6 +3730,8 @@ json_scalar_projection(V, {one_of, Rules}) ->
 json_scalar_projection(V, _) ->
     V.
 
+%% Check whether a projected scalar has the requested type.
+-spec projection_kind(openai_partial_json:value(), field_check()) -> boolean().
 projection_kind(V, number) ->
     is_number(V) orelse is_boolean(V);
 projection_kind(V, {array, _}) ->
@@ -3643,6 +3748,8 @@ projection_kind(V, {one_of, Rules}) ->
 projection_kind(V, Rule) ->
     original_kind(V, Rule).
 
+%% Validate the scalar without applying loose coercion.
+-spec strict_scalar(openai_partial_json:value(), field_check()) -> boolean().
 strict_scalar(V, number) ->
     is_number(V);
 strict_scalar(V, {array, Rule}) when is_list(V) ->
@@ -3669,6 +3776,8 @@ strict_scalar(V, {one_of, Rules}) ->
 strict_scalar(V, Rule) ->
     original_kind(V, Rule).
 
+%% Check an alternative against the original nested value.
+-spec strict_alternative(openai_partial_json:value(), field_check()) -> boolean().
 strict_alternative(V, {model, Name}) when is_map(V) ->
     strict_model_fields(V, {chat, Name});
 strict_alternative(_, {model, _}) ->
@@ -3676,6 +3785,8 @@ strict_alternative(_, {model, _}) ->
 strict_alternative(_, _) ->
     true.
 
+%% Validate declared model fields using strict input kinds.
+-spec strict_model_fields(map(), descriptor()) -> boolean().
 strict_model_fields(V, Type) ->
     lists:all(
         fun({Wire, Rule}) ->
@@ -3687,6 +3798,9 @@ strict_model_fields(V, Type) ->
         checks(Type)
     ).
 
+%% Validate array entries in order and stop at the first mismatch.
+-spec checked_array([openai_partial_json:value()], field_check(), [openai_partial_json:value()]) ->
+    error | {ok, [openai_partial_json:value()]}.
 checked_array([], _, Acc) ->
     {ok, lists:reverse(Acc)};
 checked_array([V | Rest], Rule, Acc) ->
@@ -3695,6 +3809,8 @@ checked_array([V | Rest], Rule, Acc) ->
         error -> error
     end.
 
+%% Determine whether a nested model requires unchecked projection.
+-spec child_unchecked(openai_partial_json:value(), descriptor()) -> boolean().
 child_unchecked(null, _) ->
     false;
 child_unchecked(V, {chat, _} = Type) ->
@@ -3735,11 +3851,13 @@ child_unchecked(_, _) ->
 
 %% The two ResponseItem message alternatives share a discriminator. The
 %% reference selects valid input messages first, then falls back to output.
+-spec input_message_variant(#{binary() => term()}) -> boolean().
 input_message_variant(Data) ->
     checked_model(
         Data, {chat, <<"types.responses.response_input_message_item:ResponseInputMessageItem">>}
     ) =/= error.
 
+%% Project a nested value under its child descriptor.
 -spec child(openai_request:json_value(), descriptor(), projection_options()) ->
     openai_request:json_value().
 child(Value, {chat, <<"resource:types.beta.", _/binary>>} = Type, Options) when is_map(Value) ->
@@ -3867,6 +3985,7 @@ json_model_branch(Value, Types) ->
         Found -> Found
     end.
 
+%% Select the checked branch of a JSON union.
 -spec checked_json_branch(map(), [descriptor()]) -> {ok, descriptor()} | error.
 checked_json_branch(Value, [Type | Rest]) ->
     Valid =
@@ -3889,6 +4008,7 @@ checked_json_branch(Value, [Type | Rest]) ->
 checked_json_branch(_, []) ->
     error.
 
+%% Identify a model branch within a JSON union.
 -spec json_model_branch([descriptor()]) -> {ok, descriptor()} | error.
 json_model_branch([{chat, _} = Type | _]) ->
     {ok, Type};
@@ -3926,6 +4046,7 @@ resource_union_choice(Data, Types) ->
             #{type => First, data => Data, unchecked => true}
     end.
 
+%% Resolve a checked resource model and retain its projection policy.
 -spec checked_resource_choice(map(), [descriptor()]) -> {ok, descriptor(), map()} | error.
 checked_resource_choice(Data, Types) ->
     Choices = [
@@ -3944,6 +4065,7 @@ checked_resource_choice(Data, Types) ->
 %% Pydantic smart model unions count explicitly supplied valid fields, including
 %% nested models; extras do not improve a branch's score. Ties preserve the
 %% declared alternative order after preferring values needing no coercion.
+-spec model_field_score(map(), descriptor()) -> number().
 model_field_score(Data, Type) ->
     lists:sum([
         1 + nested_field_score(Value, Rule)
@@ -3951,6 +4073,8 @@ model_field_score(Data, Type) ->
         {ok, Value} <- [maps:find(Wire, Data)]
     ]).
 
+%% Score a nested field when ranking matching model alternatives.
+-spec nested_field_score(openai_partial_json:value(), descriptor()) -> number().
 nested_field_score(Value, {model, Name}) when is_map(Value) ->
     model_field_score(Value, {chat, Name});
 nested_field_score(Value, {array, Rule}) when is_list(Value) ->
@@ -3969,6 +4093,8 @@ nested_field_score(Value, {one_of, Rules}) ->
 nested_field_score(_, _) ->
     0.
 
+%% Return validation constraints for the selected descriptor.
+-spec checks(descriptor()) -> [{binary(), field_check()}].
 checks({chat, <<"types.chat.chat_completion_audio:ChatCompletionAudio">>}) ->
     [
         {<<"id">>, string},
@@ -28679,6 +28805,8 @@ checks(
 checks(_) ->
     [].
 
+%% Describe the alternative shapes of a tool reference.
+-spec tool_reference_type() -> [{binary(), descriptor()}].
 tool_reference_type() ->
     [
         {<<"function">>,
@@ -28709,6 +28837,8 @@ tool_reference_type() ->
                 ]
         ].
 
+%% Describe tool definitions for response projection.
+-spec tool_definition_type() -> nonempty_list({<<_:24, _:_*8>>, {chat, <<_:64, _:_*8>>}}).
 tool_definition_type() ->
     [
         {<<"function">>, {chat, <<"types.responses.namespace_tool:ToolFunction">>}},
@@ -28737,6 +28867,8 @@ tool_definition_type() ->
             {chat, <<"types.responses.response_video_read_tool:ResponseVideoReadTool">>}}
     ].
 
+%% Describe the permitted output item variants.
+-spec response_item_type() -> {chat_union, [{binary(), descriptor()}]}.
 response_item_type() ->
     {chat_union, [
         {<<"message">>,
@@ -28825,6 +28957,7 @@ response_item_type() ->
 
 %% Explicit descriptors for the audited ordinary Responses subset only.
 %% Audited pinned event-root descriptors; nested unsupported models remain JSON-native.
+-spec chat_event_fields(binary()) -> [model_field()].
 chat_event_fields(<<"chunk">>) ->
     fields({chat, <<"lib.streaming.chat._events:ChunkEvent">>});
 chat_event_fields(<<"content.delta">>) ->
@@ -28850,6 +28983,8 @@ chat_event_fields(<<"logprobs.refusal.done">>) ->
 chat_event_fields(_) ->
     [].
 
+%% Select declared fields for the event discriminator.
+-spec event_fields(binary()) -> [model_field()].
 event_fields(<<"response.audio.delta">>) ->
     [
         {<<"delta">>, <<"delta">>, required, raw},
@@ -29384,6 +29519,8 @@ event_fields(<<"response.web_search_call.searching">>) ->
 event_fields(_) ->
     [].
 
+%% Resolve field names, aliases, defaults and child descriptors for a model.
+-spec fields(descriptor()) -> [model_field()].
 fields({chat, <<"websocket:", _/binary>> = Descriptor}) ->
     openai_ws_event_schema:fields(Descriptor);
 fields({page_model, Kind, Item}) ->
@@ -52475,15 +52612,23 @@ fields(reasoning) ->
         ]
     ].
 
+%% Declare the supplied wire names as required fields without conversion.
+-spec required([nonempty_binary(), ...]) -> [{nonempty_binary(), nonempty_binary(), required, raw}].
 required(Names) ->
     [{N, N, required, raw} || N <- Names].
 
+%% Find the first request identifier regardless of header case.
+-spec header_id([{binary(), binary()}]) -> undefined | binary().
 header_id(Headers) ->
     case [V || {K, V} <- Headers, string:lowercase(K) =:= <<"x-request-id">>] of
         [] -> undefined;
         Values -> iolist_to_binary(lists:join(<<", ">>, Values))
     end.
 
+%% Translate conversion exceptions into public response failures.
+-spec protect(fun(() -> Value)) -> Value | {error, openai:error()} when
+    Value ::
+        openai_partial_json:value() | result() | {ok, openai_page:page()} | {ok, response(), map()}.
 protect(Fun) ->
     try
         Fun()
@@ -52498,6 +52643,12 @@ protect(Fun) ->
             error_value(invalid_response)
     end.
 
+%% Build a response error without returning the rejected value.
+-spec error_value(invalid_argument | invalid_response | unsupported_option) ->
+    {error, #{
+        kind := invalid_argument | invalid_response | unsupported_option,
+        message := <<_:192, _:_*24>>
+    }}.
 error_value(Kind) ->
     Error = #{
         kind => Kind,

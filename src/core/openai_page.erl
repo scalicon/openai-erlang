@@ -31,7 +31,9 @@
     allowed_query_params := [atom()]
 }.
 
+-doc "Pagination strategy used to derive the next request.".
 -type kind() :: single | cursor | conversation_cursor | next_cursor | token.
+-doc "Decoder selected for each entry of a page.".
 -type item_mode() ::
     webhooks_list
     | admin_webhooks_list
@@ -290,7 +292,9 @@
     | admin_workload_identity_providers_federation_rules_list
     | admin_workload_identity_providers_federation_rules_retrieve
     | admin_workload_identity_providers_federation_rules_update.
+-doc "Continuation information for constructing the next page request.".
 -type info() :: null | {params, openai_request:query()} | {url, binary()} | {json, map()}.
+-doc "Query and response settings for fetching a page.".
 -type options() :: #{
     page_kind := kind(),
     item_mode := item_mode(),
@@ -307,14 +311,17 @@
     max_retries => non_neg_integer() | undefined,
     follow_redirects => boolean()
 }.
+-doc "Current page and continuation context. Fetching another page requires a usable client.".
 -opaque page() :: #{
     '$openai_page' := true,
     data := map(),
     model := openai_response:response(),
     context := #{client := openai:client(), path := binary(), options := options()}
 }.
+-doc "Decoded page, raw response or owned body depending on the requested mode.".
 -type result() ::
     {ok, page() | openai_response:response() | openai_body:body()} | {error, openai:error()}.
+-doc "Per-request headers, query overrides, response mode and transport settings.".
 -type resource_options() :: #{
     response_mode => page | {raw, page} | {body, page},
     body_limits => openai_body:limits(),
@@ -327,6 +334,7 @@
     follow_redirects => boolean()
 }.
 
+%% Request a page using the supplied continuation and request options.
 -doc false.
 -spec request(openai:client(), binary(), options()) -> result().
 request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
@@ -644,6 +652,7 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
 request(_, _, _) ->
     failure(invalid_argument).
 
+%% Attach resource and item decoding information to the page request.
 -doc false.
 -spec resource_request(openai:client(), page_endpoint(), map(), map()) -> result().
 resource_request(
@@ -707,11 +716,14 @@ resource_request(
 resource_request(_, #{path := _, item_mode := _, allowed_query_params := _}, _, _) ->
     failure(invalid_argument).
 
+%% Determine whether the continuation field is absent.
+-spec absent(Value, [] | #{}) -> Value | [] | #{}.
 absent(V, Default) when V =:= undefined; V =:= null ->
     Default;
 absent(V, _) ->
     V.
 
+%% Build a page from a decoded response and its request context.
 -doc false.
 -spec from_response(openai_response:response(), map()) -> result().
 from_response(Response, #{options := #{page_kind := Kind, item_mode := Item}} = Context) ->
@@ -744,6 +756,8 @@ items(#{'$openai_page' := true, data := Data, context := #{options := #{item_mod
 items(_) ->
     failure(invalid_argument).
 
+%% Apply the declared item schema to a page entry.
+-spec item(openai_request:json_value(), item_mode()) -> openai_request:json_value().
 item(V, json) ->
     V;
 item(V, Mode) when is_map(V) ->
@@ -804,6 +818,8 @@ next_page_info(#{
 next_page_info(_) ->
     failure(invalid_argument).
 
+%% Extract the continuation cursor from the selected page format.
+-spec cursor(map(), item_mode()) -> null | {params, map()}.
 cursor(Data, Mode) ->
     case truthy(Data) of
         false ->
@@ -819,12 +835,17 @@ cursor(Data, Mode) ->
             throw(invalid_response)
     end.
 
+%% Determine the request needed to fetch the following page.
+-spec continuation(binary(), binary() | null | undefined) ->
+    null | {params, #{binary() => binary()}}.
 continuation(Key, Value) ->
     case truthy(Value) of
         true -> {params, #{Key => Value}};
         false -> null
     end.
 
+%% Interpret the response's more-results flag.
+-spec truthy(openai_request:json_value() | undefined) -> boolean().
 truthy(V) when V =:= null; V =:= undefined; V =:= omit; V =:= false; V == 0; V =:= <<>>; V =:= [] ->
     false;
 truthy(V) when is_map(V), map_size(V) =:= 0 ->
@@ -851,6 +872,7 @@ get_next_page(#{'$openai_page' := true, context := Context} = Page) ->
 get_next_page(_) ->
     failure(invalid_argument).
 
+%% Merge continuation metadata into the original request.
 -doc false.
 -spec merge_info(map(), info()) -> {ok, map()} | {error, openai:error()}.
 merge_info(#{options := Options} = Context, Info) ->
@@ -907,6 +929,8 @@ merge_info(#{options := Options} = Context, Info) ->
 merge_info(_, _) ->
     failure(invalid_argument).
 
+%% Extract query parameters from a continuation URL.
+-spec url_params(openai_request:query()) -> map().
 url_params(Query) when is_map(Query) ->
     url_params(lists:sort(maps:to_list(Query)));
 url_params(Query) ->
@@ -928,6 +952,8 @@ url_params(Query) ->
         Query
     ).
 
+%% Convert a URL parameter to the expected query representation.
+-spec url_value(openai_request:json_value()) -> binary().
 url_value(null) ->
     <<>>;
 url_value(true) ->
@@ -956,6 +982,9 @@ fold(Page, Fun, Acc) when is_function(Fun, 2) ->
 fold(_, _, _) ->
     failure(invalid_argument).
 
+%% Fold the current page's entries before fetching more data.
+-spec fold_items([openai_request:json_value()], fun((term(), term()) -> term()), term()) ->
+    {cont, term()} | {halt, term()}.
 fold_items([], _, Acc) ->
     {cont, Acc};
 fold_items([Item | Rest], Fun, Acc) ->
@@ -981,6 +1010,9 @@ fold_pages(#{'$openai_page' := true} = Page, Fun, Acc) when is_function(Fun, 2) 
 fold_pages(_, _, _) ->
     failure(invalid_argument).
 
+%% Fetch another page only when the fold needs it.
+-spec fold_next(page(), fun((term(), term()) -> term()), term()) ->
+    {ok, term()} | {error, openai:error()}.
 fold_next(Page, Fun, Acc) ->
     case has_next_page(Page) of
         false ->
@@ -995,28 +1027,39 @@ fold_next(Page, Fun, Acc) ->
             Error
     end.
 
--doc "Serialize API data only; excludes Client/options and HTTP metadata.".
+-doc """
+Serialize API data only; excludes Client/options and HTTP metadata. Equivalent to `to_map(Page,
+#{})`.
+""".
 -spec to_map(page()) -> map() | {error, openai:error()}.
 to_map(Page) ->
     to_map(Page, #{}).
 
+-doc "Project the page and its items using the supplied output options.".
 -spec to_map(page(), openai_response:options()) -> map() | {error, openai:error()}.
 to_map(#{'$openai_page' := true, model := Model}, Options) ->
     openai_response:to_map(Model, Options);
 to_map(_, _) ->
     failure(invalid_argument).
 
--doc "Serialize Page API data as JSON, with the common model options.".
+-doc """
+Serialize Page API data as JSON, with the common model options. Equivalent to `to_json(Page,
+#{})`.
+""".
 -spec to_json(page()) -> binary() | {error, openai:error()}.
 to_json(Page) ->
     to_json(Page, #{}).
 
+-doc "Encode the projected page with the requested JSON options.".
 -spec to_json(page(), openai_response:json_options()) -> binary() | {error, openai:error()}.
 to_json(#{'$openai_page' := true, model := Model}, Options) ->
     openai_response:to_json(Model, Options);
 to_json(_, _) ->
     failure(invalid_argument).
 
+%% Translate page construction failures into public errors.
+-spec protect(fun(() -> Value)) -> Value | {error, openai:error()} when
+    Value :: null | [term()] | {params, map()} | {error, map()} | {ok, map()}.
 protect(Fun) ->
     try
         Fun()
@@ -1025,5 +1068,11 @@ protect(Fun) ->
         _:_ -> failure(invalid_argument)
     end.
 
+%% Report an invalid page or continuation without leaking request data.
+-spec failure(invalid_argument | invalid_response | no_next_page | unsupported_option) ->
+    {error, #{
+        kind := invalid_argument | invalid_response | no_next_page | unsupported_option,
+        message := <<_:168>>
+    }}.
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Page operation failed">>}}.

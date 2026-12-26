@@ -17,6 +17,7 @@
     scheme := binary(), host := binary(), port := inet:port_number(), path := binary()
 }.
 
+-doc "Obtain a subject token from a permitted metadata source.".
 -spec subject(#{kind := azure | gcp, atom() => term()}, {pid(), reference()}, reference()) ->
     binary().
 subject(#{kind := Kind} = Source, Target, View) ->
@@ -59,6 +60,7 @@ subject(#{kind := Kind} = Source, Target, View) ->
             error(metadata_failed)
     end.
 
+-doc "Perform the metadata request with the remaining authentication budget.".
 -spec fetch(map(), metadata_request(), auth_owner()) -> openai_http:result().
 fetch(Source, #{url := URL, headers := Headers, query := Query}, #{target := Target, view := View}) ->
     Kind = maps:get(kind, Source),
@@ -112,6 +114,7 @@ fetch(Source, #{url := URL, headers := Headers, query := Query}, #{target := Tar
         }
     ).
 
+-doc "Resolve the metadata URL before checking its authority.".
 -spec endpoint(azure | gcp | gcp_adc | aws_imds | aws_ecs, binary()) ->
     {ok, map()} | {error, invalid_metadata_endpoint}.
 endpoint(Kind, URL) ->
@@ -140,6 +143,7 @@ endpoint(Kind, URL) ->
         _:_ -> {error, invalid_metadata_endpoint}
     end.
 
+%% Check the destination against the metadata allowlist.
 -spec allowed(azure | gcp | gcp_adc | aws_imds | aws_ecs, metadata_endpoint()) ->
     inet:ip_address() | dns.
 allowed(azure, #{
@@ -212,12 +216,16 @@ allowed(aws_ecs, #{scheme := <<"https">>, host := Host, port := _, path := <<"/"
 ->
     dns.
 
+%% Parse the host address for endpoint validation.
+-spec address(binary()) -> inet:ip_address().
 address(<<"localhost">>) ->
     {127, 0, 0, 1};
 address(Host) ->
     {ok, IP} = inet:parse_address(binary_to_list(string:trim(Host, both, "[]"))),
     IP.
 
+%% Restrict the method and headers allowed for this metadata request.
+-spec valid_method(atom(), atom(), binary()) -> boolean().
 valid_method(aws_imds, put, <<"/latest/api/token">>) ->
     true;
 valid_method(gcp_adc, post, <<"/computeMetadata/v1/instance/service-accounts/default/token">>) ->
@@ -231,6 +239,9 @@ valid_method(_, _, _) ->
 
 %% Internal post-validation routing seam: production has no endpoint override.
 %% Tests set it only on the coordinator's already-validated immutable source.
+%% Validate the local metadata peer before replacing the destination.
+-spec test_peer(map(), binary(), dns | inet:ip_address(), inet:port_number()) ->
+    {dns | inet:ip_address(), inet:port_number()}.
 test_peer(Source, Scheme, IP, Port) ->
     case maps:get(test_peer, Source, {IP, Port}) of
         M when is_map(M) -> maps:get(Scheme, M);
@@ -239,6 +250,9 @@ test_peer(Source, Scheme, IP, Port) ->
 
 -else.
 
+%% Keep the resolved destination and port in production.
+-spec test_peer(map(), binary(), dns | inet:ip_address(), inet:port_number()) ->
+    {dns | inet:ip_address(), inet:port_number()}.
 test_peer(_, _, IP, Port) ->
     {IP, Port}.
 

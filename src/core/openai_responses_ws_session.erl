@@ -9,12 +9,14 @@
 
 -export_type([session/0, options/0]).
 
+-doc "Owner of shared Responses lanes and their transport lifecycle.".
 -opaque session() :: #{
     '$openai_responses_ws_session' := reference(),
     connection := openai_ws:connection(),
     default := reference()
 }.
 
+-doc "Session routing and event buffering controls.".
 -type options() :: #{
     limits := openai_responses_ws_router:limits(), isolate_lane_overflow => boolean()
 }.
@@ -57,5 +59,7 @@ close(#{'$openai_responses_ws_session' := Ref, connection := Connection}) when i
 close(_) ->
     invalid().
 
+%% Reject an invalid session handle or operation.
+-spec invalid() -> {error, #{kind := invalid_argument, message := <<_:280>>}}.
 invalid() ->
     {error, #{kind => invalid_argument, message => <<"Invalid Responses WebSocket session">>}}.

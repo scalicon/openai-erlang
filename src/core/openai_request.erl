@@ -45,6 +45,7 @@
     media_params/0
 ]).
 
+-doc "Per-request headers, query overrides, response mode and transport settings.".
 -type resource_options() :: #{
     stream_limits => openai_sse:limits(),
     response_mode => openai_response:mode() | page | {raw, page} | {body, page},
@@ -61,12 +62,14 @@
 %% Finite resource facades supply this descriptor; it is never a user option.
 %% Parent identifiers are escaped exactly once. JSON TypedDict omission uses
 %% static schema positions; arbitrary JSON dictionaries remain untouched.
+-doc "Resource argument before field naming and omission rules are applied.".
 -type named_value() ::
     json_value()
     | omit
     | undefined
     | [named_value()]
     | #{atom() | binary() => named_value()}.
+-doc "HTTP route, field selection and response mode for a resource operation.".
 -type resource_endpoint() :: #{
     method := get | post | delete,
     path := [binary() | #{id := binary()}],
@@ -86,6 +89,7 @@
     accept => binary()
 }.
 
+%% Invoke a resource operation with separated parameters and transport options.
 -doc false.
 -spec resource_call(
     openai:client(),
@@ -251,6 +255,7 @@ resource_call(
             Error
     end.
 
+%% Select streaming from the resource parameters.
 -spec resource_stream_flag(boolean() | null | omit | undefined) -> boolean().
 resource_stream_flag(true) ->
     true;
@@ -335,6 +340,7 @@ resource_payload(#{encoding := sdp, data := Data}, #{headers := Headers} = Wire)
     WithoutType = [{K, V} || {K, V} <- Headers, string:lowercase(K) =/= <<"content-type">>],
     maps:merge(Wire, Encoded#{headers => WithoutType ++ maps:get(headers, Encoded)}).
 
+%% Prepare a resource file value for multipart encoding.
 -spec resource_file(atom(), openai_upload:part() | [openai_upload:part()] | omit | undefined) ->
     [{binary(), openai_upload:part()}].
 resource_file(_, V) when V =:= omit; V =:= undefined ->
@@ -344,6 +350,8 @@ resource_file(files, Files) when is_list(Files) ->
 resource_file(Key, File) ->
     [{atom_to_binary(Key), File}].
 
+%% Escape one identifier without letting it introduce another path segment.
+-spec resource_segment(binary() | #{id := binary(), term() => term()}) -> binary().
 resource_segment(#{id := ID}) when is_binary(ID), byte_size(ID) > 0 ->
     {ok, Escaped} = escape_path_segment(ID),
     Escaped;
@@ -368,6 +376,7 @@ validate_resource_ids(IDs) ->
         _:_ -> invalid()
     end.
 
+%% Encode JSON according to the declared request type.
 -doc false.
 -spec typed_json(named_value(), openai_resource_schema:shape()) -> {ok, json_value()} | failure().
 typed_json(Value, Shape) ->
@@ -379,6 +388,8 @@ typed_json(Value, Shape) ->
         _:_ -> invalid()
     end.
 
+%% Apply resource field rules before encoding the JSON request.
+-spec typed_resource_json(named_value(), raw | binary() | tuple()) -> json_value().
 typed_resource_json(Value, raw) ->
     Value;
 typed_resource_json(Values, {list, Shape}) when is_list(Values) ->
@@ -414,6 +425,7 @@ typed_resource_json(Value, _) ->
 
 %% Required endpoint fields fully describe one media resource request. resource_id
 %% is absent/undefined for collection endpoints; no policy is inferred from a URL.
+-doc "Request and response rules for a media operation.".
 -type media_endpoint() :: #{
     method := method(),
     path := binary() | {binary(), binary()},
@@ -432,6 +444,7 @@ typed_resource_json(Value, _) ->
     | #{atom() | binary() => media_value()}
     | omit
     | undefined.
+-doc "Request fields for the media operation, separate from transport settings.".
 -type media_params() :: #{atom() | binary() => media_value()}.
 
 %% All layers are required, even if empty. They are intentionally merged only
@@ -451,9 +464,11 @@ typed_resource_json(Value, _) ->
     sdk_headers := headers()
 }.
 
+-doc "Authentication schemes the endpoint accepts.".
 -type security() :: #{bearer_auth => boolean(), admin_api_key_auth => boolean()}.
 
 -type method() :: get | head | post | put | patch | delete | options.
+-doc "Ordered header overrides. Undefined inherits a value and omit removes it.".
 -type headers() :: [{binary(), binary() | omit | undefined}].
 -type wire_headers() :: [{binary(), binary()}].
 -type query_value() ::
@@ -464,10 +479,13 @@ typed_resource_json(Value, _) ->
     | null
     | [query_value()]
     | #{binary() => query_value()}.
+-doc "Query parameters before encoding, including explicit omission markers.".
 -type query() ::
     [{binary(), query_value() | omit | undefined}]
     | #{binary() => query_value() | omit | undefined}.
+-doc "Client query values inherited by individual requests.".
 -type query_defaults() :: #{binary() => query_value() | omit | undefined}.
+-doc "JSON-compatible value with binary object keys and explicit null.".
 -type json_value() ::
     binary()
     | integer()
@@ -476,6 +494,7 @@ typed_resource_json(Value, _) ->
     | null
     | [json_value()]
     | #{binary() => json_value()}.
+-doc "HTTP request before URL, header and body preparation.".
 -type request() :: #{
     ref := reference(),
     security => security(),
@@ -487,6 +506,7 @@ typed_resource_json(Value, _) ->
     files => [{binary(), openai_upload:part()}],
     json => json_value() | omit | undefined
 }.
+-doc "Validated request retained across eligible transport attempts.".
 -type prepared() :: #{
     internal_unsigned => boolean(),
     url_query => binary(),
@@ -501,6 +521,7 @@ typed_resource_json(Value, _) ->
     multipart_data => json_value() | omit | undefined,
     body := openai_upload:body()
 }.
+-doc "Effective URL, headers and payload for a single HTTP attempt.".
 -type wire() :: #{
     url := binary(),
     method := binary(),
@@ -631,6 +652,7 @@ build(
 
 %% Internal auth preparation only: provider/exchange code owns final auth.
 %% This is not an anonymous request option accepted by prepare/1.
+-doc "Prepare request components before provider signing.".
 -spec build_unsigned(unsigned_builder_config(), prepared()) ->
     wire() | failure().
 build_unsigned(
@@ -653,6 +675,7 @@ build_unsigned(
         Prepared#{internal_unsigned => true}
     ).
 
+%% Assemble the final URL, headers and encoded request body.
 -spec build_wire(builder_config(), prepared()) ->
     wire() | failure().
 build_wire(
@@ -802,6 +825,7 @@ validate_headers(Value) ->
         Error -> Error
     end.
 
+%% Normalize and validate caller-supplied HTTP header entries.
 -spec headers([headers()]) -> wire_headers().
 headers(Layers) ->
     Merged = lists:foldl(
@@ -848,6 +872,8 @@ validate_origin(Base, #{origin := Expected} = Prepared) ->
 validate_origin(_, _) ->
     ok.
 
+%% Recognize a value that suppresses an inherited request option.
+-spec request_omit(prepared()) -> boolean().
 request_omit(#{header_layers := [_, Custom, _]}) ->
     lists:any(
         fun({K, V}) ->
@@ -856,6 +882,7 @@ request_omit(#{header_layers := [_, Custom, _]}) ->
         Custom
     ) andalso not lists:keymember(<<"authorization">>, 1, headers([Custom])).
 
+-doc "Compare the target origin with the client's configured origin.".
 -spec foreign(binary(), prepared()) -> boolean().
 foreign(Base, #{origin := Origin}) ->
     url_origin(uri_string:parse(Base)) =/= Origin;
@@ -868,6 +895,7 @@ destination(Base, Prepared) ->
     {Scheme, Host, Port} = maps:get(origin, Prepared, url_origin(uri_string:parse(Base))),
     uri_string:recompose(#{scheme => Scheme, host => Host, port => Port, path => <<>>}).
 
+%% Combine URL parameters, client defaults and explicit query overrides.
 -spec combined_query(binary(), query_defaults(), query()) -> binary().
 combined_query(Raw, Defaults, Request) ->
     Effective = [
@@ -962,11 +990,13 @@ redirect(#{url := URL, method := Method, headers := Headers, body := Body}, Stat
         {ok, Wire} -> Wire
     end.
 
+%% Extract the normalized scheme, host and port for origin checks.
 -spec url_origin(#{scheme := binary(), host := binary(), port => inet:port_number()}) ->
     {binary(), binary(), inet:port_number()}.
 url_origin(#{scheme := Scheme, host := Host} = URI) ->
     {string:lowercase(Scheme), string:lowercase(Host), maps:get(port, URI, 443)}.
 
+%% Select the URL or relative path supplied by the operation.
 -spec request_location(binary()) ->
     {binary(), {binary(), binary(), inet:port_number()} | undefined}.
 request_location(Path) ->
@@ -998,6 +1028,7 @@ request_location(Path) ->
             {request_path(AbsolutePath, absolute), url_origin(URI)}
     end.
 
+%% Join the request path to the configured base path.
 -spec request_path(binary(), relative | absolute) -> binary().
 request_path(Path, Kind) ->
     check(utf8(Path)),
@@ -1011,11 +1042,15 @@ request_path(Path, Kind) ->
     no_dot_segments(Path),
     uri_string:quote(Path, "/:@!$&'()*+,;=-._~%").
 
+%% Detect ambiguous repeated separators in a path.
+-spec has_double_slash(binary()) -> boolean().
 has_double_slash(<<"//", _/binary>>) ->
     true;
 has_double_slash(_) ->
     false.
 
+%% Reject incomplete or malformed percent escapes.
+-spec percent_escapes(binary()) -> boolean().
 percent_escapes(<<"%", A, B, Rest/binary>>) ->
     hex(A) andalso hex(B) andalso percent_escapes(Rest);
 percent_escapes(<<"%", _/binary>>) ->
@@ -1025,10 +1060,14 @@ percent_escapes(<<_, Rest/binary>>) ->
 percent_escapes(<<>>) ->
     true.
 
+%% Recognize one hexadecimal digit in a URL escape.
+-spec hex(byte()) -> boolean().
 hex(C) ->
     (C >= $0 andalso C =< $9) orelse (C >= $a andalso C =< $f) orelse
         (C >= $A andalso C =< $F).
 
+%% Reject path segments that would change the target directory.
+-spec no_dot_segments(binary()) -> ok.
 no_dot_segments(Path) ->
     lists:foreach(
         fun(Segment) ->
@@ -1038,6 +1077,7 @@ no_dot_segments(Path) ->
         binary:split(Path, <<"/">>, [global])
     ).
 
+%% Validate a query collection before merging defaults.
 -spec query(query()) -> binary().
 query(Query) ->
     iolist_to_binary(uri_string:compose_query(query_pairs(Query))).
@@ -1075,6 +1115,7 @@ merge_query(Defaults, Request) ->
         end
     end).
 
+%% Apply query overrides while preserving omission semantics.
 -spec merged_query(query(), query()) -> [{binary(), query_value() | omit | undefined}].
 merged_query(Defaults, Request) ->
     Pairs = checked_pairs(Request),
@@ -1096,6 +1137,7 @@ merged_query(Defaults, Request) ->
             [{K, V} || {K, V} <- checked_pairs(Defaults), not lists:member(K, Keys)] ++ Overrides
     end.
 
+%% Convert a query collection to ordered key and value pairs.
 -spec query_pairs(query()) -> [{binary(), binary()}].
 query_pairs(Query) ->
     lists:append([
@@ -1107,6 +1149,8 @@ query_pairs(Query) ->
      || {K, V} <- checked_pairs(Query)
     ]).
 
+%% Check each query pair before encoding the URL.
+-spec checked_pairs(query()) -> [{binary(), query_value() | undefined | omit}].
 checked_pairs(Map) when is_map(Map) ->
     checked_pairs(lists:sort(maps:to_list(Map)));
 checked_pairs(Pairs) when is_list(Pairs) ->
@@ -1120,6 +1164,8 @@ checked_pairs(Pairs) when is_list(Pairs) ->
 checked_pairs(_) ->
     throw(invalid_argument).
 
+%% Convert one supported query value to its wire representation.
+-spec query_item(binary(), query_value()) -> [{binary(), binary()}].
 query_item(K, Map) when is_map(Map) ->
     lists:append([
         query_item(<<K/binary, "[", Sub/binary, "]">>, V)
@@ -1176,6 +1222,8 @@ float_string(Value) ->
             end
     end.
 
+%% Render a floating point query value in fixed notation.
+-spec fixed_float(binary(), integer()) -> nonempty_binary().
 fixed_float(<<"-", Rest/binary>>, Exp) ->
     <<"-", (fixed_float(Rest, Exp))/binary>>;
 fixed_float(M, Exp) ->
@@ -1193,6 +1241,7 @@ fixed_float(M, Exp) ->
             >>
     end.
 
+%% Separate resource fields from request-level options.
 -doc false.
 -spec resource_params(map(), [atom()]) -> {ok, map()} | failure().
 resource_params(Params, Names) when is_map(Params) ->
@@ -1218,6 +1267,7 @@ resource_params(Params, Names) when is_map(Params) ->
 resource_params(_, _) ->
     invalid().
 
+%% Build request options for the selected resource and HTTP method.
 -doc false.
 -spec resource_options(map(), map(), atom()) -> {ok, map()} | failure().
 resource_options(Data, Options, DefaultMode) when is_map(Data), is_map(Options) ->
@@ -1291,6 +1341,7 @@ resource_options(Data, Options, DefaultMode) when is_map(Data), is_map(Options) 
 resource_options(_, _, _) ->
     invalid().
 
+%% Select the body encoder for this request.
 -spec body(request(), method()) -> {binary() | openai_upload:plan(), boolean()}.
 body(_, get) ->
     {<<>>, false};
@@ -1315,12 +1366,15 @@ body(Request, Method) ->
             {iolist_to_binary(json:encode(Json, fun encode_json/2)), true}
     end.
 
+%% Serialize a validated JSON payload with its encoding options.
 -spec encode_json(json_value(), json:encoder()) -> iodata().
 encode_json(Value, _) when is_float(Value) ->
     float_string(Value);
 encode_json(Value, Encode) ->
     json:encode_value(Value, Encode).
 
+%% Validate nested values before invoking the JSON encoder.
+-spec check_json(json_value()) -> ok.
 check_json(Map) when is_map(Map) ->
     maps:foreach(
         fun(K, V) ->
@@ -1338,21 +1392,28 @@ check_json(V) when is_integer(V); is_float(V); V =:= true; V =:= false; V =:= nu
 check_json(_) ->
     throw(invalid_argument).
 
+%% Reject malformed UTF-8 before constructing a request.
+-spec utf8(binary()) -> boolean().
 utf8(Bin) when is_binary(Bin) ->
     unicode:characters_to_binary(Bin, utf8, utf8) =:= Bin;
 utf8(_) ->
     false.
 
+%% Check whether a name is a valid HTTP token.
+-spec token(binary()) -> boolean().
 token(C) when C >= $a, C =< $z; C >= $A, C =< $Z; C >= $0, C =< $9 ->
     true;
 token(C) ->
     lists:member(C, "!#$%&'*+-.^_`|~").
 
+%% Fail request validation when a required invariant is false.
+-spec check(true) -> ok.
 check(true) ->
     ok;
 check(false) ->
     throw(invalid_argument).
 
+%% Translate request validation failures into public errors.
 -spec safely(fun(() -> prepared() | wire() | binary() | wire_headers() | query())) ->
     {ok, prepared() | wire() | binary() | wire_headers() | query()} | failure().
 safely(Fun) ->
@@ -1363,6 +1424,8 @@ safely(Fun) ->
         error:_ -> invalid()
     end.
 
+%% Return an argument failure without including request contents.
+-spec invalid() -> {error, #{kind := invalid_argument, message := <<_:280>>}}.
 invalid() ->
     {error, #{kind => invalid_argument, message => <<"Invalid request serialization input">>}}.
 
@@ -1488,12 +1551,16 @@ prepare_media_request(
         _:_ -> media_failure(invalid_argument)
     end.
 
+%% Substitute encoded resource identifiers into a route.
+-spec path(binary() | {binary(), binary()}, undefined | binary()) -> binary().
 path(Path, undefined) ->
     Path;
 path({Prefix, Suffix}, ID) when is_binary(ID), byte_size(ID) > 0 ->
     {ok, E} = openai_request:escape_path_segment(ID),
     <<Prefix/binary, E/binary, Suffix/binary>>.
 
+%% Take a named resource value out of the parameter map.
+-spec extract(atom(), media_value()) -> [{binary(), media_value()}].
 extract(_, V) when V =:= omit; V =:= undefined ->
     [];
 extract(_, V) when is_map(V) ->
@@ -1503,6 +1570,8 @@ extract(image, V) when is_list(V) ->
 extract(K, V) ->
     [{atom_to_binary(K), V}].
 
+%% Normalize a field name for matching declared parameters.
+-spec canonical(media_value() | media_params()) -> media_value().
 canonical(M) when is_map(M) ->
     All = maps:fold(
         fun(K, V, A) ->
@@ -1528,6 +1597,8 @@ canonical(L) when is_list(L) ->
 canonical(V) ->
     V.
 
+%% Choose the response decoder from the resource and requested format.
+-spec response_type(atom(), media_params()) -> {atom(), boolean()}.
 response_type(transcription, P) ->
     case maps:get(<<"stream">>, P, false) of
         true ->
@@ -1551,6 +1622,8 @@ response_type(image_edit, P) ->
 response_type(M, _) ->
     {M, false}.
 
+%% Resolve the transcription format used for response decoding.
+-spec audio_format(media_params()) -> atom().
 audio_format(P) ->
     case maps:get(<<"response_format">>, P, undefined) of
         <<"text">> -> text;
@@ -1561,6 +1634,9 @@ audio_format(P) ->
         _ -> transcription
     end.
 
+%% Return the media-specific validation failure.
+-spec media_failure(invalid_argument | unsupported_option) ->
+    {error, #{kind := invalid_argument | unsupported_option, message := <<_:240>>}}.
 media_failure(K) ->
     {error, #{kind => K, message => <<"Invalid media resource request">>}}.
 

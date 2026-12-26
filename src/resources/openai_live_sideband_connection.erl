@@ -20,13 +20,17 @@
 
 -export_type([connection/0]).
 
+-doc "WebSocket connection handle. Close it to release the transport.".
 -type connection() :: openai_ws:connection().
 
 -doc "Serialize a protocol event; transport acknowledgement is not server acceptance.".
 -spec send(connection(), map() | openai_response:response()) -> ok | {error, openai:error()}.
 send(Connection, Event) -> openai_protocol_connection:send(Connection, live_sideband, Event).
 
--doc "Consume the owner queue; timeout uses milliseconds, null unlimited, zero poll.".
+-doc """
+Consume the owner queue; timeout uses milliseconds, null unlimited, zero poll. Equivalent to
+`recv(Connection, null)`.
+""".
 -spec recv(connection()) -> {ok, openai_protocol_connection:event()} | {error, openai:error()}.
 recv(Connection) -> recv(Connection, null).
 
@@ -67,7 +71,10 @@ dispatch_events(Connection) ->
 send_raw(Connection, Message) ->
     openai_protocol_connection:send_raw(Connection, live_sideband, Message).
 
--doc "Receive the original complete application-message bytes.".
+-doc """
+Receive the original complete application-message bytes. Equivalent to `recv_bytes(Connection,
+null)`.
+""".
 -spec recv_bytes(connection()) -> {ok, binary()} | {error, openai:error()}.
 recv_bytes(Connection) -> recv_bytes(Connection, null).
 
@@ -76,7 +83,10 @@ recv_bytes(Connection) -> recv_bytes(Connection, null).
 recv_bytes(Connection, Timeout) ->
     openai_protocol_connection:recv_bytes(Connection, live_sideband, Timeout).
 
--doc "Close this namespace connection and confirm network/actor cleanup.".
+-doc """
+Close this namespace connection and confirm network/actor cleanup. Equivalent to
+`close(Connection, #{})`.
+""".
 -spec close(connection()) -> ok | {error, openai:error()}.
 close(Connection) -> close(Connection, #{}).
 

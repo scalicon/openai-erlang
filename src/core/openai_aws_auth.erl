@@ -19,6 +19,9 @@
     retry_quota := integer()
 }.
 
+-type session() :: #{credentials := openai_sigv4:credentials(), expires := integer()}.
+
+-doc "Load the cached login session for the selected profile.".
 -spec login_load(file:filename_all()) -> {ok, map()} | {error, openai:error()}.
 login_load(File) ->
     try
@@ -35,6 +38,7 @@ login_load(File) ->
         _:_ -> failure()
     end.
 
+-doc "Resolve login credentials within the remaining refresh budget.".
 -spec login(map(), file:filename_all(), {pid(), reference()}, reference()) ->
     {ok, map()} | {error, openai:error()}.
 login(C, File, Target, View) ->
@@ -148,6 +152,8 @@ login(C, File, Target, View) ->
             failure()
     end.
 
+%% Extract AWS credentials from a successful login response.
+-spec login_result(#{binary() => term()}) -> {ok, session()}.
 login_result(Token) ->
     A = maps:get(<<"accessToken">>, Token),
     _ = maps:get(<<"accountId">>, A),
@@ -161,6 +167,7 @@ login_result(Token) ->
             erlang:system_time(millisecond)
     }}.
 
+-doc "Construct a proof of possession for the login request.".
 -spec dpop(binary(), binary(), binary(), integer()) -> binary().
 dpop(PEM, URL, ID, Now) ->
     [Entry] = public_key:pem_decode(PEM),
@@ -181,9 +188,12 @@ dpop(PEM, URL, ID, Now) ->
     ),
     <<Data/binary, ".", (b64(<<R:256, S:256>>))/binary>>.
 
+%% Encode a URL-safe token component without padding.
+-spec b64(iodata()) -> binary().
 b64(B) ->
     base64:encode(iolist_to_binary(B), #{mode => urlsafe, padding => false}).
 
+-doc "Exchange the SSO token for credentials for the configured account and role.".
 -spec sso(map(), file:filename_all(), map() | undefined, auth_owner()) ->
     {ok, map()} | {error, openai:error()}.
 sso(C, CacheFile, Cached, #{target := Target, view := View}) ->
@@ -237,6 +247,7 @@ sso(C, CacheFile, Cached, #{target := Target, view := View}) ->
             failure()
     end.
 
+%% Read the SSO cache and refresh the access token when required.
 -spec sso_token(map(), file:filename_all(), map() | undefined, auth_owner()) -> map().
 sso_token(C, File, Cached, #{target := Target, view := View}) ->
     Now = erlang:system_time(millisecond),
@@ -274,6 +285,7 @@ sso_token(C, File, Cached, #{target := Target, view := View}) ->
             end
     end.
 
+%% Resolve registration details for an SSO token refresh.
 -spec refresh_sso(map(), file:filename_all(), map(), auth_owner()) -> map().
 refresh_sso(C, File, Token, #{target := Target, view := View}) ->
     Required = [
@@ -298,6 +310,7 @@ refresh_sso(C, File, Token, #{target := Target, view := View}) ->
             end
     end.
 
+%% Send the SSO refresh request within the existing deadline.
 -spec refresh_sso_http(map(), file:filename_all(), map(), auth_owner()) -> map().
 refresh_sso_http(C, File, Token, #{target := Target, view := View}) ->
     Region = maps:get(<<"sso_region">>, C),
@@ -370,11 +383,17 @@ refresh_sso_http(C, File, Token, #{target := Target, view := View}) ->
             error(sso_transport_failure)
     end.
 
+%% Parse the timestamp used by the credential cache.
+-spec iso(binary()) -> integer().
 iso(B) ->
     calendar:rfc3339_to_system_time(binary_to_list(binary:replace(B, <<"UTC">>, <<"Z">>)), [
         {unit, millisecond}
     ]).
 
+%% Start the AWS request with the configured retry policy.
+-spec aws_request(openai:client(), openai_http:request(), #{
+    native_config := map(), atom() => term()
+}) -> openai_http:result().
 aws_request(Client, Request, Options) ->
     C = maps:get(native_config, Options),
     {Mode, Attempts} = retry_plan(C),
@@ -382,6 +401,7 @@ aws_request(Client, Request, Options) ->
         mode => Mode, max_attempts => Attempts, attempts_taken => 0, retry_quota => 500
     }).
 
+%% Retry eligible AWS failures while preserving the original budget.
 -spec aws_request(openai:client(), openai_http:request(), openai_http:options(), aws_retry()) ->
     openai_http:result().
 aws_request(Client, Request, Options, #{
@@ -417,6 +437,7 @@ aws_request(Client, Request, Options, #{
             Result
     end.
 
+-doc "Derive retry mode and attempt count from the selected configuration.".
 -spec retry_plan(map()) -> {legacy | standard, pos_integer()}.
 retry_plan(C) ->
     New =
@@ -444,12 +465,15 @@ retry_plan(C) ->
     true = Count >= 1,
     {Mode, Count}.
 
+%% Resolve an AWS setting using its configured precedence.
+-spec setting(string(), binary(), map(), Default) -> binary() | Default.
 setting(Name, Key, C, Default) ->
     case os:getenv(Name) of
         false -> maps:get(Key, C, Default);
         V -> unicode:characters_to_binary(V)
     end.
 
+-doc "Check the HTTP status and AWS error code for retry eligibility.".
 -spec retryable(legacy | standard, openai_http:result()) -> boolean().
 retryable(_, {error, #{kind := connection_error}}) ->
     true;
@@ -488,6 +512,8 @@ retryable(Mode, {ok, #{status := Status, body := Body} = Response}) ->
 retryable(_, _) ->
     false.
 
+%% Extract a service error identifier without exposing response data.
+-spec error_code(openai_http:response(), term()) -> binary().
 error_code(Response, Body) ->
     try
         Headers = maps:get(headers, Response, []),
@@ -514,12 +540,19 @@ error_code(Response, Body) ->
         _:_ -> <<>>
     end.
 
+%% Set transport defaults for credential requests.
+-spec transport_options() ->
+    #{
+        trust_env := false,
+        tls => #{cacertfile := binary() | {error | incomplete, binary(), unicode:chardata()}}
+    }.
 transport_options() ->
     case os:getenv("AWS_CA_BUNDLE") of
         false -> #{trust_env => false};
         File -> #{trust_env => false, tls => #{cacertfile => unicode:characters_to_binary(File)}}
     end.
 
+-doc "Exchange role parameters for temporary STS credentials.".
 -spec sts(map(), openai_sigv4:credentials() | null, [{binary(), binary()}], auth_owner()) ->
     {ok, map()} | {error, openai:error()}.
 sts(Config, Credentials, Fields, #{target := Target, view := View}) ->
@@ -580,13 +613,17 @@ sts(Config, Credentials, Fields, #{target := Target, view := View}) ->
             failure()
     end.
 
+%% Select the signing region for this request.
+-spec region(map()) -> binary().
 region(Config) ->
     case os:getenv("AWS_DEFAULT_REGION") of
         false -> maps:get(<<"region">>, Config, <<"us-east-1">>);
         R -> unicode:characters_to_binary(R)
     end.
 
--spec endpoint(sts | sso | sso_oidc | signin, binary(), map()) -> {binary(), binary()}.
+-doc "Resolve a service endpoint using overrides and region settings.".
+-spec endpoint(sts | sso | sso_oidc | signin, binary(), #{binary() => term()}) ->
+    {binary(), binary()}.
 endpoint(Service, Region0, C) ->
     {Region, RegionFips} =
         case Region0 of
@@ -700,6 +737,8 @@ endpoint(Service, Region0, C) ->
             end
     end.
 
+%% Interpret a boolean AWS setting or apply its default.
+-spec boolean_setting(nonempty_string(), binary(), #{binary() => term()}) -> boolean().
 boolean_setting(Name, Key, C) ->
     case string:lowercase(setting(Name, Key, C, <<"false">>)) of
         <<"true">> -> true;
@@ -707,6 +746,8 @@ boolean_setting(Name, Key, C) ->
         _ -> error(invalid_endpoint_setting)
     end.
 
+%% Choose the endpoint suffix for the region's AWS partition.
+-spec partition(nonempty_binary(), boolean()) -> nonempty_binary().
 partition(<<"cn-", _/binary>>, false) ->
     <<"amazonaws.com.cn">>;
 partition(<<"cn-", _/binary>>, true) ->
@@ -732,6 +773,8 @@ partition(Region, true) ->
 partition(_, false) ->
     <<"amazonaws.com">>.
 
+%% Read the configured endpoint override.
+-spec endpoint_url(binary()) -> binary().
 endpoint_url(URL) ->
     _ = checked_endpoint(URL),
     case binary:last(URL) of
@@ -739,11 +782,15 @@ endpoint_url(URL) ->
         _ -> <<URL/binary, "/">>
     end.
 
+%% Validate the endpoint before sending credentials.
+-spec checked_endpoint(binary()) -> binary().
 checked_endpoint(URL) ->
     #{scheme := <<"https">>, host := _} = URI = uri_string:parse(URL),
     true = maps:keys(maps:with([userinfo, query, fragment], URI)) =:= [],
     URL.
 
+%% Decode the service response into credential fields.
+-spec parse(binary()) -> {ok, session()}.
 parse(Bytes) ->
     %% STS Query credentials contain only scalar key material and ISO timestamps.
     %% No XML parser/entity expansion, external entities or error-body diagnostics.
@@ -762,6 +809,8 @@ parse(Bytes) ->
         expires => erlang:monotonic_time(millisecond) + Time - erlang:system_time(millisecond)
     }}.
 
+%% Extract the named value from the service response.
+-spec field(binary(), binary()) -> binary().
 field(Name, Bytes) ->
     {match, [Value]} = re:run(
         Bytes,
@@ -771,5 +820,7 @@ field(Name, Bytes) ->
     true = Value =/= <<>>,
     Value.
 
+%% Return a sanitized AWS credential failure.
+-spec failure() -> {error, #{kind := credential_provider_failed, message := <<_:240>>}}.
 failure() ->
     {error, #{kind => credential_provider_failed, message => <<"AWS credential exchange failed">>}}.

@@ -66,16 +66,19 @@
     waiters := #{reference() => waiter()},
     closing := boolean()
 }.
+-doc "Refresh jobs and credential views scoped to one client context.".
 -type cache() :: #{
     views := #{reference() => entry()},
     monitors := #{reference() => reference()},
     active := #{reference() => true}
 }.
 
+-doc "Start with no cached tokens, refresh jobs or waiting callers.".
 -spec new() -> #{views := #{}, monitors := #{}, active := #{}}.
 new() ->
     #{views => #{}, monitors => #{}, active => #{}}.
 
+-doc "Use a cached token or join a refresh for the same source under the caller's budget.".
 -spec get(map(), auth_wait(), cache(), integer()) ->
     {reply, {ok, value()} | {error, openai:error()}, cache()} | {noreply, cache()}.
 get(
@@ -131,6 +134,8 @@ get(
 
 %% Native Vertex uses pool timeout for its credential lock, not an HTTP queue.
 %% The lock holder's own I/O is governed by its connect/read/total budgets.
+-spec google_lock_deadline(map(), entry(), openai_timeout:deadline(), integer()) ->
+    openai_timeout:deadline().
 google_lock_deadline(
     #{provider_definition := #{name := vertex}, timeout := Phases},
     #{job := Job},
@@ -148,9 +153,13 @@ google_lock_deadline(#{kind := native_google, timeout := Phases}, Entry, Deadlin
 google_lock_deadline(_, _, Deadline, _) ->
     Deadline.
 
+%% Check the token against the refresh window.
+-spec fresh(entry(), integer()) -> boolean().
 fresh(#{token := Token, expires := Expires, refresh := Refresh}, Now) ->
     Token =/= null andalso Expires > Now andalso Refresh > Now.
 
+%% Start at most one refresh job for a source.
+-spec ensure_job(reference(), entry()) -> entry().
 ensure_job(View, #{job := undefined, closing := false} = Entry) ->
     Parent = self(),
     Source =
@@ -189,9 +198,12 @@ ensure_job(_, #{job := Job} = Entry) when is_map(Job) ->
 ensure_job(_, Entry) ->
     Entry.
 
+%% Collect request references from waiters sharing the refresh.
+-spec owners(entry()) -> [reference()].
 owners(Entry) ->
     [R || #{request := R} <- maps:values(maps:get(waiters, Entry)), is_reference(R)].
 
+-doc "Verify that the sender owns the refresh before accepting its result.".
 -spec owns(reference(), reference(), cache()) -> boolean().
 owns(View, Request, Cache) ->
     case maps:find(View, maps:get(views, Cache)) of
@@ -205,6 +217,7 @@ owns(View, Request, Cache) ->
             false
     end.
 
+-doc "Record the provider result for the matching refresh job.".
 -spec result(job_identity(), {ok, map()} | {error, map()}, cache()) ->
     cache().
 result(#{view := View, pid := Pid, request_ref := Ref}, Result, Cache) ->
@@ -216,6 +229,7 @@ result(#{view := View, pid := Pid, request_ref := Ref}, Result, Cache) ->
     end.
 
 %% Selection is state only, never a resource cleanup acknowledgement.
+-doc "Make a completed refresh visible to its waiting callers.".
 -spec publish({pid(), reference(), reference()} | undefined, map()) -> ok.
 publish({Parent, View, Ref}, Selected) ->
     Parent ! {auth_source_selected, View, self(), Ref, Selected},
@@ -223,6 +237,7 @@ publish({Parent, View, Ref}, Selected) ->
 publish(undefined, _) ->
     ok.
 
+-doc "Check whether a waiter still selects this credential source.".
 -spec selected(job_identity(), map(), cache()) -> cache().
 selected(#{view := View, pid := Pid, request_ref := Ref}, Selected, Cache) ->
     case maps:find(View, maps:get(views, Cache)) of
@@ -234,6 +249,7 @@ selected(#{view := View, pid := Pid, request_ref := Ref}, Selected, Cache) ->
             Cache
     end.
 
+-doc "Remove a monitored caller or settle a terminated refresh job.".
 -spec down(reference(), cache()) -> cache().
 down(M, Cache) ->
     case maps:find(M, maps:get(monitors, Cache)) of
@@ -258,6 +274,7 @@ down(M, Cache) ->
             store(View, New, Cache)
     end.
 
+-doc "Expire only the waiter identified by this timer.".
 -spec timeout(reference(), reference(), cache()) -> cache().
 timeout(View, M, Cache) ->
     case maps:find(View, maps:get(views, Cache)) of
@@ -273,6 +290,8 @@ timeout(View, M, Cache) ->
             Cache
     end.
 
+%% Cancel refresh work that has lost its last consumer.
+-spec abandon_empty(entry()) -> entry().
 abandon_empty(#{waiters := Waiters, job := #{pid := Pid, abandoned := false} = Job} = E) when
     map_size(Waiters) =:= 0
 ->
@@ -283,6 +302,7 @@ abandon_empty(E) ->
 
 %% Job DOWN alone is insufficient: its owned HTTP resources must finish cleanup.
 %% Inspect only active views, never every retained idle copy on each Gun DOWN.
+-doc "Reconcile pending results and process termination before replying.".
 -spec settle(cache(), [reference()]) -> cache().
 settle(Cache, ActiveIO) ->
     lists:foldl(
@@ -307,6 +327,8 @@ settle(Cache, ActiveIO) ->
         maps:keys(maps:get(active, Cache))
     ).
 
+%% Update the cache and reply to callers sharing this refresh.
+-spec complete_job(reference(), job(), entry()) -> false | {true, entry()}.
 complete_job(_, _, #{closing := true}) ->
     false;
 complete_job(View, #{abandoned := true}, E) ->
@@ -349,11 +371,16 @@ complete_job(_, Job, E) ->
     ),
     {true, New#{job := undefined, waiters := #{}}}.
 
+%% Check whether a token can still be used after the refresh attempt.
+-spec usable_after_refresh(entry(), integer() | infinity) -> boolean().
 usable_after_refresh(#{source := #{identity := _}}, Expires) ->
     Expires > erlang:monotonic_time(millisecond);
 usable_after_refresh(_, _) ->
     true.
 
+%% Retain usable credentials on an advisory refresh failure.
+-spec advisory_failure(entry(), {error, openai:error()}) ->
+    {entry(), {error, openai:error()} | {ok, value()}}.
 advisory_failure(
     #{source := #{kind := x509}, token := Token, expires := Expires} = E,
     {error, #{auth_transient := true}} = Error
@@ -376,6 +403,7 @@ advisory_failure(
 advisory_failure(E, Error) ->
     {E, Error}.
 
+-doc "Discard credentials only if the failed request used the current view.".
 -spec invalidate(reference(), binary() | null, cache()) -> cache().
 invalidate(View, Expected, Cache) ->
     case maps:find(View, maps:get(views, Cache)) of
@@ -385,6 +413,7 @@ invalidate(View, Expected, Cache) ->
             Cache
     end.
 
+-doc "Stop accepting refreshes and release outstanding waiters.".
 -spec close(cache()) -> cache().
 close(Cache) ->
     Active = maps:keys(maps:get(active, Cache)),
@@ -403,10 +432,12 @@ close(Cache) ->
         Active
     ).
 
+-doc "Report whether refresh work still needs cleanup.".
 -spec active(cache()) -> boolean().
 active(Cache) ->
     map_size(maps:get(active, Cache)) > 0.
 
+-doc "Check access to the requested authentication operation.".
 -spec permits(reference(), pid(), cache()) -> boolean().
 permits(View, Pid, Cache) ->
     case maps:find(View, maps:get(views, Cache)) of
@@ -415,6 +446,7 @@ permits(View, Pid, Cache) ->
     end.
 
 %% Monitor indexing keeps ordinary lifecycle messages independent of idle-view count.
+-spec store(reference(), entry(), cache()) -> cache().
 store(View, Entry, #{views := Views, monitors := Index, active := Active} = Cache) ->
     Old =
         case maps:find(View, Views) of
@@ -436,6 +468,8 @@ store(View, Entry, #{views := Views, monitors := Index, active := Active} = Cach
         end,
     Cache#{views := Views#{View => Entry}, monitors := NewIndex, active := NewActive}.
 
+%% Drop the cached credentials associated with a view.
+-spec erase_view(reference(), cache()) -> cache().
 erase_view(View, #{views := Views, monitors := Index, active := Active} = Cache) ->
     Entry = maps:get(View, Views),
     Cache#{
@@ -444,6 +478,8 @@ erase_view(View, #{views := Views, monitors := Index, active := Active} = Cache)
         active := maps:remove(View, Active)
     }.
 
+%% Collect monitor references for cleanup.
+-spec monitors(entry()) -> [reference()].
 monitors(#{waiters := Waiters, job := Job}) ->
     maps:keys(Waiters) ++
         case Job of
@@ -451,16 +487,23 @@ monitors(#{waiters := Waiters, job := Job}) ->
             _ -> []
         end.
 
+%% Cancel the waiter's timer and monitor before replying.
+-spec finish_waiter(reference(), waiter(), {ok, term()} | {error, openai:error()}) -> ok.
 finish_waiter(M, #{from := From, timer := Timer}, Reply) ->
     cancel_timer(Timer),
     _ = demonitor(M, [flush]),
     gen_server:reply(From, Reply).
 
+%% Discard a pending timeout when its waiter finishes.
+-spec cancel_timer(undefined | reference()) -> ok.
 cancel_timer(undefined) ->
     ok;
 cancel_timer(Timer) ->
     _ = erlang:cancel_timer(Timer),
     ok.
 
+%% Build an authentication error without provider secrets.
+-spec failure(closed | credential_provider_failed | timeout) ->
+    {error, #{kind := closed | credential_provider_failed | timeout, message := <<_:248>>}}.
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Auth operation did not complete">>}}.

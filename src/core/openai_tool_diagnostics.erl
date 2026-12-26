@@ -9,6 +9,7 @@
 
 -export_type([event/0, observer/0, usage/0]).
 
+-doc "Token counts available to a diagnostic observer.".
 -type usage() ::
     null
     | #{
@@ -16,6 +17,7 @@
         output_tokens := non_neg_integer(),
         total_tokens := non_neg_integer()
     }.
+-doc "Diagnostic notification without private callback state.".
 -type event() :: #{
     api := browser | computer | decisions | responses,
     stage := arguments | approval | action | output | request | selection | verification | run,
@@ -45,8 +47,10 @@
     usage := usage(),
     duration_ms := float()
 }.
+-doc "Application function receiving diagnostic events.".
 -type observer() :: fun((event()) -> term()).
 
+-doc "Deliver a sanitized event to the optional application listener.".
 -spec emit(undefined | fun((map()) -> term()), map(), integer()) -> ok.
 emit(undefined, _, _) ->
     ok;
@@ -67,6 +71,7 @@ emit(Observer, Event, Started) ->
         _:_ -> ok
     end.
 
+%% Extract reportable token usage from the response.
 -spec usage(term()) ->
     null
     | #{

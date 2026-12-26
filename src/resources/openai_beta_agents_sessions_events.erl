@@ -3,15 +3,23 @@
 
 -module(openai_beta_agents_sessions_events).
 
--moduledoc "Finite beta.agents.sessions.events resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on beta.agents.sessions.events: create, stream. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([create/3, create/4, stream/3, stream/4]).
 
 -export_type([options/0, create_params/0, stream_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: events.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `events`, `idempotency_key`.
+""".
 -type create_params() :: #{
     events =>
         [
@@ -52,6 +60,10 @@
 }.
 
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the stream operation, separate from transport settings. Supported keys
+include `include_obfuscation`.
+""".
 -type stream_params() :: #{
     include_obfuscation => boolean() | omit | undefined,
     binary() => openai_request:named_value()
@@ -170,11 +182,15 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `create(Client, SessionId, Params, #{})`.".
 -spec create(openai:client(), binary(), create_params()) -> openai:result().
 create(Client, SessionId, Params) ->
     create(Client, SessionId, Params, #{}).
 
--doc "POST /agents/sessions/{session_id}/events; required Params events; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /agents/sessions/{session_id}/events`. Use bearer authentication and supply `events`. In
+Body mode, close the handle after use.
+""".
 -spec create(openai:client(), binary(), create_params(), options()) -> openai:result().
 create(Client, SessionId, Params, Options) ->
     openai_request:resource_call(
@@ -199,11 +215,15 @@ create(Client, SessionId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `stream(Client, SessionId, Params, #{})`.".
 -spec stream(openai:client(), binary(), stream_params()) -> openai:result().
 stream(Client, SessionId, Params) ->
     stream(Client, SessionId, Params, #{}).
 
--doc "GET /agents/sessions/{session_id}/events; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /agents/sessions/{session_id}/events`. Use bearer authentication. In Body mode, close the
+handle after use.
+""".
 -spec stream(openai:client(), binary(), stream_params(), options()) -> openai:result().
 stream(Client, SessionId, Params, Options) ->
     openai_request:resource_call(

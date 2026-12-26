@@ -9,6 +9,7 @@
 
 -export_type([connection/0]).
 
+-doc "WebSocket connection handle. Close it to release the transport.".
 -opaque connection() :: #{'$openai_translation_connection' := openai_ws:connection()}.
 
 -doc "Attach exactly once to an open translation Connection; retains its reader owner and owns its explicit close.".
@@ -49,7 +50,10 @@ send(#{'$openai_translation_connection' := Connection}, Event) ->
 send(_, _) ->
     failure(invalid_argument).
 
--doc "Receive a typed server event, retaining trailing output while finishing; no hidden deadline.".
+-doc """
+Receive a typed server event, retaining trailing output while finishing; no hidden deadline.
+Equivalent to `recv(Connection, null)`.
+""".
 -spec recv(connection()) -> {ok, openai_protocol_connection:event()} | {error, openai:error()}.
 recv(Connection) -> recv(Connection, null).
 
@@ -85,4 +89,7 @@ close(#{'$openai_translation_connection' := Connection}) ->
 close(_) ->
     failure(invalid_argument).
 
+%% Reject invalid translation connection settings.
+-spec failure(invalid_argument | invalid_response) ->
+    {error, #{kind := invalid_argument | invalid_response, message := <<_:224>>}}.
 failure(Kind) -> {error, #{kind => Kind, message => <<"Translation operation failed">>}}.

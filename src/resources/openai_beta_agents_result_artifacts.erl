@@ -9,6 +9,7 @@
 
 -export_type([selector/0]).
 
+-doc "Artifact identity used to select a result for retrieval.".
 -opaque selector() :: #{
     client := openai:client(),
     session_id := binary(),
@@ -16,6 +17,7 @@
     options := openai_request:resource_options()
 }.
 
+%% Capture the session and turn identifiers for later artifact lookup without network I/O.
 -doc false.
 -spec new(
     openai:client(),
@@ -33,6 +35,7 @@ new(Client, #{turn := #{<<"id">> := TurnID, <<"session_id">> := SessionID}}, Opt
 new(_, _, _) ->
     failure(invalid_argument).
 
+-doc "Equivalent to `content(Selector, Path, #{})`.".
 -spec content(selector(), binary()) -> openai:result().
 content(Selector, Path) ->
     content(Selector, Path, #{}).
@@ -47,6 +50,7 @@ content(#{client := Client} = Selector, Path, Overrides) ->
             Error
     end.
 
+-doc "Equivalent to `download(Selector, Path, Destination, #{})`.".
 -spec download(selector(), binary(), file:name_all()) ->
     {ok, openai_response:response()} | {error, openai:error()}.
 download(Selector, Path, Destination) ->
@@ -89,12 +93,14 @@ download(#{client := Client} = Selector, Path, Destination, Overrides) ->
             Error
     end.
 
+%% Pair the selected session with the artifact ID from the decoded response.
 -spec ids(selector(), openai_response:response()) ->
     openai_beta_agents_sessions_artifacts:content_ids().
 ids(#{session_id := SessionID}, Artifact) ->
     #{<<"id">> := ArtifactID} = openai_response:to_map(Artifact),
     #{session_id => SessionID, artifact_id => ArtifactID}.
 
+%% List artifacts with per-call overrides and require a unique path in this turn.
 -spec find(selector(), binary(), openai_request:resource_options()) ->
     {ok, openai_response:response(), openai_request:resource_options()} | {error, openai:error()}.
 find(
@@ -133,6 +139,7 @@ find(
 find(_, _, _) ->
     failure(invalid_argument).
 
+%% Follow continuation pages while retaining matches for this session, turn and path.
 -spec scan(openai_page:page(), selector(), binary(), [openai_response:response()]) ->
     {ok, [openai_response:response()]} | {error, openai:error()}.
 scan(Page, #{session_id := SessionID, turn_id := TurnID} = Selector, Path, Matches) ->
@@ -156,6 +163,7 @@ scan(Page, #{session_id := SessionID, turn_id := TurnID} = Selector, Path, Match
             end
     end.
 
+%% Report lookup failure without including artifact contents.
 -spec failure(artifact_not_found | ambiguous_artifact | invalid_argument | invalid_response) ->
     {error, #{
         kind := artifact_not_found | ambiguous_artifact | invalid_argument | invalid_response,

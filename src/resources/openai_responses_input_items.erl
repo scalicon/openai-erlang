@@ -7,7 +7,10 @@
 
 -export([list/3, list/4]).
 
--doc "Fetch the first input-items page. Params: after/include/limit/order; ID is a nonempty unescaped binary.".
+-doc """
+Fetch the first input-items page. Params: after/include/limit/order; ID is a nonempty unescaped
+binary. Equivalent to `list(Client, ID, Params, #{})`.
+""".
 -spec list(openai:client(), binary(), map()) -> openai_page:result().
 list(Client, ID, Params) ->
     list(Client, ID, Params, #{}).

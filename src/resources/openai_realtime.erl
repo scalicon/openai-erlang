@@ -9,6 +9,7 @@
 
 -export_type([connect_options/0, reconnecting_event/0, reconnecting_overrides/0]).
 
+-doc "Information passed to the reconnect callback before another handshake.".
 -type reconnecting_event() :: #{
     attempt := pos_integer(),
     max_attempts := non_neg_integer(),
@@ -18,12 +19,14 @@
     extra_headers := openai_request:headers()
 }.
 
+-doc "Replacement handshake options for one reconnect attempt.".
 -type reconnecting_overrides() :: #{
     extra_query => openai_request:query(),
     extra_headers => openai_request:headers(),
     abort => boolean()
 }.
 
+-doc "Overrides applied when opening a WebSocket connection.".
 -type connect_options() :: openai_ws_request:options().
 
 -doc """

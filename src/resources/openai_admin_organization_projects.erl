@@ -3,7 +3,7 @@
 
 -module(openai_admin_organization_projects).
 
--moduledoc "Finite admin.organization.projects resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on admin.organization.projects: archive, create, list, retrieve, update. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([
     archive/2, archive/3,
@@ -15,10 +15,18 @@
 
 -export_type([options/0, create_params/0, list_params/0, update_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Wire enum values: ["GLOBAL", "US_STORAGE_PROCESSING", "EU_STORAGE_PROCESSING", "JP_STORAGE", "JP_STORAGE_PROCESSING", "KR_STORAGE", "CA_STORAGE", "SG_STORAGE", "IN_STORAGE", "IN_STORAGE_PROCESSING", "AU_STORAGE", "AU_STORAGE_PROCESSING", "GB_STORAGE", "AE_STORAGE", "AE_STORAGE_PROCESSING"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: name.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `name`, `external_key_id`, `geography`, `residency`.
+""".
 -type create_params() :: #{
     name => binary() | omit | undefined,
     external_key_id => binary() | null | omit | undefined,
@@ -27,6 +35,10 @@
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`include_archived`, `limit`.
+""".
 -type list_params() :: #{
     'after' => binary() | omit | undefined,
     include_archived => boolean() | omit | undefined,
@@ -34,6 +46,10 @@
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the update operation, separate from transport settings. Supported keys
+include `external_key_id`, `geography`, `name`.
+""".
 -type update_params() :: #{
     external_key_id => binary() | null | omit | undefined,
     geography => binary() | null | omit | undefined,
@@ -41,11 +57,15 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `archive(Client, ProjectId, #{})`.".
 -spec archive(openai:client(), binary()) -> openai:result().
 archive(Client, ProjectId) ->
     archive(Client, ProjectId, #{}).
 
--doc "POST /organization/projects/{project_id}/archive; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /organization/projects/{project_id}/archive`. Use an admin key. In Body mode, close the
+handle after use.
+""".
 -spec archive(openai:client(), binary(), options()) -> openai:result().
 archive(Client, ProjectId, Options) ->
     openai_request:resource_call(
@@ -68,11 +88,15 @@ archive(Client, ProjectId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(Client, Params) ->
     create(Client, Params, #{}).
 
--doc "POST /organization/projects; required Params name; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /organization/projects`. Use an admin key and supply `name`. In Body mode, close the
+handle after use.
+""".
 -spec create(openai:client(), create_params(), options()) -> openai:result().
 create(Client, Params, Options) ->
     openai_request:resource_call(
@@ -96,11 +120,15 @@ create(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `list(Client, Params, #{})`.".
 -spec list(openai:client(), list_params()) -> openai_page:result().
 list(Client, Params) ->
     list(Client, Params, #{}).
 
--doc "GET /organization/projects; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/projects`. Use an admin key. Fetch one page without prefetching subsequent
+pages. In Body mode, close the handle after use.
+""".
 -spec list(openai:client(), list_params(), options()) -> openai_page:result().
 list(Client, Params, Options) ->
     openai_request:resource_call(
@@ -123,11 +151,15 @@ list(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `retrieve(Client, ProjectId, #{})`.".
 -spec retrieve(openai:client(), binary()) -> openai:result().
 retrieve(Client, ProjectId) ->
     retrieve(Client, ProjectId, #{}).
 
--doc "GET /organization/projects/{project_id}; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/projects/{project_id}`. Use an admin key. In Body mode, close the handle
+after use.
+""".
 -spec retrieve(openai:client(), binary(), options()) -> openai:result().
 retrieve(Client, ProjectId, Options) ->
     openai_request:resource_call(
@@ -150,11 +182,15 @@ retrieve(Client, ProjectId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `update(Client, ProjectId, Params, #{})`.".
 -spec update(openai:client(), binary(), update_params()) -> openai:result().
 update(Client, ProjectId, Params) ->
     update(Client, ProjectId, Params, #{}).
 
--doc "POST /organization/projects/{project_id}; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /organization/projects/{project_id}`. Use an admin key. In Body mode, close the handle
+after use.
+""".
 -spec update(openai:client(), binary(), update_params(), options()) -> openai:result().
 update(Client, ProjectId, Params, Options) ->
     openai_request:resource_call(

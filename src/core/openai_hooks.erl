@@ -9,9 +9,11 @@
 
 -export_type([options/0, snapshot/0]).
 
+-doc "Observers invoked for request and response metadata.".
 -type options() :: #{
     request => [fun((snapshot()) -> term())], response => [fun((snapshot()) -> term())]
 }.
+-doc "Redacted request or response information passed to an observational hook.".
 -type snapshot() :: #{
     event := request | response,
     method := binary(),
@@ -23,6 +25,7 @@
     request_id => binary()
 }.
 
+-doc "Validate callback lists and arities before registering observers.".
 -spec valid(term()) -> boolean().
 valid(Hooks) when is_map(Hooks) ->
     lists:all(
@@ -40,12 +43,14 @@ valid(Hooks) when is_map(Hooks) ->
 valid(_) ->
     false.
 
+-doc "Select the ordered observers for one transport phase.".
 -spec callbacks(request | response, openai_client:config()) -> [fun((snapshot()) -> term())].
 callbacks(_, #{auth_io := _}) ->
     [];
 callbacks(Event, Config) ->
     maps:get(Event, maps:get(event_hooks, Config, #{}), []).
 
+-doc "Build an immutable event without credentials, cookies or body consumption.".
 -spec snapshot(request | response, map(), map()) -> snapshot().
 snapshot(Event, Wire, Details) ->
     URI = uri_string:parse(maps:get(url, Wire)),
@@ -74,6 +79,7 @@ snapshot(Event, Wire, Details) ->
             end
     end.
 
+-doc "Run observers in order in a monitored worker, ignoring their return values.".
 -spec start([fun((snapshot()) -> term())], snapshot()) -> {pid(), reference(), reference()}.
 start(Callbacks, Snapshot) ->
     %% Reuse the existing cancellable callback worker and its DOWN confirmation.

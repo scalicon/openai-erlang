@@ -14,6 +14,7 @@
 
 %% Local only: null/undefined inherit the immutable Client secret. There is no
 %% tolerance override here; verify_signature/4 retains its separate contract.
+-doc "Per-call settings for the unwrap operation.".
 -type unwrap_options() :: #{secret => binary() | null | undefined}.
 
 -export([
@@ -49,11 +50,16 @@
     quartet_position := 0..3, carry := non_neg_integer(), padding_count := non_neg_integer()
 }.
 
+-doc "Delivery headers used to verify the signature of the original body bytes.".
 -type headers() :: [{binary(), binary()}].
+-doc "Per-call settings for webhooks requests, separate from resource parameters.".
 -type options() :: #{secret => binary() | null | undefined, tolerance => integer()}.
 -type result() :: ok | {error, openai:error()}.
 
--doc "Verify with the Client secret and a 300-second replay tolerance. Works after HTTP close.".
+-doc """
+Verify with the Client secret and a 300-second replay tolerance. Works after HTTP close.
+Equivalent to `verify_signature(Client, Payload, Headers, #{})`.
+""".
 -spec verify_signature(openai:client(), binary(), headers()) -> result().
 verify_signature(Client, Payload, Headers) ->
     verify_signature(Client, Payload, Headers, #{}).
@@ -72,6 +78,7 @@ verify_signature(Client, Payload, Headers, Options) ->
     }).
 
 %% Only exported in test builds: deterministic replay-window boundary assertions.
+-doc "Verify the original payload against the supplied clock in Unix seconds.".
 -spec verify_at(openai:client(), binary(), headers(), verification_clock()) -> result().
 verify_at(Client, Payload, Headers, #{options := Options, now_seconds := Now}) ->
     try
@@ -114,6 +121,7 @@ verify_at(Client, Payload, Headers, #{options := Options, now_seconds := Now}) -
         error:_ -> failure(invalid_argument)
     end.
 
+%% Check the signed ID, timestamp and original payload against the supplied signatures.
 -spec match(binary(), signature_input(), binary()) -> result().
 match(Payload, #{signature := Signature, timestamp := Timestamp, webhook_id := ID}, Secret) ->
     Key =
@@ -150,6 +158,7 @@ match(Payload, #{signature := Signature, timestamp := Timestamp, webhook_id := I
         false -> failure(invalid_webhook_signature)
     end.
 
+%% Decode a prefixed signing secret with permissive base64 padding and reject empty output.
 -spec decode_secret(binary()) -> binary().
 decode_secret(Encoded) ->
     %% Python b64decode(validate=False) ignores non-alphabet ASCII characters.
@@ -216,6 +225,7 @@ decode_secret(
             end
     end.
 
+%% Map an ASCII base64 character to its six-bit value.
 -spec base64_digit(byte()) -> 0..63 | invalid.
 base64_digit(B) when B >= $A, B =< $Z ->
     B - $A;
@@ -230,6 +240,7 @@ base64_digit($/) ->
 base64_digit(_) ->
     invalid.
 
+%% Parse the signed timestamp as decimal seconds with Unicode digit support.
 -spec timestamp(binary()) -> integer().
 timestamp(Value) ->
     %% Python int() excludes the four ASCII separators that str.split() treats as space.
@@ -242,6 +253,7 @@ timestamp(Value) ->
         nomatch -> throw(invalid_webhook_signature)
     end.
 
+%% Convert a Unicode decimal digit to its ASCII equivalent for integer parsing.
 -spec decimal(char()) -> char().
 decimal(C) when C < 128 ->
     C;
@@ -259,10 +271,12 @@ decimal_offset(C, Acc) ->
         false -> Acc
     end.
 
+%% Recognize Unicode decimal digits independently of the current locale.
 -spec decimal_digit(char()) -> boolean().
 decimal_digit(C) ->
     re:run(<<C/utf8>>, <<"^\\p{Nd}$">>, [unicode, {capture, none}]) =:= match.
 
+%% List separators accepted when splitting signature values.
 -spec whitespace() -> nonempty_list(1..16#10ffff).
 whitespace() ->
     [
@@ -297,12 +311,14 @@ whitespace() ->
         12288
     ].
 
+%% Require UTF-8 binaries for both parts of a header pair.
 -spec valid_header(term()) -> boolean().
 valid_header({Name, Value}) ->
     utf8(Name) andalso utf8(Value);
 valid_header(_) ->
     false.
 
+%% Find the first matching header without regard to name casing.
 -spec header(binary(), headers()) -> binary().
 header(Name, [{Key, Value} | Rest]) ->
     case string:lowercase(Key) of
@@ -312,20 +328,27 @@ header(Name, [{Key, Value} | Rest]) ->
 header(_, []) ->
     error(badarg).
 
+%% Reject malformed or incomplete UTF-8 header bytes.
 -spec utf8(term()) -> boolean().
 utf8(Value) when is_binary(Value) ->
     unicode:characters_to_binary(Value) =:= Value;
 utf8(_) ->
     false.
 
+%% Return a verification error without exposing secret material.
 -spec failure(invalid_argument | invalid_webhook_signature) -> {error, openai:error()}.
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Webhook verification failed">>}}.
 
+-doc "Per-call overrides for the request pipeline.".
 -type request_options() :: openai_request:resource_options().
 
 %% Wire enum values: ["batch.completed", "batch.failed", "batch.expired", "batch.cancelled", "response.completed", "response.failed", "response.cancelled", "response.incomplete", "eval.run.succeeded", "eval.run.failed", "eval.run.canceled", "fine_tuning.job.succeeded", "fine_tuning.job.failed", "fine_tuning.job.cancelled", "realtime.call.incoming", "video.completed", "video.failed", "agent.environment.ready", "agent.environment.failed", "agent.environment.suspended", "agent.environment.expired", "agent.session.created", "agent.session.action_required", "agent.session.in_progress", "agent.session.idle", "agent.session.failed", "safety.alert.created"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: event_types, name, url.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `event_types`, `name`, `url`.
+""".
 -type create_params() :: #{
     event_types => [binary()] | omit | undefined,
     name => binary() | omit | undefined,
@@ -333,24 +356,40 @@ failure(Kind) ->
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`limit`.
+""".
 -type list_params() :: #{
     'after' => binary() | null | omit | undefined,
     limit => integer() | omit | undefined,
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the rotate secret operation, separate from transport settings. Supported
+keys include `keep_old_secret_active_for_24_hours`.
+""".
 -type rotate_secret_params() :: #{
     keep_old_secret_active_for_24_hours => boolean() | omit | undefined,
     binary() => openai_request:named_value()
 }.
 %% Wire enum values: ["batch.completed", "batch.failed", "batch.expired", "batch.cancelled", "response.completed", "response.failed", "response.cancelled", "response.incomplete", "eval.run.succeeded", "eval.run.failed", "eval.run.canceled", "fine_tuning.job.succeeded", "fine_tuning.job.failed", "fine_tuning.job.cancelled", "realtime.call.incoming", "video.completed", "video.failed", "agent.environment.ready", "agent.environment.failed", "agent.environment.suspended", "agent.environment.expired", "agent.session.created", "agent.session.action_required", "agent.session.in_progress", "agent.session.idle", "agent.session.failed", "safety.alert.created"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: event_type.
+-doc """
+Request fields for the test operation, separate from transport settings. Supported keys include
+`event_type`.
+""".
 -type test_params() :: #{
     event_type => binary() | omit | undefined,
     binary() => openai_request:named_value()
 }.
 %% Wire enum values: ["batch.completed", "batch.failed", "batch.expired", "batch.cancelled", "response.completed", "response.failed", "response.cancelled", "response.incomplete", "eval.run.succeeded", "eval.run.failed", "eval.run.canceled", "fine_tuning.job.succeeded", "fine_tuning.job.failed", "fine_tuning.job.cancelled", "realtime.call.incoming", "video.completed", "video.failed", "agent.environment.ready", "agent.environment.failed", "agent.environment.suspended", "agent.environment.expired", "agent.session.created", "agent.session.action_required", "agent.session.in_progress", "agent.session.idle", "agent.session.failed", "safety.alert.created"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the update operation, separate from transport settings. Supported keys
+include `event_types`, `name`, `url`.
+""".
 -type update_params() :: #{
     event_types => [binary()] | omit | undefined,
     name => binary() | omit | undefined,
@@ -358,11 +397,15 @@ failure(Kind) ->
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(Client, Params) ->
     create(Client, Params, #{}).
 
--doc "POST /webhook_endpoints; required Params event_types, name, url; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /webhook_endpoints`. Use bearer authentication and supply `event_types`, `name`, `url`.
+In Body mode, close the handle after use.
+""".
 -spec create(openai:client(), create_params(), request_options()) -> openai:result().
 create(Client, Params, Options) ->
     openai_request:resource_call(
@@ -383,11 +426,15 @@ create(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `delete(Client, WebhookEndpointId, #{})`.".
 -spec delete(openai:client(), binary()) -> openai:result().
 delete(Client, WebhookEndpointId) ->
     delete(Client, WebhookEndpointId, #{}).
 
--doc "DELETE /webhook_endpoints/{webhook_endpoint_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`DELETE /webhook_endpoints/{webhook_endpoint_id}`. Use bearer authentication. In Body mode,
+close the handle after use.
+""".
 -spec delete(openai:client(), binary(), request_options()) -> openai:result().
 delete(Client, WebhookEndpointId, Options) ->
     openai_request:resource_call(
@@ -408,11 +455,15 @@ delete(Client, WebhookEndpointId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `list(Client, Params, #{})`.".
 -spec list(openai:client(), list_params()) -> openai_page:result().
 list(Client, Params) ->
     list(Client, Params, #{}).
 
--doc "GET /webhook_endpoints; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /webhook_endpoints`. Use bearer authentication. Fetch one page without prefetching
+subsequent pages. In Body mode, close the handle after use.
+""".
 -spec list(openai:client(), list_params(), request_options()) -> openai_page:result().
 list(Client, Params, Options) ->
     openai_request:resource_call(
@@ -433,11 +484,15 @@ list(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `retrieve(Client, WebhookEndpointId, #{})`.".
 -spec retrieve(openai:client(), binary()) -> openai:result().
 retrieve(Client, WebhookEndpointId) ->
     retrieve(Client, WebhookEndpointId, #{}).
 
--doc "GET /webhook_endpoints/{webhook_endpoint_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /webhook_endpoints/{webhook_endpoint_id}`. Use bearer authentication. In Body mode, close
+the handle after use.
+""".
 -spec retrieve(openai:client(), binary(), request_options()) -> openai:result().
 retrieve(Client, WebhookEndpointId, Options) ->
     openai_request:resource_call(
@@ -458,11 +513,15 @@ retrieve(Client, WebhookEndpointId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `rotate_secret(Client, WebhookEndpointId, Params, #{})`.".
 -spec rotate_secret(openai:client(), binary(), rotate_secret_params()) -> openai:result().
 rotate_secret(Client, WebhookEndpointId, Params) ->
     rotate_secret(Client, WebhookEndpointId, Params, #{}).
 
--doc "POST /webhook_endpoints/{webhook_endpoint_id}/rotate_secret; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /webhook_endpoints/{webhook_endpoint_id}/rotate_secret`. Use bearer authentication. In
+Body mode, close the handle after use.
+""".
 -spec rotate_secret(openai:client(), binary(), rotate_secret_params(), request_options()) ->
     openai:result().
 rotate_secret(Client, WebhookEndpointId, Params, Options) ->
@@ -485,11 +544,15 @@ rotate_secret(Client, WebhookEndpointId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `test(Client, WebhookEndpointId, Params, #{})`.".
 -spec test(openai:client(), binary(), test_params()) -> openai:result().
 test(Client, WebhookEndpointId, Params) ->
     test(Client, WebhookEndpointId, Params, #{}).
 
--doc "POST /webhook_endpoints/{webhook_endpoint_id}/test; required Params event_type; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /webhook_endpoints/{webhook_endpoint_id}/test`. Use bearer authentication and supply
+`event_type`. In Body mode, close the handle after use.
+""".
 -spec test(openai:client(), binary(), test_params(), request_options()) -> openai:result().
 test(Client, WebhookEndpointId, Params, Options) ->
     openai_request:resource_call(
@@ -510,11 +573,15 @@ test(Client, WebhookEndpointId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `update(Client, WebhookEndpointId, Params, #{})`.".
 -spec update(openai:client(), binary(), update_params()) -> openai:result().
 update(Client, WebhookEndpointId, Params) ->
     update(Client, WebhookEndpointId, Params, #{}).
 
--doc "POST /webhook_endpoints/{webhook_endpoint_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /webhook_endpoints/{webhook_endpoint_id}`. Use bearer authentication. In Body mode, close
+the handle after use.
+""".
 -spec update(openai:client(), binary(), update_params(), request_options()) -> openai:result().
 update(Client, WebhookEndpointId, Params, Options) ->
     openai_request:resource_call(
@@ -535,7 +602,10 @@ update(Client, WebhookEndpointId, Params, Options) ->
         Options
     ).
 
--doc "Verify original signed bytes, then return an immutable event Response. No HTTP or owned handle.".
+-doc """
+Verify original signed bytes, then return an immutable event Response. No HTTP or owned handle.
+Equivalent to `unwrap(Client, Payload, Headers, #{})`.
+""".
 -spec unwrap(openai:client(), binary(), headers()) ->
     {ok, openai_response:response()} | {error, openai:error()}.
 unwrap(Client, Payload, Headers) ->
@@ -561,12 +631,18 @@ unwrap(Client, Payload, Headers, Options) when is_map(Options) ->
 unwrap(_, _, _, _) ->
     failure(invalid_argument).
 
--doc "List the first endpoint Page with omitted server pagination defaults; no prefetch.".
+-doc """
+List the first endpoint Page with omitted server pagination defaults; no prefetch. Equivalent
+to `list(Client, #{})`.
+""".
 -spec list(openai:client()) -> openai_page:result().
 list(Client) ->
     list(Client, #{}).
 
--doc "Rotate an owned endpoint secret with omitted server defaults (old secret invalidated immediately).".
+-doc """
+Rotate an owned endpoint secret with omitted server defaults (old secret invalidated
+immediately). Equivalent to `rotate_secret(Client, EndpointId, #{})`.
+""".
 -spec rotate_secret(openai:client(), binary()) -> openai:result().
 rotate_secret(Client, EndpointId) ->
     rotate_secret(Client, EndpointId, #{}).

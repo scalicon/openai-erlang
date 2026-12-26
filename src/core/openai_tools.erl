@@ -14,20 +14,28 @@
 
 -export_type([descriptor/0, options/0, response_options/0, agent_options/0, handler/0, agent_tool/0]).
 
+-doc "Named function schema for constructing a tool declaration.".
 -type descriptor() :: openai_parsing:descriptor().
+-doc "Description and strictness settings for a function declaration.".
 -type options() :: #{description => binary(), strict => boolean()}.
+-doc "Settings for a Responses function declaration.".
 -type response_options() :: #{
     description => binary(), strict => boolean(), defer_loading => boolean()
 }.
+-doc "Local session tool options and wire declaration settings.".
 -type agent_options() :: #{description => binary(), defer_loading => boolean()}.
+-doc "Application callback that receives decoded arguments and returns a JSON value.".
 -type handler() :: fun((openai_request:json_value()) -> openai_request:json_value()).
+-doc "Session tool declaration with its explicit application handler.".
 -type agent_tool() :: #{name := binary(), definition := map(), handler := fun((map()) -> term())}.
 -type failure() :: {error, openai:error()}.
 
+-doc "Equivalent to `chat_function(Descriptor, #{})`.".
 -spec chat_function(descriptor()) -> {ok, map()} | failure().
 chat_function(Descriptor) ->
     chat_function(Descriptor, #{}).
 
+-doc "Build a Chat Completions function declaration from the supplied schema and options.".
 -spec chat_function(descriptor(), options()) -> {ok, map()} | failure().
 chat_function(Descriptor, Options) ->
     case definition(Descriptor, Options) of
@@ -35,10 +43,12 @@ chat_function(Descriptor, Options) ->
         Error -> Error
     end.
 
+-doc "Equivalent to `response_function(Descriptor, #{})`.".
 -spec response_function(descriptor()) -> {ok, map()} | failure().
 response_function(Descriptor) ->
     response_function(Descriptor, #{}).
 
+-doc "Build a Responses function declaration from the supplied schema and options.".
 -spec response_function(descriptor(), response_options()) -> {ok, map()} | failure().
 response_function(Descriptor, Options) ->
     try
@@ -57,10 +67,12 @@ response_function(Descriptor, Options) ->
         _:_ -> invalid()
     end.
 
+-doc "Equivalent to `agent_function(Descriptor, Handler, #{})`.".
 -spec agent_function(descriptor(), handler()) -> {ok, agent_tool()} | failure().
 agent_function(Descriptor, Handler) ->
     agent_function(Descriptor, Handler, #{}).
 
+-doc "Build a session tool registration with the supplied application handler.".
 -spec agent_function(descriptor(), handler(), agent_options()) -> {ok, agent_tool()} | failure().
 agent_function(#{name := Name, parse := Parser} = Descriptor, Handler, Options) when
     is_function(Handler, 1), is_map(Options), not is_map_key(strict, Options)
@@ -99,6 +111,7 @@ agent_function(#{name := Name, parse := Parser} = Descriptor, Handler, Options) 
 agent_function(_, _, _) ->
     invalid().
 
+%% Check the schema root and resolve supported object references.
 -spec object_root(map(), map(), [binary()]) -> boolean().
 object_root(#{<<"$ref">> := <<"#/", Path/binary>> = Ref}, Schema, Seen) ->
     case lists:member(Ref, Seen) of
@@ -122,10 +135,12 @@ object_root(#{<<"type">> := <<"object">>}, _, _) ->
 object_root(_, _, _) ->
     false.
 
+%% Equivalent to `pointer_segment(Segment, <<>>)`.
 -spec pointer_segment(binary()) -> binary().
 pointer_segment(Segment) ->
     pointer_segment(Segment, <<>>).
 
+%% Decode a JSON Pointer component while resolving a schema.
 -spec pointer_segment(binary(), binary()) -> binary().
 pointer_segment(<<>>, Acc) ->
     Acc;
@@ -138,6 +153,7 @@ pointer_segment(<<"~", _/binary>>, _) ->
 pointer_segment(<<Byte, Rest/binary>>, Acc) ->
     pointer_segment(Rest, <<Acc/binary, Byte>>).
 
+-doc "Create a structured output text format from the supplied definition.".
 -spec text_format(descriptor()) -> {ok, descriptor()} | failure().
 text_format(Descriptor) ->
     case definition(Descriptor, #{}) of
@@ -145,6 +161,7 @@ text_format(Descriptor) ->
         Error -> Error
     end.
 
+%% Check the function metadata and apply declaration defaults.
 -spec definition(descriptor(), options()) -> {ok, map()} | failure().
 definition(#{name := Name, schema := Schema, parse := Parser} = Descriptor, Options) when
     is_map(Options)
@@ -179,6 +196,7 @@ definition(#{name := Name, schema := Schema, parse := Parser} = Descriptor, Opti
 definition(_, _) ->
     invalid().
 
+%% Return an argument error for an invalid tool schema.
 -spec invalid() -> failure().
 invalid() ->
     {error, #{kind => invalid_argument, message => <<"Invalid explicit tool descriptor">>}}.

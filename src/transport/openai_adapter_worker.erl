@@ -9,6 +9,7 @@
 
 -export_type([definition/0, control/0]).
 
+-doc "Deadline, transport policy and cancellation checks for an adapter operation.".
 -type control() :: #{
     cancelled := fun(() -> boolean()),
     deadline := openai_timeout:deadline(),
@@ -18,6 +19,7 @@
     tls := [ssl:tls_client_option()]
 }.
 
+-doc "Application adapter callbacks and the policy for closing the driver.".
 -type definition() :: #{
     ownership => owned | borrowed,
     driver := #{
@@ -33,6 +35,29 @@
     }
 }.
 
+-type state() :: #{
+    startup := #{
+        adapter_parent := pid(),
+        attempt_ref := reference(),
+        lease_ref := reference(),
+        coordinator_pid := pid(),
+        atom() => term()
+    },
+    parent := pid(),
+    parent_monitor := reference(),
+    driver := #{atom() => function()},
+    cancel_flag := atomics:atomics_ref(),
+    session := term(),
+    closed := boolean(),
+    flow => non_neg_integer(),
+    headers => [{binary(), binary()}],
+    stream => reference(),
+    to => pid(),
+    method => binary(),
+    target => binary()
+}.
+
+-doc "Check the required callbacks and adapter ownership setting.".
 -spec valid(term()) -> boolean().
 valid(null) ->
     true;
@@ -48,9 +73,11 @@ valid(#{driver := Driver} = Definition) when is_map(Driver) ->
 valid(_) ->
     false.
 
+-doc "Start a linked worker for a single adapter attempt.".
 -spec start_link(map(), definition()) -> {ok, pid()} | {error, term()}.
 start_link(Startup, Definition) -> proc_lib:start_link(?MODULE, init, [Startup, Definition]).
 
+-doc "Monitor the parent before invoking the adapter.".
 -spec init(map(), definition()) -> no_return().
 init(
     #{
@@ -100,6 +127,8 @@ init(
             exit({shutdown, {adapter_failure, Class, Frames}})
     end.
 
+%% Process pull and cancellation messages for the active session.
+-spec loop(state()) -> no_return().
 loop(State) ->
     receive
         {'$gen_call', From, {stream_info, Stream}} ->
@@ -158,6 +187,8 @@ loop(State) ->
             loop(State)
     end.
 
+%% Submit headers and the initial body to the adapter.
+-spec request(#{flow := term(), atom() => term()}, term(), state()) -> state().
 request(Details, Body, #{session := undefined, closed := false} = State) ->
     put('$adapter_reply', {maps:get(to, Details), maps:get(stream, Details)}),
     atomics:put(maps:get(cancel_flag, State), 1, 0),
@@ -188,6 +219,8 @@ request(Details, _, State) ->
         {gun_error, self(), maps:get(stream, Details), {badstate, "Adapter is not reusable"}},
     State.
 
+%% Pass an upload chunk and its completion flag to the adapter.
+-spec send_data(binary(), fin | nofin, state()) -> state().
 send_data(Bytes, Fin, #{session := Session} = State) when Session =/= undefined ->
     case invoke(send, [Session, Bytes, Fin, control(State)], State) of
         ok when Fin =:= nofin -> State;
@@ -215,6 +248,8 @@ send_data(Bytes, Fin, #{session := Session} = State) when Session =/= undefined 
 send_data(_, _, State) ->
     failed(State).
 
+%% Request the next response event when flow permits.
+-spec pull(state()) -> state().
 pull(#{session := undefined} = State) ->
     State;
 pull(#{flow := 0} = State) ->
@@ -236,6 +271,8 @@ pull(#{session := Session} = State) ->
             failed(State)
     end.
 
+%% Report adapter failure without exposing its private state.
+-spec failed(state()) -> state().
 failed(State) ->
     _ =
         case maps:find(to, State) of
@@ -244,6 +281,8 @@ failed(State) ->
         end,
     cleanup(State).
 
+%% Release the adapter session when the attempt finishes.
+-spec cleanup(state()) -> state().
 cleanup(#{session := undefined} = State) ->
     State;
 cleanup(#{closed := true} = State) ->
@@ -261,6 +300,7 @@ cleanup(#{session := Session} = State) ->
             State#{closed := true}
     end.
 
+%% Stop the attempt and clean up its session.
 -spec stop(map()) -> no_return().
 stop(#{closed := true}) ->
     exit(normal);
@@ -270,6 +310,8 @@ stop(State) ->
         #{closed := true} -> exit(normal)
     end.
 
+%% Expose cancellation and budget checks to the adapter.
+-spec control(state()) -> control().
 control(#{startup := Startup, cancel_flag := Flag, parent := Parent}) ->
     #{
         deadline => maps:get(total_deadline, Startup, infinity),
@@ -293,6 +335,8 @@ control(#{startup := Startup, cancel_flag := Flag, parent := Parent}) ->
         end
     }.
 
+%% Invoke a driver operation and validate its reply.
+-spec invoke(start | send | next | response | cancel | await_closed, [term()], state()) -> term().
 invoke(Name, Arguments, #{driver := Driver} = State) ->
     Stop =
         case Name of
@@ -316,10 +360,15 @@ invoke(Name, Arguments, #{driver := Driver} = State) ->
             end
     end.
 
+%% Report the adapter's HTTP status to the coordinator.
+-spec status(active | clean | unconfirmed, state()) -> ok.
 status(Status, #{startup := #{adapter_parent := Parent, coordinator_pid := Coordinator}}) ->
     %% Acknowledgement precedes first send and EOF/error delivery. Signals from
     %% the worker and driver must not race cleanup proof in the coordinator.
     ok = gen_server:call(Coordinator, {adapter_state, Parent, Status}, infinity).
 
+%% Record an attempt phase transition for timeout accounting.
+-spec phase(write, start | stop, #{to := pid(), stream := reference(), atom() => term()}) ->
+    {http_phase, pid(), reference(), write, start | stop, integer()}.
 phase(Phase, Action, #{to := To, stream := Stream}) ->
     To ! {http_phase, self(), Stream, Phase, Action, erlang:monotonic_time(millisecond)}.

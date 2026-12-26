@@ -40,6 +40,7 @@ explicit schema/application-validator mapping. No tool execution or file convers
     parse_options/0
 ]).
 
+-doc "Request fields for the parse operation, separate from transport settings.".
 -type parse_params() :: #{
     atom() | binary() =>
         openai_request:json_value()
@@ -49,6 +50,7 @@ explicit schema/application-validator mapping. No tool execution or file convers
         | openai_parsing:validator()
         | [map()]
 }.
+-doc "Response mode and per-request options for structured output parsing.".
 -type parse_options() :: #{
     response_mode => parsed_responses | {raw, parsed_responses},
     extra_headers => openai_request:headers() | null | undefined,
@@ -61,7 +63,10 @@ explicit schema/application-validator mapping. No tool execution or file convers
     body_limits => openai_body:limits()
 }.
 
--doc "Buffered structured parsing: text_format supplies schema/validator; output_parser overrides only local parsing.".
+-doc """
+Buffered structured parsing: text_format supplies schema/validator; output_parser overrides
+only local parsing. Equivalent to `parse(Client, Params, #{})`.
+""".
 -spec parse(openai:client(), parse_params()) -> openai_parsing:result().
 parse(Client, Params) ->
     parse(Client, Params, #{}).
@@ -80,6 +85,10 @@ parse(Client, Params, Options) ->
 -type text_config() :: #{
     binary() => openai_request:json_value() | omit | undefined | typed_object()
 }.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `access_programs`, `background`, `background_options`, `storage_routing`.
+""".
 -type create_params() :: #{
     access_programs => optional(typed_object()),
     background => optional(boolean() | null),
@@ -117,8 +126,11 @@ parse(Client, Params, Options) ->
     truncation => optional(binary() | null),
     user => optional(binary())
 }.
+-doc "Per-call settings for the create operation.".
 -type create_options() :: model_options(responses).
+-doc "Per-call settings for the compact operation.".
 -type compact_options() :: model_options(compaction).
+-doc "Per-call settings for the model operation.".
 -type model_options(Mode) :: #{
     stream_limits => openai_sse:limits(),
     response_mode => Mode | {raw, Mode} | {body, Mode},
@@ -131,6 +143,7 @@ parse(Client, Params, Options) ->
     max_retries => non_neg_integer() | undefined,
     follow_redirects => boolean()
 }.
+-doc "Successful responses operation in the requested response mode or a public error.".
 -type result() ::
     {ok,
         openai_body:body()
@@ -138,12 +151,20 @@ parse(Client, Params, Options) ->
         | openai_stream:stream()
         | openai_request:json_value()}
     | {error, openai:error()}.
+-doc """
+Request fields for the retrieve operation, separate from transport settings. Supported keys
+include `include`, `include_obfuscation`, `starting_after`, `stream`.
+""".
 -type retrieve_params() :: #{
     include => optional([binary()] | null),
     include_obfuscation => optional(boolean() | null),
     starting_after => optional(integer() | null),
     stream => optional(boolean() | null)
 }.
+-doc """
+Request fields for the compact operation, separate from transport settings. Required keys
+include `model`.
+""".
 -type compact_params() :: #{
     reasoning => optional(typed_object() | null),
     safety_identifier => optional(binary() | null),
@@ -158,6 +179,10 @@ parse(Client, Params, Options) ->
     prompt_cache_retention => optional(binary() | null),
     service_tier => optional(binary() | null)
 }.
+-doc """
+Per-call settings for the delete operation. Supported keys include `response_mode`,
+`body_limits`, `extra_headers`, `extra_query`.
+""".
 -type delete_options() :: #{
     response_mode => none | {raw, none} | {body, none},
     body_limits => openai_body:limits(),
@@ -169,6 +194,7 @@ parse(Client, Params, Options) ->
     max_retries => non_neg_integer() | undefined,
     follow_redirects => boolean()
 }.
+-doc "Outcome of deleting a stored response using the requested response mode.".
 -type delete_result() ::
     {ok, null | openai_response:response() | openai_body:body()} | {error, openai:error()}.
 
@@ -202,7 +228,10 @@ create(Client, Params, Options) ->
             Error
     end.
 
--doc "High-level Responses stream; typed text_format schema and validator are application supplied.".
+-doc """
+High-level Responses stream; typed text_format schema and validator are application supplied.
+Equivalent to `stream(Client, Params, #{})`.
+""".
 -spec stream(openai:client(), map()) -> {ok, openai_stream:stream()} | {error, openai:error()}.
 stream(Client, Params) ->
     stream(Client, Params, #{}).
@@ -213,12 +242,18 @@ stream(Client, Params) ->
 stream(Client, Params, Options) ->
     openai_responses_stream:open(Client, Params, Options).
 
--doc "Retrieve a buffered stored Response; shorthand for retrieve(Client, ID, #{}, #{}).".
+-doc """
+Retrieve a buffered stored Response; shorthand for retrieve(Client, ID, #{}, #{}). Equivalent
+to `retrieve(Client, ID, #{}, #{})`.
+""".
 -spec retrieve(openai:client(), binary()) -> result().
 retrieve(Client, ID) ->
     retrieve(Client, ID, #{}, #{}).
 
--doc "Retrieve with named query Params and inherited request options.".
+-doc """
+Retrieve with named query Params and inherited request options. Equivalent to `retrieve(Client,
+ID, Params, #{})`.
+""".
 -spec retrieve(openai:client(), binary(), retrieve_params()) -> result().
 retrieve(Client, ID, Params) ->
     retrieve(Client, ID, Params, #{}).
@@ -241,7 +276,10 @@ retrieve(Client, ID, Params, Options) ->
             Error
     end.
 
--doc "Delete a stored Response; successful Python NoneType maps to {ok,null}.".
+-doc """
+Delete a stored Response; successful Python NoneType maps to {ok,null}. Equivalent to
+`delete(Client, ID, #{})`.
+""".
 -spec delete(openai:client(), binary()) -> delete_result().
 delete(Client, ID) ->
     delete(Client, ID, #{}).
@@ -263,7 +301,10 @@ delete(Client, ID, Options) ->
             Error
     end.
 
--doc "Cancel a server-side background Response; shorthand for cancel(Client, ID, #{}).".
+-doc """
+Cancel a server-side background Response; shorthand for cancel(Client, ID, #{}). Equivalent to
+`cancel(Client, ID, #{})`.
+""".
 -spec cancel(openai:client(), binary()) -> result().
 cancel(Client, ID) ->
     cancel(Client, ID, #{}).
@@ -284,7 +325,10 @@ cancel(Client, ID, Options) ->
             Error
     end.
 
--doc "Compact a context using required model (binary or null) and optional named fields.".
+-doc """
+Compact a context using required model (binary or null) and optional named fields. Equivalent
+to `compact(Client, Params, #{})`.
+""".
 -spec compact(openai:client(), compact_params()) -> result().
 compact(Client, Params) ->
     compact(Client, Params, #{}).
@@ -306,6 +350,7 @@ compact(Client, Params, Options) ->
             Error
     end.
 
+%% Validate the response ID and separate query fields from transport options.
 -spec prepare_existing(
     binary(), retrieve_params(), create_options() | delete_options(), retrieve | delete | cancel
 ) ->
@@ -396,6 +441,8 @@ prepare_existing(ID, Params, Options, Method) when
 prepare_existing(_, _, _, _) ->
     failure(invalid_argument).
 
+%% Restrict named retrieval filters and encode supplied query values.
+-spec query_parameter(atom(), term(), map()) -> map().
 query_parameter(Key, Value, Acc) when is_atom(Key) ->
     check_keys(#{Key => Value}, [include, include_obfuscation, starting_after, stream]),
     case {Key, Value} of
@@ -407,6 +454,7 @@ query_parameter(Key, Value, Acc) when is_atom(Key) ->
 query_parameter(_, _, _) ->
     throw(invalid_argument).
 
+%% Build a Responses request using the standard creation fields.
 -spec prepare(create_params(), create_options()) ->
     {ok, openai:verb_options()} | {error, openai:error()}.
 prepare(Params, Options) ->
@@ -496,6 +544,8 @@ prepare_body(Params, Options, Model) when is_map(Params), is_map(Options) ->
 prepare_body(_, _, _) ->
     failure(invalid_argument).
 
+%% Reject unknown named fields before encoding values or applying omission.
+-spec parameter(atom(), term(), map()) -> map().
 parameter(Key, Value, Acc) when is_atom(Key) ->
     case lists:member(Key, names() ++ [personality]) of
         true ->
@@ -510,6 +560,8 @@ parameter(Key, Value, Acc) when is_atom(Key) ->
 parameter(_, _, _) ->
     throw(invalid_argument).
 
+%% Apply a binary extension key, removing it when its value is omit.
+-spec extra(binary(), term(), map()) -> map().
 extra(Key, Value, Acc) when is_binary(Key) ->
     case Value of
         omit -> maps:remove(Key, Acc);
@@ -519,6 +571,8 @@ extra(Key, Value, Acc) when is_binary(Key) ->
 extra(_, _, _) ->
     throw(invalid_argument).
 
+%% Normalize input items and other typed fields according to the parameter name.
+-spec parameter_value(atom(), term()) -> term().
 parameter_value(stream, true) ->
     true;
 parameter_value(input, Items) when is_list(Items) ->
@@ -550,6 +604,8 @@ parameter_value(Key, Value) when
 parameter_value(_, Value) ->
     Value.
 
+%% Transform recognized message entries and retain unrecognized item shapes.
+-spec input_item(openai_request:json_value()) -> openai_request:json_value().
 input_item(#{<<"type">> := <<"message">>} = Item) ->
     typed(Item, #{<<"content">> => content});
 input_item(#{<<"type">> := Type} = Item) when
@@ -571,6 +627,10 @@ input_item(#{<<"role">> := _, <<"content">> := _} = Item) ->
 input_item(Item) ->
     Item.
 
+%% Walk a typed object using the supplied child descriptors.
+-spec typed(openai_request:named_value(), #{
+    binary() => content | format | reasoning_experimental | reasoning_persistent
+}) -> term().
 typed(Value, Children) when is_map(Value) ->
     maps:fold(
         fun
@@ -589,6 +649,8 @@ typed(Value, Children) when is_map(Value) ->
 typed(Value, _) ->
     Value.
 
+%% Select the transformation for a nested content or reasoning field.
+-spec nested(term(), atom()) -> term().
 nested(Value, reasoning_experimental) ->
     typed(Value, #{<<"persistent">> => reasoning_persistent});
 nested(Value, reasoning_persistent) ->
@@ -606,6 +668,8 @@ nested(Value, format) ->
 nested(Value, _) ->
     Value.
 
+%% Fall back only for null and undefined values.
+-spec absent(Value, undefined | [] | #{}) -> Value | undefined | [] | #{}.
 absent(null, Default) ->
     Default;
 absent(undefined, Default) ->
@@ -613,6 +677,8 @@ absent(undefined, Default) ->
 absent(Value, _) ->
     Value.
 
+%% Reject any option outside the operation’s allowlist.
+-spec check_keys(map(), nonempty_list(atom())) -> ok.
 check_keys(Options, Allowed) ->
     case
         lists:all(
@@ -626,6 +692,8 @@ check_keys(Options, Allowed) ->
         false -> throw(unsupported_option)
     end.
 
+%% Select accepted request fields for creation, compaction or token counting.
+-spec body_names(compaction | input_token_count | responses) -> [atom(), ...].
 body_names(responses) ->
     names();
 body_names(compaction) ->
@@ -659,6 +727,8 @@ body_names(input_token_count) ->
         truncation
     ].
 
+%% Enumerate the named parameters accepted by response creation.
+-spec names() -> [atom(), ...].
 names() ->
     [
         background_options,
@@ -698,6 +768,9 @@ names() ->
         user
     ].
 
+%% Distinguish invalid arguments from unsupported Responses options.
+-spec failure(invalid_argument | unsupported_option) ->
+    {error, #{kind := invalid_argument | unsupported_option, message := <<_:328>>}}.
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Invalid or unsupported Responses argument">>}}.
 

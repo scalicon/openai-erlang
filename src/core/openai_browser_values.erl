@@ -10,6 +10,7 @@
 -type observation() :: #{binary() => boolean() | [map()] | non_neg_integer()}.
 -type projected_state() :: #{binary() => [map()] | observation()}.
 
+-doc "Validate the driver's current browser snapshot against the configured policy.".
 -spec state(term(), null | map()) -> projected_state().
 state(Value, Previous) when is_map(Value) ->
     Tabs = maps:get(<<"tabs">>, Value, invalid),
@@ -45,6 +46,8 @@ state(Value, Previous) when is_map(Value) ->
 state(_, _) ->
     invalid().
 
+%% Check the referenced tab and its current identity.
+-spec tab(#{binary() => term()}, boolean()) -> #{binary() => term()}.
 tab(#{<<"id">> := ID, <<"title">> := Title, <<"url">> := URL, <<"active">> := Active}, Modern) ->
     need(
         text(
@@ -70,6 +73,7 @@ tab(#{<<"id">> := ID, <<"title">> := Title, <<"url">> := URL, <<"active">> := Ac
 tab(_, _) ->
     invalid().
 
+-doc "Validate the target origin before allowing driver access.".
 -spec origin(binary(), boolean()) -> binary().
 origin(<<"about:blank">>, _) ->
     <<"about:blank">>;
@@ -123,6 +127,8 @@ origin(URL, Modern) ->
         error:badarg -> invalid()
     end.
 
+%% Validate DNS labels or an IP literal before accepting the navigation host.
+-spec modern_host(binary()) -> binary().
 modern_host(Host) ->
     case binary:match(Host, <<":">>) of
         nomatch ->
@@ -158,6 +164,8 @@ modern_host(Host) ->
             end
     end.
 
+%% Validate the observation supplied by the browser driver.
+-spec observation(#{binary() => term()}) -> observation().
 observation(#{
     <<"version">> := 1,
     <<"sequence">> := Sequence,
@@ -184,6 +192,8 @@ observation(#{
 observation(_) ->
     invalid().
 
+%% Compare the latest browser state with the previous snapshot.
+-spec change(#{binary() => term()}, non_neg_integer()) -> map().
 change(#{<<"type">> := Kind, <<"sequence">> := Position, <<"tab_id">> := Tab} = Value, Position) ->
     need(counter(Position)),
     Nullable = lists:member(Kind, [<<"navigation_refused">>, <<"download">>]),
@@ -211,11 +221,16 @@ change(#{<<"type">> := Kind, <<"sequence">> := Position, <<"tab_id">> := Tab} = 
 change(_, _) ->
     invalid().
 
+%% Validate a selected field against its supported values.
+-spec enum_field(#{binary() => term()}, #{binary() => term()}, binary(), nonempty_list(binary())) ->
+    map().
 enum_field(Base, Value, Key, Choices) ->
     Field = maps:get(Key, Value, invalid),
     need(lists:member(Field, Choices)),
     Base#{Key => Field}.
 
+%% Reject observations that move backwards in version.
+-spec monotonic_observation(null | observation(), null | observation()) -> ok.
 monotonic_observation(null, _) ->
     ok;
 monotonic_observation(_, null) ->
@@ -236,6 +251,7 @@ monotonic_observation(Previous, Current) ->
             )
     ).
 
+-doc "Validate a member's return value before exposing it as tool output.".
 -spec result(binary(), term()) -> term().
 result(Member, Value) ->
     case lists:member(Member, openai_browser_schema:rich_reads()) of
@@ -263,6 +279,8 @@ result(Member, Value) ->
             end
     end.
 
+%% Build the permitted observation report for this operation.
+-spec report(binary(), null | binary() | map()) -> null | binary() | map().
 report(Member, Value) when Value =:= null; is_binary(Value) ->
     need(Member =/= <<"read_page_scoped">> andalso Member =/= <<"read_diagnostics">>),
     need(Value =:= null orelse text(Value, infinity, true)),
@@ -322,6 +340,8 @@ report(
 report(_, _) ->
     invalid().
 
+%% Select the reportable fields of an observed element.
+-spec element_report(#{binary() => term()}) -> #{binary() => term()}.
 element_report(#{<<"ref">> := Ref, <<"role">> := Role, <<"label">> := Label} = Value) ->
     need(text(Ref, 256, false) andalso text(Label, 256, false)),
     need(
@@ -362,6 +382,8 @@ element_report(#{<<"ref">> := Ref, <<"role">> := Role, <<"label">> := Label} = V
 element_report(_) ->
     invalid().
 
+%% Apply the configured reporting option or its default.
+-spec option(#{binary() => term()}, binary()) -> map().
 option(#{<<"label">> := Label, <<"value">> := Value} = Raw, Role) ->
     need(text(Label, 256, false) andalso text(Value, 512, true)),
     Base = #{<<"label">> => Label, <<"value">> => Value},
@@ -375,12 +397,16 @@ option(#{<<"label">> := Label, <<"value">> := Value} = Raw, Role) ->
 option(_, _) ->
     invalid().
 
+%% Validate the scope of a browser reference.
+-spec scope(#{binary() => term()}) -> #{binary() => term()}.
 scope(#{<<"ref">> := Ref, <<"label">> := Label}) ->
     need(text(Ref, 256, false) andalso text(Label, 256, false)),
     #{<<"ref">> => Ref, <<"label">> => Label};
 scope(_) ->
     invalid().
 
+%% Check screenshot data before including it in a result.
+-spec image(#{binary() => term()}) -> #{binary() => term()}.
 image(#{<<"type">> := <<"input_image">>} = Value) ->
     Keys = [
         <<"type">>, <<"image_url">>, <<"file_id">>, <<"detail">>, <<"prompt_cache_breakpoint">>
@@ -398,6 +424,8 @@ image(#{<<"type">> := <<"input_image">>} = Value) ->
 image(_) ->
     invalid().
 
+%% Validate the file grant result without exposing unrelated files.
+-spec file_result(#{binary() => term()}) -> #{binary() => term()}.
 file_result(
     #{<<"version">> := 1, <<"status">> := Status, <<"effect">> := Effect, <<"cleanup">> := Cleanup} =
         Value
@@ -417,9 +445,13 @@ file_result(
 file_result(_) ->
     invalid().
 
+%% Require a nonblank identifier or label.
+-spec nonblank(openai_request:json_value()) -> boolean().
 nonblank(Value) ->
     text(Value, infinity, false) andalso string:trim(Value) =/= <<>>.
 
+%% Apply the field's text validation and length policy.
+-spec text(openai_request:json_value(), timeout(), boolean()) -> boolean().
 text(Value, Limit, Empty) when is_binary(Value) ->
     (Empty orelse byte_size(Value) > 0) andalso
         (Limit =:= infinity orelse byte_size(Value) =< Limit) andalso
@@ -427,6 +459,8 @@ text(Value, Limit, Empty) when is_binary(Value) ->
 text(_, _, _) ->
     false.
 
+%% Trim text at the configured reporting limit.
+-spec truncate(binary(), 1024) -> binary().
 truncate(Value, Limit) when byte_size(Value) =< Limit ->
     Value;
 truncate(Value, Limit) ->
@@ -436,14 +470,19 @@ truncate(Value, Limit) ->
         {error, _, _} -> invalid()
     end.
 
+%% Check a nonnegative version or counter.
+-spec counter(openai_request:json_value()) -> boolean().
 counter(Value) ->
     is_integer(Value) andalso Value >= 0 andalso Value =< 9007199254740991.
 
+%% Reject a failed browser value check.
+-spec need(true) -> ok.
 need(true) ->
     ok;
 need(false) ->
     invalid().
 
+%% Return a sanitized invalid browser value failure.
 -spec invalid() -> no_return().
 invalid() ->
     throw(browser_invalid_report).

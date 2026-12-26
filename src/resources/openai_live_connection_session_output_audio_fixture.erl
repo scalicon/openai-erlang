@@ -9,6 +9,10 @@
 
 -export_type([play_params/0]).
 
+-doc """
+Request fields for the play operation, separate from transport settings. Required keys include
+`audio`.
+""".
 -type play_params() :: #{
     audio := openai_request:named_value(), event_id => openai_request:named_value()
 }.

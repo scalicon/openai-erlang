@@ -3,16 +3,24 @@
 
 -module(openai_beta_chatkit_threads).
 
--moduledoc "Finite beta.chatkit.threads resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on beta.chatkit.threads: delete, list, list_items, retrieve. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([delete/2, delete/3, list/2, list/3, list_items/3, list_items/4, retrieve/2, retrieve/3]).
 
 -export_type([options/0, list_params/0, list_items_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Wire enum values: ["asc", "desc"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`before`, `limit`, `order`, `user`.
+""".
 -type list_params() :: #{
     'after' => binary() | omit | undefined,
     before => binary() | omit | undefined,
@@ -23,6 +31,10 @@
 }.
 %% Wire enum values: ["asc", "desc"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the list items operation, separate from transport settings. Supported keys
+include `before`, `limit`, `order`.
+""".
 -type list_items_params() :: #{
     'after' => binary() | omit | undefined,
     before => binary() | omit | undefined,
@@ -31,11 +43,15 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `delete(Client, ThreadId, #{})`.".
 -spec delete(openai:client(), binary()) -> openai:result().
 delete(Client, ThreadId) ->
     delete(Client, ThreadId, #{}).
 
--doc "DELETE /chatkit/threads/{thread_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`DELETE /chatkit/threads/{thread_id}`. Use bearer authentication. In Body mode, close the
+handle after use.
+""".
 -spec delete(openai:client(), binary(), options()) -> openai:result().
 delete(Client, ThreadId, Options) ->
     openai_request:resource_call(
@@ -58,11 +74,15 @@ delete(Client, ThreadId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `list(Client, Params, #{})`.".
 -spec list(openai:client(), list_params()) -> openai_page:result().
 list(Client, Params) ->
     list(Client, Params, #{}).
 
--doc "GET /chatkit/threads; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /chatkit/threads`. Use bearer authentication. Fetch one page without prefetching
+subsequent pages. In Body mode, close the handle after use.
+""".
 -spec list(openai:client(), list_params(), options()) -> openai_page:result().
 list(Client, Params, Options) ->
     openai_request:resource_call(
@@ -85,11 +105,15 @@ list(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `list_items(Client, ThreadId, Params, #{})`.".
 -spec list_items(openai:client(), binary(), list_items_params()) -> openai_page:result().
 list_items(Client, ThreadId, Params) ->
     list_items(Client, ThreadId, Params, #{}).
 
--doc "GET /chatkit/threads/{thread_id}/items; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /chatkit/threads/{thread_id}/items`. Use bearer authentication. Fetch one page without
+prefetching subsequent pages. In Body mode, close the handle after use.
+""".
 -spec list_items(openai:client(), binary(), list_items_params(), options()) -> openai_page:result().
 list_items(Client, ThreadId, Params, Options) ->
     openai_request:resource_call(
@@ -113,11 +137,15 @@ list_items(Client, ThreadId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `retrieve(Client, ThreadId, #{})`.".
 -spec retrieve(openai:client(), binary()) -> openai:result().
 retrieve(Client, ThreadId) ->
     retrieve(Client, ThreadId, #{}).
 
--doc "GET /chatkit/threads/{thread_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /chatkit/threads/{thread_id}`. Use bearer authentication. In Body mode, close the handle
+after use.
+""".
 -spec retrieve(openai:client(), binary(), options()) -> openai:result().
 retrieve(Client, ThreadId, Options) ->
     openai_request:resource_call(

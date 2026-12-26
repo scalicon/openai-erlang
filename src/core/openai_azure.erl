@@ -10,6 +10,7 @@
 
 -export_type([options/0]).
 
+-doc "Azure routing, authentication and shared HTTP client settings.".
 -type options() :: #{
     azure_endpoint => binary() | null | undefined,
     azure_deployment => binary() | null | undefined,
@@ -125,10 +126,12 @@ copy(Client, Options) ->
         })
     end).
 
+-doc "Copy the client while preserving its HTTP context and Azure routing defaults.".
 -spec with_options(openai:client(), options()) -> {ok, openai:client()} | {error, openai:error()}.
 with_options(Client, Options) ->
     copy(Client, Options).
 
+%% Resolve endpoint, deployment and API version before constructing common client options.
 -spec configuration(options()) -> {definition(), openai:options()}.
 configuration(Options0) ->
     validate(Options0),
@@ -198,6 +201,7 @@ configuration(Options0) ->
     Common = (common(Options))#{default_query => Query#{<<"api-version">> => Version}},
     {Definition, Common}.
 
+%% Choose the API key, AD token or token provider and reject conflicting sources.
 -spec auth(options()) -> auth_source().
 auth(Options) ->
     Keys = [api_key, azure_ad_token, azure_ad_token_provider],
@@ -216,6 +220,7 @@ auth(Options) ->
             source(Key, Value)
     end.
 
+%% Build a credential source for the selected Azure authentication method.
 -spec source(
     api_key | azure_ad_token | azure_ad_token_provider, binary() | fun(() -> binary()) | null
 ) -> auth_source().
@@ -234,6 +239,7 @@ source(Key, Value) when Key =:= api_key; Key =:= azure_ad_token ->
 source(_, _) ->
     throw(invalid).
 
+%% Collect authentication overrides for client copies.
 -spec source_options(auth_source()) -> options().
 source_options(#{type := token_provider, header := Header, callback := Callback}) ->
     Key =
@@ -263,6 +269,7 @@ prepare(Definition, Config, Request) ->
             {error, #{kind => invalid_argument, message => <<"Invalid Azure deployment model">>}}
     end.
 
+%% Insert the deployment segment only for eligible API paths without an existing deployment.
 -spec route(definition(), openai_client:config(), openai_request:prepared()) ->
     {binary(), openai_request:prepared()}.
 route(
@@ -303,6 +310,7 @@ route(
             {Base, Request}
     end.
 
+%% Apply Azure credentials without overwriting explicit authentication headers.
 -doc false.
 -spec authorize(definition(), openai_request:wire(), binary(), openai_request:prepared()) ->
     {ok, openai_request:wire()} | {error, openai:error()}.
@@ -355,6 +363,7 @@ authorize(
             }}
     end.
 
+%% Strip Azure-specific keys before common client validation.
 -spec common(options()) -> openai:options().
 common(Options) ->
     maps:without(
@@ -373,6 +382,7 @@ common(Options) ->
         Options
     ).
 
+%% Check mutually exclusive endpoints and unsupported identity settings.
 -spec validate(map()) -> ok.
 validate(Options) ->
     openai_provider_client:validate(
@@ -388,14 +398,17 @@ validate(Options) ->
         ]
     ).
 
+%% Equivalent to `openai_provider_client:clean(Options)`.
 -spec clean(map()) -> map().
 clean(Options) ->
     openai_provider_client:clean(Options).
 
+%% Resolve an option before its environment variable and fallback.
 -spec fallback(api_version | azure_endpoint, options(), string()) -> binary() | null.
 fallback(Key, Options, Variable) ->
     maps:get(Key, Options, env(Variable)).
 
+%% Read an optional environment setting as UTF-8.
 -spec env(string()) -> binary() | null.
 env(Variable) ->
     case os:getenv(Variable) of
@@ -403,15 +416,18 @@ env(Variable) ->
         Value -> unicode:characters_to_binary(Value)
     end.
 
+%% Reject malformed Unicode in Azure configuration.
 -spec utf8(binary()) -> ok.
 utf8(Value) ->
     check(is_binary(Value) andalso unicode:characters_to_binary(Value) =:= Value).
 
+%% Require a nonempty binary option.
 -spec text(binary()) -> ok.
 text(Value) ->
     utf8(Value),
     check(byte_size(Value) > 0).
 
+%% Validate the endpoint before constructing a deployment URL.
 -spec url(binary()) -> binary().
 url(Value) ->
     utf8(Value),
@@ -424,6 +440,7 @@ check(true) ->
 check(false) ->
     throw(invalid).
 
+%% Convert invalid Azure options into a safe argument error.
 -spec protect(fun(() -> {ok, openai:client()} | {error, openai:error()})) ->
     {ok, openai:client()} | {error, openai:error()}.
 protect(Fun) ->

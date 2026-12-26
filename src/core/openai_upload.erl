@@ -44,6 +44,7 @@
     files := [{binary(), part()}]
 }.
 
+-doc "Upload callbacks and optional length and rewind support.".
 -type producer() :: #{
     open := fun(() -> {ok, term()} | {error, term()}),
     next := fun(
@@ -53,19 +54,23 @@
     reset => fun((term()) -> {ok, term()} | {error, term(), term()}),
     length => non_neg_integer()
 }.
+-doc "Bytes, file source or producer supplying upload data.".
 -type source() ::
     binary() | {path, file:filename_all()} | {file, file:filename_all()} | {producer, producer()}.
+-doc "File data and optional multipart filename and content metadata.".
 -type part() ::
     source()
     | {binary() | null, source()}
     | {binary() | null, source(), binary() | null}
     | {binary() | null, source(), binary() | null, [{binary(), binary()}]}.
+-doc "Multipart framing and sources prepared before network transmission.".
 -type plan() :: #{
     upload_segments := [source()],
     upload_content_type := binary() | undefined,
     upload_files => [{binary(), part()}],
     upload_form => openai_request:json_value() | omit | undefined
 }.
+-doc "Opened upload state for an admitted request.".
 -type ready() :: #{
     upload_pid := pid(),
     upload_length := non_neg_integer() | undefined,
@@ -73,6 +78,7 @@
     upload_hash := binary() | undefined,
     upload_content_type := binary() | undefined
 }.
+-doc "Body representation accepted by the upload pipeline.".
 -type body() :: binary() | plan() | ready().
 
 -define(CHUNK, 65536).
@@ -134,6 +140,7 @@ encode_fields(Body, Extra, #{encodings := Encodings, raw_field := RawField, file
         _:_ -> failure(invalid_argument)
     end.
 
+%% Prepare a replay plan before opening any upload source.
 -doc false.
 -spec plan(map()) -> plan().
 plan(#{files := Files} = Request) ->
@@ -146,6 +153,7 @@ plan(#{body := Source}) ->
     ok = valid_source(Source),
     #{upload_segments => [Source], upload_content_type => undefined}.
 
+-doc "Set up request framing and body handling for the selected plan.".
 -spec configure(plan(), [{binary(), binary()}]) -> plan().
 configure(#{upload_files := [], upload_form := Form}, Headers) ->
     case lists:keyfind(<<"content-type">>, 1, Headers) of
@@ -170,6 +178,9 @@ configure(#{upload_files := Files, upload_form := Form}, Headers) ->
 configure(Plan, _) ->
     Plan.
 
+%% Assemble multipart fields and file sources around a common boundary.
+-spec multipart(openai_request:json_value() | undefined | omit, [{binary(), part()}], binary()) ->
+    plan().
 multipart(Data, Files, Boundary) ->
     Fields =
         case Data of
@@ -215,6 +226,7 @@ multipart(Data, Files, Boundary) ->
 
 %% Python groups repeated flattened keys before HTTPX. An initial empty value
 %% is replaced because its serializer tests the existing string's truthiness.
+-spec form_pairs([{binary() | string(), binary() | string() | true}]) -> [{binary(), binary()}].
 form_pairs(Pairs) ->
     {Order, Values} = lists:foldl(
         fun({K, V}, {Keys, Map}) ->
@@ -236,6 +248,8 @@ form_pairs(Pairs) ->
      || K <- Order
     ]).
 
+%% Validate or generate the delimiter for this multipart body.
+-spec boundary(openai_request:headers()) -> binary().
 boundary(Headers) ->
     CT = [V || {K, V} <- Headers, string:lowercase(K) =:= <<"content-type">>, is_binary(V)],
     case CT of
@@ -263,9 +277,13 @@ boundary(Headers) ->
             random_boundary()
     end.
 
+%% Generate a fresh multipart boundary for a request.
+-spec random_boundary() -> <<_:256>>.
 random_boundary() ->
     binary:encode_hex(crypto:strong_rand_bytes(16), lowercase).
 
+%% Construct one multipart section with its disposition and content headers.
+-spec part(binary(), part(), binary()) -> [source()].
 part(Name, Value, Boundary) ->
     true = is_binary(Name),
     {Filename, Source, Mime0, Extra} =
@@ -330,6 +348,8 @@ part(Name, Value, Boundary) ->
     ]),
     [Head, Source, <<"\r\n">>].
 
+%% Escape a value for a quoted multipart header.
+-spec quote(binary()) -> binary().
 quote(Bin) ->
     true = is_binary(Bin),
     Bin = unicode:characters_to_binary(Bin, utf8, utf8),
@@ -343,6 +363,8 @@ quote(Bin) ->
      || <<C>> <= Bin
     ]).
 
+%% Check a producer definition before invoking any callbacks.
+-spec valid_source(source()) -> ok.
 valid_source(B) when is_binary(B) ->
     ok;
 valid_source({Tag, Path}) when Tag =:= path; Tag =:= file ->
@@ -364,6 +386,7 @@ valid_source({producer, Spec}) when is_map(Spec) ->
             (is_integer(maps:get(length, Spec)) andalso maps:get(length, Spec) >= 0),
     ok.
 
+-doc "Start the upload worker for the current attempt.".
 -spec start(plan(), boolean()) -> {pid(), reference(), reference()}.
 start(Plan, NeedHash) ->
     Parent = self(),
@@ -376,6 +399,9 @@ start(Plan, NeedHash) ->
     ),
     {Pid, Monitor, Tag}.
 
+%% Own the upload sources and close them when the worker exits.
+-spec worker(pid(), reference(), plan(), boolean()) ->
+    ok | failed | source_failed | {upload_closed, pid(), reference(), ok | failed | source_failed}.
 worker(Parent, Tag, #{upload_segments := Segments, upload_content_type := CT}, NeedHash) ->
     ParentM = monitor(process, Parent),
     put(upload_opened, []),
@@ -435,6 +461,8 @@ worker(Parent, Tag, #{upload_segments := Segments, upload_content_type := CT}, N
             end
     end.
 
+%% Acquire a source and retain its cleanup state.
+-spec open_source(source()) -> opened_source().
 open_source(B) when is_binary(B) ->
     B;
 open_source({path, Path}) ->
@@ -453,6 +481,8 @@ open_source({producer, Spec}) ->
     put(upload_opened, [{producer, Spec, Ref} | get(upload_opened)]),
     {opened_producer, Spec, Ref}.
 
+%% Determine whether the source declares a byte length.
+-spec source_length(opened_source()) -> non_neg_integer() | undefined.
 source_length(B) when is_binary(B) ->
     byte_size(B);
 source_length({opened_file, _, Size}) ->
@@ -460,11 +490,15 @@ source_length({opened_file, _, Size}) ->
 source_length({opened_producer, Spec, _}) ->
     maps:get(length, Spec, undefined).
 
+%% Check whether the producer can be rewound for another attempt.
+-spec can_reset(opened_source()) -> boolean().
 can_reset({opened_producer, Spec, _}) ->
     maps:is_key(reset, Spec);
 can_reset(_) ->
     true.
 
+%% Rewind all opened sources before replay.
+-spec reset_sources([opened_source()]) -> ok.
 reset_sources(Sources) ->
     lists:foreach(
         fun
@@ -485,6 +519,7 @@ reset_sources(Sources) ->
         Sources
     ).
 
+%% Process the ordered sources for this attempt.
 -spec run_sources(source_owner(), [opened_source()], boolean()) -> ok.
 run_sources(#{parent_pid := Parent, parent_monitor := ParentM, control_ref := Tag}, Sources, Sent) ->
     Token = get(upload_transport_tag),
@@ -508,6 +543,7 @@ run_sources(#{parent_pid := Parent, parent_monitor := ParentM, control_ref := Ta
             )
     end.
 
+%% Advance through multipart sources in wire order.
 -spec source_loop(source_owner(), [opened_source()], boolean()) -> ok.
 source_loop(#{parent_pid := Parent, parent_monitor := ParentM, control_ref := Tag}, Sources, Sent) ->
     receive
@@ -587,6 +623,7 @@ source_loop(#{parent_pid := Parent, parent_monitor := ParentM, control_ref := Ta
             close_sources()
     end.
 
+%% Pull from one source until completion or cancellation.
 -spec stream_source(opened_source(), send_channel(), non_neg_integer()) -> ok.
 stream_source(
     B, #{gun_pid := Gun, stream_ref := Stream, parent_pid := Parent, control_ref := Tag}, _
@@ -648,6 +685,8 @@ stream_source(
             end
     end.
 
+%% Check that a zero-length source produces no bytes.
+-spec validate_zero([opened_source()]) -> ok.
 validate_zero(Sources) ->
     lists:foreach(
         fun
@@ -661,6 +700,8 @@ validate_zero(Sources) ->
         Sources
     ).
 
+%% Read and validate the producer's next result.
+-spec read_source(opened_source()) -> eof | {ok, binary() | string()}.
 read_source({opened_file, IO, _}) ->
     case file:read(IO, ?CHUNK) of
         eof -> eof;
@@ -679,6 +720,7 @@ read_source({opened_producer, Spec, Ref}) ->
             error(source_failed)
     end.
 
+%% Validate a chunk against the remaining source length.
 -spec chunk(binary(), send_channel()) -> ok.
 chunk(B, #{gun_pid := Gun, stream_ref := Stream, parent_pid := Parent, control_ref := Tag}) ->
     check_pause(Parent, Tag),
@@ -700,12 +742,16 @@ chunk(B, #{gun_pid := Gun, stream_ref := Stream, parent_pid := Parent, control_r
     Parent ! {upload_progress, self(), Tag},
     ok.
 
+%% Check for a pause request before pulling more bytes.
+-spec check_pause(pid(), reference()) -> ok.
 check_pause(Parent, Tag) ->
     receive
         {upload_pause, Parent, Tag} -> throw({upload_paused, get(upload_transport_tag)})
     after 0 -> ok
     end.
 
+%% Wait for permission to continue producing upload data.
+-spec barrier(pid(), reference() | [reference()], boolean()) -> ok.
 barrier(Gun, Stream, AllowClosed) ->
     Result =
         try
@@ -719,6 +765,8 @@ barrier(Gun, Stream, AllowClosed) ->
         _ -> throw({upload_transport_failed, get(upload_transport_tag)})
     end.
 
+%% Compute the request digest across the opened sources.
+-spec hash_sources([opened_source()], crypto:hash_state()) -> crypto:hash_state().
 hash_sources([], H) ->
     H;
 hash_sources([B | Rest], H) when is_binary(B) ->
@@ -729,6 +777,8 @@ hash_sources([S | Rest], H) ->
         {ok, B} -> hash_sources([S | Rest], crypto:hash_update(H, B))
     end.
 
+%% Release every source acquired by this worker.
+-spec close_sources() -> failed | ok | source_failed.
 close_sources() ->
     Results = [
         try
@@ -759,20 +809,24 @@ close_sources() ->
             failed
     end.
 
+-doc "Deliver one chunk using the attempt's flow control.".
 -spec send(ready(), pid(), gun:stream_ref(), pid()) -> ok.
 send(#{upload_pid := P}, Gun, Stream, Parent) ->
     P ! {upload_send, Parent, Gun, Stream},
     ok.
 
+-doc "Equivalent to `stop(Worker, 2000)`.".
 -spec stop({pid(), reference(), reference()}) -> ok | {error, openai:error()}.
 stop(Worker) ->
     stop(Worker, 2000).
 
+-doc "Ask the worker to rewind for another attempt.".
 -spec reset({pid(), reference(), reference()}) -> ok.
 reset({P, _, Tag}) ->
     P ! {upload_reset, self(), Tag},
     ok.
 
+-doc "Stop the worker and await cleanup under the supplied budget.".
 -spec stop({pid(), reference(), reference()}, non_neg_integer()) -> ok | {error, openai:error()}.
 stop({P, M, Tag}, Budget) ->
     Deadline = erlang:monotonic_time(millisecond) + Budget,
@@ -794,6 +848,8 @@ stop({P, M, Tag}, Budget) ->
     after Budget -> failed_cleanup(P, M, Deadline)
     end.
 
+%% Handle cleanup that could not be confirmed before the deadline.
+-spec failed_cleanup(pid(), reference(), integer()) -> {error, openai:error()}.
 failed_cleanup(P, M, Deadline) ->
     exit(P, kill),
     receive
@@ -801,18 +857,21 @@ failed_cleanup(P, M, Deadline) ->
     after max(0, Deadline - erlang:monotonic_time(millisecond)) -> failure(cleanup_timeout)
     end.
 
+-doc "Check whether all upload components can be sent again.".
 -spec replayable(body()) -> boolean().
 replayable(#{upload_replayable := R}) ->
     R;
 replayable(B) when is_binary(B) ->
     true.
 
+-doc "Select known-length or streaming upload framing.".
 -spec framing(ready()) -> [{binary(), binary()}].
 framing(#{upload_length := undefined}) ->
     [{<<"transfer-encoding">>, <<"chunked">>}];
 framing(#{upload_length := N}) ->
     [{<<"content-length">>, integer_to_binary(N)}].
 
+-doc "Apply the content headers required by the upload plan.".
 -spec headers(ready(), [{binary(), binary()}]) -> [{binary(), binary()}].
 headers(#{upload_content_type := undefined}, H) ->
     H;
@@ -829,11 +888,17 @@ headers(#{upload_content_type := CT}, H) ->
             H
     end.
 
+-doc "Request the payload digest used for signing.".
 -spec hash(binary() | ready()) -> binary().
 hash(B) when is_binary(B) ->
     crypto:hash(sha256, B);
 hash(#{upload_hash := H}) when is_binary(H) ->
     H.
 
+%% Return an upload error without exposing producer state.
+-spec failure(cleanup_timeout | invalid_argument | upload_source_failed) ->
+    {error, #{
+        kind := cleanup_timeout | invalid_argument | upload_source_failed, message := <<_:240>>
+    }}.
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Upload source operation failed">>}}.

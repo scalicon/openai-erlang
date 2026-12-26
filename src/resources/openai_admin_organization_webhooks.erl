@@ -24,8 +24,16 @@
     test_params/0
 ]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `event_types`, `name`, `url`.
+""".
 -type create_params() :: #{
     event_types => [binary()] | omit | undefined,
     name => binary() | omit | undefined,
@@ -33,8 +41,13 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Request fields for the update operation, separate from transport settings.".
 -type update_params() :: create_params().
 
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`limit`, `order`.
+""".
 -type list_params() :: #{
     'after' => binary() | null | omit | undefined,
     limit => integer() | omit | undefined,
@@ -42,21 +55,33 @@
     binary() => openai_request:named_value()
 }.
 
+-doc """
+Request fields for the rotate secret operation, separate from transport settings. Supported
+keys include `keep_old_secret_active_for_24_hours`.
+""".
 -type rotate_secret_params() :: #{
     keep_old_secret_active_for_24_hours => boolean() | omit | undefined,
     binary() => openai_request:named_value()
 }.
 
+-doc """
+Request fields for the test operation, separate from transport settings. Supported keys include
+`event_type`.
+""".
 -type test_params() :: #{
     event_type => binary() | omit | undefined,
     binary() => openai_request:named_value()
 }.
 
--doc "Create an organization endpoint. Signing secrets are returned once; automatic retries are disabled even when enabled on the Client.".
+-doc """
+Create an organization endpoint. Signing secrets are returned once; automatic retries are
+disabled even when enabled on the Client. Equivalent to `create(Client, Params, #{})`.
+""".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(Client, Params) ->
     create(Client, Params, #{}).
 
+-doc "Create a organization webhook using the supplied fields and transport overrides.".
 -spec create(openai:client(), create_params(), options()) -> openai:result().
 create(Client, Params, Options) ->
     request(Client, post, [], Params, Options, #{
@@ -67,22 +92,30 @@ create(Client, Params, Options) ->
         no_retry => true
     }).
 
--doc "Retrieve an organization webhook endpoint without its signing secret.".
+-doc """
+Retrieve an organization webhook endpoint without its signing secret. Equivalent to
+`retrieve(Client, EndpointID, #{})`.
+""".
 -spec retrieve(openai:client(), binary()) -> openai:result().
 retrieve(Client, EndpointID) ->
     retrieve(Client, EndpointID, #{}).
 
+-doc "Fetch the selected organization webhook using per-call request options.".
 -spec retrieve(openai:client(), binary(), options()) -> openai:result().
 retrieve(Client, EndpointID, Options) ->
     request(Client, get, [<<"/">>, #{id => EndpointID}], #{}, Options, #{
         mode => admin_webhooks_retrieve
     }).
 
--doc "Update the supplied organization endpoint fields; omitted fields are preserved by the service.".
+-doc """
+Update the supplied organization endpoint fields; omitted fields are preserved by the service.
+Equivalent to `update(Client, EndpointID, Params, #{})`.
+""".
 -spec update(openai:client(), binary(), update_params()) -> openai:result().
 update(Client, EndpointID, Params) ->
     update(Client, EndpointID, Params, #{}).
 
+-doc "Apply the supplied changes to the selected organization webhook.".
 -spec update(openai:client(), binary(), update_params(), options()) -> openai:result().
 update(Client, EndpointID, Params, Options) ->
     request(Client, post, [<<"/">>, #{id => EndpointID}], Params, Options, #{
@@ -91,15 +124,20 @@ update(Client, EndpointID, Params, Options) ->
         mode => admin_webhooks_update
     }).
 
--doc "List organization endpoints as a lazy cursor page; this call fetches only the first page.".
+-doc """
+List organization endpoints as a lazy cursor page; this call fetches only the first page.
+Equivalent to `list(Client, #{})`.
+""".
 -spec list(openai:client()) -> openai_page:result().
 list(Client) ->
     list(Client, #{}).
 
+-doc "Equivalent to `list(Client, Params, #{})`.".
 -spec list(openai:client(), list_params()) -> openai_page:result().
 list(Client, Params) ->
     list(Client, Params, #{}).
 
+-doc "Fetch the first page of organization webhooks without prefetching later pages.".
 -spec list(openai:client(), list_params(), options()) -> openai_page:result().
 list(Client, Params, Options) ->
     request(Client, get, [], Params, Options, #{
@@ -110,26 +148,32 @@ list(Client, Params, Options) ->
         page_kind => cursor
     }).
 
--doc "Delete an organization webhook endpoint.".
+-doc "Delete an organization webhook endpoint. Equivalent to `delete(Client, EndpointID, #{})`.".
 -spec delete(openai:client(), binary()) -> openai:result().
 delete(Client, EndpointID) ->
     delete(Client, EndpointID, #{}).
 
+-doc "Delete the selected organization webhook and return the service result.".
 -spec delete(openai:client(), binary(), options()) -> openai:result().
 delete(Client, EndpointID, Options) ->
     request(Client, delete, [<<"/">>, #{id => EndpointID}], #{}, Options, #{
         mode => admin_webhooks_delete
     }).
 
--doc "Rotate the signing secret without automatic retries. Omission leaves the grace-period default to the service.".
+-doc """
+Rotate the signing secret without automatic retries. Omission leaves the grace-period default
+to the service. Equivalent to `rotate_secret(Client, EndpointID, #{})`.
+""".
 -spec rotate_secret(openai:client(), binary()) -> openai:result().
 rotate_secret(Client, EndpointID) ->
     rotate_secret(Client, EndpointID, #{}).
 
+-doc "Equivalent to `rotate_secret(Client, EndpointID, Params, #{})`.".
 -spec rotate_secret(openai:client(), binary(), rotate_secret_params()) -> openai:result().
 rotate_secret(Client, EndpointID, Params) ->
     rotate_secret(Client, EndpointID, Params, #{}).
 
+-doc "Request a new signing secret for this endpoint using the supplied rotation settings.".
 -spec rotate_secret(openai:client(), binary(), rotate_secret_params(), options()) ->
     openai:result().
 rotate_secret(Client, EndpointID, Params, Options) ->
@@ -141,11 +185,15 @@ rotate_secret(Client, EndpointID, Params, Options) ->
         no_retry => true
     }).
 
--doc "Ask the service to send one synthetic event to this endpoint; no producer resource is created by the SDK.".
+-doc """
+Ask the service to send one synthetic event to this endpoint; no producer resource is created
+by the SDK. Equivalent to `test(Client, EndpointID, Params, #{})`.
+""".
 -spec test(openai:client(), binary(), test_params()) -> openai:result().
 test(Client, EndpointID, Params) ->
     test(Client, EndpointID, Params, #{}).
 
+-doc "Request a synthetic webhook delivery for the selected event type.".
 -spec test(openai:client(), binary(), test_params(), options()) -> openai:result().
 test(Client, EndpointID, Params, Options) ->
     request(Client, post, [<<"/">>, #{id => EndpointID}, <<"/test">>], Params, Options, #{
@@ -155,6 +203,16 @@ test(Client, EndpointID, Params, Options) ->
         mode => admin_webhooks_test
     }).
 
+%% Build the organization webhooks route and dispatch with the operation’s authentication and
+%% response mode.
+-spec request(
+    openai:client(),
+    get | post | delete,
+    [binary() | #{id := binary()}],
+    create_params() | update_params() | list_params() | rotate_secret_params() | test_params(),
+    options(),
+    #{atom() => term()}
+) -> openai:result() | openai_page:result().
 request(Client, Method, Suffix, Params, Options, Descriptor) when is_map(Options) ->
     Defaults = #{
         method => Method,

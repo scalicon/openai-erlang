@@ -3,7 +3,7 @@
 
 -module(openai_containers).
 
--moduledoc "Finite containers resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on containers: create, delete, list, retrieve. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([create/2, create/3, delete/2, delete/3, list/2, list/3, retrieve/2, retrieve/3]).
 
@@ -11,9 +11,17 @@
 
 %% Wire string enum values retain their exact API spelling; specs use binary().
 %% ["1g", "4g", "16g", "64g", "asc", "desc", "last_active_at", "disabled", "allowlist", "skill_reference", "inline", "application/zip", "base64"]
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: name.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `name`, `expires_after`, `file_ids`, `memory_limit`.
+""".
 -type create_params() :: #{
     name => binary() | omit | undefined,
     expires_after => container_create_params__expires_after() | omit | undefined,
@@ -31,6 +39,10 @@
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`limit`, `name`, `order`.
+""".
 -type list_params() :: #{
     'after' => binary() | omit | undefined,
     limit => integer() | omit | undefined,
@@ -84,11 +96,15 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(Client, Params) ->
     create(Client, Params, #{}).
 
--doc "POST /containers; required Params name; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /containers`. Use bearer authentication and supply `name`. In Body mode, close the handle
+after use.
+""".
 -spec create(openai:client(), create_params(), options()) -> openai:result().
 create(Client, Params, Options) ->
     openai_request:resource_call(
@@ -111,11 +127,15 @@ create(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `delete(Client, ContainerId, #{})`.".
 -spec delete(openai:client(), binary()) -> openai:result().
 delete(Client, ContainerId) ->
     delete(Client, ContainerId, #{}).
 
--doc "DELETE /containers/{container_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`DELETE /containers/{container_id}`. Use bearer authentication. In Body mode, close the handle
+after use.
+""".
 -spec delete(openai:client(), binary(), options()) -> openai:result().
 delete(Client, ContainerId, Options) ->
     openai_request:resource_call(
@@ -137,11 +157,15 @@ delete(Client, ContainerId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `list(Client, Params, #{})`.".
 -spec list(openai:client(), list_params()) -> openai_page:result().
 list(Client, Params) ->
     list(Client, Params, #{}).
 
--doc "GET /containers; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /containers`. Use bearer authentication. Fetch one page without prefetching subsequent
+pages. In Body mode, close the handle after use.
+""".
 -spec list(openai:client(), list_params(), options()) -> openai_page:result().
 list(Client, Params, Options) ->
     openai_request:resource_call(
@@ -162,11 +186,15 @@ list(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `retrieve(Client, ContainerId, #{})`.".
 -spec retrieve(openai:client(), binary()) -> openai:result().
 retrieve(Client, ContainerId) ->
     retrieve(Client, ContainerId, #{}).
 
--doc "GET /containers/{container_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /containers/{container_id}`. Use bearer authentication. In Body mode, close the handle
+after use.
+""".
 -spec retrieve(openai:client(), binary(), options()) -> openai:result().
 retrieve(Client, ContainerId, Options) ->
     openai_request:resource_call(

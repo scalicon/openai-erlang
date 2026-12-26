@@ -20,10 +20,14 @@
 
 -export_type([grouper/0, options/0, event_name/0, handler/0]).
 
+-doc "Transcript listener with serialized callback dispatch. Close it to release its timers.".
 -opaque grouper() :: #{'$openai_transcript_grouper' := reference(), driver := pid()}.
 
+-doc "Timing and acknowledgment settings used to group transcript updates.".
 -type options() :: openai_live_transcript_grouping:options().
+-doc "Transcript update or segment closure notification.".
 -type event_name() :: 'segment.updated' | 'segment.closed'.
+-doc "Application callback receiving one transcript update.".
 -type handler() :: fun((map()) -> term()).
 -type result() :: ok | {error, openai:error()}.
 
@@ -39,7 +43,10 @@
     generation := non_neg_integer()
 }.
 
--doc "Create one session-local owner-bound grouper with pinned timing defaults, in milliseconds.".
+-doc """
+Create one session-local owner-bound grouper with pinned timing defaults, in milliseconds.
+Equivalent to `new(#{})`.
+""".
 -spec new() -> {ok, grouper()} | {error, openai:error()}.
 new() -> new(#{}).
 
@@ -103,6 +110,8 @@ off(_, _, _) ->
 -spec once(grouper(), event_name(), handler()) -> result().
 once(Grouper, Event, Handler) -> registration(Grouper, Event, Handler, true).
 
+%% Prepare a listener registration with the requested callbacks and timing options.
+-spec registration(grouper(), event_name(), handler(), boolean()) -> result().
 registration(Grouper, Event, Handler, Once) when
     is_function(Handler, 1),
     (Event =:= 'segment.updated' orelse Event =:= 'segment.closed')
@@ -111,8 +120,12 @@ registration(Grouper, Event, Handler, Once) when
 registration(_, _, _, _) ->
     failure(invalid_argument).
 
+%% Bind the grouping handle to its owner and registration.
+-spec handle(pid(), reference()) -> grouper().
 handle(Driver, Ref) -> #{'$openai_transcript_grouper' => Ref, driver => Driver}.
 
+%% Forward a grouping request and handle a terminated owner.
+-spec call(grouper(), term()) -> term().
 call(#{'$openai_transcript_grouper' := Ref, driver := Driver}, Request) when
     is_reference(Ref), is_pid(Driver), node(Driver) =:= node()
 ->
@@ -126,6 +139,8 @@ call(#{'$openai_transcript_grouper' := Ref, driver := Driver}, Request) when
 call(_, _) ->
     failure(invalid_argument).
 
+%% Invoke callbacks for the updates ready to deliver.
+-spec dispatch(grouper()) -> result().
 dispatch(Grouper) ->
     case call(Grouper, claim) of
         {ok, Token} -> drain(Grouper, Token);
@@ -134,6 +149,8 @@ dispatch(Grouper) ->
         Error -> Error
     end.
 
+%% Process queued transcript updates in order.
+-spec drain(grouper(), reference()) -> result().
 drain(Grouper, Token) ->
     case call(Grouper, {next, Token}) of
         done ->
@@ -150,6 +167,8 @@ drain(Grouper, Token) ->
             Error
     end.
 
+%% Select callbacks for this kind of transcript update.
+-spec callbacks([handler()], map()) -> result().
 callbacks([], _) ->
     ok;
 callbacks([Handler | Rest], Update) ->
@@ -165,10 +184,12 @@ callbacks([Handler | Rest], Update) ->
         Error -> Error
     end.
 
+%% Start the linked process that serializes transcript updates.
 -doc false.
 -spec start_link(tuple()) -> gen_server:start_ret().
 start_link(Args) -> gen_server:start_link(?MODULE, Args, []).
 
+%% Initialize owner monitoring, timers and grouping state.
 -doc false.
 -spec init({pid(), reference(), openai_live_transcript_state:state()}) -> {ok, server_state()}.
 init({Owner, Ref, State}) ->
@@ -184,11 +205,15 @@ init({Owner, Ref, State}) ->
         generation => 0
     }}.
 
+%% Validate the registration before handling the caller's request.
 -doc false.
 -spec handle_call(term(), gen_server:from(), map()) -> term().
 handle_call({Ref, Request}, From, #{ref := Ref} = State) -> request(Request, From, State);
 handle_call(_, _, State) -> {reply, failure(invalid_argument), State}.
 
+%% Apply a supported transcript operation and return its updates.
+-spec request(term(), gen_server:from(), server_state()) ->
+    {reply, term(), server_state()} | {stop, normal, term(), server_state()}.
 request({push, Event, Now}, _, State) ->
     case openai_live_transcript_state:push(maps:get(state, State), Event, Now) of
         {ok, ignored, _} -> {reply, ok, State};
@@ -241,8 +266,12 @@ request({release, Token}, {Caller, _}, #{executor := {Caller, Monitor, Token, _}
 request(_, _, State) ->
     {reply, failure(invalid_argument), State}.
 
+%% Append pending callback deliveries in emission order.
+-spec append([map()], server_state()) -> server_state().
 append(Updates, State) -> State#{updates := maps:get(updates, State) ++ Updates}.
 
+%% Schedule the next grouping transition from the current clock.
+-spec schedule(server_state()) -> server_state().
 schedule(State0) ->
     State = clear_timer(State0),
     case openai_live_transcript_state:delay(maps:get(state, State), clock_ms()) of
@@ -252,6 +281,8 @@ schedule(State0) ->
             State#{timer := erlang:send_after(Delay, self(), {tick, maps:get(generation, State)})}
     end.
 
+%% Cancel the current grouping timer.
+-spec clear_timer(server_state()) -> server_state().
 clear_timer(#{timer := Timer, generation := Generation} = State) ->
     case Timer of
         none ->
@@ -262,10 +293,12 @@ clear_timer(#{timer := Timer, generation := Generation} = State) ->
     end,
     State#{timer := none, generation := Generation + 1}.
 
+%% Handle asynchronous listener notifications.
 -doc false.
 -spec handle_cast(term(), map()) -> {noreply, map()}.
 handle_cast(_, State) -> {noreply, State}.
 
+%% Process timer and owner lifecycle messages.
 -doc false.
 -spec handle_info(term(), map()) -> term().
 handle_info({'DOWN', Monitor, process, Owner, _}, #{owner := Owner, monitor := Monitor} = State) ->
@@ -280,6 +313,8 @@ handle_info({tick, Generation}, #{generation := Generation} = State) ->
 handle_info(_, State) ->
     {noreply, State}.
 
+%% Dispatch pending updates after a timer transition.
+-spec timer_dispatch(server_state()) -> server_state().
 timer_dispatch(#{executor := none, updates := [_ | _], ref := Ref, owner := Owner} = State) ->
     Grouper = handle(self(), Ref),
     Token = make_ref(),
@@ -297,6 +332,7 @@ timer_dispatch(#{executor := none, updates := [_ | _], ref := Ref, owner := Owne
 timer_dispatch(State) ->
     State.
 
+%% Release registration resources when the grouper terminates.
 -doc false.
 -spec terminate(term(), server_state()) -> ok.
 terminate(_, State) ->
@@ -307,13 +343,31 @@ terminate(_, State) ->
     end,
     ok.
 
+%% Keep transcript contents out of OTP status reports.
 -doc false.
 -spec format_status(map()) -> map().
 format_status(Status) -> maps:without([message, reason, log], Status#{state => redacted}).
 
+%% Detach a registered callback from its event source.
+-spec remove(handler(), [{handler(), boolean()}]) -> [{handler(), boolean()}].
 remove(_, []) -> [];
 remove(Handler, [{Handler, _} | Rest]) -> Rest;
 remove(Handler, [First | Rest]) -> [First | remove(Handler, Rest)].
 
+%% Read monotonic time in milliseconds for grouping deadlines.
+-spec clock_ms() -> integer().
 clock_ms() -> erlang:monotonic_time(millisecond).
+%% Return a sanitized callback or grouping error.
+-spec failure(
+    application_not_started | callback_failed | closed | connection_error | invalid_argument
+) ->
+    {error, #{
+        kind :=
+            application_not_started
+            | callback_failed
+            | closed
+            | connection_error
+            | invalid_argument,
+        message := <<_:288>>
+    }}.
 failure(Kind) -> {error, #{kind => Kind, message => <<"Transcript grouping operation failed">>}}.

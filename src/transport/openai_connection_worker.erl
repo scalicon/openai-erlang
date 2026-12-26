@@ -111,6 +111,7 @@ start_ws(
         2000
     ).
 
+%% Monitor the driver while negotiating the requested connection.
 -doc false.
 -spec init(connection_init()) -> no_return().
 init(
@@ -293,6 +294,7 @@ open(
         )
     ).
 
+%% Select Gun protocols for the configured HTTP version policy.
 -spec protocols(openai_client:transport()) -> nonempty_list(http | http2).
 protocols(#{ws := true}) ->
     [http];
@@ -301,6 +303,7 @@ protocols(#{protocols := Protocols}) ->
 protocols(_) ->
     [http].
 
+%% Forward readiness and connection termination to the coordinator.
 -spec loop(state()) -> no_return().
 loop(State0) ->
     State = expire(State0),
@@ -431,6 +434,8 @@ loop(State0) ->
         loop(State)
     end.
 
+%% Convert an internal deadline to the timeout accepted by the transport.
+-spec native_timeout(null | non_neg_integer()) -> infinity | non_neg_integer().
 native_timeout(null) ->
     infinity;
 native_timeout(Value) when Value > 16#ffffffff ->
@@ -438,6 +443,8 @@ native_timeout(Value) when Value > 16#ffffffff ->
 native_timeout(Value) ->
     Value.
 
+%% Track one negotiation phase within the original deadline.
+-spec phase(atom(), atom(), integer(), state()) -> state().
 phase(Phase, expired, _, State) ->
     phase_expired(Phase, State);
 phase(write, stop, At, State) ->
@@ -451,6 +458,8 @@ phase(Phase, Action, At, #{timeout := Timeout} = State) when
 phase(_, _, _, State) ->
     State.
 
+%% Handle an expired connection establishment budget.
+-spec expire(state()) -> state().
 expire(#{stopping := false, phase := Phase, phase_deadline := Deadline} = State) ->
     case openai_timeout:remaining(Deadline) of
         0 -> phase_expired(Phase, State);
@@ -459,10 +468,13 @@ expire(#{stopping := false, phase := Phase, phase_deadline := Deadline} = State)
 expire(State) ->
     State.
 
+%% Report which connection phase timed out.
+-spec phase_expired(atom(), state()) -> state().
 phase_expired(Phase, #{coordinator := C, attempt := A, lease := L} = State) ->
     C ! {connection_timeout, A, L, self(), Phase},
     stop(State).
 
+%% Select the socket transport for the current proxy or origin leg.
 -spec transport(openai_client:trust()) -> openai_client:transport().
 transport(#{tls := _, proxy := _} = Options) ->
     Options;
@@ -471,6 +483,8 @@ transport(system) ->
 transport(Trust) ->
     #{tls => [{cacerts, Trust}], proxy => null}.
 
+%% Terminate connection establishment and release the socket.
+-spec stop(state()) -> state().
 stop(#{stopping := true} = State) ->
     State;
 stop(#{gun := Gun} = State) ->
@@ -493,6 +507,7 @@ stop(#{gun := Gun} = State) ->
         end,
     State#{stopping := true, phase_deadline := infinity}.
 
+%% Close a partially established transport during cleanup.
 -spec close_socket(undefined | inet:socket()) -> ok.
 close_socket(undefined) ->
     ok;

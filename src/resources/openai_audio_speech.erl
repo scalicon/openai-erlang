@@ -17,6 +17,10 @@
 %% omit/undefined omit a value; null is supplied JSON null, without server-policy
 %% validation. Required groups below are checked independently of optional fields.
 % create: required input, model, voice.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `input`, `model`, `voice`, `instructions`.
+""".
 -type create_params() :: #{
     input => binary() | null | omit | undefined,
     model => binary() | null | omit | undefined,
@@ -27,10 +31,17 @@
     stream_format => binary() | null | omit | undefined,
     binary() => object_value() | openai_upload:part() | [openai_upload:part()] | omit | undefined
 }.
+-doc "Resource arguments for audio speech requests before wire encoding.".
 -type params() :: create_params().
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
+-doc "Successful audio speech operation in the requested response mode or a public error.".
 -type result() :: openai:result() | openai_page:result().
 
+-doc "Equivalent to `create(C, P, #{})`.".
 -spec create(openai:client(), create_params()) -> result().
 create(C, P) ->
     create(C, P, #{}).

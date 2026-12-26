@@ -3,35 +3,53 @@
 
 -module(openai_admin_organization_users_roles).
 
--moduledoc "Finite admin.organization.users.roles resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on admin.organization.users.roles: create, delete, list, retrieve. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([create/3, create/4, delete/2, delete/3, list/3, list/4, retrieve/2, retrieve/3]).
 
 -export_type([options/0, create_params/0, delete_ids/0, list_params/0, retrieve_ids/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: role_id.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `role_id`.
+""".
 -type create_params() :: #{
     role_id => binary() | omit | undefined,
     binary() => openai_request:named_value()
 }.
+-doc "Path identifiers supplied before URL escaping for delete.".
 -type delete_ids() :: #{user_id := binary(), role_id := binary()}.
 %% Wire enum values: ["asc", "desc"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`limit`, `order`.
+""".
 -type list_params() :: #{
     'after' => binary() | omit | undefined,
     limit => integer() | omit | undefined,
     order => binary() | omit | undefined,
     binary() => openai_request:named_value()
 }.
+-doc "Path identifiers supplied before URL escaping for retrieve.".
 -type retrieve_ids() :: #{user_id := binary(), role_id := binary()}.
 
+-doc "Equivalent to `create(Client, UserId, Params, #{})`.".
 -spec create(openai:client(), binary(), create_params()) -> openai:result().
 create(Client, UserId, Params) ->
     create(Client, UserId, Params, #{}).
 
--doc "POST /organization/users/{user_id}/roles; required Params role_id; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /organization/users/{user_id}/roles`. Use an admin key and supply `role_id`. In Body
+mode, close the handle after use.
+""".
 -spec create(openai:client(), binary(), create_params(), options()) -> openai:result().
 create(Client, UserId, Params, Options) ->
     openai_request:resource_call(
@@ -55,11 +73,15 @@ create(Client, UserId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `delete(Client, IDs, #{})`.".
 -spec delete(openai:client(), delete_ids()) -> openai:result().
 delete(Client, IDs) ->
     delete(Client, IDs, #{}).
 
--doc "DELETE /organization/users/{user_id}/roles/{role_id}; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`DELETE /organization/users/{user_id}/roles/{role_id}`. Use an admin key. In Body mode, close
+the handle after use.
+""".
 -spec delete(openai:client(), delete_ids(), options()) -> openai:result().
 delete(Client, #{user_id := UserId, role_id := RoleId} = IDs, Options) when map_size(IDs) =:= 2 ->
     openai_request:resource_call(
@@ -84,11 +106,15 @@ delete(Client, #{user_id := UserId, role_id := RoleId} = IDs, Options) when map_
 delete(_, _, _) ->
     {error, #{kind => invalid_argument, message => <<"Invalid resource identifiers">>}}.
 
+-doc "Equivalent to `list(Client, UserId, Params, #{})`.".
 -spec list(openai:client(), binary(), list_params()) -> openai_page:result().
 list(Client, UserId, Params) ->
     list(Client, UserId, Params, #{}).
 
--doc "GET /organization/users/{user_id}/roles; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/users/{user_id}/roles`. Use an admin key. Fetch one page without prefetching
+subsequent pages. In Body mode, close the handle after use.
+""".
 -spec list(openai:client(), binary(), list_params(), options()) -> openai_page:result().
 list(Client, UserId, Params, Options) ->
     openai_request:resource_call(
@@ -111,11 +137,15 @@ list(Client, UserId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `retrieve(Client, IDs, #{})`.".
 -spec retrieve(openai:client(), retrieve_ids()) -> openai:result().
 retrieve(Client, IDs) ->
     retrieve(Client, IDs, #{}).
 
--doc "GET /organization/users/{user_id}/roles/{role_id}; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/users/{user_id}/roles/{role_id}`. Use an admin key. In Body mode, close the
+handle after use.
+""".
 -spec retrieve(openai:client(), retrieve_ids(), options()) -> openai:result().
 retrieve(Client, #{user_id := UserId, role_id := RoleId} = IDs, Options) when map_size(IDs) =:= 2 ->
     openai_request:resource_call(

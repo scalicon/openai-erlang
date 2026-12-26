@@ -9,15 +9,21 @@
 
 -export_type([ids/0, options/0]).
 
+-doc "Path identifiers supplied before URL escaping.".
 -type ids() :: #{project_id := binary(), alert_id := binary()}.
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
--doc "Retrieve an alert by project_id and alert_id.".
+-doc "Retrieve an alert by project_id and alert_id. Equivalent to `retrieve(Client, IDs, #{})`.".
 -spec retrieve(openai:client(), ids()) -> openai:result().
 retrieve(Client, IDs) ->
     retrieve(Client, IDs, #{}).
 
+-doc "Fetch the selected organization project health alert using per-call request options.".
 -spec retrieve(openai:client(), ids(), options()) -> openai:result().
 retrieve(Client, #{project_id := ProjectID, alert_id := AlertID} = IDs, Options) when
     map_size(IDs) =:= 2

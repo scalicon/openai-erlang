@@ -9,6 +9,7 @@
 
 -export_type([clear_params/0]).
 
+-doc "Request fields for the clear operation, separate from transport settings.".
 -type clear_params() :: #{event_id => openai_request:named_value()}.
 
 -doc "Send output_audio_buffer.clear; successful send does not assert server acceptance or completion.".

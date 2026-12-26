@@ -3,7 +3,7 @@
 
 -module(openai_beta_agents_sessions).
 
--moduledoc "Finite beta.agents.sessions resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on beta.agents.sessions: create, delete, list, retrieve, update, stream. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([
     create/2, create/3,
@@ -16,11 +16,19 @@
 
 -export_type([options/0, create_params/0, list_params/0, update_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Wire enum values: ["none", "auto_review"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: [false]. Erlang specs express JSON strings as binary().
 %% No required top-level fields; environment omission uses the agent's default.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `access_programs`, `events`, `expires_after`, `environment`.
+""".
 -type create_params() :: #{
     access_programs =>
         #{cyber => binary() | null | omit | undefined, binary() => openai_request:named_value()}
@@ -63,6 +71,10 @@
 }.
 %% Wire enum values: ["asc", "desc"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`fleet_id`, `agent_id`, `limit`, `metadata`.
+""".
 -type list_params() :: #{
     fleet_id => binary() | omit | undefined,
     'after' => binary() | omit | undefined,
@@ -74,6 +86,10 @@
 }.
 %% Wire enum values: ["none", "auto_review"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the update operation, separate from transport settings. Supported keys
+include `access_programs`, `expires_after`, `vault_ids`, `agent`.
+""".
 -type update_params() :: #{
     access_programs =>
         #{cyber => binary() | null | omit | undefined, binary() => openai_request:named_value()}
@@ -440,6 +456,7 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(Client, Params) ->
     create(Client, Params, #{}).
@@ -486,11 +503,15 @@ create(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `delete(Client, SessionId, #{})`.".
 -spec delete(openai:client(), binary()) -> openai:result().
 delete(Client, SessionId) ->
     delete(Client, SessionId, #{}).
 
--doc "DELETE /agents/sessions/{session_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`DELETE /agents/sessions/{session_id}`. Use bearer authentication. In Body mode, close the
+handle after use.
+""".
 -spec delete(openai:client(), binary(), options()) -> openai:result().
 delete(Client, SessionId, Options) ->
     openai_request:resource_call(
@@ -513,11 +534,15 @@ delete(Client, SessionId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `list(Client, Params, #{})`.".
 -spec list(openai:client(), list_params()) -> openai_page:result().
 list(Client, Params) ->
     list(Client, Params, #{}).
 
--doc "GET /agents/sessions; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /agents/sessions`. Use bearer authentication. Fetch one page without prefetching
+subsequent pages. In Body mode, close the handle after use.
+""".
 -spec list(openai:client(), list_params(), options()) -> openai_page:result().
 list(Client, Params, Options) ->
     openai_request:resource_call(
@@ -540,11 +565,15 @@ list(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `retrieve(Client, SessionId, #{})`.".
 -spec retrieve(openai:client(), binary()) -> openai:result().
 retrieve(Client, SessionId) ->
     retrieve(Client, SessionId, #{}).
 
--doc "GET /agents/sessions/{session_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /agents/sessions/{session_id}`. Use bearer authentication. In Body mode, close the handle
+after use.
+""".
 -spec retrieve(openai:client(), binary(), options()) -> openai:result().
 retrieve(Client, SessionId, Options) ->
     openai_request:resource_call(
@@ -567,11 +596,15 @@ retrieve(Client, SessionId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `update(Client, SessionId, Params, #{})`.".
 -spec update(openai:client(), binary(), update_params()) -> openai:result().
 update(Client, SessionId, Params) ->
     update(Client, SessionId, Params, #{}).
 
--doc "POST /agents/sessions/{session_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /agents/sessions/{session_id}`. Use bearer authentication. In Body mode, close the handle
+after use.
+""".
 -spec update(openai:client(), binary(), update_params(), options()) -> openai:result().
 update(Client, SessionId, Params, Options) ->
     openai_request:resource_call(
@@ -603,11 +636,13 @@ update(Client, SessionId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `stream(Client, SessionID, Params, #{})`.".
 -spec stream(openai:client(), binary(), openai_agent_stream:params()) ->
     {ok, openai_stream:stream()} | {error, openai:error()}.
 stream(Client, SessionID, Params) ->
     stream(Client, SessionID, Params, #{}).
 
+-doc "Equivalent to `openai_agent_stream:open(Client, SessionID, Params, Options)`.".
 -spec stream(openai:client(), binary(), openai_agent_stream:params(), options()) ->
     {ok, openai_stream:stream()} | {error, openai:error()}.
 stream(Client, SessionID, Params, Options) ->

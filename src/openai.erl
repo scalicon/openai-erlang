@@ -44,22 +44,31 @@ See docs/CONTRACTS.md.
 %% Private dispatch metadata; never accepted as a request option or JSON field.
 -type response_selection() :: #{mode := openai_response:mode(), materialize_media := boolean()}.
 
+-doc "Replacement HTTP adapter with explicit ownership and session cleanup callbacks.".
 -type transport() :: openai_adapter_worker:definition().
 
+-doc "Immutable client view. Copies share a context and closing any view closes that context.".
 -type client() :: openai_client:client().
 
+-doc "Authentication schemes the endpoint accepts.".
 -type security() :: openai_request:security().
 
+-doc "Settings for creating an independent client context.".
 -type options() :: openai_client:options().
 
+-doc "Overrides applied to a new client view sharing the original context.".
 -type copy_options() :: options() | openai_azure:options() | openai_bedrock:options().
 
+-doc "Public failure with a stable kind and operation-specific diagnostic fields.".
 -type error() :: openai_client:error().
 
+-doc "Request timeout override for the individual transport phases.".
 -type request_timeout() :: openai_timeout:request_timeout().
 
+-doc "Duration in milliseconds, with null disabling the corresponding bound.".
 -type duration_ms() :: openai_timeout:duration().
 
+-doc "Method, target and payload passed to the generic request entry point.".
 -type request() :: #{
     method := get | head | post | put | patch | delete | options,
     path := binary(),
@@ -70,6 +79,7 @@ See docs/CONTRACTS.md.
     files => [{binary(), openai_upload:part()}]
 }.
 
+-doc "Per-call overrides for the request pipeline.".
 -type request_options() :: #{
     stream => boolean(),
     stream_limits => openai_sse:limits(),
@@ -82,6 +92,7 @@ See docs/CONTRACTS.md.
     follow_redirects => boolean()
 }.
 
+-doc "Request payload and transport overrides for the HTTP verb helpers.".
 -type verb_options() :: #{
     stream => boolean(),
     stream_limits => openai_sse:limits(),
@@ -99,12 +110,14 @@ See docs/CONTRACTS.md.
     files => [{binary(), openai_upload:part()}]
 }.
 
+-doc "Successful result selected by the endpoint and response mode.".
 -type response_value() ::
     openai_body:body()
     | openai_response:response()
     | openai_stream:stream()
     | openai_request:json_value().
 
+-doc "Successful openai operation in the requested response mode or a public error.".
 -type result() :: {ok, response_value()} | {error, error()}.
 
 -doc "Creates a local client context without network I/O. Requires a running openai application.".
@@ -176,6 +189,7 @@ request(Client, Request, Options) ->
 request_media(Client, Request, Options) ->
     request_checked(Client, Request, Options, true).
 
+%% Reject an incompatible representation before resolving credentials or sending bytes.
 -spec request_checked(client(), request(), request_options(), boolean()) -> result().
 request_checked(Client, Request, #{response_mode := Mode} = Options, MaterializeMedia) when
     is_map(Request)
@@ -233,6 +247,7 @@ request_checked(_, _, _, _) ->
 %% Legacy buffered paths keep both 1MiB defaults; each explicit limit overrides
 %% independently. Body and already materialized resource paths retain their own
 %% existing defaults. A null limit disables that boundary only.
+-spec buffered_limits(request_options()) -> request_options().
 buffered_limits(#{body_limits := Limits} = Options) when is_map(Limits) ->
     Options#{
         body_limits := maps:merge(
@@ -243,6 +258,7 @@ buffered_limits(#{body_limits := Limits} = Options) when is_map(Limits) ->
 buffered_limits(Options) ->
     Options.
 
+%% Dispatch the validated request to a buffered, streaming or borrowed-body reader.
 -spec request_mode(client(), request(), request_options(), response_selection()) -> result().
 request_mode(Client, Request, Options, #{mode := Mode, materialize_media := MaterializeMedia}) ->
     Headers = maps:get(headers, Request, []),
@@ -348,6 +364,8 @@ patch(Client, Path, Options) ->
 delete(Client, Path, Options) ->
     verb(Client, delete, Path, Options).
 
+%% Separate wire fields from per-call options for the selected HTTP method.
+-spec verb(client(), get | post | put | patch | delete, binary(), verb_options()) -> result().
 verb(Client, Method, Path, Options) when is_map(Options) ->
     Fields = [query, headers, json, body, files],
     Request = (maps:with(Fields, Options))#{method => Method, path => Path},
@@ -355,6 +373,8 @@ verb(Client, Method, Path, Options) when is_map(Options) ->
 verb(_, _, _, _) ->
     invalid_request().
 
+%% Check both the outer response representation and its inner decoding mode.
+-spec valid_mode(atom() | tuple()) -> boolean().
 valid_mode({body, Mode}) ->
     resource_mode(Mode) orelse
         lists:member(Mode, [
@@ -395,6 +415,8 @@ valid_mode(Mode) ->
             none
         ]).
 
+%% Recognize the resource casts supported by the common response pipeline.
+-spec resource_mode(atom() | tuple()) -> boolean().
 resource_mode(Mode) ->
     lists:member(Mode, [
         embedding_response,
@@ -697,6 +719,8 @@ resource_mode(Mode) ->
         admin_workload_identity_providers_federation_rules_update
     ]).
 
+%% Require every supplied key to belong to the operation’s allowlist.
+-spec keys(map(), nonempty_list(atom())) -> boolean().
 keys(Map, Allowed) ->
     lists:all(
         fun(Key) ->
@@ -705,5 +729,7 @@ keys(Map, Allowed) ->
         maps:keys(Map)
     ).
 
+%% Report a malformed request without echoing user data.
+-spec invalid_request() -> {error, #{kind := invalid_argument, message := <<_:264>>}}.
 invalid_request() ->
     {error, #{kind => invalid_argument, message => <<"Invalid public request or options">>}}.

@@ -13,11 +13,17 @@
     #{type := binary(), text := binary()}
     | #{type := binary(), image_url := #{url := binary()}}
     | #{binary() => openai_request:json_value()}.
+-doc "Resource arguments for moderations requests before wire encoding.".
 -type params() :: #{
     atom() | binary() => openai_request:json_value() | [input_part()] | omit | undefined
 }.
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
+-doc "Equivalent to `create(C, P, #{})`.".
 -spec create(openai:client(), params()) -> openai:result().
 create(C, P) ->
     create(C, P, #{}).
@@ -38,11 +44,15 @@ create(C, P, O) ->
         _:_ -> {error, #{kind => invalid_argument, message => <<"Invalid moderation parameters">>}}
     end.
 
+%% Normalize each input item while retaining scalar text input.
+-spec inputs(openai_request:json_value()) -> openai_request:json_value().
 inputs(Items) when is_list(Items) ->
     [input(I) || I <- Items];
 inputs(Value) ->
     Value.
 
+%% Translate supported multimodal input keys and normalize nested image data.
+-spec input(openai_request:json_value()) -> openai_request:json_value().
 input(M) when is_map(M) ->
     maps:fold(
         fun(K, V, A) ->
@@ -70,6 +80,8 @@ input(M) when is_map(M) ->
 input(Value) ->
     Value.
 
+%% Convert an image URL object to the wire key spelling.
+-spec image(openai_request:json_value()) -> openai_request:json_value().
 image(M) ->
     maps:fold(
         fun(K, V, A) ->

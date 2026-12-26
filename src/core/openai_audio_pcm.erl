@@ -9,12 +9,14 @@
 
 -export_type([pcm/0, format/0]).
 
+-doc "PCM sample representation, channel count and sample rate.".
 -type format() :: #{
     dtype := int8 | uint8 | int16 | int32 | float32,
     channels := pos_integer(),
     sample_rate := pos_integer()
 }.
 
+-doc "Interleaved sample bytes together with the format needed to interpret complete frames.".
 -type pcm() :: #{
     data := binary(),
     dtype := int8 | uint8 | int16 | int32 | float32,
@@ -22,6 +24,7 @@
     sample_rate => pos_integer()
 }.
 
+-doc "Validate aligned samples and reject nonfinite floating-point values.".
 -spec validate(term()) -> boolean().
 validate(#{data := Bytes, dtype := DType, channels := Channels} = PCM) ->
     is_binary(Bytes) andalso lists:member(DType, [int8, uint8, int16, int32, float32]) andalso
@@ -42,6 +45,7 @@ finite_float32(<<Bits:32/little-unsigned, Rest/binary>>) ->
 finite_float32(_) ->
     false.
 
+-doc "Compute the byte width of one interleaved frame.".
 -spec frame_bytes(map()) -> pos_integer().
 frame_bytes(#{dtype := DType, channels := Channels}) ->
     Channels *
@@ -53,6 +57,7 @@ frame_bytes(#{dtype := DType, channels := Channels}) ->
             float32 -> 4
         end.
 
+-doc "Encode PCM samples with a WAV container header.".
 -spec wav(pcm()) -> {ok, {binary(), binary(), binary()}} | {error, openai:error()}.
 wav(PCM) ->
     case validate(PCM) of
@@ -99,6 +104,7 @@ wav(PCM) ->
             end
     end.
 
+-doc "Check floating-point samples without allocating a list of the entire recording.".
 -spec float32(pcm()) -> {ok, pcm()} | {error, openai:error()}.
 float32(PCM) ->
     case validate(PCM) of
@@ -123,4 +129,6 @@ float32(PCM) ->
             end
     end.
 
+%% Reject malformed audio without returning sample data.
+-spec failure(invalid_argument) -> {error, #{kind := invalid_argument, message := <<_:264>>}}.
 failure(Kind) -> {error, #{kind => Kind, message => <<"Invalid or unsupported PCM format">>}}.

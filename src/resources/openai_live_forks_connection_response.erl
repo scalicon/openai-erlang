@@ -9,6 +9,7 @@
 
 -export_type([create_params/0]).
 
+-doc "Request fields for the create operation, separate from transport settings.".
 -type create_params() :: #{event_id => openai_request:named_value()}.
 
 -doc "Send response.create; successful send does not assert server acceptance or completion.".

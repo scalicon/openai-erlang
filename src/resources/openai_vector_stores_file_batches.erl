@@ -7,8 +7,14 @@
 
 -export_type([poll_options/0, create_poll_options/0, upload_params/0, bulk_options/0]).
 
+-doc "Polling cadence and timeout settings for a resource workflow.".
 -type poll_options() :: openai_vector_store_helpers:poll_options().
+-doc "Upload concurrency and polling settings for a file batch.".
 -type bulk_options() :: openai_vector_store_helpers:bulk_options().
+-doc """
+Per-call settings for the create poll operation. Supported keys include `poll_interval_ms`,
+`max_wait_ms`, `extra_headers`, `extra_query`.
+""".
 -type create_poll_options() :: #{
     poll_interval_ms => non_neg_integer(),
     max_wait_ms => non_neg_integer(),
@@ -20,6 +26,10 @@
     max_retries => non_neg_integer(),
     follow_redirects => boolean()
 }.
+-doc """
+Request fields for the upload operation, separate from transport settings. Supported keys
+include `files`, `file_ids`, `chunking_strategy`.
+""".
 -type upload_params() :: #{
     files => [openai_upload:part()],
     file_ids => [binary()],
@@ -33,9 +43,15 @@
 
 -export_type([options/0, ids/0, create_params/0, list_files_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
+-doc "Path identifiers supplied before URL escaping.".
 -type ids() :: #{vector_store_id := binary(), batch_id := binary()}.
 
+-doc "Equivalent to `poll(C, IDs, #{})`.".
 -spec poll(openai:client(), ids()) -> openai:result().
 poll(C, IDs) ->
     poll(C, IDs, #{}).
@@ -47,6 +63,7 @@ poll(C, #{vector_store_id := VS, batch_id := B} = IDs, O) when map_size(IDs) =:=
 poll(_, _, _) ->
     {error, #{kind => invalid_argument, message => <<"Invalid resource identifiers">>}}.
 
+-doc "Equivalent to `create_and_poll(C, VS, P, #{})`.".
 -spec create_and_poll(openai:client(), binary(), create_params()) -> openai:result().
 create_and_poll(C, VS, P) ->
     create_and_poll(C, VS, P, #{}).
@@ -57,6 +74,7 @@ create_and_poll(C, VS, P) ->
 create_and_poll(C, VS, P, O) ->
     openai_vector_store_helpers:create_and_poll(C, batch, #{ids => VS, params => P}, O).
 
+-doc "Equivalent to `upload_and_poll(C, VS, P, #{})`.".
 -spec upload_and_poll(openai:client(), binary(), upload_params()) -> openai:result().
 upload_and_poll(C, VS, P) ->
     upload_and_poll(C, VS, P, #{}).
@@ -68,6 +86,10 @@ upload_and_poll(C, VS, P, O) ->
     openai_vector_store_helpers:bulk(C, VS, P, O).
 
 %% Required keys across atom/binary spellings: none.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `attributes`, `chunking_strategy`, `file_ids`, `files`.
+""".
 -type create_params() :: #{
     attributes => openai_request:named_value() | null | omit | undefined,
     chunking_strategy => openai_request:named_value() | null | omit | undefined,
@@ -76,6 +98,10 @@ upload_and_poll(C, VS, P, O) ->
     binary() => openai_request:named_value()
 }.
 %% Required keys across atom/binary spellings: none.
+-doc """
+Request fields for the list files operation, separate from transport settings. Supported keys
+include `before`, `filter`, `limit`, `order`.
+""".
 -type list_files_params() :: #{
     'after' => binary() | null | omit | undefined,
     before => binary() | null | omit | undefined,
@@ -85,6 +111,7 @@ upload_and_poll(C, VS, P, O) ->
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `create(Client, VectorStoreId, Params, #{})`.".
 -spec create(openai:client(), binary(), create_params()) -> openai:result().
 create(Client, VectorStoreId, Params) ->
     create(Client, VectorStoreId, Params, #{}).
@@ -109,6 +136,7 @@ create(Client, VectorStoreId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `retrieve(Client, IDs, #{})`.".
 -spec retrieve(openai:client(), ids()) -> openai:result().
 retrieve(Client, IDs) ->
     retrieve(Client, IDs, #{}).
@@ -141,6 +169,7 @@ retrieve(Client, #{vector_store_id := VectorStoreId, batch_id := BatchId} = IDs,
 retrieve(_, _, _) ->
     {error, #{kind => invalid_argument, message => <<"Invalid resource identifiers">>}}.
 
+-doc "Equivalent to `cancel(Client, IDs, #{})`.".
 -spec cancel(openai:client(), ids()) -> openai:result().
 cancel(Client, IDs) ->
     cancel(Client, IDs, #{}).
@@ -174,6 +203,7 @@ cancel(Client, #{vector_store_id := VectorStoreId, batch_id := BatchId} = IDs, O
 cancel(_, _, _) ->
     {error, #{kind => invalid_argument, message => <<"Invalid resource identifiers">>}}.
 
+-doc "Equivalent to `list_files(Client, IDs, Params, #{})`.".
 -spec list_files(openai:client(), ids(), list_files_params()) -> openai_page:result().
 list_files(Client, IDs, Params) ->
     list_files(Client, IDs, Params, #{}).

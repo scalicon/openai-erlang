@@ -9,17 +9,20 @@
 
 -export_type([state/0, event/0, limits/0]).
 
+-doc "Retention limits for lines, events and streamed snapshots.".
 -type limits() :: #{
     line_bytes => non_neg_integer() | null,
     event_bytes => non_neg_integer() | null,
     snapshot_bytes => non_neg_integer() | null
 }.
+-doc "Decoded event fields before protocol-specific JSON parsing.".
 -type event() :: #{
     event := binary() | undefined,
     data := binary(),
     id := binary() | undefined,
     retry := integer() | undefined
 }.
+-doc "Incomplete line and event fields carried across transport chunks.".
 -opaque state() :: #{
     line := [binary()],
     size := non_neg_integer(),
@@ -32,6 +35,7 @@
     retained := non_neg_integer()
 }.
 
+-doc "Initialize the event parser with the configured byte limits.".
 -spec new(limits()) -> state().
 new(Limits) ->
     #{
@@ -46,6 +50,7 @@ new(Limits) ->
         retained => 0
     }.
 
+-doc "Consume available input until an event or an incomplete line is reached.".
 -spec next(binary(), state()) ->
     {more, state()} | {event, event(), binary(), state()} | {error, openai:error()}.
 next(Bytes, State) ->
@@ -56,6 +61,7 @@ next(Bytes, State) ->
         _:_ -> failure(invalid_response)
     end.
 
+%% Finish parsing at EOF and resolve pending line data.
 -doc false.
 -spec finish(state()) -> ok | {error, openai:error()}.
 finish(#{line := Parts}) ->
@@ -67,6 +73,8 @@ finish(#{line := Parts}) ->
         _ -> failure(invalid_response)
     end.
 
+%% Scan for line endings across input chunk boundaries.
+-spec scan(binary(), state()) -> {more, state()} | {event, event(), binary(), state()}.
 scan(<<>>, State) ->
     {more, State};
 scan(<<10, Tail/binary>>, #{cr := true} = State) ->
@@ -88,11 +96,15 @@ scan(Bytes, State) ->
             end
     end.
 
+%% Accumulate a partial line subject to its byte limit.
+-spec append(binary(), state()) -> state().
 append(Bytes, #{size := N, line := Parts, limits := Limits} = State) ->
     Size = N + byte_size(Bytes),
     check(Size, line_bytes, Limits),
     State#{size := Size, line := [Bytes | Parts]}.
 
+%% Apply a field line or dispatch the event on a blank line.
+-spec line(binary(), state()) -> state() | {event, event(), state()}.
 line(<<>>, #{data := [], event := Name, id := ID, retry := undefined} = State) when
     (Name =:= undefined orelse Name =:= <<>>) andalso (ID =:= undefined orelse ID =:= <<>>)
 ->
@@ -153,11 +165,15 @@ line(Line, State) ->
     check(Size, event_bytes, maps:get(limits, New)),
     New.
 
+%% Count bytes retained by the event parser.
+-spec size_of(undefined | binary()) -> non_neg_integer().
 size_of(undefined) ->
     0;
 size_of(Binary) ->
     byte_size(Binary).
 
+%% Enforce the selected parser budget before retaining more bytes.
+-spec check(non_neg_integer(), atom(), limits()) -> ok.
 check(Size, Key, Limits) ->
     case maps:get(Key, Limits, null) of
         null -> ok;
@@ -165,5 +181,8 @@ check(Size, Key, Limits) ->
         _ -> throw(stream_limit_exceeded)
     end.
 
+%% Report the exceeded parser limit without returning event contents.
+-spec failure(invalid_response | stream_limit_exceeded) ->
+    {error, #{kind := invalid_response | stream_limit_exceeded, message := <<_:144>>}}.
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"SSE framing failed">>}}.

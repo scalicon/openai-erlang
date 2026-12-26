@@ -22,8 +22,10 @@
 
 -export_type([event/0]).
 
+-doc "Incoming protocol value, including the fallback for unrecognized event shapes.".
 -type event() :: openai_response:response() | openai_partial_json:value() | [event()].
 
+-doc "Decode one event within the selected protocol namespace.".
 -spec parse(openai_ws_event_schema:namespace(), binary()) ->
     {ok, event()} | {error, openai:error()}.
 parse(Namespace, Bytes) when is_binary(Bytes) ->
@@ -44,6 +46,8 @@ parse(Namespace, Bytes) when is_binary(Bytes) ->
 parse(_, _) ->
     failure(invalid_argument).
 
+%% Construct a typed event when possible and retain JSON-native fallback values.
+-spec fallback(openai_ws_event_schema:namespace(), openai_request:json_value()) -> event().
 fallback(Namespace, Map) when is_map(Map) ->
     {ok, Event} = openai_response:from_protocol(
         Map, {websocket_fallback, Namespace}, iolist_to_binary(json:encode(Map))
@@ -52,6 +56,7 @@ fallback(Namespace, Map) when is_map(Map) ->
 fallback(_, Native) ->
     Native.
 
+-doc "Serialize an outbound event before sending the frame.".
 -spec send(
     openai_ws:connection(), openai_ws_event_schema:namespace(), map() | openai_response:response()
 ) -> ok | {error, openai:error()}.
@@ -61,6 +66,7 @@ send(Connection, Namespace, Event) ->
         Error -> Error
     end.
 
+-doc "Use the protocol descriptor to construct wire JSON.".
 -spec encode(openai_ws_event_schema:namespace(), map() | openai_response:response()) ->
     {ok, binary()} | {error, openai:error()}.
 encode(Namespace, Event) ->
@@ -80,16 +86,19 @@ encode(Namespace, Event) ->
             Error
     end.
 
+-doc "Equivalent to `openai_ws:protocol_call(Connection, Namespace, {send, Message})`.".
 -spec send_raw(openai_ws:connection(), openai_ws_event_schema:namespace(), openai_ws:message()) ->
     ok | {error, openai:error()}.
 send_raw(Connection, Namespace, Message) ->
     openai_ws:protocol_call(Connection, Namespace, {send, Message}).
 
+-doc "Equivalent to `openai_ws:protocol_call(Connection, Namespace, {recv, Timeout})`.".
 -spec recv_bytes(openai_ws:connection(), openai_ws_event_schema:namespace(), openai:duration_ms()) ->
     {ok, binary()} | {error, openai:error()}.
 recv_bytes(Connection, Namespace, Timeout) ->
     openai_ws:protocol_call(Connection, Namespace, {recv, Timeout}).
 
+-doc "Read and parse a complete event within the caller’s timeout.".
 -spec recv(openai_ws:connection(), openai_ws_event_schema:namespace(), openai:duration_ms()) ->
     {ok, event()} | {error, openai:error()}.
 recv(Connection, Namespace, Timeout) ->
@@ -98,28 +107,42 @@ recv(Connection, Namespace, Timeout) ->
         Error -> Error
     end.
 
+-doc "Equivalent to `openai_ws:close(Connection, Namespace, Options)`.".
 -spec close(openai_ws:connection(), openai_ws_event_schema:namespace(), map()) ->
     ok | {error, openai:error()}.
 close(Connection, Namespace, Options) -> openai_ws:close(Connection, Namespace, Options).
 
+-doc """
+Equivalent to `openai_ws:protocol_call(Connection, Namespace, {handler_add, Type, Handler,
+false})`.
+""".
 -spec on(openai_ws:connection(), openai_ws_event_schema:namespace(), binary(), fun(
     (event()) -> term()
 )) -> ok | {error, openai:error()}.
 on(Connection, Namespace, Type, Handler) ->
     openai_ws:protocol_call(Connection, Namespace, {handler_add, Type, Handler, false}).
 
+-doc """
+Equivalent to `openai_ws:protocol_call(Connection, Namespace, {handler_add, Type, Handler,
+true})`.
+""".
 -spec once(openai_ws:connection(), openai_ws_event_schema:namespace(), binary(), fun(
     (event()) -> term()
 )) -> ok | {error, openai:error()}.
 once(Connection, Namespace, Type, Handler) ->
     openai_ws:protocol_call(Connection, Namespace, {handler_add, Type, Handler, true}).
 
+-doc """
+Equivalent to `openai_ws:protocol_call(Connection, Namespace, {handler_remove, Type,
+Handler})`.
+""".
 -spec off(openai_ws:connection(), openai_ws_event_schema:namespace(), binary(), fun(
     (event()) -> term()
 )) -> ok | {error, openai:error()}.
 off(Connection, Namespace, Type, Handler) ->
     openai_ws:protocol_call(Connection, Namespace, {handler_remove, Type, Handler}).
 
+-doc "Consume and dispatch events until closure or failure.".
 -spec dispatch_events(openai_ws:connection(), openai_ws_event_schema:namespace()) ->
     ok | {error, openai:error()}.
 dispatch_events(Connection, Namespace) ->
@@ -137,6 +160,9 @@ dispatch_events(Connection, Namespace) ->
             Error
     end.
 
+%% Obtain the matching callback snapshot before invoking user code.
+-spec dispatch(openai_ws:connection(), openai_ws_event_schema:namespace(), binary(), event()) ->
+    ok | {error, openai:error()}.
 dispatch(Connection, Namespace, Type, Event) ->
     case openai_ws:protocol_call(Connection, Namespace, {handler_snapshot, Type}) of
         {ok, []} when Type =:= <<"error">> -> failure(api_error);
@@ -149,6 +175,8 @@ dispatch(Connection, Namespace, Type, Event) ->
             Error
     end.
 
+%% Run handlers in order and stop on the first callback failure.
+-spec callbacks([fun((event()) -> term())], event()) -> ok | {error, openai:error()}.
 callbacks([], _) ->
     ok;
 callbacks([Handler | Rest], Event) ->
@@ -158,4 +186,10 @@ callbacks([Handler | Rest], Event) ->
         _:_ -> failure(callback_failed)
     end.
 
+%% Return a safe protocol error without exposing callback data.
+-spec failure(api_error | callback_failed | invalid_argument | invalid_response) ->
+    {error, #{
+        kind := api_error | callback_failed | invalid_argument | invalid_response,
+        message := <<_:256>>
+    }}.
 failure(Kind) -> {error, #{kind => Kind, message => <<"WebSocket event operation failed">>}}.

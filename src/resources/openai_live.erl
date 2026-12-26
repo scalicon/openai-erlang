@@ -3,16 +3,24 @@
 
 -module(openai_live).
 
--moduledoc "Finite live resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on live: connect, create. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([connect/2]).
 -export([create/2, create/3]).
 
 -export_type([options/0, create_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: session, transport.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `session`, `transport`.
+""".
 -type create_params() :: #{
     session => media_session_config_param__media_session_config_param() | omit | undefined,
     transport => live_create_params__transport() | omit | undefined,
@@ -595,11 +603,15 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(Client, Params) ->
     create(Client, Params, #{}).
 
--doc "POST /live/sessions; required Params session, transport; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /live/sessions`. Use bearer authentication and supply `session`, `transport`. In Body
+mode, close the handle after use.
+""".
 -spec create(openai:client(), create_params(), options()) -> openai:result().
 create(Client, Params, Options) ->
     openai_request:resource_call(

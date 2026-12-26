@@ -9,6 +9,10 @@
 
 -export_type([append_params/0]).
 
+-doc """
+Request fields for the append operation, separate from transport settings. Required keys
+include `audio`.
+""".
 -type append_params() :: #{
     audio := openai_request:named_value(), event_id => openai_request:named_value()
 }.

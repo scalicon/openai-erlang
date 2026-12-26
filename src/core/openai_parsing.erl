@@ -11,11 +11,19 @@
 
 -export_type([descriptor/0, validator/0, options/0, result/0]).
 
+-doc "Application parser receiving encoded text and returning a value or validation failure.".
 -type validator() :: fun((binary()) -> {ok, openai_partial_json:value()} | {error, term()}).
+-doc "Named schema and local validator for structured outputs.".
 -type descriptor() :: #{name := binary(), schema := map(), parse := validator()}.
+-doc "Request settings for structured chat or Responses parsing.".
 -type options() :: openai_chat_completions:parse_options() | openai_responses:parse_options().
+-doc "Successful parsing operation in the requested response mode or a public error.".
 -type result() :: {ok, openai_response:response() | openai_body:body()} | {error, openai:error()}.
 
+-type context() :: #{kind := chat | responses, parser := validator() | undefined, tools := [map()]}.
+-type parsed_field() :: {[binary() | non_neg_integer()], openai_partial_json:value()}.
+
+%% Prepare structured parsing and dispatch the requested resource call.
 -doc false.
 -spec request(openai:client(), chat | responses, map(), map()) -> result().
 request(Client, Kind, Params, Options) when is_map(Params), is_map(Options) ->
@@ -80,12 +88,19 @@ request(Client, Kind, Params, Options) when is_map(Params), is_map(Options) ->
 request(_, _, _, _) ->
     failure(invalid_argument).
 
+%% Release resources acquired before parsing failed.
+-spec release_error(openai_body:body(), {error, openai:error()}) -> {error, openai:error()}.
 release_error(B, Error) ->
     case openai_body:release(B) of
         ok -> Error;
         Cleanup -> Cleanup
     end.
 
+%% Separate application parsers from the JSON request.
+-spec prepare(chat | responses, map(), options()) ->
+    {ok, binary(), openai:verb_options(), chat_completion | responses, body | normal | raw,
+        context()}
+    | {error, openai:error()}.
 prepare(Kind, Params, Options) ->
     try
         true = openai_body:valid_limits(maps:get(body_limits, Options, #{})),
@@ -175,6 +190,8 @@ prepare(Kind, Params, Options) ->
         _:_ -> failure(invalid_argument)
     end.
 
+%% Check whether the supplied definition provides a name.
+-spec named(#{atom() => term()}) -> map().
 named(P) ->
     maps:fold(
         fun(K, V, A) ->
@@ -191,6 +208,8 @@ named(P) ->
         P
     ).
 
+%% Retain the selected tools and output parser for response handling.
+-spec context(chat | responses, map(), map()) -> {map(), context()}.
 context(chat, P, _) ->
     true = not maps:is_key(stream, P),
     Format = maps:get(response_format, P, undefined),
@@ -248,6 +267,7 @@ context(responses, P, Options) ->
     {wire_tools(W), #{kind => responses, parser => F, tools => Tools}}.
 
 %% Removal changes selection but keeps definitions available for later references.
+-doc "Resolve tool declarations after request overrides.".
 -spec effective_tools(term(), map(), term()) -> [map()].
 effective_tools(Input, Extra, Initial) ->
     Base = tools(optional(maps:get(<<"tools">>, Extra, Initial), [])),
@@ -281,6 +301,8 @@ effective_tools(Input, Extra, Initial) ->
             )
     end.
 
+%% Extract changes that affect the tools available to the parser.
+-spec tool_changes(openai_request:json_value() | undefined) -> [{declare | binary(), [map()]}].
 tool_changes(#{
     <<"type">> := <<"additional_tools">>, <<"role">> := <<"developer">>, <<"tools">> := Ts
 }) when is_list(Ts) ->
@@ -295,6 +317,8 @@ tool_changes(#{<<"type">> := <<"configuration_update">>, <<"tools">> := Ops}) wh
 tool_changes(_) ->
     [].
 
+%% Apply a tool change to the active parser context.
+-spec apply_change({atom() | binary(), [map()]}, {map(), map(), map()}) -> {map(), map(), map()}.
 apply_change({Op, Entries}, {Known, _, _} = State) ->
     Start =
         case Op of
@@ -313,6 +337,8 @@ apply_change({Op, Entries}, {Known, _, _} = State) ->
         Entries
     ).
 
+%% Select a parser for the tool identified by this request.
+-spec select_tool(declare | enable | remove, map(), {map(), map(), map()}) -> {map(), map(), map()}.
 select_tool(
     Op, #{<<"type">> := <<"function">>, <<"namespace">> := NS, <<"name">> := N}, {K, A, M} = S
 ) when is_binary(NS) ->
@@ -335,11 +361,15 @@ select_tool(Op, #{<<"type">> := Type, <<"name">> := N} = Tool, {K, A, M} = S) wh
 select_tool(_, _, S) ->
     S.
 
+%% Read an optional parsing parameter using its default.
+-spec optional(Value | undefined | omit, [] | #{}) -> Value | [] | #{}.
 optional(V, D) when V =:= undefined; V =:= omit; V =:= null ->
     D;
 optional(V, _) ->
     V.
 
+%% Normalize the collection of registered tool parsers.
+-spec tools(omit | undefined | maybe_improper_list()) -> maybe_improper_list().
 tools(V) when V =:= undefined; V =:= omit ->
     [];
 tools(V) when is_list(V) ->
@@ -347,6 +377,8 @@ tools(V) when is_list(V) ->
 tools(_) ->
     throw(invalid_argument).
 
+%% Build a tool descriptor for the Responses API.
+-spec response_tool(#{term() => term()}) -> ok.
 response_tool(#{<<"type">> := <<"function">>, <<"function">> := _}) ->
     throw(unsupported_option);
 response_tool(#{<<"type">> := <<"namespace">>, <<"tools">> := Ts}) when is_list(Ts) ->
@@ -356,6 +388,8 @@ response_tool(T) when is_map(T) ->
 response_tool(_) ->
     throw(invalid_argument).
 
+%% Separate a parser callback from its wire declaration.
+-spec descriptor(descriptor()) -> validator().
 descriptor(#{name := N, schema := S, parse := F} = D) when
     is_binary(N), is_map(S), is_function(F, 1), map_size(D) =:= 3
 ->
@@ -363,6 +397,8 @@ descriptor(#{name := N, schema := S, parse := F} = D) when
 descriptor(_) ->
     throw(invalid_argument).
 
+%% Normalize the requested structured output format.
+-spec format(descriptor(), chat | responses) -> #{binary() => term()}.
 format(D, Kind) ->
     _ = descriptor(D),
     F = #{
@@ -373,6 +409,8 @@ format(D, Kind) ->
         responses -> F#{<<"type">> => <<"json_schema">>}
     end.
 
+%% Resolve the effective parser after applying request options.
+-spec select_parser(term(), term(), undefined | validator(), term()) -> undefined | validator().
 select_parser(_, _, _, null) ->
     undefined;
 select_parser(Input, Text, F, Override) ->
@@ -391,6 +429,7 @@ select_parser(Input, Text, F, Override) ->
             end
     end.
 
+-doc "Find the last applicable output format declaration.".
 -spec last_format(term()) -> map() | undefined.
 last_format(Input) when is_list(Input) ->
     lists:foldl(
@@ -409,6 +448,7 @@ last_format(_) ->
     undefined.
 
 %% Keep local parsers in the selection context only.
+-doc "Strip application-only fields from request history.".
 -spec wire_history(map(), map()) -> {map(), map()}.
 wire_history(Params, Options) ->
     Clean =
@@ -421,12 +461,16 @@ wire_history(Params, Options) ->
         end,
     {clean_list(input, Params, fun wire_item/1), Clean}.
 
+%% Clean nested entries while preserving their order.
+-spec clean_list(input | binary(), map(), fun((map()) -> map())) -> map().
 clean_list(Key, Map, Clean) ->
     case Map of
         #{Key := Values} when is_list(Values) -> Map#{Key := lists:map(Clean, Values)};
         _ -> Map
     end.
 
+%% Convert one history entry into its wire representation.
+-spec wire_item(openai_request:json_value()) -> openai_request:json_value().
 wire_item(#{<<"type">> := <<"additional_tools">>} = Item) ->
     clean_list(<<"tools">>, Item, fun wire_tool/1);
 wire_item(#{<<"type">> := <<"configuration_update">>, <<"tools">> := Ops} = Item) when
@@ -440,12 +484,16 @@ wire_item(#{<<"type">> := <<"configuration_update">>, <<"tools">> := Ops} = Item
 wire_item(Item) ->
     Item.
 
+%% Build the tool list sent to the service.
+-spec wire_tools(#{term() => term()}) -> map().
 wire_tools(P) ->
     case maps:find(tools, P) of
         {ok, Ts} when is_list(Ts) -> P#{tools := [wire_tool(T) || T <- Ts]};
         _ -> P
     end.
 
+%% Remove local parser metadata from a tool definition.
+-spec wire_tool(#{term() => term()}) -> map().
 wire_tool(T) when is_map(T) ->
     case maps:find(parse, T) of
         {ok, F} -> true = is_function(F, 1);
@@ -461,6 +509,9 @@ wire_tool(T) when is_map(T) ->
 wire_tool(_) ->
     throw(invalid_argument).
 
+%% Apply the configured output and argument parsers to a response.
+-spec parse(openai_response:response(), context()) ->
+    {ok, openai_response:response()} | {error, openai:error()}.
 parse(R, Context) ->
     try
         %% Read unprojected JSON, not model-coerced data. Retain original R unchanged.
@@ -487,6 +538,8 @@ parse(R, Context) ->
             failure(invalid_response)
     end.
 
+%% Attach parsed values to chat choices and their tool calls.
+-spec chat_values(map(), context()) -> [parsed_field()].
 chat_values(#{<<"choices">> := Choices}, C) when is_list(Choices) ->
     lists:append(
         indexed(
@@ -536,6 +589,8 @@ chat_values(#{<<"choices">> := Choices}, C) when is_list(Choices) ->
 chat_values(_, _) ->
     throw(invalid_response).
 
+%% Attach parsed values to Responses output items.
+-spec response_values(map(), context()) -> [parsed_field()].
 response_values(#{<<"output">> := Output}, C) when is_list(Output) ->
     lists:append(
         indexed(
@@ -580,6 +635,8 @@ response_values(#{<<"output">> := Output}, C) when is_list(Output) ->
 response_values(_, _) ->
     throw(invalid_response).
 
+%% Parse tool arguments using the matching registration.
+-spec tool(map(), null | binary() | undefined, context()) -> openai_partial_json:value().
 tool(F, Namespace, C) ->
     Name = maps:get(<<"name">>, F),
     Tools = maps:get(tools, C),
@@ -612,6 +669,8 @@ tool(F, Namespace, C) ->
             end
     end.
 
+%% Look up the registered tool by name.
+-spec find_tool([map()], binary(), binary() | undefined | null) -> undefined | map().
 find_tool(Tools, Name, Namespace) ->
     Nested = [
         T
@@ -638,14 +697,20 @@ find_tool(Tools, Name, Namespace) ->
             undefined
     end.
 
+%% Select the first available value from the supplied candidates.
+-spec first([map()]) -> undefined | map().
 first([T | _]) ->
     T;
 first([]) ->
     undefined.
 
+%% Associate parsed values with their original positions.
+-spec indexed(fun((term(), non_neg_integer()) -> [parsed_field()]), [term()]) -> [[parsed_field()]].
 indexed(F, List) ->
     [F(V, I) || {V, I} <- lists:zip(List, lists:seq(0, length(List) - 1))].
 
+%% Validate a parsed value against its declared representation.
+-spec validate(undefined | validator(), binary()) -> openai_partial_json:value().
 validate(undefined, _) ->
     null;
 validate(F, B) when is_binary(B) ->
@@ -663,6 +728,8 @@ validate(F, B) when is_binary(B) ->
 validate(_, _) ->
     throw(invalid_response).
 
+%% Check the supported JSON value shapes.
+-spec json_value(term()) -> boolean().
 json_value(V) when is_binary(V) ->
     utf8(V);
 json_value(V) when
@@ -688,14 +755,19 @@ json_value(V) when is_map(V) ->
 json_value(_) ->
     false.
 
+%% Require valid UTF-8 for a JSON string.
+-spec utf8(unicode:chardata()) -> boolean().
 utf8(B) ->
     is_binary(unicode:characters_to_binary(B, utf8, utf8)).
 
+%% Reject values that cannot be represented in the JSON payload.
 -doc false.
 -spec validate_json_value(term()) -> boolean().
 validate_json_value(Value) ->
     json_value(Value).
 
+%% Interpret optional parsing flags using the supported truth values.
+-spec truthy(openai_partial_json:value() | undefined) -> boolean().
 truthy(V) when V =:= null; V =:= false; V =:= undefined; V =:= <<>>; V =:= []; V =:= #{} ->
     false;
 truthy(V) when is_number(V), V == 0 ->
@@ -703,5 +775,24 @@ truthy(V) when is_number(V), V == 0 ->
 truthy(_) ->
     true.
 
+%% Return a sanitized structured parsing failure.
+-spec failure(
+    content_filter_finish_reason
+    | invalid_argument
+    | invalid_response
+    | length_finish_reason
+    | unsupported_option
+    | validator_failed
+) ->
+    {error, #{
+        kind :=
+            content_filter_finish_reason
+            | invalid_argument
+            | invalid_response
+            | length_finish_reason
+            | unsupported_option
+            | validator_failed,
+        message := <<_:200>>
+    }}.
 failure(K) ->
     {error, #{kind => K, message => <<"Structured parsing failed">>}}.

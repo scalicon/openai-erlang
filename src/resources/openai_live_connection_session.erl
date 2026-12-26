@@ -9,14 +9,23 @@
 
 -export_type([update_params/0, start_params/0, close_params/0]).
 
+-doc """
+Request fields for the update operation, separate from transport settings. Required keys
+include `session`.
+""".
 -type update_params() :: #{
     session := openai_request:named_value(), event_id => openai_request:named_value()
 }.
 
+-doc """
+Request fields for the start operation, separate from transport settings. Required keys include
+`session`.
+""".
 -type start_params() :: #{
     session := openai_request:named_value(), event_id => openai_request:named_value()
 }.
 
+-doc "Request fields for the close operation, separate from transport settings.".
 -type close_params() :: #{event_id => openai_request:named_value()}.
 
 -doc "Send session.update; successful send does not assert server acceptance or completion.".

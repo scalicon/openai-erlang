@@ -21,6 +21,10 @@
 % create: required bytes, filename, mime_type, purpose.
 % complete: required part_ids.
 % upload_file_chunked: file, mime_type, purpose; bytes/filename required for binary.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `bytes`, `filename`, `mime_type`, `purpose`.
+""".
 -type create_params() :: #{
     bytes => integer() | null | omit | undefined,
     filename => binary() | null | omit | undefined,
@@ -29,11 +33,19 @@
     expires_after => binary() | object_value() | null | omit | undefined,
     binary() => object_value() | openai_upload:part() | [openai_upload:part()] | omit | undefined
 }.
+-doc """
+Request fields for the complete operation, separate from transport settings. Supported keys
+include `part_ids`, `md5`.
+""".
 -type complete_params() :: #{
     part_ids => [binary()] | null | omit | undefined,
     md5 => binary() | null | omit | undefined,
     binary() => object_value() | openai_upload:part() | [openai_upload:part()] | omit | undefined
 }.
+-doc """
+Request fields for the chunked operation, separate from transport settings. Supported keys
+include `file`, `mime_type`, `purpose`, `filename`.
+""".
 -type chunked_params() :: #{
     file => binary() | {file | path, file:filename_all()},
     mime_type => binary(),
@@ -44,7 +56,12 @@
     md5 => binary() | null | omit | undefined,
     binary() => object_value() | openai_upload:part() | omit | undefined
 }.
+-doc "Resource arguments for uploads requests before wire encoding.".
 -type params() :: create_params() | complete_params() | chunked_params().
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 %% One sequential upload owns its file reader until the helper's finally block.
 %% part_size_bytes preserves reference zero/negative semantics; options apply to
@@ -58,8 +75,10 @@
 }.
 -type part_continuation() :: #{reader := chunk_reader(), completed_part_ids := [binary()]}.
 
+-doc "Successful uploads operation in the requested response mode or a public error.".
 -type result() :: openai:result() | openai_page:result().
 
+-doc "Equivalent to `create(C, P, #{})`.".
 -spec create(openai:client(), create_params()) -> result().
 create(C, P) ->
     create(C, P, #{}).
@@ -84,6 +103,7 @@ create(C, P, O) ->
         O
     ).
 
+-doc "Equivalent to `cancel(C, ID, #{})`.".
 -spec cancel(openai:client(), binary()) -> result().
 cancel(C, ID) ->
     cancel(C, ID, #{}).
@@ -108,6 +128,7 @@ cancel(C, ID, O) ->
         O
     ).
 
+-doc "Equivalent to `complete(C, ID, P, #{})`.".
 -spec complete(openai:client(), binary(), complete_params()) -> result().
 complete(C, ID, P) ->
     complete(C, ID, P, #{}).
@@ -132,11 +153,18 @@ complete(C, ID, P, O) ->
         O
     ).
 
--doc "Sequential create/parts/complete. Path metadata is inferred; binary requires filename/bytes. Failure closes local file and does not automatically cancel remote Upload.".
+-doc """
+Sequential create/parts/complete. Path metadata is inferred; binary requires filename/bytes.
+Failure closes local file and does not automatically cancel remote Upload. Equivalent to
+`upload_file_chunked(C, P, #{})`.
+""".
 -spec upload_file_chunked(openai:client(), chunked_params()) -> result().
 upload_file_chunked(C, P) ->
     upload_file_chunked(C, P, #{}).
 
+-doc """
+Create an upload, submit ordered parts and complete it, closing the source even on failure.
+""".
 -spec upload_file_chunked(openai:client(), chunked_params(), options()) -> result().
 upload_file_chunked(C, P, O) ->
     try
@@ -221,6 +249,9 @@ upload_file_chunked(C, P, O) ->
         _:_ -> failure(invalid_argument)
     end.
 
+%% Resolve filename and size from the supplied bytes or file path.
+-spec chunk_metadata(binary() | {file | path, file:filename_all()}, map()) ->
+    {binary(), non_neg_integer()}.
 chunk_metadata(B, N) when is_binary(B) ->
     Filename = maps:get(<<"filename">>, N),
     Size = maps:get(<<"bytes">>, N),
@@ -245,6 +276,9 @@ chunk_metadata({Kind, Path}, N) when Kind =:= path; Kind =:= file ->
         end,
     {Filename, Size}.
 
+%% Borrow in-memory bytes or open the supplied path for chunk reads.
+-spec open_chunk_source(binary() | {file | path, file:filename_all()}) ->
+    {ok, {bytes, binary()} | {file, file:io_device()}} | {error, openai:error()}.
 open_chunk_source(B) when is_binary(B) ->
     {ok, {bytes, B}};
 open_chunk_source({_, Path}) ->
@@ -253,11 +287,14 @@ open_chunk_source({_, Path}) ->
         _ -> failure(file_error)
     end.
 
+%% Close only the file descriptor acquired for this upload.
+-spec close_chunk_source({bytes, binary()} | {file, file:io_device()}) -> ok.
 close_chunk_source({bytes, _}) ->
     ok;
 close_chunk_source({file, F}) ->
     ok = file:close(F).
 
+%% Collect ordered part IDs for the completion request.
 -spec upload_parts(chunk_upload(), chunk_reader(), [binary()]) ->
     {ok, [binary()]} | {error, openai:error()}.
 upload_parts(
@@ -305,6 +342,8 @@ upload_parts(
             failure(file_error)
     end.
 
+%% Read the file to EOF using a reversed chunk accumulator.
+-spec read_all_chunks(file:io_device(), [iodata()]) -> {ok, binary()} | {error, term()}.
 read_all_chunks(F, Acc) ->
     case file:read(F, 65536) of
         eof -> {ok, iolist_to_binary(lists:reverse(Acc))};
@@ -312,6 +351,7 @@ read_all_chunks(F, Acc) ->
         Error -> Error
     end.
 
+%% Send the next part using the original upload ID and request options.
 -spec upload_part(chunk_upload(), binary(), part_continuation()) ->
     {ok, [binary()]} | {error, openai:error()}.
 upload_part(
@@ -339,5 +379,8 @@ upload_part(
             Error
     end.
 
+%% Distinguish file access failures from invalid upload arguments.
+-spec failure(file_error | invalid_argument) ->
+    {error, #{kind := file_error | invalid_argument, message := <<_:240>>}}.
 failure(K) ->
     {error, #{kind => K, message => <<"Invalid media resource request">>}}.

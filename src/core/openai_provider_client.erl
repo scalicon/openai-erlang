@@ -17,6 +17,7 @@
 
 %% Provider/identity/header nulls inherit. Transport and budget nulls must reach
 %% the common Client validator: some disable a setting, others are invalid.
+-doc "Omit undefined fields while preserving meaningful null overrides on shared options.".
 -spec clean(map()) -> map().
 clean(Options) ->
     maps:filter(
@@ -45,6 +46,7 @@ clean(Options) ->
     ).
 
 %% Validate names before omission filtering; unknown null keys remain invalid.
+-doc "Check common client fields together with the adapter’s allowed keys.".
 -spec validate(map(), [atom()]) -> ok.
 validate(Options, Specific) ->
     Common = [
@@ -97,6 +99,7 @@ validate(Options, Specific) ->
     ),
     ok.
 
+-doc "Attach a provider definition to a newly allocated client context.".
 -spec new(adapter(), definition(), openai:options()) ->
     {ok, openai:client()} | {error, openai:error()}.
 new(Adapter, Definition, Options) ->
@@ -117,6 +120,7 @@ new(Adapter, Definition, Options) ->
 
 %% The required selection distinguishes existing config from the new definition.
 %% No discovery/new context; copies retain the existing independent auth-view rules.
+-doc "Derive a provider view using the existing shared context.".
 -spec copy(openai:client(), openai:options(), copy_selection()) ->
     {ok, openai:client()} | {error, openai:error()}.
 copy(Client, Options, #{adapter := Adapter, definition := Definition, config := Config}) ->
@@ -140,6 +144,7 @@ copy(Client, Options, #{adapter := Adapter, definition := Definition, config := 
     Effective = maps:merge(maps:merge(Inherit, Options), Headers),
     mark(Adapter, openai_client:with_provider_options(Client, Effective#{provider => Provider})).
 
+%% Tag successful clients so future copies retain provider routing.
 -spec mark(adapter(), {ok, openai:client()} | {error, openai:error()}) ->
     {ok, openai:client()} | {error, openai:error()}.
 mark(Adapter, {ok, Client}) ->
@@ -147,6 +152,9 @@ mark(Adapter, {ok, Client}) ->
 mark(_, Error) ->
     Error.
 
+-doc """
+Merge supplied query values after omitting undefined or replace the whole set when requested.
+""".
 -spec query(openai_client:config(), map()) -> openai_request:query_defaults().
 query(Config, Options) ->
     {Defaults, Overrides} =

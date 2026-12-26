@@ -3,19 +3,27 @@
 
 -module(openai_webhooks_event_types).
 
--moduledoc "Finite webhooks.event_types resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on webhooks.event_types: list. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([list/1, list/2]).
 
 -export_type([options/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
+-doc "Equivalent to `list(Client, #{})`.".
 -spec list(openai:client()) -> openai:result().
 list(Client) ->
     list(Client, #{}).
 
--doc "GET /webhook_event_types; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /webhook_event_types`. Use bearer authentication. In Body mode, close the handle after
+use.
+""".
 -spec list(openai:client(), options()) -> openai:result().
 list(Client, Options) ->
     openai_request:resource_call(

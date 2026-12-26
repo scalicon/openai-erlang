@@ -10,7 +10,12 @@
 
 -export_type([toolset/0, driver/0, definition/0, options/0, output/0]).
 
+-doc """
+Client-bound registration for a borrowed application driver. Close it when no further calls are
+needed.
+""".
 -opaque toolset() :: openai_tool_lifecycle:handle().
+-doc "Application functions that perform computer actions and supply screenshots.".
 -type driver() :: #{
     click := fun((map()) -> term()),
     double_click := fun((map()) -> term()),
@@ -23,7 +28,9 @@
     screenshot := fun(() -> map()),
     close => fun(() -> term())
 }.
+-doc "Borrowed driver used for explicit computer tool execution.".
 -type definition() :: #{driver := driver()}.
+-doc "Approval, cancellation and progress callbacks for computer actions.".
 -type options() :: #{
     max_steps => pos_integer(),
     approve_safety_checks => fun((map()) -> boolean()),
@@ -32,6 +39,7 @@
     on_diagnostic => fun((map()) -> term()),
     request_options => openai_responses:create_options()
 }.
+-doc "Computer call result suitable for submission as the next observation.".
 -type output() :: #{binary() => openai_request:json_value()}.
 -type state() :: #{
     client := openai:client(),
@@ -51,6 +59,10 @@
     atom() | binary() => openai_request:named_value()
 }.
 
+-doc """
+Bind a borrowed computer driver to a client. Closing the toolset leaves driver ownership with
+the caller.
+""".
 -spec new(openai:client(), definition()) -> {ok, toolset()} | failure().
 new(Client, #{driver := Driver} = Definition) when is_map(Driver), map_size(Definition) =:= 1 ->
     Names = [click, double_click, drag, keypress, move, scroll, type, wait],
@@ -71,16 +83,28 @@ new(Client, #{driver := Driver} = Definition) when is_map(Driver), map_size(Defi
 new(_, _) ->
     invalid().
 
+-doc """
+Reject new work and report draining while an operation is active. The client remains
+caller-owned.
+""".
 -spec close(toolset()) -> {ok, #{status := closed | draining}} | failure().
 close(Toolset) ->
     openai_tool_lifecycle:close(Toolset, computer_tools).
 
+-doc """
+Execute the supplied computer call in order, checking approval and cancellation before driver
+actions.
+""".
 -spec execute(toolset(), map(), options()) -> {ok, output()} | failure().
 execute(Toolset, Call, Options) ->
     with(Toolset, Options, fun(State) ->
         dispatch(Call, State)
     end).
 
+-doc """
+Drive Responses requests and computer actions until a final response or the step limit.
+Preserve progress on failure.
+""".
 -spec run(toolset(), openai_responses:create_params(), options()) ->
     {ok, openai_response:response()} | failure().
 run(Toolset, Params, Options) ->
@@ -91,6 +115,7 @@ run(Toolset, Params, Options) ->
         end
     end).
 
+%% Reserve the toolset for one operation and release admission on exit.
 -spec with(toolset(), options(), fun((state()) -> Result)) -> Result | failure().
 with(Toolset, Options, Action) when is_map(Options) ->
     case valid_options(Options) of
@@ -113,6 +138,7 @@ with(Toolset, Options, Action) when is_map(Options) ->
 with(_, _, _) ->
     invalid().
 
+%% Check allowed execution settings and callback arities.
 -spec valid_options(map()) -> boolean().
 valid_options(Options) ->
     Steps = maps:get(max_steps, Options, 20),
@@ -139,6 +165,7 @@ valid_options(Options) ->
         is_map(maps:get(request_options, Options, #{})) andalso
         not maps:is_key(response_mode, maps:get(request_options, Options, #{})).
 
+%% Prepare the initial Responses request before starting the loop.
 -spec prepare(term(), options()) -> {ok, prepared_request()} | failure().
 prepare(Params, Options) when is_map(Params) ->
     try
@@ -202,6 +229,7 @@ prepare(Params, Options) when is_map(Params) ->
 prepare(_, _) ->
     invalid().
 
+%% Submit the next response request within the remaining step budget.
 -spec loop(prepared_request(), non_neg_integer(), map(), state()) ->
     {ok, openai_response:response()} | failure().
 loop(Request, Step, Seen, #{client := Client, options := Options} = State) ->
@@ -236,6 +264,7 @@ loop(Request, Step, Seen, #{client := Client, options := Options} = State) ->
             Error
     end.
 
+%% Inspect a received response for pending computer calls.
 -spec response(openai_response:response(), prepared_request(), map(), state()) ->
     {ok, openai_response:response()} | failure().
 response(Response, Request, #{step := Step, seen := Seen}, State) ->
@@ -292,6 +321,7 @@ response(Response, Request, #{step := Step, seen := Seen}, State) ->
             failure(response_not_completed, State)
     end.
 
+%% Collect pending calls and reject previously observed identifiers.
 -spec calls([map()], map()) -> {ok, [map()], map()} | {error, atom()}.
 calls(Output, Seen) ->
     try
@@ -320,6 +350,7 @@ calls(Output, Seen) ->
         _:_ -> {error, invalid_response}
     end.
 
+%% Execute pending calls in order and accumulate their outputs.
 -spec dispatch_calls([map()], state(), [output()]) -> {ok, [output()], state()} | failure().
 dispatch_calls([], State, Outputs) ->
     {ok, Outputs, State};
@@ -329,6 +360,7 @@ dispatch_calls([Call | Rest], State, Outputs) ->
         Error -> Error
     end.
 
+%% Collect call identifiers already present in input history.
 -spec initial_seen(prepared_request()) -> map().
 initial_seen(#{input := Input}) ->
     #{
@@ -336,6 +368,7 @@ initial_seen(#{input := Input}) ->
         calls => [ID || #{<<"call_id">> := ID} <- Input, is_binary(ID)]
     }.
 
+%% Run a validated call under the current cancellation and approval policy.
 -spec dispatch(map(), state()) -> {ok, output()} | failure().
 dispatch(Call, State) ->
     case dispatch_state(Call, State) of
@@ -343,6 +376,7 @@ dispatch(Call, State) ->
         Error -> Error
     end.
 
+%% Record the active call before invoking its driver actions.
 -spec dispatch_state(map(), state()) -> {ok, output(), state()} | failure().
 dispatch_state(Call, State) ->
     Resolved = resolve_call(Call),
@@ -357,6 +391,7 @@ dispatch_state(Call, State) ->
             failure(Reason, State)
     end.
 
+%% Resolve a call envelope to its action representation.
 -spec resolve_call(map()) -> map().
 resolve_call(#{response := Response, call_id := ID}) ->
     try
@@ -375,6 +410,7 @@ resolve_call(#{response := Response, call_id := ID}) ->
 resolve_call(Call) ->
     Call.
 
+%% Validate the complete call before the first driver effect.
 -doc false.
 -spec validate_call(term()) -> ok | {error, invalid_call}.
 validate_call(Call) ->
@@ -383,6 +419,7 @@ validate_call(Call) ->
         Error -> Error
     end.
 
+%% Return the normalized call after checking its identifier and actions.
 -spec validated_call(term()) -> {ok, nonempty_list(map()), [map()], binary()} | {error, atom()}.
 validated_call(
     #{
@@ -423,6 +460,7 @@ validated_call(
 validated_call(_) ->
     {error, invalid_call}.
 
+%% Execute the selected actions and collect the resulting observation.
 -spec actions(nonempty_list(map()), map(), state()) -> {ok, output(), state()} | failure().
 actions(Actions, Identity, State) ->
     case action_list(Actions, Identity, State) of
@@ -430,6 +468,7 @@ actions(Actions, Identity, State) ->
         Error -> Error
     end.
 
+%% Process actions sequentially and track partial completion.
 -spec action_list([map()], map(), state()) -> {ok, state()} | failure().
 action_list([], _, State) ->
     {ok, State};
@@ -486,6 +525,7 @@ action_list([#{<<"type">> := Type} = Action | Rest], #{call_id := ID} = Identity
             Error
     end.
 
+%% Request a screenshot from the registered driver.
 -spec screenshot(map(), state()) -> {ok, output(), state()} | failure().
 screenshot(#{call_id := ID, checks := Checks}, #{driver := #{screenshot := Screenshot}} = State) ->
     Started = erlang:monotonic_time(microsecond),
@@ -542,6 +582,7 @@ screenshot(#{call_id := ID, checks := Checks}, #{driver := #{screenshot := Scree
             Error
     end.
 
+%% Validate and encode the screenshot as a computer observation.
 -spec screenshot_output(term()) -> {ok, map()} | error.
 screenshot_output(#{<<"type">> := <<"computer_screenshot">>} = Image) ->
     URL = maps:get(<<"image_url">>, Image, null),
@@ -563,6 +604,7 @@ screenshot_output(#{<<"type">> := <<"computer_screenshot">>} = Image) ->
 screenshot_output(_) ->
     error.
 
+%% Obtain application approval for the pending safety checks.
 -spec approve(atom(), map(), boolean(), state()) -> ok | failure().
 approve(Key, Value, Required, #{options := Options} = State) ->
     Started = erlang:monotonic_time(microsecond),
@@ -599,6 +641,8 @@ approve(Key, Value, Required, #{options := Options} = State) ->
             end
     end.
 
+%% Report the application decision without disclosing callback data.
+-spec approval_diagnostic(cancelled | completed | refused, integer(), state()) -> ok.
 approval_diagnostic(Reason, Started, #{options := Options} = State) ->
     Identity = maps:get(diagnostic_identity, State, #{}),
     openai_tool_diagnostics:emit(
@@ -607,16 +651,21 @@ approval_diagnostic(Reason, Started, #{options := Options} = State) ->
         Started
     ).
 
+%% Emit a diagnostic when cancellation interrupts approval.
+-spec approval_cancel_diagnostic(failure(), integer(), state()) -> ok.
 approval_cancel_diagnostic({error, #{kind := cancelled}}, Started, State) ->
     approval_diagnostic(cancelled, Started, State);
 approval_cancel_diagnostic(_, _, _) ->
     ok.
 
+%% Classify the failure for a diagnostic event.
+-spec diagnostic_failure(failure()) -> cancelled | driver_failed.
 diagnostic_failure({error, #{kind := cancelled}}) ->
     cancelled;
 diagnostic_failure(_) ->
     driver_failed.
 
+%% Check tool lifecycle before invoking the next callback.
 -spec checked(state()) -> ok | failure().
 checked(#{client := Client} = State) ->
     case openai:is_closed(Client) of
@@ -624,6 +673,7 @@ checked(#{client := Client} = State) ->
         _ -> failure(closed, State)
     end.
 
+%% Stop dispatch when the application requests cancellation.
 -spec checked_cancel(state()) -> ok | failure().
 checked_cancel(#{options := Options} = State) ->
     case maps:find(cancelled, Options) of
@@ -645,6 +695,7 @@ checked_cancel(#{options := Options} = State) ->
             end
     end.
 
+%% Invoke a driver callback and translate failures at the application boundary.
 -spec invoke(fun(() -> term()), state()) -> {ok, term()} | failure().
 invoke(Callback, State) ->
     case checked(State) of
@@ -662,6 +713,7 @@ invoke(Callback, State) ->
             Error
     end.
 
+%% Validate one safety check before requesting approval.
 -spec valid_check(term()) -> boolean().
 valid_check(#{<<"id">> := ID} = Check) ->
     is_binary(ID) andalso
@@ -677,6 +729,7 @@ valid_check(#{<<"id">> := ID} = Check) ->
 valid_check(_) ->
     false.
 
+%% Check the parameters required by the selected computer action.
 -spec valid_action(term()) -> boolean().
 valid_action(#{<<"type">> := Type} = Action) ->
     Keys = maps:get(<<"keys">>, Action, null),
@@ -713,12 +766,14 @@ valid_action(#{<<"type">> := Type} = Action) ->
 valid_action(_) ->
     false.
 
+%% Require a valid coordinate pair.
 -spec point(term()) -> boolean().
 point(#{<<"x">> := X, <<"y">> := Y}) ->
     is_integer(X) andalso is_integer(Y);
 point(_) ->
     false.
 
+%% Recognize a supported driver operation.
 -spec member(<<_:32, _:_*8>>) ->
     click | double_click | drag | keypress | move | scroll | type | wait.
 member(<<"click">>) ->
@@ -738,6 +793,7 @@ member(<<"type">>) ->
 member(<<"wait">>) ->
     wait.
 
+%% Allow absent text while checking supplied text values.
 -spec optional_text(term()) -> boolean().
 optional_text(null) ->
     true;
@@ -746,10 +802,12 @@ optional_text(Value) when is_binary(Value) ->
 optional_text(_) ->
     false.
 
+%% Reject repeated calls before replaying a driver action.
 -spec replay(map()) -> map().
 replay(Item) ->
     maps:without([<<"created_by">>, <<"parsed_arguments">>], Item).
 
+%% Check whether the current response requires another turn.
 -spec continue(prepared_request()) -> prepared_request().
 continue(#{tool_choice := Choice} = Request) when Choice =:= <<"required">> ->
     Request#{tool_choice := <<"auto">>};
@@ -765,6 +823,7 @@ continue(
 continue(Request) ->
     Request.
 
+%% Report the computer action outcome and elapsed time to the diagnostic callback.
 -spec diagnostic(map(), integer(), state()) -> ok.
 diagnostic(Event, Started, #{options := Options}) ->
     openai_tool_diagnostics:emit(
@@ -773,6 +832,7 @@ diagnostic(Event, Started, #{options := Options}) ->
         Started
     ).
 
+%% Attach completed actions and partial outputs to a safe error.
 -spec failure(atom() | {request_failed, openai:error()}, state()) -> failure().
 failure(Reason, State) ->
     Base =
@@ -798,6 +858,7 @@ failure(Reason, State) ->
         partial_results => maps:get(responses, State)
     }}.
 
+%% Reject invalid computer tool configuration or input.
 -spec invalid() -> failure().
 invalid() ->
     {error, #{kind => invalid_argument, message => <<"Invalid computer helper parameters">>}}.

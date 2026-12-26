@@ -9,13 +9,16 @@
 
 -export_type([namespace/0]).
 
+-doc "Protocol family used to select client and server event declarations.".
 -type namespace() ::
     realtime | responses | beta_responses | translations | live | live_forks | live_sideband.
 
+-doc "List the protocol namespaces with declared event schemas.".
 -spec namespaces() -> nonempty_list(namespace()).
 namespaces() ->
     [realtime, responses, beta_responses, translations, live, live_forks, live_sideband].
 
+-doc "Resolve the incoming event schema in the selected namespace.".
 -spec server(namespace(), binary()) ->
     raw | {chat, binary()}.
 server(realtime, <<"conversation.created">>) ->
@@ -674,6 +677,7 @@ server(live_sideband, _) ->
 server(_, _) ->
     raw.
 
+-doc "Resolve the outgoing event schema in the selected namespace.".
 -spec client(namespace(), binary()) -> raw | {union, [binary()]}.
 client(realtime, <<"conversation.item.create">>) ->
     {union, [
@@ -868,6 +872,7 @@ client(_, _) ->
     model_shape()
 }.
 
+-doc "Return the declared fields for an event schema.".
 -spec fields(binary()) -> [model_field()].
 fields(
     <<"websocket:types.beta.beta_response_inject_created_event:BetaResponseInjectCreatedEvent">>

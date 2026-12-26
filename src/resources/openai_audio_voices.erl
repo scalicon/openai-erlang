@@ -17,6 +17,10 @@
 %% omit/undefined omit a value; null is supplied JSON null, without server-policy
 %% validation. Required groups below are checked independently of optional fields.
 % create: required name + audio_sample + consent OR name + prompt + type.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `audio_sample`, `consent`, `name`, `type`.
+""".
 -type create_params() :: #{
     audio_sample =>
         openai_upload:part() | [openai_upload:part()] | object_value() | null | omit | undefined,
@@ -28,10 +32,17 @@
     script_hint => binary() | null | omit | undefined,
     binary() => object_value() | openai_upload:part() | [openai_upload:part()] | omit | undefined
 }.
+-doc "Resource arguments for audio voices requests before wire encoding.".
 -type params() :: create_params().
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
+-doc "Successful audio voices operation in the requested response mode or a public error.".
 -type result() :: openai:result() | openai_page:result().
 
+-doc "Equivalent to `create(C, P, #{})`.".
 -spec create(openai:client(), create_params()) -> result().
 create(C, P) ->
     create(C, P, #{}).
@@ -56,6 +67,7 @@ create(C, P, O) ->
         O
     ).
 
+-doc "Equivalent to `delete(C, ID, #{})`.".
 -spec delete(openai:client(), binary()) -> result().
 delete(C, ID) ->
     delete(C, ID, #{}).

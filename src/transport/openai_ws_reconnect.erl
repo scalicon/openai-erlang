@@ -9,6 +9,7 @@
 
 -export_type([policy/0]).
 
+-doc "Opt-in reconnect decisions and per-attempt overrides without frame replay.".
 -type policy() :: #{
     callback := null | fun((map()) -> map() | null),
     max_attempts := non_neg_integer(),
@@ -16,6 +17,7 @@
     max_delay_ms := non_neg_integer()
 }.
 
+-doc "Extract callback and retry settings for opt-in connection recovery.".
 -spec options(map()) -> policy().
 options(Options) ->
     Policy = #{
@@ -35,9 +37,11 @@ options(Options) ->
     ),
     Policy.
 
+-doc "Recognize the peer close codes eligible for retry after security checks.".
 -spec recoverable(integer()) -> boolean().
 recoverable(Code) -> lists:member(Code, [1001, 1005, 1006, 1011, 1012, 1013, 1015]).
 
+-doc "Invoke the reconnect callback under the current attempt budget.".
 -spec start(policy(), map()) -> {pid(), reference(), reference(), non_neg_integer()}.
 start(Policy, Snapshot) ->
     Attempt = maps:get(attempt, Snapshot),
@@ -59,6 +63,7 @@ start(Policy, Snapshot) ->
     end),
     {Worker, Monitor, Ref, Delay}.
 
+-doc "Validate callback overrides and replace explicitly supplied header and query sets.".
 -spec overrides(term(), map()) -> {ok, map()} | abort | error.
 overrides(null, Options) ->
     {ok, Options};

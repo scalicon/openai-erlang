@@ -3,15 +3,23 @@
 
 -module(openai_conversations).
 
--moduledoc "Finite conversations resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on conversations: create, delete, retrieve, update. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([create/2, create/3, delete/2, delete/3, retrieve/2, retrieve/3, update/3, update/4]).
 
 -export_type([options/0, create_params/0, update_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `safety_identifier`, `items`, `metadata`.
+""".
 -type create_params() :: #{
     safety_identifier => binary() | null | omit | undefined,
     items =>
@@ -57,6 +65,10 @@
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: metadata.
+-doc """
+Request fields for the update operation, separate from transport settings. Supported keys
+include `metadata`.
+""".
 -type update_params() :: #{
     metadata => #{binary() => binary()} | null | omit | undefined,
     binary() => openai_request:named_value()
@@ -1544,11 +1556,14 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(Client, Params) ->
     create(Client, Params, #{}).
 
--doc "POST /conversations; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /conversations`. Use bearer authentication. In Body mode, close the handle after use.
+""".
 -spec create(openai:client(), create_params(), options()) -> openai:result().
 create(Client, Params, Options) ->
     openai_request:resource_call(
@@ -1570,11 +1585,15 @@ create(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `delete(Client, ConversationId, #{})`.".
 -spec delete(openai:client(), binary()) -> openai:result().
 delete(Client, ConversationId) ->
     delete(Client, ConversationId, #{}).
 
--doc "DELETE /conversations/{conversation_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`DELETE /conversations/{conversation_id}`. Use bearer authentication. In Body mode, close the
+handle after use.
+""".
 -spec delete(openai:client(), binary(), options()) -> openai:result().
 delete(Client, ConversationId, Options) ->
     openai_request:resource_call(
@@ -1595,11 +1614,15 @@ delete(Client, ConversationId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `retrieve(Client, ConversationId, #{})`.".
 -spec retrieve(openai:client(), binary()) -> openai:result().
 retrieve(Client, ConversationId) ->
     retrieve(Client, ConversationId, #{}).
 
--doc "GET /conversations/{conversation_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /conversations/{conversation_id}`. Use bearer authentication. In Body mode, close the
+handle after use.
+""".
 -spec retrieve(openai:client(), binary(), options()) -> openai:result().
 retrieve(Client, ConversationId, Options) ->
     openai_request:resource_call(
@@ -1620,11 +1643,15 @@ retrieve(Client, ConversationId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `update(Client, ConversationId, Params, #{})`.".
 -spec update(openai:client(), binary(), update_params()) -> openai:result().
 update(Client, ConversationId, Params) ->
     update(Client, ConversationId, Params, #{}).
 
--doc "POST /conversations/{conversation_id}; required Params metadata; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /conversations/{conversation_id}`. Use bearer authentication and supply `metadata`. In
+Body mode, close the handle after use.
+""".
 -spec update(openai:client(), binary(), update_params(), options()) -> openai:result().
 update(Client, ConversationId, Params, Options) ->
     openai_request:resource_call(

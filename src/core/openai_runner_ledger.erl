@@ -7,6 +7,7 @@
 
 -export([restore/2, save/2, input/1, scrub_tools/1, input_size/1, boundary/1]).
 
+-doc "Restore a saved run only when its ledger matches the requested context.".
 -spec restore(null | map(), map()) -> map().
 restore(null, State) ->
     case maps:get(ledger, State) =/= null orelse maps:get(context_budget, State) =/= null of
@@ -66,7 +67,19 @@ restore(Checkpoint, #{ledger := Ledger, history := Fresh} = State) when
 restore(_, State) ->
     fail(invalid_checkpoint, State).
 
--spec boundary(map()) -> ok.
+-doc """
+Reject invalid step counters, duplicate attempts or unresolved tool receipts before saving or
+restoring a checkpoint.
+""".
+-spec boundary(#{
+    max_steps := pos_integer(),
+    steps := non_neg_integer(),
+    revision := non_neg_integer(),
+    history := [map()],
+    attempted := [binary()],
+    completed := [binary()],
+    atom() => term()
+}) -> ok.
 boundary(State) ->
     Max = maps:get(max_steps, State),
     Steps = maps:get(steps, State),
@@ -102,6 +115,7 @@ boundary(State) ->
         State
     ).
 
+-doc "Save the current turn and its execution receipts to the configured ledger.".
 -spec save(boundary | pending | final, map()) -> map().
 save(_, #{ledger := null} = State) ->
     State;
@@ -160,10 +174,13 @@ save(Phase, #{ledger := #{run_id := ID, save := Recorder}} = State) ->
         _ -> fail(ledger_failed, State#{revision := Revision})
     end.
 
+-doc "Remove private runtime settings from retained tool definitions.".
 -spec scrub_tools([map()]) -> [map()].
 scrub_tools(Tools) ->
     [scrub_tool(Tool) || Tool <- Tools].
 
+%% Prepare one tool entry for persistence without local callbacks.
+-spec scrub_tool(map()) -> map().
 scrub_tool(#{<<"type">> := <<"mcp">>} = Tool) ->
     Clean = maps:without([<<"authorization">>, <<"headers">>], Tool),
     case maps:find(<<"server_url">>, Clean) of
@@ -198,6 +215,8 @@ scrub_tool(
 scrub_tool(Tool) ->
     Tool.
 
+%% Check whether the URL can be stored without credentials.
+-spec safe_url(binary()) -> binary().
 safe_url(URL) ->
     URI =
         case uri_string:parse(URL) of
@@ -252,6 +271,8 @@ safe_url(URL) ->
         end,
     uri_string:recompose(Final).
 
+%% Identify input that must stay out of the saved ledger.
+-spec sensitive(binary()) -> boolean().
 sensitive(Name) ->
     Key = re:replace(string:lowercase(Name), <<"[-_]">>, <<>>, [global, {return, binary}]),
     Keys = [
@@ -281,6 +302,7 @@ sensitive(Name) ->
             _ -> false
         end.
 
+-doc "Measure the retained input for context budget accounting.".
 -spec input_size([map()]) -> {non_neg_integer(), non_neg_integer()}.
 input_size(History) ->
     Bytes = iolist_size(json:encode(History)),
@@ -307,6 +329,7 @@ input_size(History) ->
     ]),
     {Bytes, Images}.
 
+-doc "Build the history used by the next request.".
 -spec input(map()) -> [map()].
 input(#{context_budget := null, history := History}) ->
     History;
@@ -404,6 +427,10 @@ input(#{context_budget := Budget, history := History} = State) ->
             Projected
     end.
 
+%% Select entries eligible for context reduction.
+-spec eligible(#{
+    browser_names := [binary()], context_budget := map(), history := [map()], atom() => term()
+}) -> [binary()].
 eligible(#{history := History, browser_names := BrowserNames, context_budget := Budget}) ->
     Calls = [
         Item
@@ -451,19 +478,36 @@ eligible(#{history := History, browser_names := BrowserNames, context_budget := 
      || Item <- Calls, not lists:member(maps:get(<<"call_id">>, Item), Protected)
     ].
 
+%% Preserve a completed tool receipt when reducing history.
+-spec receipt(#{binary() => term()}) -> map().
 receipt(#{<<"type">> := <<"function_call">>, <<"call_id">> := ID, <<"name">> := Name}) ->
     #{<<"call_id">> => ID, <<"kind">> => <<"function_call">>, <<"name">> => Name};
 receipt(#{<<"type">> := <<"computer_call">>, <<"call_id">> := ID}) ->
     #{<<"call_id">> => ID, <<"kind">> => <<"computer_call">>}.
 
+%% Check whether the proposed request fits its remaining context budget.
+-spec fits(non_neg_integer(), non_neg_integer(), #{atom() => term()}) -> boolean().
 fits(Bytes, Images, Budget) ->
     Bytes =< maps:get(max_input_bytes, Budget) andalso Images =< maps:get(max_input_images, Budget).
 
+%% Reject a ledger transition that would violate its consistency rules.
+-spec require(
+    boolean(),
+    checkpoint_reconciliation_required
+    | context_budget_exceeded
+    | fresh_observation_required
+    | invalid_checkpoint
+    | invalid_compaction
+    | revision_exhausted
+    | unresolved_receipts,
+    #{atom() => term()}
+) -> ok.
 require(true, _, _) ->
     ok;
 require(false, Kind, State) ->
     fail(Kind, State).
 
+%% Equivalent to `openai_runner_contract:fail(Kind, State)`.
 -spec fail(atom(), map()) -> no_return().
 fail(Kind, State) ->
     openai_runner_contract:fail(Kind, State).

@@ -3,7 +3,7 @@
 
 -module(openai_admin_organization_projects_rate_limits).
 
--moduledoc "Finite admin.organization.projects.rate_limits resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on admin.organization.projects.rate_limits: list_rate_limits, update_rate_limit. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([list_rate_limits/3, list_rate_limits/4, update_rate_limit/3, update_rate_limit/4]).
 
@@ -11,9 +11,17 @@
     options/0, list_rate_limits_params/0, update_rate_limit_params/0, update_rate_limit_ids/0
 ]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the list rate limits operation, separate from transport settings. Supported
+keys include `before`, `limit`.
+""".
 -type list_rate_limits_params() :: #{
     'after' => binary() | omit | undefined,
     before => binary() | omit | undefined,
@@ -21,6 +29,11 @@
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the update rate limit operation, separate from transport settings. Supported
+keys include `batch_1_day_max_input_tokens`, `max_audio_megabytes_per_1_minute`,
+`max_images_per_1_minute`, `max_requests_per_1_day`.
+""".
 -type update_rate_limit_params() :: #{
     batch_1_day_max_input_tokens => integer() | omit | undefined,
     max_audio_megabytes_per_1_minute => integer() | omit | undefined,
@@ -30,14 +43,19 @@
     max_tokens_per_1_minute => integer() | omit | undefined,
     binary() => openai_request:named_value()
 }.
+-doc "Path identifiers supplied before URL escaping for update rate limit.".
 -type update_rate_limit_ids() :: #{project_id := binary(), rate_limit_id := binary()}.
 
+-doc "Equivalent to `list_rate_limits(Client, ProjectId, Params, #{})`.".
 -spec list_rate_limits(openai:client(), binary(), list_rate_limits_params()) ->
     openai_page:result().
 list_rate_limits(Client, ProjectId, Params) ->
     list_rate_limits(Client, ProjectId, Params, #{}).
 
--doc "GET /organization/projects/{project_id}/rate_limits; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/projects/{project_id}/rate_limits`. Use an admin key. In Body mode, close
+the handle after use.
+""".
 -spec list_rate_limits(openai:client(), binary(), list_rate_limits_params(), options()) ->
     openai_page:result().
 list_rate_limits(Client, ProjectId, Params, Options) ->
@@ -62,12 +80,16 @@ list_rate_limits(Client, ProjectId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `update_rate_limit(Client, IDs, Params, #{})`.".
 -spec update_rate_limit(openai:client(), update_rate_limit_ids(), update_rate_limit_params()) ->
     openai:result().
 update_rate_limit(Client, IDs, Params) ->
     update_rate_limit(Client, IDs, Params, #{}).
 
--doc "POST /organization/projects/{project_id}/rate_limits/{rate_limit_id}; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /organization/projects/{project_id}/rate_limits/{rate_limit_id}`. Use an admin key. In
+Body mode, close the handle after use.
+""".
 -spec update_rate_limit(
     openai:client(), update_rate_limit_ids(), update_rate_limit_params(), options()
 ) -> openai:result().

@@ -16,6 +16,7 @@
 
 -export_type([state/0]).
 
+-doc "Pending transcript fragments and grouping clock for one transcript.".
 -opaque state() :: #{
     '$openai_transcript_state' := true,
     grouping := openai_live_transcript_grouping:state(),
@@ -27,7 +28,11 @@
     closed := boolean()
 }.
 
--doc "Create one immutable state; the clock returns monotonic milliseconds.".
+-doc """
+Create one immutable state; the clock returns monotonic milliseconds. Equivalent to `new(
+Options, Clock, <<"segment_", (integer_to_binary(erlang:unique_integer([positive,
+monotonic])))/binary>> )`.
+""".
 -spec new(openai_live_transcript_grouping:options(), fun(() -> number())) ->
     {ok, state()} | {error, openai:error()}.
 new(Options, Clock) ->
@@ -64,6 +69,7 @@ new(_, _, _) ->
     {ok, ignored | [map()], state()} | {error, openai:error()}.
 push(State, Event) -> with_clock(State, fun(Now) -> push(State, Event, Now) end).
 
+%% Push timestamped transcript fragments under the selected clock.
 -doc false.
 -spec push(state(), map() | openai_response:response(), number()) ->
     {ok, ignored | [map()], state()} | {error, openai:error()}.
@@ -77,6 +83,9 @@ push(#{'$openai_transcript_state' := true} = State, Event, Now) when is_number(N
 push(_, _, _) ->
     failure(invalid_argument).
 
+%% Apply a validated transcript event to the grouping state.
+-spec push_map(state(), map(), number()) ->
+    {ok, ignored | [map()], state()} | {error, openai:error()}.
 push_map(State, #{<<"type">> := <<"session.closed">>}, Now) ->
     finish(State, session_closed, Now);
 push_map(State, #{<<"type">> := Type} = Event, Now) when
@@ -119,6 +128,9 @@ push_map(State, #{<<"type">> := Type} = Event, Now) when
 push_map(State, _, _) ->
     {ok, ignored, State}.
 
+%% Retain received fragments until their grouping deadline.
+-spec append_received(#{fragment := map(), atom() => term()}, state(), number()) ->
+    {ok, [map()], state()}.
 append_received(
     #{fragment := Fragment} = Received,
     #{pending := [#{fragment := First} | _] = Pending} = State,
@@ -154,6 +166,7 @@ append_received(#{fragment := Fragment} = Received, State, Now) ->
 -spec tick(state()) -> {ok, [map()], state()} | {error, openai:error()}.
 tick(State) -> with_clock(State, fun(Now) -> tick(State, Now) end).
 
+%% Advance pending turns using the current clock reading.
 -doc false.
 -spec tick(state(), number()) -> {ok, [map()], state()} | {error, openai:error()}.
 tick(#{'$openai_transcript_state' := true} = State, Now) when is_number(Now) ->
@@ -169,6 +182,7 @@ tick(_, _) ->
 -spec finish(state(), manual | session_closed) -> {ok, [map()], state()} | {error, openai:error()}.
 finish(State, Reason) -> with_clock(State, fun(Now) -> finish(State, Reason, Now) end).
 
+%% Flush remaining updates and mark the transcript complete.
 -doc false.
 -spec finish(state(), manual | session_closed, number()) ->
     {ok, [map()], state()} | {error, openai:error()}.
@@ -189,6 +203,7 @@ finish(_, _, _) ->
 -spec delay(state()) -> non_neg_integer() | null | {error, openai:error()}.
 delay(State) -> with_clock(State, fun(Now) -> delay(State, Now) end).
 
+%% Calculate the next grouping delay in milliseconds.
 -doc false.
 -spec delay(state(), number()) -> non_neg_integer() | null | {error, openai:error()}.
 delay(#{'$openai_transcript_state' := true, closed := true}, _) ->
@@ -211,11 +226,16 @@ delay(#{'$openai_transcript_state' := true} = State, Now) when is_number(Now) ->
 delay(_, _) ->
     failure(invalid_argument).
 
+%% Check whether further transcript events can be accepted.
 -doc false.
 -spec is_closed(state()) -> boolean().
 is_closed(#{closed := Closed}) -> Closed.
 
+%% Flush eligible buffered fragments in timestamp order.
+-spec flush(state(), number()) -> {ok, [map()], state()}.
 flush(#{pending := Pending} = State, Now) -> commit(Pending, State#{pending := []}, Now).
+%% Commit the new grouping state and emitted updates.
+-spec commit([map()], state(), number()) -> {ok, [map()], state()}.
 commit([], State, _) ->
     {ok, [], State};
 commit([#{fragment := First} | _] = Received, State, Now) ->
@@ -245,12 +265,20 @@ commit([#{fragment := First} | _] = Received, State, Now) ->
         grouping := Grouping, last_start := Start, anchor := {End, Latest}
     }}.
 
+%% Resolve event time relative to the configured clock source.
+-spec source_now(state(), number()) -> number().
 source_now(#{anchor := null}, _) -> 0;
 source_now(#{anchor := {Source, At}}, Now) -> Source + max(0, Now - At).
+%% Validate a transcript timestamp before ordering events.
+-spec timestamp(openai_request:json_value()) -> boolean().
 timestamp(Value) ->
     is_number(Value) andalso Value >= 0 andalso Value =< 9007199254740991 andalso
         trunc(Value) == Value.
+%% Require nonempty valid transcript text.
+-spec valid_text(openai_request:json_value()) -> boolean().
 valid_text(Value) -> is_binary(Value) andalso unicode:characters_to_binary(Value) =:= Value.
+%% Apply a clock reading consistently across one state transition.
+-spec with_clock(state(), fun((number()) -> Result)) -> Result | {error, openai:error()}.
 with_clock(#{'$openai_transcript_state' := true, clock := Clock}, Call) ->
     Time =
         try
@@ -264,4 +292,7 @@ with_clock(#{'$openai_transcript_state' := true, clock := Clock}, Call) ->
     end;
 with_clock(_, _) ->
     failure(invalid_argument).
+%% Return a sanitized transcript failure.
+-spec failure(closed | invalid_argument | invalid_callback) ->
+    {error, #{kind := closed | invalid_argument | invalid_callback, message := <<_:312>>}}.
 failure(Kind) -> {error, #{kind => Kind, message => <<"Invalid Live transcript state operation">>}}.

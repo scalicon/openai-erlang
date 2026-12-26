@@ -18,6 +18,10 @@ input/tool unions remain JSON-native, without recursive model-specific conversio
 -type object() :: #{binary() => openai_request:json_value() | omit | undefined}.
 -type input_item() :: #{binary() => openai_request:json_value() | omit | undefined | [object()]}.
 -type text_config() :: #{binary() => openai_request:json_value() | omit | undefined | object()}.
+-doc """
+Request fields for the count operation, separate from transport settings. Supported keys
+include `conversation`, `input`, `instructions`, `model`.
+""".
 -type count_params() :: #{
     conversation => optional(binary() | object() | null),
     input => optional(binary() | [input_item()] | null),
@@ -32,9 +36,13 @@ input/tool unions remain JSON-native, without recursive model-specific conversio
     tools => optional([object()] | null),
     truncation => optional(binary())
 }.
+-doc "Per-call settings for the count operation.".
 -type count_options() :: openai_responses:model_options(input_token_count).
 
--doc "Count input tokens with optional named Params; shorthand for count(Client, Params, #{}).".
+-doc """
+Count input tokens with optional named Params; shorthand for count(Client, Params, #{}).
+Equivalent to `count(Client, Params, #{})`.
+""".
 -spec count(openai:client(), count_params()) -> openai_responses:result().
 count(Client, Params) ->
     count(Client, Params, #{}).

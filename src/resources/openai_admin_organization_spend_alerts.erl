@@ -3,7 +3,7 @@
 
 -module(openai_admin_organization_spend_alerts).
 
--moduledoc "Finite admin.organization.spend_alerts resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on admin.organization.spend_alerts: create, delete, list, retrieve, update. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([
     create/2, create/3,
@@ -15,11 +15,19 @@
 
 -export_type([options/0, create_params/0, list_params/0, update_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Wire enum values: ["USD"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["month"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: currency, interval, notification_channel, threshold_amount.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `currency`, `interval`, `notification_channel`, `threshold_amount`.
+""".
 -type create_params() :: #{
     currency => binary() | omit | undefined,
     interval => binary() | omit | undefined,
@@ -29,6 +37,10 @@
 }.
 %% Wire enum values: ["asc", "desc"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`before`, `limit`, `order`.
+""".
 -type list_params() :: #{
     'after' => binary() | omit | undefined,
     before => binary() | omit | undefined,
@@ -39,6 +51,10 @@
 %% Wire enum values: ["USD"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["month"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: currency, interval, notification_channel, threshold_amount.
+-doc """
+Request fields for the update operation, separate from transport settings. Supported keys
+include `currency`, `interval`, `notification_channel`, `threshold_amount`.
+""".
 -type update_params() :: #{
     currency => binary() | omit | undefined,
     interval => binary() | omit | undefined,
@@ -61,11 +77,15 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(Client, Params) ->
     create(Client, Params, #{}).
 
--doc "POST /organization/spend_alerts; required Params currency, interval, notification_channel, threshold_amount; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /organization/spend_alerts`. Use an admin key and supply `currency`, `interval`,
+`notification_channel`, `threshold_amount`. In Body mode, close the handle after use.
+""".
 -spec create(openai:client(), create_params(), options()) -> openai:result().
 create(Client, Params, Options) ->
     openai_request:resource_call(
@@ -89,11 +109,15 @@ create(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `delete(Client, AlertId, #{})`.".
 -spec delete(openai:client(), binary()) -> openai:result().
 delete(Client, AlertId) ->
     delete(Client, AlertId, #{}).
 
--doc "DELETE /organization/spend_alerts/{alert_id}; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`DELETE /organization/spend_alerts/{alert_id}`. Use an admin key. In Body mode, close the
+handle after use.
+""".
 -spec delete(openai:client(), binary(), options()) -> openai:result().
 delete(Client, AlertId, Options) ->
     openai_request:resource_call(
@@ -116,11 +140,15 @@ delete(Client, AlertId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `list(Client, Params, #{})`.".
 -spec list(openai:client(), list_params()) -> openai_page:result().
 list(Client, Params) ->
     list(Client, Params, #{}).
 
--doc "GET /organization/spend_alerts; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/spend_alerts`. Use an admin key. Fetch one page without prefetching
+subsequent pages. In Body mode, close the handle after use.
+""".
 -spec list(openai:client(), list_params(), options()) -> openai_page:result().
 list(Client, Params, Options) ->
     openai_request:resource_call(
@@ -144,11 +172,15 @@ list(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `retrieve(Client, AlertId, #{})`.".
 -spec retrieve(openai:client(), binary()) -> openai:result().
 retrieve(Client, AlertId) ->
     retrieve(Client, AlertId, #{}).
 
--doc "GET /organization/spend_alerts/{alert_id}; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/spend_alerts/{alert_id}`. Use an admin key. In Body mode, close the handle
+after use.
+""".
 -spec retrieve(openai:client(), binary(), options()) -> openai:result().
 retrieve(Client, AlertId, Options) ->
     openai_request:resource_call(
@@ -171,11 +203,16 @@ retrieve(Client, AlertId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `update(Client, AlertId, Params, #{})`.".
 -spec update(openai:client(), binary(), update_params()) -> openai:result().
 update(Client, AlertId, Params) ->
     update(Client, AlertId, Params, #{}).
 
--doc "POST /organization/spend_alerts/{alert_id}; required Params currency, interval, notification_channel, threshold_amount; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /organization/spend_alerts/{alert_id}`. Use an admin key and supply `currency`,
+`interval`, `notification_channel`, `threshold_amount`. In Body mode, close the handle after
+use.
+""".
 -spec update(openai:client(), binary(), update_params(), options()) -> openai:result().
 update(Client, AlertId, Params, Options) ->
     openai_request:resource_call(

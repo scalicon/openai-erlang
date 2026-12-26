@@ -9,6 +9,7 @@
 
 -export_type([definition/0, options/0, error/0]).
 
+-doc "Audio failure with available progress and cleanup information.".
 -type error() ::
     openai:error()
     | #{
@@ -21,6 +22,7 @@
         partial_result := map()
     }.
 
+-doc "Borrowed audio callbacks and the PCM format negotiated by the application.".
 -type definition() :: #{
     driver := map(),
     dtype => atom(),
@@ -28,6 +30,7 @@
     sample_rate => pos_integer()
 }.
 
+-doc "Deadline, cancellation and recording controls for one audio operation.".
 -type options() :: #{
     timeout_ms => openai:duration_ms(),
     cancelled => fun(() -> boolean()),
@@ -35,7 +38,20 @@
     return_pcm => boolean()
 }.
 
--spec new(openai:client(), audio_input | audio_player, definition()) -> term().
+-type operation_state() :: #{
+    owner := pid(),
+    handle := openai_tool_lifecycle:handle(),
+    deadline := openai_timeout:deadline(),
+    frames := non_neg_integer(),
+    chunks := [binary()],
+    atom() => term()
+}.
+-type audio_result() ::
+    ok | {ok, openai_audio_pcm:pcm() | {binary(), binary(), binary()}} | {error, error()}.
+
+-doc "Bind an application driver and validated PCM format to the client lifecycle.".
+-spec new(openai:client(), audio_input | audio_player, definition()) ->
+    {ok, openai_tool_lifecycle:handle()} | {error, openai:error()}.
 new(Client, Kind, Definition) when is_map(Definition) ->
     Format = maps:merge(
         #{
@@ -70,13 +86,19 @@ new(Client, Kind, Definition) when is_map(Definition) ->
 new(_, _, _) ->
     failure(invalid_argument).
 
--spec close(openai_tool_lifecycle:handle(), audio_input | audio_player) -> term().
+-doc "Equivalent to `openai_tool_lifecycle:close(Handle, Kind)`.".
+-spec close(openai_tool_lifecycle:handle(), audio_input | audio_player) ->
+    {ok, #{status := closed | draining}} | {error, openai:error()}.
 close(Handle, Kind) -> openai_tool_lifecycle:close(Handle, Kind).
 
--spec cancel(openai_tool_lifecycle:handle(), audio_input | audio_player) -> term().
+-doc "Equivalent to `openai_tool_lifecycle:audio_operation(Handle, Kind, cancel)`.".
+-spec cancel(openai_tool_lifecycle:handle(), audio_input | audio_player) ->
+    ok | {error, openai:error()}.
 cancel(Handle, Kind) -> openai_tool_lifecycle:audio_operation(Handle, Kind, cancel).
 
--spec run(openai_tool_lifecycle:handle(), audio_input | audio_player, term(), options()) -> term().
+-doc "Reserve exclusive audio admission for the operation and release it on completion.".
+-spec run(openai_tool_lifecycle:handle(), audio_input | audio_player, term(), options()) ->
+    audio_result().
 run(Handle, Kind, Action, Options) when is_map(Options) ->
     Allowed =
         [timeout_ms, cancelled] ++
@@ -117,6 +139,11 @@ run(Handle, Kind, Action, Options) when is_map(Options) ->
 run(_, _, _, _) ->
     failure(invalid_argument).
 
+%% Start a monitored worker and register it for lifecycle cancellation.
+-spec start(
+    #{handle := openai_tool_lifecycle:handle(), atom() => term()},
+    record | {play, term()} | {stream, fun(() -> term())}
+) -> audio_result().
 start(Invocation, Action) ->
     Parent = self(),
     Ref = make_ref(),
@@ -161,6 +188,8 @@ start(Invocation, Action) ->
             Error
     end.
 
+%% Service borrowed Body reads in the owning process while waiting for the worker result.
+-spec await_worker(pid(), reference(), reference()) -> audio_result().
 await_worker(Worker, Monitor, Ref) ->
     receive
         {Ref, Worker, {read_audio_source, Source, Check}} ->
@@ -178,6 +207,8 @@ await_worker(Worker, Monitor, Ref) ->
             failure(callback_failed)
     end.
 
+%% Stop materializing borrowed audio if the worker has died or its control check fails.
+-spec source_worker_check(pid(), fun(() -> ok | {error, atom()})) -> ok | {error, atom()}.
 source_worker_check(Worker, Check) ->
     case is_process_alive(Worker) of
         false ->
@@ -194,6 +225,11 @@ source_worker_check(Worker, Check) ->
             end
     end.
 
+%% Apply one operation budget to preparation and driver I/O, cleaning up any opened session.
+-spec perform(
+    #{handle := openai_tool_lifecycle:handle(), owner := pid(), atom() => term()},
+    record | {play, term()} | {stream, fun(() -> term())}
+) -> audio_result().
 perform(Invocation, Action) ->
     Deadline = openai_timeout:deadline(
         erlang:monotonic_time(millisecond),
@@ -238,11 +274,16 @@ perform(Invocation, Action) ->
         throw:{audio_error, Kind0, Partial0} -> partial_error(Kind0, Partial0)
     end.
 
+%% Attempt both stop and close even when the first callback fails.
+-spec cleanup(map(), term()) -> {term(), term()}.
 cleanup(Driver, Session) ->
     Stop = callback(maps:get(stop, Driver), [Session]),
     Closed = callback(maps:get(await_closed, Driver), [Session, 2000]),
     {Stop, Closed}.
 
+%% Resolve the audio source before opening the application driver.
+-spec prepare(record | {play, term()} | {stream, fun(() -> term())}, playback_state()) ->
+    record | {play, binary()} | {stream, fun(() -> term())}.
 prepare(record, _) ->
     record;
 prepare({play, #{data := _, dtype := _, channels := _} = PCM}, State) ->
@@ -268,6 +309,8 @@ prepare({stream, Pull}, _) when is_function(Pull, 0) -> {stream, Pull};
 prepare(_, State) ->
     fail(invalid_argument, State).
 
+%% Check sample layout against the configured playback format.
+-spec prepare_pcm(openai_audio_pcm:pcm(), playback_state()) -> {play, binary()}.
 prepare_pcm(PCM, State) ->
     #{format := Format} = maps:get(data, State),
     case {openai_audio_pcm:float32(PCM), maps:get(dtype, Format)} of
@@ -283,10 +326,16 @@ prepare_pcm(PCM, State) ->
             fail(invalid_argument, State)
     end.
 
+%% Select capture, in-memory playback or streaming for an open session.
+-spec execute(record | {play, binary()} | {stream, fun(() -> term())}, term(), operation_state()) ->
+    audio_result().
 execute(record, Session, State) -> capture(Session, State);
 execute({play, Bytes}, Session, State) -> playback(Bytes, Session, State);
 execute({stream, Pull}, Session, State) -> stream(Pull, <<>>, Session, State).
 
+%% Read successive blocks under cancellation and duration limits.
+-spec capture(term(), operation_state()) ->
+    {ok, openai_audio_pcm:pcm() | {binary(), binary(), binary()}} | {error, error()}.
 capture(Session, State) ->
     check(State),
     Options = maps:get(options, State),
@@ -321,6 +370,9 @@ capture(Session, State) ->
             fail(invalid_callback, State)
     end.
 
+%% Assemble captured frames using the configured sample format.
+-spec recording(operation_state()) ->
+    {ok, openai_audio_pcm:pcm() | {binary(), binary(), binary()}} | {error, error()}.
 recording(State) ->
     check(State),
     PCM = (maps:get(format, maps:get(data, State)))#{
@@ -331,6 +383,8 @@ recording(State) ->
         false -> openai_audio_pcm:wav(PCM)
     end.
 
+%% Submit playback blocks in order with a control check between writes.
+-spec playback(binary(), term(), playback_state()) -> ok.
 playback(<<>>, _, State) ->
     check(State),
     ok;
@@ -343,6 +397,8 @@ playback(Bytes, Session, State) ->
     Next = write(Padded, Session, State),
     playback(Rest, Session, Next#{frames := maps:get(frames, State) + Size div FrameBytes}).
 
+%% Pull more samples only after buffered blocks have been accepted.
+-spec stream(fun(() -> term()), binary(), term(), playback_state()) -> ok.
 stream(Pull, Buffer, Session, State) ->
     check(State),
     case callback(Pull, []) of
@@ -379,6 +435,7 @@ stream(Pull, Buffer, Session, State) ->
     token := reference()
 }.
 
+%% Reject misaligned or oversized chunks before checking individual samples.
 -spec validate_stream_pcm(openai_audio_pcm:pcm(), playback_state()) -> ok.
 validate_stream_pcm(PCM, State) ->
     Format = maps:get(format, maps:get(data, State)),
@@ -407,6 +464,8 @@ validate_stream_pcm(PCM, State) ->
             end
     end.
 
+%% Drain full 1024-frame blocks and retain the incomplete tail.
+-spec stream_blocks(fun(() -> term()), binary(), term(), playback_state()) -> ok.
 stream_blocks(Pull, Bytes, Session, State) ->
     Block = 1024 * openai_audio_pcm:frame_bytes(maps:get(format, maps:get(data, State))),
     case Bytes of
@@ -417,6 +476,8 @@ stream_blocks(Pull, Bytes, Session, State) ->
             stream(Pull, Bytes, Session, State)
     end.
 
+%% Count frames only after the driver accepts the block.
+-spec write(binary(), term(), playback_state()) -> playback_state().
 write(Bytes, Session, State) ->
     check(State),
     Driver = maps:get(driver, maps:get(data, State)),
@@ -430,6 +491,9 @@ write(Bytes, Session, State) ->
             fail(invalid_callback, State)
     end.
 
+%% Expose cancellation and remaining budget to cooperative callbacks.
+-spec control(operation_state()) ->
+    #{cancelled := fun(() -> boolean()), remaining_ms := null | non_neg_integer()}.
 control(State) ->
     #{
         cancelled => fun() -> stopped(State) end,
@@ -440,10 +504,14 @@ control(State) ->
             end
     }.
 
+%% Detect owner death or loss of lifecycle admission.
+-spec stopped(operation_state()) -> boolean().
 stopped(#{handle := Handle, kind := Kind, token := Token, owner := Owner}) ->
     not is_process_alive(Owner) orelse
         openai_tool_lifecycle:audio_operation(Handle, Kind, {check, Token}) =/= {ok, false}.
 
+%% Stop cancelled or expired operations before the next driver action.
+-spec check(operation_state()) -> ok.
 check(State) ->
     case stopped(State) of
         true -> fail(cancelled, State);
@@ -470,6 +538,8 @@ check(State) ->
             fail(invalid_callback, State)
     end.
 
+%% Convert interruption into the controlled Body reader’s error contract.
+-spec source_check(playback_state()) -> ok | {error, atom()}.
 source_check(State) ->
     try check(State) of
         ok -> ok
@@ -477,6 +547,8 @@ source_check(State) ->
         throw:{audio_error, Kind, _} -> {error, Kind}
     end.
 
+%% Isolate application exceptions from the public audio result.
+-spec callback(function(), [term()]) -> term().
 callback(Fun, Arguments) ->
     try
         erlang:apply(Fun, Arguments)
@@ -484,9 +556,12 @@ callback(Fun, Arguments) ->
         _:_ -> {error, callback_failed}
     end.
 
+%% Abort the current operation with its completed frame count.
 -spec fail(atom(), map()) -> no_return().
 fail(Kind, State) -> throw({audio_error, Kind, #{frames => maps:get(frames, State)}}).
 
+%% Report a failed operation while retaining safe progress.
+-spec partial_error(atom(), #{frames := non_neg_integer()}) -> {error, error()}.
 partial_error(Kind, Partial) ->
     {error, #{
         kind => Kind,
@@ -494,7 +569,12 @@ partial_error(Kind, Partial) ->
         partial => Partial
     }}.
 
+%% Extract only the partial progress field from an audio result.
+-spec safe_partial(audio_result()) -> term().
 safe_partial({error, #{partial := Partial}}) -> Partial;
 safe_partial(_) -> #{}.
 
+%% Reject an invalid driver or operation without invoking device callbacks.
+-spec failure(callback_failed | invalid_argument | invalid_callback) ->
+    {error, #{kind := callback_failed | invalid_argument | invalid_callback, message := <<_:264>>}}.
 failure(Kind) -> {error, #{kind => Kind, message => <<"Invalid audio operation or driver">>}}.

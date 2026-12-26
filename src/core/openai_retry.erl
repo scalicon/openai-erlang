@@ -11,10 +11,12 @@
 -type hint() :: absent | nonfinite | excessive | number().
 -type result() :: openai_http:result().
 
+-doc "Validate the retry count before starting an attempt.".
 -spec valid(term()) -> boolean().
 valid(N) ->
     is_integer(N) andalso N >= 0.
 
+-doc "Classify a transport result using explicit retry headers before default status rules.".
 -spec eligible(result(), integer()) -> boolean().
 eligible({ok, #{status := Status, headers := Headers}}, Now) when Status >= 300 ->
     case retry_after(Headers, Now) of
@@ -46,6 +48,7 @@ delay_ms(RetryIndex, Headers, Now, UnitRandom) ->
             )
     end.
 
+-doc "Resolve the server delay from millisecond, numeric seconds or date headers.".
 -spec retry_after(openai_http:headers(), integer()) -> hint().
 retry_after(Headers, Now) ->
     case numeric(header(<<"retry-after-ms">>, Headers), 1) of
@@ -59,12 +62,15 @@ retry_after(Headers, Now) ->
             Value
     end.
 
+%% Look up a retry directive case-insensitively.
+-spec header(binary(), openai_http:headers()) -> undefined | binary().
 header(Name, Headers) ->
     case [V || {K, V} <- Headers, string:lowercase(K) =:= Name] of
         [] -> undefined;
         Values -> iolist_to_binary(lists:join(<<", ">>, Values))
     end.
 
+-doc "Convert a numeric header to a bounded delay in the selected unit.".
 -spec numeric(binary() | undefined, pos_integer()) -> hint().
 numeric(undefined, _) ->
     absent;
@@ -75,6 +81,8 @@ numeric(Value, Scale) ->
         _:_ -> absent
     end.
 
+%% Reject malformed delay text before numeric conversion.
+-spec numeric_text(binary(), pos_integer()) -> absent | excessive | nonfinite | number().
 numeric_text(Value, Scale) ->
     Text = string:lowercase(string:trim(Value)),
     case
@@ -94,6 +102,8 @@ numeric_text(Value, Scale) ->
         false -> decimal(Text, Scale)
     end.
 
+%% Scale a fractional delay to milliseconds.
+-spec decimal(binary(), pos_integer()) -> absent | excessive | nonfinite | number().
 decimal(Text, Scale) ->
     %% Python float accepts underscores between digits, but not at their edges.
     Pattern =
@@ -125,6 +135,8 @@ decimal(Text, Scale) ->
             number(Sign, Digits, Exponent - byte_size(Fraction), Scale)
     end.
 
+%% Accumulate decimal digits without overflowing the supported delay range.
+-spec number(-1 | 1, binary(), integer(), pos_integer()) -> excessive | nonfinite | number().
 number(_, <<>>, _, _) ->
     0;
 number(Sign, Digits, Exponent, Scale) ->
@@ -151,11 +163,14 @@ number(Sign, Digits, Exponent, Scale) ->
             end
     end.
 
+%% Handle an out-of-range numeric delay without scheduling an unsafe timer.
+-spec overflow(-1 | 1) -> excessive | nonfinite.
 overflow(1) ->
     excessive;
 overflow(-1) ->
     nonfinite.
 
+-doc "Measure a server date relative to the supplied wall clock.".
 -spec date_delay(binary() | undefined, integer()) -> absent | number().
 date_delay(undefined, _) ->
     absent;
@@ -207,6 +222,8 @@ date_delay(Text, Now) ->
         _:_ -> absent
     end.
 
+%% Extract calendar fields from an HTTP retry date.
+-spec date_parts([string()]) -> [string()].
 date_parts([]) ->
     [];
 date_parts([First | Rest]) ->
@@ -233,6 +250,8 @@ date_parts([First | Rest]) ->
             Expanded
     end.
 
+%% Convert abbreviated month names to calendar indices.
+-spec month(string()) -> integer().
 month(Text) ->
     Months = [
         "jan",
@@ -270,6 +289,8 @@ month(Text) ->
         [] -> 0
     end.
 
+%% Interpret the time-zone offset on a retry date.
+-spec zone(string()) -> integer().
 zone(Text) ->
     Zones = #{
         "UT" => 0,

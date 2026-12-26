@@ -22,6 +22,7 @@
 %% remain a separate later-precedence layer. No extra HTTP or server workaround.
 -type stored_operation() :: #{params := map(), method := retrieve | update | delete}.
 
+-doc "Request fields for the parse operation, separate from transport settings.".
 -type parse_params() :: #{
     atom() | binary() =>
         openai_request:json_value()
@@ -30,6 +31,7 @@
         | {typed, openai_parsing:descriptor()}
         | [map()]
 }.
+-doc "Response mode and per-request options for structured output parsing.".
 -type parse_options() :: #{
     response_mode =>
         parsed_chat_completion | {raw, parsed_chat_completion} | {body, parsed_chat_completion},
@@ -43,7 +45,10 @@
     body_limits => openai_body:limits()
 }.
 
--doc "Buffered structured Chat parsing with explicit schema/application validator; no tool execution.".
+-doc """
+Buffered structured Chat parsing with explicit schema/application validator; no tool execution.
+Equivalent to `parse(Client, Params, #{})`.
+""".
 -spec parse(openai:client(), parse_params()) -> openai_parsing:result().
 parse(Client, Params) ->
     parse(Client, Params, #{}).
@@ -53,7 +58,12 @@ parse(Client, Params) ->
 parse(Client, Params, Options) ->
     openai_parsing:request(Client, chat, Params, Options).
 
+-doc "Request fields for the create operation, separate from transport settings.".
 -type create_params() :: #{atom() | binary() => openai_request:json_value() | omit | undefined}.
+-doc """
+Per-call settings for chat completions requests, separate from resource parameters. Supported
+keys include `response_mode`, `body_limits`, `extra_headers`, `extra_query`.
+""".
 -type options() :: #{
     response_mode =>
         chat_completion
@@ -70,6 +80,7 @@ parse(Client, Params, Options) ->
     follow_redirects => boolean(),
     stream_limits => openai_sse:limits()
 }.
+-doc "Successful chat completions operation in the requested response mode or a public error.".
 -type result() ::
     {ok,
         openai_response:response()
@@ -79,7 +90,10 @@ parse(Client, Params, Options) ->
         | openai_request:json_value()}
     | {error, openai:error()}.
 
--doc "Create a buffered ChatCompletion, or a raw chunk cursor when stream=true.".
+-doc """
+Create a buffered ChatCompletion, or a raw chunk cursor when stream=true. Equivalent to
+`create(Client, Params, #{})`.
+""".
 -spec create(openai:client(), create_params()) -> result().
 create(Client, Params) ->
     create(Client, Params, #{}).
@@ -92,7 +106,10 @@ create(Client, Params, Options) ->
         Error -> Error
     end.
 
--doc "List stored Chat Completions, fetching only the first cursor page. after/limit/metadata/model/order are optional.".
+-doc """
+List stored Chat Completions, fetching only the first cursor page.
+after/limit/metadata/model/order are optional. Equivalent to `list(Client, Params, #{})`.
+""".
 -spec list(openai:client(), map()) -> openai_page:result().
 list(Client, Params) ->
     list(Client, Params, #{}).
@@ -111,7 +128,10 @@ list(Client, Params, Options) ->
         Options
     ).
 
--doc "Retrieve a stored ChatCompletion by its unescaped nonempty ID.".
+-doc """
+Retrieve a stored ChatCompletion by its unescaped nonempty ID. Equivalent to `retrieve(Client,
+ID, #{})`.
+""".
 -spec retrieve(openai:client(), binary()) -> result().
 retrieve(Client, ID) ->
     retrieve(Client, ID, #{}).
@@ -121,7 +141,10 @@ retrieve(Client, ID) ->
 retrieve(Client, ID, Options) ->
     existing(Client, ID, #{params => #{}, method => retrieve}, Options).
 
--doc "Replace stored completion metadata, including explicit null.".
+-doc """
+Replace stored completion metadata, including explicit null. Equivalent to `update(Client, ID,
+Params, #{})`.
+""".
 -spec update(openai:client(), binary(), #{metadata := map() | null}) -> result().
 update(Client, ID, Params) ->
     update(Client, ID, Params, #{}).
@@ -131,7 +154,10 @@ update(Client, ID, Params) ->
 update(Client, ID, Params, Options) ->
     existing(Client, ID, #{params => Params, method => update}, Options).
 
--doc "Delete a stored completion; returns ChatCompletionDeleted, never a fabricated null.".
+-doc """
+Delete a stored completion; returns ChatCompletionDeleted, never a fabricated null. Equivalent
+to `delete(Client, ID, #{})`.
+""".
 -spec delete(openai:client(), binary()) -> result().
 delete(Client, ID) ->
     delete(Client, ID, #{}).
@@ -141,7 +167,10 @@ delete(Client, ID) ->
 delete(Client, ID, Options) ->
     existing(Client, ID, #{params => #{}, method => delete}, Options).
 
--doc "Open a high-level Chat event cursor. Close it in try/after.".
+-doc """
+Open a high-level Chat event cursor. Close it in try/after. Equivalent to `stream(Client,
+Params, #{})`.
+""".
 -spec stream(openai:client(), map()) -> {ok, openai_stream:stream()} | {error, openai:error()}.
 stream(Client, Params) ->
     stream(Client, Params, #{}).
@@ -152,6 +181,7 @@ stream(Client, Params) ->
 stream(Client, Params, Options) ->
     openai_chat_completions_stream:open(Client, Params, Options).
 
+%% Escape the stored completion ID before dispatching the requested operation.
 -spec existing(openai:client(), binary(), stored_operation(), options()) -> result().
 existing(Client, ID, #{params := Params, method := Method}, Options) when
     is_binary(ID), byte_size(ID) > 0
@@ -176,6 +206,7 @@ existing(Client, ID, #{params := Params, method := Method}, Options) when
 existing(_, _, #{params := _, method := _}, _) ->
     failure(invalid_argument).
 
+%% Check method-specific options and normalize completion parameters before dispatch.
 -doc false.
 -spec prepare(map(), options(), create | retrieve | update | delete) ->
     {ok, openai:verb_options()} | {error, openai:error()}.
@@ -276,6 +307,8 @@ prepare(Params, Options, Method) when is_map(Params), is_map(Options) ->
 prepare(_, _, _) ->
     failure(invalid_argument).
 
+%% Resolve atom field names to wire keys and reject ambiguous input.
+-spec named(#{atom() | binary() => term()}) -> map().
 named(Params) ->
     maps:fold(
         fun(K, V, A) ->
@@ -295,11 +328,15 @@ named(Params) ->
         Params
     ).
 
+%% Use the fallback for null or undefined fields.
+-spec absent(Value, [] | #{}) -> Value | [] | #{}.
 absent(V, Default) when V =:= undefined; V =:= null ->
     Default;
 absent(V, _) ->
     V.
 
+%% Apply the selected field shape recursively while leaving raw values untouched.
+-spec typed(term(), create | update | raw | binary() | tuple()) -> term().
 typed(Value, raw) ->
     Value;
 typed(Value, {list, Type}) when is_list(Value) ->
@@ -331,7 +368,12 @@ typed(Value, Type) when is_map(Value) ->
 typed(Value, _) ->
     Value.
 
-%% Finite pinned TypedDict positions; arbitrary JSON Schema/metadata values are raw.
+-type request_field() ::
+    raw | binary() | {list, request_field()} | {union, nonempty_list(request_field())}.
+
+%% Select nested request fields to encode while passing arbitrary JSON Schema and metadata through.
+-spec request_fields(create | update | nonempty_binary()) ->
+    #{nonempty_binary() => request_field()}.
 request_fields(update) ->
     #{<<"metadata">> => raw};
 request_fields(create) ->
@@ -802,5 +844,8 @@ request_fields(
 request_fields(<<"openai.types.shared_params.response_format_text:ResponseFormatText">>) ->
     #{<<"type">> => raw}.
 
+%% Classify unsupported options separately from malformed completion arguments.
+-spec failure(invalid_argument | unsupported_option) ->
+    {error, #{kind := invalid_argument | unsupported_option, message := <<_:248>>}}.
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Invalid Chat completion request">>}}.

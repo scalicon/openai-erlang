@@ -3,15 +3,23 @@
 
 -module(openai_beta_chatkit_sessions).
 
--moduledoc "Finite beta.chatkit.sessions resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on beta.chatkit.sessions: cancel, create. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([cancel/2, cancel/3, create/2, create/3]).
 
 -export_type([options/0, create_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: user, workflow.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `user`, `workflow`, `chatkit_configuration`, `expires_after`.
+""".
 -type create_params() :: #{
     user => binary() | omit | undefined,
     workflow => chat_session_workflow_param__chat_session_workflow_param() | omit | undefined,
@@ -70,11 +78,15 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `cancel(Client, SessionId, #{})`.".
 -spec cancel(openai:client(), binary()) -> openai:result().
 cancel(Client, SessionId) ->
     cancel(Client, SessionId, #{}).
 
--doc "POST /chatkit/sessions/{session_id}/cancel; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /chatkit/sessions/{session_id}/cancel`. Use bearer authentication. In Body mode, close
+the handle after use.
+""".
 -spec cancel(openai:client(), binary(), options()) -> openai:result().
 cancel(Client, SessionId, Options) ->
     openai_request:resource_call(
@@ -97,11 +109,15 @@ cancel(Client, SessionId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(Client, Params) ->
     create(Client, Params, #{}).
 
--doc "POST /chatkit/sessions; required Params user, workflow; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /chatkit/sessions`. Use bearer authentication and supply `user`, `workflow`. In Body
+mode, close the handle after use.
+""".
 -spec create(openai:client(), create_params(), options()) -> openai:result().
 create(Client, Params, Options) ->
     openai_request:resource_call(

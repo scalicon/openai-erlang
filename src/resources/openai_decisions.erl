@@ -3,15 +3,23 @@
 
 -module(openai_decisions).
 
--moduledoc "Finite decisions resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on decisions: create. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([create/2, create/3]).
 
 -export_type([options/0, create_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: input, model, questions.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `input`, `model`, `questions`, `prompt_cache_key`.
+""".
 -type create_params() :: #{
     input =>
         binary()
@@ -250,11 +258,15 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(Client, Params) ->
     create(Client, Params, #{}).
 
--doc "POST /decisions; required Params input, model, questions; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /decisions`. Use bearer authentication and supply `input`, `model`, `questions`. In Body
+mode, close the handle after use.
+""".
 -spec create(openai:client(), create_params(), options()) -> openai:result().
 create(Client, Params, Options) ->
     openai_request:resource_call(

@@ -7,7 +7,10 @@
 
 -export([list/3, list/4]).
 
--doc "Fetch the first stored-message page; ID is a nonempty unescaped binary. Optional Params: after,limit,order.".
+-doc """
+Fetch the first stored-message page; ID is a nonempty unescaped binary. Optional Params:
+after,limit,order. Equivalent to `list(Client, ID, Params, #{})`.
+""".
 -spec list(openai:client(), binary(), map()) -> openai_page:result().
 list(Client, ID, Params) ->
     list(Client, ID, Params, #{}).

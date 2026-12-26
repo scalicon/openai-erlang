@@ -3,7 +3,7 @@
 
 -module(openai_conversations_items).
 
--moduledoc "Finite conversations.items resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on conversations.items: create, delete, list, retrieve. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([create/3, create/4, delete/2, delete/3, list/3, list/4, retrieve/3, retrieve/4]).
 
@@ -11,9 +11,17 @@
     options/0, create_params/0, delete_ids/0, list_params/0, retrieve_params/0, retrieve_ids/0
 ]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: items.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `items`, `include`.
+""".
 -type create_params() :: #{
     items =>
         [
@@ -56,8 +64,13 @@
     include => [binary()] | omit | undefined,
     binary() => openai_request:named_value()
 }.
+-doc "Path identifiers supplied before URL escaping for delete.".
 -type delete_ids() :: #{conversation_id := binary(), item_id := binary()}.
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`include`, `limit`, `order`.
+""".
 -type list_params() :: #{
     'after' => binary() | omit | undefined,
     include => [binary()] | omit | undefined,
@@ -66,10 +79,15 @@
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the retrieve operation, separate from transport settings. Supported keys
+include `include`.
+""".
 -type retrieve_params() :: #{
     include => [binary()] | omit | undefined,
     binary() => openai_request:named_value()
 }.
+-doc "Path identifiers supplied before URL escaping for retrieve.".
 -type retrieve_ids() :: #{conversation_id := binary(), item_id := binary()}.
 -type easy_input_message_param__easy_input_message_param() :: #{
     content =>
@@ -1554,11 +1572,15 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `create(Client, ConversationId, Params, #{})`.".
 -spec create(openai:client(), binary(), create_params()) -> openai:result().
 create(Client, ConversationId, Params) ->
     create(Client, ConversationId, Params, #{}).
 
--doc "POST /conversations/{conversation_id}/items; required Params items; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /conversations/{conversation_id}/items`. Use bearer authentication and supply `items`. In
+Body mode, close the handle after use.
+""".
 -spec create(openai:client(), binary(), create_params(), options()) -> openai:result().
 create(Client, ConversationId, Params, Options) ->
     openai_request:resource_call(
@@ -1579,11 +1601,15 @@ create(Client, ConversationId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `delete(Client, IDs, #{})`.".
 -spec delete(openai:client(), delete_ids()) -> openai:result().
 delete(Client, IDs) ->
     delete(Client, IDs, #{}).
 
--doc "DELETE /conversations/{conversation_id}/items/{item_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`DELETE /conversations/{conversation_id}/items/{item_id}`. Use bearer authentication. In Body
+mode, close the handle after use.
+""".
 -spec delete(openai:client(), delete_ids(), options()) -> openai:result().
 delete(Client, #{conversation_id := ConversationId, item_id := ItemId} = IDs, Options) when
     map_size(IDs) =:= 2
@@ -1610,11 +1636,15 @@ delete(Client, #{conversation_id := ConversationId, item_id := ItemId} = IDs, Op
 delete(_, _, _) ->
     {error, #{kind => invalid_argument, message => <<"Invalid resource identifiers">>}}.
 
+-doc "Equivalent to `list(Client, ConversationId, Params, #{})`.".
 -spec list(openai:client(), binary(), list_params()) -> openai_page:result().
 list(Client, ConversationId, Params) ->
     list(Client, ConversationId, Params, #{}).
 
--doc "GET /conversations/{conversation_id}/items; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /conversations/{conversation_id}/items`. Use bearer authentication. Fetch one page without
+prefetching subsequent pages. In Body mode, close the handle after use.
+""".
 -spec list(openai:client(), binary(), list_params(), options()) -> openai_page:result().
 list(Client, ConversationId, Params, Options) ->
     openai_request:resource_call(
@@ -1635,11 +1665,15 @@ list(Client, ConversationId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `retrieve(Client, IDs, Params, #{})`.".
 -spec retrieve(openai:client(), retrieve_ids(), retrieve_params()) -> openai:result().
 retrieve(Client, IDs, Params) ->
     retrieve(Client, IDs, Params, #{}).
 
--doc "GET /conversations/{conversation_id}/items/{item_id}; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /conversations/{conversation_id}/items/{item_id}`. Use bearer authentication. In Body
+mode, close the handle after use.
+""".
 -spec retrieve(openai:client(), retrieve_ids(), retrieve_params(), options()) -> openai:result().
 retrieve(
     Client, #{conversation_id := ConversationId, item_id := ItemId} = IDs, Params, Options

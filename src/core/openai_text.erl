@@ -9,6 +9,7 @@
 
 %% Metadata labels are independent of the finite set of implemented decoders.
 %% A recognised Python codec name here does not make that codec decodable by OTP.
+-doc "Resolve the declared encoding for a response.".
 -spec encoding([{binary(), binary()}]) -> binary().
 encoding(Headers) ->
     case charset_encoding(Headers) of
@@ -22,6 +23,7 @@ encoding(Headers) ->
             end
     end.
 
+-doc "Map the charset label to a supported decoder with UTF-8 fallback.".
 -spec charset_encoding([{binary(), binary()}]) -> binary() | null.
 charset_encoding(Headers) ->
     case [Value || {Name, Value} <- Headers, string:lowercase(Name) =:= <<"content-type">>] of
@@ -41,6 +43,7 @@ charset_encoding(Headers) ->
             end
     end.
 
+%% Remove a recognized Unicode byte order mark before JSON decoding.
 -doc false.
 -spec json_bytes(binary()) -> binary().
 json_bytes(<<239, 187, 191, Rest/binary>>) ->
@@ -64,6 +67,8 @@ json_bytes(<<_, 0, _, 0, _/binary>> = Bytes) ->
 json_bytes(Bytes) ->
     Bytes.
 
+%% Transcode JSON bytes using the detected Unicode encoding.
+-spec json_utf(binary(), {utf16, big | little} | {utf32, big | little}) -> binary().
 json_utf(Bytes, Codec) ->
     case unicode:characters_to_binary(Bytes, Codec, utf8) of
         Result when is_binary(Result) -> Result;
@@ -83,6 +88,7 @@ json_utf(Bytes, Codec) ->
 
 -type codec() :: utf8 | latin1 | ascii | cp1252 | {utf16 | utf32, little | big}.
 
+-doc "Decode a response using the selected replacement policy.".
 -spec decode(binary(), [{binary(), binary()}]) -> {ok, binary()} | {error, openai:error()}.
 decode(Bytes, Headers) ->
     try
@@ -93,6 +99,8 @@ decode(Bytes, Headers) ->
             {error, #{kind => Kind, message => <<"Unsupported or invalid text encoding">>}}
     end.
 
+%% Extract the charset parameter from the content type.
+-spec charset(openai_http:headers()) -> unicode:chardata().
 charset(Headers) ->
     Type =
         case [V || {K, V} <- Headers, string:lowercase(K) =:= <<"content-type">>] of
@@ -136,11 +144,14 @@ charset(Headers) ->
         end,
     Name.
 
+%% Initialize decoder state for a chunked response.
 -doc false.
--spec incremental([{binary(), binary()}]) -> map().
+-spec incremental([{binary(), binary()}]) ->
+    #{name := unicode:chardata(), codec := undefined, tail := <<>>}.
 incremental(Headers) ->
     #{name => charset(Headers), codec => undefined, tail => <<>>}.
 
+%% Decode available bytes and carry an incomplete suffix to the next chunk.
 -doc false.
 -spec feed(binary(), boolean(), map()) -> {ok, binary(), map()} | {error, openai:error()}.
 feed(Bytes, Final, #{tail := Tail} = State) ->
@@ -170,6 +181,8 @@ feed(Bytes, Final, #{tail := Tail} = State) ->
             {error, #{kind => Kind, message => <<"Unsupported or invalid text encoding">>}}
     end.
 
+%% Find the suffix that still needs input for this codec.
+-spec codec_pending(codec(), binary(), boolean()) -> boolean().
 codec_pending(_, _, true) ->
     false;
 codec_pending(Name, Bytes, false) ->
@@ -180,6 +193,7 @@ codec_pending(Name, Bytes, false) ->
         _ -> false
     end.
 
+%% Decode complete characters and finish pending bytes at EOF.
 -spec incremental_decode(binary(), decode_step(), map(), [binary()]) -> {ok, binary(), map()}.
 incremental_decode(Bytes, #{codec := cp1252}, State, _) ->
     {ok, replace(Bytes, cp1252, []), State};
@@ -200,6 +214,8 @@ incremental_decode(Bytes, #{final := Final, codec := Codec}, State, Acc) ->
             ])
     end.
 
+%% Choose the decoder once enough prefix bytes are available.
+-spec select_codec(binary(), binary()) -> {codec(), binary()}.
 select_codec(Name, Bytes) ->
     case maps:find(Name, aliases()) of
         {ok, _} when Bytes =:= <<>> ->
@@ -213,6 +229,8 @@ select_codec(Name, Bytes) ->
             end
     end.
 
+%% Map accepted charset spellings to decoder names.
+-spec aliases() -> #{<<_:16, _:_*8>> => <<_:32, _:_*8>>}.
 aliases() ->
     #{
         <<"1252">> => <<"cp1252">>,
@@ -270,6 +288,8 @@ aliases() ->
         <<"iso_8859_1_1987">> => <<"latin1">>
     }.
 
+%% Select an implementation for the normalized charset.
+-spec codec(binary(), binary()) -> {codec(), binary()}.
 codec(Name, Bytes) when Name =:= <<"utf8">>; Name =:= <<"u8">>; Name =:= <<"cp65001">> ->
     {utf8, Bytes};
 codec(<<"cp1252">>, Bytes) ->
@@ -321,6 +341,7 @@ codec(<<"utf32le">>, Bytes) ->
 codec(<<"utf32be">>, Bytes) ->
     {{utf32, big}, Bytes}.
 
+%% Insert replacement characters and continue after malformed input.
 -spec replace(binary(), codec(), [binary()]) -> binary().
 replace(<<>>, _, Acc) ->
     iolist_to_binary(lists:reverse(Acc));
@@ -346,6 +367,7 @@ replace(Bytes, Codec, Acc) ->
     end.
 
 %% The five undefined CP1252 bytes use the existing replacement policy.
+-spec cp1252(byte()) -> char().
 cp1252(Byte) when Byte >= 16#80, Byte =< 16#9f ->
     element(Byte - 16#80 + 1, {
         16#20ac,
@@ -384,6 +406,9 @@ cp1252(Byte) when Byte >= 16#80, Byte =< 16#9f ->
 cp1252(Byte) ->
     Byte.
 
+%% Determine how many invalid bytes belong to one decoding error.
+-spec bad_width(binary(), utf8 | {utf16, big | little} | {utf32, big | little}) ->
+    non_neg_integer().
 bad_width(Rest, {utf16, _}) ->
     min(2, byte_size(Rest));
 bad_width(Rest, {utf32, _}) ->
@@ -443,6 +468,7 @@ bad_width(<<Lead, Rest/binary>>, utf8) ->
             1
     end.
 
+%% Take up to the requested number of bytes for encoding detection.
 -spec prefix(binary(), utf8_prefix()) -> pos_integer().
 prefix(<<C, Rest/binary>>, #{
     remaining_continuations := N, minimum_byte := Min, maximum_byte := Max, width_bytes := Size

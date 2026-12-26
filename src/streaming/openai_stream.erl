@@ -30,6 +30,7 @@
 
 -define(CLEANUP_MS, 2000).
 
+-doc "Pull cursor owned by the consumer. Close it when stopping before the end of the stream.".
 -opaque stream() :: #{
     '$openai_stream' := true,
     pid := pid(),
@@ -44,24 +45,29 @@
     metadata := openai_response:metadata(),
     agent_runtime => openai_agent_stream:runtime()
 }.
+-doc "One decoded stream value, end of stream or a processing error.".
 -type result() ::
     {ok, openai_request:json_value() | openai_response:response()} | eos | {error, openai:error()}.
 
+%% Construct a stream handle for the selected cursor and event mode.
 -doc false.
 -spec cursor(pid(), reference(), openai_response:metadata()) -> stream().
 cursor(Pid, Ref, Metadata) ->
     #{'$openai_stream' => true, pid => Pid, ref => Ref, metadata => Metadata, kind => raw}.
 
+%% Select Responses event accumulation for this stream.
 -doc false.
 -spec as_responses(stream()) -> stream().
 as_responses(Stream) ->
     Stream#{kind := responses}.
 
+%% Enable Chat Completions event accumulation on the existing cursor.
 -doc false.
 -spec as_chat(stream()) -> stream().
 as_chat(Stream) ->
     Stream#{kind := chat}.
 
+%% Configure media events for the requested output format.
 -doc false.
 -spec as_media(stream(), transcription_event | image_gen_event | image_edit_event) ->
     stream().
@@ -74,11 +80,13 @@ as_media(Stream, Mode) ->
 as_resource(Stream, Mode) ->
     Stream#{kind := {resource, Mode}}.
 
+%% Attach agent processing options to the event cursor.
 -doc false.
 -spec as_agents(stream(), openai_agent_stream:runtime()) -> stream().
 as_agents(Stream, Runtime) ->
     Stream#{kind := agents, agent_runtime => Runtime}.
 
+%% Read the runtime configuration for the agent stream.
 -doc false.
 -spec agent_runtime(stream()) -> {ok, openai_agent_stream:runtime()} | {error, openai:error()}.
 agent_runtime(#{agent_runtime := Runtime}) ->
@@ -86,6 +94,7 @@ agent_runtime(#{agent_runtime := Runtime}) ->
 agent_runtime(_) ->
     failure(invalid_argument).
 
+%% Configure agent processing without consuming an event.
 -doc false.
 -spec configure_agent_stream(openai:result(), openai_agent_stream:runtime()) -> openai:result().
 configure_agent_stream({ok, #{'$openai_stream' := true} = Stream}, Runtime) ->
@@ -132,16 +141,19 @@ next(#{kind := {resource, Mode}} = Stream) ->
 next(Stream) ->
     raw_next(Stream).
 
+%% Read the next event before applying a typed stream projection.
 -doc false.
 -spec raw_next(stream()) -> result().
 raw_next(Stream) ->
     call(Stream, next_action(Stream)).
 
+%% Send a nonblocking pull request to the cursor owner.
 -doc false.
 -spec send_next(stream()) -> gen_server:request_id().
 send_next(#{'$openai_stream' := true, pid := Pid, ref := Ref} = Stream) ->
     gen_server:send_request(Pid, {sse, Ref, next_action(Stream)}).
 
+%% Choose the operation required to advance the current stream mode.
 -spec next_action(stream()) -> next | {next, agent_events}.
 next_action(#{kind := agents}) ->
     {next, agent_events};
@@ -200,6 +212,9 @@ fold(Stream, Fun, Acc) when is_function(Fun, 2) ->
 fold(_, _, _) ->
     failure(invalid_argument).
 
+%% Apply a fold callback to successive events until termination.
+-spec fold_loop(stream(), fun((term(), term()) -> term()), term()) ->
+    {ok, term()} | {error, openai:error()}.
 fold_loop(Stream, Fun, Acc) ->
     case next(Stream) of
         {ok, Event} ->
@@ -235,25 +250,31 @@ consume(Stream, Fun) when is_function(Fun, 1) ->
 consume(_, _) ->
     failure(invalid_argument).
 
+-doc "Read response metadata without consuming stream data.".
 -spec metadata(stream()) -> openai_response:metadata() | {error, openai:error()}.
 metadata(Stream) ->
     call(Stream, metadata).
 
+%% Retrieve the current stream projection state.
 -doc false.
 -spec state(stream()) -> {ok, map()} | {error, openai:error()}.
 state(Stream) ->
     call(Stream, state).
 
+%% Update the state associated with the stream cursor.
 -doc false.
 -spec state(stream(), map()) -> ok | {error, openai:error()}.
 state(Stream, State) ->
     call(Stream, {state, State}).
 
+%% Record a terminal stream processing failure.
 -doc false.
 -spec fail(stream(), {error, openai:error()}) -> ok | {error, openai:error()}.
 fail(Stream, Error) ->
     call(Stream, {fail, Error}).
 
+%% Send a cursor operation and handle process termination.
+-spec call(stream(), term()) -> term().
 call(#{'$openai_stream' := true, pid := Pid, ref := Ref}, Action) ->
     try
         gen_server:call(Pid, {sse, Ref, Action}, infinity)
@@ -263,5 +284,10 @@ call(#{'$openai_stream' := true, pid := Pid, ref := Ref}, Action) ->
 call(_, _) ->
     failure(invalid_argument).
 
+%% Build a sanitized stream error.
+-spec failure(cleanup_timeout | closed | invalid_argument | invalid_response) ->
+    {error, #{
+        kind := cleanup_timeout | closed | invalid_argument | invalid_response, message := <<_:184>>
+    }}.
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Stream operation failed">>}}.

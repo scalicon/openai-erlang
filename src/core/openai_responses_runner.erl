@@ -21,7 +21,11 @@
 
 -export_type([runner/0, cursor/0, turn/0, registered_function/0, definition/0, options/0]).
 
+-doc "Client-bound runner that permits one active run at a time.".
 -opaque runner() :: openai_tool_lifecycle:handle().
+-doc """
+Owner-bound Responses iteration. Advance using the returned generation or close the cursor.
+""".
 -opaque cursor() :: #{
     runner := runner(),
     token := reference(),
@@ -29,6 +33,7 @@
     owner := pid(),
     done := boolean()
 }.
+-doc "Response snapshot and pending outputs for a step of a pull iteration.".
 -type turn() :: #{
     response := openai_response:response(),
     pending := [map()],
@@ -39,6 +44,7 @@
     attempted_call_ids := [binary()],
     completed_call_ids := [binary()]
 }.
+-doc "Function schema and explicit local handler with execution policy.".
 -type registered_function() :: #{
     definition := map(),
     execute := fun((map()) -> term()),
@@ -46,12 +52,14 @@
     allow_output_override := boolean(),
     independent := boolean()
 }.
+-doc "Tools and application callbacks available to the runner.".
 -type definition() :: #{
     browser => null | openai_browser_tools:toolset(),
     computer => null | openai_computer_tools:toolset(),
     functions => [registered_function()],
     early_execution => null | #{functions => [binary()], computer => boolean()}
 }.
+-doc "Execution, tool and history controls for one response loop.".
 -type options() :: #{
     max_steps => pos_integer() | null,
     stream => boolean(),
@@ -70,11 +78,26 @@
 }.
 -type failure() :: {error, openai:error()}.
 
+-type run_state() :: #{
+    client := openai:client(),
+    runner := runner(),
+    token := reference(),
+    options := options(),
+    atom() => term()
+}.
+
+-doc """
+Pair a function definition with its execution callback for explicit runner use. Registration
+does not invoke the callback.
+""".
 -spec registered_function(map(), fun((map()) -> term()), map()) ->
     {ok, registered_function()} | failure().
 registered_function(Definition, Execute, Options) ->
     openai_runner_contract:registration(Definition, Execute, Options).
 
+-doc """
+Register a client-bound Responses runner with explicit application tools. Close it after use.
+""".
 -spec new(openai:client(), definition()) -> {ok, runner()} | failure().
 new(Client, Definition) ->
     case openai_runner_contract:definition(Client, Definition) of
@@ -82,10 +105,18 @@ new(Client, Definition) ->
         Error -> Error
     end.
 
+-doc """
+Reject new work and report draining while an operation is active. The client remains
+caller-owned.
+""".
 -spec close(runner()) -> {ok, #{status := closed | draining}} | failure().
 close(Runner) ->
     openai_tool_lifecycle:close(Runner, responses_runner).
 
+-doc """
+Reserve the runner and return an owner-bound pull cursor. Advance it with next or release it
+with close_cursor.
+""".
 -spec iterate(runner(), openai_responses:create_params(), options()) -> {ok, cursor()} | failure().
 iterate(Runner, Params, Options) ->
     case openai_tool_lifecycle:enter(Runner, responses_runner) of
@@ -113,6 +144,10 @@ iterate(Runner, Params, Options) ->
             Error
     end.
 
+-doc """
+Run the response loop to completion and return the final result or an error with partial
+progress.
+""".
 -spec run(runner(), openai_responses:create_params(), options()) ->
     {ok, openai_response:response()} | failure().
 run(Runner, Params, Options) ->
@@ -121,6 +156,8 @@ run(Runner, Params, Options) ->
         Error -> Error
     end.
 
+%% Advance successive turns and release the cursor on exit.
+-spec drain(cursor()) -> eos | {ok, openai_response:response()} | failure().
 drain(Cursor) ->
     case next(Cursor) of
         {ok, #{final := true, response := Response}, _} -> {ok, Response};
@@ -128,6 +165,10 @@ drain(Cursor) ->
         Error -> Error
     end.
 
+-doc """
+Advance the current cursor generation once and use the returned cursor for the next step. A
+completed cursor returns eos.
+""".
 -spec next(cursor()) -> {ok, turn(), cursor()} | eos | failure().
 next(#{owner := Owner, done := true}) when Owner =:= self() ->
     eos;
@@ -185,6 +226,7 @@ next(
 next(_) ->
     invalid().
 
+-doc "Supply outputs for pending calls before advancing the turn.".
 -spec supply_outputs(turn(), [map()]) -> ok | failure().
 supply_outputs(#{cursor := Cursor}, Outputs) when is_list(Outputs) ->
     edit(Cursor, fun(State) ->
@@ -227,6 +269,7 @@ supply_outputs(#{cursor := Cursor}, Outputs) when is_list(Outputs) ->
 supply_outputs(_, _) ->
     invalid().
 
+-doc "Append user input to the active turn without sending it yet.".
 -spec append_user_text(turn(), binary()) -> ok | failure().
 append_user_text(#{cursor := Cursor}, Text) when is_binary(Text) ->
     case openai_runner_contract:text(Text) andalso string:trim(Text) =/= <<>> of
@@ -243,6 +286,8 @@ append_user_text(#{cursor := Cursor}, Text) when is_binary(Text) ->
 append_user_text(_, _) ->
     invalid().
 
+%% Update only the current owner’s cursor generation.
+-spec edit(cursor(), fun((run_state()) -> {ok, map()} | failure())) -> ok | failure().
 edit(
     #{runner := Runner, token := Token, generation := Generation, owner := Owner, done := false},
     Action
@@ -261,6 +306,7 @@ edit(
 edit(_, _) ->
     invalid().
 
+-doc "Request cancellation of an active cursor without replaying outstanding calls.".
 -spec cancel(cursor()) -> ok | failure().
 cancel(#{runner := Runner, token := Token, done := false}) ->
     openai_tool_lifecycle:cursor_call(Runner, Token, cancel);
@@ -269,6 +315,7 @@ cancel(#{done := true}) ->
 cancel(_) ->
     invalid().
 
+-doc "Release the cursor admission and discard unfinished turn state.".
 -spec close_cursor(cursor()) -> ok | failure().
 close_cursor(#{owner := Owner, done := true}) when Owner =:= self() ->
     ok;
@@ -282,9 +329,13 @@ close_cursor(#{
 close_cursor(_) ->
     invalid().
 
+%% Equivalent to `openai_tool_lifecycle:finish(Runner, Token, Definition)`.
+-spec finish(run_state()) -> ok | failure().
 finish(#{runner := Runner, token := Token, definition := Definition}) ->
     openai_tool_lifecycle:finish(Runner, Token, Definition).
 
+%% Send a parsed Responses request and update the turn only after a compatible result.
+-spec advance(run_state()) -> run_state().
 advance(State) ->
     Ready0 =
         case maps:get(pending, State) of
@@ -453,6 +504,8 @@ advance(State) ->
             end
     end.
 
+%% Process the response using the active stream and output settings.
+-spec consume(openai_stream:stream(), run_state()) -> {openai_response:response(), run_state()}.
 consume(Stream, State) ->
     try consume_events(Stream, State) of
         {Response, FinalState} ->
@@ -466,6 +519,9 @@ consume(Stream, State) ->
             fail(Kind, Partial)
     end.
 
+%% Consume response events while retaining the last completed snapshot.
+-spec consume_events(openai_stream:stream(), run_state()) ->
+    {openai_response:response(), run_state()}.
 consume_events(Stream, State) ->
     check(State),
     case openai_responses_stream:next(Stream) of
@@ -481,6 +537,8 @@ consume_events(Stream, State) ->
             fail({request_failed, Error}, State)
     end.
 
+%% Resolve tool outputs already supplied for the current turn.
+-spec early(map(), run_state()) -> run_state().
 early(
     #{
         <<"type">> := <<"response.output_item.done">>,
@@ -550,6 +608,7 @@ early(_, State) ->
 
 %% These fields are produced locally by the SSE accumulator, not part of a
 %% function receipt or the subsequent explicit-history request.
+-spec wire_item(map()) -> openai_request:json_value().
 wire_item(#{<<"type">> := <<"function_call">>} = Item) ->
     maps:remove(<<"parsed_arguments">>, Item);
 wire_item(#{<<"type">> := <<"message">>, <<"content">> := Content} = Item) when is_list(Content) ->
@@ -565,6 +624,8 @@ wire_item(#{<<"type">> := <<"message">>, <<"content">> := Content} = Item) when 
 wire_item(Item) ->
     Item.
 
+%% Finish pending tool work and append its results to history.
+-spec complete_calls(run_state()) -> run_state().
 complete_calls(State) ->
     Pending = maps:get(pending, State),
     Resolved = execute_calls(Pending, State#{outputs := []}),
@@ -586,6 +647,8 @@ complete_calls(State) ->
         browser_failed := false
     }).
 
+%% Dispatch registered tools after preflight and retain execution receipts.
+-spec execute_calls([map()], run_state()) -> run_state().
 execute_calls([], State) ->
     State;
 execute_calls([Call | Rest], State) ->
@@ -597,6 +660,8 @@ execute_calls([Call | Rest], State) ->
             execute_calls(Tail, parallel(Batch, State))
     end.
 
+%% Determine whether these tool calls can run independently.
+-spec independent(map(), run_state()) -> boolean().
 independent(#{<<"type">> := <<"function_call">>, <<"name">> := Name} = Call, State) ->
     ID = openai_runner_contract:call_id(Call),
     not maps:is_key(ID, maps:get(supplied, State)) andalso
@@ -608,6 +673,8 @@ independent(#{<<"type">> := <<"function_call">>, <<"name">> := Name} = Call, Sta
 independent(_, _) ->
     false.
 
+%% Execute a group of independent calls with bounded concurrency.
+-spec batch([map()], non_neg_integer(), run_state(), [map()]) -> {[map()], [map()]}.
 batch(Rest, 0, _, Acc) ->
     {lists:reverse(Acc), Rest};
 batch([Call | Rest] = All, Count, State, Acc) ->
@@ -618,6 +685,8 @@ batch([Call | Rest] = All, Count, State, Acc) ->
 batch([], _, _, Acc) ->
     {lists:reverse(Acc), []}.
 
+%% Run a registered handler for one validated call.
+-spec execute_one(map(), run_state()) -> run_state().
 execute_one(Call, State) ->
     check(State),
     ID = openai_runner_contract:call_id(Call),
@@ -637,10 +706,14 @@ execute_one(Call, State) ->
             end
     end.
 
+%% Record the call identifier before entering application code.
+-spec attempt(binary(), run_state()) -> run_state().
 attempt(ID, State) ->
     Pending = State#{attempted := maps:get(attempted, State) ++ [ID]},
     openai_runner_ledger:save(pending, Pending).
 
+%% Record the completed output for recovery and context reduction.
+-spec receipt(binary(), map(), run_state()) -> run_state().
 receipt(ID, Output, State) ->
     Done = State#{
         completed := maps:get(completed, State) ++ [ID],
@@ -656,6 +729,8 @@ receipt(ID, Output, State) ->
     check(Saved),
     Saved.
 
+%% Invoke the selected handler with the validated call arguments.
+-spec invoke_call(map(), run_state()) -> map().
 invoke_call(#{<<"type">> := <<"function_call">>, <<"name">> := Name} = Call, State) ->
     ID = openai_runner_contract:call_id(Call),
     case lists:member(Name, maps:get(browser_names, State)) of
@@ -735,6 +810,8 @@ invoke_call(#{<<"type">> := <<"mcp_approval_request">>, <<"id">> := ID} = Call, 
             fail(invalid_approval, State)
     end.
 
+%% Build options for a borrowed toolset using the run's cancellation policy.
+-spec tool_options(run_state(), browser | computer) -> map().
 tool_options(State, browser) ->
     #{
         cancelled => fun() ->
@@ -755,6 +832,8 @@ tool_options(State, computer) ->
         )
     ).
 
+%% Collect concurrent handler results in call order.
+-spec parallel([map()], run_state()) -> run_state().
 parallel(Calls, State) ->
     %% Admission precedes releasing a worker. Every admitted worker is settled
     %% even when a peer fails; no callback is killed or automatically retried.
@@ -841,6 +920,8 @@ parallel(Calls, State) ->
             fail(Error, Saved)
     end.
 
+%% Update pending approval requirements from the latest turn.
+-spec refresh_approvals(run_state()) -> run_state().
 refresh_approvals(#{steps := 0, history := History} = State) ->
     Approved = maps:from_list([
         {maps:get(<<"approval_request_id">>, Item), Item}
@@ -884,6 +965,7 @@ refresh_approvals(#{steps := 0, history := History} = State) ->
 refresh_approvals(State) ->
     State.
 
+-doc "Check the run's cancellation and lifetime constraints.".
 -spec check(#{
     client := openai:client(),
     options := map(),
@@ -897,6 +979,8 @@ check(State) ->
         false -> ok
     end.
 
+%% Recheck client state after calling the application's cancellation function.
+-spec cancelled(run_state()) -> boolean().
 cancelled(#{client := Client, runner := Runner, token := Token, options := Options}) ->
     Closed =
         case openai:is_closed(Client) of
@@ -926,6 +1010,8 @@ cancelled(#{client := Client, runner := Runner, token := Token, options := Optio
                     openai_tool_lifecycle:cursor_call(Runner, Token, check) =/= {ok, false}
         end.
 
+%% Invoke the configured callback with its failure classification.
+-spec callback(atom(), term(), term(), run_state()) -> term().
 callback(Key, Value, Default, State) ->
     case maps:get(Key, maps:get(options, State), null) of
         null ->
@@ -941,6 +1027,8 @@ callback(Key, Value, Default, State) ->
             )
     end.
 
+%% Validate a callback result before using it in the run.
+-spec callback_value(function(), run_state()) -> term().
 callback_value(Handler, State) ->
     check(State),
     try
@@ -953,6 +1041,8 @@ callback_value(Handler, State) ->
             end
     end.
 
+%% Send a notification without exposing private run state.
+-spec notify(atom(), term(), run_state()) -> ok.
 notify(Key, Value, State) ->
     case maps:get(Key, maps:get(options, State), null) of
         null ->
@@ -968,6 +1058,8 @@ notify(Key, Value, State) ->
     end,
     check(State).
 
+%% Emit a diagnostic for a single runner transition.
+-spec diagnostic(atom(), atom(), run_state(), integer()) -> ok.
 diagnostic(Reason, Stage, State, Started) ->
     Observer = maps:get(on_diagnostic, maps:get(options, State), undefined),
     Usage =
@@ -986,6 +1078,8 @@ diagnostic(Reason, Stage, State, Started) ->
         Started
     ).
 
+%% Report the outcome of a tool action with its identifiers.
+-spec action_diagnostic(atom(), atom(), map(), run_state(), integer()) -> ok.
 action_diagnostic(Reason, Stage, Call, State, Started) ->
     Observer = maps:get(on_diagnostic, maps:get(options, State), undefined),
     openai_tool_diagnostics:emit(
@@ -1003,6 +1097,8 @@ action_diagnostic(Reason, Stage, Call, State, Started) ->
         Started
     ).
 
+%% Preserve browser progress when a registered browser tool fails.
+-spec browser_failure(binary(), map(), run_state()) -> boolean().
 browser_failure(ID, #{<<"output">> := [#{<<"text">> := Bytes} | _]}, State) ->
     case
         [
@@ -1020,10 +1116,13 @@ browser_failure(ID, #{<<"output">> := [#{<<"text">> := Bytes} | _]}, State) ->
 browser_failure(_, _, _) ->
     false.
 
+%% Equivalent to `openai_runner_contract:fail(Kind, State)`.
 -spec fail(atom() | {request_failed | tool_failed, openai:error()}, map()) -> no_return().
 fail(Kind, State) ->
     openai_runner_contract:fail(Kind, State).
 
+%% Attach attempted and completed call identifiers and partial results.
+-spec failure(atom(), run_state()) -> failure().
 failure(Reason, State) ->
     {Kind, Code} =
         case Reason of
@@ -1068,6 +1167,8 @@ failure(Reason, State) ->
         returned_outputs => known_outputs(State)
     }}.
 
+%% Collect available results for previously attempted calls.
+-spec known_outputs(run_state()) -> [map()].
 known_outputs(State) ->
     Completed = maps:get(completed, State, []),
     Values =
@@ -1089,5 +1190,7 @@ known_outputs(State) ->
     ]),
     [maps:get(ID, Outputs) || ID <- Completed, maps:is_key(ID, Outputs)].
 
+%% Reject invalid runner options or cursor operations.
+-spec invalid() -> {error, #{kind := invalid_argument, message := <<_:280>>}}.
 invalid() ->
     {error, #{kind => invalid_argument, message => <<"Invalid Responses workflow argument">>}}.

@@ -7,10 +7,12 @@
 
 -export([connect/2, connect/3, send/4]).
 
+-doc "Equivalent to `connect(Client, Options, responses)`.".
 -spec connect(openai:client(), map()) ->
     {ok, openai_realtime_connection:connection()} | {error, openai:error()}.
 connect(Client, Options) -> connect(Client, Options, responses).
 
+-doc "Open a Responses WebSocket using the selected protocol and connection options.".
 -spec connect(openai:client(), map(), responses | beta_responses) ->
     {ok, openai_realtime_connection:connection()} | {error, openai:error()}.
 connect(Client, Options, Namespace) when is_map(Options) ->
@@ -38,6 +40,7 @@ connect(Client, Options, Namespace) when is_map(Options) ->
 connect(_, _, _) ->
     invalid().
 
+-doc "Send a Responses operation after checking its event schema.".
 -spec send(openai_realtime_connection:connection(), stable | beta, create | steer | inject, map()) ->
     ok | {error, openai:error()}.
 send(Connection, Namespace, Method, Params) ->
@@ -64,6 +67,8 @@ send(Connection, Namespace, Method, Params) ->
         _:_ -> invalid()
     end.
 
+%% Select the declared event type for this protocol.
+-spec schema(beta | stable, create | inject | steer) -> <<_:64, _:_*8>>.
 schema(stable, create) ->
     <<"openai.types.responses.responses_client_event_param:ResponseCreate">>;
 schema(beta, create) ->
@@ -75,6 +80,9 @@ schema(beta, steer) ->
 schema(beta, inject) ->
     <<"openai.types.beta.beta_response_inject_event_param:BetaResponseInjectEventParam">>.
 
+%% Map the requested action to its wire operation.
+-spec operation('beta' | 'stable', 'create' | 'inject' | 'steer') ->
+    {[atom(), ...], [<<_:40, _:_*24>>], <<_:64, _:_*8>>}.
 operation(Namespace, create) when Namespace =:= stable; Namespace =:= beta ->
     Common = [
         access_programs,
@@ -130,6 +138,7 @@ operation(Namespace, steer) when Namespace =:= stable; Namespace =:= beta ->
 operation(beta, inject) ->
     {[input, response_id], [<<"input">>, <<"response_id">>], <<"response.inject">>}.
 
+%% Reject a malformed Responses WebSocket argument.
 -spec invalid() -> {error, openai:error()}.
 invalid() ->
     {error, #{

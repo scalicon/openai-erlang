@@ -9,8 +9,10 @@
 
 -export_type([route/0]).
 
+-doc "Frozen proxy match and its selected route.".
 -type route() :: #{match := binary(), proxy := null | openai_proxy:resolved(), pattern := map()}.
 
+-doc "Freeze environment and explicit routing choices at client creation.".
 -spec configure(map(), map(), map()) -> {ok, [route()]} | {error, invalid_proxy}.
 configure(Existing, Given, Effective) ->
     try
@@ -53,6 +55,7 @@ configure(Existing, Given, Effective) ->
         _:_ -> {error, invalid_proxy}
     end.
 
+-doc "Build a proxy snapshot from the permitted environment variables.".
 -spec environment([{string(), string()}]) -> map().
 environment(Pairs) ->
     Relevant = [
@@ -95,13 +98,16 @@ environment(Pairs) ->
         Relevant
     ).
 
+%% Identify environment settings that define a proxy route.
+-spec proxy_name(binary()) -> undefined | binary().
 proxy_name(<<"http_proxy">>) -> <<"http">>;
 proxy_name(<<"https_proxy">>) -> <<"https">>;
 proxy_name(<<"all_proxy">>) -> <<"all">>;
 proxy_name(<<"no_proxy">>) -> <<"no">>;
 proxy_name(_) -> undefined.
 
--spec mounts(map()) -> [#{match := undefined | binary(), proxy := null | binary()}].
+-doc "Construct ordered origin patterns and bypass entries.".
+-spec mounts(map()) -> [#{match := binary(), proxy := null | binary()}].
 mounts(Environment) ->
     Bypass = [
         string:trim(Host)
@@ -128,12 +134,16 @@ mounts(Environment) ->
                 ]
     end.
 
+%% Normalize an environment proxy URL before validation.
+-spec proxy_url(binary()) -> binary().
 proxy_url(URL) ->
     case binary:match(URL, <<"://">>) of
         nomatch -> <<"http://", URL/binary>>;
         _ -> URL
     end.
 
+%% Interpret exclusions from the no-proxy setting.
+-spec bypass(binary()) -> undefined | binary().
 bypass(Host) ->
     case binary:match(Host, <<"://">>) of
         nomatch ->
@@ -161,6 +171,8 @@ bypass(Host) ->
             Host
     end.
 
+%% Resolve each proxy entry without silently falling back to direct access.
+-spec resolve_mounts([map()], map()) -> [map()].
 resolve_mounts(Mounts, Effective) when is_list(Mounts), length(Mounts) =< 1024 ->
     Routes = [
         begin
@@ -181,6 +193,7 @@ resolve_mounts(Mounts, Effective) when is_list(Mounts), length(Mounts) =< 1024 -
         Routes
     ).
 
+-doc "Choose the first applicable route for the destination.".
 -spec select(binary(), map()) -> map().
 select(URL, #{proxy_routes := Routes} = Transport) ->
     URI = uri_string:parse(URL),
@@ -194,6 +207,8 @@ select(URL, #{proxy_routes := Routes} = Transport) ->
 select(_, Transport) ->
     Transport.
 
+%% Parse an exclusion into host, scheme and port constraints.
+-spec pattern(binary()) -> invalid | map().
 pattern(Match) when is_binary(Match) ->
     try
         URI = uri_string:parse(Match),
@@ -264,6 +279,10 @@ pattern(Match) when is_binary(Match) ->
 pattern(_) ->
     invalid.
 
+%% Check all applicable origin constraints against a destination.
+-spec matches(#{host := binary(), scheme := binary(), atom() => term()}, #{
+    host := binary(), scheme := binary(), port := term(), network := term(), atom() => term()
+}) -> boolean().
 matches(URI, #{scheme := Scheme, host := Host, port := Port, network := Network}) ->
     TargetScheme = string:lowercase(maps:get(scheme, URI)),
     TargetHost = string:lowercase(maps:get(host, URI)),
@@ -294,6 +313,8 @@ matches(URI, #{scheme := Scheme, host := Host, port := Port, network := Network}
                 end
         end.
 
+%% Distinguish exact host matches from subdomain exclusions.
+-spec host_matches(binary(), binary()) -> boolean().
 host_matches(_, <<>>) ->
     true;
 host_matches(Target, <<"*.", Domain/binary>>) ->
@@ -303,10 +324,17 @@ host_matches(Target, <<"*", Domain/binary>>) ->
 host_matches(Target, Host) ->
     Target =:= Host.
 
+%% Require a host-label boundary when matching a domain suffix.
+-spec suffix(binary(), binary()) -> boolean().
 suffix(Target, Suffix) ->
     byte_size(Target) > byte_size(Suffix) andalso
         binary:part(Target, byte_size(Target) - byte_size(Suffix), byte_size(Suffix)) =:= Suffix.
 
+%% Parse a numeric IP address for address-specific matching.
+-spec ip_number(
+    {byte(), byte(), byte(), byte()}
+    | {char(), char(), char(), char(), char(), char(), char(), char()}
+) -> integer().
 ip_number(IP) ->
     Width =
         case tuple_size(IP) of

@@ -9,10 +9,18 @@
 
 -export_type([delete_params/0, create_params/0]).
 
+-doc """
+Request fields for the delete operation, separate from transport settings. Required keys
+include `item_id`.
+""".
 -type delete_params() :: #{
     item_id := openai_request:named_value(), event_id => openai_request:named_value()
 }.
 
+-doc """
+Request fields for the create operation, separate from transport settings. Required keys
+include `item`.
+""".
 -type create_params() :: #{
     item := openai_request:named_value(), event_id => openai_request:named_value()
 }.

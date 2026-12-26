@@ -17,18 +17,23 @@
 
 %% Milliseconds; undefined means no poll deadline. No timeout is imposed on an
 %% in-flight HTTP request by the poll clock. Batch max_wait_ms is an extension.
+-doc "Polling cadence and timeout settings for a resource workflow.".
 -type poll_options() :: #{poll_interval_ms => non_neg_integer(), max_wait_ms => non_neg_integer()}.
+-doc "Upload concurrency and polling settings for a file batch.".
 -type bulk_options() :: #{
     poll_interval_ms => non_neg_integer(),
     max_wait_ms => non_neg_integer(),
     max_concurrency => pos_integer()
 }.
+-doc "Receipt for an input uploaded before batch creation.".
 -type uploaded_file() :: #{
     input_index := pos_integer(), file_id := binary(), request_id => binary()
 }.
+-doc "Input position and failure associated with an unsuccessful upload.".
 -type failed_input() :: #{
     input_index := pos_integer(), kind := atom(), status => 200..599, request_id => binary()
 }.
+-doc "Progress across existing file identifiers, uploads and batch creation.".
 -type upload_summary() :: #{
     phase := uploads | batch_create | polling,
     uploaded_files := [uploaded_file()],
@@ -79,6 +84,7 @@
 
 -define(CLEANUP, 2000).
 
+-doc "Poll the specified vector store resource until completion or the configured deadline.".
 -spec poll(openai:client(), file | batch, ids(), poll_options()) -> openai:result().
 poll(Client, Kind, IDs, Options) ->
     case timing(Client, Options) of
@@ -92,6 +98,7 @@ poll(Client, Kind, IDs, Options) ->
             Error
     end.
 
+%% Resolve the poll interval and total polling budget.
 -spec timing(openai:client(), poll_options()) -> {ok, timing()} | {error, openai:error()}.
 timing(Client, Options) ->
     try
@@ -117,15 +124,19 @@ timing(Client, Options) ->
         _:_ -> failure(invalid_argument)
     end.
 
+%% Check whether the supplied timing value is supported.
+-spec valid_duration(openai:duration_ms() | undefined) -> boolean().
 valid_duration(undefined) ->
     true;
 valid_duration(N) ->
     is_integer(N) andalso N >= 0.
 
+%% Read the monotonic clock in milliseconds for polling.
 -spec now_ms() -> integer().
 now_ms() ->
     erlang:monotonic_time(millisecond).
 
+%% Compute the budget left before the polling deadline.
 -spec remaining
     (infinity) -> infinity;
     (integer()) -> non_neg_integer().
@@ -134,6 +145,7 @@ remaining(infinity) ->
 remaining(Deadline) ->
     max(0, Deadline - now_ms()).
 
+%% Retrieve the latest status and continue only for pending resources.
 -spec poll_loop(openai:client(), file | batch, ids(), timing()) -> openai:result().
 poll_loop(
     Client,
@@ -210,6 +222,8 @@ poll_loop(
             end
     end.
 
+%% Retain the last response when polling cannot complete.
+-spec pending_result(atom(), map()) -> boolean() | invalid.
 pending_result(file, #{<<"status">> := <<"in_progress">>}) ->
     true;
 pending_result(file, #{<<"status">> := _}) ->
@@ -221,6 +235,9 @@ pending_result(batch, #{<<"file_counts">> := #{<<"in_progress">> := N}}) when is
 pending_result(_, _) ->
     invalid.
 
+%% Select the next wait using response hints and the remaining budget.
+-spec delay(undefined | non_neg_integer(), openai_response:metadata()) ->
+    {ok, undefined | integer()} | {error, openai:error()}.
 delay(undefined, #{headers := Headers}) ->
     try
         I =
@@ -236,6 +253,7 @@ delay(undefined, #{headers := Headers}) ->
 delay(I, _) ->
     {ok, I}.
 
+-doc "Create a vector store resource once and poll its resulting identifier.".
 -spec create_and_poll(
     openai:client(), file | batch, #{ids := ids() | binary(), params := map()}, map()
 ) -> openai:result().
@@ -274,6 +292,7 @@ create_and_poll(Client, Kind, #{ids := IDs, params := Params}, Options) ->
             Error
     end.
 
+-doc "Upload the input file before attaching it to the vector store.".
 -spec upload(openai:client(), binary(), map(), map()) -> openai:result().
 upload(Client, VS, Params, Options) when is_binary(VS), byte_size(VS) > 0 ->
     case upload_input(VS, Params, Options) of
@@ -320,6 +339,9 @@ upload(Client, VS, Params, Options) when is_binary(VS), byte_size(VS) > 0 ->
 upload(_, _, _, _) ->
     failure(invalid_argument).
 
+%% Validate the upload input and separate file creation settings.
+-spec upload_input(binary(), map(), #{poll := boolean(), options := map()}) ->
+    {ok, term(), map(), map(), boolean()} | {error, openai:error()}.
 upload_input(VS, Params, #{poll := ShouldPoll, options := Options}) ->
     try
         ok = openai_request:validate_resource_ids([VS]),
@@ -346,6 +368,7 @@ upload_input(VS, Params, #{poll := ShouldPoll, options := Options}) ->
         _:_ -> failure(invalid_argument)
     end.
 
+-doc "Upload the supplied files and collect the batch result or partial failures.".
 -spec bulk(openai:client(), binary(), map(), bulk_options()) -> openai:result().
 bulk(Client, VS, Params, Options) when is_binary(VS), byte_size(VS) > 0 ->
     case bulk_input(VS, Params, Options) of
@@ -412,6 +435,9 @@ bulk(Client, VS, Params, Options) when is_binary(VS), byte_size(VS) > 0 ->
 bulk(_, _, _, _) ->
     failure(invalid_argument).
 
+%% Validate batch inputs before starting any upload worker.
+-spec bulk_input(binary(), map(), bulk_options()) ->
+    {ok, [term()], [binary()], map(), map(), pos_integer()} | {error, openai:error()}.
 bulk_input(VS, Params, Options) ->
     try
         ok = openai_request:validate_resource_ids([VS]),
@@ -436,6 +462,8 @@ bulk_input(VS, Params, Options) ->
         _:_ -> failure(invalid_argument)
     end.
 
+%% Separate upload, batch and polling settings.
+-spec split_options(map(), [atom()], boolean()) -> {ok, map(), map()} | {error, openai:error()}.
 split_options(Options, Names, HTTPAllowed) ->
     try
         true = is_map(Options),
@@ -462,6 +490,7 @@ split_options(Options, Names, HTTPAllowed) ->
         _:_ -> failure(invalid_argument)
     end.
 
+%% Start the bounded set of upload workers.
 -spec run_uploads(openai:client(), [openai_upload:part()], pos_integer()) ->
     {ok, [uploaded_file()]} | {error, openai:error()}.
 run_uploads(Client, Sources, Limit) ->
@@ -497,6 +526,7 @@ run_uploads(Client, Sources, Limit) ->
             Error
     end.
 
+%% Dispatch queued files while worker capacity is available.
 -spec pump(work()) -> work().
 pump(#{stopping := true} = State) ->
     State;
@@ -543,6 +573,7 @@ pump(
             end
     end.
 
+%% Run one file upload and report its outcome to the coordinator.
 -spec work(work()) -> work().
 work(#{queue := [], active := A} = State) when map_size(A) =:= 0 ->
     State;
@@ -588,6 +619,7 @@ abandon_waiters(#{active := Active} = State) ->
         Active
     ).
 
+%% Reconcile a worker message with the pending upload.
 -spec consume(term(), work()) -> work().
 consume(Message, #{active := Active} = State) ->
     lists:foldl(
@@ -598,6 +630,7 @@ consume(Message, #{active := Active} = State) ->
         maps:to_list(Active)
     ).
 
+%% Record the matched upload before releasing its worker slot.
 -spec consume_entry(term(), pid(), pending(), work()) -> work().
 consume_entry(
     Message, Pid, #{monitor := M, reply_alias := Alias} = Entry, #{active := Active} = State
@@ -643,6 +676,7 @@ consume_entry(
 
 %% The terminal monitor reason for openai:close/1 is emitted only after its resource
 %% registry is drained. A port/driver DOWN alone is deliberately insufficient.
+-doc "Wait within the cleanup budget and report whether context shutdown was confirmed.".
 -spec cleanup_barrier(work(), reference(), non_neg_integer()) ->
     {ok | {error, openai:error()}, boolean()}.
 cleanup_barrier(#{closed_proof := true}, _, _) ->
@@ -664,6 +698,7 @@ cleanup_barrier(#{client := Client, cancel_deadline := CancelDeadline} = State, 
             await_cleanup_proof(State, Error, Deadline)
     end.
 
+%% Wait for confirmation that the worker released its request resources.
 -spec await_cleanup_proof(work(), {error, openai:error()}, integer()) ->
     {ok | {error, openai:error()}, boolean()}.
 await_cleanup_proof(#{coordinator_monitor := M, context := Context}, Error, Deadline) ->
@@ -673,6 +708,8 @@ await_cleanup_proof(#{coordinator_monitor := M, context := Context}, Error, Dead
     after remaining(Deadline) -> {Error, false}
     end.
 
+%% Normalize a file upload result for batch aggregation.
+-spec upload_result(openai_http:result()) -> {{ok, map()} | {error, map()}, boolean()}.
 upload_result({ok, Http}) ->
     case openai_response:from_http(Http, file_object) of
         {ok, Value} ->
@@ -698,6 +735,8 @@ upload_result({ok, Http}) ->
 upload_result({error, E}) ->
     {{error, E}, maps:get(kind, E) =/= cleanup_timeout}.
 
+%% Record an indexed outcome without disturbing input order.
+-spec record(non_neg_integer(), {ok, map()} | {error, map()}, boolean(), work()) -> work().
 record(Index, {ok, Uploaded}, _, #{uploaded := Files} = State) ->
     State#{uploaded := [Uploaded#{input_index => Index} | Files]};
 record(Index, {error, E}, Dispatched, #{failed := Failures, unknown := Unknown} = State) ->
@@ -709,6 +748,7 @@ record(Index, {error, E}, Dispatched, #{failed := Failures, unknown := Unknown} 
         end,
     State#{failed := [Failure | Failures], unknown := U, primary => maps:get(primary, State, E)}.
 
+%% Stop outstanding upload work and await worker termination.
 -spec stop(work()) -> work().
 stop(#{stopping := true} = State) ->
     State;
@@ -727,6 +767,7 @@ stop(#{active := Active, queue := Queue, not_started := NotStarted} = State) ->
         primary => maps:get(primary, State, error_value(closed))
     }.
 
+%% Resolve the batch result using completed uploads and failures.
 -spec finish(work()) -> {ok, [uploaded_file()]} | {error, openai:error()}.
 finish(
     #{
@@ -771,6 +812,14 @@ finish(
             end
     end.
 
+%% Summarize completed files and unresolved inputs.
+-spec summary(#{
+    uploaded_files := [map()],
+    existing_file_ids := [binary()],
+    phase := atom(),
+    batch_outcome := atom(),
+    atom() => term()
+}) -> upload_summary().
 summary(
     #{
         uploaded_files := Uploaded,
@@ -799,12 +848,40 @@ summary(
         remote_cleanup => not_attempted
     }.
 
+%% Construct a sanitized file workflow error.
+-spec failure(closed | invalid_argument | invalid_response | timeout) ->
+    {error, #{
+        kind :=
+            cleanup_timeout
+            | closed
+            | connection_error
+            | invalid_argument
+            | invalid_response
+            | timeout,
+        message := <<_:312>>
+    }}.
 failure(K) ->
     {error, error_value(K)}.
 
+%% Select the public error for the failed operation.
+-spec error_value(
+    cleanup_timeout | closed | connection_error | invalid_argument | invalid_response | timeout
+) ->
+    #{
+        kind :=
+            cleanup_timeout
+            | closed
+            | connection_error
+            | invalid_argument
+            | invalid_response
+            | timeout,
+        message := <<_:312>>
+    }.
 error_value(K) ->
     #{kind => K, message => <<"Vector store operation did not complete">>}.
 
+%% Classify whether the create request produced a known result.
+-spec create_outcome(openai:error()) -> not_started | unknown.
 create_outcome(#{kind := K}) when K =:= invalid_argument; K =:= unsupported_option ->
     not_started;
 create_outcome(_) ->

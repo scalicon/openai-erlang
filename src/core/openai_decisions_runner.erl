@@ -9,23 +9,29 @@
 
 -export_type([runner/0, definition/0, candidate/0, params/0, options/0, result/0]).
 
+-doc "Client-bound runner that permits one active run at a time.".
 -opaque runner() :: openai_tool_lifecycle:handle().
+-doc "One action candidate considered by the Decisions runner.".
 -type candidate() :: #{
     id := binary(), description := binary(), done => boolean(), execute => fun(() -> term())
 }.
 -type observation() :: binary() | [map()].
+-doc "Observation, selection and action callbacks for one runner.".
 -type definition() :: #{
     observe := fun(() -> observation()),
     candidates := fun((observation()) -> [candidate()]),
     verify => fun((observation()) -> boolean())
 }.
+-doc "Model and initial input for the decision loop.".
 -type params() :: #{model := binary(), input := binary(), safety_identifier => binary() | null}.
+-doc "Limits and callbacks used during the decision loop.".
 -type options() :: #{
     max_steps => pos_integer(),
     cancelled => fun(() -> boolean()),
     on_diagnostic => fun((map()) -> term()),
     request_options => openai_decisions:options()
 }.
+-doc "Terminal verification status and available run results.".
 -type result() :: #{
     status := verified | unverified | refused,
     decisions := [openai_response:response()],
@@ -46,6 +52,7 @@
 }.
 -type failure() :: {error, openai:error()}.
 
+-doc "Register a client-bound Decisions runner with the caller's borrowed callbacks.".
 -spec new(openai:client(), definition()) -> {ok, runner()} | failure().
 new(Client, #{observe := Observe, candidates := Candidates} = Definition) ->
     case
@@ -69,10 +76,17 @@ new(Client, #{observe := Observe, candidates := Candidates} = Definition) ->
 new(_, _) ->
     invalid().
 
+-doc """
+Reject new work and report draining while an operation is active. The client remains
+caller-owned.
+""".
 -spec close(runner()) -> {ok, #{status := closed | draining}} | failure().
 close(Runner) ->
     openai_tool_lifecycle:close(Runner, decisions_runner).
 
+-doc """
+Run the observation and action loop with exclusive admission and return progress on failure.
+""".
 -spec run(runner(), params(), options()) -> {ok, result()} | failure().
 run(Runner, Params, Options) when is_map(Params), is_map(Options) ->
     case valid(Params, Options) of
@@ -101,6 +115,7 @@ run(Runner, Params, Options) when is_map(Params), is_map(Options) ->
 run(_, _, _) ->
     invalid().
 
+%% Check run parameters and callback options before admission.
 -spec valid(map(), map()) -> boolean().
 valid(#{model := Model, input := Input} = Params, Options) ->
     Steps = maps:get(max_steps, Options, 20),
@@ -128,6 +143,7 @@ valid(#{model := Model, input := Input} = Params, Options) ->
 valid(_, _) ->
     false.
 
+%% Extract transport options for requests made by the runner.
 -spec request_options(term()) -> boolean().
 request_options(Options) when is_map(Options) ->
     not maps:is_key(response_mode, Options) andalso
@@ -138,6 +154,7 @@ request_options(Options) when is_map(Options) ->
 request_options(_) ->
     false.
 
+%% Observe, choose and act until a terminal decision or the step limit.
 -spec loop(state()) -> {ok, result()} | failure().
 loop(State) ->
     case observe(State) of
@@ -163,6 +180,7 @@ loop(State) ->
             Error
     end.
 
+%% Obtain a fresh observation through the registered callback.
 -spec observe(state()) -> {ok, observation()} | failure().
 observe(#{definition := #{observe := Observe}} = State) ->
     case invoke(Observe, State) of
@@ -175,6 +193,7 @@ observe(#{definition := #{observe := Observe}} = State) ->
             Error
     end.
 
+%% Select the next decision from the service result.
 -spec select(observation(), [candidate()], state()) -> {ok, result()} | failure().
 select(_, [#{done := true} = Done], State) ->
     event(selection, completed, #{call_id => maps:get(id, Done)}, State),
@@ -236,6 +255,7 @@ select(Observation, Candidates, #{client := Client, params := Params, options :=
             failure({request_failed, Error}, State)
     end.
 
+%% Apply the configured selection rule to the candidates.
 -spec choose(openai_response:response(), [candidate()], state()) -> {ok, result()} | failure().
 choose(Response, Candidates, State) ->
     Value = openai_response:to_map(Response),
@@ -276,6 +296,7 @@ choose(Response, Candidates, State) ->
             end
     end.
 
+%% Require a supported decision before performing an action.
 -spec valid_decision(openai_partial_json:value() | failure()) -> boolean().
 valid_decision(#{
     <<"model">> := Model,
@@ -317,6 +338,7 @@ valid_decision(#{
 valid_decision(_) ->
     false.
 
+%% Apply the selected action and record its outcome.
 -spec apply_choice(candidate(), boolean(), state()) -> {ok, result()} | failure().
 apply_choice(#{done := true, id := ID}, OnlyDone, #{definition := Definition} = State) ->
     case maps:find(verify, Definition) of
@@ -378,6 +400,7 @@ apply_choice(#{id := ID, execute := Execute}, _, #{step := Step, max_steps := Ma
             end
     end.
 
+%% Dispatch one validated action to application code.
 -spec action(fun(() -> term()), state()) -> {ok, term()} | failure().
 action(Execute, State) ->
     case checked(State) of
@@ -391,6 +414,7 @@ action(Execute, State) ->
             Error
     end.
 
+%% Advance to the next step with the latest observation and decision.
 -spec advance(state()) -> {ok, result()} | failure().
 advance(#{step := Step, max_steps := Max} = State) ->
     case Step + 1 < Max of
@@ -398,6 +422,7 @@ advance(#{step := Step, max_steps := Max} = State) ->
         false -> failure(step_limit, State)
     end.
 
+%% Check runner admission before continuing.
 -spec checked(state()) -> ok | failure().
 checked(#{client := Client} = State) ->
     case openai:is_closed(Client) of
@@ -405,6 +430,7 @@ checked(#{client := Client} = State) ->
         _ -> failure(closed, State)
     end.
 
+%% Honor cancellation before invoking another application callback.
 -spec checked_cancel(state()) -> ok | failure().
 checked_cancel(#{options := Options} = State) ->
     case maps:find(cancelled, Options) of
@@ -426,6 +452,7 @@ checked_cancel(#{options := Options} = State) ->
             end
     end.
 
+%% Run a registered callback and map errors to the public failure.
 -spec invoke(fun(() -> term()), state()) -> {ok, term()} | failure().
 invoke(Callback, State) ->
     case checked(State) of
@@ -443,6 +470,7 @@ invoke(Callback, State) ->
             Error
     end.
 
+%% Extract candidate decisions from a service response.
 -spec candidates(term()) -> boolean().
 candidates(Candidates) when
     is_list(Candidates), length(Candidates) >= 1, length(Candidates) =< 255
@@ -454,6 +482,7 @@ candidates(Candidates) when
 candidates(_) ->
     false.
 
+%% Validate one candidate before selection.
 -spec candidate(term()) -> boolean().
 candidate(#{id := ID, description := Description} = Candidate) ->
     text(ID) andalso byte_size(string:trim(ID)) > 0 andalso text(Description) andalso
@@ -472,6 +501,7 @@ candidate(#{id := ID, description := Description} = Candidate) ->
 candidate(_) ->
     false.
 
+%% Check the shape of the supplied observation.
 -spec observation(term()) -> boolean().
 observation(Text) when is_binary(Text) ->
     text(Text);
@@ -493,12 +523,14 @@ observation(Parts) when is_list(Parts) ->
 observation(_) ->
     false.
 
+%% Require valid text from the driver.
 -spec text(term()) -> boolean().
 text(Value) when is_binary(Value) ->
     unicode:characters_to_binary(Value) =:= Value;
 text(_) ->
     false.
 
+%% Return the decision outcome with completed step data.
 -spec result(verified | unverified | refused, state()) -> {ok, result()} | failure().
 result(Status, State) ->
     case checked(State) of
@@ -513,6 +545,7 @@ result(Status, State) ->
             Error
     end.
 
+%% Preserve attempted and completed work on failure.
 -spec failure(atom() | {request_failed, openai:error()}, state()) -> failure().
 failure(Reason, State) ->
     case Reason of
@@ -542,6 +575,7 @@ failure(Reason, State) ->
         partial_results => maps:get(decisions, State)
     }}.
 
+%% Emit an observation or action diagnostic without private data.
 -spec event(atom(), atom(), map(), state()) -> ok.
 event(Stage, Reason, Details, #{options := Options} = State) ->
     Now = erlang:monotonic_time(microsecond),
@@ -559,6 +593,7 @@ event(Stage, Reason, Details, #{options := Options} = State) ->
         Started
     ).
 
+%% Reject invalid runner configuration or input.
 -spec invalid() -> failure().
 invalid() ->
     {error, #{kind => invalid_argument, message => <<"Invalid Decisions runner parameters">>}}.

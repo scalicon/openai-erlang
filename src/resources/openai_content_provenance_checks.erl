@@ -3,25 +3,37 @@
 
 -module(openai_content_provenance_checks).
 
--moduledoc "Finite content_provenance_checks resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on content_provenance_checks: create. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([create/2, create/3]).
 
 -export_type([options/0, create_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: file.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `file`.
+""".
 -type create_params() :: #{
     file => openai_upload:part() | omit | undefined,
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(Client, Params) ->
     create(Client, Params, #{}).
 
--doc "POST /content_provenance_checks; required Params file; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /content_provenance_checks`. Use bearer authentication and supply `file`. In Body mode,
+close the handle after use.
+""".
 -spec create(openai:client(), create_params(), options()) -> openai:result().
 create(Client, Params, Options) ->
     openai_request:resource_call(

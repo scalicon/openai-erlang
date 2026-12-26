@@ -11,6 +11,7 @@
 
 -export_type([settings/0]).
 
+-doc "Trust roots and client identity for a verified TLS connection.".
 -type settings() :: #{
     cacerts => [binary()],
     cacertfile => binary(),
@@ -20,6 +21,7 @@
     password => binary()
 }.
 
+-doc "Validate the shape of TLS configuration before opening sockets.".
 -spec valid(term()) -> boolean().
 valid(Map) when is_map(Map) ->
     Keys = maps:keys(Map),
@@ -51,6 +53,10 @@ valid(Map) when is_map(Map) ->
 valid(_) ->
     false.
 
+-doc """
+Load explicit trust roots and client identity before connecting. System trust is resolved
+lazily.
+""".
 -spec resolve(settings(), boolean()) -> {ok, [ssl:tls_client_option()]} | {error, invalid_tls}.
 resolve(Settings, TrustEnv) ->
     try
@@ -105,6 +111,7 @@ resolve(Settings, TrustEnv) ->
         _:_ -> {error, invalid_tls}
     end.
 
+%% Resolve explicitly supplied trust roots or system certificates.
 -spec certificates(settings(), boolean()) -> system | [binary()].
 certificates(#{cacerts := CAs}, _) ->
     CAs;
@@ -139,10 +146,14 @@ certificates(Settings, true) ->
 certificates(_, false) ->
     system.
 
+%% Extract certificate entries from a PEM bundle.
+-spec pem_certificates(file:filename_all()) -> [binary()].
 pem_certificates(File) ->
     {ok, Bytes} = file:read_file(File),
     [DER || {'Certificate', DER, _} <- public_key:pem_decode(Bytes)].
 
+%% Match the first eight filename characters against the certificate subject hash.
+-spec matching_hash(string(), binary()) -> boolean().
 matching_hash(Name, DER) ->
     #'OTPCertificate'{tbsCertificate = #'OTPTBSCertificate'{subject = Subject}} =
         public_key:pkix_decode_cert(DER, otp),
@@ -163,6 +174,8 @@ options(Host, Options) ->
         | Trust
     ].
 
+%% Require a nonempty UTF-8 binary without embedded NUL bytes.
+-spec text(binary()) -> boolean().
 text(Value) when is_binary(Value), byte_size(Value) > 0 ->
     unicode:characters_to_binary(Value, utf8, utf8) =:= Value andalso
         binary:match(Value, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch;

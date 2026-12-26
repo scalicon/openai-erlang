@@ -13,8 +13,13 @@
 %% validation/escaping and error classifications.
 -type model_endpoint() :: #{method := get | delete, response_mode := model | model_deleted}.
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
+-doc "Equivalent to `list(C, #{})`.".
 -spec list(openai:client()) -> openai_page:result().
 list(C) ->
     list(C, #{}).
@@ -31,6 +36,7 @@ list(C, Options) ->
             Error
     end.
 
+-doc "Equivalent to `retrieve(C, ID, #{})`.".
 -spec retrieve(openai:client(), binary()) -> openai:result().
 retrieve(C, ID) ->
     retrieve(C, ID, #{}).
@@ -40,6 +46,7 @@ retrieve(C, ID) ->
 retrieve(C, ID, O) ->
     existing(C, ID, O, #{method => get, response_mode => model}).
 
+-doc "Equivalent to `delete(C, ID, #{})`.".
 -spec delete(openai:client(), binary()) -> openai:result().
 delete(C, ID) ->
     delete(C, ID, #{}).
@@ -49,6 +56,7 @@ delete(C, ID) ->
 delete(C, ID, O) ->
     existing(C, ID, O, #{method => delete, response_mode => model_deleted}).
 
+%% Escape a single model ID for metadata retrieval or explicit deletion.
 -spec existing(openai:client(), binary(), options(), model_endpoint()) -> openai:result().
 existing(C, ID, Options, #{method := Method, response_mode := Mode}) when
     is_binary(ID), byte_size(ID) > 0

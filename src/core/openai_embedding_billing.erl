@@ -17,11 +17,14 @@ Closing the pool never closes a borrowed Client.
 
 -export_type([pool/0, worker/0]).
 
+-doc "Shared embedding billing state. Close the pool to invalidate its workers.".
 -opaque pool() :: {billing, ets:tid(), reference()}.
 
+-doc "Binding to a borrowed client and a billing scope. The caller retains client ownership.".
 -opaque worker() ::
     {billing_worker, pool(), tuple(), reference(), fun(() -> {openai:client(), binary()})}.
 
+-doc "Create an owner-local pool for one embedding model without requesting account balances.".
 -spec new(binary()) -> {ok, pool()} | {error, map()}.
 new(Model) when is_binary(Model), Model =/= <<>> ->
     Table = ets:new(?MODULE, [private]),
@@ -31,6 +34,7 @@ new(Model) when is_binary(Model), Model =/= <<>> ->
 new(_) ->
     invalid().
 
+-doc "Discard all pool state without closing borrowed clients.".
 -spec close(pool()) -> ok | {error, map()}.
 close(Pool) ->
     with_pool(Pool, fun(Table, _) ->
@@ -38,6 +42,8 @@ close(Pool) ->
         ok
     end).
 
+%% Validate the owner and pool generation before accessing private state.
+-spec with_pool(pool(), fun((ets:tid(), binary()) -> Result)) -> Result | {error, map()}.
 with_pool({billing, Table, Key}, Fun) when is_reference(Key) ->
     case ets:info(Table, owner) of
         Owner when Owner =:= self() ->
@@ -51,10 +57,16 @@ with_pool({billing, Table, Key}, Fun) when is_reference(Key) ->
 with_pool(_, _) ->
     invalid().
 
+-doc """
+Register a borrowed client under its key alias for the OpenAI v1 endpoint. The pool owner must
+verify the billing scope. Binding makes no HTTP request.
+""".
 -spec bind(pool(), openai:client(), map()) -> {ok, worker()} | {error, map()}.
 bind(Pool, Client, Options) ->
     bind(Pool, Client, Options, [<<"https://api.openai.com/v1">>, <<"https://api.openai.com/v1/">>]).
 
+-doc "Check credentials, endpoint and verified routing aliases before registration.".
+-spec bind(pool(), openai:client(), map(), [binary()]) -> {ok, worker()} | {error, map()}.
 bind(Pool, Client, #{key_alias := Alias} = Options, Endpoints) ->
     with_pool(Pool, fun(Table, _) ->
         case openai_client:config(Client) of
@@ -106,6 +118,8 @@ bind(Pool, Client, #{key_alias := Alias} = Options, Endpoints) ->
 bind(_, _, _, _) ->
     invalid().
 
+%% Reject empty, unprintable or credential-valued routing labels.
+-spec valid_alias(term(), binary()) -> boolean().
 valid_alias(Value, Key) when is_binary(Value), Value =/= <<>>, Value =/= Key ->
     case unicode:characters_to_list(Value) of
         List when is_list(List) ->
@@ -117,6 +131,9 @@ valid_alias(Value, Key) when is_binary(Value), Value =/= <<>>, Value =/= Key ->
 valid_alias(_, _) ->
     false.
 
+%% Share compatible billing scopes while keeping each borrowed client in its own worker.
+-spec register_binding(pool(), ets:tid(), openai:client(), binary(), map(), binary() | undefined) ->
+    {ok, worker()} | {error, map()}.
 register_binding(Pool, Table, Client, Key, #{key := Path} = Paths, Name) ->
     Fingerprint = crypto:hash(sha256, Key),
     case ets:lookup(Table, {binding, Path}) of
@@ -147,6 +164,10 @@ register_binding(Pool, Table, Client, Key, #{key := Path} = Paths, Name) ->
             {ok, {billing_worker, Pool, Path, Binding, Borrow}}
     end.
 
+%% Reject stale bindings before resolving the worker’s current scope states.
+-spec with_worker(worker(), fun(
+    (ets:tid(), binary(), openai:client(), map(), binary() | undefined, map()) -> Result
+)) -> Result | {error, map()}.
 with_worker({billing_worker, Pool, Path, Binding, Borrow}, Fun) when is_function(Borrow, 0) ->
     with_pool(Pool, fun(Table, Model) ->
         case ets:lookup(Table, {binding, Path}) of
@@ -161,10 +182,12 @@ with_worker({billing_worker, Pool, Path, Binding, Borrow}, Fun) when is_function
 with_worker(_, _) ->
     invalid().
 
+-doc "Read current pause tokens without performing HTTP requests.".
 -spec snapshot(worker()) -> {ok, map()} | {error, map()}.
 snapshot(Worker) ->
     with_worker(Worker, fun(_, _, _, _, _, States) -> {ok, States} end).
 
+-doc "Confirm a verified ambiguous denial only with its original worker and unchanged scope.".
 -spec confirm_issue(worker(), map()) -> {ok, map()} | {error, map()}.
 confirm_issue(
     Worker,
@@ -185,10 +208,14 @@ confirm_issue(
 confirm_issue(_, _) ->
     invalid().
 
+-doc "Clear a verified pause only if the supplied snapshot is still current.".
 -spec confirm_change(worker(), map()) -> {ok, map()} | {error, map()}.
 confirm_change(Worker, Before) ->
     with_worker(Worker, fun(Table, _, _, Paths, _, _) -> change(Table, Paths, Before, null) end).
 
+%% Replace a scope generation atomically and record whether its probe was consumed.
+-spec change(ets:tid(), map(), #{kind := atom(), code := term(), atom() => term()}, term()) ->
+    {ok, map()} | {error, map()}.
 change(Table, Paths, #{kind := Kind, code := Previous} = Before, Code) when
     is_map_key(Kind, Paths)
 ->
@@ -206,6 +233,10 @@ change(Table, Paths, #{kind := Kind, code := Previous} = Before, Code) when
 change(_, _, _, _) ->
     invalid().
 
+-doc """
+Submit at most one embeddings request within timeout_ms or return a pause. Supply a current
+pause as probe only for an unsent job.
+""".
 -spec create(worker(), map()) -> openai:result() | {paused, map()}.
 create(Worker, #{input := Input, timeout_ms := Timeout} = Params) when
     is_integer(Timeout),
@@ -249,6 +280,10 @@ create(Worker, #{input := Input, timeout_ms := Timeout} = Params) when
 create(_, _) ->
     invalid().
 
+%% Check probe completeness and classify eligible 429 responses without retrying.
+-spec settle(
+    openai:result(), worker(), ets:tid(), map(), binary() | undefined, map(), map() | null, map()
+) -> openai:result() | {paused, map()}.
 settle({ok, R} = Result, _, Table, Paths, Name, States, #{kind := Kind}, Body) ->
     Data = openai_response:source_data(R),
     Count =
@@ -328,10 +363,13 @@ settle(Result, _, _, _, _, _, _, _) ->
 
 %% A proof is valid only for the issuing worker and the current scope
 %% generation. Neither discarded issues nor workers need a pool entry.
+-spec confirmation(worker(), #{token := reference(), atom() => term()}, term()) -> binary().
 confirmation({billing_worker, _, _, _, Borrow}, #{token := Generation}, Code) ->
     {_, Secret} = Borrow(),
     crypto:mac(hmac, sha256, Secret, term_to_binary({Generation, Code})).
 
+%% Map recognized billing denial codes to their affected routing scope.
+-spec scope(binary()) -> funding | key | organization | project | unknown.
 scope(<<"credit_balance_exhausted">>) -> funding;
 scope(<<"billing_not_active">>) -> funding;
 scope(<<"organization_spend_limit_exceeded">>) -> organization;
@@ -339,8 +377,12 @@ scope(<<"project_spend_limit_exceeded">>) -> project;
 scope(<<"api_key_spend_limit_exceeded">>) -> key;
 scope(_) -> unknown.
 
+%% Collect every case-insensitive match so duplicate headers remain detectable.
+-spec values(binary(), [{binary(), binary()}]) -> [binary()].
 values(Key, Headers) -> [V || {K, V} <- Headers, string:lowercase(K) =:= Key].
 
+%% Require routing headers to agree with the verified project and organization.
+-spec matches(openai_http:headers(), map(), binary() | undefined) -> boolean().
 matches(Headers, #{project := {project, Org, Project}}, Name) ->
     Projects = values(<<"openai-project">>, Headers),
     Organizations = values(<<"openai-organization">>, Headers),
@@ -348,6 +390,8 @@ matches(Headers, #{project := {project, Org, Project}}, Name) ->
         (lists:member(Organizations, [[], [Org]]) orelse
             (Projects =:= [Project] andalso Organizations =:= [Name])).
 
+%% Require one indexed vector per input with a consistent embedding width.
+-spec complete(openai_request:json_value(), non_neg_integer(), term()) -> boolean().
 complete(#{<<"data">> := [#{<<"embedding">> := First} | _] = Rows}, Count, Dimensions) when
     is_list(First), First =/= [], length(Rows) =:= Count
 ->
@@ -368,4 +412,6 @@ complete(#{<<"data">> := [#{<<"embedding">> := First} | _] = Rows}, Count, Dimen
 complete(_, _, _) ->
     false.
 
+%% Report invalid or stale billing information without exposing credentials.
+-spec invalid() -> {error, #{kind := invalid_argument, message := <<_:248>>}}.
 invalid() -> {error, #{kind => invalid_argument, message => <<"Invalid embedding billing scope">>}}.

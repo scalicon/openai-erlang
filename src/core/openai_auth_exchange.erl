@@ -16,6 +16,7 @@
     view := reference()
 }.
 
+-doc "Obtain the subject token and exchange it within the refresh budget.".
 -spec refresh(map(), {pid(), reference()}, reference()) -> {ok, map()} | {error, map()}.
 refresh(#{provider_definition := #{name := vertex, source := Definition}} = Source, Target, View) ->
     openai_google_auth:refresh(
@@ -57,6 +58,8 @@ refresh(#{identity := Identity, exchange_url := URL, options := Options}, Target
         _:_ -> failure(subject_token_provider_failed)
     end.
 
+%% Read the configured subject credential for this exchange.
+-spec subject(map(), {pid(), reference()}, reference()) -> binary().
 subject(#{metadata := Source}, Target, View) ->
     openai_metadata:subject(Source, Target, View);
 subject(#{get_token := Callback}, _, _) ->
@@ -65,6 +68,7 @@ subject(#{token_file := Path}, _, _) ->
     {ok, Bytes} = file:read_file(Path),
     string:trim(Bytes).
 
+%% Send a token exchange request with the selected subject and audience.
 -spec exchange(openai_auth:identity(), binary(), exchange_request()) ->
     {ok, map()} | {error, openai:error()}.
 exchange(Identity, Subject, #{url := URL, options := Options, target := Target, view := View}) ->
@@ -105,6 +109,10 @@ exchange(Identity, Subject, #{url := URL, options := Options, target := Target, 
             Error
     end.
 
+%% Interpret the exchange HTTP result without disclosing the subject token.
+-spec response(openai_http:response(), number()) ->
+    {ok, #{token := binary(), expires := integer(), refresh := integer()}}
+    | {error, openai:error()}.
 response(#{status := Status, body := Bytes}, Buffer) ->
     case Status of
         Code when Code =:= 400; Code =:= 401; Code =:= 403 ->
@@ -132,6 +140,10 @@ response(#{status := Status, body := Bytes}, Buffer) ->
             failure(credential_provider_failed)
     end.
 
+%% Extract the access token and its lifetime from the response.
+-spec token(binary(), number()) ->
+    {ok, #{token := binary(), expires := integer(), refresh := integer()}}
+    | {error, openai:error()}.
 token(Bytes, Buffer) ->
     try
         #{<<"access_token">> := Token, <<"expires_in">> := Expires0} = json:decode(Bytes),
@@ -153,5 +165,10 @@ token(Bytes, Buffer) ->
         _:_ -> failure(credential_provider_failed)
     end.
 
+%% Report exchange failure without exposing credentials.
+-spec failure(credential_provider_failed | subject_token_provider_failed) ->
+    {error, #{
+        kind := credential_provider_failed | subject_token_provider_failed, message := <<_:232>>
+    }}.
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Credential acquisition failed">>}}.

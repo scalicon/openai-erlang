@@ -3,7 +3,7 @@
 
 -module(openai_admin_organization_usage).
 
--moduledoc "Finite admin.organization.usage resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on admin.organization.usage: audio_speeches, audio_transcriptions, code_interpreter_sessions, completions, costs, decisions, embeddings, file_search_calls, images, moderations, vector_stores, web_search_calls. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([
     audio_speeches/2, audio_speeches/3,
@@ -36,11 +36,19 @@
     web_search_calls_params/0
 ]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Wire enum values: ["1m", "1h", "1d"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["project_id", "user_id", "api_key_id", "model"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: start_time.
+-doc """
+Request fields for the audio speeches operation, separate from transport settings. Supported
+keys include `start_time`, `api_key_ids`, `bucket_width`, `end_time`.
+""".
 -type audio_speeches_params() :: #{
     start_time => integer() | omit | undefined,
     api_key_ids => [binary()] | omit | undefined,
@@ -57,6 +65,10 @@
 %% Wire enum values: ["1m", "1h", "1d"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["project_id", "user_id", "api_key_id", "model"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: start_time.
+-doc """
+Request fields for the audio transcriptions operation, separate from transport settings.
+Supported keys include `start_time`, `api_key_ids`, `bucket_width`, `end_time`.
+""".
 -type audio_transcriptions_params() :: #{
     start_time => integer() | omit | undefined,
     api_key_ids => [binary()] | omit | undefined,
@@ -73,6 +85,10 @@
 %% Wire enum values: ["1m", "1h", "1d"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["project_id"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: start_time.
+-doc """
+Request fields for the code interpreter sessions operation, separate from transport settings.
+Supported keys include `start_time`, `bucket_width`, `end_time`, `group_by`.
+""".
 -type code_interpreter_sessions_params() :: #{
     start_time => integer() | omit | undefined,
     bucket_width => binary() | omit | undefined,
@@ -86,6 +102,10 @@
 %% Wire enum values: ["1m", "1h", "1d"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["project_id", "user_id", "api_key_id", "model", "batch", "service_tier", "api_source"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: start_time.
+-doc """
+Request fields for the completions operation, separate from transport settings. Supported keys
+include `api_source`, `start_time`, `api_key_ids`, `batch`.
+""".
 -type completions_params() :: #{
     api_source => binary() | omit | undefined,
     start_time => integer() | omit | undefined,
@@ -104,6 +124,10 @@
 %% Wire enum values: ["1d"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["project_id", "user_id", "line_item", "api_key_id", "api_source"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: start_time.
+-doc """
+Request fields for the costs operation, separate from transport settings. Supported keys
+include `api_source`, `model_families`, `start_time`, `api_key_ids`.
+""".
 -type costs_params() :: #{
     api_source => binary() | omit | undefined,
     model_families => binary() | [binary()] | omit | undefined,
@@ -121,6 +145,10 @@
 %% Wire enum values: ["1m", "1h", "1d"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["project_id", "user_id", "api_key_id", "model", "batch", "service_tier", "api_source"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: start_time.
+-doc """
+Request fields for the decisions operation, separate from transport settings. Supported keys
+include `start_time`, `api_key_ids`, `batch`, `bucket_width`.
+""".
 -type decisions_params() :: #{
     start_time => integer() | omit | undefined,
     api_key_ids => [binary()] | null | omit | undefined,
@@ -138,6 +166,10 @@
 %% Wire enum values: ["1m", "1h", "1d"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["project_id", "user_id", "api_key_id", "model"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: start_time.
+-doc """
+Request fields for the embeddings operation, separate from transport settings. Supported keys
+include `start_time`, `api_key_ids`, `bucket_width`, `end_time`.
+""".
 -type embeddings_params() :: #{
     start_time => integer() | omit | undefined,
     api_key_ids => [binary()] | omit | undefined,
@@ -154,6 +186,10 @@
 %% Wire enum values: ["1m", "1h", "1d"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["project_id", "user_id", "api_key_id", "vector_store_id"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: start_time.
+-doc """
+Request fields for the file search calls operation, separate from transport settings. Supported
+keys include `start_time`, `api_key_ids`, `bucket_width`, `end_time`.
+""".
 -type file_search_calls_params() :: #{
     start_time => integer() | omit | undefined,
     api_key_ids => [binary()] | omit | undefined,
@@ -172,6 +208,10 @@
 %% Wire enum values: ["256x256", "512x512", "1024x1024", "1792x1792", "1024x1792"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["image.generation", "image.edit", "image.variation"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: start_time.
+-doc """
+Request fields for the images operation, separate from transport settings. Supported keys
+include `start_time`, `api_key_ids`, `bucket_width`, `end_time`.
+""".
 -type images_params() :: #{
     start_time => integer() | omit | undefined,
     api_key_ids => [binary()] | omit | undefined,
@@ -190,6 +230,10 @@
 %% Wire enum values: ["1m", "1h", "1d"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["project_id", "user_id", "api_key_id", "model"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: start_time.
+-doc """
+Request fields for the moderations operation, separate from transport settings. Supported keys
+include `start_time`, `api_key_ids`, `bucket_width`, `end_time`.
+""".
 -type moderations_params() :: #{
     start_time => integer() | omit | undefined,
     api_key_ids => [binary()] | omit | undefined,
@@ -206,6 +250,10 @@
 %% Wire enum values: ["1m", "1h", "1d"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["project_id"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: start_time.
+-doc """
+Request fields for the vector stores operation, separate from transport settings. Supported
+keys include `start_time`, `bucket_width`, `end_time`, `group_by`.
+""".
 -type vector_stores_params() :: #{
     start_time => integer() | omit | undefined,
     bucket_width => binary() | omit | undefined,
@@ -220,6 +268,10 @@
 %% Wire enum values: ["low", "medium", "high"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["project_id", "user_id", "api_key_id", "model", "context_level", "api_source"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: start_time.
+-doc """
+Request fields for the web search calls operation, separate from transport settings. Supported
+keys include `start_time`, `api_key_ids`, `bucket_width`, `context_levels`.
+""".
 -type web_search_calls_params() :: #{
     start_time => integer() | omit | undefined,
     api_key_ids => [binary()] | omit | undefined,
@@ -235,11 +287,15 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `audio_speeches(Client, Params, #{})`.".
 -spec audio_speeches(openai:client(), audio_speeches_params()) -> openai:result().
 audio_speeches(Client, Params) ->
     audio_speeches(Client, Params, #{}).
 
--doc "GET /organization/usage/audio_speeches; required Params start_time; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/usage/audio_speeches`. Use an admin key and supply `start_time`. In Body
+mode, close the handle after use.
+""".
 -spec audio_speeches(openai:client(), audio_speeches_params(), options()) -> openai:result().
 audio_speeches(Client, Params, Options) ->
     openai_request:resource_call(
@@ -285,11 +341,15 @@ audio_speeches(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `audio_transcriptions(Client, Params, #{})`.".
 -spec audio_transcriptions(openai:client(), audio_transcriptions_params()) -> openai:result().
 audio_transcriptions(Client, Params) ->
     audio_transcriptions(Client, Params, #{}).
 
--doc "GET /organization/usage/audio_transcriptions; required Params start_time; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/usage/audio_transcriptions`. Use an admin key and supply `start_time`. In
+Body mode, close the handle after use.
+""".
 -spec audio_transcriptions(openai:client(), audio_transcriptions_params(), options()) ->
     openai:result().
 audio_transcriptions(Client, Params, Options) ->
@@ -336,12 +396,16 @@ audio_transcriptions(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `code_interpreter_sessions(Client, Params, #{})`.".
 -spec code_interpreter_sessions(openai:client(), code_interpreter_sessions_params()) ->
     openai:result().
 code_interpreter_sessions(Client, Params) ->
     code_interpreter_sessions(Client, Params, #{}).
 
--doc "GET /organization/usage/code_interpreter_sessions; required Params start_time; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/usage/code_interpreter_sessions`. Use an admin key and supply `start_time`.
+In Body mode, close the handle after use.
+""".
 -spec code_interpreter_sessions(openai:client(), code_interpreter_sessions_params(), options()) ->
     openai:result().
 code_interpreter_sessions(Client, Params, Options) ->
@@ -366,11 +430,15 @@ code_interpreter_sessions(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `completions(Client, Params, #{})`.".
 -spec completions(openai:client(), completions_params()) -> openai:result().
 completions(Client, Params) ->
     completions(Client, Params, #{}).
 
--doc "GET /organization/usage/completions; required Params start_time; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/usage/completions`. Use an admin key and supply `start_time`. In Body mode,
+close the handle after use.
+""".
 -spec completions(openai:client(), completions_params(), options()) -> openai:result().
 completions(Client, Params, Options) ->
     openai_request:resource_call(
@@ -420,11 +488,15 @@ completions(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `costs(Client, Params, #{})`.".
 -spec costs(openai:client(), costs_params()) -> openai:result().
 costs(Client, Params) ->
     costs(Client, Params, #{}).
 
--doc "GET /organization/costs; required Params start_time; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/costs`. Use an admin key and supply `start_time`. In Body mode, close the
+handle after use.
+""".
 -spec costs(openai:client(), costs_params(), options()) -> openai:result().
 costs(Client, Params, Options) ->
     openai_request:resource_call(
@@ -471,11 +543,15 @@ costs(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `decisions(Client, Params, #{})`.".
 -spec decisions(openai:client(), decisions_params()) -> openai:result().
 decisions(Client, Params) ->
     decisions(Client, Params, #{}).
 
--doc "GET /organization/usage/decisions; required Params start_time; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/usage/decisions`. Use an admin key and supply `start_time`. In Body mode,
+close the handle after use.
+""".
 -spec decisions(openai:client(), decisions_params(), options()) -> openai:result().
 decisions(Client, Params, Options) ->
     openai_request:resource_call(
@@ -523,11 +599,15 @@ decisions(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `embeddings(Client, Params, #{})`.".
 -spec embeddings(openai:client(), embeddings_params()) -> openai:result().
 embeddings(Client, Params) ->
     embeddings(Client, Params, #{}).
 
--doc "GET /organization/usage/embeddings; required Params start_time; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/usage/embeddings`. Use an admin key and supply `start_time`. In Body mode,
+close the handle after use.
+""".
 -spec embeddings(openai:client(), embeddings_params(), options()) -> openai:result().
 embeddings(Client, Params, Options) ->
     openai_request:resource_call(
@@ -573,11 +653,15 @@ embeddings(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `file_search_calls(Client, Params, #{})`.".
 -spec file_search_calls(openai:client(), file_search_calls_params()) -> openai:result().
 file_search_calls(Client, Params) ->
     file_search_calls(Client, Params, #{}).
 
--doc "GET /organization/usage/file_search_calls; required Params start_time; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/usage/file_search_calls`. Use an admin key and supply `start_time`. In Body
+mode, close the handle after use.
+""".
 -spec file_search_calls(openai:client(), file_search_calls_params(), options()) -> openai:result().
 file_search_calls(Client, Params, Options) ->
     openai_request:resource_call(
@@ -623,11 +707,15 @@ file_search_calls(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `images(Client, Params, #{})`.".
 -spec images(openai:client(), images_params()) -> openai:result().
 images(Client, Params) ->
     images(Client, Params, #{}).
 
--doc "GET /organization/usage/images; required Params start_time; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/usage/images`. Use an admin key and supply `start_time`. In Body mode, close
+the handle after use.
+""".
 -spec images(openai:client(), images_params(), options()) -> openai:result().
 images(Client, Params, Options) ->
     openai_request:resource_call(
@@ -676,11 +764,15 @@ images(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `moderations(Client, Params, #{})`.".
 -spec moderations(openai:client(), moderations_params()) -> openai:result().
 moderations(Client, Params) ->
     moderations(Client, Params, #{}).
 
--doc "GET /organization/usage/moderations; required Params start_time; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/usage/moderations`. Use an admin key and supply `start_time`. In Body mode,
+close the handle after use.
+""".
 -spec moderations(openai:client(), moderations_params(), options()) -> openai:result().
 moderations(Client, Params, Options) ->
     openai_request:resource_call(
@@ -726,11 +818,15 @@ moderations(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `vector_stores(Client, Params, #{})`.".
 -spec vector_stores(openai:client(), vector_stores_params()) -> openai:result().
 vector_stores(Client, Params) ->
     vector_stores(Client, Params, #{}).
 
--doc "GET /organization/usage/vector_stores; required Params start_time; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/usage/vector_stores`. Use an admin key and supply `start_time`. In Body
+mode, close the handle after use.
+""".
 -spec vector_stores(openai:client(), vector_stores_params(), options()) -> openai:result().
 vector_stores(Client, Params, Options) ->
     openai_request:resource_call(
@@ -754,11 +850,15 @@ vector_stores(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `web_search_calls(Client, Params, #{})`.".
 -spec web_search_calls(openai:client(), web_search_calls_params()) -> openai:result().
 web_search_calls(Client, Params) ->
     web_search_calls(Client, Params, #{}).
 
--doc "GET /organization/usage/web_search_calls; required Params start_time; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/usage/web_search_calls`. Use an admin key and supply `start_time`. In Body
+mode, close the handle after use.
+""".
 -spec web_search_calls(openai:client(), web_search_calls_params(), options()) -> openai:result().
 web_search_calls(Client, Params, Options) ->
     openai_request:resource_call(

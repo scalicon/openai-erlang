@@ -17,6 +17,10 @@
 %% omit/undefined omit a value; null is supplied JSON null, without server-policy
 %% validation. Required groups below are checked independently of optional fields.
 % create: required file, model.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `file`, `model`, `chunking_strategy`, `include`.
+""".
 -type create_params() :: #{
     file =>
         openai_upload:part() | [openai_upload:part()] | object_value() | null | omit | undefined,
@@ -35,10 +39,19 @@
     timestamp_granularities => [binary()] | null | omit | undefined,
     binary() => object_value() | openai_upload:part() | [openai_upload:part()] | omit | undefined
 }.
+-doc "Resource arguments for audio transcriptions requests before wire encoding.".
 -type params() :: create_params().
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
+-doc """
+Successful audio transcriptions operation in the requested response mode or a public error.
+""".
 -type result() :: openai:result() | openai_page:result().
 
+-doc "Equivalent to `create(C, P, #{})`.".
 -spec create(openai:client(), create_params()) -> result().
 create(C, P) ->
     create(C, P, #{}).

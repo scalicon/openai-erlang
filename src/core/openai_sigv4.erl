@@ -19,12 +19,14 @@
     style := aws | google
 }.
 
+-doc "AWS signing material with an optional session token.".
 -type credentials() :: #{
     access_key_id := binary(),
     secret_access_key := binary(),
     session_token => binary() | null
 }.
 
+-doc "Sign the AWS identity request used by Google federation.".
 -spec sign_google(openai_request:wire(), credentials(), binary(), binary()) ->
     {ok, openai_request:wire()} | {error, openai:error()}.
 sign_google(Wire, Credentials, Region, Timestamp) ->
@@ -38,6 +40,7 @@ sign_google(Wire, Credentials, Region, Timestamp) ->
         style => google
     }).
 
+-doc "Calculate the authorization header from the canonical request and credential scope.".
 -spec sign(openai_request:wire(), signing_context()) ->
     {ok, openai_request:wire()} | {error, openai:error()}.
 sign(Wire, #{
@@ -124,6 +127,8 @@ sign(Wire, #{
         _:_ -> {error, #{kind => invalid_argument, message => <<"Invalid signing inputs">>}}
     end.
 
+%% Select the path canonicalization rules for the signing service.
+-spec signing_path(aws | google, binary()) -> binary().
 signing_path(aws, Path) ->
     canonical_path(Path);
 signing_path(google, Path) ->
@@ -139,6 +144,8 @@ signing_path(google, Path) ->
             Normal
     end.
 
+%% Canonicalize query parameters for the selected signing operation.
+-spec signing_query(aws | google, binary()) -> binary().
 signing_query(aws, Query) ->
     canonical_query(Query);
 signing_query(google, Query) ->
@@ -149,6 +156,7 @@ signing_query(google, Query) ->
         ])
     ).
 
+%% Check that signing credentials contain the required fields.
 -spec valid(term()) -> boolean().
 valid(Value) when is_binary(Value), byte_size(Value) > 0 ->
     lists:all(
@@ -160,10 +168,12 @@ valid(Value) when is_binary(Value), byte_size(Value) > 0 ->
 valid(_) ->
     false.
 
+%% Normalize header names before sorting.
 -spec lower(binary()) -> binary().
 lower(Value) ->
     string:lowercase(Value).
 
+%% Select headers included in the canonical request.
 -spec signing_header(binary()) -> boolean().
 signing_header(Name) ->
     lists:member(Name, [
@@ -173,6 +183,7 @@ signing_header(Name) ->
         <<"x-amz-security-token">>
     ]).
 
+%% Set the signing date using the available request timestamp.
 -spec date_headers(binary(), [{binary(), binary()}]) -> [{binary(), binary()}].
 date_headers(Timestamp, Headers) ->
     case lists:keymember(<<"date">>, 1, Headers) of
@@ -192,6 +203,7 @@ date_headers(Timestamp, Headers) ->
             )
     end.
 
+%% Convert an HTTP date into the signing timestamp.
 -spec http_date(calendar:datetime()) -> binary().
 http_date({{Y, M, D}, {H, I, S}}) ->
     Day = element(
@@ -208,11 +220,13 @@ http_date({{Y, M, D}, {H, I, S}}) ->
         )
     ).
 
+-doc "Derive the host header from the request authority.".
 -spec host_header(binary()) -> binary().
 host_header(URL) ->
     #{host := Host} = URI = uri_string:parse(URL),
     authority(lower(Host), URI).
 
+%% Include the port when it is significant for signing.
 -spec authority(binary(), uri_string:uri_map()) -> binary().
 authority(Host0, URL) ->
     Host =
@@ -225,6 +239,7 @@ authority(Host0, URL) ->
         Port -> <<Host/binary, ":", (integer_to_binary(Port))/binary>>
     end.
 
+%% Produce the canonical header block and ordered list of signed names.
 -spec signed_headers([{binary(), binary()}], binary()) -> [{binary(), binary()}].
 signed_headers(Headers, Host) ->
     All =
@@ -269,10 +284,12 @@ signed_headers(Headers, Host) ->
     ),
     lists:sort(maps:to_list(Groups)).
 
+%% Normalize whitespace in a signed header value.
 -spec trim_value(binary()) -> binary().
 trim_value(Value) ->
     join(re:split(string:trim(Value), <<"\\s+">>, [{return, binary}, trim]), <<" ">>).
 
+%% Sort encoded query keys and values for the canonical request.
 -spec canonical_query(binary()) -> binary().
 canonical_query(<<>>) ->
     <<>>;
@@ -286,6 +303,7 @@ canonical_query(Query) ->
     ],
     join([<<K/binary, "=", V/binary>> || {K, V} <- lists:sort(Pairs)], <<"&">>).
 
+%% Normalize path segments before encoding the signed path.
 -spec canonical_path(binary()) -> binary().
 canonical_path(Path) ->
     Parts = binary:split(Path, <<"/">>, [global]),
@@ -315,6 +333,7 @@ canonical_path(Path) ->
         end,
     iolist_to_binary([quote(C) || <<C>> <= Normalized]).
 
+%% Percent-encode a component for the canonical request.
 -spec quote(byte()) -> nonempty_binary() | 1..255.
 quote(C) when
     C >= $a, C =< $z;
@@ -330,14 +349,17 @@ quote(C) when
 quote(C) ->
     <<$%, (binary:encode_hex(<<C>>))/binary>>.
 
+%% Compute one SHA-256 step in the signing key chain.
 -spec hmac(binary(), iodata()) -> binary().
 hmac(Key, Data) ->
     crypto:mac(hmac, sha256, Key, Data).
 
+%% Encode a signature or digest as hexadecimal.
 -spec hex(binary()) -> <<_:_*16>>.
 hex(Bytes) ->
     binary:encode_hex(Bytes, lowercase).
 
+%% Join canonical components with the required delimiter.
 -spec join([binary()], binary()) -> binary().
 join(Values, Separator) ->
     iolist_to_binary(lists:join(Separator, Values)).

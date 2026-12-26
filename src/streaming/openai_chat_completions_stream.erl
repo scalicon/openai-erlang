@@ -22,6 +22,7 @@
 %% delta/message JSON nor a validator result is copied/reparsed by grouping it.
 -type delta_projection() :: #{event_kind := content_delta | refusal_delta, field := binary()}.
 
+-doc "Optional parser and output schema used while accumulating chat chunks.".
 -type response_format() ::
     undefined
     | map()
@@ -30,6 +31,7 @@
         schema := map(),
         parse := fun((binary()) -> {ok, openai_request:json_value()} | {error, term()})
     }}.
+-doc "Current chat snapshot, completion flags and pending derived events.".
 -opaque state() :: #{
     kind := chat,
     snapshot := map() | undefined,
@@ -41,6 +43,7 @@
     limits := openai_sse:limits()
 }.
 
+%% Open a chat stream with local parsers separated from the wire request.
 -doc false.
 -spec open(openai:client(), map(), map()) -> {ok, openai_stream:stream()} | {error, openai:error()}.
 open(Client, Params, Options) when is_map(Params), is_map(Options) ->
@@ -107,11 +110,15 @@ open(Client, Params, Options) when is_map(Params), is_map(Options) ->
 open(_, _, _) ->
     failure(invalid_argument).
 
+%% Read an optional stream parameter with its fallback.
+-spec param(map(), response_format | tools, undefined) -> term().
 param(Params, Key, Default) ->
     Bin = atom_to_binary(Key),
     true = not (maps:is_key(Key, Params) andalso maps:is_key(Bin, Params)),
     maps:get(Key, Params, maps:get(Bin, Params, Default)).
 
+%% Remove local callbacks from a tool definition before encoding.
+-spec wire_tool(#{term() => term()}) -> map().
 wire_tool(#{parse := F, <<"type">> := <<"function">>, <<"function">> := Fun} = T) when
     is_function(F, 1)
 ->
@@ -179,6 +186,8 @@ next(Stream) ->
             Error
     end.
 
+%% Pull a chat chunk when pending derived events have been consumed.
+-spec read_chunk(openai_stream:stream(), state()) -> openai_stream:result().
 read_chunk(Stream, State) ->
     case openai_stream:raw_next(Stream) of
         {ok, #{<<"object">> := <<"chat.completion.chunk">>} = Chunk} ->
@@ -205,6 +214,8 @@ read_chunk(Stream, State) ->
             Other
     end.
 
+%% Release the stream after an unrecoverable processing error.
+-spec fail(openai_stream:stream(), {error, openai:error()}) -> {error, openai:error()}.
 fail(Stream, Error) ->
     case openai_stream:fail(Stream, Error) of
         {error, #{kind := cleanup_timeout}} = Cleanup -> Cleanup;
@@ -287,10 +298,14 @@ handle_chunk(#{kind := chat} = State, Chunk) when is_map(Chunk) ->
 handle_chunk(_, _) ->
     failure(invalid_argument).
 
+%% Produce ordered derived events and the next chat snapshot.
+-spec transition(map(), state()) -> {[atom() | tuple()], state()}.
 transition(Chunk, State) ->
     New = accumulate(Chunk, State),
     lists:foldl(fun build_choice/2, {[chunk], New}, maps:get(<<"choices">>, Chunk)).
 
+%% Merge the chunk into the current choice snapshots.
+-spec accumulate(map(), state()) -> state().
 accumulate(Chunk, #{snapshot := undefined} = State) ->
     Choices = maps:get(<<"choices">>, Chunk),
     true = is_list(Choices),
@@ -367,6 +382,8 @@ accumulate(Chunk, #{snapshot := Snap} = State) ->
             end
     }.
 
+%% Update the partially parsed message for one choice.
+-spec partial_message(map(), map(), state()) -> map().
 partial_message(Message, Delta, State) ->
     Content = maps:get(<<"content">>, Message, null),
     M =
@@ -398,6 +415,8 @@ partial_message(Message, Delta, State) ->
             M#{<<"tool_calls">> := Calls}
     end.
 
+%% Apply the message delta while preserving previous fields.
+-spec message_delta(#{binary() => term()}, map()) -> map().
 message_delta(Previous, Delta) ->
     Defaults = maps:from_list([
         {K, null}
@@ -454,6 +473,8 @@ message_delta(Previous, Delta) ->
         _ -> New#{<<"tool_calls">> := After}
     end.
 
+%% Parse incomplete tool arguments when the tool supports it.
+-spec partial_tool(map(), state()) -> map().
 partial_tool(#{<<"type">> := <<"function">>, <<"function">> := F} = T, State) ->
     Tool = find_tool(maps:get(<<"name">>, F, undefined), State),
     Args = maps:get(<<"arguments">>, F, <<>>),
@@ -468,6 +489,8 @@ partial_tool(#{<<"type">> := <<"function">>, <<"function">> := F} = T, State) ->
 partial_tool(T, _) ->
     T.
 
+%% Decode partial or final JSON according to the current phase.
+-spec parsed(binary(), final | partial) -> openai_partial_json:value().
 parsed(Bytes, Mode) ->
     Result =
         case Mode of
@@ -479,6 +502,8 @@ parsed(Bytes, Mode) ->
         _ -> throw(invalid_response)
     end.
 
+%% Append token probabilities without discarding earlier chunks.
+-spec merge_logprobs(null | map(), null | map()) -> null | map().
 merge_logprobs(null, Delta) ->
     #{
         <<"content">> => maps:get(<<"content">>, Delta, null),
@@ -504,6 +529,8 @@ merge_logprobs(Acc, Delta) ->
         [<<"content">>, <<"refusal">>]
     ).
 
+%% Build the ordered event plan for one choice.
+-spec build_choice(map(), {[atom() | tuple()], state()}) -> {[atom() | tuple()], state()}.
 build_choice(ChunkChoice, {Plan, State}) ->
     I = maps:get(<<"index">>, ChunkChoice),
     Choice = choice(State, I),
@@ -565,6 +592,7 @@ build_choice(ChunkChoice, {Plan, State}) ->
         empty(maps:get(<<"tool_calls">>, D, null))
     ).
 
+%% Emit a delta event only when the corresponding field is present.
 -spec optional_delta(delta_projection(), map(), map(), non_neg_integer()) -> [tuple()].
 optional_delta(#{event_kind := Type, field := Key}, D, M, I) ->
     case maps:get(Key, D, null) =/= null andalso maps:get(Key, M, null) =/= null of
@@ -572,6 +600,8 @@ optional_delta(#{event_kind := Type, field := Key}, D, M, I) ->
         false -> []
     end.
 
+%% Finish content once for the selected choice.
+-spec content_done(non_neg_integer(), state()) -> {[tuple()], state()}.
 content_done(I, State) ->
     lists:foldl(
         fun({Flag, Key}, {Plan, S}) ->
@@ -610,6 +640,8 @@ content_done(I, State) ->
         ])
     ).
 
+%% Finish arguments for a tool call and update completion flags.
+-spec tool_done(non_neg_integer(), non_neg_integer() | undefined, state()) -> {[tuple()], state()}.
 tool_done(_, undefined, State) ->
     {[], State};
 tool_done(I, Index, State) ->
@@ -631,20 +663,30 @@ tool_done(I, Index, State) ->
             end
     end.
 
+%% Read completion flags for the requested choice.
+-spec flags(state(), non_neg_integer()) -> map().
 flags(State, I) ->
     maps:get(I, maps:get(choices, State), #{}).
 
+%% Store per-choice completion flags for later chunks.
+-spec put_flags(state(), non_neg_integer(), map()) -> state().
 put_flags(State, I, Flags) ->
     State#{choices := (maps:get(choices, State))#{I => Flags}}.
 
+%% Select the accumulated choice by index.
+-spec choice(state(), non_neg_integer()) -> map().
 choice(#{snapshot := #{<<"choices">> := Choices}}, I) ->
     true = is_integer(I) andalso I >= 0,
     lists:nth(I + 1, Choices).
 
+%% Select a tool call within an accumulated choice.
+-spec tool(state(), non_neg_integer(), non_neg_integer()) -> map().
 tool(State, I, Index) ->
     true = is_integer(Index) andalso Index >= 0,
     lists:nth(Index + 1, maps:get(<<"tool_calls">>, maps:get(<<"message">>, choice(State, I)))).
 
+%% Replace a choice's message in the snapshot.
+-spec put_message(state(), non_neg_integer(), map()) -> state().
 put_message(#{snapshot := Snap} = State, I, M) ->
     State#{
         snapshot := Snap#{
@@ -656,12 +698,16 @@ put_message(#{snapshot := Snap} = State, I, M) ->
         }
     }.
 
+%% Replace one tool call in a choice's message.
+-spec put_tool(state(), non_neg_integer(), non_neg_integer(), map()) -> state().
 put_tool(State, I, Index, T) ->
     M = maps:get(<<"message">>, choice(State, I)),
     put_message(State, I, M#{
         <<"tool_calls">> := replace_or_append(maps:get(<<"tool_calls">>, M), Index, T)
     }).
 
+%% Append at the next index or replace an existing element.
+-spec replace_or_append([Value], non_neg_integer(), Value) -> [Value].
 replace_or_append(List, Index, Value) ->
     {Before, After} = lists:split(erlang:min(Index, length(List)), List),
     Before ++ [Value] ++
@@ -670,6 +716,8 @@ replace_or_append(List, Index, Value) ->
             [_ | Rest] -> Rest
         end.
 
+%% Materialize a planned event against the current snapshot.
+-spec render(atom() | tuple(), state()) -> map().
 render(chunk, State) ->
     #{
         <<"type">> => <<"chunk">>,
@@ -737,6 +785,8 @@ render({done, I, Flag}, State) ->
         Key => maps:get(Key, maps:get(<<"logprobs">>, choice(State, I)))
     }.
 
+%% Project the accumulated chat result after all chunks have arrived.
+-spec final(state()) -> map().
 final(#{snapshot := undefined}) ->
     throw(invalid_response);
 final(#{snapshot := Snap} = State) ->
@@ -776,11 +826,15 @@ final(#{snapshot := Snap} = State) ->
         ]
     }.
 
+%% Select the empty representation for an absent field.
+-spec empty(openai_partial_json:value()) -> openai_partial_json:value().
 empty(null) ->
     [];
 empty(List) ->
     List.
 
+%% Parse final message content with the selected format.
+-spec parse_content(map(), state()) -> openai_partial_json:value().
 parse_content(M, #{format := {typed, #{parse := F}}}) ->
     Content = maps:get(<<"content">>, M, null),
     case truthy(Content) andalso not truthy(maps:get(<<"refusal">>, M, null)) of
@@ -790,6 +844,8 @@ parse_content(M, #{format := {typed, #{parse := F}}}) ->
 parse_content(_, _) ->
     null.
 
+%% Parse completed arguments using the registered function.
+-spec parse_tool(map(), state()) -> openai_partial_json:value().
 parse_tool(F, State) ->
     case find_tool(maps:get(<<"name">>, F), State) of
         undefined ->
@@ -803,6 +859,8 @@ parse_tool(F, State) ->
             end
     end.
 
+%% Invoke the application parser and check its return value.
+-spec validate(fun((binary()) -> term()), binary()) -> openai_partial_json:value().
 validate(F, Bytes) ->
     try F(Bytes) of
         {ok, Value} ->
@@ -814,6 +872,8 @@ validate(F, Bytes) ->
         _:_ -> throw(validator_failed)
     end.
 
+%% Find a tool declaration by function name.
+-spec find_tool(binary(), state()) -> undefined | map().
 find_tool(Name, State) ->
     case
         [
@@ -827,11 +887,15 @@ find_tool(Name, State) ->
         [] -> undefined
     end.
 
+%% Determine whether the stream produces enriched chat events.
+-spec rich(state()) -> boolean().
 rich(#{format := {typed, _}}) ->
     true;
 rich(_) ->
     false.
 
+%% Check whether the stream configuration enables structured parsing.
+-spec parseable(state()) -> boolean().
 parseable(State) ->
     rich(State) orelse
         lists:any(
@@ -842,6 +906,8 @@ parseable(State) ->
             maps:get(tools, State)
         ).
 
+%% Reject terminal reasons incompatible with the selected parser.
+-spec finish_error(binary() | null, boolean(), map()) -> ok.
 finish_error(<<"length">>, true, Snap) ->
     throw({length_finish_reason, Snap});
 finish_error(<<"content_filter">>, true, Snap) ->
@@ -849,6 +915,8 @@ finish_error(<<"content_filter">>, true, Snap) ->
 finish_error(_, _, _) ->
     ok.
 
+%% Check the supported JSON representations of parsed values.
+-spec json_value(openai_partial_json:value()) -> boolean().
 json_value(V) when is_binary(V) ->
     unicode:characters_to_binary(V, utf8, utf8) =:= V;
 json_value(V) when is_map(V) ->
@@ -865,6 +933,8 @@ json_value(V) when is_number(V); V =:= null; V =:= true; V =:= false ->
 json_value(_) ->
     false.
 
+%% Interpret an optional tool or format flag.
+-spec truthy(openai_partial_json:value()) -> boolean().
 truthy(V) when V =:= null; V =:= false; V =:= undefined; V =:= omit; V == 0; V =:= <<>>; V =:= [] ->
     false;
 truthy(V) when is_map(V), map_size(V) =:= 0 ->
@@ -872,6 +942,8 @@ truthy(V) when is_map(V), map_size(V) =:= 0 ->
 truthy(_) ->
     true.
 
+%% Merge an object delta with its existing fields.
+-spec delta(map(), map()) -> map().
 delta(Acc, Delta) when is_map(Acc), is_map(Delta) ->
     maps:fold(
         fun(K, V, A) ->
@@ -885,6 +957,8 @@ delta(Acc, Delta) when is_map(Acc), is_map(Delta) ->
         Delta
     ).
 
+%% Choose the initial accumulator for a delta value.
+-spec initial_delta(openai_partial_json:value()) -> openai_partial_json:value().
 initial_delta(V) when is_list(V) ->
     case
         lists:any(
@@ -900,6 +974,9 @@ initial_delta(V) when is_list(V) ->
 initial_delta(V) ->
     V.
 
+%% Combine a nested delta with its previous value.
+-spec delta_value(openai_partial_json:value(), openai_partial_json:value()) ->
+    openai_partial_json:value().
 delta_value(A, B) when is_binary(A), is_binary(B) ->
     <<A/binary, B/binary>>;
 delta_value(A, B) when is_number(A), is_number(B) ->
@@ -942,6 +1019,8 @@ delta_value(A, B) when is_list(A), is_list(B) ->
 delta_value(A, _) ->
     A.
 
+%% Enforce the configured retained chat snapshot budget.
+-spec check_snapshot(state()) -> ok.
 check_snapshot(#{snapshot := Snap, limits := Limits}) ->
     case maps:get(snapshot_bytes, Limits, null) of
         null ->
@@ -955,6 +1034,9 @@ check_snapshot(#{snapshot := Snap, limits := Limits}) ->
             end
     end.
 
+%% Translate a parsing failure to a safe stream error.
+-spec safe(fun(() -> Value)) -> Value | {error, openai:error()} when
+    Value :: {ok, map()} | {ok, state(), [map()]} | {error, openai:error()}.
 safe(F) ->
     try
         F()
@@ -978,5 +1060,26 @@ safe(F) ->
             failure(invalid_response)
     end.
 
+%% Construct a chat failure without exposing payload data.
+-spec failure(
+    content_filter_finish_reason
+    | invalid_argument
+    | invalid_response
+    | length_finish_reason
+    | stream_limit_exceeded
+    | unsupported_option
+    | validator_failed
+) ->
+    {error, #{
+        kind :=
+            content_filter_finish_reason
+            | invalid_argument
+            | invalid_response
+            | length_finish_reason
+            | stream_limit_exceeded
+            | unsupported_option
+            | validator_failed,
+        message := <<_:224>>
+    }}.
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Chat stream operation failed">>}}.

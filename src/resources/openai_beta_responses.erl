@@ -3,7 +3,7 @@
 
 -module(openai_beta_responses).
 
--moduledoc "Finite beta.responses resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on beta.responses: connect, cancel, compact, create, delete, retrieve. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([connect/2]).
 -export([
@@ -23,10 +23,18 @@
     retrieve_params/0
 ]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Wire enum values: ["responses_multi_agent=v1"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the cancel operation, separate from transport settings. Supported keys
+include `betas`.
+""".
 -type cancel_params() :: #{
     betas => [binary()] | openai_request:named_value() | omit | undefined,
     binary() => openai_request:named_value()
@@ -36,6 +44,10 @@
 %% Wire enum values: ["auto", "default", "fast", "flex", "priority"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["responses_multi_agent=v1"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: model.
+-doc """
+Request fields for the compact operation, separate from transport settings. Supported keys
+include `reasoning`, `safety_identifier`, `tools`, `model`.
+""".
 -type compact_params() :: #{
     reasoning => #{atom() | binary() => openai_request:named_value()} | null | omit | undefined,
     safety_identifier => binary() | null | omit | undefined,
@@ -104,6 +116,10 @@
 %% Wire enum values: ["auto", "disabled"]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["responses_multi_agent=v1"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `background_options`, `storage_routing`, `access_programs`, `background`.
+""".
 -type create_params() :: #{
     background_options => #{atom() | binary() => openai_request:named_value()} | omit | undefined,
     storage_routing =>
@@ -224,6 +240,10 @@
 }.
 %% Wire enum values: ["responses_multi_agent=v1"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the delete operation, separate from transport settings. Supported keys
+include `betas`.
+""".
 -type delete_params() :: #{
     betas => [binary()] | openai_request:named_value() | omit | undefined,
     binary() => openai_request:named_value()
@@ -233,6 +253,10 @@
 %% Wire enum values: [true]. Erlang specs express JSON strings as binary().
 %% Wire enum values: ["responses_multi_agent=v1"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the retrieve operation, separate from transport settings. Supported keys
+include `include`, `include_obfuscation`, `starting_after`, `stream`.
+""".
 -type retrieve_params() :: #{
     include => [binary()] | openai_request:named_value() | omit | undefined,
     include_obfuscation => boolean() | openai_request:named_value() | omit | undefined,
@@ -3048,11 +3072,15 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `cancel(Client, ResponseId, Params, #{})`.".
 -spec cancel(openai:client(), binary(), cancel_params()) -> openai:result().
 cancel(Client, ResponseId, Params) ->
     cancel(Client, ResponseId, Params, #{}).
 
--doc "POST /responses/{response_id}/cancel?beta=true; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /responses/{response_id}/cancel?beta=true`. Use bearer authentication. In Body mode,
+close the handle after use.
+""".
 -spec cancel(openai:client(), binary(), cancel_params(), options()) -> openai:result().
 cancel(Client, ResponseId, Params, Options) ->
     openai_request:resource_call(
@@ -3081,11 +3109,15 @@ cancel(Client, ResponseId, Params, Options) ->
     {ok, openai_beta_responses_connection:connection()} | {error, openai:error()}.
 connect(Client, Options) -> openai_beta_responses_connection:connect(Client, Options).
 
+-doc "Equivalent to `compact(Client, Params, #{})`.".
 -spec compact(openai:client(), compact_params()) -> openai:result().
 compact(Client, Params) ->
     compact(Client, Params, #{}).
 
--doc "POST /responses/compact?beta=true; required Params model; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /responses/compact?beta=true`. Use bearer authentication and supply `model`. In Body
+mode, close the handle after use.
+""".
 -spec compact(openai:client(), compact_params(), options()) -> openai:result().
 compact(Client, Params, Options) ->
     openai_request:resource_call(
@@ -3123,11 +3155,15 @@ compact(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(Client, Params) ->
     create(Client, Params, #{}).
 
--doc "POST /responses?beta=true; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /responses?beta=true`. Use bearer authentication. In Body mode, close the handle after
+use.
+""".
 -spec create(openai:client(), create_params(), options()) -> openai:result().
 create(Client, Params, Options) ->
     openai_request:resource_call(
@@ -3191,11 +3227,15 @@ create(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `delete(Client, ResponseId, Params, #{})`.".
 -spec delete(openai:client(), binary(), delete_params()) -> openai:result().
 delete(Client, ResponseId, Params) ->
     delete(Client, ResponseId, Params, #{}).
 
--doc "DELETE /responses/{response_id}?beta=true; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`DELETE /responses/{response_id}?beta=true`. Use bearer authentication. In Body mode, close the
+handle after use.
+""".
 -spec delete(openai:client(), binary(), delete_params(), options()) -> openai:result().
 delete(Client, ResponseId, Params, Options) ->
     openai_request:resource_call(
@@ -3220,11 +3260,15 @@ delete(Client, ResponseId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `retrieve(Client, ResponseId, Params, #{})`.".
 -spec retrieve(openai:client(), binary(), retrieve_params()) -> openai:result().
 retrieve(Client, ResponseId, Params) ->
     retrieve(Client, ResponseId, Params, #{}).
 
--doc "GET /responses/{response_id}?beta=true; required Params none; bearer-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /responses/{response_id}?beta=true`. Use bearer authentication. In Body mode, close the
+handle after use.
+""".
 -spec retrieve(openai:client(), binary(), retrieve_params(), options()) -> openai:result().
 retrieve(Client, ResponseId, Params, Options) ->
     openai_request:resource_call(

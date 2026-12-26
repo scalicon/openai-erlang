@@ -21,6 +21,7 @@
 
 -export_type([limits/0, state/0]).
 
+-doc "Per-session and per-lane bounds on buffered response events.".
 -type limits() :: #{
     max_lanes := pos_integer(),
     max_events_per_lane := pos_integer(),
@@ -30,6 +31,7 @@
     max_response_bytes => pos_integer() | null
 }.
 
+-doc "Registered lanes and pending delivery state of one session.".
 -opaque state() :: #{
     limits := limits(),
     isolate := boolean(),
@@ -43,6 +45,10 @@
     epoch := term()
 }.
 
+-type lane() :: #{token := reference(), atom() => term()}.
+-type route_result() :: {ok, state()} | {error, openai:error(), state()}.
+
+-doc "Initialize the lane routing and deferred event budgets.".
 -spec new(map(), term()) -> {ok, state()} | {error, openai:error()}.
 new(Options, Epoch) when is_map(Options) ->
     Limits = maps:get(limits, Options, #{}),
@@ -86,6 +92,7 @@ new(Options, Epoch) when is_map(Options) ->
 new(_, _) ->
     failure(invalid_argument).
 
+-doc "Check the requested stream identifier before registration.".
 -spec valid_stream(term()) -> boolean().
 valid_stream(null) ->
     true;
@@ -94,6 +101,7 @@ valid_stream(Stream) when is_binary(Stream), byte_size(Stream) >= 1, byte_size(S
 valid_stream(_) ->
     false.
 
+-doc "Allocate a lane token and initialize its response accumulator.".
 -spec register(term(), state()) -> {ok, reference(), state()} | {error, openai:error()}.
 register(Stream, #{lanes := Lanes, limits := Limits, ended := Ended} = State) ->
     case
@@ -141,9 +149,11 @@ register(Stream, #{lanes := Lanes, limits := Limits, ended := Ended} = State) ->
                 end}
     end.
 
+-doc "Find the current token for a registered stream.".
 -spec lane_token(state(), null | binary()) -> reference().
 lane_token(#{lanes := Lanes}, Stream) -> maps:get(token, maps:get(Stream, Lanes)).
 
+-doc "Remove a registration and release its buffered events.".
 -spec detach(state(), reference(), null | openai:error()) ->
     {ok, state()}.
 detach(State, Token, Error) ->
@@ -168,6 +178,7 @@ detach(State, Token, Error) ->
                 })}
     end.
 
+-doc "Route a received event to its stream or to session control.".
 -spec dispatch(state(), term(), binary(), non_neg_integer()) ->
     {ok, state()} | {error, openai:error(), state()}.
 dispatch(#{ended := true} = State, _, _, _) ->
@@ -192,11 +203,15 @@ dispatch(State, Event, Bytes, Size) ->
         end,
     dispatch_data(Updated, Event, Data, Bytes, Size).
 
+%% Recognize a reply to a steering request.
+-spec steer_reply(state()) -> state().
 steer_reply(#{default := #{steers := Count} = Default} = State) when Count > 0 ->
     put(null, reconcile(Default#{steers := Count - 1}), State);
 steer_reply(State) ->
     State.
 
+%% Reconcile outstanding control requests with received events.
+-spec reconcile(lane()) -> lane().
 reconcile(#{ambiguous := 0} = Lane) ->
     Lane;
 reconcile(#{buffers := B, steers := S, ambiguous := A} = Lane) ->
@@ -213,9 +228,13 @@ reconcile(#{buffers := B, steers := S, ambiguous := A} = Lane) ->
             }
     end.
 
+%% Keep a control reply until its consumer requests it.
+-spec buffer_reply(lane()) -> lane().
 buffer_reply(#{buffers := Count, preceding := Prior} = Lane) ->
     reconcile(Lane#{buffers := max(0, Count - 1), preceding := max(0, Prior - 1)}).
 
+%% Dispatch a session control event without advancing a lane.
+-spec control(map(), lane()) -> {lane(), boolean()}.
 control(#{<<"type">> := Kind}, Lane) when
     Kind =:= <<"content_part_buffer.created">>;
     Kind =:= <<"content_part_buffer.appended">>;
@@ -237,6 +256,8 @@ control(#{<<"type">> := Kind}, Lane) when
 control(_, Lane) ->
     {Lane, false}.
 
+%% Associate the failure with its pending control request.
+-spec control_error(map(), lane()) -> {lane(), boolean()}.
 control_error(Error, #{pending_ids := IDs, steers := S, buffers := B} = Lane) ->
     Earlier =
         case IDs of
@@ -284,6 +305,8 @@ control_error(Error, #{pending_ids := IDs, steers := S, buffers := B} = Lane) ->
             {buffer_reply(Lane), true}
     end.
 
+%% Deliver a data event to its registered lane and update accumulation.
+-spec dispatch_data(state(), term(), map(), binary(), non_neg_integer()) -> route_result().
 dispatch_data(State, Event, Data, Bytes, Size) ->
     Stream0 = maps:get(<<"stream_id">>, Data, null),
     Lanes = maps:get(lanes, State),
@@ -308,6 +331,9 @@ dispatch_data(State, Event, Data, Bytes, Size) ->
             end
     end.
 
+%% Buffer a lane event under the session's capacity limits.
+-spec enqueue(null | binary(), lane(), term(), map(), binary(), non_neg_integer(), state()) ->
+    route_result().
 enqueue(Stream, Lane, Event, Data, _Bytes, Size, #{limits := Limits, isolate := Isolate} = State) ->
     LocalOverflow =
         length(maps:get(queue, Lane)) >= maps:get(max_events_per_lane, Limits) orelse
@@ -352,6 +378,8 @@ enqueue(Stream, Lane, Event, Data, _Bytes, Size, #{limits := Limits, isolate := 
             end
     end.
 
+%% Release capacity once a queued event is consumed.
+-spec relieve(null | binary(), non_neg_integer(), state()) -> {ok, state()}.
 relieve(Stream, Size, #{limits := Limits} = State) ->
     case
         maps:get(events, State) > maps:get(max_events, Limits) orelse
@@ -389,6 +417,7 @@ relieve(Stream, Size, #{limits := Limits} = State) ->
             relieve(Stream, Size, New)
     end.
 
+-doc "Take the oldest event for the requested lane.".
 -spec pop(state(), reference()) -> {ok, term(), state()} | empty | {error, openai:error()}.
 pop(State, Token) ->
     case find(Token, State) of
@@ -445,6 +474,7 @@ pop(State, Token) ->
             end
     end.
 
+-doc "Return the lane's cached final result without reading the socket.".
 -spec final(state(), reference()) ->
     {ok, openai_response:response()} | pending | {error, openai:error()}.
 final(State, Token) ->
@@ -465,6 +495,7 @@ final(State, Token) ->
             pending
     end.
 
+-doc "Prepare a lane transition for an outgoing operation before admission.".
 -spec prepare(state(), reference(), {create, binary()} | buffer | steer) ->
     {ok, state()} | {error, openai:error()}.
 prepare(#{ended := true}, _, _) ->
@@ -516,9 +547,12 @@ prepare(State, Token, Command) ->
             end
     end.
 
+%% Normalize a list-valued event field.
+-spec list_value(openai_request:json_value()) -> [openai_request:json_value()].
 list_value(Value) when is_list(Value) -> Value;
 list_value(_) -> [].
 
+-doc "Reconcile lane state after reconnect without replaying requests.".
 -spec reconnected(state(), term()) -> state().
 reconnected(#{lanes := Lanes, order := Order} = State, Epoch) ->
     Kept = maps:filter(
@@ -542,6 +576,7 @@ reconnected(#{lanes := Lanes, order := Order} = State, Epoch) ->
         epoch := Epoch
     }.
 
+-doc "Record the terminal result and end the in-flight operation.".
 -spec finish(state(), null | openai:error()) -> state().
 finish(State, Error) ->
     State#{
@@ -553,25 +588,49 @@ finish(State, Error) ->
             end
     }.
 
+%% Look up a registration by its current token.
+-spec find(reference(), state()) -> error | {null | binary(), lane()}.
 find(Token, #{lanes := Lanes}) ->
     case [{ID, Lane} || {ID, #{token := Ref} = Lane} <- maps:to_list(Lanes), Ref =:= Token] of
         [Found] -> Found;
         [] -> error
     end.
+%% Replace a single lane in the routing state.
+-spec put(null | binary(), lane(), state()) -> state().
 put(Stream, Lane, #{lanes := Lanes} = State) ->
     New = State#{lanes := Lanes#{Stream => Lane}},
     case Stream of
         null -> New#{default := Lane};
         _ -> New
     end.
+%% Mark all lanes failed after a session-wide error.
+-spec fail_global(atom(), state()) -> {error, openai:error(), state()}.
 fail_global(Kind, State) ->
     Error = error_value(Kind),
     {error, Error, finish(State, Error)}.
+%% Construct the lane failure result.
+-spec failure(api_error | busy | capacity_exceeded | closed | invalid_argument) ->
+    {error, #{
+        kind := api_error | busy | capacity_exceeded | closed | invalid_argument | invalid_response,
+        message := <<_:272>>
+    }}.
 failure(Kind) -> {error, error_value(Kind)}.
+%% Extract the public error value from the event.
+-spec error_value(
+    api_error | busy | capacity_exceeded | closed | invalid_argument | invalid_response
+) ->
+    #{
+        kind := api_error | busy | capacity_exceeded | closed | invalid_argument | invalid_response,
+        message := <<_:272>>
+    }.
 error_value(Kind) -> #{kind => Kind, message => <<"Responses WebSocket session failed">>}.
 
+%% Create an empty accumulator for a new response.
+-spec accumulator() -> #{bytes := 0, error := null, final := null, sse := null}.
 accumulator() -> #{sse => null, bytes => 0, final => null, error => null}.
 
+%% Apply a received event to the lane's accumulator.
+-spec accumulate(map(), non_neg_integer(), map(), non_neg_integer() | null) -> map().
 accumulate(#{<<"type">> := <<"error">>} = Event, _, _, _) ->
     (accumulator())#{error := (error_value(api_error))#{event => Event}};
 accumulate(#{<<"type">> := <<"response.created">>} = Event, Size, _, Limit) ->
@@ -582,6 +641,8 @@ accumulate(_, _, #{error := Error} = Acc, _) when is_map(Error) -> Acc;
 accumulate(Event, Size, Acc, Limit) ->
     accumulate_compatible(Event, Size, Acc, Limit).
 
+%% Accumulate events compatible with the selected response protocol.
+-spec accumulate_compatible(map(), non_neg_integer(), map(), non_neg_integer() | null) -> map().
 accumulate_compatible(Event, Size, Acc, Limit) ->
     Kind = maps:get(<<"type">>, Event, null),
     Compatible = lists:member(Kind, [

@@ -10,8 +10,14 @@
 
 -export_type([toolset/0, driver/0, definition/0, options/0, output/0, confirm_context/0]).
 
+-doc """
+Client-bound registration for a borrowed application driver. Close it when no further calls are
+needed.
+""".
 -opaque toolset() :: openai_tool_lifecycle:handle().
+-doc "Application callbacks for browser observations and authorized actions.".
 -type driver() :: #{state := fun(() -> map()), atom() => fun()}.
+-doc "Browser operation and arguments presented for approval before dispatch.".
 -type confirm_context() :: #{
     member := binary(),
     arguments := map(),
@@ -19,6 +25,7 @@
     call_id := binary(),
     phase => before_read
 }.
+-doc "Browser member selection, policy callbacks and borrowed driver.".
 -type definition() :: #{
     driver := driver(),
     members => [binary()] | null,
@@ -27,12 +34,25 @@
     confirm => null | fun((confirm_context()) -> boolean()),
     url_policy => null | fun((confirm_context(), binary()) -> boolean())
 }.
+-doc "Per-call cancellation and diagnostics for browser tools.".
 -type options() :: #{
     cancelled => null | fun(() -> boolean()), on_diagnostic => null | fun((map()) -> term())
 }.
+-doc "Browser tool result associated with the originating call.".
 -type output() :: #{binary() => openai_request:json_value()}.
 -type failure() :: {error, openai:error()}.
 
+-type action_state() :: #{
+    client := openai:client(),
+    member := null | binary(),
+    attempted := boolean(),
+    completed := boolean(),
+    atom() => term()
+}.
+
+-doc """
+Bind selected browser tools to a client and a borrowed driver. Close the handle when finished.
+""".
 -spec new(openai:client(), definition()) -> {ok, toolset()} | failure().
 new(Client, #{driver := Driver} = Definition) when is_map(Driver) ->
     case definition(Definition) of
@@ -46,6 +66,8 @@ new(Client, #{driver := Driver} = Definition) when is_map(Driver) ->
 new(_, _) ->
     invalid().
 
+%% Resolve member selection and check required driver callbacks.
+-spec definition(definition()) -> error | {ok, [binary()], term()}.
 definition(#{driver := Driver} = Definition) ->
     Members = openai_browser_schema:members(),
     All = [Name || {Name, _, _, _} <- Members],
@@ -140,16 +162,25 @@ definition(#{driver := Driver} = Definition) ->
             end
     end.
 
+-doc "Return the selected tool declarations without invoking the browser driver.".
 -spec tools(toolset()) -> {ok, [map()]} | failure().
 tools(Toolset) ->
     with(Toolset, fun(#{names := Names}) ->
         {ok, openai_browser_schema:tools(Names)}
     end).
 
+-doc """
+Reject new work and report draining while an operation is active. The client remains
+caller-owned.
+""".
 -spec close(toolset()) -> {ok, #{status := closed | draining}} | failure().
 close(Toolset) ->
     openai_tool_lifecycle:close(Toolset, browser_tools).
 
+-doc """
+Execute one validated browser call under the approval and URL policies. A failure can include
+partial progress.
+""".
 -spec execute(toolset(), map(), options()) -> {ok, output()} | failure().
 execute(Toolset, Call, Options) when is_map(Call), is_map(Options) ->
     Valid =
@@ -181,6 +212,8 @@ execute(Toolset, Call, Options) when is_map(Call), is_map(Options) ->
 execute(_, _, _) ->
     invalid().
 
+%% Check the arity of an optional application callback.
+-spec optional(Value | null | undefined, undefined | []) -> Value | undefined | [].
 optional(null, Default) ->
     Default;
 optional(undefined, Default) ->
@@ -188,6 +221,9 @@ optional(undefined, Default) ->
 optional(Value, _) ->
     Value.
 
+%% Acquire exclusive use of the toolset and release it after the call.
+-spec with(toolset(), fun((map()) -> {ok, [map()] | output()} | failure())) ->
+    {ok, [map()] | output()} | failure().
 with(Toolset, Action) ->
     case openai_tool_lifecycle:enter(Toolset, browser_tools) of
         {ok, Token, Data} ->
@@ -200,6 +236,7 @@ with(Toolset, Action) ->
             Error
     end.
 
+%% Return a skipped operation without invoking the driver.
 -doc false.
 -spec skip(toolset(), map(), options()) -> {ok, output()} | failure().
 skip(Toolset, #{<<"name">> := <<"browser_", Member/binary>>, <<"call_id">> := ID}, Options) ->
@@ -244,6 +281,8 @@ skip(Toolset, #{<<"name">> := <<"browser_", Member/binary>>, <<"call_id">> := ID
         end
     end).
 
+%% Validate the call envelope before resolving a member.
+-spec envelope(#{binary() => term()}) -> boolean().
 envelope(#{
     <<"type">> := <<"function_call">>,
     <<"name">> := Name,
@@ -254,6 +293,8 @@ envelope(#{
 envelope(_) ->
     false.
 
+%% Resolve the selected operation and validate its arguments.
+-spec dispatch(map(), options(), map()) -> {ok, output()} | failure().
 dispatch(Call, Options, #{
     names := Names, definition := Definition, confirm_reads := Reads, client := Client
 }) ->
@@ -294,6 +335,8 @@ dispatch(Call, Options, #{
         throw:browser_invalid_report -> failure(invalid_response, Context)
     end.
 
+%% Check current tab and reference freshness before dispatch.
+-spec execute_member(binary(), binary(), term(), term(), action_state()) -> {ok, output()}.
 execute_member(Member, Bytes, Definition, Reads, Context) ->
     Started = erlang:monotonic_time(microsecond),
     case openai_browser_schema:arguments(Member, Bytes) of
@@ -348,6 +391,8 @@ execute_member(Member, Bytes, Definition, Reads, Context) ->
             end
     end.
 
+%% Apply the configured approval policy for observation reads.
+-spec approve_read(map(), map(), action_state()) -> boolean().
 approve_read(Arguments, Definition, Context) ->
     Started = erlang:monotonic_time(microsecond),
     Confirm = #{
@@ -367,6 +412,8 @@ approve_read(Arguments, Definition, Context) ->
     emit(Context, approval, Reason, Started),
     Approved.
 
+%% Request approval before performing a protected action.
+-spec approval(confirm_context(), definition(), action_state()) -> ok | {error, binary()}.
 approval(Confirm, Definition, Context) ->
     Started = erlang:monotonic_time(microsecond),
     Member = maps:get(member, Context),
@@ -404,6 +451,8 @@ approval(Confirm, Definition, Context) ->
             {error, <<"Browser action failed.">>}
     end.
 
+%% Invoke the member on the borrowed driver and validate its result.
+-spec perform(map(), map(), action_state()) -> {ok, output()}.
 perform(Arguments, Driver, Context) ->
     Member = maps:get(member, Context),
     Started = erlang:monotonic_time(microsecond),
@@ -439,6 +488,8 @@ perform(Arguments, Driver, Context) ->
     After = current_state(Driver, maps:get(<<"observation">>, Before, null), Final),
     {ok, output(maps:get(call_id, Context), Member, After, Value, Error)}.
 
+%% Obtain and validate a fresh browser snapshot for the action.
+-spec current_state(map(), null | map(), action_state()) -> map().
 current_state(Driver, Previous, Context) ->
     case callback(maps:get(state, Driver), [], Context) of
         {ok, Value} ->
@@ -451,6 +502,8 @@ current_state(Driver, Previous, Context) ->
             throw({browser_stop, driver_failed, Context})
     end.
 
+%% Check cancellation around an application callback.
+-spec callback(function(), [term()], action_state()) -> {error, callback_failed} | {ok, term()}.
 callback(Function, Arguments, Context) ->
     check(Context),
     Result =
@@ -462,6 +515,8 @@ callback(Function, Arguments, Context) ->
     check(Context),
     Result.
 
+%% Check both client lifetime and cancellation before the next effect.
+-spec check(action_state()) -> ok.
 check(#{client := Client, options := Options} = Context) ->
     case openai:is_closed(Client) of
         false -> ok;
@@ -488,6 +543,8 @@ check(#{client := Client, options := Options} = Context) ->
         _ -> throw({browser_stop, closed, Context})
     end.
 
+%% Build the tool output with its call identity and observation data.
+-spec output(binary(), binary(), null | map(), term(), term()) -> output().
 output(ID, Member, State, Result, Error) ->
     File = lists:member(Member, [<<"upload_file">>, <<"download_file">>]),
     Success =
@@ -516,6 +573,8 @@ output(ID, Member, State, Result, Error) ->
             end
     }.
 
+%% Report browser diagnostics with the call ID, member and execution stage.
+-spec emit(action_state(), atom(), atom(), integer()) -> ok.
 emit(#{options := Options, call_id := ID, member := Member}, Stage, Reason, Started) ->
     openai_tool_diagnostics:emit(
         maps:get(on_diagnostic, Options, undefined),
@@ -523,6 +582,8 @@ emit(#{options := Options, call_id := ID, member := Member}, Stage, Reason, Star
         Started
     ).
 
+%% Report failure with the available progress and safe diagnostics.
+-spec failure(atom(), map()) -> failure().
 failure(Kind, Context) ->
     ID = maps:get(call_id, Context),
     Attempted =
@@ -552,5 +613,7 @@ failure(Kind, Context) ->
         partial_browser_result => maps:get(result, Context, null)
     }}.
 
+%% Reject malformed browser configuration or call arguments.
+-spec invalid() -> {error, #{kind := invalid_argument, message := <<_:256>>}}.
 invalid() ->
     {error, #{kind => invalid_argument, message => <<"Invalid browser helper arguments">>}}.

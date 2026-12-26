@@ -15,38 +15,63 @@
 
 -export_type([ids/0, options/0, create_params/0, update_params/0, delete_params/0, list_params/0]).
 
+-doc "Path identifiers supplied before URL escaping.".
 -type ids() :: #{store_id := binary(), note_id := binary()}.
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `content`, `path`.
+""".
 -type create_params() :: #{
     content => binary() | omit | undefined,
     path => binary() | omit | undefined,
     binary() => openai_request:named_value()
 }.
 
+-doc """
+Request fields for the update operation, separate from transport settings. Supported keys
+include `content`, `expected_revision`.
+""".
 -type update_params() :: #{
     content => binary() | omit | undefined,
     expected_revision => integer() | omit | undefined,
     binary() => openai_request:named_value()
 }.
 
+-doc """
+Request fields for the delete operation, separate from transport settings. Supported keys
+include `expected_revision`.
+""".
 -type delete_params() :: #{
     expected_revision => integer() | omit | undefined,
     binary() => openai_request:named_value()
 }.
 
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`limit`.
+""".
 -type list_params() :: #{
     'after' => binary() | null | omit | undefined,
     limit => integer() | null | omit | undefined,
     binary() => openai_request:named_value()
 }.
 
--doc "Create a note with required content and logical path; the SDK does not read the local filesystem.".
+-doc """
+Create a note with required content and logical path; the SDK does not read the local
+filesystem. Equivalent to `create(Client, StoreID, Params, #{})`.
+""".
 -spec create(openai:client(), binary(), create_params()) -> openai:result().
 create(Client, StoreID, Params) ->
     create(Client, StoreID, Params, #{}).
 
+-doc "Create a memory stores note using the supplied fields and transport overrides.".
 -spec create(openai:client(), binary(), create_params(), options()) -> openai:result().
 create(Client, StoreID, Params, Options) ->
     request(Client, StoreID, post, [], Params, Options, #{
@@ -55,11 +80,14 @@ create(Client, StoreID, Params, Options) ->
         schema => <<"openai.types.beta.agents.memory_stores.note_create_params:NoteCreateParams">>
     }).
 
--doc "Retrieve note content by store_id and note_id.".
+-doc """
+Retrieve note content by store_id and note_id. Equivalent to `retrieve(Client, IDs, #{})`.
+""".
 -spec retrieve(openai:client(), ids()) -> openai:result().
 retrieve(Client, IDs) ->
     retrieve(Client, IDs, #{}).
 
+-doc "Fetch the selected memory stores note using per-call request options.".
 -spec retrieve(openai:client(), ids(), options()) -> openai:result().
 retrieve(Client, #{store_id := StoreID, note_id := NoteID} = IDs, Options) when
     map_size(IDs) =:= 2
@@ -68,11 +96,15 @@ retrieve(Client, #{store_id := StoreID, note_id := NoteID} = IDs, Options) when
 retrieve(_, _, _) ->
     invalid_ids().
 
--doc "Replace note content at expected_revision; remote conflicts are returned unchanged.".
+-doc """
+Replace note content at expected_revision; remote conflicts are returned unchanged. Equivalent
+to `update(Client, IDs, Params, #{})`.
+""".
 -spec update(openai:client(), ids(), update_params()) -> openai:result().
 update(Client, IDs, Params) ->
     update(Client, IDs, Params, #{}).
 
+-doc "Apply the supplied changes to the selected memory stores note.".
 -spec update(openai:client(), ids(), update_params(), options()) -> openai:result().
 update(Client, #{store_id := StoreID, note_id := NoteID} = IDs, Params, Options) when
     map_size(IDs) =:= 2
@@ -85,15 +117,20 @@ update(Client, #{store_id := StoreID, note_id := NoteID} = IDs, Params, Options)
 update(_, _, _, _) ->
     invalid_ids().
 
--doc "Fetch note metadata, excluding content, as a cursor Page.".
+-doc """
+Fetch note metadata, excluding content, as a cursor Page. Equivalent to `list(Client, StoreID,
+#{})`.
+""".
 -spec list(openai:client(), binary()) -> openai_page:result().
 list(Client, StoreID) ->
     list(Client, StoreID, #{}).
 
+-doc "Equivalent to `list(Client, StoreID, Params, #{})`.".
 -spec list(openai:client(), binary(), list_params()) -> openai_page:result().
 list(Client, StoreID, Params) ->
     list(Client, StoreID, Params, #{}).
 
+-doc "Fetch the first page of memory stores notes without prefetching later pages.".
 -spec list(openai:client(), binary(), list_params(), options()) -> openai_page:result().
 list(Client, StoreID, Params, Options) ->
     request(Client, StoreID, get, [], Params, Options, #{
@@ -104,11 +141,15 @@ list(Client, StoreID, Params, Options) ->
         page_kind => cursor
     }).
 
--doc "Delete a note at expected_revision in the query, without reading or reconciling conflicts.".
+-doc """
+Delete a note at expected_revision in the query, without reading or reconciling conflicts.
+Equivalent to `delete(Client, IDs, Params, #{})`.
+""".
 -spec delete(openai:client(), ids(), delete_params()) -> openai:result().
 delete(Client, IDs, Params) ->
     delete(Client, IDs, Params, #{}).
 
+-doc "Delete the selected memory stores note and return the service result.".
 -spec delete(openai:client(), ids(), delete_params(), options()) -> openai:result().
 delete(Client, #{store_id := StoreID, note_id := NoteID} = IDs, Params, Options) when
     map_size(IDs) =:= 2
@@ -123,6 +164,17 @@ delete(Client, #{store_id := StoreID, note_id := NoteID} = IDs, Params, Options)
 delete(_, _, _, _) ->
     invalid_ids().
 
+%% Build the memory stores notes route and dispatch with the operation’s authentication and
+%% response mode.
+-spec request(
+    openai:client(),
+    binary(),
+    get | post | delete,
+    [binary() | #{id := binary()}],
+    create_params() | update_params() | delete_params() | list_params(),
+    options(),
+    #{atom() => term()}
+) -> openai:result() | openai_page:result().
 request(Client, StoreID, Method, Suffix, Params, Options, Descriptor) ->
     openai_request:resource_call(
         Client,
@@ -146,5 +198,7 @@ request(Client, StoreID, Method, Suffix, Params, Options, Descriptor) ->
         Options
     ).
 
+%% Reject incomplete path identifiers before starting the request.
+-spec invalid_ids() -> {error, #{kind := invalid_argument, message := <<_:224>>}}.
 invalid_ids() ->
     {error, #{kind => invalid_argument, message => <<"Invalid resource identifiers">>}}.

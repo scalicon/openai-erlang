@@ -14,6 +14,7 @@ values without string projection; a missing code field remains absent.
 
 -export_type([api_kind/0, http/0]).
 
+-doc "Public failure category selected from the HTTP status.".
 -type api_kind() ::
     bad_request
     | authentication_error
@@ -24,6 +25,7 @@ values without string projection; a missing code field remains absent.
     | rate_limit
     | internal_server_error
     | api_status_error.
+-doc "Error containing the service response and available request metadata.".
 -type http() :: #{
     call_summary => map(),
     status := 200..599,
@@ -64,6 +66,8 @@ from_http(#{status := Status, headers := Headers, body := Raw} = Http) ->
         end,
     fields(Body, WithId).
 
+%% Decode a service failure while retaining the original error context.
+-spec decode(binary()) -> openai_request:json_value().
 decode(Raw) ->
     Text = trim(Raw),
     try
@@ -72,6 +76,8 @@ decode(Raw) ->
         error:_ -> Text
     end.
 
+%% Remove surrounding whitespace from the error text.
+-spec trim(binary()) -> binary().
 trim(Raw) ->
     %% Python response.text.strip() precedes JSON parsing. Keep raw_body intact.
     try
@@ -85,12 +91,16 @@ trim(Raw) ->
         error:_ -> Raw
     end.
 
+%% Find the request identifier in the response headers.
+-spec request_id(openai_http:headers()) -> binary() | undefined.
 request_id(Headers) ->
     case [V || {K, V} <- Headers, string:lowercase(K) =:= <<"x-request-id">>] of
         [] -> undefined;
         Values -> iolist_to_binary(lists:join(<<", ">>, Values))
     end.
 
+%% Extract structured API error fields when present.
+-spec fields(openai_request:json_value(), openai:error()) -> openai:error().
 fields(Body, Error) when is_map(Body) ->
     lists:foldl(
         fun({Wire, Name}, Acc) ->
@@ -105,11 +115,14 @@ fields(Body, Error) when is_map(Body) ->
 fields(_, Error) ->
     Error.
 
+%% Render a JSON value for the error message.
 -doc false.
 -spec json_repr(openai_request:json_value()) -> binary().
 json_repr(Value) ->
     iolist_to_binary(repr(ordered_json(Value))).
 
+%% Preserve object field order when rendering an error.
+-spec ordered_json(openai_request:json_value()) -> term().
 ordered_json(Value) when is_map(Value) ->
     {object, [{K, ordered_json(V)} || {K, V} <- lists:sort(maps:to_list(Value))]};
 ordered_json(Value) when is_list(Value) ->
@@ -117,6 +130,8 @@ ordered_json(Value) when is_list(Value) ->
 ordered_json(Value) ->
     Value.
 
+%% Format a decoded value for inclusion in an API error.
+-spec repr(openai_request:json_value() | {object, [{binary(), term()}]}) -> iodata().
 repr({object, Pairs}) ->
     [<<"{">>, lists:join(<<", ">>, [[repr(K), <<": ">>, repr(V)] || {K, V} <- Pairs]), <<"}">>];
 repr(List) when is_list(List) ->
@@ -140,6 +155,8 @@ repr(B) when is_binary(B) ->
         end,
     [Quote, [repr_char(C, Quote) || <<C/utf8>> <= B], Quote].
 
+%% Escape one character in the selected quoting style.
+-spec repr_char(integer(), 34 | 39) -> binary() | [binary() | 34 | 39 | 92, ...].
 repr_char(C, Q) when C =:= Q; C =:= $\\ ->
     [$\\, C];
 repr_char(10, _) ->
@@ -165,6 +182,8 @@ repr_char(C, _) ->
             [Prefix, binary:copy(<<"0">>, Width - byte_size(Hex)), Hex]
     end.
 
+%% Map the HTTP status to the public error category.
+-spec status_kind(pos_integer()) -> atom().
 status_kind(400) ->
     bad_request;
 status_kind(401) ->

@@ -40,7 +40,9 @@
 
 -export_type([body/0, reader/0, limits/0]).
 
+-doc "Caller-owned response body. Release it when consumption ends, including on early exit.".
 -opaque body() :: #{'$openai_body' := true, pid := pid(), ref := reference()}.
+-doc "Single-pass body reader. Continue with the generation returned by the last read.".
 -opaque reader() :: #{
     '$openai_body_reader' := true,
     body := body(),
@@ -68,6 +70,7 @@
     text_state := map()
 }.
 
+-doc "Byte budgets for wire data, decoded content and individual lines.".
 -type limits() :: #{
     raw_bytes => non_neg_integer() | null,
     decoded_bytes => non_neg_integer() | null,
@@ -76,6 +79,23 @@
 
 -define(CLEANUP, 2000).
 
+-type state() :: #{
+    owner := pid(),
+    ref := reference(),
+    opened := boolean(),
+    closed := boolean(),
+    eof := boolean(),
+    error := undefined | {error, openai:error()},
+    raw_count := non_neg_integer(),
+    decoded_count := non_neg_integer(),
+    limits := limits(),
+    atom() => term()
+}.
+
+-type call_result() ::
+    {reply, term(), state()} | {noreply, state()} | {stop, normal, term(), state()}.
+
+%% Read the entire response within the buffering limits and finish network cleanup.
 -doc false.
 -spec buffered(openai:client(), map(), map(), atom()) -> openai:result().
 buffered(Client, Request, Options, Cast) ->
@@ -84,6 +104,8 @@ buffered(Client, Request, Options, Cast) ->
         true -> buffered_start(Client, Request, Options, Cast)
     end.
 
+%% Start buffered consumption with the selected parser and limits.
+-spec buffered_start(openai:client(), openai_request:request(), map(), atom()) -> openai:result().
 buffered_start(Client, Request, Options, Cast) ->
     Ref = make_ref(),
     case gen_server:start(?MODULE, {self(), Ref, Client, Request, Options, {buffered, Cast}}, []) of
@@ -112,6 +134,7 @@ buffered_start(Client, Request, Options, Cast) ->
     (openai_response:response()) -> {ok, openai_response:response()} | {error, openai:error()}
 ).
 
+%% Open a caller-owned response body for incremental reading and explicit close.
 -doc false.
 -spec open(openai:client(), map(), map(), atom() | {structured, atom(), post_parser()}) ->
     {ok, body()} | {error, openai:error()}.
@@ -128,6 +151,7 @@ open(Client, Request, Options, Mode) ->
             end
     end.
 
+%% Create a body handle backed by already available response bytes.
 -doc false.
 -spec cached(openai_response:response(), atom(), post_parser(), limits() | null | undefined) ->
     {ok, body()} | {error, openai:error()}.
@@ -177,6 +201,7 @@ cached(R, Mode, Parser, Limits0) ->
 read(Body) ->
     call(Body, read).
 
+%% Read under caller control while preserving borrowed body ownership on interruption.
 -doc false.
 -spec read_controlled(body() | openai_response:response(), fun(() -> ok | {error, atom()})) ->
     {ok, binary()} | {error, openai:error()}.
@@ -201,6 +226,9 @@ read_controlled(Response, Check) when is_function(Check, 0) ->
 read_controlled(_, _) ->
     error_value(invalid_argument).
 
+%% Wait for the outstanding read while checking for cancellation.
+-spec controlled_wait(body(), reference(), gen_server:request_id(), fun(() -> ok | {error, atom()})) ->
+    {ok, binary()} | {error, openai:error()}.
 controlled_wait(Body, Ticket, Request, Check) ->
     case gen_server:wait_response(Request, 10) of
         {reply, Result} ->
@@ -339,34 +367,46 @@ with(Body, Fun) when is_function(Fun, 1) ->
 with(_, _) ->
     error_value(invalid_argument).
 
+%% Attach pagination context without fetching the next page.
 -doc false.
 -spec with_page(body(), map()) -> {ok, body()} | {error, openai:error()}.
 with_page(Body, Setup) ->
     call(Body, {page, Setup}).
 
--doc "Iterate decoded entity bytes without materializing a full cache.".
+-doc """
+Iterate decoded entity bytes without materializing a full cache. Equivalent to `iter_bytes(B,
+#{})`.
+""".
 -spec iter_bytes(body()) -> {ok, reader()} | {error, openai:error()}.
 iter_bytes(B) ->
     iter_bytes(B, #{}).
 
+-doc "Return a pull reader for decoded bytes with the requested chunk size.".
 -spec iter_bytes(body(), map()) -> {ok, reader()} | {error, openai:error()}.
 iter_bytes(B, Options) ->
     reader(B, bytes, Options).
 
--doc "Iterate original entity bytes before Content-Encoding decoding.".
+-doc """
+Iterate original entity bytes before Content-Encoding decoding. Equivalent to `iter_raw(B,
+#{})`.
+""".
 -spec iter_raw(body()) -> {ok, reader()} | {error, openai:error()}.
 iter_raw(B) ->
     iter_raw(B, #{}).
 
+-doc "Return a pull reader for wire bytes before content decoding.".
 -spec iter_raw(body(), map()) -> {ok, reader()} | {error, openai:error()}.
 iter_raw(B, Options) ->
     reader(B, raw, Options).
 
--doc "Iterate UTF-8 text; chunk_size counts Unicode characters.".
+-doc """
+Iterate UTF-8 text; chunk_size counts Unicode characters. Equivalent to `iter_text(B, #{})`.
+""".
 -spec iter_text(body()) -> {ok, reader()} | {error, openai:error()}.
 iter_text(B) ->
     iter_text(B, #{}).
 
+-doc "Return a pull reader that preserves partial characters between chunks.".
 -spec iter_text(body(), map()) -> {ok, reader()} | {error, openai:error()}.
 iter_text(B, Options) ->
     reader(B, text, Options).
@@ -376,6 +416,8 @@ iter_text(B, Options) ->
 iter_lines(B) ->
     reader(B, lines, #{}).
 
+%% Reserve a reader for the requested representation and chunk size.
+-spec reader(body(), bytes | raw | lines | text, map()) -> {ok, reader()} | {error, openai:error()}.
 reader(B, Kind, Options) when is_map(Options) ->
     Size = maps:get(chunk_size, Options, null),
     case
@@ -427,6 +469,9 @@ fold(#{body := Body} = Reader, Fun, Acc) when is_function(Fun, 2) ->
 fold(_, _, _) ->
     error_value(invalid_argument).
 
+%% Apply the fold callback until the reader reaches EOF or fails.
+-spec fold_loop(reader(), fun((binary(), term()) -> term()), term()) ->
+    {ok, term()} | {error, openai:error()}.
 fold_loop(Reader, Fun, Acc) ->
     case next(Reader) of
         {ok, Bytes, New} ->
@@ -464,6 +509,8 @@ stream_to_file(B, Path, Options) ->
         end
     end).
 
+%% Write successive byte chunks to the open destination.
+-spec file_loop(reader(), file:io_device()) -> ok | {error, openai:error()}.
 file_loop(Reader, F) ->
     case next(Reader) of
         {ok, Bytes, New} ->
@@ -477,6 +524,8 @@ file_loop(Reader, F) ->
             Error
     end.
 
+%% Dispatch a body operation to its owner process and handle a closed cursor.
+-spec call(body(), term()) -> term().
 call(#{'$openai_body' := true, pid := Pid, ref := Ref}, Action) when
     is_pid(Pid), node(Pid) =:= node()
 ->
@@ -488,7 +537,12 @@ call(#{'$openai_body' := true, pid := Pid, ref := Ref}, Action) when
 call(_, _) ->
     error_value(invalid_argument).
 
+%% Initialize the owner monitor, byte counters and parser state.
 -doc false.
+-spec init(
+    {pid(), reference(), openai:client() | undefined, map(), map(), term()}
+    | {cached, pid(), reference(), binary(), binary(), map(), atom(), post_parser(), limits()}
+) -> {ok, state()}.
 init({cached, Owner, Ref, Raw, Bytes, Meta, Mode, Parser, Limits}) ->
     {ok, S} = init(
         {Owner, Ref, undefined, #{}, #{body_limits => Limits}, {structured, Mode, Parser}}
@@ -557,7 +611,9 @@ init({Owner, Ref, Client, Request, Options, Mode}) ->
         error => undefined
     }}.
 
+%% Route a matching handle request to the body operation dispatcher.
 -doc false.
+-spec handle_call(term(), gen_server:from(), state()) -> call_result().
 handle_call({body, Ref, {agent_runtime, Runtime}}, {Owner, _}, #{ref := Ref, owner := Owner} = S) ->
     {reply, ok, S#{agent_runtime => Runtime}};
 handle_call({body, Ref, open}, From, #{ref := Ref, opened := false} = S) ->
@@ -596,6 +652,8 @@ handle_call({cursor_close, Caller}, {Caller, _}, S) ->
 handle_call(_, _, S) ->
     {reply, error_value(invalid_argument), S}.
 
+%% Check handle identity before accessing the body.
+-spec body_call(term(), gen_server:from(), state()) -> call_result().
 body_call(metadata, _, S) ->
     {reply, maps:get(metadata, S), S};
 body_call(is_closed, _, S) ->
@@ -628,6 +686,9 @@ body_call(Action, {Caller, _} = From, S) ->
         true -> owner_call(Action, From, S)
     end.
 
+%% Apply ownership and operation checks before reading or parsing.
+-spec owner_call(term(), gen_server:from(), state()) ->
+    {noreply, state()} | {reply, term(), state()}.
 owner_call(structured_begin, _, #{structured := undefined} = S) ->
     {reply, ordinary, S};
 owner_call(structured_begin, _, #{structured_result := {ok, _} = Result} = S) ->
@@ -745,6 +806,9 @@ owner_call(cursor_next, From, S) ->
 owner_call(_, _, S) ->
     {reply, error_value(invalid_argument), S}.
 
+%% Use a cached parse or begin reading for the requested mode.
+-spec parse_start(openai_response:mode(), gen_server:from(), state()) ->
+    {noreply, state()} | {reply, term(), state()}.
 parse_start(Mode, _From, #{options := #{stream := true}} = S) ->
     case Mode =:= maps:get(mode, S) of
         false ->
@@ -766,6 +830,9 @@ parse_start(Mode, _, #{cache := Cache} = S) when is_binary(Cache) ->
 parse_start(Mode, From, S) ->
     start_complete({parse, Mode}, From, S).
 
+%% Reserve the outstanding read operation until EOF or failure.
+-spec start_complete(read | {parse, term()}, gen_server:from(), state()) ->
+    {noreply, state()} | {reply, term(), state()}.
 start_complete(Kind, From, #{operation := undefined, consumed := undefined, closed := false} = S) ->
     {noreply, advance(S#{consumed := complete, operation := {complete, From, Kind, [], []}})};
 start_complete(
@@ -786,6 +853,9 @@ start_complete(_, _, #{consumed := Consumed} = S) when Consumed =/= undefined ->
 start_complete(_, _, S) ->
     {reply, error_value(closed), S}.
 
+%% Start one reader step with its caller's reply target.
+-spec start_reader(reader() | cursor_reader(), gen_server:from(), state()) ->
+    {noreply, state()} | {reply, term(), state()}.
 start_reader(Reader, From, #{operation := undefined} = S) ->
     ID = maps:get(id, Reader),
     case {maps:get(cache, S), maps:get(consumed, S), maps:get(closed, S)} of
@@ -852,6 +922,8 @@ start_reader(Reader, From, #{operation := undefined} = S) ->
 start_reader(_, _, S) ->
     {reply, error_value(concurrent_read), S}.
 
+%% Continue from buffered data before requesting another network chunk.
+-spec advance(state()) -> state().
 advance(#{operation := undefined} = S) ->
     S;
 advance(#{pending := P} = S) when P =/= undefined ->
@@ -879,9 +951,13 @@ advance(#{decoder := Decoder} = S) ->
             fail_operation(Error, S)
     end.
 
+%% Equivalent to `openai_stream:send_next(Stream)`.
+-spec network_next(openai_stream:stream()) -> gen_server:request_id().
 network_next(Stream) ->
     openai_stream:send_next(Stream).
 
+%% Feed decoded bytes into the pending operation under the configured limits.
+-spec decoded(binary(), state()) -> state().
 decoded(Bytes, S) ->
     Count = maps:get(decoded_count, S) + byte_size(Bytes),
     case within(Count, decoded_bytes, maps:get(limits, S)) of
@@ -897,6 +973,8 @@ decoded(Bytes, S) ->
             end
     end.
 
+%% Finish the pending operation after the decoder reaches EOF.
+-spec complete_eof(state()) -> state().
 complete_eof(#{operation := {complete, From, Kind, Parts, Raw}} = S) ->
     New0 = S#{
         cache := iolist_to_binary(lists:reverse(Parts)),
@@ -936,6 +1014,7 @@ complete_eof(#{operation := {complete, From, Kind, Parts, Raw}} = S) ->
 complete_eof(#{operation := {reader, From, Reader}} = S) ->
     reader_progress(#{bytes => <<>>, eof => true}, Reader, From, S).
 
+%% Emit available reader data or request another input chunk.
 -spec reader_progress(reader_input(), reader() | cursor_reader(), gen_server:from(), map()) ->
     map().
 reader_progress(#{bytes := Bytes, eof := EOF}, Reader, From, S) ->
@@ -975,12 +1054,17 @@ reader_progress(#{bytes := Bytes, eof := EOF}, Reader, From, S) ->
             fail_operation(Error, S)
     end.
 
+%% Issue the next reader generation with the unconsumed suffix.
+-spec renew_reader(reader() | cursor_reader(), state()) -> {reader() | cursor_reader(), state()}.
 renew_reader(#{id := cursor} = Reader, S) ->
     {Reader, S};
 renew_reader(Reader, S) ->
     Generation = make_ref(),
     {Reader#{generation => Generation}, S#{reader_generation := Generation}}.
 
+%% Convert a chunk to the requested representation and preserve decoder state.
+-spec convert(binary(), boolean(), reader() | cursor_reader()) ->
+    {ok, binary(), reader() | cursor_reader()} | {error, openai:error()}.
 convert(Bytes, EOF, #{kind := Kind, text_state := TextState} = Reader) when
     Kind =:= text; Kind =:= lines
 ->
@@ -991,6 +1075,9 @@ convert(Bytes, EOF, #{kind := Kind, text_state := TextState} = Reader) when
 convert(Bytes, _, Reader) ->
     {ok, Bytes, Reader}.
 
+%% Take available bytes up to the reader's requested boundary.
+-spec take(reader() | cursor_reader(), limits()) ->
+    more | eos | {item, binary(), reader() | cursor_reader()} | {error, openai:error()}.
 take(#{buffer := <<>>, eof := true}, _) ->
     eos;
 take(#{kind := lines, buffer := Buffer, eof := EOF} = Reader, Limits) ->
@@ -1042,12 +1129,17 @@ take(#{buffer := Buffer, size := N, eof := EOF} = Reader, _) ->
             {item, Part, Reader#{buffer := Rest}}
     end.
 
+%% Split a complete line from the buffered suffix.
+-spec line_item(binary(), reader(), limits()) ->
+    {item, binary(), reader()} | {error, openai:error()}.
 line_item(Line, Reader, Limits) ->
     case within(byte_size(Line), line_bytes, Limits) of
         true -> {item, Line, Reader};
         false -> error_value(body_too_large)
     end.
 
+%% Return a cached parse or store the result for this mode.
+-spec parse_cache(term(), state()) -> {{ok, term()} | {error, openai:error()}, state()}.
 parse_cache(Mode, S) ->
     Meta = maps:get(metadata, S),
     Result0 = openai_response:from_decoded(maps:get(cache, S), maps:get(raw_cache, S), Mode, Meta),
@@ -1061,7 +1153,9 @@ parse_cache(Mode, S) ->
         _ -> {Result, S}
     end.
 
+%% Distinguish network replies from monitor and lifecycle messages.
 -doc false.
+-spec handle_info(term(), state()) -> {noreply, state()} | {stop, normal, state()}.
 handle_info({'DOWN', M, process, _, _}, #{owner_monitor := M} = S) ->
     {stop, normal, S};
 handle_info({'DOWN', M, process, _, _}, #{app_monitor := M} = S) ->
@@ -1082,6 +1176,8 @@ handle_info(Message, #{pending := P} = S) when P =/= undefined ->
 handle_info(Message, S) ->
     other_info(Message, S).
 
+%% Resume the pending operation with the transport result.
+-spec network_reply(term(), state()) -> {noreply, state()} | {stop, normal, state()}.
 network_reply(
     {ok, #{stream_cursor := Net, status := Status, headers := H} = Http},
     #{operation := {open, From}} = S
@@ -1165,11 +1261,15 @@ network_reply({error, _} = Error, S) ->
 network_reply(_, S) ->
     {noreply, fail_operation(error_value(invalid_response), S)}.
 
+%% Handle owner loss and other cursor lifecycle notifications.
+-spec other_info(term(), state()) -> {noreply, state()}.
 other_info({'DOWN', M, process, _, _}, #{driver_monitor := M, closed := false} = S) ->
     {noreply, fail_operation(error_value(closed), S)};
 other_info(_, S) ->
     {noreply, S}.
 
+%% Release the transport associated with this body.
+-spec close_network(state()) -> {ok | {error, openai:error()}, state()}.
 close_network(#{closed := true, error := {error, #{kind := cleanup_timeout}} = Error} = S) ->
     {Error, S};
 close_network(#{closed := true} = S) ->
@@ -1197,26 +1297,37 @@ close_network(#{network := Net} = S) ->
             end
     }}.
 
+%% Reply to the current reader and clear the pending operation.
+-spec reply_operation(term(), state()) -> state().
 reply_operation(_Reply, #{operation := undefined} = S) ->
     S;
 reply_operation(Reply, #{operation := Op} = S) ->
     gen_server:reply(element(2, Op), Reply),
     S#{operation := undefined}.
 
+%% Record the error and terminate the pending read.
+-spec fail_operation({error, openai:error()}, state()) -> state().
 fail_operation(Error, S) ->
     New = reply_operation(Error, S),
     {_, Closed} = close_network(New),
     Closed#{error := Error}.
 
+%% Finish a synchronous body call with a terminal failure.
+-spec fail_reply({error, Error}, state()) -> {reply, {error, Error}, state()} when
+    Error :: #{kind := atom(), message := binary()}.
 fail_reply(Error, S) ->
     {_, New} = close_network(S),
     {reply, Error, New#{error := Error}}.
 
+%% Select the stored failure for a terminal cursor.
+-spec terminal_error(state()) -> {error, openai:error()}.
 terminal_error(#{error := {error, _} = Error}) ->
     Error;
 terminal_error(_) ->
     error_value(closed).
 
+%% Complete the open handshake and return the body handle.
+-spec opened(gen_server:from(), term(), state()) -> {noreply, state()} | {stop, normal, state()}.
 opened(From, _, #{structured := Parser} = S) when Parser =/= undefined ->
     gen_server:reply(From, {ok, handle(S)}),
     {noreply, S};
@@ -1263,6 +1374,8 @@ opened(From, Marker, S) ->
         end,
     {noreply, advance(S#{consumed := complete, operation := {complete, From, Kind, [], []}})}.
 
+%% Hand the caller a cursor while preserving its cleanup responsibility.
+-spec escaped_cursor(gen_server:from(), plain | raw, state()) -> {noreply, state()}.
 escaped_cursor(From, Kind, S) ->
     {ok, Cursor, Pid} = start_cursor(S),
     Reply =
@@ -1282,11 +1395,15 @@ escaped_cursor(From, Kind, S) ->
         cursor := Cursor, cursor_process := Pid, escape_cursor_monitor => monitor(process, Pid)
     }}.
 
+%% Check the process identity associated with a body cursor.
+-spec cursor_pid(pid(), state()) -> boolean().
 cursor_pid(Pid, #{cursor_process := Pid}) ->
     true;
 cursor_pid(_, _) ->
     false.
 
+%% Start the network cursor using the validated body options.
+-spec start_cursor(state()) -> {ok, openai_stream:stream(), pid()} | {error, openai:error()}.
 start_cursor(S) ->
     Limits =
         case maps:get(stream_limits, maps:get(options, S), #{}) of
@@ -1319,9 +1436,12 @@ start_cursor(S) ->
             Error
     end.
 
+%% Construct the opaque handle for the current cursor.
+-spec handle(state()) -> body().
 handle(S) ->
     #{'$openai_body' => true, pid => self(), ref => maps:get(ref, S)}.
 
+%% Configure agent event handling before stream consumption.
 -doc false.
 -spec configure_agent_stream(openai:result(), openai_agent_stream:runtime()) -> openai:result().
 configure_agent_stream({ok, #{'$openai_body' := true} = Body}, Runtime) ->
@@ -1332,6 +1452,7 @@ configure_agent_stream({ok, #{'$openai_body' := true} = Body}, Runtime) ->
 configure_agent_stream(Result, Runtime) ->
     openai_stream:configure_agent_stream(Result, Runtime).
 
+%% Check that byte limits use supported values.
 -doc false.
 -spec valid_limits(term()) -> boolean().
 valid_limits(L) when L =:= undefined; L =:= null ->
@@ -1347,6 +1468,8 @@ valid_limits(L) when is_map(L) ->
 valid_limits(_) ->
     false.
 
+%% Check a running byte count against the selected limit.
+-spec within(non_neg_integer(), raw_bytes | decoded_bytes | line_bytes, limits()) -> boolean().
 within(N, Key, Limits) ->
     case maps:get(Key, Limits, null) of
         null -> true;
@@ -1354,12 +1477,16 @@ within(N, Key, Limits) ->
         Limit -> N =< Limit
     end.
 
+%% Look up a response header by name.
+-spec header(<<_:96>>, [{binary(), binary()}]) -> binary() | undefined.
 header(Name, H) ->
     case [V || {K, V} <- H, string:lowercase(K) =:= Name] of
         [V | _] -> V;
         [] -> undefined
     end.
 
+%% Decode buffered JSON into a value or a public parse failure.
+-spec safe_json(binary()) -> {ok, openai_request:json_value()} | {error, openai:error()}.
 safe_json(Bytes) ->
     try
         {ok, json:decode(openai_text:json_bytes(Bytes))}
@@ -1367,14 +1494,20 @@ safe_json(Bytes) ->
         _:_ -> error_value(invalid_response)
     end.
 
+%% Build a body error without including response bytes.
+-spec error_value(atom()) -> {error, #{kind := atom(), message := <<_:208>>}}.
 error_value(Kind) ->
     {error, #{kind => Kind, message => <<"HTTP body operation failed">>}}.
 
+%% Ignore unsupported asynchronous messages without advancing the body.
 -doc false.
+-spec handle_cast(term(), state()) -> {noreply, state()}.
 handle_cast(_, S) ->
     {noreply, S}.
 
+%% Release remaining network resources when the body process exits.
 -doc false.
+-spec terminate(term(), state()) -> ok.
 terminate(_, S) ->
     _ = close_network(S),
     _ =
@@ -1388,6 +1521,8 @@ terminate(_, S) ->
     end,
     ok.
 
+%% Redact buffered response data from OTP status output.
 -doc false.
+-spec format_status(map()) -> #{state := redacted}.
 format_status(_) ->
     #{state => redacted}.

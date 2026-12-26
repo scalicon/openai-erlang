@@ -7,6 +7,7 @@
 
 -export([send/6]).
 
+-doc "Validate and encode a typed client event before sending it.".
 -spec send(
     openai_ws:connection(),
     openai_ws_event_schema:namespace(),
@@ -42,6 +43,9 @@ send(Connection, Namespace, Type, Params, Names, Required) ->
             Error
     end.
 
+%% Build the append event for an input audio chunk.
+-spec append(openai_ws:connection(), openai_ws_event_schema:namespace(), map()) ->
+    ok | {error, openai:error()}.
 append(Connection, Namespace, #{<<"data">> := Source} = Event) ->
     case audio_data(Source) of
         {ok, Data} ->
@@ -50,6 +54,9 @@ append(Connection, Namespace, #{<<"data">> := Source} = Event) ->
             Error
     end.
 
+%% Validate audio input before encoding it for the wire.
+-spec audio_data(binary() | {file, file:filename_all()}) ->
+    {ok, binary()} | {error, openai:error()}.
 audio_data(Encoded) when is_binary(Encoded) -> {ok, Encoded};
 audio_data({bytes, Bytes}) when is_binary(Bytes), byte_size(Bytes) =< 786432 ->
     {ok, base64:encode(Bytes)};
@@ -71,6 +78,8 @@ audio_data(_) ->
 
 %% Bound the encoded data by the 1 MiB frame ceiling. The transport also
 %% checks the complete event, including the buffer ID and JSON envelope.
+-spec audio_chunks(file:io_device(), non_neg_integer(), [binary()]) ->
+    {ok, binary()} | {error, openai:error()}.
 audio_chunks(File, Remaining, Acc) ->
     case file:read(File, min(65536, Remaining + 1)) of
         eof ->
@@ -82,8 +91,12 @@ audio_chunks(File, Remaining, Acc) ->
             invalid()
     end.
 
+%% Report that the event exceeds the transport budget.
+-spec too_large() -> {error, #{kind := body_too_large, message := <<_:272>>}}.
 too_large() ->
     {error, #{kind => body_too_large, message => <<"Audio chunk exceeds frame capacity">>}}.
 
+%% Reject invalid event parameters before any frame is sent.
+-spec invalid() -> {error, #{kind := invalid_argument, message := <<_:256>>}}.
 invalid() ->
     {error, #{kind => invalid_argument, message => <<"Invalid protocol event arguments">>}}.

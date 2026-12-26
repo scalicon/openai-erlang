@@ -16,9 +16,17 @@
 
 -export_type([options/0, create_params/0, update_params/0, list_params/0, search_params/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required keys across atom/binary spellings: none.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `chunking_strategy`, `description`, `expires_after`, `file_ids`.
+""".
 -type create_params() :: #{
     chunking_strategy => openai_request:named_value() | null | omit | undefined,
     description => binary() | null | omit | undefined,
@@ -29,6 +37,10 @@
     binary() => openai_request:named_value()
 }.
 %% Required keys across atom/binary spellings: none.
+-doc """
+Request fields for the update operation, separate from transport settings. Supported keys
+include `expires_after`, `metadata`, `name`.
+""".
 -type update_params() :: #{
     expires_after => openai_request:named_value() | null | omit | undefined,
     metadata => openai_request:named_value() | null | omit | undefined,
@@ -36,6 +48,10 @@
     binary() => openai_request:named_value()
 }.
 %% Required keys across atom/binary spellings: none.
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`before`, `limit`, `order`.
+""".
 -type list_params() :: #{
     'after' => binary() | null | omit | undefined,
     before => binary() | null | omit | undefined,
@@ -44,6 +60,10 @@
     binary() => openai_request:named_value()
 }.
 %% Required keys across atom/binary spellings: query.
+-doc """
+Request fields for the search operation, separate from transport settings. Supported keys
+include `query`, `filters`, `max_num_results`, `ranking_options`.
+""".
 -type search_params() :: #{
     query => openai_request:named_value() | null | omit | undefined,
     filters => openai_request:named_value() | null | omit | undefined,
@@ -53,6 +73,7 @@
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(Client, Params) ->
     create(Client, Params, #{}).
@@ -76,6 +97,7 @@ create(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `retrieve(Client, VectorStoreId, #{})`.".
 -spec retrieve(openai:client(), binary()) -> openai:result().
 retrieve(Client, VectorStoreId) ->
     retrieve(Client, VectorStoreId, #{}).
@@ -99,6 +121,7 @@ retrieve(Client, VectorStoreId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `update(Client, VectorStoreId, Params, #{})`.".
 -spec update(openai:client(), binary(), update_params()) -> openai:result().
 update(Client, VectorStoreId, Params) ->
     update(Client, VectorStoreId, Params, #{}).
@@ -122,6 +145,7 @@ update(Client, VectorStoreId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `list(Client, Params, #{})`.".
 -spec list(openai:client(), list_params()) -> openai_page:result().
 list(Client, Params) ->
     list(Client, Params, #{}).
@@ -145,6 +169,7 @@ list(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `delete(Client, VectorStoreId, #{})`.".
 -spec delete(openai:client(), binary()) -> openai:result().
 delete(Client, VectorStoreId) ->
     delete(Client, VectorStoreId, #{}).
@@ -168,6 +193,7 @@ delete(Client, VectorStoreId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `search(Client, VectorStoreId, Params, #{})`.".
 -spec search(openai:client(), binary(), search_params()) -> openai_page:result().
 search(Client, VectorStoreId, Params) ->
     search(Client, VectorStoreId, Params, #{}).

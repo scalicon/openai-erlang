@@ -30,6 +30,7 @@ unsent_messages(Error) ->
             Failure
     end.
 
+%% Attach the recovery classification to a WebSocket failure.
 -doc false.
 -spec with_recovery({error, openai:error()}, [openai_ws:message()], [openai_ws:message()]) ->
     {error, openai:error()}.
@@ -38,6 +39,10 @@ with_recovery({error, Error}, [], []) ->
 with_recovery({error, Error}, Unsent, Unknown) ->
     {error, Error#{unsent_frames => Unsent, unknown_frames => Unknown}}.
 
+%% Recognize supported outgoing frame shapes.
+-spec valid_frame(openai_ws:message()) -> boolean().
 valid_frame({Kind, Bytes}) -> (Kind =:= text orelse Kind =:= binary) andalso is_binary(Bytes);
 valid_frame(_) -> false.
+%% Return an argument error without including the rejected frame.
+-spec invalid() -> {error, #{kind := invalid_argument, message := <<_:248>>}}.
 invalid() -> {error, #{kind => invalid_argument, message => <<"Invalid WebSocket recovery data">>}}.

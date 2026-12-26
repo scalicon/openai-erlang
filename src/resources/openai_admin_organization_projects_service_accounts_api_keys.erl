@@ -3,12 +3,16 @@
 
 -module(openai_admin_organization_projects_service_accounts_api_keys).
 
--moduledoc "Finite admin.organization.projects.service_accounts.api_keys resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on admin.organization.projects.service_accounts.api_keys: create. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([create/3, create/4]).
 
 -export_type([options/0, create_params/0, create_ids/0]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 -type spend_limit() :: #{
@@ -19,6 +23,10 @@
 }.
 
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `spend_limit`, `expires_in_seconds`, `name`, `scopes`.
+""".
 -type create_params() :: #{
     spend_limit => spend_limit() | null | omit | undefined,
     expires_in_seconds => integer() | null | omit | undefined,
@@ -26,13 +34,18 @@
     scopes => [binary()] | omit | undefined,
     binary() => openai_request:named_value()
 }.
+-doc "Path identifiers supplied before URL escaping for create.".
 -type create_ids() :: #{project_id := binary(), service_account_id := binary()}.
 
+-doc "Equivalent to `create(Client, IDs, Params, #{})`.".
 -spec create(openai:client(), create_ids(), create_params()) -> openai:result().
 create(Client, IDs, Params) ->
     create(Client, IDs, Params, #{}).
 
--doc "POST /organization/projects/{project_id}/service_accounts/{service_account_id}/api_keys; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /organization/projects/{project_id}/service_accounts/{service_account_id}/api_keys`. Use
+an admin key. In Body mode, close the handle after use.
+""".
 -spec create(openai:client(), create_ids(), create_params(), options()) -> openai:result().
 create(
     Client,

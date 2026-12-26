@@ -18,11 +18,13 @@
 
 -export_type([text_format/0, state/0]).
 
+-doc "Output schema and parser for structured text in a Responses stream.".
 -type text_format() :: #{
     name := binary(),
     schema := map(),
     parse := fun((binary()) -> {ok, openai_request:json_value()} | {error, term()})
 }.
+-doc "Response identity, ordered items and current event snapshot.".
 -type state() :: #{
     kind := responses,
     snapshot := map() | undefined,
@@ -39,6 +41,7 @@
     sse_event => binary() | undefined
 }.
 
+-doc "Open an event stream with the requested output format and tool parsers.".
 -spec open(openai:client(), map(), map()) -> {ok, openai_stream:stream()} | {error, openai:error()}.
 open(Client, Params, Options) when is_map(Params), is_map(Options) ->
     try
@@ -148,12 +151,16 @@ open(Client, Params, Options) when is_map(Params), is_map(Options) ->
 open(_, _, _) ->
     failure(invalid_argument).
 
+%% Close an already acquired stream after setup failure.
+-spec close_opened(openai_stream:stream()) -> ok | {error, openai:error()}.
 close_opened(Value) ->
     case openai_response:close_stream_cursor(Value) of
         {error, #{kind := invalid_argument}} -> openai_stream:close(Value);
         Result -> Result
     end.
 
+%% Reject unsupported format descriptors before sending a request.
+-spec validate_format(text_format() | undefined) -> ok.
 validate_format(undefined) ->
     ok;
 validate_format(#{name := N, schema := S, parse := F} = Format) when
@@ -197,10 +204,12 @@ get_final_response(Stream) ->
             Error
     end.
 
+-doc "Equivalent to `openai_stream:close(Stream)`.".
 -spec close(openai_stream:stream()) -> ok | {error, openai:error()}.
 close(Stream) ->
     openai_stream:close(Stream).
 
+%% Initialize response tracking and retention limits.
 -doc false.
 -spec new(text_format() | undefined, [map()]) -> state().
 new(Format, Tools) ->
@@ -218,6 +227,7 @@ new(Format, Tools) ->
         limits => #{}
     }.
 
+%% Pull and process events until a deliverable event or terminal result is available.
 -doc false.
 -spec next(openai_stream:stream()) -> openai_stream:result().
 next(Stream) ->
@@ -231,6 +241,8 @@ next(Stream) ->
             Other
     end.
 
+%% Store the updated snapshot and select events after the requested sequence.
+-spec process_event(openai_stream:stream(), map(), state()) -> openai_stream:result().
 process_event(Stream, Event, State) ->
     case handle_event(Event, State) of
         {ok, Events, New} ->
@@ -254,12 +266,15 @@ process_event(Stream, Event, State) ->
             processing_failed(Stream, Error)
     end.
 
+%% Release stream resources when event processing fails.
+-spec processing_failed(openai_stream:stream(), {error, openai:error()}) -> {error, openai:error()}.
 processing_failed(Stream, Error) ->
     case openai_stream:fail(Stream, Error) of
         {error, #{kind := cleanup_timeout}} = Cleanup -> Cleanup;
         _ -> Error
     end.
 
+%% Validate and apply an event to the current response snapshot.
 -doc false.
 -spec handle_event(map(), state()) -> {ok, [map()], state()} | {error, openai:error()}.
 handle_event(#{<<"type">> := <<"keepalive">>, <<"sequence_number">> := N} = Event, State) when
@@ -273,6 +288,8 @@ handle_event(#{<<"type">> := <<"keepalive">>, <<"sequence_number">> := N} = Even
 handle_event(Event, State) ->
     handle_response_event(Event, State).
 
+%% Dispatch a recognized response event to its accumulator.
+-spec handle_response_event(map(), state()) -> {ok, [map()], state()} | {error, openai:error()}.
 handle_response_event(Event, State) ->
     try
         New = accumulate_event(Event, State),
@@ -290,6 +307,8 @@ handle_response_event(Event, State) ->
         _:_ -> failure(invalid_response)
     end.
 
+%% Check the event sequence against the configured starting position.
+-spec validate_sequence(skip | map(), null | integer()) -> ok.
 validate_sequence(skip, _) ->
     ok;
 validate_sequence(_, null) ->
@@ -298,6 +317,8 @@ validate_sequence(Event, _) ->
     true = is_integer(maps:get(<<"sequence_number">>, Event)),
     ok.
 
+%% Enforce the retained snapshot budget.
+-spec check_retained(state()) -> ok.
 check_retained(#{limits := Limits} = State) ->
     case maps:get(snapshot_bytes, Limits, null) of
         null ->
@@ -322,6 +343,7 @@ check_retained(#{limits := Limits} = State) ->
             )
     end.
 
+%% Update the current response from an incoming delta.
 -doc false.
 -spec accumulate_event(map(), state()) -> state().
 accumulate_event(
@@ -410,6 +432,8 @@ accumulate_event(#{<<"type">> := Type} = E, State) ->
             State
     end.
 
+%% Process a response lifecycle transition.
+-spec lifecycle(map(), state()) -> state().
 lifecycle(#{<<"response">> := R}, State) ->
     same_response(R, State),
     Replacements = list(maps:get(<<"output">>, R, null)),
@@ -430,6 +454,8 @@ lifecycle(#{<<"response">> := R}, State) ->
     ),
     State#{completed := Done}.
 
+%% Store the completed response and parsed output.
+-spec complete(map(), state()) -> state().
 complete(#{<<"response">> := R}, State) ->
     same_response(R, State),
     Final = list(maps:get(<<"output">>, R, null)),
@@ -461,6 +487,8 @@ complete(#{<<"response">> := R}, State) ->
     Parsed = [parse_item(I, State) || I <- Output],
     State#{final := R#{<<"output">> => Parsed}, api_data => R#{<<"output">> => Output}}.
 
+%% Parse a completed output item with its registered handler.
+-spec parse_item(map(), state()) -> map().
 parse_item(#{<<"type">> := <<"message">>} = Item, State) ->
     Phase = maps:get(<<"phase">>, Item, null),
     Item#{
@@ -497,11 +525,15 @@ parse_item(#{<<"type">> := <<"function_call">>} = Item, State) ->
 parse_item(Item, _) ->
     Item.
 
+%% Remove application callbacks from a tool declaration.
+-spec wire_tool(#{term() => term()}) -> map().
 wire_tool(#{<<"type">> := <<"namespace">>, <<"tools">> := Tools} = T) ->
     (maps:remove(parse, T))#{<<"tools">> := [wire_tool(X) || X <- Tools]};
 wire_tool(T) ->
     maps:remove(parse, T).
 
+%% Find registered tools matching the output item.
+-spec matching_tools(binary(), null | binary(), [map()]) -> [map()].
 matching_tools(Name, Namespace, Tools) ->
     Nested = [
         maps:get(<<"tools">>, T)
@@ -522,6 +554,9 @@ matching_tools(Name, Namespace, Tools) ->
         maps:get(<<"name">>, T, undefined) =:= Name
     ].
 
+%% Decode structured text and apply the configured parser.
+-spec parse_text(binary(), null | binary(), text_format() | undefined) ->
+    openai_partial_json:value().
 parse_text(Text, Phase, Format) when Phase =:= null; Phase =:= <<"final_answer">> ->
     case Format of
         undefined -> null;
@@ -530,6 +565,8 @@ parse_text(Text, Phase, Format) when Phase =:= null; Phase =:= <<"final_answer">
 parse_text(_, _, _) ->
     null.
 
+%% Validate the parser's result before attaching it to an event.
+-spec validate(fun((binary()) -> term()), binary()) -> openai_partial_json:value().
 validate(Fun, Text) ->
     try Fun(Text) of
         {ok, Value} ->
@@ -541,6 +578,8 @@ validate(Fun, Text) ->
         _:_ -> throw(validator_failed)
     end.
 
+%% Attach the accumulated data needed to interpret a delta.
+-spec enrich(map(), state()) -> skip | map().
 enrich(#{<<"type">> := <<"response.output_item.added">>} = E, _) when
     not is_map_key(<<"item">>, E)
 ->
@@ -626,9 +665,13 @@ enrich(#{<<"type">> := Type, <<"response">> := R} = E, State) when
 enrich(E, _) ->
     E.
 
+%% Reject an event belonging to another response.
+-spec same_response(map(), state()) -> true.
 same_response(R, #{snapshot := S}) ->
     true = maps:get(<<"id">>, R, null) =:= maps:get(<<"id">>, S, null).
 
+%% Extract the identifiers used to match an output event.
+-spec identity(#{binary() => term()}) -> {term(), term(), term()}.
 identity(I) ->
     T = maps:get(<<"type">>, I),
     {T,
@@ -645,6 +688,8 @@ identity(I) ->
         end,
         maps:get(<<"call_id">>, I, null)}.
 
+%% Check the item identity before merging updates.
+-spec compatible(#{binary() => term()}, #{binary() => term()}) -> ok.
 compatible(A, B) ->
     true = identity(A) =:= identity(B),
     true =
@@ -653,24 +698,53 @@ compatible(A, B) ->
                 lists:member(maps:get(<<"type">>, A), [<<"function_call">>, <<"custom_tool_call">>])),
     ok.
 
+%% Rebuild output order in the response snapshot.
+-spec snapshot(state()) -> state().
 snapshot(#{snapshot := S, outputs := Outputs} = State) ->
     State#{snapshot := S#{<<"output">> => [maps:get(I, Outputs) || I <- maps:get(order, State)]}}.
 
+%% Update the selected output item with the supplied transformation.
+-spec update(map(), state(), fun((map()) -> map())) -> state().
 update(E, State, Fun) ->
     I = maps:get(<<"output_index">>, E),
     Outputs = maps:get(outputs, State),
     snapshot(State#{outputs := Outputs#{I := Fun(maps:get(I, Outputs))}}).
 
+%% Replace an existing indexed element while preserving order.
+-spec replace(non_neg_integer(), map(), [map()]) -> [map()].
 replace(I, V, L) ->
     lists:sublist(L, I) ++ [V | lists:nthtail(I + 1, L)].
 
+%% Return retained entries in index order.
+-spec sorted(#{non_neg_integer() => Value}) -> [Value].
 sorted(Map) ->
     [V || {_, V} <- lists:sort(maps:to_list(Map))].
 
+%% Normalize an optional list field for accumulation.
+-spec list(null | maybe_improper_list()) -> maybe_improper_list().
 list(null) ->
     [];
 list(L) when is_list(L) ->
     L.
 
+%% Return a stream processing error without including event contents.
+-spec failure(
+    invalid_argument
+    | invalid_response
+    | response_not_completed
+    | stream_limit_exceeded
+    | unsupported_option
+    | validator_failed
+) ->
+    {error, #{
+        kind :=
+            invalid_argument
+            | invalid_response
+            | response_not_completed
+            | stream_limit_exceeded
+            | unsupported_option
+            | validator_failed,
+        message := <<_:272>>
+    }}.
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Responses stream processing failed">>}}.

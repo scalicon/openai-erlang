@@ -3,7 +3,7 @@
 
 -module(openai_admin_organization_certificates).
 
--moduledoc "Finite admin.organization.certificates resource API; immutable results over shared Client/Response/Page/Body/Stream. No remote rollback or extra lifecycle process.".
+-moduledoc "Operations on admin.organization.certificates: activate, create, deactivate, delete, list, retrieve, update. Calls share the client context. Closing a local handle does not roll back remote changes.".
 
 -export([
     activate/2, activate/3,
@@ -25,26 +25,46 @@
     update_params/0
 ]).
 
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
 
 %% Required across atom/binary spellings: certificate_ids.
+-doc """
+Request fields for the activate operation, separate from transport settings. Supported keys
+include `certificate_ids`.
+""".
 -type activate_params() :: #{
     certificate_ids => [binary()] | omit | undefined,
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: certificate.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `certificate`, `name`.
+""".
 -type create_params() :: #{
     certificate => binary() | omit | undefined,
     name => binary() | omit | undefined,
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: certificate_ids.
+-doc """
+Request fields for the deactivate operation, separate from transport settings. Supported keys
+include `certificate_ids`.
+""".
 -type deactivate_params() :: #{
     certificate_ids => [binary()] | omit | undefined,
     binary() => openai_request:named_value()
 }.
 %% Wire enum values: ["asc", "desc"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`limit`, `order`.
+""".
 -type list_params() :: #{
     'after' => binary() | omit | undefined,
     limit => integer() | omit | undefined,
@@ -53,21 +73,33 @@
 }.
 %% Wire enum values: ["content"]. Erlang specs express JSON strings as binary().
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the retrieve operation, separate from transport settings. Supported keys
+include `include`.
+""".
 -type retrieve_params() :: #{
     include => [binary()] | omit | undefined,
     binary() => openai_request:named_value()
 }.
 %% Required across atom/binary spellings: none.
+-doc """
+Request fields for the update operation, separate from transport settings. Supported keys
+include `name`.
+""".
 -type update_params() :: #{
     name => binary() | omit | undefined,
     binary() => openai_request:named_value()
 }.
 
+-doc "Equivalent to `activate(Client, Params, #{})`.".
 -spec activate(openai:client(), activate_params()) -> openai_page:result().
 activate(Client, Params) ->
     activate(Client, Params, #{}).
 
--doc "POST /organization/certificates/activate; required Params certificate_ids; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /organization/certificates/activate`. Use an admin key and supply `certificate_ids`. The
+result is a single page with no continuation. In Body mode, close the handle after use.
+""".
 -spec activate(openai:client(), activate_params(), options()) -> openai_page:result().
 activate(Client, Params, Options) ->
     openai_request:resource_call(
@@ -91,11 +123,15 @@ activate(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
 create(Client, Params) ->
     create(Client, Params, #{}).
 
--doc "POST /organization/certificates; required Params certificate; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /organization/certificates`. Use an admin key and supply `certificate`. In Body mode,
+close the handle after use.
+""".
 -spec create(openai:client(), create_params(), options()) -> openai:result().
 create(Client, Params, Options) ->
     openai_request:resource_call(
@@ -119,11 +155,15 @@ create(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `deactivate(Client, Params, #{})`.".
 -spec deactivate(openai:client(), deactivate_params()) -> openai_page:result().
 deactivate(Client, Params) ->
     deactivate(Client, Params, #{}).
 
--doc "POST /organization/certificates/deactivate; required Params certificate_ids; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /organization/certificates/deactivate`. Use an admin key and supply `certificate_ids`.
+The result is a single page with no continuation. In Body mode, close the handle after use.
+""".
 -spec deactivate(openai:client(), deactivate_params(), options()) -> openai_page:result().
 deactivate(Client, Params, Options) ->
     openai_request:resource_call(
@@ -147,11 +187,15 @@ deactivate(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `delete(Client, CertificateId, #{})`.".
 -spec delete(openai:client(), binary()) -> openai:result().
 delete(Client, CertificateId) ->
     delete(Client, CertificateId, #{}).
 
--doc "DELETE /organization/certificates/{certificate_id}; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`DELETE /organization/certificates/{certificate_id}`. Use an admin key. In Body mode, close the
+handle after use.
+""".
 -spec delete(openai:client(), binary(), options()) -> openai:result().
 delete(Client, CertificateId, Options) ->
     openai_request:resource_call(
@@ -174,11 +218,15 @@ delete(Client, CertificateId, Options) ->
         Options
     ).
 
+-doc "Equivalent to `list(Client, Params, #{})`.".
 -spec list(openai:client(), list_params()) -> openai_page:result().
 list(Client, Params) ->
     list(Client, Params, #{}).
 
--doc "GET /organization/certificates; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/certificates`. Use an admin key. Fetch one page without prefetching
+subsequent pages. In Body mode, close the handle after use.
+""".
 -spec list(openai:client(), list_params(), options()) -> openai_page:result().
 list(Client, Params, Options) ->
     openai_request:resource_call(
@@ -202,11 +250,15 @@ list(Client, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `retrieve(Client, CertificateId, Params, #{})`.".
 -spec retrieve(openai:client(), binary(), retrieve_params()) -> openai:result().
 retrieve(Client, CertificateId, Params) ->
     retrieve(Client, CertificateId, Params, #{}).
 
--doc "GET /organization/certificates/{certificate_id}; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`GET /organization/certificates/{certificate_id}`. Use an admin key. In Body mode, close the
+handle after use.
+""".
 -spec retrieve(openai:client(), binary(), retrieve_params(), options()) -> openai:result().
 retrieve(Client, CertificateId, Params, Options) ->
     openai_request:resource_call(
@@ -230,11 +282,15 @@ retrieve(Client, CertificateId, Params, Options) ->
         Options
     ).
 
+-doc "Equivalent to `update(Client, CertificateId, Params, #{})`.".
 -spec update(openai:client(), binary(), update_params()) -> openai:result().
 update(Client, CertificateId, Params) ->
     update(Client, CertificateId, Params, #{}).
 
--doc "POST /organization/certificates/{certificate_id}; required Params none; admin-only. Normal/raw/Body share existing lifecycle.".
+-doc """
+`POST /organization/certificates/{certificate_id}`. Use an admin key. In Body mode, close the
+handle after use.
+""".
 -spec update(openai:client(), binary(), update_params(), options()) -> openai:result().
 update(Client, CertificateId, Params, Options) ->
     openai_request:resource_call(

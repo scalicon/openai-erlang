@@ -21,8 +21,10 @@
 
 -export_type([connection/0, connect_options/0, create_params/0, steer_params/0]).
 
+-doc "WebSocket connection handle. Close it to release the transport.".
 -type connection() :: openai_realtime_connection:connection().
 
+-doc "Overrides applied when opening a WebSocket connection.".
 -type connect_options() :: #{
     extra_headers => openai_request:headers(),
     extra_query => openai_request:query(),
@@ -39,6 +41,10 @@
     total_timeout_ms => openai:duration_ms()
 }.
 
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `access_programs`, `background`, `background_options`, `context_management`.
+""".
 -type create_params() :: #{
     access_programs => map() | omit | undefined,
     background => boolean() | null | omit | undefined,
@@ -81,34 +87,54 @@
     binary() => openai_request:named_value()
 }.
 
+-doc """
+Request fields for the steer operation, separate from transport settings. Required keys include
+`input`.
+""".
 -type steer_params() :: #{
     input := binary() | [openai_request:named_value()], previous_response_id := binary()
 }.
 
+-doc """
+Open a verified Responses WebSocket with the supplied connection options. The caller owns the
+connection and must close it after use.
+""".
 -spec connect(openai:client(), connect_options()) -> {ok, connection()} | {error, openai:error()}.
 connect(Client, Options) ->
     openai_responses_ws:connect(Client, Options, beta_responses).
 
+-doc """
+Send a response creation event. A successful send does not imply that generation has
+completed.
+""".
 -spec create(connection(), create_params()) -> ok | {error, openai:error()}.
 create(Connection, Params) ->
     openai_responses_ws:send(Connection, beta, create, Params).
 
+-doc "Send steering input with the previous response ID. Read subsequent events separately.".
 -spec steer(connection(), steer_params()) -> ok | {error, openai:error()}.
 steer(Connection, Params) ->
     openai_responses_ws:send(Connection, beta, steer, Params).
 
+-doc "Equivalent to `recv_bytes(Connection, null)`.".
 -spec recv_bytes(connection()) -> {ok, binary()} | {error, openai:error()}.
 recv_bytes(Connection) ->
     recv_bytes(Connection, null).
 
+-doc """
+Read the next unparsed message as bytes. The timeout is in milliseconds. Use null to wait
+indefinitely or zero to poll.
+""".
 -spec recv_bytes(connection(), openai:duration_ms()) -> {ok, binary()} | {error, openai:error()}.
 recv_bytes(Connection, Timeout) ->
     openai_protocol_connection:recv_bytes(Connection, beta_responses, Timeout).
 
+-doc "Equivalent to `close(Connection, #{})`.".
 -spec close(connection()) -> ok | {error, openai:error()}.
 close(Connection) ->
     close(Connection, #{}).
 
+-doc "Send input items to the specified response without waiting for a server event.".
 -spec inject(connection(), #{input := [openai_request:named_value()], response_id := binary()}) ->
     ok | {error, openai:error()}.
 inject(Connection, Params) ->
@@ -118,7 +144,10 @@ inject(Connection, Params) ->
 -spec send(connection(), map() | openai_response:response()) -> ok | {error, openai:error()}.
 send(Connection, Event) -> openai_protocol_connection:send(Connection, beta_responses, Event).
 
--doc "Consume the owner queue; timeout uses milliseconds, null unlimited, zero poll.".
+-doc """
+Consume the owner queue; timeout uses milliseconds, null unlimited, zero poll. Equivalent to
+`recv(Connection, null)`.
+""".
 -spec recv(connection()) -> {ok, openai_protocol_connection:event()} | {error, openai:error()}.
 recv(Connection) -> recv(Connection, null).
 

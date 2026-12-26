@@ -25,6 +25,10 @@
 % create: required language, name, recording.
 % update: required name.
 % list: required none.
+-doc """
+Request fields for the create operation, separate from transport settings. Supported keys
+include `language`, `name`, `recording`.
+""".
 -type create_params() :: #{
     language => binary() | null | omit | undefined,
     name => binary() | null | omit | undefined,
@@ -32,19 +36,36 @@
         openai_upload:part() | [openai_upload:part()] | object_value() | null | omit | undefined,
     binary() => object_value() | openai_upload:part() | [openai_upload:part()] | omit | undefined
 }.
+-doc """
+Request fields for the update operation, separate from transport settings. Supported keys
+include `name`.
+""".
 -type update_params() :: #{
     name => binary() | null | omit | undefined,
     binary() => object_value() | openai_upload:part() | [openai_upload:part()] | omit | undefined
 }.
+-doc """
+Request fields for the list operation, separate from transport settings. Supported keys include
+`limit`.
+""".
 -type list_params() :: #{
     'after' => binary() | null | omit | undefined,
     limit => integer() | null | omit | undefined,
     binary() => object_value() | openai_upload:part() | [openai_upload:part()] | omit | undefined
 }.
+-doc "Resource arguments for audio voice consents requests before wire encoding.".
 -type params() :: create_params() | update_params() | list_params().
+-doc """
+Request overrides including response mode, timeouts and extra headers. Omitted settings inherit
+client defaults where applicable.
+""".
 -type options() :: openai_request:resource_options().
+-doc """
+Successful audio voice consents operation in the requested response mode or a public error.
+""".
 -type result() :: openai:result() | openai_page:result().
 
+-doc "Equivalent to `create(C, P, #{})`.".
 -spec create(openai:client(), create_params()) -> result().
 create(C, P) ->
     create(C, P, #{}).
@@ -69,6 +90,7 @@ create(C, P, O) ->
         O
     ).
 
+-doc "Equivalent to `retrieve(C, ID, #{})`.".
 -spec retrieve(openai:client(), binary()) -> result().
 retrieve(C, ID) ->
     retrieve(C, ID, #{}).
@@ -93,6 +115,7 @@ retrieve(C, ID, O) ->
         O
     ).
 
+-doc "Equivalent to `update(C, ID, P, #{})`.".
 -spec update(openai:client(), binary(), update_params()) -> result().
 update(C, ID, P) ->
     update(C, ID, P, #{}).
@@ -117,6 +140,7 @@ update(C, ID, P, O) ->
         O
     ).
 
+-doc "Equivalent to `list(C, P, #{})`.".
 -spec list(openai:client(), list_params()) -> result().
 list(C, P) ->
     list(C, P, #{}).
@@ -137,6 +161,7 @@ list(C, P, O) ->
         O
     ).
 
+-doc "Equivalent to `delete(C, ID, #{})`.".
 -spec delete(openai:client(), binary()) -> result().
 delete(C, ID) ->
     delete(C, ID, #{}).

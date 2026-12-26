@@ -22,6 +22,7 @@
 
 -define(MAX_INTEGER, 9007199254740991).
 
+-doc "Validate a named function and its local execution options.".
 -spec registration(map(), fun((term()) -> term()), map()) -> {ok, map()} | {error, openai:error()}.
 registration(Definition, Execute, Options) when
     is_map(Definition), is_function(Execute, 1), is_map(Options)
@@ -55,6 +56,7 @@ registration(Definition, Execute, Options) when
 registration(_, _, _) ->
     invalid().
 
+-doc "Check the runner definition and retain registered tools by name.".
 -spec definition(openai:client(), map()) -> {ok, map()} | {error, openai:error()}.
 definition(Client, Definition) when is_map(Definition) ->
     try
@@ -146,6 +148,7 @@ definition(Client, Definition) when is_map(Definition) ->
 definition(_, _) ->
     invalid().
 
+-doc "Resolve run options, validate history and initialize a turn before network I/O.".
 -spec start(map(), map(), map()) -> {ok, map()} | {error, openai:error()}.
 start(Params, Options, Definition) when is_map(Params), is_map(Options) ->
     try
@@ -378,6 +381,8 @@ start(Params, Options, Definition) when is_map(Params), is_map(Options) ->
 start(_, _, _) ->
     invalid().
 
+%% Validate the optional ledger configuration.
+-spec ledger(#{run_id := binary(), save := fun((map()) -> term()), atom() => term()}) -> ok.
 ledger(#{run_id := ID, save := Save} = Ledger) ->
     need(
         nonblank(ID) andalso is_function(Save, 1) andalso
@@ -386,6 +391,9 @@ ledger(#{run_id := ID, save := Save} = Ledger) ->
 ledger(_) ->
     throw(runner_invalid_argument).
 
+%% Prepare the context budget template for a new run.
+-spec budget_template(#{binary() => openai_request:json_value()}, null | map()) ->
+    #{binary() => openai_request:json_value()}.
 budget_template(Template, null) ->
     Template;
 budget_template(Template, Budget) when is_map(Budget) ->
@@ -410,6 +418,8 @@ budget_template(Template, Budget) when is_map(Budget) ->
 budget_template(_, _) ->
     throw(runner_invalid_argument).
 
+%% Reject a tool choice that cannot select a configured tool.
+-spec validate_choice(openai_request:json_value(), [map()]) -> ok.
 validate_choice(Choice, Tools) ->
     Choices =
         case Choice of
@@ -452,6 +462,7 @@ validate_choice(Choice, Tools) ->
     atom() => term()
 }.
 
+-doc "Check pending calls and tool permissions before any callback runs.".
 -spec preflight(map(), preflight_state()) ->
     #{current_output := [map()], final := boolean(), atom() => term()}.
 preflight(Response, State) ->
@@ -468,6 +479,8 @@ preflight(Response, State) ->
     require(not Final orelse lists:any(fun final_item/1, Items), no_final_message, Checked),
     Checked#{final := Final, current_output => Items}.
 
+%% Classify an output item and update the preflight state.
+-spec validate_item(map(), preflight_state()) -> preflight_state().
 validate_item(Item, State) when is_map(Item) ->
     require(plain(Item), invalid_response, State),
     Kind = maps:get(<<"type">>, Item, invalid),
@@ -523,6 +536,8 @@ validate_item(Item, State) when is_map(Item) ->
 validate_item(_, State) ->
     fail(invalid_response, State).
 
+%% Resolve a function call to its matching registration.
+-spec function_call(#{binary() => term()}, preflight_state()) -> preflight_state().
 function_call(#{<<"name">> := Name, <<"arguments">> := Bytes} = Item, State) ->
     CallID = call_id(Item),
     require(
@@ -614,6 +629,8 @@ function_call(#{<<"name">> := Name, <<"arguments">> := Bytes} = Item, State) ->
 function_call(_, State) ->
     fail(invalid_response, State).
 
+%% Record a call that still needs an output.
+-spec pending(map(), preflight_state()) -> preflight_state().
 pending(Item, State) ->
     ID = call_id(Item),
     Seen = maps:get(seen, State),
@@ -621,6 +638,8 @@ pending(Item, State) ->
     require(maps:get(steps, State) < maps:get(max_steps, State), step_limit, State),
     State#{seen := [ID | Seen], pending := maps:get(pending, State) ++ [Item]}.
 
+%% Validate a server-executed item against the declared tools.
+-spec server_item(map(), preflight_state()) -> preflight_state().
 server_item(Item, State) ->
     Kind = maps:get(<<"type">>, Item),
     Types = server_item_types(Kind),
@@ -713,6 +732,8 @@ server_item(Item, State) ->
             State
     end.
 
+%% Check a remote tool call against the matching MCP definition.
+-spec mcp_item(map(), [map()], preflight_state()) -> preflight_state().
 mcp_item(Item, Matching, State) ->
     Label = maps:get(<<"server_label">>, Item, invalid),
     Tools = [Tool || Tool <- Matching, maps:get(<<"server_label">>, Tool, invalid) =:= Label],
@@ -803,6 +824,8 @@ mcp_item(Item, Matching, State) ->
             end
     end.
 
+%% Apply the configured server and tool selection restrictions.
+-spec mcp_policy(openai_request:json_value(), binary()) -> always | never | unknown.
 mcp_policy(<<"always">>, _) ->
     always;
 mcp_policy(<<"never">>, _) ->
@@ -836,6 +859,8 @@ mcp_policy(Policy, Name) when is_map(Policy) ->
 mcp_policy(_, _) ->
     unknown.
 
+%% Find the tool definitions applicable to this item.
+-spec selected(map(), map()) -> boolean().
 selected(Item, State) ->
     Choice = maps:get(<<"tool_choice">>, maps:get(params, State), null),
     case Choice of
@@ -861,6 +886,8 @@ selected(Item, State) ->
             false
     end.
 
+%% Compare an output item with a tool declaration.
+-spec matches(map(), map()) -> boolean().
 matches(#{<<"type">> := <<"function_call">>, <<"name">> := Name}, #{
     <<"type">> := <<"function">>, <<"name">> := Name
 }) ->
@@ -879,6 +906,7 @@ matches(#{<<"type">> := Kind}, #{<<"type">> := Type}) ->
 matches(_, _) ->
     false.
 
+-doc "Enumerate the supported server-executed tools.".
 -spec server_types() -> nonempty_list(<<_:24, _:_*8>>).
 server_types() ->
     [
@@ -893,6 +921,8 @@ server_types() ->
         <<"mcp">>
     ].
 
+%% Map a server tool to its recognized output item kinds.
+-spec server_item_types(binary()) -> [binary()].
 server_item_types(<<"clock_call">>) ->
     [<<"clock">>];
 server_item_types(<<"clock_call_output">>) ->
@@ -913,6 +943,7 @@ server_item_types(_) ->
     [].
 
 %% Calls may overlap, but every output consumes exactly one preceding call.
+-spec validate_clocks([map()], [map()], invalid_response | invalid_history, map()) -> ok.
 validate_clocks(Items, Previous, Error, State) ->
     Occupied = maps:from_list([{CallID, used} || #{<<"call_id">> := CallID} <- Previous]),
     Calls = lists:foldl(
@@ -962,6 +993,8 @@ validate_clocks(Items, Previous, Error, State) ->
     ),
     require(not lists:member(pending, maps:values(Calls)), Error, State).
 
+%% Validate the supplied timestamp representation.
+-spec timestamp(openai_request:json_value() | undefined) -> boolean().
 timestamp(Value) when is_binary(Value) ->
     case
         re:run(
@@ -981,6 +1014,7 @@ timestamp(Value) when is_binary(Value) ->
 timestamp(_) ->
     false.
 
+-doc "Check prior input items and preserve call order.".
 -spec history([map()], map()) -> ok.
 history(History, State) ->
     require(
@@ -1174,6 +1208,8 @@ history(History, State) ->
     ),
     ok.
 
+%% Validate a computer call's supplied observation.
+-spec computer_output(#{binary() => term()}) -> boolean().
 computer_output(Item) ->
     case maps:get(<<"output">>, Item, invalid) of
         #{<<"type">> := <<"computer_screenshot">>} = Image ->
@@ -1193,6 +1229,8 @@ computer_output(Item) ->
             false
     end.
 
+%% Collect the identifiers already present in conversation history.
+-spec history_ids([map()]) -> {[binary()], [binary()]}.
 history_ids(History) ->
     lists:foldl(
         fun(Item, {Native, Seen}) ->
@@ -1217,12 +1255,14 @@ history_ids(History) ->
         History
     ).
 
+-doc "Extract the identifier used to match a call with its output.".
 -spec call_id(map()) -> term().
 call_id(#{<<"type">> := <<"mcp_approval_request">>} = Item) ->
     maps:get(<<"id">>, Item, invalid);
 call_id(Item) ->
     maps:get(<<"call_id">>, Item, invalid).
 
+-doc "Validate a supplied tool result before appending it to history.".
 -spec output(term()) -> {ok, binary() | [map()]} | error.
 output(Value) when is_binary(Value) ->
     case text(Value) of
@@ -1237,6 +1277,8 @@ output(Values) when is_list(Values) ->
 output(_) ->
     error.
 
+%% Check the shape of a structured tool output block.
+-spec output_block(openai_request:json_value() | undefined) -> boolean().
 output_block(#{<<"type">> := <<"input_audio">>} = Part) ->
     maps:keys(Part) --
         [<<"type">>, <<"audio_url">>, <<"file_id">>, <<"format">>, <<"prompt_cache_breakpoint">>] =:=
@@ -1302,6 +1344,8 @@ output_block(#{<<"type">> := Kind} = Block) ->
 output_block(_) ->
     false.
 
+%% Verify the cache reference before including it in the request.
+-spec valid_cache(openai_request:json_value() | undefined) -> boolean().
 valid_cache(null) ->
     true;
 valid_cache(#{<<"mode">> := <<"explicit">>} = Cache) ->
@@ -1310,6 +1354,8 @@ valid_cache(#{<<"mode">> := <<"explicit">>} = Cache) ->
 valid_cache(_) ->
     false.
 
+%% Check the audio source against the declared input representation.
+-spec audio_source(error | {ok, term()}, error | {ok, term()}, term()) -> boolean().
 audio_source({ok, ID}, error, Format) ->
     nonblank(ID) andalso audio_format(undefined, Format, undefined);
 audio_source(error, {ok, <<"data:", Rest/binary>>}, Format) when
@@ -1340,6 +1386,8 @@ audio_source(error, {ok, <<"data:", Rest/binary>>}, Format) when
 audio_source(_, _, _) ->
     false.
 
+%% Validate format options for the selected audio representation.
+-spec audio_format(undefined | binary(), term(), undefined | integer()) -> boolean().
 audio_format(undefined, absent, _) ->
     true;
 audio_format(Mime, absent, _) ->
@@ -1354,11 +1402,15 @@ audio_format(_, #{<<"type">> := Type} = Format, _) ->
 audio_format(_, _, _) ->
     false.
 
+%% Recognize formats that already carry container metadata.
+-spec container_format(openai_request:json_value() | undefined) -> boolean().
 container_format(Type) ->
     lists:member(Type, [
         <<"audio/wav">>, <<"audio/mpeg">>, <<"audio/mp4">>, <<"audio/webm">>, <<"audio/ogg">>
     ]).
 
+%% Check the content parts of a prior conversation message.
+-spec message_parts(openai_request:json_value() | undefined) -> boolean().
 message_parts(Parts) when is_list(Parts) ->
     lists:all(
         fun
@@ -1374,6 +1426,8 @@ message_parts(Parts) when is_list(Parts) ->
 message_parts(_) ->
     false.
 
+%% Verify that the terminal item is suitable for history.
+-spec final_item(openai_request:json_value() | undefined) -> boolean().
 final_item(#{<<"type">> := <<"message">>} = Item) ->
     maps:get(<<"phase">>, Item, null) =/= <<"commentary">>;
 final_item(#{<<"type">> := Kind}) ->
@@ -1381,6 +1435,8 @@ final_item(#{<<"type">> := Kind}) ->
 final_item(_) ->
     false.
 
+%% Validate the action recorded by a web search item.
+-spec web_action(openai_request:json_value() | undefined) -> boolean().
 web_action(#{<<"type">> := <<"search">>} = Action) ->
     optional_text(maps:get(<<"query">>, Action, null)) andalso
         (not maps:is_key(<<"queries">>, Action) orelse text_list(maps:get(<<"queries">>, Action))) andalso
@@ -1405,6 +1461,8 @@ web_action(#{<<"type">> := <<"find_in_page">>, <<"url">> := URL, <<"pattern">> :
 web_action(_) ->
     false.
 
+%% Check a retained file search match.
+-spec file_search_result(openai_request:json_value() | undefined) -> boolean().
 file_search_result(Value) when is_map(Value) ->
     lists:all(
         fun(Key) ->
@@ -1429,6 +1487,8 @@ file_search_result(Value) when is_map(Value) ->
 file_search_result(_) ->
     false.
 
+%% Validate a code interpreter result block.
+-spec code_output(openai_request:json_value() | undefined) -> boolean().
 code_output(#{<<"type">> := <<"logs">>, <<"logs">> := Logs}) ->
     text(Logs);
 code_output(#{<<"type">> := <<"image">>, <<"url">> := URL}) ->
@@ -1436,6 +1496,8 @@ code_output(#{<<"type">> := <<"image">>, <<"url">> := URL}) ->
 code_output(_) ->
     false.
 
+%% Check image fields and their source selection.
+-spec image_fields(#{binary() => term()}) -> boolean().
 image_fields(Item) ->
     optional_text(maps:get(<<"revised_prompt">>, Item, null)) andalso
         optional_text(maps:get(<<"size">>, Item, null)) andalso
@@ -1452,6 +1514,7 @@ image_fields(Item) ->
             null, <<"low">>, <<"medium">>, <<"high">>, <<"xhigh">>, <<"max">>, <<"auto">>
         ]).
 
+-doc "Require a correctly shaped observation before continuing.".
 -spec observation([map()]) -> boolean().
 observation(History) ->
     lists:any(
@@ -1473,6 +1536,7 @@ observation(History) ->
         History
     ).
 
+-doc "Check a plain value for the accepted wire representation.".
 -spec plain(term()) -> boolean().
 plain(Value) when is_binary(Value) ->
     text(Value);
@@ -1490,42 +1554,60 @@ plain(Value) when is_map(Value) ->
 plain(_) ->
     false.
 
+-doc "Require well-formed text before encoding.".
 -spec text(term()) -> boolean().
 text(Value) when is_binary(Value) ->
     is_binary(unicode:characters_to_binary(Value, utf8, utf8));
 text(_) ->
     false.
 
+%% Reject empty or whitespace-only input.
+-spec nonblank(openai_request:json_value() | undefined) -> boolean().
 nonblank(Value) ->
     text(Value) andalso string:trim(Value) =/= <<>>.
 
+%% Permit absent text or a valid text value.
+-spec optional_text(openai_request:json_value() | undefined) -> boolean().
 optional_text(null) ->
     true;
 optional_text(Value) ->
     text(Value).
 
+%% Validate every member of a text collection.
+-spec text_list(openai_request:json_value() | undefined) -> boolean().
 text_list(Value) ->
     is_list(Value) andalso lists:all(fun text/1, Value).
 
+%% Reject duplicate identifiers before dispatch.
+-spec unique([binary()]) -> boolean().
 unique(Values) ->
     length(Values) =:= length(lists:usort(Values)).
 
+%% Check the lower bound of an integer option.
+-spec integer(openai_request:json_value(), 0 | 1) -> boolean().
 integer(Value, Min) ->
     is_integer(Value) andalso Value >= Min andalso Value =< ?MAX_INTEGER.
 
+%% Stop validation when a required condition fails.
+-spec need(true) -> ok.
 need(true) ->
     ok;
 need(false) ->
     throw(runner_invalid_argument).
 
+%% Associate a failed condition with its public diagnostic.
+-spec require(boolean(), atom(), map()) -> ok.
 require(true, _, _) ->
     ok;
 require(false, Kind, State) ->
     fail(Kind, State).
 
+-doc "Raise the selected preflight error without private callback data.".
 -spec fail(atom() | {request_failed | tool_failed, openai:error()}, map()) -> no_return().
 fail(Kind, State) ->
     throw({runner_error, Kind, State}).
 
+%% Reject malformed runner input before execution.
+-spec invalid() -> {error, #{kind := invalid_argument, message := <<_:272>>}}.
 invalid() ->
     {error, #{kind => invalid_argument, message => <<"Invalid Responses runner arguments">>}}.

@@ -20,6 +20,7 @@
 
 -export_type([handle/0, records/0]).
 
+-doc "Client-bound tool registration. Only the matching helper may admit or close it.".
 -opaque handle() :: #{client := openai:client(), ref := reference(), kind := atom()}.
 
 -type entry() :: #{
@@ -41,16 +42,19 @@
         }
 }.
 
+-doc "Tool registrations and outstanding operations owned by the client context.".
 -type records() :: #{
     entries := #{reference() => entry()}, monitors := #{reference() => reference()}
 }.
 
 -type failure() :: {error, openai:error()}.
 
+-doc "Initialize the per-client table of tool handles and active operations.".
 -spec new_records() -> #{entries := #{}, monitors := #{}}.
 new_records() ->
     #{entries => #{}, monitors => #{}}.
 
+-doc "Register a handle with its client context and retain the borrowed definition.".
 -spec new(openai:client(), atom(), map()) -> {ok, handle()} | failure().
 new(Client, Kind, Data) when is_atom(Kind), is_map(Data) ->
     case call(Client, {new, Kind, Data}) of
@@ -60,12 +64,14 @@ new(Client, Kind, Data) when is_atom(Kind), is_map(Data) ->
 new(_, _, _) ->
     failure(invalid_argument).
 
+-doc "Check the expected kind before reserving an idle handle for the caller.".
 -spec enter(handle(), atom()) -> {ok, reference(), map()} | failure().
 enter(#{client := Client, ref := Ref, kind := Kind}, Kind) when is_reference(Ref), is_atom(Kind) ->
     call(Client, {enter, Ref, Kind});
 enter(_, _) ->
     failure(invalid_argument).
 
+-doc "Release the matching admission and finish any draining close.".
 -spec finish(handle(), reference(), map()) -> ok | failure().
 finish(#{client := Client, ref := Ref}, Token, Data) when is_reference(Ref), is_reference(Token) ->
     call(Client, {finish, Ref, Token, Data});
@@ -74,10 +80,12 @@ finish(_, _, _) ->
 
 %% Cursor state and workers live in the existing context record. These internal
 %% messages contain values only; the coordinator never executes a user callback.
+-doc "Attach owner-bound pull state to the active admission.".
 -spec cursor(handle(), reference(), map()) -> term().
 cursor(Handle, Token, State) ->
     cursor_call(Handle, Token, {start, State}).
 
+-doc "Send a cursor operation using its admission token.".
 -spec cursor_call(handle(), reference(), term()) -> term().
 cursor_call(#{client := Client, ref := Ref, kind := responses_runner}, Token, Action) when
     is_reference(Token)
@@ -86,16 +94,19 @@ cursor_call(#{client := Client, ref := Ref, kind := responses_runner}, Token, Ac
 cursor_call(_, _, _) ->
     failure(invalid_argument).
 
+-doc "Monitor a worker under the current operation's lifetime.".
 -spec attach_worker(handle(), reference(), pid()) -> term().
 attach_worker(Handle, Token, Worker) ->
     cursor_call(Handle, Token, {worker, Worker}).
 
+-doc "Check handle kind and prevent new work while active operations drain.".
 -spec close(handle(), atom()) -> {ok, #{status := closed | draining}} | failure().
 close(#{client := Client, ref := Ref, kind := Kind}, Kind) when is_reference(Ref), is_atom(Kind) ->
     call(Client, {close, Ref, Kind});
 close(_, _) ->
     failure(invalid_argument).
 
+-doc "Reject a mismatched or malformed handle before accessing its context.".
 -spec validate(handle(), atom()) -> ok | failure().
 validate(#{client := Client, ref := Ref, kind := Kind}, Kind) when
     is_reference(Ref), is_atom(Kind)
@@ -106,6 +117,7 @@ validate(_, _) ->
 
 %% Audio workers use the same context records and monitor index as runners.
 %% The expected kind comes from the public helper, never from an untrusted handle.
+-doc "Check the active audio operation and its worker before further input.".
 -spec audio_operation(handle(), audio_input | audio_player, term()) -> term().
 audio_operation(#{client := Client, ref := Ref, kind := Kind}, Kind, Action) when
     Kind =:= audio_input; Kind =:= audio_player
@@ -114,6 +126,7 @@ audio_operation(#{client := Client, ref := Ref, kind := Kind}, Kind, Action) whe
 audio_operation(_, _, _) ->
     failure(invalid_argument).
 
+%% Forward a tool lifecycle operation to the shared client context.
 -spec call(openai:client(), term()) -> term().
 call(Client, Request) ->
     case openai_client:http_target(Client) of
@@ -129,6 +142,7 @@ call(Client, Request) ->
 
 %% Closed entries are removed. A well-shaped absent handle is stale/closed;
 %% retaining a tombstone is unnecessary because it can never admit work.
+-doc "Serialize handle admission, close and worker changes in the client.".
 -spec dispatch(term(), pid(), records()) -> {term(), records()}.
 dispatch({new, Kind, Data}, _, #{entries := Entries} = Records) when is_atom(Kind), is_map(Data) ->
     Ref = make_ref(),
@@ -262,6 +276,9 @@ dispatch({cursor, Ref, Token, Action}, Owner, #{entries := Entries} = Records) -
 dispatch(_, _, Records) ->
     {failure(invalid_argument), Records}.
 
+%% Apply a cursor command only to the current operation.
+-spec cursor_action(term(), #{ref := reference(), entry := entry(), atom() => term()}, records()) ->
+    {ok | {ok, term()} | failure(), records()}.
 cursor_action({start, State}, Identity, Records) when is_map(State) ->
     #{entry := #{active := Active}} = Identity,
     case maps:is_key(cursor, Active) of
@@ -343,9 +360,14 @@ cursor_action(
 cursor_action(_, _, Records) ->
     {failure(invalid_argument), Records}.
 
+%% Store the next cursor generation and return its reply.
+-spec cursor_reply(
+    ok | {ok, term()}, map(), #{ref := reference(), entry := entry(), atom() => term()}, records()
+) -> {ok | {ok, term()}, records()}.
 cursor_reply(Reply, Active, #{ref := Ref, entry := Entry}, #{entries := Entries} = Records) ->
     {Reply, Records#{entries := Entries#{Ref := Entry#{active := Active}}}}.
 
+-doc "Reconcile handle records when a monitored owner or worker exits.".
 -spec down(reference(), records()) -> records().
 down(Monitor, #{entries := Entries, monitors := Monitors} = Records) ->
     case maps:take(Monitor, Monitors) of
@@ -387,6 +409,7 @@ down(Monitor, #{entries := Entries, monitors := Monitors} = Records) ->
             end
     end.
 
+-doc "Check whether a draining operation still has attached workers.".
 -spec has_workers(records()) -> boolean().
 has_workers(#{entries := Entries}) ->
     lists:any(
@@ -399,6 +422,7 @@ has_workers(#{entries := Entries}) ->
         maps:values(Entries)
     ).
 
+-doc "Collect operation owners whose work must be cancelled.".
 -spec cancelled_owners(records()) -> [pid()].
 cancelled_owners(#{entries := Entries}) ->
     lists:append([
@@ -412,6 +436,7 @@ cancelled_owners(#{entries := Entries}) ->
      || #{active := Active} <- maps:values(Entries), is_map(Active)
     ]).
 
+-doc "Associate outstanding requests with the selected tool operation.".
 -spec request_scopes(pid(), records()) -> [reference()].
 request_scopes(Owner, #{entries := Entries}) ->
     [
@@ -423,6 +448,7 @@ request_scopes(Owner, #{entries := Entries}) ->
             lists:member(Owner, maps:values(maps:get(workers, Active, #{})))
     ].
 
+-doc "Collect request scopes affected by cancellation.".
 -spec cancelled_scopes(records()) -> [reference()].
 cancelled_scopes(#{entries := Entries}) ->
     [
@@ -433,6 +459,7 @@ cancelled_scopes(#{entries := Entries}) ->
         maps:get(stepping, Active, false) orelse maps:get(orphaned, Active, false)
     ].
 
+-doc "Find scoped requests belonging to a terminated owner.".
 -spec owner_down_scopes(reference(), records()) -> [reference()].
 owner_down_scopes(Monitor, #{entries := Entries, monitors := Monitors}) ->
     case maps:find(Monitor, Monitors) of
@@ -447,12 +474,14 @@ owner_down_scopes(Monitor, #{entries := Entries, monitors := Monitors}) ->
             []
     end.
 
+%% Construct a lifecycle failure without private handle data.
 -spec failure(invalid_argument | busy | closed | not_owner | cancelled) -> failure().
 failure(Kind) ->
     {error, #{kind => Kind, message => <<"Tool handle is unavailable for this operation">>}}.
 
 %% Rotate only between logical steps, never between HTTP retries. Existing
 %% ordered header merging decides whether an effective key exists at all.
+-doc "Attach the current operation scope to request options for cancellation.".
 -spec request_options(openai:client(), openai_request:resource_options(), non_neg_integer()) ->
     {ok, openai_request:resource_options()} | failure().
 request_options(_, Options, 0) ->
