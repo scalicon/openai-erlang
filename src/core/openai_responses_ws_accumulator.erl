@@ -148,8 +148,12 @@ get_final_response(#{'$openai_responses_ws_accumulator' := true, final := Respon
 get_final_response(_) ->
     {error, error_value(invalid_argument)}.
 
+%% The accumulated map shape also covers the empty state inside this module.
+%% Repeating the overlapping opaque union across private calls makes OTP 27
+%% Dialyzer repeatedly intersect both variants at each event branch.
+
 %% Apply one event to the bound response without modifying earlier snapshots.
--spec event(term(), map(), state()) -> state().
+-spec event(term(), map(), accumulated_state()) -> accumulated_state().
 event(<<"response.output_text.annotation.added">>, Data, State) ->
     annotation(Data, State);
 event(Kind, Data, State) ->
@@ -216,7 +220,7 @@ terminal(Kind) ->
     lists:member(Kind, [<<"response.completed">>, <<"response.failed">>, <<"response.incomplete">>]).
 
 %% Record the response identity, snapshot and terminal outcome.
--spec response_event(binary(), map(), state()) -> accumulated_state().
+-spec response_event(binary(), map(), accumulated_state()) -> accumulated_state().
 response_event(Kind, Data, State) ->
     Terminal = terminal(Kind),
     try
@@ -269,7 +273,7 @@ response_event(Kind, Data, State) ->
     end.
 
 %% Merge an incremental event into its output item.
--spec progress(binary(), map(), state()) -> state().
+-spec progress(binary(), map(), accumulated_state()) -> accumulated_state().
 progress(Kind, Data, State) ->
     Index = index(Data, <<"output_index">>),
     case lists:member(Kind, [<<"response.output_item.added">>, <<"response.output_item.done">>]) of
@@ -281,7 +285,8 @@ progress(Kind, Data, State) ->
     end.
 
 %% Resolve item and part positions before applying a delta.
--spec progress_fields(binary(), map(), non_neg_integer(), state()) -> state().
+-spec progress_fields(binary(), map(), non_neg_integer(), accumulated_state()) ->
+    accumulated_state().
 progress_fields(Kind, Data, Index, State) ->
     Value =
         case Kind of
@@ -603,7 +608,7 @@ seed_item(_, _, Item) ->
     Item.
 
 %% Attach an annotation to the indexed content part.
--spec annotation(map(), state()) -> state().
+-spec annotation(map(), accumulated_state()) -> accumulated_state().
 annotation(
     Data,
     #{bound := Bound, terminal := Terminal, error := Error, stream := Stream, output := Items} =
@@ -705,7 +710,7 @@ value_key(<<"delta">>, _) -> <<"delta">>;
 value_key(<<"done">>, Key) -> Key.
 
 %% Apply structured progress to the referenced output slot.
--spec rich(binary(), rich_event(), map(), state()) -> state().
+-spec rich(binary(), rich_event(), map(), accumulated_state()) -> accumulated_state().
 rich(Kind, Spec, Data, #{output := Items} = State) ->
     Index = index(Data, <<"output_index">>),
     ID =
@@ -723,7 +728,7 @@ rich(Kind, Spec, Data, #{output := Items} = State) ->
     end.
 
 %% Update an item or one of its nested parts from the event.
--spec rich_item(rich_event(), map(), item(), state()) -> item().
+-spec rich_item(rich_event(), map(), item(), accumulated_state()) -> item().
 rich_item({status, _, Status}, _, #{data := Raw} = Item, _) ->
     Item#{data := Raw#{<<"status">> => Status}};
 rich_item({text, _, Field, Operation, Key, IndexKey}, Data, #{rich := Rich} = Item, _) ->
@@ -879,7 +884,7 @@ replace(Values, Position, Value, Append) ->
         ].
 
 %% Index the response's existing item shells before merging progress.
--spec index_shells(state()) -> state().
+-spec index_shells(accumulated_state()) -> accumulated_state().
 index_shells(#{output := Items} = State) ->
     Counts = lists:foldl(
         fun({_Index, Item}, Acc) ->
@@ -1084,7 +1089,7 @@ project_parts(Data, Key, Parts) ->
     end.
 
 %% Bind the accumulator to the response and stream identifiers.
--spec bind(map(), state()) -> accumulated_state().
+-spec bind(map(), accumulated_state()) -> accumulated_state().
 bind(Data, State) -> State#{bound := true, stream := maps:get(<<"stream_id">>, Data, null)}.
 %% Detect a response that has already left the active stream.
 -spec retired(item(), null | binary()) -> boolean().

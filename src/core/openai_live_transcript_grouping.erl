@@ -392,7 +392,7 @@ finish_turn(Turn, Reason, State) ->
     {Events, New}.
 
 %% Produce an update for the active turn when available.
--spec emit_current(state()) -> {[update()], state()}.
+-spec emit_current(state()) -> {[#{binary() => binary() | integer() | null}], state()}.
 emit_current(#{current := Current} = State) ->
     {Turn, Events, New} = emit_turn(Current, State),
     {Events, New#{current := Turn}}.
