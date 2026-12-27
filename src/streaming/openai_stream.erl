@@ -39,7 +39,7 @@
         raw
         | responses
         | chat
-        | {media, transcription_event | image_gen_event | image_edit_event}
+        | {media, completion | transcription_event | image_gen_event | image_edit_event}
         | {resource, openai_response:resource_mode()}
         | agents,
     metadata := openai_response:metadata(),
@@ -69,7 +69,7 @@ as_chat(Stream) ->
 
 %% Configure media events for the requested output format.
 -doc false.
--spec as_media(stream(), transcription_event | image_gen_event | image_edit_event) ->
+-spec as_media(stream(), completion | transcription_event | image_gen_event | image_edit_event) ->
     stream().
 as_media(Stream, Mode) ->
     Stream#{kind := {media, Mode}}.

@@ -10,11 +10,11 @@ HTTP Clients can observe retries and completed calls. A derived Client can bound
 
 Responses WebSocket connections support content part buffers. Token pagination can continue through an empty page when the server supplies both a positive continuation flag and a next token.
 
-### Breaking changes
+### Deprecated APIs
 
-The deprecated-endpoint release policy removes 14 HTTP operations and their public resource functions. The extra `permissions:retrieve/3,4` alias is removed with its shared list endpoint. No hidden redirect, replacement request or runtime warning is introduced.
+The 14 operations below retain their 0.1.0 signatures and public types, including the checkpoint permissions `retrieve/3,4` alias. All 30 exported arities carry Erlang deprecation attributes. Calls still target their original routes without runtime warnings or automatic redirects. See [Deprecated APIs](API.md#deprecated-apis).
 
-| Removed endpoint | Removed Erlang functions |
+| Deprecated endpoint | Retained Erlang functions |
 |---|---|
 | `POST /completions` | `openai_completions:create/2,3` |
 | `POST /fine_tuning/alpha/graders/run` | `openai_fine_tuning_alpha_graders:run/2,3` |

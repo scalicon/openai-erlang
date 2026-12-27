@@ -53,7 +53,7 @@ images, Agents, Realtime WebSockets and organization administration.
 - [Official OpenAI OpenAPI specification](https://github.com/openai/openai-openapi).
 - [Erlang API](docs/API.md): direct resource operations and common SDK APIs.
 - [Public helpers](docs/HELPERS.md): parsing, polling, upload and iteration workflows.
-- [Release notes for 0.2.0](docs/RELEASE_NOTES.md#020) cover the Python v3.76.1 update, new resources and removed operations.
+- [Release notes for 0.2.0](docs/RELEASE_NOTES.md#020) cover the Python v3.76.1 update, new resources and deprecated APIs.
 - [Detailed contracts](docs/CONTRACTS.md): authentication, transport,
   serialization, lifecycle and limitations.
 - [Python → Erlang API mapping](docs/PYTHON-ERLANG-API-MAPPING.md): resource
@@ -201,8 +201,7 @@ other outcomes. Additional SDK-specific examples use the same Client:
 Polling/upload helpers can make multiple requests and do not roll back remote
 uploads. Ordinary Responses/Chat calls expose tool calls without executing them;
 Agents helpers invoke only explicitly registered handlers.
-Deprecated endpoints are excluded under the release policy described in the
-[release notes](docs/RELEASE_NOTES.md#010-scope--deprecated-api-exclusion).
+See [Deprecated APIs](#deprecated-apis) for the compatibility surface.
 Admin methods use `admin_api_key` / `OPENAI_ADMIN_KEY`; an admin-only Client is
 allowed. An admin key is not a fallback for ordinary bearer-only resources.
 
@@ -1241,6 +1240,16 @@ access are controlled by OpenAI.
 
 Erlang/OTP 27 or later, including the built-in `json` module. The CI matrix is
 OTP 27/28/29. The SDK repository's development commands use rebar3.
+
+## Deprecated APIs
+
+> [!WARNING]
+> OpenAI has deprecated legacy Completions and Fine-Tuning. This SDK retains
+> both for compatibility with 0.1.0 and OpenAI-compatible providers.
+> Availability depends on the provider.
+
+For new OpenAI integrations, use Responses instead of legacy Completions.
+See [Deprecated APIs](docs/API.md#deprecated-apis) for signatures and migration guidance.
 
 ## Contributing
 

@@ -12,7 +12,7 @@ Implementation, local/reference checks and positive live coverage are distinct.
 ## Contents
 
 - [Reference scope and OpenAPI differences](#reference-scope-and-openapi-differences)
-- [Excluded deprecated API](#excluded-deprecated-api)
+- [Deprecated API policy](#deprecated-api-policy)
 - [Lifetime, ownership and cleanup](#lifetime-ownership-and-cleanup)
 - [Configuration and precedence](#configuration-and-precedence)
 - [Requests, URLs and transport security](#requests-urls-and-transport-security)
@@ -41,8 +41,7 @@ The OpenAPI column below records an earlier snapshot (SHA-256
 `dafa58d27d20c67c4c479a463599929a386cbf11bb2a04ec91f073a10abab944`).
 The static comparison covered 224 explicitly enumerated operations, not every
 public API, nested schema or response contract. It is not a full OpenAPI audit
-or a claim of complete conformance. The [deprecated API exclusion](RELEASE_NOTES.md)
-is a separate release-scope decision.
+or a claim of complete conformance. See [Deprecated APIs](API.md#deprecated-apis) for retained operations.
 
 | Erlang method / field | Reviewed OpenAPI snapshot | Pinned Python 3.76.1 | Current Erlang contract |
 |---|---|---|---|
@@ -1221,9 +1220,11 @@ proves cancellation of already queued deliveries. Endpoint registration, update,
 rotation and deletion require explicit application intent; there is no automatic
 remote rollback. Endpoint list is cursor-paginated; event-type discovery is not.
 
-## Excluded deprecated API
+## Deprecated API policy
 
-Legacy Completions and self-serve fine-tuning operations are excluded from the current public API under the deprecated-endpoint release policy. Their removal is a breaking change from the published API; see the [exact removed functions and routes](RELEASE_NOTES.md#020). Shared CompletionUsage and passive webhook schemas remain supported where used by active APIs. Existing Evals, Videos, Assistants and retired beta Realtime exclusions also remain in force. Generic HTTP access does not provide resource-specific replacement helpers or guarantee remote service availability.
+[Legacy Completions and Fine-Tuning](API.md#deprecated-apis) retain their 0.1.0 functions, including the non-paginated permissions alias. Erlang deprecation attributes provide compile-time diagnostics. The SDK neither redirects these calls nor logs runtime warnings. Deprecation alone does not require removal. If upstream removes a method, compatibility and provider support are assessed separately.
+
+The existing exclusions for Evals, Videos, Assistants, Threads and retired beta Realtime remain in effect.
 
 ## Raw Realtime WebSockets
 

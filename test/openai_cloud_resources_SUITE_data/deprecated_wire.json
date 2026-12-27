@@ -1,0 +1,301 @@
+[
+  {
+    "resource": "completions",
+    "method": "create",
+    "params": {
+      "model": "fixture",
+      "prompt": "Hello",
+      "max_tokens": 5,
+      "stop": null,
+      "echo": false
+    },
+    "verb": "POST",
+    "path": "/v1/completions",
+    "query": {},
+    "body": {
+      "model": "fixture",
+      "prompt": "Hello",
+      "echo": false,
+      "max_tokens": 5,
+      "stop": null
+    },
+    "auth": "Bearer fake",
+    "header": "compat"
+  },
+  {
+    "resource": "fine_tuning.alpha.graders",
+    "method": "run",
+    "params": {
+      "grader": {
+        "type": "string_check",
+        "name": "check",
+        "operation": "eq",
+        "input": "x",
+        "reference": "x"
+      },
+      "model_sample": "x"
+    },
+    "verb": "POST",
+    "path": "/v1/fine_tuning/alpha/graders/run",
+    "query": {},
+    "body": {
+      "grader": {
+        "type": "string_check",
+        "name": "check",
+        "operation": "eq",
+        "input": "x",
+        "reference": "x"
+      },
+      "model_sample": "x"
+    },
+    "auth": "Bearer fake",
+    "header": "compat"
+  },
+  {
+    "resource": "fine_tuning.alpha.graders",
+    "method": "validate",
+    "params": {
+      "grader": {
+        "type": "string_check",
+        "name": "check",
+        "operation": "eq",
+        "input": "x",
+        "reference": "x"
+      }
+    },
+    "verb": "POST",
+    "path": "/v1/fine_tuning/alpha/graders/validate",
+    "query": {},
+    "body": {
+      "grader": {
+        "type": "string_check",
+        "name": "check",
+        "operation": "eq",
+        "input": "x",
+        "reference": "x"
+      }
+    },
+    "auth": "Bearer fake",
+    "header": "compat"
+  },
+  {
+    "resource": "fine_tuning.checkpoints.permissions",
+    "method": "create",
+    "params": {
+      "fine_tuned_model_checkpoint": "fixture",
+      "project_ids": [
+        "proj"
+      ]
+    },
+    "verb": "POST",
+    "path": "/v1/fine_tuning/checkpoints/fixture/permissions",
+    "query": {},
+    "body": {
+      "project_ids": [
+        "proj"
+      ]
+    },
+    "auth": "Bearer fake",
+    "header": "compat"
+  },
+  {
+    "resource": "fine_tuning.checkpoints.permissions",
+    "method": "list",
+    "params": {
+      "fine_tuned_model_checkpoint": "fixture",
+      "after": "previous",
+      "limit": 2,
+      "order": "asc",
+      "project_id": "proj"
+    },
+    "verb": "GET",
+    "path": "/v1/fine_tuning/checkpoints/fixture/permissions",
+    "query": {
+      "after": "previous",
+      "limit": "2",
+      "order": "asc",
+      "project_id": "proj"
+    },
+    "body": null,
+    "auth": "Bearer fake",
+    "header": "compat"
+  },
+  {
+    "resource": "fine_tuning.checkpoints.permissions",
+    "method": "retrieve",
+    "params": {
+      "fine_tuned_model_checkpoint": "fixture",
+      "after": "previous",
+      "limit": 2,
+      "order": "asc",
+      "project_id": "proj"
+    },
+    "verb": "GET",
+    "path": "/v1/fine_tuning/checkpoints/fixture/permissions",
+    "query": {
+      "after": "previous",
+      "limit": "2",
+      "order": "asc",
+      "project_id": "proj"
+    },
+    "body": null,
+    "auth": "Bearer fake",
+    "header": "compat"
+  },
+  {
+    "resource": "fine_tuning.checkpoints.permissions",
+    "method": "delete",
+    "params": {
+      "fine_tuned_model_checkpoint": "fixture",
+      "permission_id": "perm"
+    },
+    "verb": "DELETE",
+    "path": "/v1/fine_tuning/checkpoints/fixture/permissions/perm",
+    "query": {},
+    "body": null,
+    "auth": "Bearer fake",
+    "header": "compat"
+  },
+  {
+    "resource": "fine_tuning.jobs",
+    "method": "create",
+    "params": {
+      "model": "fixture",
+      "training_file": "file",
+      "seed": 0,
+      "suffix": null,
+      "method": {
+        "type": "supervised",
+        "supervised": {
+          "hyperparameters": {
+            "n_epochs": 2
+          }
+        }
+      }
+    },
+    "verb": "POST",
+    "path": "/v1/fine_tuning/jobs",
+    "query": {},
+    "body": {
+      "model": "fixture",
+      "training_file": "file",
+      "method": {
+        "type": "supervised",
+        "supervised": {
+          "hyperparameters": {
+            "n_epochs": 2
+          }
+        }
+      },
+      "seed": 0,
+      "suffix": null
+    },
+    "auth": "Bearer fake",
+    "header": "compat"
+  },
+  {
+    "resource": "fine_tuning.jobs",
+    "method": "list",
+    "params": {
+      "after": "previous",
+      "limit": 2
+    },
+    "verb": "GET",
+    "path": "/v1/fine_tuning/jobs",
+    "query": {
+      "after": "previous",
+      "limit": "2"
+    },
+    "body": null,
+    "auth": "Bearer fake",
+    "header": "compat"
+  },
+  {
+    "resource": "fine_tuning.jobs",
+    "method": "retrieve",
+    "params": {
+      "fine_tuning_job_id": "fixture"
+    },
+    "verb": "GET",
+    "path": "/v1/fine_tuning/jobs/fixture",
+    "query": {},
+    "body": null,
+    "auth": "Bearer fake",
+    "header": "compat"
+  },
+  {
+    "resource": "fine_tuning.jobs",
+    "method": "cancel",
+    "params": {
+      "fine_tuning_job_id": "fixture"
+    },
+    "verb": "POST",
+    "path": "/v1/fine_tuning/jobs/fixture/cancel",
+    "query": {},
+    "body": null,
+    "auth": "Bearer fake",
+    "header": "compat"
+  },
+  {
+    "resource": "fine_tuning.jobs",
+    "method": "pause",
+    "params": {
+      "fine_tuning_job_id": "fixture"
+    },
+    "verb": "POST",
+    "path": "/v1/fine_tuning/jobs/fixture/pause",
+    "query": {},
+    "body": null,
+    "auth": "Bearer fake",
+    "header": "compat"
+  },
+  {
+    "resource": "fine_tuning.jobs",
+    "method": "resume",
+    "params": {
+      "fine_tuning_job_id": "fixture"
+    },
+    "verb": "POST",
+    "path": "/v1/fine_tuning/jobs/fixture/resume",
+    "query": {},
+    "body": null,
+    "auth": "Bearer fake",
+    "header": "compat"
+  },
+  {
+    "resource": "fine_tuning.jobs",
+    "method": "list_events",
+    "params": {
+      "fine_tuning_job_id": "fixture",
+      "after": "previous",
+      "limit": 2
+    },
+    "verb": "GET",
+    "path": "/v1/fine_tuning/jobs/fixture/events",
+    "query": {
+      "after": "previous",
+      "limit": "2"
+    },
+    "body": null,
+    "auth": "Bearer fake",
+    "header": "compat"
+  },
+  {
+    "resource": "fine_tuning.jobs.checkpoints",
+    "method": "list",
+    "params": {
+      "fine_tuning_job_id": "fixture",
+      "after": "previous",
+      "limit": 2
+    },
+    "verb": "GET",
+    "path": "/v1/fine_tuning/jobs/fixture/checkpoints",
+    "query": {
+      "after": "previous",
+      "limit": "2"
+    },
+    "body": null,
+    "auth": "Bearer fake",
+    "header": "compat"
+  }
+]

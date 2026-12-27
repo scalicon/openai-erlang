@@ -6,11 +6,11 @@
 -include_lib("stdlib/include/assert.hrl").
 
 -export([all/0, suite/0, init_per_testcase/2, end_per_testcase/2, methods/1, errors/1, validation/1]).
--export([parameters/1, signaling/1, limits_retry/1]).
+-export([parameters/1, signaling/1, completion_stream/1, limits_retry/1]).
 -export([capture_replay/1]).
 -export([path_escaping/1]).
 -export([schema_edges/1]).
--export([removed_resources/1]).
+-export([deprecated_resources/1]).
 
 all() ->
     [
@@ -19,11 +19,12 @@ all() ->
         validation,
         parameters,
         signaling,
+        completion_stream,
         limits_retry,
         capture_replay,
         path_escaping,
         schema_edges,
-        removed_resources
+        deprecated_resources
     ].
 
 suite() ->
@@ -37,18 +38,46 @@ init_per_testcase(_, Config) ->
 end_per_testcase(_, _) ->
     application:stop(openai).
 
--doc "Excluded deprecated resource modules/casts are absent; shared usage and passive webhook models remain usable.".
-removed_resources(_) ->
+-doc "Check every retained legacy arity and keep passive event models independent of credentials.".
+deprecated_resources(_) ->
     lists:foreach(
-        fun(Module) ->
-            ?assertEqual(non_existing, code:which(Module))
+        fun({Module, Functions}) ->
+            {module, Module} = code:ensure_loaded(Module),
+            Deprecated = proplists:get_all_values(deprecated, Module:module_info(attributes)),
+            Expected = lists:sort([
+                {Name, Arity}
+             || {Name, First} <- Functions, Arity <- [First, First + 1]
+            ]),
+            ?assertEqual(
+                Expected,
+                lists:sort([
+                    {Name, Arity}
+                 || {Name, Arity, Message} <- lists:append(Deprecated),
+                    is_list(Message),
+                    Message =/= []
+                ])
+            ),
+            lists:foreach(
+                fun({Name, Arity}) -> ?assert(erlang:function_exported(Module, Name, Arity)) end,
+                Expected
+            )
         end,
         [
-            openai_completions,
-            openai_fine_tuning_alpha_graders,
-            openai_fine_tuning_checkpoints_permissions,
-            openai_fine_tuning_jobs,
-            openai_fine_tuning_jobs_checkpoints
+            {openai_completions, [{create, 2}]},
+            {openai_fine_tuning_alpha_graders, [{run, 2}, {validate, 2}]},
+            {openai_fine_tuning_checkpoints_permissions, [
+                {create, 3}, {retrieve, 3}, {list, 3}, {delete, 2}
+            ]},
+            {openai_fine_tuning_jobs, [
+                {create, 2},
+                {retrieve, 2},
+                {list, 2},
+                {cancel, 2},
+                {pause, 2},
+                {resume, 2},
+                {list_events, 3}
+            ]},
+            {openai_fine_tuning_jobs_checkpoints, [{list, 3}]}
         ]
     ),
     CredentialCalls = atomics:new(1, []),
@@ -73,18 +102,7 @@ removed_resources(_) ->
                     [Mode, {raw, Mode}, {body, Mode}]
                 )
             end,
-            [
-                completion,
-                grader_run_response,
-                grader_validate_response,
-                permission_create_response,
-                permission_retrieve_response,
-                permission_list_response,
-                permission_delete_response,
-                fine_tuning_job,
-                fine_tuning_job_event,
-                fine_tuning_job_checkpoint
-            ]
+            [unsupported_completion, unsupported_fine_tuning]
         ),
         ?assertEqual(0, atomics:get(CredentialCalls, 1)),
         Event = #{
@@ -113,8 +131,7 @@ rows(Config) ->
             [
                 <<"openai_evals">>,
                 <<"openai_evals_runs">>,
-                <<"openai_evals_runs_output_items">>,
-                <<"openai_completions">>
+                <<"openai_evals_runs_output_items">>
             ]
         )
     ].
@@ -442,6 +459,53 @@ signaling(_) ->
         ?assertEqual(nomatch, binary:match(B, <<"original">>)),
         ?assertNotEqual(nomatch, binary:match(B, <<"false">>))
     end).
+
+-doc "Consume legacy SSE through normal, raw and Body cursors and verify terminal cleanup.".
+completion_stream(Config) ->
+    [Row] = [Entry || #{<<"module">> := <<"openai_completions">>} = Entry <- rows(Config)],
+    Resource = binary_to_existing_atom(maps:get(<<"module">>, Row)),
+    Bytes =
+        <<"data: {\"id\":\"c\",\"object\":\"text_completion\",\"choices\":[{\"text\":\"hello\",\"index\":0,\"finish_reason\":null}],\"created\":1,\"model\":\"fixture\"}\n\ndata: [DONE]\n\n">>,
+    lists:foreach(
+        fun(Kind) ->
+            with(
+                Row,
+                [step(#{<<"body">> => Bytes, <<"content_type">> => <<"text/event-stream">>})],
+                fun(Client) ->
+                    {ok, Container} = Resource:create(
+                        Client,
+                        #{model => <<"fixture">>, prompt => <<"hello">>, stream => true},
+                        options(Kind, Row)
+                    ),
+                    _ = observed(),
+                    Stream =
+                        case Kind of
+                            normal ->
+                                Container;
+                            _ ->
+                                {ok, ParsedStream} = parse_cursor(Kind, Container),
+                                {ok, ParsedStream} = parse_cursor(Kind, Container),
+                                ParsedStream
+                        end,
+                    {ok, Event} = openai_stream:next(Stream),
+                    ?assertEqual(<<"c">>, maps:get(<<"id">>, openai_response:to_map(Event))),
+                    ?assertEqual(eos, openai_stream:next(Stream)),
+                    ok = openai_stream:close(Stream),
+                    ?assertMatch({error, #{kind := closed}}, openai_stream:next(Stream)),
+                    case Kind of
+                        body -> ok = openai_body:release(Container);
+                        _ -> ok
+                    end
+                end
+            )
+        end,
+        [normal, raw, body]
+    ).
+
+parse_cursor(raw, Container) ->
+    openai_response:parse(Container);
+parse_cursor(body, Container) ->
+    openai_body:parse(Container).
 
 limits_retry(Config) ->
     Row = hd(rows(Config)),

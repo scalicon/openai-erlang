@@ -2385,10 +2385,6 @@ Composite IDs are typed maps, not positional tuples:
 ```erlang
 FileIDs = #{vector_store_id => <<"vs_example">>, file_id => <<"file_example">>},
 BatchIDs = #{vector_store_id => <<"vs_example">>, batch_id => <<"vsfb_example">>},
-PermissionIDs = #{
-    fine_tuned_model_checkpoint => <<"ft_checkpoint">>,
-    permission_id => <<"perm_example">>
-},
 {ok, RawResponse} = openai_vector_stores_files:retrieve(
     Client,
     FileIDs,
@@ -2672,3 +2668,103 @@ rejects invalid results without exposing callback data. An explicit proxy bypass
 the resolver. Copy cannot replace it. No macOS/Windows native discovery, PAC or
 WPAD integration is implied. Proxy values may contain credentials: do not log or
 persist snapshots, resolver results or Client configuration.
+
+## Deprecated APIs
+
+> [!WARNING]
+> OpenAI has deprecated these 14 operations. The SDK retains the public functions
+> and types from 0.1.0. A provider may reject a request even if the function is
+> present. Erlang may warn at compile time. The SDK does not redirect these calls.
+
+Each signature below also accepts a final `Options` map. Use a configured Client
+with bearer credentials. Supply documented parameter names as atoms or binaries,
+use `undefined` or `omit` to leave out a field and `null` for explicit JSON null
+where supported. Results are `{ok, Value}` or `{error, Error}`. The tables show
+the default value and the cast for `response_mode => {raw, Cast}` or
+`response_mode => {body, Cast}`. Parse raw results with `openai_response:parse/1`.
+Read or parse Body handles as their owner and release them with
+`openai_body:release/1`. See [lifetime and cleanup](CONTRACTS.md#lifetime-ownership-and-cleanup).
+
+### Legacy Completions
+
+`openai_completions:create(Client, Params)` sends `POST /completions`.
+Supply `model` and `prompt` (text, a list of texts, token IDs, lists of token IDs
+or null). Optional fields are `best_of`, `echo`, `frequency_penalty`, `logit_bias`,
+`logprobs`, `max_tokens`, `n`, `presence_penalty`, `seed`, `stop`, `stream`,
+`stream_options`, `suffix`, `temperature`, `top_p` and `user`. Stream options
+include `include_usage` and `include_obfuscation`.
+
+```erlang
+{ok, Completion} = openai_completions:create(Client, #{
+    model => Model, prompt => <<"Continue this sentence">>, max_tokens => 12
+}),
+Choices = maps:get(<<"choices">>, openai_response:to_map(Completion)).
+```
+
+The default is a buffered Response. With `stream => true`, consume the SSE Stream
+with `openai_stream:next/1` and close it with `openai_stream:close/1`. Both paths
+use cast `completion`. Parsing a streaming raw or Body result again returns the
+same cursor.
+
+The [pinned specification](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/api_reference/openapi.transformed.yml)
+records shutdown of the listed legacy base models. For new OpenAI applications,
+[migrate to Responses](https://developers.openai.com/api/docs/guides/migrate-to-responses).
+Use `input` for a text prompt and read `openai_response:output_text/1` or
+`response.output_text.delta` events. The legacy `suffix` has no direct equivalent.
+Token arrays and multiple prompts need application-specific conversion.
+
+### Fine-Tuning
+
+See the [OpenAI self-serve fine-tuning deprecation notice](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning).
+Check endpoint access and model support with your provider. There is no automatic
+substitution. IDs are binaries. For cursor pages, use `openai_page:has_next_page/1`
+and `openai_page:get_next_page/1` while the Client remains open.
+
+#### Jobs
+
+Use `openai_fine_tuning_jobs`. Job and event pages continue from the last item's ID.
+
+| Call | Parameters and route | Result / cast |
+|---|---|---|
+| `create(Client, Params)` | POST /fine_tuning/jobs. Required `model`, `training_file`. Optional `method`, `hyperparameters`, `integrations`, `metadata`, `seed`, `suffix`, `validation_file`. | Response / `fine_tuning_job` |
+| `list(Client, Params)` | GET /fine_tuning/jobs. Optional `'after'`, `limit`, `metadata`. | Page / `page` |
+| `retrieve(Client, JobID)` | GET /fine_tuning/jobs/{fine_tuning_job_id} | Response / `fine_tuning_job` |
+| `cancel(Client, JobID)` | POST /fine_tuning/jobs/{fine_tuning_job_id}/cancel | Response / `fine_tuning_job` |
+| `pause(Client, JobID)` | POST /fine_tuning/jobs/{fine_tuning_job_id}/pause | Response / `fine_tuning_job` |
+| `resume(Client, JobID)` | POST /fine_tuning/jobs/{fine_tuning_job_id}/resume | Response / `fine_tuning_job` |
+| `list_events(Client, JobID, Params)` | GET /fine_tuning/jobs/{fine_tuning_job_id}/events. Optional `'after'`, `limit`. | Page / `page` |
+
+#### Checkpoints
+
+`openai_fine_tuning_jobs_checkpoints:list(Client, JobID, Params)` sends
+`GET /fine_tuning/jobs/{fine_tuning_job_id}/checkpoints`. Optional `'after'`
+and `limit` select the page. The result is a cursor Page (cast `page`).
+
+#### Checkpoint permissions
+
+Use `openai_fine_tuning_checkpoints_permissions` and the base path
+`/fine_tuning/checkpoints/{fine_tuned_model_checkpoint}/permissions`.
+Both GET functions support `'after'`, `limit`, `order` and `project_id`.
+
+| Call | Operation | Result / cast |
+|---|---|---|
+| `create(Client, Checkpoint, Params)` | POST with required `project_ids` list | Single Page / `page` |
+| `list(Client, Checkpoint, Params)` | GET, continues from `last_id` | Cursor Page / `page` |
+| `retrieve(Client, Checkpoint, Params)` | GET alias without pagination | Response / `permission_retrieve_response` |
+| `delete(Client, IDs)` | DELETE with `/{permission_id}` appended. Supply `fine_tuned_model_checkpoint` and `permission_id` in the IDs map. | Response / `permission_delete_response` |
+
+```erlang
+{ok, Page} = openai_fine_tuning_checkpoints_permissions:list(
+    Client, Checkpoint, #{limit => 10, order => <<"asc">>}
+).
+```
+
+#### Alpha graders
+
+Use `openai_fine_tuning_alpha_graders`. Supply a grader map with its type and
+type-specific configuration.
+
+| Call | Parameters and route | Result / cast |
+|---|---|---|
+| `run(Client, Params)` | POST /fine_tuning/alpha/graders/run. Required `grader`, `model_sample`. Optional `item`. | Response / `grader_run_response` |
+| `validate(Client, Params)` | POST /fine_tuning/alpha/graders/validate. Required `grader`. | Response / `grader_validate_response` |

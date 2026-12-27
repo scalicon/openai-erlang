@@ -181,6 +181,15 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     | image_gen_event
     | image_edit_event
     | batch
+    | grader_run_response
+    | grader_validate_response
+    | permission_create_response
+    | permission_retrieve_response
+    | permission_list_response
+    | permission_delete_response
+    | fine_tuning_job
+    | fine_tuning_job_event
+    | fine_tuning_job_checkpoint
     | vector_store
     | vector_store_deleted
     | vector_store_search_response
@@ -188,6 +197,7 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     | vector_store_file_deleted
     | file_content_response
     | vector_store_file_batch
+    | completion
     | container_create_response
     | container_list_response
     | container_retrieve_response
@@ -354,6 +364,14 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
     | admin_workload_identity_providers_federation_rules_retrieve
     | admin_workload_identity_providers_federation_rules_update.
 
+%% Pinned GraderInputs array variants differ from singular score/label items.
+-define(GRADER_ARRAY_TYPES, [
+    {<<"input_text">>, {chat, <<"types.responses.response_input_text:ResponseInputText">>}},
+    {<<"output_text">>, {chat, <<"types.graders.grader_inputs:GraderInputItemOutputText">>}},
+    {<<"input_image">>, {chat, <<"types.graders.grader_inputs:GraderInputItemInputImage">>}},
+    {<<"input_audio">>, {chat, <<"types.responses.response_input_audio:ResponseInputAudio">>}}
+]).
+
 -define(RESOURCE_MODE(M),
     ((M) =:= embedding_response orelse (M) =:= embedding_response_explicit orelse
         (M) =:= file_object orelse (M) =:= file_deleted orelse (M) =:= model orelse
@@ -365,6 +383,15 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
         (M) =:= upload_part orelse (M) =:= transcription_event orelse (M) =:= image_gen_event orelse
         (M) =:= image_edit_event orelse
         (M) =:= batch orelse
+        (M) =:= grader_run_response orelse
+        (M) =:= grader_validate_response orelse
+        (M) =:= permission_create_response orelse
+        (M) =:= permission_retrieve_response orelse
+        (M) =:= permission_list_response orelse
+        (M) =:= permission_delete_response orelse
+        (M) =:= fine_tuning_job orelse
+        (M) =:= fine_tuning_job_event orelse
+        (M) =:= fine_tuning_job_checkpoint orelse
         (M) =:= vector_store orelse
         (M) =:= vector_store_deleted orelse (M) =:= vector_store_search_response orelse
         (M) =:= vector_store_file orelse (M) =:= vector_store_file_deleted orelse
@@ -471,7 +498,7 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
         (M) =:= webhooks_update orelse
         (M) =:= webhooks_event_types_list orelse
         (M) =:= webhook_event orelse
-        (M) =:= container_create_response orelse
+        (M) =:= completion orelse (M) =:= container_create_response orelse
         (M) =:= container_list_response orelse (M) =:= container_retrieve_response orelse
         (M) =:= file_create_response orelse (M) =:= file_list_response orelse
         (M) =:= file_retrieve_response orelse (M) =:= content_provenance_check orelse
@@ -836,6 +863,7 @@ is_raw(_) ->
     | incomplete
     | reasoning
     | {list, descriptor()}
+    | {grader_content, [{binary(), descriptor()}]}
     | output
     | content.
 
@@ -1035,12 +1063,14 @@ from_http(#{stream_cursor := Stream, status := Status, headers := Headers} = Htt
             EventMode when EventMode =:= beta_agent_event; EventMode =:= beta_response_event ->
                 openai_stream:as_resource(Stream, EventMode);
             {raw, ResponseMode} when
+                ResponseMode =:= completion;
                 ResponseMode =:= transcription_event;
                 ResponseMode =:= image_gen_event;
                 ResponseMode =:= image_edit_event
             ->
                 openai_stream:as_media(Stream, ResponseMode);
             ResponseMode when
+                ResponseMode =:= completion;
                 ResponseMode =:= transcription_event;
                 ResponseMode =:= image_gen_event;
                 ResponseMode =:= image_edit_event
@@ -2845,6 +2875,8 @@ media_type(beta_response_event) ->
             {chat,
                 <<"resource:types.beta.beta_response_custom_tool_call_input_done_event:BetaResponseCustomToolCallInputDoneEvent">>}}
     ]};
+media_type(completion) ->
+    {chat, <<"resource:types.completion:Completion">>};
 media_type(container_create_response) ->
     {chat, <<"resource:types.container_create_response:ContainerCreateResponse">>};
 media_type(container_list_response) ->
@@ -3319,6 +3351,25 @@ media_type(admin_workload_identity_providers_federation_rules_update) ->
         <<"resource:types.admin.organization.workload_identity_providers.federation_rule:FederationRule">>};
 media_type(batch) ->
     {chat, <<"types.batch:Batch">>};
+media_type(grader_run_response) ->
+    {chat, <<"types.fine_tuning.alpha.grader_run_response:GraderRunResponse">>};
+media_type(grader_validate_response) ->
+    {chat, <<"types.fine_tuning.alpha.grader_validate_response:GraderValidateResponse">>};
+media_type(permission_create_response) ->
+    {chat, <<"types.fine_tuning.checkpoints.permission_create_response:PermissionCreateResponse">>};
+media_type(permission_retrieve_response) ->
+    {chat,
+        <<"types.fine_tuning.checkpoints.permission_retrieve_response:PermissionRetrieveResponse">>};
+media_type(permission_list_response) ->
+    {chat, <<"types.fine_tuning.checkpoints.permission_list_response:PermissionListResponse">>};
+media_type(permission_delete_response) ->
+    {chat, <<"types.fine_tuning.checkpoints.permission_delete_response:PermissionDeleteResponse">>};
+media_type(fine_tuning_job) ->
+    {chat, <<"types.fine_tuning.fine_tuning_job:FineTuningJob">>};
+media_type(fine_tuning_job_event) ->
+    {chat, <<"types.fine_tuning.fine_tuning_job_event:FineTuningJobEvent">>};
+media_type(fine_tuning_job_checkpoint) ->
+    {chat, <<"types.fine_tuning.jobs.fine_tuning_job_checkpoint:FineTuningJobCheckpoint">>};
 media_type(vector_store) ->
     {chat, <<"types.vector_store:VectorStore">>};
 media_type(vector_store_deleted) ->
@@ -3833,6 +3884,10 @@ child_unchecked(Value, {list, Type}) when is_list(Value) ->
         end,
         Value
     );
+child_unchecked(Value, {grader_content, _}) when is_list(Value) ->
+    child_unchecked(Value, {list, {chat_union, ?GRADER_ARRAY_TYPES}});
+child_unchecked(Value, {grader_content, Types}) ->
+    child_unchecked(Value, {chat_union, Types});
 child_unchecked(Value, {json_union, Types}) when is_list(Value) ->
     case [FieldType || {list, _} = FieldType <- Types] of
         [Type | _] -> child_unchecked(Value, Type);
@@ -3924,6 +3979,10 @@ child(Value, {resource_union, Types}, Opts) when is_map(Value) ->
     model(Data, Type, Opts#{unchecked => Loose});
 child(Value, {resource_union, _}, _) ->
     Value;
+child(Value, {grader_content, _}, Opts) when is_list(Value) ->
+    child(Value, {list, {chat_union, ?GRADER_ARRAY_TYPES}}, Opts);
+child(Value, {grader_content, Types}, Opts) ->
+    child(Value, {chat_union, Types}, Opts);
 child(#{<<"type">> := Tag} = Value, {chat_union, Types}, Opts) ->
     case lists:keyfind(Tag, 1, Types) of
         {_, Type} ->
@@ -6420,6 +6479,413 @@ checks({chat, <<"types.batch_usage:InputTokensDetails">>}) ->
     [{<<"cached_tokens">>, integer}];
 checks({chat, <<"types.batch_usage:OutputTokensDetails">>}) ->
     [{<<"reasoning_tokens">>, integer}];
+checks({chat, <<"types.fine_tuning.alpha.grader_run_response:GraderRunResponse">>}) ->
+    [
+        {<<"metadata">>, {model, <<"types.fine_tuning.alpha.grader_run_response:Metadata">>}},
+        {<<"model_grader_token_usage_per_model">>, {object, any}},
+        {<<"reward">>, number},
+        {<<"sub_rewards">>, {object, any}}
+    ];
+checks({chat, <<"types.fine_tuning.alpha.grader_run_response:Metadata">>}) ->
+    [
+        {<<"errors">>, {model, <<"types.fine_tuning.alpha.grader_run_response:MetadataErrors">>}},
+        {<<"execution_time">>, number},
+        {<<"name">>, string},
+        {<<"sampled_model_name">>, {one_of, [string, null]}},
+        {<<"scores">>, {object, any}},
+        {<<"token_usage">>, {one_of, [integer, null]}},
+        {<<"type">>, string}
+    ];
+checks({chat, <<"types.fine_tuning.alpha.grader_run_response:MetadataErrors">>}) ->
+    [
+        {<<"formula_parse_error">>, boolean},
+        {<<"invalid_variable_error">>, boolean},
+        {<<"model_grader_parse_error">>, boolean},
+        {<<"model_grader_refusal_error">>, boolean},
+        {<<"model_grader_server_error">>, boolean},
+        {<<"model_grader_server_error_details">>, {one_of, [string, null]}},
+        {<<"other_error">>, boolean},
+        {<<"python_grader_runtime_error">>, boolean},
+        {<<"python_grader_runtime_error_details">>, {one_of, [string, null]}},
+        {<<"python_grader_server_error">>, boolean},
+        {<<"python_grader_server_error_type">>, {one_of, [string, null]}},
+        {<<"sample_parse_error">>, boolean},
+        {<<"truncated_observation_error">>, boolean},
+        {<<"unresponsive_reward_error">>, boolean}
+    ];
+checks({chat, <<"types.fine_tuning.alpha.grader_validate_response:GraderValidateResponse">>}) ->
+    [
+        {<<"grader">>,
+            {one_of, [
+                {model, <<"types.graders.string_check_grader:StringCheckGrader">>},
+                {model, <<"types.graders.text_similarity_grader:TextSimilarityGrader">>},
+                {model, <<"types.graders.python_grader:PythonGrader">>},
+                {model, <<"types.graders.score_model_grader:ScoreModelGrader">>},
+                {model, <<"types.graders.multi_grader:MultiGrader">>},
+                null
+            ]}}
+    ];
+checks(
+    {chat, <<"types.fine_tuning.checkpoints.permission_create_response:PermissionCreateResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"object">>, {enum, [<<"checkpoint.permission">>]}},
+        {<<"project_id">>, string}
+    ];
+checks(
+    {chat, <<"types.fine_tuning.checkpoints.permission_delete_response:PermissionDeleteResponse">>}
+) ->
+    [
+        {<<"id">>, string},
+        {<<"deleted">>, boolean},
+        {<<"object">>, {enum, [<<"checkpoint.permission">>]}}
+    ];
+checks({chat, <<"types.fine_tuning.checkpoints.permission_list_response:PermissionListResponse">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"object">>, {enum, [<<"checkpoint.permission">>]}},
+        {<<"project_id">>, string}
+    ];
+checks({chat, <<"types.fine_tuning.checkpoints.permission_retrieve_response:Data">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"object">>, {enum, [<<"checkpoint.permission">>]}},
+        {<<"project_id">>, string}
+    ];
+checks(
+    {chat,
+        <<"types.fine_tuning.checkpoints.permission_retrieve_response:PermissionRetrieveResponse">>}
+) ->
+    [
+        {<<"data">>,
+            {array, {model, <<"types.fine_tuning.checkpoints.permission_retrieve_response:Data">>}}},
+        {<<"has_more">>, boolean},
+        {<<"object">>, {enum, [<<"list">>]}},
+        {<<"first_id">>, {one_of, [string, null]}},
+        {<<"last_id">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.fine_tuning.dpo_hyperparameters:DpoHyperparameters">>}) ->
+    [
+        {<<"batch_size">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}},
+        {<<"beta">>, {one_of, [{enum, [<<"auto">>]}, number, null]}},
+        {<<"learning_rate_multiplier">>, {one_of, [{enum, [<<"auto">>]}, number, null]}},
+        {<<"n_epochs">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}}
+    ];
+checks({chat, <<"types.fine_tuning.dpo_method:DpoMethod">>}) ->
+    [
+        {<<"hyperparameters">>,
+            {one_of, [
+                {model, <<"types.fine_tuning.dpo_hyperparameters:DpoHyperparameters">>}, null
+            ]}}
+    ];
+checks({chat, <<"types.fine_tuning.fine_tuning_job:Error">>}) ->
+    [
+        {<<"code">>, string},
+        {<<"message">>, string},
+        {<<"param">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.fine_tuning.fine_tuning_job:FineTuningJob">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"error">>, {one_of, [{model, <<"types.fine_tuning.fine_tuning_job:Error">>}, null]}},
+        {<<"fine_tuned_model">>, {one_of, [string, null]}},
+        {<<"finished_at">>, {one_of, [integer, null]}},
+        {<<"hyperparameters">>, {model, <<"types.fine_tuning.fine_tuning_job:Hyperparameters">>}},
+        {<<"model">>, string},
+        {<<"object">>, {enum, [<<"fine_tuning.job">>]}},
+        {<<"organization_id">>, string},
+        {<<"result_files">>, {array, string}},
+        {<<"seed">>, integer},
+        {<<"status">>,
+            {enum, [
+                <<"validating_files">>,
+                <<"queued">>,
+                <<"running">>,
+                <<"succeeded">>,
+                <<"failed">>,
+                <<"cancelled">>
+            ]}},
+        {<<"trained_tokens">>, {one_of, [integer, null]}},
+        {<<"training_file">>, string},
+        {<<"validation_file">>, {one_of, [string, null]}},
+        {<<"estimated_finish">>, {one_of, [integer, null]}},
+        {<<"integrations">>,
+            {one_of, [
+                {array,
+                    {model,
+                        <<"types.fine_tuning.fine_tuning_job_wandb_integration_object:FineTuningJobWandbIntegrationObject">>}},
+                null
+            ]}},
+        {<<"metadata">>, {one_of, [{object, string}, null]}},
+        {<<"method">>, {one_of, [{model, <<"types.fine_tuning.fine_tuning_job:Method">>}, null]}}
+    ];
+checks({chat, <<"types.fine_tuning.fine_tuning_job:Hyperparameters">>}) ->
+    [
+        {<<"batch_size">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}},
+        {<<"learning_rate_multiplier">>, {one_of, [{enum, [<<"auto">>]}, number, null]}},
+        {<<"n_epochs">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}}
+    ];
+checks({chat, <<"types.fine_tuning.fine_tuning_job:Method">>}) ->
+    [
+        {<<"type">>, {enum, [<<"supervised">>, <<"dpo">>, <<"reinforcement">>]}},
+        {<<"dpo">>, {one_of, [{model, <<"types.fine_tuning.dpo_method:DpoMethod">>}, null]}},
+        {<<"reinforcement">>,
+            {one_of, [
+                {model, <<"types.fine_tuning.reinforcement_method:ReinforcementMethod">>}, null
+            ]}},
+        {<<"supervised">>,
+            {one_of, [{model, <<"types.fine_tuning.supervised_method:SupervisedMethod">>}, null]}}
+    ];
+checks({chat, <<"types.fine_tuning.fine_tuning_job_event:FineTuningJobEvent">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"level">>, {enum, [<<"info">>, <<"warn">>, <<"error">>]}},
+        {<<"message">>, string},
+        {<<"object">>, {enum, [<<"fine_tuning.job.event">>]}},
+        {<<"data">>, {one_of, [any, null]}},
+        {<<"type">>, {one_of, [{enum, [<<"message">>, <<"metrics">>]}, null]}}
+    ];
+checks(
+    {chat, <<"types.fine_tuning.fine_tuning_job_wandb_integration:FineTuningJobWandbIntegration">>}
+) ->
+    [
+        {<<"project">>, string},
+        {<<"entity">>, {one_of, [string, null]}},
+        {<<"name">>, {one_of, [string, null]}},
+        {<<"tags">>, {one_of, [{array, string}, null]}}
+    ];
+checks(
+    {chat,
+        <<"types.fine_tuning.fine_tuning_job_wandb_integration_object:FineTuningJobWandbIntegrationObject">>}
+) ->
+    [
+        {<<"type">>, {enum, [<<"wandb">>]}},
+        {<<"wandb">>,
+            {model,
+                <<"types.fine_tuning.fine_tuning_job_wandb_integration:FineTuningJobWandbIntegration">>}}
+    ];
+checks({chat, <<"types.fine_tuning.jobs.fine_tuning_job_checkpoint:FineTuningJobCheckpoint">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"created_at">>, integer},
+        {<<"fine_tuned_model_checkpoint">>, string},
+        {<<"fine_tuning_job_id">>, string},
+        {<<"metrics">>, {model, <<"types.fine_tuning.jobs.fine_tuning_job_checkpoint:Metrics">>}},
+        {<<"object">>, {enum, [<<"fine_tuning.job.checkpoint">>]}},
+        {<<"step_number">>, integer}
+    ];
+checks({chat, <<"types.fine_tuning.jobs.fine_tuning_job_checkpoint:Metrics">>}) ->
+    [
+        {<<"full_valid_loss">>, {one_of, [number, null]}},
+        {<<"full_valid_mean_token_accuracy">>, {one_of, [number, null]}},
+        {<<"step">>, {one_of, [number, null]}},
+        {<<"train_loss">>, {one_of, [number, null]}},
+        {<<"train_mean_token_accuracy">>, {one_of, [number, null]}},
+        {<<"valid_loss">>, {one_of, [number, null]}},
+        {<<"valid_mean_token_accuracy">>, {one_of, [number, null]}}
+    ];
+checks({chat, <<"types.fine_tuning.reinforcement_hyperparameters:ReinforcementHyperparameters">>}) ->
+    [
+        {<<"batch_size">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}},
+        {<<"compute_multiplier">>, {one_of, [{enum, [<<"auto">>]}, number, null]}},
+        {<<"eval_interval">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}},
+        {<<"eval_samples">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}},
+        {<<"learning_rate_multiplier">>, {one_of, [{enum, [<<"auto">>]}, number, null]}},
+        {<<"n_epochs">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}},
+        {<<"reasoning_effort">>,
+            {one_of, [{enum, [<<"default">>, <<"low">>, <<"medium">>, <<"high">>]}, null]}}
+    ];
+checks({chat, <<"types.fine_tuning.reinforcement_method:ReinforcementMethod">>}) ->
+    [
+        {<<"grader">>,
+            {one_of, [
+                {model, <<"types.graders.string_check_grader:StringCheckGrader">>},
+                {model, <<"types.graders.text_similarity_grader:TextSimilarityGrader">>},
+                {model, <<"types.graders.python_grader:PythonGrader">>},
+                {model, <<"types.graders.score_model_grader:ScoreModelGrader">>},
+                {model, <<"types.graders.multi_grader:MultiGrader">>}
+            ]}},
+        {<<"hyperparameters">>,
+            {one_of, [
+                {model,
+                    <<"types.fine_tuning.reinforcement_hyperparameters:ReinforcementHyperparameters">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"types.fine_tuning.supervised_hyperparameters:SupervisedHyperparameters">>}) ->
+    [
+        {<<"batch_size">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}},
+        {<<"learning_rate_multiplier">>, {one_of, [{enum, [<<"auto">>]}, number, null]}},
+        {<<"n_epochs">>, {one_of, [{enum, [<<"auto">>]}, integer, null]}}
+    ];
+checks({chat, <<"types.fine_tuning.supervised_method:SupervisedMethod">>}) ->
+    [
+        {<<"hyperparameters">>,
+            {one_of, [
+                {model,
+                    <<"types.fine_tuning.supervised_hyperparameters:SupervisedHyperparameters">>},
+                null
+            ]}}
+    ];
+checks({chat, <<"types.graders.label_model_grader:Input">>}) ->
+    [
+        {<<"content">>,
+            {one_of, [
+                string,
+                {model, <<"types.responses.response_input_text:ResponseInputText">>},
+                {model, <<"types.graders.label_model_grader:InputContentOutputText">>},
+                {model, <<"types.graders.label_model_grader:InputContentInputImage">>},
+                {model, <<"types.responses.response_input_audio:ResponseInputAudio">>},
+                {array,
+                    {one_of, [
+                        string,
+                        {model, <<"types.responses.response_input_text:ResponseInputText">>},
+                        {model, <<"types.graders.grader_inputs:GraderInputItemOutputText">>},
+                        {model, <<"types.graders.grader_inputs:GraderInputItemInputImage">>},
+                        {model, <<"types.responses.response_input_audio:ResponseInputAudio">>}
+                    ]}}
+            ]}},
+        {<<"role">>, {enum, [<<"user">>, <<"assistant">>, <<"system">>, <<"developer">>]}},
+        {<<"type">>, {one_of, [{enum, [<<"message">>]}, null]}}
+    ];
+checks({chat, <<"types.graders.label_model_grader:InputContentInputImage">>}) ->
+    [
+        {<<"image_url">>, string},
+        {<<"type">>, {enum, [<<"input_image">>]}},
+        {<<"detail">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.graders.label_model_grader:InputContentOutputText">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"output_text">>]}}
+    ];
+checks({chat, <<"types.graders.label_model_grader:LabelModelGrader">>}) ->
+    [
+        {<<"input">>, {array, {model, <<"types.graders.label_model_grader:Input">>}}},
+        {<<"labels">>, {array, string}},
+        {<<"model">>, string},
+        {<<"name">>, string},
+        {<<"passing_labels">>, {array, string}},
+        {<<"type">>, {enum, [<<"label_model">>]}}
+    ];
+checks({chat, <<"types.graders.multi_grader:MultiGrader">>}) ->
+    [
+        {<<"calculate_output">>, string},
+        {<<"graders">>,
+            {one_of, [
+                {model, <<"types.graders.string_check_grader:StringCheckGrader">>},
+                {model, <<"types.graders.text_similarity_grader:TextSimilarityGrader">>},
+                {model, <<"types.graders.python_grader:PythonGrader">>},
+                {model, <<"types.graders.score_model_grader:ScoreModelGrader">>},
+                {model, <<"types.graders.label_model_grader:LabelModelGrader">>}
+            ]}},
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"multi">>]}}
+    ];
+checks({chat, <<"types.graders.python_grader:PythonGrader">>}) ->
+    [
+        {<<"name">>, string},
+        {<<"source">>, string},
+        {<<"type">>, {enum, [<<"python">>]}},
+        {<<"image_tag">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.graders.score_model_grader:Input">>}) ->
+    [
+        {<<"content">>,
+            {one_of, [
+                string,
+                {model, <<"types.responses.response_input_text:ResponseInputText">>},
+                {model, <<"types.graders.score_model_grader:InputContentOutputText">>},
+                {model, <<"types.graders.score_model_grader:InputContentInputImage">>},
+                {model, <<"types.responses.response_input_audio:ResponseInputAudio">>},
+                {array,
+                    {one_of, [
+                        string,
+                        {model, <<"types.responses.response_input_text:ResponseInputText">>},
+                        {model, <<"types.graders.grader_inputs:GraderInputItemOutputText">>},
+                        {model, <<"types.graders.grader_inputs:GraderInputItemInputImage">>},
+                        {model, <<"types.responses.response_input_audio:ResponseInputAudio">>}
+                    ]}}
+            ]}},
+        {<<"role">>, {enum, [<<"user">>, <<"assistant">>, <<"system">>, <<"developer">>]}},
+        {<<"type">>, {one_of, [{enum, [<<"message">>]}, null]}}
+    ];
+checks({chat, <<"types.graders.score_model_grader:InputContentInputImage">>}) ->
+    [
+        {<<"image_url">>, string},
+        {<<"type">>, {enum, [<<"input_image">>]}},
+        {<<"detail">>, {one_of, [string, null]}}
+    ];
+checks({chat, <<"types.graders.score_model_grader:InputContentOutputText">>}) ->
+    [
+        {<<"text">>, string},
+        {<<"type">>, {enum, [<<"output_text">>]}}
+    ];
+checks({chat, <<"types.graders.score_model_grader:SamplingParams">>}) ->
+    [
+        {<<"max_completions_tokens">>, {one_of, [integer, null]}},
+        {<<"reasoning_effort">>,
+            {one_of, [
+                {enum, [
+                    <<"none">>,
+                    <<"minimal">>,
+                    <<"low">>,
+                    <<"medium">>,
+                    <<"high">>,
+                    <<"xhigh">>,
+                    <<"max">>
+                ]},
+                null
+            ]}},
+        {<<"seed">>, {one_of, [integer, null]}},
+        {<<"temperature">>, {one_of, [number, null]}},
+        {<<"top_p">>, {one_of, [number, null]}}
+    ];
+checks({chat, <<"types.graders.score_model_grader:ScoreModelGrader">>}) ->
+    [
+        {<<"input">>, {array, {model, <<"types.graders.score_model_grader:Input">>}}},
+        {<<"model">>, string},
+        {<<"name">>, string},
+        {<<"type">>, {enum, [<<"score_model">>]}},
+        {<<"range">>, {one_of, [{array, number}, null]}},
+        {<<"sampling_params">>,
+            {one_of, [{model, <<"types.graders.score_model_grader:SamplingParams">>}, null]}}
+    ];
+checks({chat, <<"types.graders.string_check_grader:StringCheckGrader">>}) ->
+    [
+        {<<"input">>, string},
+        {<<"name">>, string},
+        {<<"operation">>, {enum, [<<"eq">>, <<"ne">>, <<"like">>, <<"ilike">>]}},
+        {<<"reference">>, string},
+        {<<"type">>, {enum, [<<"string_check">>]}}
+    ];
+checks({chat, <<"types.graders.text_similarity_grader:TextSimilarityGrader">>}) ->
+    [
+        {<<"evaluation_metric">>,
+            {enum, [
+                <<"cosine">>,
+                <<"fuzzy_match">>,
+                <<"bleu">>,
+                <<"gleu">>,
+                <<"meteor">>,
+                <<"rouge_1">>,
+                <<"rouge_2">>,
+                <<"rouge_3">>,
+                <<"rouge_4">>,
+                <<"rouge_5">>,
+                <<"rouge_l">>
+            ]}},
+        {<<"input">>, string},
+        {<<"name">>, string},
+        {<<"reference">>, string},
+        {<<"type">>, {enum, [<<"text_similarity">>]}}
+    ];
 checks({chat, <<"types.other_file_chunking_strategy_object:OtherFileChunkingStrategyObject">>}) ->
     [{<<"type">>, {enum, [<<"other">>]}}];
 checks({chat, <<"types.responses.response_input_audio:InputAudio">>}) ->
@@ -6544,8 +7010,42 @@ checks({chat, <<"types.vector_stores.vector_store_file_deleted:VectorStoreFileDe
         {<<"deleted">>, boolean},
         {<<"object">>, {enum, [<<"vector_store.file.deleted">>]}}
     ];
+checks({chat, <<"types.graders.grader_inputs:GraderInputItemOutputText">>}) ->
+    [{<<"text">>, string}, {<<"type">>, {enum, [<<"output_text">>]}}];
+checks({chat, <<"types.graders.grader_inputs:GraderInputItemInputImage">>}) ->
+    [
+        {<<"image_url">>, string},
+        {<<"type">>, {enum, [<<"input_image">>]}},
+        {<<"detail">>, {one_of, [string, null]}}
+    ];
 checks({chat, <<"resource:types.audio.transcription_language:TranscriptionLanguage">>}) ->
     [{<<"code">>, string}];
+checks({chat, <<"resource:types.completion:Completion">>}) ->
+    [
+        {<<"id">>, string},
+        {<<"choices">>, {array, {model, <<"resource:types.completion_choice:CompletionChoice">>}}},
+        {<<"created">>, integer},
+        {<<"model">>, string},
+        {<<"object">>, {enum, [<<"text_completion">>]}},
+        {<<"system_fingerprint">>, {one_of, [string, null]}},
+        {<<"usage">>,
+            {one_of, [{model, <<"resource:types.completion_usage:CompletionUsage">>}, null]}}
+    ];
+checks({chat, <<"resource:types.completion_choice:CompletionChoice">>}) ->
+    [
+        {<<"finish_reason">>, {enum, [<<"stop">>, <<"length">>, <<"content_filter">>]}},
+        {<<"index">>, integer},
+        {<<"logprobs">>,
+            {one_of, [{model, <<"resource:types.completion_choice:Logprobs">>}, null]}},
+        {<<"text">>, string}
+    ];
+checks({chat, <<"resource:types.completion_choice:Logprobs">>}) ->
+    [
+        {<<"text_offset">>, {one_of, [{array, integer}, null]}},
+        {<<"token_logprobs">>, {one_of, [{array, number}, null]}},
+        {<<"tokens">>, {one_of, [{array, string}, null]}},
+        {<<"top_logprobs">>, {one_of, [{array, {object, number}}, null]}}
+    ];
 checks({chat, <<"resource:types.completion_usage:CompletionTokensDetails">>}) ->
     [
         {<<"accepted_prediction_tokens">>, {one_of, [integer, null]}},
@@ -32095,6 +32595,373 @@ fields({chat, <<"types.batch_usage:InputTokensDetails">>}) ->
     [{<<"cached_tokens">>, <<"cached_tokens">>, required, raw}];
 fields({chat, <<"types.batch_usage:OutputTokensDetails">>}) ->
     [{<<"reasoning_tokens">>, <<"reasoning_tokens">>, required, raw}];
+fields({chat, <<"types.fine_tuning.alpha.grader_run_response:GraderRunResponse">>}) ->
+    [
+        {<<"metadata">>, <<"metadata">>, required,
+            {chat, <<"types.fine_tuning.alpha.grader_run_response:Metadata">>}},
+        {<<"model_grader_token_usage_per_model">>, <<"api_model_grader_token_usage_per_model">>,
+            required, raw},
+        {<<"reward">>, <<"reward">>, required, chat_float},
+        {<<"sub_rewards">>, <<"sub_rewards">>, required, raw}
+    ];
+fields({chat, <<"types.fine_tuning.alpha.grader_run_response:Metadata">>}) ->
+    [
+        {<<"errors">>, <<"errors">>, required,
+            {chat, <<"types.fine_tuning.alpha.grader_run_response:MetadataErrors">>}},
+        {<<"execution_time">>, <<"execution_time">>, required, chat_float},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"sampled_model_name">>, <<"sampled_model_name">>, null, raw},
+        {<<"scores">>, <<"scores">>, required, raw},
+        {<<"token_usage">>, <<"token_usage">>, null, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.fine_tuning.alpha.grader_run_response:MetadataErrors">>}) ->
+    [
+        {<<"formula_parse_error">>, <<"formula_parse_error">>, required, raw},
+        {<<"invalid_variable_error">>, <<"invalid_variable_error">>, required, raw},
+        {<<"model_grader_parse_error">>, <<"api_model_grader_parse_error">>, required, raw},
+        {<<"model_grader_refusal_error">>, <<"api_model_grader_refusal_error">>, required, raw},
+        {<<"model_grader_server_error">>, <<"api_model_grader_server_error">>, required, raw},
+        {<<"model_grader_server_error_details">>, <<"api_model_grader_server_error_details">>, null,
+            raw},
+        {<<"other_error">>, <<"other_error">>, required, raw},
+        {<<"python_grader_runtime_error">>, <<"python_grader_runtime_error">>, required, raw},
+        {<<"python_grader_runtime_error_details">>, <<"python_grader_runtime_error_details">>, null,
+            raw},
+        {<<"python_grader_server_error">>, <<"python_grader_server_error">>, required, raw},
+        {<<"python_grader_server_error_type">>, <<"python_grader_server_error_type">>, null, raw},
+        {<<"sample_parse_error">>, <<"sample_parse_error">>, required, raw},
+        {<<"truncated_observation_error">>, <<"truncated_observation_error">>, required, raw},
+        {<<"unresponsive_reward_error">>, <<"unresponsive_reward_error">>, required, raw}
+    ];
+fields({chat, <<"types.fine_tuning.alpha.grader_validate_response:GraderValidateResponse">>}) ->
+    [
+        {<<"grader">>, <<"grader">>, null,
+            {chat_union, [
+                {<<"string_check">>,
+                    {chat, <<"types.graders.string_check_grader:StringCheckGrader">>}},
+                {<<"text_similarity">>,
+                    {chat, <<"types.graders.text_similarity_grader:TextSimilarityGrader">>}},
+                {<<"python">>, {chat, <<"types.graders.python_grader:PythonGrader">>}},
+                {<<"score_model">>,
+                    {chat, <<"types.graders.score_model_grader:ScoreModelGrader">>}},
+                {<<"multi">>, {chat, <<"types.graders.multi_grader:MultiGrader">>}}
+            ]}}
+    ];
+fields(
+    {chat, <<"types.fine_tuning.checkpoints.permission_create_response:PermissionCreateResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, required, raw}
+    ];
+fields(
+    {chat, <<"types.fine_tuning.checkpoints.permission_delete_response:PermissionDeleteResponse">>}
+) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"deleted">>, <<"deleted">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw}
+    ];
+fields({chat, <<"types.fine_tuning.checkpoints.permission_list_response:PermissionListResponse">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, required, raw}
+    ];
+fields({chat, <<"types.fine_tuning.checkpoints.permission_retrieve_response:Data">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"project_id">>, <<"project_id">>, required, raw}
+    ];
+fields(
+    {chat,
+        <<"types.fine_tuning.checkpoints.permission_retrieve_response:PermissionRetrieveResponse">>}
+) ->
+    [
+        {<<"data">>, <<"data">>, required,
+            {list, {chat, <<"types.fine_tuning.checkpoints.permission_retrieve_response:Data">>}}},
+        {<<"has_more">>, <<"has_more">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"first_id">>, <<"first_id">>, null, raw},
+        {<<"last_id">>, <<"last_id">>, null, raw}
+    ];
+fields({chat, <<"types.fine_tuning.dpo_hyperparameters:DpoHyperparameters">>}) ->
+    [
+        {<<"batch_size">>, <<"batch_size">>, null, raw},
+        {<<"beta">>, <<"beta">>, null, raw},
+        {<<"learning_rate_multiplier">>, <<"learning_rate_multiplier">>, null, raw},
+        {<<"n_epochs">>, <<"n_epochs">>, null, raw}
+    ];
+fields({chat, <<"types.fine_tuning.dpo_method:DpoMethod">>}) ->
+    [
+        {<<"hyperparameters">>, <<"hyperparameters">>, null,
+            {chat, <<"types.fine_tuning.dpo_hyperparameters:DpoHyperparameters">>}}
+    ];
+fields({chat, <<"types.fine_tuning.fine_tuning_job:Error">>}) ->
+    [
+        {<<"code">>, <<"code">>, required, raw},
+        {<<"message">>, <<"message">>, required, raw},
+        {<<"param">>, <<"param">>, null, raw}
+    ];
+fields({chat, <<"types.fine_tuning.fine_tuning_job:FineTuningJob">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"error">>, <<"error">>, null, {chat, <<"types.fine_tuning.fine_tuning_job:Error">>}},
+        {<<"fine_tuned_model">>, <<"fine_tuned_model">>, null, raw},
+        {<<"finished_at">>, <<"finished_at">>, null, raw},
+        {<<"hyperparameters">>, <<"hyperparameters">>, required,
+            {chat, <<"types.fine_tuning.fine_tuning_job:Hyperparameters">>}},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"organization_id">>, <<"organization_id">>, required, raw},
+        {<<"result_files">>, <<"result_files">>, required, {list, raw}},
+        {<<"seed">>, <<"seed">>, required, raw},
+        {<<"status">>, <<"status">>, required, raw},
+        {<<"trained_tokens">>, <<"trained_tokens">>, null, raw},
+        {<<"training_file">>, <<"training_file">>, required, raw},
+        {<<"validation_file">>, <<"validation_file">>, null, raw},
+        {<<"estimated_finish">>, <<"estimated_finish">>, null, raw},
+        {<<"integrations">>, <<"integrations">>, null,
+            {list,
+                {chat,
+                    <<"types.fine_tuning.fine_tuning_job_wandb_integration_object:FineTuningJobWandbIntegrationObject">>}}},
+        {<<"metadata">>, <<"metadata">>, null, raw},
+        {<<"method">>, <<"method">>, null, {chat, <<"types.fine_tuning.fine_tuning_job:Method">>}}
+    ];
+fields({chat, <<"types.fine_tuning.fine_tuning_job:Hyperparameters">>}) ->
+    [
+        {<<"batch_size">>, <<"batch_size">>, null, raw},
+        {<<"learning_rate_multiplier">>, <<"learning_rate_multiplier">>, null, raw},
+        {<<"n_epochs">>, <<"n_epochs">>, null, raw}
+    ];
+fields({chat, <<"types.fine_tuning.fine_tuning_job:Method">>}) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"dpo">>, <<"dpo">>, null, {chat, <<"types.fine_tuning.dpo_method:DpoMethod">>}},
+        {<<"reinforcement">>, <<"reinforcement">>, null,
+            {chat, <<"types.fine_tuning.reinforcement_method:ReinforcementMethod">>}},
+        {<<"supervised">>, <<"supervised">>, null,
+            {chat, <<"types.fine_tuning.supervised_method:SupervisedMethod">>}}
+    ];
+fields({chat, <<"types.fine_tuning.fine_tuning_job_event:FineTuningJobEvent">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"level">>, <<"level">>, required, raw},
+        {<<"message">>, <<"message">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"data">>, <<"data">>, null, raw},
+        {<<"type">>, <<"type">>, null, raw}
+    ];
+fields(
+    {chat, <<"types.fine_tuning.fine_tuning_job_wandb_integration:FineTuningJobWandbIntegration">>}
+) ->
+    [
+        {<<"project">>, <<"project">>, required, raw},
+        {<<"entity">>, <<"entity">>, null, raw},
+        {<<"name">>, <<"name">>, null, raw},
+        {<<"tags">>, <<"tags">>, null, {list, raw}}
+    ];
+fields(
+    {chat,
+        <<"types.fine_tuning.fine_tuning_job_wandb_integration_object:FineTuningJobWandbIntegrationObject">>}
+) ->
+    [
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"wandb">>, <<"wandb">>, required,
+            {chat,
+                <<"types.fine_tuning.fine_tuning_job_wandb_integration:FineTuningJobWandbIntegration">>}}
+    ];
+fields({chat, <<"types.fine_tuning.jobs.fine_tuning_job_checkpoint:FineTuningJobCheckpoint">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"created_at">>, <<"created_at">>, required, raw},
+        {<<"fine_tuned_model_checkpoint">>, <<"fine_tuned_model_checkpoint">>, required, raw},
+        {<<"fine_tuning_job_id">>, <<"fine_tuning_job_id">>, required, raw},
+        {<<"metrics">>, <<"metrics">>, required,
+            {chat, <<"types.fine_tuning.jobs.fine_tuning_job_checkpoint:Metrics">>}},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"step_number">>, <<"step_number">>, required, raw}
+    ];
+fields({chat, <<"types.fine_tuning.jobs.fine_tuning_job_checkpoint:Metrics">>}) ->
+    [
+        {<<"full_valid_loss">>, <<"full_valid_loss">>, null, chat_float},
+        {<<"full_valid_mean_token_accuracy">>, <<"full_valid_mean_token_accuracy">>, null,
+            chat_float},
+        {<<"step">>, <<"step">>, null, chat_float},
+        {<<"train_loss">>, <<"train_loss">>, null, chat_float},
+        {<<"train_mean_token_accuracy">>, <<"train_mean_token_accuracy">>, null, chat_float},
+        {<<"valid_loss">>, <<"valid_loss">>, null, chat_float},
+        {<<"valid_mean_token_accuracy">>, <<"valid_mean_token_accuracy">>, null, chat_float}
+    ];
+fields({chat, <<"types.fine_tuning.reinforcement_hyperparameters:ReinforcementHyperparameters">>}) ->
+    [
+        {<<"batch_size">>, <<"batch_size">>, null, raw},
+        {<<"compute_multiplier">>, <<"compute_multiplier">>, null, raw},
+        {<<"eval_interval">>, <<"eval_interval">>, null, raw},
+        {<<"eval_samples">>, <<"eval_samples">>, null, raw},
+        {<<"learning_rate_multiplier">>, <<"learning_rate_multiplier">>, null, raw},
+        {<<"n_epochs">>, <<"n_epochs">>, null, raw},
+        {<<"reasoning_effort">>, <<"reasoning_effort">>, null, raw}
+    ];
+fields({chat, <<"types.fine_tuning.reinforcement_method:ReinforcementMethod">>}) ->
+    [
+        {<<"grader">>, <<"grader">>, required,
+            {chat_union, [
+                {<<"string_check">>,
+                    {chat, <<"types.graders.string_check_grader:StringCheckGrader">>}},
+                {<<"text_similarity">>,
+                    {chat, <<"types.graders.text_similarity_grader:TextSimilarityGrader">>}},
+                {<<"python">>, {chat, <<"types.graders.python_grader:PythonGrader">>}},
+                {<<"score_model">>,
+                    {chat, <<"types.graders.score_model_grader:ScoreModelGrader">>}},
+                {<<"multi">>, {chat, <<"types.graders.multi_grader:MultiGrader">>}}
+            ]}},
+        {<<"hyperparameters">>, <<"hyperparameters">>, null,
+            {chat,
+                <<"types.fine_tuning.reinforcement_hyperparameters:ReinforcementHyperparameters">>}}
+    ];
+fields({chat, <<"types.fine_tuning.supervised_hyperparameters:SupervisedHyperparameters">>}) ->
+    [
+        {<<"batch_size">>, <<"batch_size">>, null, raw},
+        {<<"learning_rate_multiplier">>, <<"learning_rate_multiplier">>, null, raw},
+        {<<"n_epochs">>, <<"n_epochs">>, null, raw}
+    ];
+fields({chat, <<"types.fine_tuning.supervised_method:SupervisedMethod">>}) ->
+    [
+        {<<"hyperparameters">>, <<"hyperparameters">>, null,
+            {chat, <<"types.fine_tuning.supervised_hyperparameters:SupervisedHyperparameters">>}}
+    ];
+fields({chat, <<"types.graders.label_model_grader:Input">>}) ->
+    [
+        {<<"content">>, <<"content">>, required,
+            {grader_content, [
+                {<<"input_text">>,
+                    {chat, <<"types.responses.response_input_text:ResponseInputText">>}},
+                {<<"output_text">>,
+                    {chat, <<"types.graders.label_model_grader:InputContentOutputText">>}},
+                {<<"input_image">>,
+                    {chat, <<"types.graders.label_model_grader:InputContentInputImage">>}},
+                {<<"input_audio">>,
+                    {chat, <<"types.responses.response_input_audio:ResponseInputAudio">>}}
+            ]}},
+        {<<"role">>, <<"role">>, required, raw},
+        {<<"type">>, <<"type">>, null, raw}
+    ];
+fields({chat, <<"types.graders.label_model_grader:InputContentInputImage">>}) ->
+    [
+        {<<"image_url">>, <<"image_url">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"detail">>, <<"detail">>, null, raw}
+    ];
+fields({chat, <<"types.graders.label_model_grader:InputContentOutputText">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.graders.label_model_grader:LabelModelGrader">>}) ->
+    [
+        {<<"input">>, <<"input">>, required,
+            {list, {chat, <<"types.graders.label_model_grader:Input">>}}},
+        {<<"labels">>, <<"labels">>, required, {list, raw}},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"passing_labels">>, <<"passing_labels">>, required, {list, raw}},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.graders.multi_grader:MultiGrader">>}) ->
+    [
+        {<<"calculate_output">>, <<"calculate_output">>, required, raw},
+        {<<"graders">>, <<"graders">>, required,
+            {chat_union, [
+                {<<"string_check">>,
+                    {chat, <<"types.graders.string_check_grader:StringCheckGrader">>}},
+                {<<"text_similarity">>,
+                    {chat, <<"types.graders.text_similarity_grader:TextSimilarityGrader">>}},
+                {<<"python">>, {chat, <<"types.graders.python_grader:PythonGrader">>}},
+                {<<"score_model">>,
+                    {chat, <<"types.graders.score_model_grader:ScoreModelGrader">>}},
+                {<<"label_model">>, {chat, <<"types.graders.label_model_grader:LabelModelGrader">>}}
+            ]}},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.graders.python_grader:PythonGrader">>}) ->
+    [
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"source">>, <<"source">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"image_tag">>, <<"image_tag">>, null, raw}
+    ];
+fields({chat, <<"types.graders.score_model_grader:Input">>}) ->
+    [
+        {<<"content">>, <<"content">>, required,
+            {grader_content, [
+                {<<"input_text">>,
+                    {chat, <<"types.responses.response_input_text:ResponseInputText">>}},
+                {<<"output_text">>,
+                    {chat, <<"types.graders.score_model_grader:InputContentOutputText">>}},
+                {<<"input_image">>,
+                    {chat, <<"types.graders.score_model_grader:InputContentInputImage">>}},
+                {<<"input_audio">>,
+                    {chat, <<"types.responses.response_input_audio:ResponseInputAudio">>}}
+            ]}},
+        {<<"role">>, <<"role">>, required, raw},
+        {<<"type">>, <<"type">>, null, raw}
+    ];
+fields({chat, <<"types.graders.score_model_grader:InputContentInputImage">>}) ->
+    [
+        {<<"image_url">>, <<"image_url">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"detail">>, <<"detail">>, null, raw}
+    ];
+fields({chat, <<"types.graders.score_model_grader:InputContentOutputText">>}) ->
+    [
+        {<<"text">>, <<"text">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.graders.score_model_grader:SamplingParams">>}) ->
+    [
+        {<<"max_completions_tokens">>, <<"max_completions_tokens">>, null, raw},
+        {<<"reasoning_effort">>, <<"reasoning_effort">>, null, raw},
+        {<<"seed">>, <<"seed">>, null, raw},
+        {<<"temperature">>, <<"temperature">>, null, chat_float},
+        {<<"top_p">>, <<"top_p">>, null, chat_float}
+    ];
+fields({chat, <<"types.graders.score_model_grader:ScoreModelGrader">>}) ->
+    [
+        {<<"input">>, <<"input">>, required,
+            {list, {chat, <<"types.graders.score_model_grader:Input">>}}},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"range">>, <<"range">>, null, {list, chat_float}},
+        {<<"sampling_params">>, <<"sampling_params">>, null,
+            {chat, <<"types.graders.score_model_grader:SamplingParams">>}}
+    ];
+fields({chat, <<"types.graders.string_check_grader:StringCheckGrader">>}) ->
+    [
+        {<<"input">>, <<"input">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"operation">>, <<"operation">>, required, raw},
+        {<<"reference">>, <<"reference">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
+fields({chat, <<"types.graders.text_similarity_grader:TextSimilarityGrader">>}) ->
+    [
+        {<<"evaluation_metric">>, <<"evaluation_metric">>, required, raw},
+        {<<"input">>, <<"input">>, required, raw},
+        {<<"name">>, <<"name">>, required, raw},
+        {<<"reference">>, <<"reference">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw}
+    ];
 fields({chat, <<"types.other_file_chunking_strategy_object:OtherFileChunkingStrategyObject">>}) ->
     [{<<"type">>, <<"type">>, required, raw}];
 fields({chat, <<"types.responses.response_input_audio:InputAudio">>}) ->
@@ -32223,8 +33090,43 @@ fields({chat, <<"types.vector_stores.vector_store_file_deleted:VectorStoreFileDe
         {<<"deleted">>, <<"deleted">>, required, raw},
         {<<"object">>, <<"object">>, required, raw}
     ];
+fields({chat, <<"types.graders.grader_inputs:GraderInputItemOutputText">>}) ->
+    [{<<"text">>, <<"text">>, required, raw}, {<<"type">>, <<"type">>, required, raw}];
+fields({chat, <<"types.graders.grader_inputs:GraderInputItemInputImage">>}) ->
+    [
+        {<<"image_url">>, <<"image_url">>, required, raw},
+        {<<"type">>, <<"type">>, required, raw},
+        {<<"detail">>, <<"detail">>, null, raw}
+    ];
 fields({chat, <<"resource:types.audio.transcription_language:TranscriptionLanguage">>}) ->
     [{<<"code">>, <<"code">>, required, raw}];
+fields({chat, <<"resource:types.completion:Completion">>}) ->
+    [
+        {<<"id">>, <<"id">>, required, raw},
+        {<<"choices">>, <<"choices">>, required,
+            {list, {chat, <<"resource:types.completion_choice:CompletionChoice">>}}},
+        {<<"created">>, <<"created">>, required, raw},
+        {<<"model">>, <<"model">>, required, raw},
+        {<<"object">>, <<"object">>, required, raw},
+        {<<"system_fingerprint">>, <<"system_fingerprint">>, null, raw},
+        {<<"usage">>, <<"usage">>, null,
+            {chat, <<"resource:types.completion_usage:CompletionUsage">>}}
+    ];
+fields({chat, <<"resource:types.completion_choice:CompletionChoice">>}) ->
+    [
+        {<<"finish_reason">>, <<"finish_reason">>, required, raw},
+        {<<"index">>, <<"index">>, required, raw},
+        {<<"logprobs">>, <<"logprobs">>, null,
+            {chat, <<"resource:types.completion_choice:Logprobs">>}},
+        {<<"text">>, <<"text">>, required, raw}
+    ];
+fields({chat, <<"resource:types.completion_choice:Logprobs">>}) ->
+    [
+        {<<"text_offset">>, <<"text_offset">>, null, {list, raw}},
+        {<<"token_logprobs">>, <<"token_logprobs">>, null, {list, chat_float}},
+        {<<"tokens">>, <<"tokens">>, null, {list, raw}},
+        {<<"top_logprobs">>, <<"top_logprobs">>, null, {list, {json_object, chat_float}}}
+    ];
 fields({chat, <<"resource:types.completion_usage:CompletionTokensDetails">>}) ->
     [
         {<<"accepted_prediction_tokens">>, <<"accepted_prediction_tokens">>, null, raw},

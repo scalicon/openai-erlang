@@ -222,6 +222,8 @@ request_checked(Client, Request, #{response_mode := Mode} = Options, Materialize
             Mode =:= responses orelse Mode =:= {raw, responses} orelse
             Mode =:= chat_completion orelse Mode =:= {raw, chat_completion} orelse
             Mode =:= {body, responses} orelse Mode =:= {body, chat_completion} orelse
+            Mode =:= completion orelse Mode =:= {raw, completion} orelse
+            Mode =:= {body, completion} orelse
             lists:member(Mode, [
                 beta_agent_event,
                 beta_response_event,
@@ -442,6 +444,15 @@ resource_mode(Mode) ->
         image_gen_event,
         image_edit_event,
         batch,
+        grader_run_response,
+        grader_validate_response,
+        permission_create_response,
+        permission_retrieve_response,
+        permission_list_response,
+        permission_delete_response,
+        fine_tuning_job,
+        fine_tuning_job_event,
+        fine_tuning_job_checkpoint,
         vector_store,
         vector_store_deleted,
         vector_store_search_response,
@@ -449,6 +460,7 @@ resource_mode(Mode) ->
         vector_store_file_deleted,
         file_content_response,
         vector_store_file_batch,
+        completion,
         container_create_response,
         container_list_response,
         container_retrieve_response,

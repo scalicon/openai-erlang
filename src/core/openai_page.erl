@@ -120,6 +120,15 @@
     | model
     | voice_consent
     | batch
+    | grader_run_response
+    | grader_validate_response
+    | permission_create_response
+    | permission_retrieve_response
+    | permission_list_response
+    | permission_delete_response
+    | fine_tuning_job
+    | fine_tuning_job_event
+    | fine_tuning_job_checkpoint
     | vector_store
     | vector_store_deleted
     | vector_store_search_response
@@ -127,6 +136,7 @@
     | vector_store_file_deleted
     | file_content_response
     | vector_store_file_batch
+    | completion
     | container_create_response
     | container_list_response
     | container_retrieve_response
@@ -351,6 +361,15 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
             model,
             voice_consent,
             batch,
+            grader_run_response,
+            grader_validate_response,
+            permission_create_response,
+            permission_retrieve_response,
+            permission_list_response,
+            permission_delete_response,
+            fine_tuning_job,
+            fine_tuning_job_event,
+            fine_tuning_job_checkpoint,
             vector_store,
             vector_store_deleted,
             vector_store_search_response,
@@ -358,6 +377,7 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
             vector_store_file_deleted,
             file_content_response,
             vector_store_file_batch,
+            completion,
             container_create_response,
             container_list_response,
             container_retrieve_response,

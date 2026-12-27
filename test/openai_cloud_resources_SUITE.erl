@@ -11,6 +11,7 @@
     init_per_testcase/2,
     end_per_testcase/2,
     methods/1,
+    deprecated_wire/1,
     errors/1,
     polling/1,
     helpers/1,
@@ -21,12 +22,13 @@
 ]).
 -export([parameters/1, invalid/1, limits/1, retries/1, bulk_owner_death/1]).
 -export([capture_replay/1]).
--export([upload_mailbox/1, upload_ids/1]).
+-export([upload_mailbox/1, upload_ids/1, grader_variants/1]).
 -export([cleanup_confirmation/1]).
 
 all() ->
     [
         methods,
+        deprecated_wire,
         errors,
         polling,
         helpers,
@@ -42,7 +44,8 @@ all() ->
         capture_replay,
         upload_mailbox,
         cleanup_confirmation,
-        upload_ids
+        upload_ids,
+        grader_variants
     ].
 
 suite() ->
@@ -367,10 +370,132 @@ upload_ids(_) ->
         end
     ).
 
-init_per_testcase(_, C) ->
+-doc "Exercise nested grader variants and repeated parsing across three response modes.".
+grader_variants(Config) ->
+    {ok, FixtureBytes} = file:read_file(
+        filename:join(proplists:get_value(data_dir, Config), "graders.json")
+    ),
+    lists:foreach(
+        fun(
+            #{
+                <<"module">> := ModuleName,
+                <<"method">> := FunctionName,
+                <<"mode">> := ModeName,
+                <<"data">> := Data,
+                <<"params">> := Params,
+                <<"expected">> := Expected
+            }
+        ) ->
+            Module = binary_to_atom(ModuleName),
+            Function = binary_to_atom(FunctionName),
+            Mode = binary_to_atom(ModeName),
+            Args =
+                case Function of
+                    retrieve -> [<<"job">>];
+                    _ -> [Params]
+                end,
+            Path =
+                case Function of
+                    retrieve -> <<"/v1/fine_tuning/jobs/job">>;
+                    _ -> <<"/v1/fine_tuning/alpha/graders/validate">>
+                end,
+            Bytes = iolist_to_binary(json:encode(Data)),
+            lists:foreach(
+                fun(Kind) ->
+                    with(
+                        #{Path => [step(Bytes)], <<"/v1/models">> => [step(<<"{\"data\":[]}">>)]},
+                        fun(Client) ->
+                            {ok, Container} = apply(
+                                Module, Function, [Client | Args] ++ [options(Kind, Mode)]
+                            ),
+                            Response =
+                                case Kind of
+                                    normal ->
+                                        Container;
+                                    raw ->
+                                        ?assertEqual(Bytes, openai_response:body(Container)),
+                                        ?assertEqual(
+                                            <<"req_basic">>, openai_response:request_id(Container)
+                                        ),
+                                        {ok, Parsed} = openai_response:parse(Container),
+                                        ?assertEqual(
+                                            {ok, Parsed}, openai_response:parse(Container)
+                                        ),
+                                        Parsed;
+                                    body ->
+                                        {ok, Parsed} = openai_body:parse(Container),
+                                        ?assertEqual({ok, Parsed}, openai_body:parse(Container)),
+                                        ?assertEqual({ok, Bytes}, openai_body:read(Container)),
+                                        ?assertMatch(
+                                            #{request_id := <<"req_basic">>},
+                                            openai_body:metadata(Container)
+                                        ),
+                                        Parsed
+                                end,
+                            ?assertMatch(
+                                #{status := 200, request_id := <<"req_basic">>},
+                                openai_response:metadata(Response)
+                            ),
+                            lists:foreach(
+                                fun(
+                                    #{
+                                        <<"options">> := Options,
+                                        <<"native">> := Native,
+                                        <<"json">> := JSON
+                                    }
+                                ) ->
+                                    DumpOptions = maps:from_list([
+                                        {binary_to_atom(Key), Value}
+                                     || {Key, Value} <- maps:to_list(Options)
+                                    ]),
+                                    ?assertEqual(
+                                        Native,
+                                        openai_response:to_map(Response, DumpOptions#{
+                                            mode => native
+                                        })
+                                    ),
+                                    ?assertEqual(
+                                        JSON,
+                                        openai_response:to_map(Response, DumpOptions#{mode => json})
+                                    ),
+                                    ?assertEqual(
+                                        JSON,
+                                        json:decode(openai_response:to_json(Response, DumpOptions))
+                                    )
+                                end,
+                                Expected
+                            ),
+                            {ok, _} = openai_models:list(Client),
+                            Monitors = [{Pid, monitor(process, Pid)} || Pid <- resources()],
+                            ok = openai:close(Client),
+                            lists:foreach(
+                                fun({Pid, MonitorRef}) ->
+                                    down(Pid, MonitorRef)
+                                end,
+                                Monitors
+                            ),
+                            case Kind of
+                                body ->
+                                    {ok, Response} = openai_body:parse(Container),
+                                    ok = openai_body:release(Container);
+                                raw ->
+                                    ?assertEqual({ok, Response}, openai_response:parse(Container));
+                                _ ->
+                                    ok
+                            end
+                        end
+                    )
+                end,
+                [normal, raw, body]
+            )
+        end,
+        json:decode(FixtureBytes)
+    ).
+
+init_per_testcase(_, Client) ->
     {ok, _} = application:ensure_all_started(openai),
     {ok, _} = application:ensure_all_started(cowboy),
-    C.
+    Client.
 
 end_per_testcase(_, _) ->
     ok = application:stop(openai).
@@ -389,6 +514,61 @@ cases() ->
         {openai_batches, retrieve, [<<"fixture">>], batch, false, <<"/v1/batches/fixture">>},
         {openai_batches, list, [#{}], batch, true, <<"/v1/batches">>},
         {openai_batches, cancel, [<<"fixture">>], batch, false, <<"/v1/batches/fixture/cancel">>},
+        {openai_fine_tuning_alpha_graders, run,
+            [
+                #{
+                    grader => #{
+                        type => <<"string_check">>,
+                        name => <<"check">>,
+                        input => <<"ok">>,
+                        reference => <<"ok">>,
+                        operation => <<"eq">>
+                    },
+                    model_sample => <<"fixture">>
+                }
+            ],
+            grader_run_response, false, <<"/v1/fine_tuning/alpha/graders/run">>},
+        {openai_fine_tuning_alpha_graders, validate,
+            [
+                #{
+                    grader => #{
+                        type => <<"string_check">>,
+                        name => <<"check">>,
+                        input => <<"ok">>,
+                        reference => <<"ok">>,
+                        operation => <<"eq">>
+                    }
+                }
+            ],
+            grader_validate_response, false, <<"/v1/fine_tuning/alpha/graders/validate">>},
+        {openai_fine_tuning_checkpoints_permissions, create,
+            [<<"fixture">>, #{project_ids => <<"fixture">>}], permission_create_response, true,
+            <<"/v1/fine_tuning/checkpoints/fixture/permissions">>},
+        {openai_fine_tuning_checkpoints_permissions, retrieve, [<<"fixture">>, #{}],
+            permission_retrieve_response, false,
+            <<"/v1/fine_tuning/checkpoints/fixture/permissions">>},
+        {openai_fine_tuning_checkpoints_permissions, list, [<<"fixture">>, #{}],
+            permission_list_response, true, <<"/v1/fine_tuning/checkpoints/fixture/permissions">>},
+        {openai_fine_tuning_checkpoints_permissions, delete,
+            [#{fine_tuned_model_checkpoint => <<"fixture">>, permission_id => <<"fixture">>}],
+            permission_delete_response, false,
+            <<"/v1/fine_tuning/checkpoints/fixture/permissions/fixture">>},
+        {openai_fine_tuning_jobs, create,
+            [#{model => <<"fixture">>, training_file => <<"fixture">>}], fine_tuning_job, false,
+            <<"/v1/fine_tuning/jobs">>},
+        {openai_fine_tuning_jobs, retrieve, [<<"fixture">>], fine_tuning_job, false,
+            <<"/v1/fine_tuning/jobs/fixture">>},
+        {openai_fine_tuning_jobs, list, [#{}], fine_tuning_job, true, <<"/v1/fine_tuning/jobs">>},
+        {openai_fine_tuning_jobs, cancel, [<<"fixture">>], fine_tuning_job, false,
+            <<"/v1/fine_tuning/jobs/fixture/cancel">>},
+        {openai_fine_tuning_jobs, list_events, [<<"fixture">>, #{}], fine_tuning_job_event, true,
+            <<"/v1/fine_tuning/jobs/fixture/events">>},
+        {openai_fine_tuning_jobs, pause, [<<"fixture">>], fine_tuning_job, false,
+            <<"/v1/fine_tuning/jobs/fixture/pause">>},
+        {openai_fine_tuning_jobs, resume, [<<"fixture">>], fine_tuning_job, false,
+            <<"/v1/fine_tuning/jobs/fixture/resume">>},
+        {openai_fine_tuning_jobs_checkpoints, list, [<<"fixture">>, #{}],
+            fine_tuning_job_checkpoint, true, <<"/v1/fine_tuning/jobs/fixture/checkpoints">>},
         {openai_vector_stores, create, [#{}], vector_store, false, <<"/v1/vector_stores">>},
         {openai_vector_stores, retrieve, [<<"fixture">>], vector_store, false,
             <<"/v1/vector_stores/fixture">>},
@@ -514,6 +694,116 @@ bytes(false) ->
     <<"{\"id\":\"fixture\",\"unknown\":{\"enabled\":true,\"null\":null}}">>;
 bytes(true) ->
     <<"{\"object\":\"list\",\"data\":[{\"id\":\"fixture\",\"unknown\":true}],\"has_more\":false}">>.
+
+-doc "Compare all legacy calls, including the single-response alias, with Python 3.76.1 sync and async wire fixtures.".
+deprecated_wire(Config) ->
+    {ok, Bytes} = file:read_file(
+        filename:join(proplists:get_value(data_dir, Config), "deprecated_wire.json")
+    ),
+    Rows = json:decode(Bytes),
+    ?assertEqual(15, length(Rows)),
+    ?assertEqual(
+        14,
+        length(lists:usort([{maps:get(<<"verb">>, Row), maps:get(<<"path">>, Row)} || Row <- Rows]))
+    ),
+    lists:foreach(fun legacy_request/1, Rows).
+
+legacy_request(#{
+    <<"resource">> := Resource,
+    <<"method">> := Name,
+    <<"params">> := Params,
+    <<"path">> := Path,
+    <<"verb">> := Verb,
+    <<"body">> := Body,
+    <<"query">> := Query,
+    <<"auth">> := Auth,
+    <<"header">> := Header
+}) ->
+    Module =
+        case Resource of
+            <<"completions">> -> openai_completions;
+            <<"fine_tuning.alpha.graders">> -> openai_fine_tuning_alpha_graders;
+            <<"fine_tuning.jobs">> -> openai_fine_tuning_jobs;
+            <<"fine_tuning.jobs.checkpoints">> -> openai_fine_tuning_jobs_checkpoints;
+            <<"fine_tuning.checkpoints.permissions">> -> openai_fine_tuning_checkpoints_permissions
+        end,
+    Method = binary_to_existing_atom(Name),
+    Args = legacy_args(Params),
+    Page =
+        Method =:= list orelse Method =:= list_events orelse
+            (Module =:= openai_fine_tuning_checkpoints_permissions andalso Method =:= create),
+    Cursor = Method =:= list orelse Method =:= list_events,
+    Success =
+        case Cursor of
+            true ->
+                [
+                    step(
+                        iolist_to_binary(
+                            json:encode(#{
+                                <<"object">> => <<"list">>,
+                                <<"data">> => [#{<<"id">> => <<"item">>}],
+                                <<"last_id">> => <<"boundary">>,
+                                <<"has_more">> => true
+                            })
+                        )
+                    ),
+                    step(bytes(true))
+                ];
+            false ->
+                [step(bytes(Page))]
+        end,
+    with(#{Path => Success ++ [step(<<"{}">>, 400)]}, fun(Client) ->
+        Options = #{extra_headers => [{<<"X-Test">>, <<"compat">>}]},
+        {ok, Result} = apply(Module, Method, [Client | Args] ++ [Options]),
+        ?assert(is_map(material(Result, Page))),
+        #{
+            method := Verb,
+            path := Path,
+            authorization := Auth,
+            headers := #{<<"x-test">> := Header},
+            query := RawQuery,
+            body := RawBody
+        } = observed(),
+        ?assertEqual(
+            lists:sort(maps:to_list(Query)), lists:sort(uri_string:dissect_query(RawQuery))
+        ),
+        case Body of
+            null -> ?assertEqual(<<>>, RawBody);
+            _ -> ?assertEqual(Body, json:decode(RawBody))
+        end,
+        case {Page, Cursor} of
+            {true, true} ->
+                ?assert(openai_page:has_next_page(Result)),
+                After =
+                    case Module of
+                        openai_fine_tuning_checkpoints_permissions -> <<"boundary">>;
+                        _ -> <<"item">>
+                    end,
+                {ok, Next} = openai_page:get_next_page(Result),
+                #{path := Path, query := NextQuery} = observed(),
+                ?assertEqual(
+                    lists:sort(maps:to_list(Query#{<<"after">> := After})),
+                    lists:sort(uri_string:dissect_query(NextQuery))
+                ),
+                ?assertNot(openai_page:has_next_page(Next));
+            {true, false} ->
+                ?assertEqual(null, openai_page:next_page_info(Result));
+            _ ->
+                ok
+        end,
+        ?assertMatch({error, #{status := 400}}, apply(Module, Method, [Client | Args])),
+        #{method := Verb, path := Path} = observed()
+    end).
+
+legacy_args(#{<<"permission_id">> := Permission, <<"fine_tuned_model_checkpoint">> := Checkpoint}) ->
+    [#{permission_id => Permission, fine_tuned_model_checkpoint => Checkpoint}];
+legacy_args(#{<<"fine_tuned_model_checkpoint">> := Checkpoint} = Params) ->
+    [Checkpoint, maps:remove(<<"fine_tuned_model_checkpoint">>, Params)];
+legacy_args(#{<<"fine_tuning_job_id">> := Job} = Params) when map_size(Params) =:= 1 -> [Job];
+legacy_args(#{<<"fine_tuning_job_id">> := Job} = Params) ->
+    [Job, maps:remove(<<"fine_tuning_job_id">>, Params)];
+legacy_args(Params) ->
+    [Params].
 
 methods(_) ->
     lists:foreach(
@@ -642,16 +932,7 @@ capture_replay(Config) ->
                 [normal, raw, body]
             )
         end,
-        [
-            Row
-         || #{<<"module">> := Module, <<"method">> := Method} = Row <- json:decode(Bytes),
-            lists:any(
-                fun({Owner, Function, _, _, _, _}) ->
-                    atom_to_binary(Owner) =:= Module andalso atom_to_binary(Function) =:= Method
-                end,
-                cases()
-            )
-        ]
+        json:decode(Bytes)
     ).
 
 parameters(_) ->
@@ -698,7 +979,26 @@ parameters(_) ->
             ?assertEqual(<<"Bearer bearer">>, maps:get(authorization, observed())),
             ?assertEqual(1, atomics:get(Counter, 1))
         end
+    ),
+    PermissionCounter = atomics:new(1, []),
+    with(
+        #{<<"/v1/fine_tuning/checkpoints/check/permissions">> => [step(<<"{\"data\":[]}">>)]},
+        #{
+            api_key => fun() ->
+                atomics:add(PermissionCounter, 1, 1),
+                <<"bearer">>
+            end,
+            admin_api_key => <<"admin">>
+        },
+        fun(C) ->
+            {ok, _} = invoke_permissions(openai_fine_tuning_checkpoints_permissions, C),
+            ?assertEqual(<<"Bearer bearer">>, maps:get(authorization, observed())),
+            ?assertEqual(1, atomics:get(PermissionCounter, 1))
+        end
     ).
+
+%% Exercise the deprecated operation through the same public resource dispatch as cases/0.
+invoke_permissions(Module, Client) -> Module:list(Client, <<"check">>, #{}).
 
 invalid(_) ->
     Count = atomics:new(1, []),
@@ -713,6 +1013,7 @@ invalid(_) ->
         fun(C) ->
             Calls = [
                 {openai_batches, create, [C, #{}]},
+                {openai_fine_tuning_jobs, create, [C, #{model => <<"m">>}]},
                 {openai_vector_stores, create, [C, #{name => <<"a">>, <<"name">> => <<"b">>}]},
                 {openai_vector_stores, retrieve, [C, <<>>]},
                 {openai_vector_stores_files, retrieve, [C, #{vector_store_id => <<"vs">>}]},
@@ -964,11 +1265,7 @@ model_graph(Config) ->
                 Expected
             )
         end,
-        [
-            Row
-         || #{<<"mode">> := Name} = Row <- json:decode(B),
-            lists:member(binary_to_atom(Name), [Mode || {_, _, _, Mode, _, _} <- cases()])
-        ]
+        json:decode(B)
     ).
 
 polling(_) ->
