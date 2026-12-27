@@ -319,25 +319,25 @@ with_sink(State, _) ->
     acquisition().
 remote_state(_, undefined, _) ->
     failure(unsupported_option);
-remote_state(#{mode := login, config := C, cache_file := File} = State, Target, View) ->
-    Sink = maps:get(source_sink, State, maps:get(source_sink, C, undefined)),
+remote_state(#{mode := login, config := Config, cache_file := File} = State, Target, View) ->
+    Sink = maps:get(source_sink, State, maps:get(source_sink, Config, undefined)),
     Extra = #{
         source_sink => Sink,
         source_snapshot => State#{loaded => true},
         login_refresh => maps:get(loaded, State, false)
     },
-    case openai_aws_auth:login(maps:merge(C, Extra), File, Target, View) of
+    case openai_aws_auth:login(maps:merge(Config, Extra), File, Target, View) of
         {ok, Value} -> {ok, Value#{state => State#{loaded => true}}};
         Error -> Error
     end;
-remote_state(#{mode := metadata, config := C} = State, Target, View) ->
-    case openai_aws_metadata:refresh(C, Target, View) of
+remote_state(#{mode := metadata, config := Config} = State, Target, View) ->
+    case openai_aws_metadata:refresh(Config, Target, View) of
         {ok, Value} -> {ok, Value#{state => State}};
         Error -> Error
     end;
-remote_state(#{mode := sso, config := C, cache_file := CacheFile} = State, Target, View) ->
+remote_state(#{mode := sso, config := Config, cache_file := CacheFile} = State, Target, View) ->
     case
-        openai_aws_auth:sso(C, CacheFile, maps:get(token_snapshot, State, undefined), #{
+        openai_aws_auth:sso(Config, CacheFile, maps:get(token_snapshot, State, undefined), #{
             target => Target, view => View
         })
     of
@@ -346,11 +346,11 @@ remote_state(#{mode := sso, config := C, cache_file := CacheFile} = State, Targe
         Error ->
             Error
     end;
-remote_state(#{mode := Mode, config := C} = State, {_, _} = Target, View) ->
+remote_state(#{mode := Mode, config := Config} = State, {_, _} = Target, View) ->
     {Action, Authentication, Extra, New} =
         case Mode of
             web ->
-                {ok, Bytes} = file:read_file(maps:get(<<"web_identity_token_file">>, C)),
+                {ok, Bytes} = file:read_file(maps:get(<<"web_identity_token_file">>, Config)),
                 true = unicode:characters_to_binary(Bytes) =:= Bytes,
                 {<<"AssumeRoleWithWebIdentity">>, null, [{<<"WebIdentityToken">>, Bytes}], State};
             role ->
@@ -369,15 +369,16 @@ remote_state(#{mode := Mode, config := C} = State, {_, _} = Target, View) ->
                     end,
                 UpdatedState = State#{base := Current},
                 openai_auth_cache:publish(
-                    maps:get(source_sink, State, maps:get(source_sink, C, undefined)), UpdatedState
+                    maps:get(source_sink, State, maps:get(source_sink, Config, undefined)),
+                    UpdatedState
                 ),
-                {MFAFields, FinalState} = mfa_fields(C, UpdatedState),
+                {MFAFields, FinalState} = mfa_fields(Config, UpdatedState),
                 {<<"AssumeRole">>, maps:get(credentials, Current), MFAFields, FinalState}
         end,
     Optional =
         case Mode of
             role ->
-                optional_fields(C, [
+                optional_fields(Config, [
                     {<<"external_id">>, <<"ExternalId">>},
                     {<<"duration_seconds">>, <<"DurationSeconds">>}
                 ]);
@@ -387,11 +388,11 @@ remote_state(#{mode := Mode, config := C} = State, {_, _} = Target, View) ->
     Fields =
         [
             {<<"Action">>, Action},
-            {<<"RoleArn">>, maps:get(<<"role_arn">>, C)},
-            {<<"RoleSessionName">>, maps:get(<<"role_session_name">>, C)}
+            {<<"RoleArn">>, maps:get(<<"role_arn">>, Config)},
+            {<<"RoleSessionName">>, maps:get(<<"role_session_name">>, Config)}
         ] ++ Extra ++
             Optional,
-    case openai_aws_auth:sts(C, Authentication, Fields, #{target => Target, view => View}) of
+    case openai_aws_auth:sts(Config, Authentication, Fields, #{target => Target, view => View}) of
         {ok, Value} -> {ok, Value#{state => New}};
         Error -> Error
     end.
@@ -416,8 +417,11 @@ mfa_fields(_, State) ->
 %% Copy optional credential fields when present.
 -spec optional_fields(#{binary() => term()}, nonempty_list({binary(), binary()})) ->
     [{binary(), binary()}].
-optional_fields(C, Keys) ->
-    [{Wire, V} || {Key, Wire} <- Keys, V <- [maps:get(Key, C, null)], is_binary(V)].
+optional_fields(Config, Keys) ->
+    [
+        {Wire, Value}
+     || {Key, Wire} <- Keys, Value <- [maps:get(Key, Config, null)], is_binary(Value)
+    ].
 
 %% Generate a role session name when none is configured.
 -spec session_name() -> <<_:64, _:_*8>>.
@@ -428,7 +432,7 @@ session_name() ->
 -spec sso(map(), target(), reference() | undefined) -> acquisition().
 sso(Full, Target, View) ->
     Session = maps:get(<<"sso_session">>, Full, null),
-    {C, CacheKey} =
+    {ProfileConfig, CacheKey} =
         case Session of
             null ->
                 {Full, maps:get(<<"sso_start_url">>, Full)};
@@ -437,9 +441,9 @@ sso(Full, Target, View) ->
                     file("AWS_CONFIG_FILE", ".aws/config"), <<"sso-session ", Name/binary>>
                 ),
                 lists:foreach(
-                    fun(K) ->
-                        case maps:find(K, Full) of
-                            {ok, V} -> true = V =:= maps:get(K, Config);
+                    fun(Key) ->
+                        case maps:find(Key, Full) of
+                            {ok, Value} -> true = Value =:= maps:get(Key, Config);
                             error -> ok
                         end
                     end,
@@ -448,17 +452,21 @@ sso(Full, Target, View) ->
                 {maps:merge(Full, Config), Name}
         end,
     true = lists:all(
-        fun(K) ->
-            V = maps:get(K, C),
-            is_binary(V) andalso V =/= <<>>
+        fun(Key) ->
+            Value = maps:get(Key, ProfileConfig),
+            is_binary(Value) andalso Value =/= <<>>
         end,
         [<<"sso_start_url">>, <<"sso_region">>, <<"sso_account_id">>, <<"sso_role_name">>]
     ),
     Hash = string:lowercase(binary:encode_hex(crypto:hash(sha, CacheKey))),
     CacheFile = filename:join([
-        sso_home(C), ".aws", "sso", "cache", binary_to_list(<<Hash/binary, ".json">>)
+        sso_home(ProfileConfig), ".aws", "sso", "cache", binary_to_list(<<Hash/binary, ".json">>)
     ]),
-    remote(#{type => aws_remote, mode => sso, config => C, cache_file => CacheFile}, Target, View).
+    remote(
+        #{type => aws_remote, mode => sso, config => ProfileConfig, cache_file => CacheFile},
+        Target,
+        View
+    ).
 
 -ifdef(TEST).
 
@@ -546,7 +554,7 @@ legacy() ->
             Pairs = lists:foldl(
                 fun(Line, Acc) ->
                     case binary:split(Line, <<"=">>) of
-                        [K, V] -> Acc#{string:trim(K) => string:trim(V)};
+                        [Key, Value] -> Acc#{string:trim(Key) => string:trim(Value)};
                         _ -> Acc
                     end
                 end,
@@ -610,8 +618,8 @@ expand_variables([]) ->
     [];
 expand_variables([$$, ${ | Rest]) ->
     {Name, Tail} = lists:splitwith(
-        fun(C) ->
-            C =/= $}
+        fun(Char) ->
+            Char =/= $}
         end,
         Rest
     ),
@@ -621,15 +629,15 @@ expand_variables([$$, ${ | Rest]) ->
     end;
 expand_variables([$$ | Rest]) ->
     {Name, Next} = lists:splitwith(
-        fun(C) ->
-            (C >= $a andalso C =< $z) orelse (C >= $A andalso C =< $Z) orelse
-                (C >= $0 andalso C =< $9) orelse C =:= $_
+        fun(Char) ->
+            (Char >= $a andalso Char =< $z) orelse (Char >= $A andalso Char =< $Z) orelse
+                (Char >= $0 andalso Char =< $9) orelse Char =:= $_
         end,
         Rest
     ),
     variable(Name, "$" ++ Name) ++ expand_variables(Next);
-expand_variables([C | Rest]) ->
-    [C | expand_variables(Rest)].
+expand_variables([Char | Rest]) ->
+    [Char | expand_variables(Rest)].
 
 %% Read a variable name and retain the unconsumed path.
 -spec variable(string(), nonempty_string()) -> string().
@@ -640,7 +648,7 @@ variable(Name, Original) ->
         _ ->
             case os:getenv(Name) of
                 false -> Original;
-                V -> V
+                Value -> Value
             end
     end.
 
@@ -742,7 +750,7 @@ section(Bytes, Wanted) ->
                     {ParentKey, ParentIndent} =
                         case Parent of
                             null -> {null, 0};
-                            P -> P
+                            SectionName -> SectionName
                         end,
                     Indent = byte_size(Line0) - byte_size(string:trim(Line0, leading)),
                     Indented = Indent > ParentIndent,
@@ -752,18 +760,19 @@ section(Bytes, Wanted) ->
                             Value =
                                 case Previous of
                                     <<>> ->
-                                        {K, V} = ini_pair(Line),
-                                        #{K => V};
-                                    M when is_map(M) ->
-                                        {K, V} = ini_pair(Line),
-                                        M#{K => V};
-                                    B when is_binary(B) -> <<B/binary, "\n", Line/binary>>
+                                        {Key, FieldValue} = ini_pair(Line),
+                                        #{Key => FieldValue};
+                                    SectionMap when is_map(SectionMap) ->
+                                        {Key, FieldValue} = ini_pair(Line),
+                                        SectionMap#{Key => FieldValue};
+                                    PreviousValue when is_binary(PreviousValue) ->
+                                        <<PreviousValue/binary, "\n", Line/binary>>
                                 end,
                             {Current, Acc#{ParentKey := Value}, Parent, Seen};
                         false ->
-                            {K, V} = ini_pair(Line),
-                            false = maps:is_key(K, Acc),
-                            {Current, Acc#{K => V}, {K, Indent}, Seen}
+                            {Key, FieldValue} = ini_pair(Line),
+                            false = maps:is_key(Key, Acc),
+                            {Current, Acc#{Key => FieldValue}, {Key, Indent}, Seen}
                     end;
                 _ ->
                     {Current, Acc, Parent, Seen}
@@ -777,10 +786,10 @@ section(Bytes, Wanted) ->
 %% Split a configuration assignment into key and value.
 -spec ini_pair(binary()) -> {binary(), binary()}.
 ini_pair(Line) ->
-    [K, V] = re:split(Line, <<"[=:]">>, [{parts, 2}, {return, binary}]),
-    Key = string:lowercase(string:trim(K)),
+    [RawKey, Value] = re:split(Line, <<"[=:]">>, [{parts, 2}, {return, binary}]),
+    Key = string:lowercase(string:trim(RawKey)),
     true = Key =/= <<>>,
-    {Key, string:trim(V)}.
+    {Key, string:trim(Value)}.
 
 %% Normalize the profile section header.
 -spec section_name(binary()) -> binary().
@@ -797,18 +806,18 @@ section_name(Rest) ->
 
 %% Extract per-service settings from the shared configuration.
 -spec service_config(map(), binary()) -> map().
-service_config(C, Bytes) ->
-    case maps:find(<<"services">>, C) of
+service_config(Config, Bytes) ->
+    case maps:find(<<"services">>, Config) of
         {ok, Name} when is_binary(Name) ->
             Services = section(Bytes, <<"services ", Name/binary>>),
-            C#{
+            Config#{
                 <<"service_endpoints">> => maps:from_list([
-                    {K, URL}
-                 || {K, #{<<"endpoint_url">> := URL}} <- maps:to_list(Services)
+                    {Key, URL}
+                 || {Key, #{<<"endpoint_url">> := URL}} <- maps:to_list(Services)
                 ])
             };
         _ ->
-            C
+            Config
     end.
 
 %% Fall back when an environment variable is missing or empty.

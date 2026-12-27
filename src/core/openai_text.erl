@@ -103,7 +103,7 @@ decode(Bytes, Headers) ->
 -spec charset(openai_http:headers()) -> unicode:chardata().
 charset(Headers) ->
     Type =
-        case [V || {K, V} <- Headers, string:lowercase(K) =:= <<"content-type">>] of
+        case [Value || {Key, Value} <- Headers, string:lowercase(Key) =:= <<"content-type">>] of
             [TypeValue | _] -> TypeValue;
             [] -> <<>>
         end,
@@ -115,15 +115,15 @@ charset(Headers) ->
                 [caseless, {capture, [1, 2], binary}]
             )
         of
-            {match, [<<>>, V]} -> V;
-            {match, [V, _]} -> V;
+            {match, [<<>>, Value]} -> Value;
+            {match, [Value, _]} -> Value;
             nomatch -> <<"utf-8">>
         end,
     Name =
         case
             lists:all(
-                fun(C) ->
-                    C < 128
+                fun(Candidate) ->
+                    Candidate < 128
                 end,
                 binary_to_list(Charset)
             )
@@ -348,10 +348,10 @@ replace(<<>>, _, Acc) ->
 replace(<<Byte, Rest/binary>>, cp1252, Acc) ->
     Codepoint = cp1252(Byte),
     replace(Rest, cp1252, [<<Codepoint/utf8>> | Acc]);
-replace(<<C, Rest/binary>>, ascii, Acc) ->
+replace(<<Byte, Rest/binary>>, ascii, Acc) ->
     Part =
-        case C < 128 of
-            true -> <<C>>;
+        case Byte < 128 of
+            true -> <<Byte>>;
             false -> <<16#fffd/utf8>>
         end,
     replace(Rest, ascii, [Part | Acc]);
@@ -415,7 +415,7 @@ bad_width(Rest, {utf32, _}) ->
     min(4, byte_size(Rest));
 bad_width(<<Lead, Rest/binary>>, utf8) ->
     case Lead of
-        L when L >= 16#c2, L =< 16#df ->
+        LeadByte when LeadByte >= 16#c2, LeadByte =< 16#df ->
             prefix(Rest, #{
                 remaining_continuations => 1,
                 minimum_byte => 16#80,
@@ -436,7 +436,7 @@ bad_width(<<Lead, Rest/binary>>, utf8) ->
                 maximum_byte => 16#9f,
                 width_bytes => 1
             });
-        L when L >= 16#e1, L =< 16#ef ->
+        LeadByte when LeadByte >= 16#e1, LeadByte =< 16#ef ->
             prefix(Rest, #{
                 remaining_continuations => 2,
                 minimum_byte => 16#80,
@@ -457,7 +457,7 @@ bad_width(<<Lead, Rest/binary>>, utf8) ->
                 maximum_byte => 16#8f,
                 width_bytes => 1
             });
-        L when L >= 16#f1, L =< 16#f3 ->
+        LeadByte when LeadByte >= 16#f1, LeadByte =< 16#f3 ->
             prefix(Rest, #{
                 remaining_continuations => 3,
                 minimum_byte => 16#80,
@@ -470,11 +470,14 @@ bad_width(<<Lead, Rest/binary>>, utf8) ->
 
 %% Take up to the requested number of bytes for encoding detection.
 -spec prefix(binary(), utf8_prefix()) -> pos_integer().
-prefix(<<C, Rest/binary>>, #{
-    remaining_continuations := N, minimum_byte := Min, maximum_byte := Max, width_bytes := Size
-}) when N > 0, C >= Min, C =< Max ->
+prefix(<<Byte, Rest/binary>>, #{
+    remaining_continuations := ContinuationCount,
+    minimum_byte := Min,
+    maximum_byte := Max,
+    width_bytes := Size
+}) when ContinuationCount > 0, Byte >= Min, Byte =< Max ->
     prefix(Rest, #{
-        remaining_continuations => N - 1,
+        remaining_continuations => ContinuationCount - 1,
         minimum_byte => 16#80,
         maximum_byte => 16#bf,
         width_bytes => Size + 1

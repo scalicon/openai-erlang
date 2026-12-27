@@ -49,16 +49,16 @@ client defaults where applicable.
 -doc "Polling cadence and timeout settings for a resource workflow.".
 -type poll_options() :: #{poll_interval_ms => non_neg_integer(), max_wait_ms => non_neg_integer()}.
 
--doc "Equivalent to `create(C, P, #{})`.".
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> openai:result().
-create(C, P) ->
-    create(C, P, #{}).
+create(Client, Params) ->
+    create(Client, Params, #{}).
 
 -doc "Required file/purpose; optional expires_after. File is a finite source/part descriptor, not a filename string.".
 -spec create(openai:client(), create_params(), options()) -> openai:result().
-create(C, P, Options) ->
-    case prepare_create(P, Options) of
-        {ok, Request, Effective} -> openai:request(C, Request, Effective);
+create(Client, Params, Options) ->
+    case prepare_create(Params, Options) of
+        {ok, Request, Effective} -> openai:request(Client, Request, Effective);
         Error -> Error
     end.
 
@@ -67,16 +67,18 @@ create(C, P, Options) ->
 -doc false.
 -spec prepare_create(create_params(), options()) ->
     {ok, openai:request(), openai:request_options()} | {error, openai:error()}.
-prepare_create(P, Options) ->
+prepare_create(InputParams, Options) ->
     try
         {ok, #{<<"file">> := File, <<"purpose">> := _} = Params} = openai_request:resource_params(
-            P, [file, purpose, expires_after]
+            InputParams, [file, purpose, expires_after]
         ),
         Data = maps:map(
-            fun(K, V) ->
-                case {K, V} of
-                    {<<"expires_after">>, M} when is_map(M) -> canonical(M);
-                    _ -> V
+            fun(Key, Value) ->
+                case {Key, Value} of
+                    {<<"expires_after">>, Expiration} when is_map(Expiration) ->
+                        canonical(Expiration);
+                    _ ->
+                        Value
                 end
             end,
             maps:remove(<<"file">>, Params)
@@ -87,19 +89,22 @@ prepare_create(P, Options) ->
                 _ -> [{<<"file">>, File}]
             end,
         case openai_request:resource_options(Data, Options, file_object) of
-            {ok, O} ->
+            {ok, RequestOptions} ->
                 {ok,
                     #{
                         method => post,
                         path => <<"/files">>,
-                        json => maps:get(json, O),
-                        query => maps:get(query, O),
+                        json => maps:get(json, RequestOptions),
+                        query => maps:get(query, RequestOptions),
                         files => Files,
                         headers => [
-                            {<<"Content-Type">>, <<"multipart/form-data">>} | maps:get(headers, O)
+                            {<<"Content-Type">>, <<"multipart/form-data">>}
+                            | maps:get(headers, RequestOptions)
                         ]
                     },
-                    (maps:without([json, query, headers], O))#{security => #{bearer_auth => true}}};
+                    (maps:without([json, query, headers], RequestOptions))#{
+                        security => #{bearer_auth => true}
+                    }};
             Error ->
                 Error
         end
@@ -107,40 +112,46 @@ prepare_create(P, Options) ->
         _:_ -> invalid()
     end.
 
--doc "Equivalent to `retrieve(C, ID, #{})`.".
+-doc "Equivalent to `retrieve(Client, ID, #{})`.".
 -spec retrieve(openai:client(), binary()) -> openai:result().
-retrieve(C, ID) ->
-    retrieve(C, ID, #{}).
+retrieve(Client, ID) ->
+    retrieve(Client, ID, #{}).
 
 -doc "Fetch file metadata by ID using the requested response representation.".
 -spec retrieve(openai:client(), binary(), options()) -> openai:result().
-retrieve(C, ID, O) ->
+retrieve(Client, ID, Options) ->
     existing(
-        C, ID, #{method => get, response_mode => file_object, suffix => <<>>, headers => []}, O
+        Client,
+        ID,
+        #{method => get, response_mode => file_object, suffix => <<>>, headers => []},
+        Options
     ).
 
--doc "Equivalent to `delete(C, ID, #{})`.".
+-doc "Equivalent to `delete(Client, ID, #{})`.".
 -spec delete(openai:client(), binary()) -> openai:result().
-delete(C, ID) ->
-    delete(C, ID, #{}).
+delete(Client, ID) ->
+    delete(Client, ID, #{}).
 
 -doc "Delete an explicitly selected file; parsed result is FileDeleted.".
 -spec delete(openai:client(), binary(), options()) -> openai:result().
-delete(C, ID, O) ->
+delete(Client, ID, Options) ->
     existing(
-        C, ID, #{method => delete, response_mode => file_deleted, suffix => <<>>, headers => []}, O
+        Client,
+        ID,
+        #{method => delete, response_mode => file_deleted, suffix => <<>>, headers => []},
+        Options
     ).
 
--doc "Equivalent to `list(C, P, #{})`.".
+-doc "Equivalent to `list(Client, Params, #{})`.".
 -spec list(openai:client(), map()) -> openai_page:result().
-list(C, P) ->
-    list(C, P, #{}).
+list(Client, Params) ->
+    list(Client, Params, #{}).
 
 -doc "CursorPage<FileObject>; optional after/limit/order/purpose, no eager continuation.".
 -spec list(openai:client(), map(), options()) -> openai_page:result().
-list(C, P, O) ->
+list(Client, Params, Options) ->
     openai_page:resource_request(
-        C,
+        Client,
         #{
             path => <<"/files">>,
             item_mode => file_object,
@@ -148,20 +159,20 @@ list(C, P, O) ->
                 'after', limit, order, purpose
             ]
         },
-        P,
-        O
+        Params,
+        Options
     ).
 
--doc "Equivalent to `content(C, ID, #{})`.".
+-doc "Equivalent to `content(Client, ID, #{})`.".
 -spec content(openai:client(), binary()) -> openai:result().
-content(C, ID) ->
-    content(C, ID, #{}).
+content(Client, ID) ->
+    content(Client, ID, #{}).
 
 -doc "Decoded binary bytes by default. Raw retains original entity bytes; Body exposes incremental decoding and helpers.".
 -spec content(openai:client(), binary(), options()) -> openai:result().
-content(C, ID, O) ->
+content(Client, ID, Options) ->
     existing(
-        C,
+        Client,
         ID,
         #{
             method => get,
@@ -169,25 +180,31 @@ content(C, ID, O) ->
             suffix => <<"/content">>,
             headers => [{<<"Accept">>, <<"application/binary">>}]
         },
-        O
+        Options
     ).
 
--doc "Equivalent to `retrieve_content(C, ID, #{})`.".
+-doc "Equivalent to `retrieve_content(Client, ID, #{})`.".
 -spec retrieve_content(openai:client(), binary()) -> openai:result().
-retrieve_content(C, ID) ->
-    retrieve_content(C, ID, #{}).
+retrieve_content(Client, ID) ->
+    retrieve_content(Client, ID, #{}).
 
 -doc "Deprecated reference text contract: decoded UTF-8 binary, with ordinary Accept defaults.".
 -spec retrieve_content(openai:client(), binary(), options()) -> openai:result().
-retrieve_content(C, ID, O) ->
+retrieve_content(Client, ID, Options) ->
     existing(
-        C, ID, #{method => get, response_mode => text, suffix => <<"/content">>, headers => []}, O
+        Client,
+        ID,
+        #{method => get, response_mode => text, suffix => <<"/content">>, headers => []},
+        Options
     ).
 
 %% Escape the file ID and combine the endpoint suffix and headers before dispatch.
 -spec existing(openai:client(), binary(), existing_endpoint(), options()) -> openai:result().
 existing(
-    C, ID, #{method := Method, response_mode := Mode, suffix := Suffix, headers := Headers}, Options
+    Client,
+    ID,
+    #{method := Method, response_mode := Mode, suffix := Suffix, headers := Headers},
+    Options
 ) when is_binary(ID), byte_size(ID) > 0 ->
     case
         {
@@ -195,24 +212,24 @@ existing(
             openai_request:resource_options(#{}, Options, Mode)
         }
     of
-        {{ok, Segment}, {ok, O}} ->
-            Public = maps:get(response_mode, O),
+        {{ok, Segment}, {ok, RequestOptions}} ->
+            Public = maps:get(response_mode, RequestOptions),
             Effective =
                 case {Mode, Public} of
                     {binary, binary} -> file_bytes;
-                    {binary, {K, binary}} -> {K, file_bytes};
+                    {binary, {ModeTag, binary}} -> {ModeTag, file_bytes};
                     _ -> Public
                 end,
             openai:request(
-                C,
+                Client,
                 #{
                     method => Method,
                     path => <<"/files/", Segment/binary, Suffix/binary>>,
-                    json => maps:get(json, O),
-                    headers => Headers ++ maps:get(headers, O),
-                    query => maps:get(query, O)
+                    json => maps:get(json, RequestOptions),
+                    headers => Headers ++ maps:get(headers, RequestOptions),
+                    query => maps:get(query, RequestOptions)
                 },
-                (maps:without([json, headers, query], O))#{
+                (maps:without([json, headers, query], RequestOptions))#{
                     response_mode := Effective, security => #{bearer_auth => true}
                 }
             );
@@ -226,36 +243,36 @@ existing(_, _, #{method := _, response_mode := _, suffix := _, headers := _}, _)
 
 %% Normalize atom and binary file fields into a single wire map.
 -spec canonical(#{atom() | binary() => term()}) -> map().
-canonical(M) ->
+canonical(Fields) ->
     maps:fold(
-        fun(K, V, A) ->
+        fun(Key, Value, Acc) ->
             Name =
-                case K of
+                case Key of
                     Atom when is_atom(Atom) -> atom_to_binary(Atom);
                     Bin when is_binary(Bin) -> Bin
                 end,
-            false = maps:is_key(Name, A),
-            case V of
-                Absent when Absent =:= omit; Absent =:= undefined -> A;
-                _ -> A#{Name => V}
+            false = maps:is_key(Name, Acc),
+            case Value of
+                Absent when Absent =:= omit; Absent =:= undefined -> Acc;
+                _ -> Acc#{Name => Value}
             end
         end,
         #{},
-        M
+        Fields
     ).
 
--doc "Equivalent to `wait_for_processing(C, ID, #{})`.".
+-doc "Equivalent to `wait_for_processing(Client, ID, #{})`.".
 -spec wait_for_processing(openai:client(), binary()) -> openai:result().
-wait_for_processing(C, ID) ->
-    wait_for_processing(C, ID, #{}).
+wait_for_processing(Client, ID) ->
+    wait_for_processing(Client, ID, #{}).
 
 -doc "Polling milliseconds, defaults interval5000/wait1800000; wait is checked after subsequent retrieves, not a hidden HTTP deadline.".
 -spec wait_for_processing(openai:client(), binary(), poll_options()) -> openai:result().
-wait_for_processing(C, ID, Options) when is_binary(ID), byte_size(ID) > 0, is_map(Options) ->
+wait_for_processing(Client, ID, Options) when is_binary(ID), byte_size(ID) > 0, is_map(Options) ->
     try
         true = lists:all(
-            fun(K) ->
-                lists:member(K, [poll_interval_ms, max_wait_ms])
+            fun(Key) ->
+                lists:member(Key, [poll_interval_ms, max_wait_ms])
             end,
             maps:keys(Options)
         ),
@@ -263,18 +280,18 @@ wait_for_processing(C, ID, Options) when is_binary(ID), byte_size(ID) > 0, is_ma
         Max = maps:get(max_wait_ms, Options, 1800000),
         true = is_integer(Interval) andalso Interval >= 0,
         true = is_integer(Max) andalso Max >= 0,
-        {ok, Coordinator, _, _} = openai_client:http_target(C),
-        M = monitor(process, Coordinator),
+        {ok, Coordinator, _, _} = openai_client:http_target(Client),
+        CoordinatorMonitor = monitor(process, Coordinator),
         try
             Start = erlang:monotonic_time(millisecond),
-            poll(C, ID, retrieve(C, ID), #{
+            poll(Client, ID, retrieve(Client, ID), #{
                 started_at_ms => Start,
                 poll_interval_ms => Interval,
                 max_wait_ms => Max,
-                coordinator_monitor => M
+                coordinator_monitor => CoordinatorMonitor
             })
         after
-            demonitor(M, [flush])
+            demonitor(CoordinatorMonitor, [flush])
         end
     catch
         _:_ -> invalid()
@@ -288,11 +305,11 @@ poll(_, _, {error, _} = Error, #{
     started_at_ms := _, poll_interval_ms := _, max_wait_ms := _, coordinator_monitor := _
 }) ->
     Error;
-poll(C, ID, {ok, Value}, #{
+poll(Client, ID, {ok, Value}, #{
     started_at_ms := Start,
     poll_interval_ms := Interval,
     max_wait_ms := Max,
-    coordinator_monitor := M
+    coordinator_monitor := CoordinatorMonitor
 }) ->
     case openai_response:to_map(Value) of
         #{<<"status">> := Status} ->
@@ -301,10 +318,10 @@ poll(C, ID, {ok, Value}, #{
                     {ok, Value};
                 false ->
                     receive
-                        {'DOWN', M, process, _, _} ->
+                        {'DOWN', CoordinatorMonitor, process, _, _} ->
                             {error, #{kind => closed, message => <<"Client is closed">>}}
                     after Interval ->
-                        Next = retrieve(C, ID),
+                        Next = retrieve(Client, ID),
                         case Next of
                             {error, _} ->
                                 Next;
@@ -317,11 +334,11 @@ poll(C, ID, {ok, Value}, #{
                                             message => <<"File processing wait expired">>
                                         }};
                                     false ->
-                                        poll(C, ID, Next, #{
+                                        poll(Client, ID, Next, #{
                                             started_at_ms => Start,
                                             poll_interval_ms => Interval,
                                             max_wait_ms => Max,
-                                            coordinator_monitor => M
+                                            coordinator_monitor => CoordinatorMonitor
                                         })
                                 end
                         end

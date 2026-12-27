@@ -28,8 +28,8 @@ login_load(File) ->
         {ok, Bytes} = file:read_file(File),
         Token = json:decode(Bytes),
         true = lists:all(
-            fun(K) ->
-                maps:is_key(K, Token)
+            fun(Key) ->
+                maps:is_key(Key, Token)
             end,
             [<<"accessToken">>, <<"refreshToken">>, <<"dpopKey">>, <<"clientId">>]
         ),
@@ -41,25 +41,27 @@ login_load(File) ->
 -doc "Resolve login credentials within the remaining refresh budget.".
 -spec login(map(), file:filename_all(), {pid(), reference()}, reference()) ->
     {ok, map()} | {error, openai:error()}.
-login(C, File, Target, View) ->
+login(Config, File, Target, View) ->
     try
         {ok, Bytes} = file:read_file(File),
         Token = json:decode(Bytes),
         true = lists:all(
-            fun(K) ->
-                maps:is_key(K, Token)
+            fun(Key) ->
+                maps:is_key(Key, Token)
             end,
             [<<"accessToken">>, <<"refreshToken">>, <<"dpopKey">>, <<"clientId">>]
         ),
         Access0 = maps:get(<<"accessToken">>, Token),
         _ = login_result(Token),
-        case maps:get(source_snapshot, C, undefined) of
-            undefined -> ok;
-            Snapshot -> openai_auth_cache:publish(maps:get(source_sink, C, undefined), Snapshot)
+        case maps:get(source_snapshot, Config, undefined) of
+            undefined ->
+                ok;
+            Snapshot ->
+                openai_auth_cache:publish(maps:get(source_sink, Config, undefined), Snapshot)
         end,
         _ =
             case
-                maps:get(login_refresh, C, false) orelse
+                maps:get(login_refresh, Config, false) orelse
                     iso(maps:get(<<"expiresAt">>, Access0)) - erlang:system_time(millisecond) =<
                         900000
             of
@@ -78,8 +80,8 @@ login(C, File, Target, View) ->
                 true ->
                     Token;
                 false ->
-                    Region = region(C),
-                    {Base, _} = endpoint(signin, Region, C),
+                    Region = region(Config),
+                    {Base, _} = endpoint(signin, Region, Config),
                     URL = <<Base/binary, "v1/token">>,
                     Proof = dpop(
                         maps:get(<<"dpopKey">>, Token),
@@ -109,7 +111,7 @@ login(C, File, Target, View) ->
                             total_timeout_ms => null,
                             max_retries => 0,
                             follow_redirects => false,
-                            native_config => C
+                            native_config => Config
                         }
                     ),
                     Output = json:decode(Body),
@@ -155,15 +157,15 @@ login(C, File, Target, View) ->
 %% Extract AWS credentials from a successful login response.
 -spec login_result(#{binary() => term()}) -> {ok, session()}.
 login_result(Token) ->
-    A = maps:get(<<"accessToken">>, Token),
-    _ = maps:get(<<"accountId">>, A),
+    AccessToken = maps:get(<<"accessToken">>, Token),
+    _ = maps:get(<<"accountId">>, AccessToken),
     {ok, #{
         credentials => #{
-            access_key_id => maps:get(<<"accessKeyId">>, A),
-            secret_access_key => maps:get(<<"secretAccessKey">>, A),
-            session_token => maps:get(<<"sessionToken">>, A)
+            access_key_id => maps:get(<<"accessKeyId">>, AccessToken),
+            secret_access_key => maps:get(<<"secretAccessKey">>, AccessToken),
+            session_token => maps:get(<<"sessionToken">>, AccessToken)
         },
-        expires => erlang:monotonic_time(millisecond) + iso(maps:get(<<"expiresAt">>, A)) -
+        expires => erlang:monotonic_time(millisecond) + iso(maps:get(<<"expiresAt">>, AccessToken)) -
             erlang:system_time(millisecond)
     }}.
 
@@ -174,34 +176,36 @@ dpop(PEM, URL, ID, Now) ->
     #'ECPrivateKey'{
         parameters = {namedCurve, ?secp256r1}, publicKey = <<4, X:32/binary, Y:32/binary>>
     } = Key = public_key:pem_entry_decode(Entry),
-    H = json:encode(#{
+    Header = json:encode(#{
         <<"typ">> => <<"dpop+jwt">>,
         <<"alg">> => <<"ES256">>,
         <<"jwk">> => #{
             <<"kty">> => <<"EC">>, <<"crv">> => <<"P-256">>, <<"x">> => b64(X), <<"y">> => b64(Y)
         }
     }),
-    P = json:encode(#{<<"htm">> => <<"POST">>, <<"htu">> => URL, <<"iat">> => Now, <<"jti">> => ID}),
-    Data = <<(b64(H))/binary, ".", (b64(P))/binary>>,
-    {'ECDSA-Sig-Value', R, S} = public_key:der_decode(
+    Payload = json:encode(#{
+        <<"htm">> => <<"POST">>, <<"htu">> => URL, <<"iat">> => Now, <<"jti">> => ID
+    }),
+    Data = <<(b64(Header))/binary, ".", (b64(Payload))/binary>>,
+    {'ECDSA-Sig-Value', RegionValue, S} = public_key:der_decode(
         'ECDSA-Sig-Value', public_key:sign(Data, sha256, Key)
     ),
-    <<Data/binary, ".", (b64(<<R:256, S:256>>))/binary>>.
+    <<Data/binary, ".", (b64(<<RegionValue:256, S:256>>))/binary>>.
 
 %% Encode a URL-safe token component without padding.
 -spec b64(iodata()) -> binary().
-b64(B) ->
-    base64:encode(iolist_to_binary(B), #{mode => urlsafe, padding => false}).
+b64(Bytes) ->
+    base64:encode(iolist_to_binary(Bytes), #{mode => urlsafe, padding => false}).
 
 -doc "Exchange the SSO token for credentials for the configured account and role.".
 -spec sso(map(), file:filename_all(), map() | undefined, auth_owner()) ->
     {ok, map()} | {error, openai:error()}.
-sso(C, CacheFile, Cached, #{target := Target, view := View}) ->
+sso(Config, CacheFile, Cached, #{target := Target, view := View}) ->
     try
-        Token = sso_token(C, CacheFile, Cached, #{target => Target, view => View}),
+        Token = sso_token(Config, CacheFile, Cached, #{target => Target, view => View}),
         Access = maps:get(<<"accessToken">>, Token),
-        Region = maps:get(<<"sso_region">>, C),
-        {URL, _} = endpoint(sso, Region, C),
+        Region = maps:get(<<"sso_region">>, Config),
+        {URL, _} = endpoint(sso, Region, Config),
         {ok, Client} = openai_client:auth_transport(Target, View, URL, transport_options()),
         {ok, #{status := 200, body := Body}} = aws_request(
             Client,
@@ -211,8 +215,8 @@ sso(C, CacheFile, Cached, #{target := Target, view := View}) ->
                 path => <<URL/binary, "federation/credentials">>,
                 security => #{},
                 query => [
-                    {<<"role_name">>, maps:get(<<"sso_role_name">>, C)},
-                    {<<"account_id">>, maps:get(<<"sso_account_id">>, C)}
+                    {<<"role_name">>, maps:get(<<"sso_role_name">>, Config)},
+                    {<<"account_id">>, maps:get(<<"sso_account_id">>, Config)}
                 ],
                 headers => [{<<"x-amz-sso_bearer_token">>, Access}]
             },
@@ -220,23 +224,28 @@ sso(C, CacheFile, Cached, #{target := Target, view := View}) ->
                 timeout => 60000,
                 total_timeout_ms => null,
                 max_retries => 0,
-                native_config => C,
+                native_config => Config,
                 follow_redirects => false
             }
         ),
         #{
             <<"roleCredentials">> := #{
-                <<"accessKeyId">> := A,
-                <<"secretAccessKey">> := S,
-                <<"sessionToken">> := T,
-                <<"expiration">> := E
+                <<"accessKeyId">> := AccessKeyID,
+                <<"secretAccessKey">> := SecretAccessKey,
+                <<"sessionToken">> := SessionToken,
+                <<"expiration">> := Expiration
             }
         } = json:decode(Body),
-        true = is_integer(E),
+        true = is_integer(Expiration),
         {ok, #{
             token_snapshot => Token,
-            credentials => #{access_key_id => A, secret_access_key => S, session_token => T},
-            expires => erlang:monotonic_time(millisecond) + E - erlang:system_time(millisecond)
+            credentials => #{
+                access_key_id => AccessKeyID,
+                secret_access_key => SecretAccessKey,
+                session_token => SessionToken
+            },
+            expires => erlang:monotonic_time(millisecond) + Expiration -
+                erlang:system_time(millisecond)
         }}
     catch
         throw:unsupported ->
@@ -249,9 +258,9 @@ sso(C, CacheFile, Cached, #{target := Target, view := View}) ->
 
 %% Read the SSO cache and refresh the access token when required.
 -spec sso_token(map(), file:filename_all(), map() | undefined, auth_owner()) -> map().
-sso_token(C, File, Cached, #{target := Target, view := View}) ->
+sso_token(Config, File, Cached, #{target := Target, view := View}) ->
     Now = erlang:system_time(millisecond),
-    Session = maps:is_key(<<"sso_session">>, C),
+    Session = maps:is_key(<<"sso_session">>, Config),
     Fresh =
         case Cached of
             #{<<"expiresAt">> := Expiry, next_refresh := Next} ->
@@ -268,7 +277,7 @@ sso_token(C, File, Cached, #{target := Target, view := View}) ->
                 Token = json:decode(Bytes),
                 Updated =
                     case Session andalso iso(maps:get(<<"expiresAt">>, Token)) - Now < 900000 of
-                        true -> refresh_sso(C, File, Token, #{target => Target, view => View});
+                        true -> refresh_sso(Config, File, Token, #{target => Target, view => View});
                         false -> Token
                     end,
                 true = iso(maps:get(<<"expiresAt">>, Updated)) > Now,
@@ -287,14 +296,14 @@ sso_token(C, File, Cached, #{target := Target, view := View}) ->
 
 %% Resolve registration details for an SSO token refresh.
 -spec refresh_sso(map(), file:filename_all(), map(), auth_owner()) -> map().
-refresh_sso(C, File, Token, #{target := Target, view := View}) ->
+refresh_sso(Config, File, Token, #{target := Target, view := View}) ->
     Required = [
         <<"refreshToken">>, <<"clientId">>, <<"clientSecret">>, <<"registrationExpiresAt">>
     ],
     case
         lists:all(
-            fun(K) ->
-                maps:is_key(K, Token)
+            fun(Key) ->
+                maps:is_key(Key, Token)
             end,
             Required
         )
@@ -306,15 +315,15 @@ refresh_sso(C, File, Token, #{target := Target, view := View}) ->
                 iso(maps:get(<<"registrationExpiresAt">>, Token)) > erlang:system_time(millisecond)
             of
                 false -> Token;
-                true -> refresh_sso_http(C, File, Token, #{target => Target, view => View})
+                true -> refresh_sso_http(Config, File, Token, #{target => Target, view => View})
             end
     end.
 
 %% Send the SSO refresh request within the existing deadline.
 -spec refresh_sso_http(map(), file:filename_all(), map(), auth_owner()) -> map().
-refresh_sso_http(C, File, Token, #{target := Target, view := View}) ->
-    Region = maps:get(<<"sso_region">>, C),
-    {URL, _} = endpoint(sso_oidc, Region, C),
+refresh_sso_http(Config, File, Token, #{target := Target, view := View}) ->
+    Region = maps:get(<<"sso_region">>, Config),
+    {URL, _} = endpoint(sso_oidc, Region, Config),
     {ok, Client} = openai_client:auth_transport(Target, View, URL, transport_options()),
     Result = aws_request(
         Client,
@@ -335,7 +344,7 @@ refresh_sso_http(C, File, Token, #{target := Target, view := View}) ->
             total_timeout_ms => null,
             max_retries => 0,
             follow_redirects => false,
-            native_config => C
+            native_config => Config
         }
     ),
     case Result of
@@ -351,7 +360,7 @@ refresh_sso_http(C, File, Token, #{target := Target, view := View}) ->
             New = (maps:with(
                 [<<"clientId">>, <<"clientSecret">>, <<"registrationExpiresAt">>], Token
             ))#{
-                <<"startUrl">> => maps:get(<<"sso_start_url">>, C),
+                <<"startUrl">> => maps:get(<<"sso_start_url">>, Config),
                 <<"region">> => Region,
                 <<"accessToken">> => Access,
                 <<"expiresAt">> => Expiry
@@ -385,18 +394,20 @@ refresh_sso_http(C, File, Token, #{target := Target, view := View}) ->
 
 %% Parse the timestamp used by the credential cache.
 -spec iso(binary()) -> integer().
-iso(B) ->
-    calendar:rfc3339_to_system_time(binary_to_list(binary:replace(B, <<"UTC">>, <<"Z">>)), [
-        {unit, millisecond}
-    ]).
+iso(Timestamp) ->
+    calendar:rfc3339_to_system_time(
+        binary_to_list(binary:replace(Timestamp, <<"UTC">>, <<"Z">>)), [
+            {unit, millisecond}
+        ]
+    ).
 
 %% Start the AWS request with the configured retry policy.
 -spec aws_request(openai:client(), openai_http:request(), #{
     native_config := map(), atom() => term()
 }) -> openai_http:result().
 aws_request(Client, Request, Options) ->
-    C = maps:get(native_config, Options),
-    {Mode, Attempts} = retry_plan(C),
+    Config = maps:get(native_config, Options),
+    {Mode, Attempts} = retry_plan(Config),
     aws_request(Client, Request, maps:remove(native_config, Options), #{
         mode => Mode, max_attempts => Attempts, attempts_taken => 0, retry_quota => 500
     }).
@@ -439,11 +450,11 @@ aws_request(Client, Request, Options, #{
 
 -doc "Derive retry mode and attempt count from the selected configuration.".
 -spec retry_plan(map()) -> {legacy | standard, pos_integer()}.
-retry_plan(C) ->
+retry_plan(Config) ->
     New =
         case os:getenv("AWS_NEW_RETRIES_2026") of
             false -> false;
-            V -> string:lowercase(V) =:= "true"
+            Value -> string:lowercase(Value) =:= "true"
         end,
     case New of
         true -> throw(unsupported);
@@ -451,7 +462,7 @@ retry_plan(C) ->
     end,
     Default = <<"legacy">>,
     Mode =
-        case setting("AWS_RETRY_MODE", <<"retry_mode">>, C, Default) of
+        case setting("AWS_RETRY_MODE", <<"retry_mode">>, Config, Default) of
             <<"legacy">> -> legacy;
             <<"standard">> -> standard;
             _ -> throw(unsupported)
@@ -461,16 +472,16 @@ retry_plan(C) ->
             legacy -> <<"5">>;
             standard -> <<"3">>
         end,
-    Count = binary_to_integer(setting("AWS_MAX_ATTEMPTS", <<"max_attempts">>, C, Base)),
+    Count = binary_to_integer(setting("AWS_MAX_ATTEMPTS", <<"max_attempts">>, Config, Base)),
     true = Count >= 1,
     {Mode, Count}.
 
 %% Resolve an AWS setting using its configured precedence.
 -spec setting(string(), binary(), map(), Default) -> binary() | Default.
-setting(Name, Key, C, Default) ->
+setting(Name, Key, Config, Default) ->
     case os:getenv(Name) of
-        false -> maps:get(Key, C, Default);
-        V -> unicode:characters_to_binary(V)
+        false -> maps:get(Key, Config, Default);
+        Value -> unicode:characters_to_binary(Value)
     end.
 
 -doc "Check the HTTP status and AWS error code for retry eligibility.".
@@ -529,8 +540,8 @@ error_code(Response, Body) ->
                                 _ -> <<>>
                             end;
                         _ ->
-                            J = json:decode(Body),
-                            maps:get(<<"__type">>, J, maps:get(<<"code">>, J, <<>>))
+                            Json = json:decode(Body),
+                            maps:get(<<"__type">>, Json, maps:get(<<"code">>, Json, <<>>))
                     end;
                 Header ->
                     Header
@@ -618,20 +629,20 @@ sts(Config, Credentials, Fields, #{target := Target, view := View}) ->
 region(Config) ->
     case os:getenv("AWS_DEFAULT_REGION") of
         false -> maps:get(<<"region">>, Config, <<"us-east-1">>);
-        R -> unicode:characters_to_binary(R)
+        RegionValue -> unicode:characters_to_binary(RegionValue)
     end.
 
 -doc "Resolve a service endpoint using overrides and region settings.".
 -spec endpoint(sts | sso | sso_oidc | signin, binary(), #{binary() => term()}) ->
     {binary(), binary()}.
-endpoint(Service, Region0, C) ->
+endpoint(Service, Region0, Config) ->
     {Region, RegionFips} =
         case Region0 of
-            <<"fips-", R/binary>> ->
-                {R, true};
+            <<"fips-", RegionName/binary>> ->
+                {RegionName, true};
             _ ->
                 case binary:split(Region0, <<"-fips">>) of
-                    [R, <<>>] -> {R, true};
+                    [RegionName, <<>>] -> {RegionName, true};
                     _ -> {Region0, false}
                 end
         end,
@@ -643,7 +654,7 @@ endpoint(Service, Region0, C) ->
             signin -> "SIGNIN"
         end,
     Ignore = boolean_setting(
-        "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", <<"ignore_configured_endpoint_urls">>, C
+        "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS", <<"ignore_configured_endpoint_urls">>, Config
     ),
     Override =
         case Ignore of
@@ -660,27 +671,29 @@ endpoint(Service, Region0, C) ->
                         #{},
                         maps:get(
                             string:lowercase(list_to_binary(Name)),
-                            maps:get(<<"service_endpoints">>, C, #{}),
-                            maps:get(<<"endpoint_url">>, C, null)
+                            maps:get(<<"service_endpoints">>, Config, #{}),
+                            maps:get(<<"endpoint_url">>, Config, null)
                         )
                     )
                 )
         end,
     case Override of
-        B when is_binary(B) ->
+        EndpointURL when is_binary(EndpointURL) ->
             URL =
                 case Service of
-                    sts -> checked_endpoint(B);
-                    _ -> endpoint_url(B)
+                    sts -> checked_endpoint(EndpointURL);
+                    _ -> endpoint_url(EndpointURL)
                 end,
             {URL, Region};
         null ->
             Fips =
                 RegionFips orelse
-                    boolean_setting("AWS_USE_FIPS_ENDPOINT", <<"use_fips_endpoint">>, C),
-            Dual = boolean_setting("AWS_USE_DUALSTACK_ENDPOINT", <<"use_dualstack_endpoint">>, C),
+                    boolean_setting("AWS_USE_FIPS_ENDPOINT", <<"use_fips_endpoint">>, Config),
+            Dual = boolean_setting(
+                "AWS_USE_DUALSTACK_ENDPOINT", <<"use_dualstack_endpoint">>, Config
+            ),
             STSMode = setting(
-                "AWS_STS_REGIONAL_ENDPOINTS", <<"sts_regional_endpoints">>, C, <<"regional">>
+                "AWS_STS_REGIONAL_ENDPOINTS", <<"sts_regional_endpoints">>, Config, <<"regional">>
             ),
             true = lists:member(STSMode, [<<"legacy">>, <<"regional">>]),
             Legacy = lists:member(Region, [
@@ -739,8 +752,8 @@ endpoint(Service, Region0, C) ->
 
 %% Interpret a boolean AWS setting or apply its default.
 -spec boolean_setting(nonempty_string(), binary(), #{binary() => term()}) -> boolean().
-boolean_setting(Name, Key, C) ->
-    case string:lowercase(setting(Name, Key, C, <<"false">>)) of
+boolean_setting(Name, Key, Config) ->
+    case string:lowercase(setting(Name, Key, Config, <<"false">>)) of
         <<"true">> -> true;
         <<"false">> -> false;
         _ -> error(invalid_endpoint_setting)
@@ -764,8 +777,8 @@ partition(<<"eusc-", _/binary>>, false) ->
     <<"amazonaws.eu">>;
 partition(Region, true) ->
     false = lists:any(
-        fun(P) ->
-            binary:match(Region, P) =:= {0, byte_size(P)}
+        fun(Prefix) ->
+            binary:match(Region, Prefix) =:= {0, byte_size(Prefix)}
         end,
         [<<"us-iso">>, <<"eu-iso">>, <<"eusc-">>]
     ),
@@ -799,13 +812,17 @@ parse(Bytes) ->
         <<"<Credentials(?:\\s[^>]*)?>(.*?)</Credentials>">>,
         [dotall, {capture, [1], binary}]
     ),
-    A = field(<<"AccessKeyId">>, Block),
-    S = field(<<"SecretAccessKey">>, Block),
-    T = field(<<"SessionToken">>, Block),
+    AccessKeyID = field(<<"AccessKeyId">>, Block),
+    SecretAccessKey = field(<<"SecretAccessKey">>, Block),
+    SessionToken = field(<<"SessionToken">>, Block),
     Expiry = field(<<"Expiration">>, Block),
     Time = calendar:rfc3339_to_system_time(binary_to_list(Expiry), [{unit, millisecond}]),
     {ok, #{
-        credentials => #{access_key_id => A, secret_access_key => S, session_token => T},
+        credentials => #{
+            access_key_id => AccessKeyID,
+            secret_access_key => SecretAccessKey,
+            session_token => SessionToken
+        },
         expires => erlang:monotonic_time(millisecond) + Time - erlang:system_time(millisecond)
     }}.
 

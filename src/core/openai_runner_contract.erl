@@ -1003,10 +1003,10 @@ timestamp(Value) when is_binary(Value) ->
             [{capture, all_but_first, binary}]
         )
     of
-        {match, [Y, M, D]} ->
-            Y =/= <<"0000">> andalso
+        {match, [Year, Month, Day]} ->
+            Year =/= <<"0000">> andalso
                 calendar:valid_date(
-                    binary_to_integer(Y), binary_to_integer(M), binary_to_integer(D)
+                    binary_to_integer(Year), binary_to_integer(Month), binary_to_integer(Day)
                 );
         nomatch ->
             false
@@ -1392,7 +1392,7 @@ audio_format(undefined, absent, _) ->
     true;
 audio_format(Mime, absent, _) ->
     container_format(Mime);
-audio_format(Mime, #{<<"type">> := T}, _) when Mime =/= undefined, Mime =/= T -> false;
+audio_format(Mime, #{<<"type">> := Type}, _) when Mime =/= undefined, Mime =/= Type -> false;
 audio_format(_, #{<<"type">> := <<"audio/pcm">>, <<"sample_rate">> := Rate} = Format, Bytes) ->
     map_size(Format) =:= 2 andalso is_integer(Rate) andalso Rate >= 8000 andalso Rate =< 48000 andalso
         (Bytes =:= undefined orelse
@@ -1476,8 +1476,9 @@ file_search_result(Value) when is_map(Value) ->
                 true;
             Attrs when is_map(Attrs) ->
                 lists:all(
-                    fun(V) ->
-                        is_number(V) orelse is_binary(V) orelse is_boolean(V)
+                    fun(FieldValue) ->
+                        is_number(FieldValue) orelse is_binary(FieldValue) orelse
+                            is_boolean(FieldValue)
                     end,
                     maps:values(Attrs)
                 );

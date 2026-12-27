@@ -42,16 +42,16 @@ client defaults where applicable.
 -doc "Successful audio voices operation in the requested response mode or a public error.".
 -type result() :: openai:result() | openai_page:result().
 
--doc "Equivalent to `create(C, P, #{})`.".
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> result().
-create(C, P) ->
-    create(C, P, #{}).
+create(Client, Params) ->
+    create(Client, Params, #{}).
 
 -doc "Pinned audio.voices.create; POST /audio/voices. Named fields: audio_sample, consent, name, type, prompt, model, script_hint.".
 -spec create(openai:client(), create_params(), options()) -> result().
-create(C, P, O) ->
+create(Client, Params, Options) ->
     openai:request_resource(
-        C,
+        Client,
         #{
             method => post,
             path => <<"/audio/voices">>,
@@ -63,20 +63,20 @@ create(C, P, O) ->
             encoding => multipart,
             body_policy => always
         },
-        P,
-        O
+        Params,
+        Options
     ).
 
--doc "Equivalent to `delete(C, ID, #{})`.".
+-doc "Equivalent to `delete(Client, ID, #{})`.".
 -spec delete(openai:client(), binary()) -> result().
-delete(C, ID) ->
-    delete(C, ID, #{}).
+delete(Client, ID) ->
+    delete(Client, ID, #{}).
 
 -doc "Pinned audio.voices.delete; DELETE /audio/voices/{voice_id}. Named fields: .".
 -spec delete(openai:client(), binary(), options()) -> result().
-delete(C, ID, O) ->
+delete(Client, ID, Options) ->
     openai:request_resource(
-        C,
+        Client,
         #{
             method => delete,
             path => {<<"/audio/voices/">>, <<"">>},
@@ -89,5 +89,5 @@ delete(C, ID, O) ->
             body_policy => extras_only
         },
         #{},
-        O
+        Options
     ).

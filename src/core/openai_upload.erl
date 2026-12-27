@@ -97,8 +97,8 @@ encode_fields(Body, Extra, #{encodings := Encodings, raw_field := RawField, file
                     Extra
             end,
         Merged = maps:filter(
-            fun(_, V) ->
-                V =/= omit andalso V =/= undefined
+            fun(_, Value) ->
+                Value =/= omit andalso Value =/= undefined
             end,
             maps:merge(Body, Overrides)
         ),
@@ -115,14 +115,14 @@ encode_fields(Body, Extra, #{encodings := Encodings, raw_field := RawField, file
                         case maps:take(Name, Map) of
                             error ->
                                 {Map, Acc};
-                            {V, Rest} ->
+                            {Value, Rest} ->
                                 Bytes =
                                     case Mode of
                                         text ->
-                                            true = is_binary(V),
-                                            V = unicode:characters_to_binary(V, utf8, utf8);
+                                            true = is_binary(Value),
+                                            Value = unicode:characters_to_binary(Value, utf8, utf8);
                                         json ->
-                                            iolist_to_binary(json:encode(V))
+                                            iolist_to_binary(json:encode(Value))
                                     end,
                                 {Rest, Acc ++ [{Name, {null, Bytes, Mime}}]}
                         end
@@ -147,8 +147,8 @@ plan(#{files := Files} = Request) ->
     true = is_list(Files),
     false = maps:is_key(body, Request),
     Boundary = boundary(maps:get(headers, Request, [])),
-    P = multipart(#{}, Files, Boundary),
-    P#{upload_files => Files, upload_form => maps:get(json, Request, undefined)};
+    Plan = multipart(#{}, Files, Boundary),
+    Plan#{upload_files => Files, upload_form => maps:get(json, Request, undefined)};
 plan(#{body := Source}) ->
     ok = valid_source(Source),
     #{upload_segments => [Source], upload_content_type => undefined}.
@@ -206,14 +206,14 @@ multipart(Data, Files, Boundary) ->
     Form = [
         [
             <<"--", Boundary/binary, "\r\nContent-Disposition: form-data; name=\"">>,
-            quote(K),
+            quote(Key),
             <<"\"\r\n\r\n">>,
-            V,
+            Value,
             <<"\r\n">>
         ]
-     || {K, V} <- Fields
+     || {Key, Value} <- Fields
     ],
-    FileSegments = [part(K, V, Boundary) || {K, V} <- Files],
+    FileSegments = [part(Key, Value, Boundary) || {Key, Value} <- Files],
     true = length(FileSegments) =:= length(Files),
     #{
         upload_segments => lists:append([
@@ -229,47 +229,55 @@ multipart(Data, Files, Boundary) ->
 -spec form_pairs([{binary() | string(), binary() | string() | true}]) -> [{binary(), binary()}].
 form_pairs(Pairs) ->
     {Order, Values} = lists:foldl(
-        fun({K, V}, {Keys, Map}) ->
-            case maps:find(K, Map) of
-                error -> {Keys ++ [K], Map#{K => V}};
-                {ok, <<>>} -> {Keys, Map#{K := V}};
-                {ok, Old} when is_binary(Old) -> {Keys, Map#{K := [Old, V]}};
-                {ok, List} -> {Keys, Map#{K := List ++ [V]}}
+        fun({Key, Value}, {Keys, Map}) ->
+            case maps:find(Key, Map) of
+                error -> {Keys ++ [Key], Map#{Key => Value}};
+                {ok, <<>>} -> {Keys, Map#{Key := Value}};
+                {ok, Old} when is_binary(Old) -> {Keys, Map#{Key := [Old, Value]}};
+                {ok, List} -> {Keys, Map#{Key := List ++ [Value]}}
             end
         end,
         {[], #{}},
         Pairs
     ),
     lists:append([
-        case maps:get(K, Values) of
-            V when is_binary(V) -> [{K, V}];
-            Vs -> [{K, V} || V <- Vs]
+        case maps:get(Key, Values) of
+            Value when is_binary(Value) -> [{Key, Value}];
+            Vs -> [{Key, Value} || Value <- Vs]
         end
-     || K <- Order
+     || Key <- Order
     ]).
 
 %% Validate or generate the delimiter for this multipart body.
 -spec boundary(openai_request:headers()) -> binary().
 boundary(Headers) ->
-    CT = [V || {K, V} <- Headers, string:lowercase(K) =:= <<"content-type">>, is_binary(V)],
+    CT = [
+        HeaderValue
+     || {Key, HeaderValue} <- Headers,
+        string:lowercase(Key) =:= <<"content-type">>,
+        is_binary(HeaderValue)
+    ],
     case CT of
         [<<"multipart/form-data", _/binary>> = Value | _] ->
-            Sections = [string:trim(S) || S <- binary:split(Value, <<";">>, [global])],
+            Sections = [
+                string:trim(PartText)
+             || PartText <- binary:split(Value, <<";">>, [global])
+            ],
             Parameters = [
-                S
-             || S <- Sections,
-                case string:lowercase(S) of
+                PartText
+             || PartText <- Sections,
+                case string:lowercase(PartText) of
                     <<"boundary=", _/binary>> -> true;
                     _ -> false
                 end
             ],
             case {binary:match(Value, <<"boundary">>), Parameters} of
                 {Match, [Parameter | _]} when Match =/= nomatch ->
-                    <<_:9/binary, B0/binary>> = Parameter,
-                    B = string:trim(B0, both, "\""),
-                    true = byte_size(B) > 0,
-                    true = binary:match(B, [<<"\r">>, <<"\n">>, <<0>>]) =:= nomatch,
-                    B;
+                    <<_:9/binary, RawBoundary/binary>> = Parameter,
+                    BoundaryValue = string:trim(RawBoundary, both, "\""),
+                    true = byte_size(BoundaryValue) > 0,
+                    true = binary:match(BoundaryValue, [<<"\r">>, <<"\n">>, <<0>>]) =:= nomatch,
+                    BoundaryValue;
                 _ ->
                     random_boundary()
             end;
@@ -288,11 +296,14 @@ part(Name, Value, Boundary) ->
     true = is_binary(Name),
     {Filename, Source, Mime0, Extra} =
         case Value of
-            {N, S, M, H} ->
-                {N, S, M, H};
-            {N, S, M} ->
-                {N, S, M, []};
-            {N, S} when N =/= file, N =/= path, N =/= producer -> {N, S, null, []};
+            {PartFilename, PartSource, MediaType, Headers} ->
+                {PartFilename, PartSource, MediaType, Headers};
+            {PartFilename, PartSource, MediaType} ->
+                {PartFilename, PartSource, MediaType, []};
+            {PartFilename, PartSource} when
+                PartFilename =/= file, PartFilename =/= path, PartFilename =/= producer
+            ->
+                {PartFilename, PartSource, null, []};
             {Tag, Path} when Tag =:= file; Tag =:= path ->
                 {unicode:characters_to_binary(filename:basename(Path)), Value, null, []};
             _ ->
@@ -303,8 +314,8 @@ part(Name, Value, Boundary) ->
     true = Mime0 =:= null orelse is_binary(Mime0),
     true = is_list(Extra),
     true = lists:all(
-        fun({K, V}) ->
-            is_binary(K) andalso is_binary(V)
+        fun({Key, HeaderValue}) ->
+            is_binary(Key) andalso is_binary(HeaderValue)
         end,
         Extra
     ),
@@ -313,16 +324,16 @@ part(Name, Value, Boundary) ->
         case Mime0 of
             null when Filename =:= null; Filename =:= <<>> -> undefined;
             null ->
-                {A, B, []} = cow_mimetypes:all(Filename),
-                <<A/binary, "/", B/binary>>;
+                {MainType, Subtype, []} = cow_mimetypes:all(Filename),
+                <<MainType/binary, "/", Subtype/binary>>;
             _ ->
                 Mime0
         end,
     Hs =
         case
             lists:any(
-                fun({K, _}) ->
-                    binary:match(string:lowercase(K), <<"content-type">>) =/= nomatch
+                fun({Key, _}) ->
+                    binary:match(string:lowercase(Key), <<"content-type">>) =/= nomatch
                 end,
                 Extra
             )
@@ -343,7 +354,7 @@ part(Name, Value, Boundary) ->
         quote(Name),
         <<"\"">>,
         FN,
-        [[<<"\r\n">>, K, <<": ">>, V] || {K, V} <- Hs],
+        [[<<"\r\n">>, Key, <<": ">>, HeaderValue] || {Key, HeaderValue} <- Hs],
         <<"\r\n\r\n">>
     ]),
     [Head, Source, <<"\r\n">>].
@@ -354,26 +365,26 @@ quote(Bin) ->
     true = is_binary(Bin),
     Bin = unicode:characters_to_binary(Bin, utf8, utf8),
     iolist_to_binary([
-        case C of
+        case Byte of
             $" -> <<"%22">>;
             $\\ -> <<"\\\\">>;
-            _ when C =< 31, C =/= 27 -> ["%", binary:encode_hex(<<C>>)];
-            _ -> <<C>>
+            _ when Byte =< 31, Byte =/= 27 -> ["%", binary:encode_hex(<<Byte>>)];
+            _ -> <<Byte>>
         end
-     || <<C>> <= Bin
+     || <<Byte>> <= Bin
     ]).
 
 %% Check a producer definition before invoking any callbacks.
 -spec valid_source(source()) -> ok.
-valid_source(B) when is_binary(B) ->
+valid_source(Bytes) when is_binary(Bytes) ->
     ok;
 valid_source({Tag, Path}) when Tag =:= path; Tag =:= file ->
     true = is_binary(Path) orelse is_list(Path),
     ok;
 valid_source({producer, Spec}) when is_map(Spec) ->
     true = lists:all(
-        fun(K) ->
-            lists:member(K, [open, next, close, reset, length])
+        fun(Key) ->
+            lists:member(Key, [open, next, close, reset, length])
         end,
         maps:keys(Spec)
     ),
@@ -408,9 +419,9 @@ worker(Parent, Tag, #{upload_segments := Segments, upload_content_type := CT}, N
     put(upload_transport_tag, make_ref()),
     put(upload_action, open),
     try
-        Sources = [open_source(S) || S <- Segments],
+        Sources = [open_source(Segment) || Segment <- Segments],
         Replay = lists:all(fun can_reset/1, Sources),
-        Lengths = [source_length(S) || S <- Sources],
+        Lengths = [source_length(Segment) || Segment <- Sources],
         Length =
             case lists:member(undefined, Lengths) of
                 true -> undefined;
@@ -423,9 +434,9 @@ worker(Parent, Tag, #{upload_segments := Segments, upload_content_type := CT}, N
                     undefined;
                 true ->
                     true = Replay,
-                    H = hash_sources(Sources, crypto:hash_init(sha256)),
+                    UploadHash = hash_sources(Sources, crypto:hash_init(sha256)),
                     _ = reset_sources(Sources),
-                    crypto:hash_final(H)
+                    crypto:hash_final(UploadHash)
             end,
         case Length of
             0 -> validate_zero(Sources);
@@ -463,11 +474,11 @@ worker(Parent, Tag, #{upload_segments := Segments, upload_content_type := CT}, N
 
 %% Acquire a source and retain its cleanup state.
 -spec open_source(source()) -> opened_source().
-open_source(B) when is_binary(B) ->
-    B;
+open_source(Bytes) when is_binary(Bytes) ->
+    Bytes;
 open_source({path, Path}) ->
-    {ok, B} = file:read_file(Path),
-    B;
+    {ok, Bytes} = file:read_file(Path),
+    Bytes;
 open_source({file, Path}) ->
     {ok, IO} = file:open(Path, [read, binary, raw]),
     put(upload_opened, [{file, IO} | get(upload_opened)]),
@@ -483,8 +494,8 @@ open_source({producer, Spec}) ->
 
 %% Determine whether the source declares a byte length.
 -spec source_length(opened_source()) -> non_neg_integer() | undefined.
-source_length(B) when is_binary(B) ->
-    byte_size(B);
+source_length(Bytes) when is_binary(Bytes) ->
+    byte_size(Bytes);
 source_length({opened_file, _, Size}) ->
     Size;
 source_length({opened_producer, Spec, _}) ->
@@ -506,11 +517,11 @@ reset_sources(Sources) ->
                 {ok, 0} = file:position(IO, bof);
             ({opened_producer, Spec, Ref}) ->
                 case (maps:get(reset, Spec))(get(Ref)) of
-                    {ok, S} ->
-                        put(Ref, S),
+                    {ok, ResetSource} ->
+                        put(Ref, ResetSource),
                         ok;
-                    {error, _, S} ->
-                        put(Ref, S),
+                    {error, _, ResetSource} ->
+                        put(Ref, ResetSource),
                         error(reset_failed)
                 end;
             (_) ->
@@ -584,9 +595,9 @@ source_loop(#{parent_pid := Parent, parent_monitor := ParentM, control_ref := Ta
                     ok;
                 _ ->
                     lists:foreach(
-                        fun(S) ->
+                        fun(Source) ->
                             stream_source(
-                                S,
+                                Source,
                                 #{
                                     gun_pid => Gun,
                                     stream_ref => Stream,
@@ -626,15 +637,15 @@ source_loop(#{parent_pid := Parent, parent_monitor := ParentM, control_ref := Ta
 %% Pull from one source until completion or cancellation.
 -spec stream_source(opened_source(), send_channel(), non_neg_integer()) -> ok.
 stream_source(
-    B, #{gun_pid := Gun, stream_ref := Stream, parent_pid := Parent, control_ref := Tag}, _
-) when is_binary(B) ->
+    Bytes, #{gun_pid := Gun, stream_ref := Stream, parent_pid := Parent, control_ref := Tag}, _
+) when is_binary(Bytes) ->
     check_pause(Parent, Tag),
-    case B of
+    case Bytes of
         <<>> ->
             ok;
         _ ->
-            N = min(?CHUNK, byte_size(B)),
-            <<Chunk:N/binary, Rest/binary>> = B,
+            Size = min(?CHUNK, byte_size(Bytes)),
+            <<Chunk:Size/binary, Rest/binary>> = Bytes,
             chunk(Chunk, #{
                 gun_pid => Gun, stream_ref => Stream, parent_pid => Parent, control_ref => Tag
             }),
@@ -645,42 +656,42 @@ stream_source(
             )
     end;
 stream_source(
-    S, #{gun_pid := Gun, stream_ref := Stream, parent_pid := Parent, control_ref := Tag}, Count
+    Source, #{gun_pid := Gun, stream_ref := Stream, parent_pid := Parent, control_ref := Tag}, Count
 ) ->
     check_pause(Parent, Tag),
-    case read_source(S) of
+    case read_source(Source) of
         eof ->
-            case source_length(S) of
+            case source_length(Source) of
                 undefined -> ok;
                 Count -> ok;
                 _ -> error(length_mismatch)
             end;
-        {ok, B} ->
-            case source_length(S) of
-                N when is_integer(N), N =:= Count + byte_size(B) ->
-                    eof = read_source(S),
-                    chunk(B, #{
+        {ok, Bytes} ->
+            case source_length(Source) of
+                Size when is_integer(Size), Size =:= Count + byte_size(Bytes) ->
+                    eof = read_source(Source),
+                    chunk(Bytes, #{
                         gun_pid => Gun,
                         stream_ref => Stream,
                         parent_pid => Parent,
                         control_ref => Tag
                     });
                 _ ->
-                    chunk(B, #{
+                    chunk(Bytes, #{
                         gun_pid => Gun,
                         stream_ref => Stream,
                         parent_pid => Parent,
                         control_ref => Tag
                     }),
                     stream_source(
-                        S,
+                        Source,
                         #{
                             gun_pid => Gun,
                             stream_ref => Stream,
                             parent_pid => Parent,
                             control_ref => Tag
                         },
-                        Count + byte_size(B)
+                        Count + byte_size(Bytes)
                     )
             end
     end.
@@ -690,11 +701,11 @@ stream_source(
 validate_zero(Sources) ->
     lists:foreach(
         fun
-            (B) when is_binary(B) ->
-                0 = byte_size(B),
+            (Bytes) when is_binary(Bytes) ->
+                0 = byte_size(Bytes),
                 ok;
-            (S) ->
-                eof = read_source(S),
+            (Source) ->
+                eof = read_source(Source),
                 ok
         end,
         Sources
@@ -705,31 +716,33 @@ validate_zero(Sources) ->
 read_source({opened_file, IO, _}) ->
     case file:read(IO, ?CHUNK) of
         eof -> eof;
-        {ok, B} -> {ok, B}
+        {ok, Bytes} -> {ok, Bytes}
     end;
 read_source({opened_producer, Spec, Ref}) ->
     case (maps:get(next, Spec))(get(Ref), ?CHUNK) of
-        {ok, B, S} when is_binary(B), byte_size(B) > 0, byte_size(B) =< ?CHUNK ->
-            put(Ref, S),
-            {ok, B};
-        {eof, S} ->
-            put(Ref, S),
+        {ok, Bytes, Source} when
+            is_binary(Bytes), byte_size(Bytes) > 0, byte_size(Bytes) =< ?CHUNK
+        ->
+            put(Ref, Source),
+            {ok, Bytes};
+        {eof, Source} ->
+            put(Ref, Source),
             eof;
-        {error, _, S} ->
-            put(Ref, S),
+        {error, _, Source} ->
+            put(Ref, Source),
             error(source_failed)
     end.
 
 %% Validate a chunk against the remaining source length.
 -spec chunk(binary(), send_channel()) -> ok.
-chunk(B, #{gun_pid := Gun, stream_ref := Stream, parent_pid := Parent, control_ref := Tag}) ->
+chunk(Bytes, #{gun_pid := Gun, stream_ref := Stream, parent_pid := Parent, control_ref := Tag}) ->
     check_pause(Parent, Tag),
     Fin =
         case get(upload_remaining) of
             undefined ->
                 nofin;
-            N when N >= byte_size(B) ->
-                Left = N - byte_size(B),
+            Size when Size >= byte_size(Bytes) ->
+                Left = Size - byte_size(Bytes),
                 put(upload_remaining, Left),
                 case Left of
                     0 -> fin;
@@ -737,7 +750,7 @@ chunk(B, #{gun_pid := Gun, stream_ref := Stream, parent_pid := Parent, control_r
                 end
         end,
     Parent ! {upload_sending, self(), Tag},
-    ok = gun:data(Gun, Stream, Fin, B),
+    ok = gun:data(Gun, Stream, Fin, Bytes),
     ok = barrier(Gun, Stream, Fin =:= fin),
     Parent ! {upload_progress, self(), Tag},
     ok.
@@ -767,14 +780,14 @@ barrier(Gun, Stream, AllowClosed) ->
 
 %% Compute the request digest across the opened sources.
 -spec hash_sources([opened_source()], crypto:hash_state()) -> crypto:hash_state().
-hash_sources([], H) ->
-    H;
-hash_sources([B | Rest], H) when is_binary(B) ->
-    hash_sources(Rest, crypto:hash_update(H, B));
-hash_sources([S | Rest], H) ->
-    case read_source(S) of
-        eof -> hash_sources(Rest, H);
-        {ok, B} -> hash_sources([S | Rest], crypto:hash_update(H, B))
+hash_sources([], HashState) ->
+    HashState;
+hash_sources([Bytes | Rest], HashState) when is_binary(Bytes) ->
+    hash_sources(Rest, crypto:hash_update(HashState, Bytes));
+hash_sources([Source | Rest], HashState) ->
+    case read_source(Source) of
+        eof -> hash_sources(Rest, HashState);
+        {ok, Bytes} -> hash_sources([Source | Rest], crypto:hash_update(HashState, Bytes))
     end.
 
 %% Release every source acquired by this worker.
@@ -794,8 +807,8 @@ close_sources() ->
     put(upload_opened, []),
     case
         lists:all(
-            fun(R) ->
-                R =:= ok
+            fun(Resource) ->
+                Resource =:= ok
             end,
             Results
         )
@@ -811,8 +824,8 @@ close_sources() ->
 
 -doc "Deliver one chunk using the attempt's flow control.".
 -spec send(ready(), pid(), gun:stream_ref(), pid()) -> ok.
-send(#{upload_pid := P}, Gun, Stream, Parent) ->
-    P ! {upload_send, Parent, Gun, Stream},
+send(#{upload_pid := UploadPid}, Gun, Stream, Parent) ->
+    UploadPid ! {upload_send, Parent, Gun, Stream},
     ok.
 
 -doc "Equivalent to `stop(Worker, 2000)`.".
@@ -822,78 +835,80 @@ stop(Worker) ->
 
 -doc "Ask the worker to rewind for another attempt.".
 -spec reset({pid(), reference(), reference()}) -> ok.
-reset({P, _, Tag}) ->
-    P ! {upload_reset, self(), Tag},
+reset({UploadPid, _, Tag}) ->
+    UploadPid ! {upload_reset, self(), Tag},
     ok.
 
 -doc "Stop the worker and await cleanup under the supplied budget.".
 -spec stop({pid(), reference(), reference()}, non_neg_integer()) -> ok | {error, openai:error()}.
-stop({P, M, Tag}, Budget) ->
+stop({UploadPid, MonitorRef, Tag}, Budget) ->
     Deadline = erlang:monotonic_time(millisecond) + Budget,
-    P ! {upload_stop, self(), Tag},
+    UploadPid ! {upload_stop, self(), Tag},
     receive
-        {upload_closed, P, Tag, Result} ->
+        {upload_closed, UploadPid, Tag, Result} ->
             receive
-                {'DOWN', M, process, P, normal} ->
+                {'DOWN', MonitorRef, process, UploadPid, normal} ->
                     case Result of
                         ok -> ok;
                         source_failed -> failure(upload_source_failed);
                         _ -> failure(cleanup_timeout)
                     end
             after max(0, Deadline - erlang:monotonic_time(millisecond)) ->
-                failed_cleanup(P, M, Deadline)
+                failed_cleanup(UploadPid, MonitorRef, Deadline)
             end;
-        {'DOWN', M, process, P, _} ->
+        {'DOWN', MonitorRef, process, UploadPid, _} ->
             failure(cleanup_timeout)
-    after Budget -> failed_cleanup(P, M, Deadline)
+    after Budget -> failed_cleanup(UploadPid, MonitorRef, Deadline)
     end.
 
 %% Handle cleanup that could not be confirmed before the deadline.
 -spec failed_cleanup(pid(), reference(), integer()) -> {error, openai:error()}.
-failed_cleanup(P, M, Deadline) ->
-    exit(P, kill),
+failed_cleanup(UploadPid, MonitorRef, Deadline) ->
+    exit(UploadPid, kill),
     receive
-        {'DOWN', M, process, P, _} -> failure(cleanup_timeout)
+        {'DOWN', MonitorRef, process, UploadPid, _} -> failure(cleanup_timeout)
     after max(0, Deadline - erlang:monotonic_time(millisecond)) -> failure(cleanup_timeout)
     end.
 
 -doc "Check whether all upload components can be sent again.".
 -spec replayable(body()) -> boolean().
-replayable(#{upload_replayable := R}) ->
-    R;
-replayable(B) when is_binary(B) ->
+replayable(#{upload_replayable := Replayable}) ->
+    Replayable;
+replayable(Bytes) when is_binary(Bytes) ->
     true.
 
 -doc "Select known-length or streaming upload framing.".
 -spec framing(ready()) -> [{binary(), binary()}].
 framing(#{upload_length := undefined}) ->
     [{<<"transfer-encoding">>, <<"chunked">>}];
-framing(#{upload_length := N}) ->
-    [{<<"content-length">>, integer_to_binary(N)}].
+framing(#{upload_length := Size}) ->
+    [{<<"content-length">>, integer_to_binary(Size)}].
 
 -doc "Apply the content headers required by the upload plan.".
 -spec headers(ready(), [{binary(), binary()}]) -> [{binary(), binary()}].
-headers(#{upload_content_type := undefined}, H) ->
-    H;
-headers(#{upload_content_type := CT}, H) ->
-    case lists:keyfind(<<"content-type">>, 1, H) of
+headers(#{upload_content_type := undefined}, Headers) ->
+    Headers;
+headers(#{upload_content_type := CT}, Headers) ->
+    case lists:keyfind(<<"content-type">>, 1, Headers) of
         false ->
-            H ++ [{<<"content-type">>, CT}];
+            Headers ++ [{<<"content-type">>, CT}];
         {_, <<"multipart/form-data", _/binary>> = Old} ->
             case binary:match(Old, <<"boundary">>) of
-                nomatch -> lists:keyreplace(<<"content-type">>, 1, H, {<<"content-type">>, CT});
-                _ -> H
+                nomatch ->
+                    lists:keyreplace(<<"content-type">>, 1, Headers, {<<"content-type">>, CT});
+                _ ->
+                    Headers
             end;
         _ ->
-            H
+            Headers
     end.
 
 -doc "Request the payload digest used for signing.".
 -spec hash(binary() | ready()) -> binary().
-hash(B) when is_binary(B) ->
-    crypto:hash(sha256, B);
-hash(#{upload_hash := H}) when is_binary(H) ->
-    H.
+hash(Bytes) when is_binary(Bytes) ->
+    crypto:hash(sha256, Bytes);
+hash(#{upload_hash := UploadHash}) when is_binary(UploadHash) ->
+    UploadHash.
 
 %% Return an upload error without exposing producer state.
 -spec failure(cleanup_timeout | invalid_argument | upload_source_failed) ->

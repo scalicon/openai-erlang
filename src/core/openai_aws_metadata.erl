@@ -151,15 +151,17 @@ refresh(#{kind := Kind} = Source, Target, View) ->
                     Result
             end,
         #{
-            <<"AccessKeyId">> := A,
-            <<"SecretAccessKey">> := S,
+            <<"AccessKeyId">> := AccessKeyID,
+            <<"SecretAccessKey">> := SecretAccessKey,
             <<"Token">> := TokenValue,
             <<"Expiration">> := Expiration
         } = Data,
         Time = calendar:rfc3339_to_system_time(binary_to_list(Expiration), [{unit, millisecond}]),
         {ok, #{
             credentials => #{
-                access_key_id => A, secret_access_key => S, session_token => TokenValue
+                access_key_id => AccessKeyID,
+                secret_access_key => SecretAccessKey,
+                session_token => TokenValue
             },
             expires => erlang:monotonic_time(millisecond) +
                 expiration(Kind, Time, erlang:system_time(millisecond), 119 + rand:uniform(481)) -
@@ -211,17 +213,17 @@ attempt(Source, #{url := URL, headers := Headers}, #{target := Target, view := V
     }),
     Valid =
         case Result of
-            {ok, #{status := 200, body := B}} ->
+            {ok, #{status := 200, body := ResponseBody}} ->
                 case maps:get(json_response, Source, false) of
                     true ->
                         try
-                            _ = json:decode(B),
+                            _ = json:decode(ResponseBody),
                             true
                         catch
                             _:_ -> false
                         end;
                     false ->
-                        maps:get(method, Source, get) =:= put orelse B =/= <<>>
+                        maps:get(method, Source, get) =:= put orelse ResponseBody =/= <<>>
                 end;
             _ ->
                 false
@@ -279,16 +281,16 @@ container_headers() ->
 %% Read a metadata setting with its fallback.
 -spec setting(nonempty_string(), binary(), #{binary() => binary()}, 1) -> non_neg_integer().
 setting(Name, Key, Config, Default) ->
-    N = binary_to_integer(env(Name, maps:get(Key, Config, integer_to_binary(Default)))),
-    true = N >= 0,
-    N.
+    Number = binary_to_integer(env(Name, maps:get(Key, Config, integer_to_binary(Default)))),
+    true = Number >= 0,
+    Number.
 
 %% Use the fallback when the environment setting is absent.
 -spec env(nonempty_string(), binary() | null) -> binary() | null.
 env(Name, Default) ->
     case os:getenv(Name) of
         false -> Default;
-        V -> bytes(V)
+        Value -> bytes(Value)
     end.
 
 %% Convert environment text to bytes for the metadata request.

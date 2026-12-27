@@ -13,8 +13,8 @@
 
 -doc "Validate the retry count before starting an attempt.".
 -spec valid(term()) -> boolean().
-valid(N) ->
-    is_integer(N) andalso N >= 0.
+valid(Count) ->
+    is_integer(Count) andalso Count >= 0.
 
 -doc "Classify a transport result using explicit retry headers before default status rules.".
 -spec eligible(result(), integer()) -> boolean().
@@ -22,7 +22,7 @@ eligible({ok, #{status := Status, headers := Headers}}, Now) when Status >= 300 
     case retry_after(Headers, Now) of
         excessive ->
             false;
-        N when is_number(N), N > 120000 -> false;
+        RetryDelayMs when is_number(RetryDelayMs), RetryDelayMs > 120000 -> false;
         _ ->
             case header(<<"x-should-retry">>, Headers) of
                 <<"true">> -> true;
@@ -41,7 +41,8 @@ eligible(_, _) ->
 -spec delay_ms(non_neg_integer(), openai_http:headers(), integer(), float()) -> non_neg_integer().
 delay_ms(RetryIndex, Headers, Now, UnitRandom) ->
     case retry_after(Headers, Now) of
-        N when is_number(N), N > 0, N =< 120000 -> ceil(N);
+        RetryDelayMs when is_number(RetryDelayMs), RetryDelayMs > 0, RetryDelayMs =< 120000 ->
+            ceil(RetryDelayMs);
         _ ->
             ceil(
                 erlang:min(500 * (1 bsl erlang:min(RetryIndex, 4)), 8000) * (1 - 0.25 * UnitRandom)
@@ -65,7 +66,7 @@ retry_after(Headers, Now) ->
 %% Look up a retry directive case-insensitively.
 -spec header(binary(), openai_http:headers()) -> undefined | binary().
 header(Name, Headers) ->
-    case [V || {K, V} <- Headers, string:lowercase(K) =:= Name] of
+    case [Value || {Key, Value} <- Headers, string:lowercase(Key) =:= Name] of
         [] -> undefined;
         Values -> iolist_to_binary(lists:join(<<", ">>, Values))
     end.
@@ -123,13 +124,13 @@ decimal(Text, Scale) ->
             Exponent =
                 case Exponents of
                     [] -> 0;
-                    [E] -> binary_to_integer(E)
+                    [ExponentDigits] -> binary_to_integer(ExponentDigits)
                 end,
             [Whole | Fractions] = binary:split(Mantissa, <<".">>),
             Fraction =
                 case Fractions of
                     [] -> <<>>;
-                    [F] -> F
+                    [FractionDigits] -> FractionDigits
                 end,
             Digits = string:trim(<<Whole/binary, Fraction/binary>>, leading, "0"),
             number(Sign, Digits, Exponent - byte_size(Fraction), Scale)
@@ -142,8 +143,8 @@ number(_, <<>>, _, _) ->
 number(Sign, Digits, Exponent, Scale) ->
     Order = Exponent + byte_size(Digits) - 1,
     case Order of
-        N when N > 308 -> overflow(Sign);
-        N when N < -324 -> 0;
+        ExponentValue when ExponentValue > 308 -> overflow(Sign);
+        ExponentValue when ExponentValue < -324 -> 0;
         _ ->
             <<First, Rest/binary>> = Digits,
             Fraction =
@@ -182,7 +183,7 @@ date_delay(Text, Now) ->
         {Day1, Month} =
             case month(Month0) of
                 0 -> {Month0, month(Day0)};
-                M -> {Day0, M}
+                MonthName -> {Day0, MonthName}
             end,
         true = Month > 0,
         {Year1, Time1} =
@@ -192,31 +193,31 @@ date_delay(Text, Now) ->
             end,
         {Year2, Zone1} =
             case hd(Year1) of
-                D when D >= $0, D =< $9 -> {Year1, Zone};
+                Digit when Digit >= $0, Digit =< $9 -> {Year1, Zone};
                 _ -> {Zone, Year1}
             end,
         Year3 = list_to_integer(string:trim(Year2, trailing, ",")),
         Year =
             case Year3 of
-                Y when Y < 69 -> Y + 2000;
-                Y when Y < 100 -> Y + 1900;
-                Y -> Y
+                YearValue when YearValue < 69 -> YearValue + 2000;
+                YearValue when YearValue < 100 -> YearValue + 1900;
+                YearValue -> YearValue
             end,
         true = Year >= 1 andalso Year =< 9999,
         Day = list_to_integer(string:trim(Day1, trailing, ",")),
         Times = [
-            list_to_integer(T)
-         || T <- string:lexemes(string:trim(Time1, trailing, ","), ":.")
+            list_to_integer(Component)
+         || Component <- string:lexemes(string:trim(Time1, trailing, ","), ":.")
         ],
-        {H, Min, S} =
+        {Hour, Min, Second} =
             case Times of
-                [A, B] -> {A, B, 0};
-                [A, B, C] -> {A, B, C}
+                [HourValue, MinuteValue] -> {HourValue, MinuteValue, 0};
+                [HourValue, MinuteValue, SecondValue] -> {HourValue, MinuteValue, SecondValue}
             end,
         Epoch = calendar:datetime_to_gregorian_seconds({{1970, 1, 1}, {0, 0, 0}}),
         Seconds =
             calendar:datetime_to_gregorian_seconds({{Year, Month, 1}, {0, 0, 0}}) +
-                (Day - 1) * 86400 + H * 3600 + Min * 60 + S - zone(Zone1) - Epoch,
+                (Day - 1) * 86400 + Hour * 3600 + Min * 60 + Second - zone(Zone1) - Epoch,
         Seconds * 1000 - Now
     catch
         _:_ -> absent
@@ -241,10 +242,10 @@ date_parts([First | Rest]) ->
             _ -> Initial
         end,
     case Expanded of
-        [D, M, Y, T0] ->
-            case re:split(T0, "(?=[+-])", [{return, list}]) of
-                [T, Z] -> [D, M, Y, T, Z];
-                _ -> [D, M, Y, T0, ""]
+        [Day, Month, Year, TimeWithZone] ->
+            case re:split(TimeWithZone, "(?=[+-])", [{return, list}]) of
+                [TimePart, ZonePart] -> [Day, Month, Year, TimePart, ZonePart];
+                _ -> [Day, Month, Year, TimeWithZone, ""]
             end;
         _ ->
             Expanded
@@ -281,11 +282,11 @@ month(Text) ->
     ],
     case
         [
-            ((I - 1) rem 12) + 1
-         || {M, I} <- lists:zip(Months, lists:seq(1, 24)), M =:= string:lowercase(Text)
+            ((Index - 1) rem 12) + 1
+         || {Name, Index} <- lists:zip(Months, lists:seq(1, 24)), Name =:= string:lowercase(Text)
         ]
     of
-        [N | _] -> N;
+        [MonthNumber | _] -> MonthNumber;
         [] -> 0
     end.
 
@@ -310,8 +311,8 @@ zone(Text) ->
     },
     Offset =
         case maps:find(string:uppercase(Text), Zones) of
-            {ok, N} ->
-                N;
+            {ok, OffsetSeconds} ->
+                OffsetSeconds;
             error ->
                 try
                     list_to_integer(Text)

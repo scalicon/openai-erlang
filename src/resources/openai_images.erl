@@ -89,16 +89,16 @@ client defaults where applicable.
 -doc "Successful images operation in the requested response mode or a public error.".
 -type result() :: openai:result() | openai_page:result().
 
--doc "Equivalent to `edit(C, P, #{})`.".
+-doc "Equivalent to `edit(Client, Params, #{})`.".
 -spec edit(openai:client(), edit_params()) -> result().
-edit(C, P) ->
-    edit(C, P, #{}).
+edit(Client, Params) ->
+    edit(Client, Params, #{}).
 
 -doc "Edit images or continue a stored edit. File parts select multipart; URL/file-ID references and previous_request_id use JSON when no file part is supplied. The service validates input combinations.".
 -spec edit(openai:client(), edit_params(), options()) -> result().
-edit(C, P, O) ->
+edit(Client, Params, Options) ->
     openai:request_resource(
-        C,
+        Client,
         #{
             method => post,
             path => <<"/images/edits">>,
@@ -137,20 +137,20 @@ edit(C, P, O) ->
             encoding => multipart_if_files,
             body_policy => always
         },
-        P,
-        O
+        Params,
+        Options
     ).
 
--doc "Equivalent to `generate(C, P, #{})`.".
+-doc "Equivalent to `generate(Client, Params, #{})`.".
 -spec generate(openai:client(), generate_params()) -> result().
-generate(C, P) ->
-    generate(C, P, #{}).
+generate(Client, Params) ->
+    generate(Client, Params, #{}).
 
 -doc "Pinned images.generate; POST /images/generations. Named fields: prompt, background, complexity, frame_count, frame_duration_ms, model, moderation, n, output_compression, output_format, partial_images, quality, response_format, safety_identifier, size, stream, style, svg, user.".
 -spec generate(openai:client(), generate_params(), options()) -> result().
-generate(C, P, O) ->
+generate(Client, Params, Options) ->
     openai:request_resource(
-        C,
+        Client,
         #{
             method => post,
             path => <<"/images/generations">>,
@@ -182,6 +182,6 @@ generate(C, P, O) ->
             encoding => json,
             body_policy => always
         },
-        P,
-        O
+        Params,
+        Options
     ).

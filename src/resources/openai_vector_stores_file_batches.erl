@@ -51,39 +51,45 @@ client defaults where applicable.
 -doc "Path identifiers supplied before URL escaping.".
 -type ids() :: #{vector_store_id := binary(), batch_id := binary()}.
 
--doc "Equivalent to `poll(C, IDs, #{})`.".
+-doc "Equivalent to `poll(Client, IDs, #{})`.".
 -spec poll(openai:client(), ids()) -> openai:result().
-poll(C, IDs) ->
-    poll(C, IDs, #{}).
+poll(Client, IDs) ->
+    poll(Client, IDs, #{}).
 
 -doc "Poll the in_progress key in the file_counts object; failed counts are returned. Optional max_wait_ms is an explicit Erlang extension, default unbounded.".
 -spec poll(openai:client(), ids(), poll_options()) -> openai:result().
-poll(C, #{vector_store_id := VS, batch_id := B} = IDs, O) when map_size(IDs) =:= 2 ->
-    openai_vector_store_helpers:poll(C, batch, #{vector_store_id => VS, batch_id => B}, O);
+poll(Client, #{vector_store_id := VectorStoreID, batch_id := BatchID} = IDs, Options) when
+    map_size(IDs) =:= 2
+->
+    openai_vector_store_helpers:poll(
+        Client, batch, #{vector_store_id => VectorStoreID, batch_id => BatchID}, Options
+    );
 poll(_, _, _) ->
     {error, #{kind => invalid_argument, message => <<"Invalid resource identifiers">>}}.
 
--doc "Equivalent to `create_and_poll(C, VS, P, #{})`.".
+-doc "Equivalent to `create_and_poll(Client, VectorStoreID, Params, #{})`.".
 -spec create_and_poll(openai:client(), binary(), create_params()) -> openai:result().
-create_and_poll(C, VS, P) ->
-    create_and_poll(C, VS, P, #{}).
+create_and_poll(Client, VectorStoreID, Params) ->
+    create_and_poll(Client, VectorStoreID, Params, #{}).
 
 -doc "Create a scoped file batch then poll; no hidden deadline or automatic server cancellation.".
 -spec create_and_poll(openai:client(), binary(), create_params(), create_poll_options()) ->
     openai:result().
-create_and_poll(C, VS, P, O) ->
-    openai_vector_store_helpers:create_and_poll(C, batch, #{ids => VS, params => P}, O).
+create_and_poll(Client, VectorStoreID, Params, Options) ->
+    openai_vector_store_helpers:create_and_poll(
+        Client, batch, #{ids => VectorStoreID, params => Params}, Options
+    ).
 
--doc "Equivalent to `upload_and_poll(C, VS, P, #{})`.".
+-doc "Equivalent to `upload_and_poll(Client, VectorStoreID, Params, #{})`.".
 -spec upload_and_poll(openai:client(), binary(), upload_params()) -> openai:result().
-upload_and_poll(C, VS, P) ->
-    upload_and_poll(C, VS, P, #{}).
+upload_and_poll(Client, VectorStoreID, Params) ->
+    upload_and_poll(Client, VectorStoreID, Params, #{}).
 
 -doc "Upload concurrently (default5), then create/poll. Ordinary errors finish queued uploads; cancellation stops them. No remote rollback.".
 -spec upload_and_poll(openai:client(), binary(), upload_params(), bulk_options()) ->
     openai:result().
-upload_and_poll(C, VS, P, O) ->
-    openai_vector_store_helpers:bulk(C, VS, P, O).
+upload_and_poll(Client, VectorStoreID, Params, Options) ->
+    openai_vector_store_helpers:bulk(Client, VectorStoreID, Params, Options).
 
 %% Required keys across atom/binary spellings: none.
 -doc """

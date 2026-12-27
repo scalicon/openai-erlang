@@ -112,7 +112,7 @@ init(
             Frames = [
                 {Module, Function,
                     case Arity of
-                        N when is_integer(N) -> N;
+                        FrameArity when is_integer(FrameArity) -> FrameArity;
                         _ -> length(Arity)
                     end}
              || {Module, Function, Arity, _} <- Stack

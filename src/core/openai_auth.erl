@@ -228,12 +228,12 @@ source(Identity, Options) ->
 
 %% Check the callback shape before requesting credentials.
 -spec provider(map() | function()) -> boolean().
-provider(#{token_type := Type, get_token := Fun} = P) when Type =:= jwt; Type =:= id ->
-    is_function(Fun, 0) andalso maps:keys(P) -- [token_type, get_token] =:= [];
-provider(#{token_type := jwt, token_file := Path} = P) ->
-    text(Path) andalso maps:keys(P) -- [token_type, token_file] =:= [];
-provider(#{token_type := Type, metadata := Source} = P) ->
-    maps:keys(P) -- [token_type, metadata] =:= [] andalso
+provider(#{token_type := Type, get_token := Fun} = Provider) when Type =:= jwt; Type =:= id ->
+    is_function(Fun, 0) andalso maps:keys(Provider) -- [token_type, get_token] =:= [];
+provider(#{token_type := jwt, token_file := Path} = Provider) ->
+    text(Path) andalso maps:keys(Provider) -- [token_type, token_file] =:= [];
+provider(#{token_type := Type, metadata := Source} = Provider) ->
+    maps:keys(Provider) -- [token_type, metadata] =:= [] andalso
         case metadata_provider(maps:get(kind, Source, undefined), maps:remove(kind, Source)) of
             {ok, #{token_type := Type, metadata := Source}} -> true;
             _ -> false
@@ -305,10 +305,10 @@ metadata_provider(Kind, Options) ->
             fun
                 (timeout, _, Good) ->
                     Good;
-                (K, null, Good) ->
-                    Good andalso lists:member(K, [object_id, client_id, msi_res_id]);
-                (_, V, Good) ->
-                    Good andalso text(V)
+                (Key, null, Good) ->
+                    Good andalso lists:member(Key, [object_id, client_id, msi_res_id]);
+                (_, Value, Good) ->
+                    Good andalso text(Value)
             end,
             true,
             Effective

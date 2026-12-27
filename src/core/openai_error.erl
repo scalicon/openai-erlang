@@ -94,7 +94,7 @@ trim(Raw) ->
 %% Find the request identifier in the response headers.
 -spec request_id(openai_http:headers()) -> binary() | undefined.
 request_id(Headers) ->
-    case [V || {K, V} <- Headers, string:lowercase(K) =:= <<"x-request-id">>] of
+    case [Value || {Key, Value} <- Headers, string:lowercase(Key) =:= <<"x-request-id">>] of
         [] -> undefined;
         Values -> iolist_to_binary(lists:join(<<", ">>, Values))
     end.
@@ -124,41 +124,48 @@ json_repr(Value) ->
 %% Preserve object field order when rendering an error.
 -spec ordered_json(openai_request:json_value()) -> term().
 ordered_json(Value) when is_map(Value) ->
-    {object, [{K, ordered_json(V)} || {K, V} <- lists:sort(maps:to_list(Value))]};
+    {object, [
+        {Key, ordered_json(FieldValue)}
+     || {Key, FieldValue} <- lists:sort(maps:to_list(Value))
+    ]};
 ordered_json(Value) when is_list(Value) ->
-    [ordered_json(V) || V <- Value];
+    [ordered_json(Element) || Element <- Value];
 ordered_json(Value) ->
     Value.
 
 %% Format a decoded value for inclusion in an API error.
 -spec repr(openai_request:json_value() | {object, [{binary(), term()}]}) -> iodata().
 repr({object, Pairs}) ->
-    [<<"{">>, lists:join(<<", ">>, [[repr(K), <<": ">>, repr(V)] || {K, V} <- Pairs]), <<"}">>];
+    [
+        <<"{">>,
+        lists:join(<<", ">>, [[repr(Key), <<": ">>, repr(Value)] || {Key, Value} <- Pairs]),
+        <<"}">>
+    ];
 repr(List) when is_list(List) ->
-    [<<"[">>, lists:join(<<", ">>, [repr(V) || V <- List]), <<"]">>];
+    [<<"[">>, lists:join(<<", ">>, [repr(Value) || Value <- List]), <<"]">>];
 repr(true) ->
     <<"True">>;
 repr(false) ->
     <<"False">>;
 repr(null) ->
     <<"None">>;
-repr(N) when is_integer(N) ->
-    integer_to_binary(N);
-repr(N) when is_float(N) ->
-    openai_request:float_string(N);
-repr(B) when is_binary(B) ->
+repr(Number) when is_integer(Number) ->
+    integer_to_binary(Number);
+repr(Number) when is_float(Number) ->
+    openai_request:float_string(Number);
+repr(Bytes) when is_binary(Bytes) ->
     Quote =
-        case {binary:match(B, <<"'">>), binary:match(B, <<"\"">>)} of
+        case {binary:match(Bytes, <<"'">>), binary:match(Bytes, <<"\"">>)} of
             {nomatch, _} -> $';
             {_, nomatch} -> $";
             _ -> $'
         end,
-    [Quote, [repr_char(C, Quote) || <<C/utf8>> <= B], Quote].
+    [Quote, [repr_char(Codepoint, Quote) || <<Codepoint/utf8>> <= Bytes], Quote].
 
 %% Escape one character in the selected quoting style.
 -spec repr_char(integer(), 34 | 39) -> binary() | [binary() | 34 | 39 | 92, ...].
-repr_char(C, Q) when C =:= Q; C =:= $\\ ->
-    [$\\, C];
+repr_char(Codepoint, Quote) when Codepoint =:= Quote; Codepoint =:= $\\ ->
+    [$\\, Codepoint];
 repr_char(10, _) ->
     <<"\\n">>;
 repr_char(13, _) ->
@@ -167,18 +174,18 @@ repr_char(9, _) ->
     <<"\\t">>;
 repr_char(32, _) ->
     <<" ">>;
-repr_char(C, _) ->
-    case re:run(<<C/utf8>>, <<"[\\p{C}\\p{Z}]">>, [unicode, {capture, none}]) of
+repr_char(Codepoint, _) ->
+    case re:run(<<Codepoint/utf8>>, <<"[\\p{C}\\p{Z}]">>, [unicode, {capture, none}]) of
         nomatch ->
-            <<C/utf8>>;
+            <<Codepoint/utf8>>;
         match ->
             {Prefix, Width} =
-                case C of
-                    _ when C =< 255 -> {<<"\\x">>, 2};
-                    _ when C =< 65535 -> {<<"\\u">>, 4};
+                case Codepoint of
+                    _ when Codepoint =< 255 -> {<<"\\x">>, 2};
+                    _ when Codepoint =< 65535 -> {<<"\\u">>, 4};
                     _ -> {<<"\\U">>, 8}
                 end,
-            Hex = string:lowercase(integer_to_binary(C, 16)),
+            Hex = string:lowercase(integer_to_binary(Codepoint, 16)),
             [Prefix, binary:copy(<<"0">>, Width - byte_size(Hex)), Hex]
     end.
 

@@ -395,8 +395,8 @@ prepare_existing(ID, Params, Options, Method) when
                     fun
                         ({<<"stream">>, true}) ->
                             ok;
-                        ({<<"stream">>, V}) when
-                            V =:= false; V =:= null; V =:= omit; V =:= undefined
+                        ({<<"stream">>, Value}) when
+                            Value =:= false; Value =:= null; Value =:= omit; Value =:= undefined
                         ->
                             ok;
                         ({<<"stream">>, _}) ->

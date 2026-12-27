@@ -35,16 +35,16 @@ client defaults where applicable.
 -doc "Successful uploads parts operation in the requested response mode or a public error.".
 -type result() :: openai:result() | openai_page:result().
 
--doc "Equivalent to `create(C, ID, P, #{})`.".
+-doc "Equivalent to `create(Client, ID, Params, #{})`.".
 -spec create(openai:client(), binary(), create_params()) -> result().
-create(C, ID, P) ->
-    create(C, ID, P, #{}).
+create(Client, ID, Params) ->
+    create(Client, ID, Params, #{}).
 
 -doc "Pinned uploads.parts.create; POST /uploads/{upload_id}/parts. Named fields: data.".
 -spec create(openai:client(), binary(), create_params(), options()) -> result().
-create(C, ID, P, O) ->
+create(Client, ID, Params, Options) ->
     openai:request_resource(
-        C,
+        Client,
         #{
             method => post,
             path => {<<"/uploads/">>, <<"/parts">>},
@@ -56,6 +56,6 @@ create(C, ID, P, O) ->
             encoding => multipart,
             body_policy => always
         },
-        P,
-        O
+        Params,
+        Options
     ).

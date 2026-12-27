@@ -31,18 +31,18 @@
 -doc "Release the network cursor after the body finishes.".
 -spec release(pid()) -> ok | {error, openai:error()}.
 release(Pid) ->
-    M = monitor(process, Pid),
+    MonitorRef = monitor(process, Pid),
     try gen_server:call(Pid, release, 2000) of
         ok ->
             receive
-                {'DOWN', M, process, Pid, normal} -> ok
+                {'DOWN', MonitorRef, process, Pid, normal} -> ok
             after 2000 -> failure(cleanup_timeout)
             end
     catch
         exit:{noproc, _} -> ok;
         exit:_ -> failure(cleanup_timeout)
     after
-        demonitor(M, [flush])
+        demonitor(MonitorRef, [flush])
     end.
 
 -doc "Equivalent to `start(Body, Owner, Metadata, #{})`.".
@@ -91,85 +91,88 @@ init(#{body := Body, owner := Owner, ref := Ref, limits := Limits, metadata := M
 -doc false.
 -spec handle_call(term(), gen_server:from(), state()) ->
     {reply, term(), state()} | {noreply, state()} | {stop, normal, term(), state()}.
-handle_call(release, _, S) ->
-    reply_waiter(failure(closed), S),
-    reply_closers(ok, S),
-    {stop, normal, ok, S#{waiter := undefined}};
-handle_call({sse, Ref, close}, From, #{ref := Ref, close_action := {stop, Waiters}} = S) ->
-    {noreply, S#{close_action := {stop, [From | Waiters]}}};
-handle_call({sse, Ref, close}, From, #{ref := Ref} = S) ->
-    {noreply, begin_close({stop, [From]}, S)};
-handle_call({sse, Ref, _}, _, #{ref := Ref, close_action := {stop, _}} = S) ->
-    {reply, failure(closed), S};
-handle_call({sse, Ref, Action}, {Owner, _} = From, #{ref := Ref, owner := Owner} = S) ->
-    case {Action, maps:get(waiter, S)} of
+handle_call(release, _, State) ->
+    reply_waiter(failure(closed), State),
+    reply_closers(ok, State),
+    {stop, normal, ok, State#{waiter := undefined}};
+handle_call({sse, Ref, close}, From, #{ref := Ref, close_action := {stop, Waiters}} = State) ->
+    {noreply, State#{close_action := {stop, [From | Waiters]}}};
+handle_call({sse, Ref, close}, From, #{ref := Ref} = State) ->
+    {noreply, begin_close({stop, [From]}, State)};
+handle_call({sse, Ref, _}, _, #{ref := Ref, close_action := {stop, _}} = State) ->
+    {reply, failure(closed), State};
+handle_call({sse, Ref, Action}, {Owner, _} = From, #{ref := Ref, owner := Owner} = CurrentState) ->
+    case {Action, maps:get(waiter, CurrentState)} of
         {{next, agent_events}, undefined} ->
-            Protocol = maps:get(protocol, S),
-            {noreply, progress(S#{waiter := From, protocol := Protocol#{error_values => true}})};
+            Protocol = maps:get(protocol, CurrentState),
+            {noreply,
+                progress(CurrentState#{waiter := From, protocol := Protocol#{error_values => true}})};
         {{next, agent_events}, _} ->
-            {reply, failure(concurrent_read), S};
+            {reply, failure(concurrent_read), CurrentState};
         {next, undefined} ->
-            {noreply, progress(S#{waiter := From})};
+            {noreply, progress(CurrentState#{waiter := From})};
         {next, _} ->
-            {reply, failure(concurrent_read), S};
+            {reply, failure(concurrent_read), CurrentState};
         {state, _} ->
-            {reply, {ok, maps:get(protocol, S)}, S};
+            {reply, {ok, maps:get(protocol, CurrentState)}, CurrentState};
         {metadata, _} ->
-            {reply, maps:get(metadata, S), S};
-        {{state, State}, _} when is_map(State) -> {reply, ok, S#{protocol := State}};
+            {reply, maps:get(metadata, CurrentState), CurrentState};
+        {{state, State}, _} when is_map(State) -> {reply, ok, CurrentState#{protocol := State}};
         {{fail, _}, _} ->
-            {noreply, begin_close({ack, From}, S)};
+            {noreply, begin_close({ack, From}, CurrentState)};
         {finish_io, _} ->
-            {noreply, begin_close({ack, From}, S)};
+            {noreply, begin_close({ack, From}, CurrentState)};
         _ ->
-            {reply, failure(invalid_argument), S}
+            {reply, failure(invalid_argument), CurrentState}
     end;
-handle_call({sse, _, _}, _, S) ->
-    {reply, failure(not_owner), S};
-handle_call(_, _, S) ->
-    {reply, failure(invalid_argument), S}.
+handle_call({sse, _, _}, _, State) ->
+    {reply, failure(not_owner), State};
+handle_call(_, _, State) ->
+    {reply, failure(invalid_argument), State}.
 
 %% Advance a pending read only when its input is ready.
 -spec progress(state()) -> state().
-progress(#{ended := true} = S) ->
-    deliver(eos, S);
-progress(#{tail := Tail, parser := Parser} = S) ->
+progress(#{ended := true} = State) ->
+    deliver(eos, State);
+progress(#{tail := Tail, parser := Parser} = State) ->
     case openai_sse:next(Tail, Parser) of
         {event, #{data := <<"[DONE]", _/binary>>}, _, _} ->
-            begin_close({deliver, eos}, S);
+            begin_close({deliver, eos}, State);
         {event, #{data := Data, event := Name}, Rest, NewParser} ->
             try json:decode(Data) of
                 Event ->
                     case
-                        not maps:get(error_values, maps:get(protocol, S), false) andalso
+                        not maps:get(error_values, maps:get(protocol, State), false) andalso
                             is_map(Event) andalso truthy(maps:get(<<"error">>, Event, null))
                     of
                         true ->
-                            {error, E} = failure(api_error),
-                            terminal({error, E#{body => maps:get(<<"error">>, Event)}}, S);
+                            {error, ApiError} = failure(api_error),
+                            terminal(
+                                {error, ApiError#{body => maps:get(<<"error">>, Event)}}, State
+                            );
                         false ->
-                            deliver({ok, Event}, S#{
+                            deliver({ok, Event}, State#{
                                 started => true,
                                 tail := Rest,
                                 parser := NewParser,
-                                protocol := (maps:get(protocol, S))#{sse_event => Name}
+                                protocol := (maps:get(protocol, State))#{sse_event => Name}
                             })
                     end
             catch
-                _:_ -> terminal(failure(invalid_response), S)
+                _:_ -> terminal(failure(invalid_response), State)
             end;
         {more, NewParser} ->
-            Pending = gen_server:send_request(maps:get(body, S), {cursor_next, self()}),
-            S#{pending := Pending, tail := <<>>, parser := NewParser};
+            Pending = gen_server:send_request(maps:get(body, State), {cursor_next, self()}),
+            State#{pending := Pending, tail := <<>>, parser := NewParser};
         Error ->
-            terminal(Error, S)
+            terminal(Error, State)
     end.
 
 %% Hand the current network result to the waiting reader.
 -spec deliver(eos | {ok, term()} | {error, openai:error()}, state()) -> state().
-deliver(Reply, S) ->
-    reply_waiter(Reply, S),
-    S#{waiter := undefined}.
+deliver(Reply, State) ->
+    reply_waiter(Reply, State),
+    State#{waiter := undefined}.
 
 %% Reply once to the stored reader and clear its reference.
 -spec reply_waiter(term(), state()) -> ok.
@@ -181,54 +184,55 @@ reply_waiter(_, _) ->
 %% Handle transport events, monitor notifications and close timeouts.
 -doc false.
 -spec handle_info(term(), state()) -> {noreply, state()} | {stop, normal, state()}.
-handle_info({body_close_budget, Token}, #{close_token := Token} = S) ->
-    close_finished(failure(cleanup_timeout), S);
-handle_info({'DOWN', M, process, _, _}, #{body_monitor := M} = S) ->
-    reply_waiter(failure(closed), S),
-    reply_closers(failure(closed), S),
-    {stop, normal, S};
-handle_info({'DOWN', M, process, _, _}, #{owner_monitor := M} = S) ->
-    {stop, normal, S};
-handle_info(Message, #{pending := Pending, close_action := _} = S) ->
+handle_info({body_close_budget, Token}, #{close_token := Token} = State) ->
+    close_finished(failure(cleanup_timeout), State);
+handle_info({'DOWN', MonitorRef, process, _, _}, #{body_monitor := MonitorRef} = State) ->
+    reply_waiter(failure(closed), State),
+    reply_closers(failure(closed), State),
+    {stop, normal, State};
+handle_info({'DOWN', MonitorRef, process, _, _}, #{owner_monitor := MonitorRef} = State) ->
+    {stop, normal, State};
+handle_info(Message, #{pending := Pending, close_action := _} = State) ->
     case gen_server:check_response(Message, Pending) of
-        {reply, Result} -> close_finished(Result, S);
-        {error, _} -> close_finished(failure(cleanup_timeout), S);
-        no_reply -> {noreply, S}
+        {reply, Result} -> close_finished(Result, State);
+        {error, _} -> close_finished(failure(cleanup_timeout), State);
+        no_reply -> {noreply, State}
     end;
-handle_info(Message, #{pending := Pending} = S) when Pending =/= undefined ->
+handle_info(Message, #{pending := Pending} = State) when Pending =/= undefined ->
     case gen_server:check_response(Message, Pending) of
         {reply, {ok, Bytes, _}} ->
-            {noreply, progress(S#{pending := undefined, tail := Bytes})};
+            {noreply, progress(State#{pending := undefined, tail := Bytes})};
         {reply, eos} ->
             Reply =
-                case openai_sse:finish(maps:get(parser, S)) of
+                case openai_sse:finish(maps:get(parser, State)) of
                     ok -> eos;
-                    E -> E
+                    Failure -> Failure
                 end,
-            {noreply, deliver(Reply, S#{pending := undefined, ended := true})};
-        {reply, {error, #{kind := closed}}} when is_map_key(started, S) ->
-            {noreply, deliver(failure(connection_error), S#{pending := undefined, ended := true})};
+            {noreply, deliver(Reply, State#{pending := undefined, ended := true})};
+        {reply, {error, #{kind := closed}}} when is_map_key(started, State) ->
+            {noreply,
+                deliver(failure(connection_error), State#{pending := undefined, ended := true})};
         {reply, Error} ->
-            {noreply, deliver(Error, S#{pending := undefined, ended := true})};
+            {noreply, deliver(Error, State#{pending := undefined, ended := true})};
         {error, _} ->
-            {noreply, deliver(failure(closed), S#{pending := undefined, ended := true})};
+            {noreply, deliver(failure(closed), State#{pending := undefined, ended := true})};
         no_reply ->
-            {noreply, S}
+            {noreply, State}
     end;
-handle_info(_, S) ->
-    {noreply, S}.
+handle_info(_, State) ->
+    {noreply, State}.
 
 %% Handle asynchronous control messages for this cursor.
 -doc false.
 -spec handle_cast(term(), state()) -> {noreply, state()}.
-handle_cast(_, S) ->
-    {noreply, S}.
+handle_cast(_, State) ->
+    {noreply, State}.
 
 %% Clean up the transport when the cursor process exits.
 -doc false.
 -spec terminate(term(), state()) -> ok.
-terminate(_, S) ->
-    cancel_close_timer(S),
+terminate(_, State) ->
+    cancel_close_timer(State),
     ok.
 
 %% Exclude request and response data from OTP reports.
@@ -267,15 +271,15 @@ failure(Kind) ->
 
 %% Begin transport shutdown and retain callers waiting for completion.
 -spec begin_close(term(), state()) -> state().
-begin_close(Action, #{close_action := _} = S) ->
-    S#{close_action := Action};
-begin_close(Action, S) ->
+begin_close(Action, #{close_action := _} = State) ->
+    State#{close_action := Action};
+begin_close(Action, State) ->
     %% Never synchronously call the cache owner: release may already await
     %% this cursor. Keep servicing its release while I/O cleanup is pending.
     Token = make_ref(),
-    Pending = gen_server:send_request(maps:get(body, S), {cursor_close, self()}),
+    Pending = gen_server:send_request(maps:get(body, State), {cursor_close, self()}),
     Timer = erlang:send_after(2000, self(), {body_close_budget, Token}),
-    S#{
+    State#{
         pending := Pending,
         close_action => Action,
         close_token => Token,
@@ -286,17 +290,17 @@ begin_close(Action, S) ->
 
 %% Resolve a pending close once transport cleanup finishes.
 -spec close_finished(term(), state()) -> {noreply, state()} | {stop, normal, state()}.
-close_finished(Result, S) ->
-    cancel_close_timer(S),
-    case maps:get(close_action, S) of
+close_finished(Result, State) ->
+    cancel_close_timer(State),
+    case maps:get(close_action, State) of
         {stop, _} ->
-            reply_waiter(failure(closed), S),
-            reply_closers(Result, S),
-            {stop, normal, S#{waiter := undefined}};
+            reply_waiter(failure(closed), State),
+            reply_closers(Result, State),
+            {stop, normal, State#{waiter := undefined}};
         {ack, From} ->
             gen_server:reply(From, Result),
             {noreply,
-                maps:without([close_action, close_token, close_timer], S#{pending := undefined})};
+                maps:without([close_action, close_token, close_timer], State#{pending := undefined})};
         {deliver, Value} ->
             Reply =
                 case Result of
@@ -306,7 +310,9 @@ close_finished(Result, S) ->
             {noreply,
                 deliver(
                     Reply,
-                    maps:without([close_action, close_token, close_timer], S#{pending := undefined})
+                    maps:without([close_action, close_token, close_timer], State#{
+                        pending := undefined
+                    })
                 )}
     end.
 
@@ -334,8 +340,8 @@ cancel_close_timer(_) ->
 
 %% Record the terminal result and stop further reads.
 -spec terminal({error, openai:error()}, state()) -> state().
-terminal(Error, S) ->
-    begin_close({deliver, Error}, S).
+terminal(Error, State) ->
+    begin_close({deliver, Error}, State).
 
 %% Interpret a response flag using the supported truth values.
 -spec truthy(openai_request:json_value()) -> boolean().

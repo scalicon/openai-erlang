@@ -78,16 +78,16 @@ client defaults where applicable.
 -doc "Successful uploads operation in the requested response mode or a public error.".
 -type result() :: openai:result() | openai_page:result().
 
--doc "Equivalent to `create(C, P, #{})`.".
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> result().
-create(C, P) ->
-    create(C, P, #{}).
+create(Client, Params) ->
+    create(Client, Params, #{}).
 
 -doc "Pinned uploads.create; POST /uploads. Named fields: bytes, filename, mime_type, purpose, expires_after.".
 -spec create(openai:client(), create_params(), options()) -> result().
-create(C, P, O) ->
+create(Client, Params, Options) ->
     openai:request_resource(
-        C,
+        Client,
         #{
             method => post,
             path => <<"/uploads">>,
@@ -99,20 +99,20 @@ create(C, P, O) ->
             encoding => json,
             body_policy => always
         },
-        P,
-        O
+        Params,
+        Options
     ).
 
--doc "Equivalent to `cancel(C, ID, #{})`.".
+-doc "Equivalent to `cancel(Client, ID, #{})`.".
 -spec cancel(openai:client(), binary()) -> result().
-cancel(C, ID) ->
-    cancel(C, ID, #{}).
+cancel(Client, ID) ->
+    cancel(Client, ID, #{}).
 
 -doc "Pinned uploads.cancel; POST /uploads/{upload_id}/cancel. Named fields: .".
 -spec cancel(openai:client(), binary(), options()) -> result().
-cancel(C, ID, O) ->
+cancel(Client, ID, Options) ->
     openai:request_resource(
-        C,
+        Client,
         #{
             method => post,
             path => {<<"/uploads/">>, <<"/cancel">>},
@@ -125,19 +125,19 @@ cancel(C, ID, O) ->
             body_policy => extras_only
         },
         #{},
-        O
+        Options
     ).
 
--doc "Equivalent to `complete(C, ID, P, #{})`.".
+-doc "Equivalent to `complete(Client, ID, Params, #{})`.".
 -spec complete(openai:client(), binary(), complete_params()) -> result().
-complete(C, ID, P) ->
-    complete(C, ID, P, #{}).
+complete(Client, ID, Params) ->
+    complete(Client, ID, Params, #{}).
 
 -doc "Pinned uploads.complete; POST /uploads/{upload_id}/complete. Named fields: part_ids, md5.".
 -spec complete(openai:client(), binary(), complete_params(), options()) -> result().
-complete(C, ID, P, O) ->
+complete(Client, ID, Params, Options) ->
     openai:request_resource(
-        C,
+        Client,
         #{
             method => post,
             path => {<<"/uploads/">>, <<"/complete">>},
@@ -149,31 +149,31 @@ complete(C, ID, P, O) ->
             encoding => json,
             body_policy => always
         },
-        P,
-        O
+        Params,
+        Options
     ).
 
 -doc """
 Sequential create/parts/complete. Path metadata is inferred; binary requires filename/bytes.
 Failure closes local file and does not automatically cancel remote Upload. Equivalent to
-`upload_file_chunked(C, P, #{})`.
+`upload_file_chunked(Client, Params, #{})`.
 """.
 -spec upload_file_chunked(openai:client(), chunked_params()) -> result().
-upload_file_chunked(C, P) ->
-    upload_file_chunked(C, P, #{}).
+upload_file_chunked(Client, Params) ->
+    upload_file_chunked(Client, Params, #{}).
 
 -doc """
 Create an upload, submit ordered parts and complete it, closing the source even on failure.
 """.
 -spec upload_file_chunked(openai:client(), chunked_params(), options()) -> result().
-upload_file_chunked(C, P, O) ->
+upload_file_chunked(Client, Params, Options) ->
     try
-        false = maps:is_key(response_mode, O),
-        {ok, N} = openai_request:resource_params(P, [
+        false = maps:is_key(response_mode, Options),
+        {ok, NormalizedParams} = openai_request:resource_params(Params, [
             file, mime_type, purpose, filename, bytes, part_size, md5
         ]),
-        Source0 = maps:get(<<"file">>, N),
-        {Filename, Size0} = chunk_metadata(Source0, N),
+        Source0 = maps:get(<<"file">>, NormalizedParams),
+        {Filename, Size0} = chunk_metadata(Source0, NormalizedParams),
         Source =
             case Source0 of
                 {path, Path} ->
@@ -183,29 +183,31 @@ upload_file_chunked(C, P, O) ->
                     Source0
             end,
         Size =
-            case {Source0, maps:get(<<"bytes">>, N, null)} of
-                {{path, _}, V} when V =:= null; V =:= undefined -> byte_size(Source);
-                _ -> Size0
+            case {Source0, maps:get(<<"bytes">>, NormalizedParams, null)} of
+                {{path, _}, DeclaredSize} when DeclaredSize =:= null; DeclaredSize =:= undefined ->
+                    byte_size(Source);
+                _ ->
+                    Size0
             end,
         Meta = #{
             filename => Filename,
             bytes => Size,
-            mime_type => maps:get(<<"mime_type">>, N),
-            purpose => maps:get(<<"purpose">>, N)
+            mime_type => maps:get(<<"mime_type">>, NormalizedParams),
+            purpose => maps:get(<<"purpose">>, NormalizedParams)
         },
-        case create(C, Meta, O) of
+        case create(Client, Meta, Options) of
             {ok, Created} ->
                 Upload =
                     case openai_response:is_raw(Created) of
                         true ->
-                            {ok, V0} = openai_response:parse(Created),
-                            V0;
+                            {ok, CreatedData} = openai_response:parse(Created),
+                            CreatedData;
                         false ->
                             Created
                     end,
                 #{<<"id">> := ID} = openai_response:to_map(Upload),
                 PartSize =
-                    case maps:get(<<"part_size">>, N, null) of
+                    case maps:get(<<"part_size">>, NormalizedParams, null) of
                         null -> 67108864;
                         undefined -> 67108864;
                         PartValue -> PartValue
@@ -217,10 +219,10 @@ upload_file_chunked(C, P, O) ->
                             try
                                 upload_parts(
                                     #{
-                                        client => C,
+                                        client => Client,
                                         upload_id => ID,
                                         part_size_bytes => PartSize,
-                                        request_options => O
+                                        request_options => Options
                                     },
                                     Reader,
                                     []
@@ -231,10 +233,13 @@ upload_file_chunked(C, P, O) ->
                         case Parts of
                             {ok, IDs} ->
                                 complete(
-                                    C,
+                                    Client,
                                     ID,
-                                    #{part_ids => IDs, md5 => maps:get(<<"md5">>, N, omit)},
-                                    O
+                                    #{
+                                        part_ids => IDs,
+                                        md5 => maps:get(<<"md5">>, NormalizedParams, omit)
+                                    },
+                                    Options
                                 );
                             Error ->
                                 Error
@@ -252,38 +257,40 @@ upload_file_chunked(C, P, O) ->
 %% Resolve filename and size from the supplied bytes or file path.
 -spec chunk_metadata(binary() | {file | path, file:filename_all()}, map()) ->
     {binary(), non_neg_integer()}.
-chunk_metadata(B, N) when is_binary(B) ->
-    Filename = maps:get(<<"filename">>, N),
-    Size = maps:get(<<"bytes">>, N),
+chunk_metadata(Bytes, Params) when is_binary(Bytes) ->
+    Filename = maps:get(<<"filename">>, Params),
+    Size = maps:get(<<"bytes">>, Params),
     true = Filename =/= null andalso Filename =/= undefined,
     true = Size =/= null andalso Size =/= undefined,
     {Filename, Size};
-chunk_metadata({Kind, Path}, N) when Kind =:= path; Kind =:= file ->
+chunk_metadata({Kind, Path}, Params) when Kind =:= path; Kind =:= file ->
     Filename =
-        case maps:get(<<"filename">>, N, null) of
-            V when V =:= null; V =:= undefined; V =:= <<>> ->
+        case maps:get(<<"filename">>, Params, null) of
+            ProvidedFilename when
+                ProvidedFilename =:= null; ProvidedFilename =:= undefined; ProvidedFilename =:= <<>>
+            ->
                 unicode:characters_to_binary(filename:basename(Path));
-            V ->
-                V
+            ProvidedFilename ->
+                ProvidedFilename
         end,
     Size =
-        case maps:get(<<"bytes">>, N, null) of
-            V0 when V0 =:= null; V0 =:= undefined ->
-                {ok, I} = file:read_file_info(Path),
-                element(2, I);
-            V0 ->
-                V0
+        case maps:get(<<"bytes">>, Params, null) of
+            DeclaredBytes when DeclaredBytes =:= null; DeclaredBytes =:= undefined ->
+                {ok, FileInfo} = file:read_file_info(Path),
+                element(2, FileInfo);
+            DeclaredBytes ->
+                DeclaredBytes
         end,
     {Filename, Size}.
 
 %% Borrow in-memory bytes or open the supplied path for chunk reads.
 -spec open_chunk_source(binary() | {file | path, file:filename_all()}) ->
     {ok, {bytes, binary()} | {file, file:io_device()}} | {error, openai:error()}.
-open_chunk_source(B) when is_binary(B) ->
-    {ok, {bytes, B}};
+open_chunk_source(Bytes) when is_binary(Bytes) ->
+    {ok, {bytes, Bytes}};
 open_chunk_source({_, Path}) ->
     case file:open(Path, [read, binary]) of
-        {ok, F} -> {ok, {file, F}};
+        {ok, File} -> {ok, {file, File}};
         _ -> failure(file_error)
     end.
 
@@ -291,40 +298,47 @@ open_chunk_source({_, Path}) ->
 -spec close_chunk_source({bytes, binary()} | {file, file:io_device()}) -> ok.
 close_chunk_source({bytes, _}) ->
     ok;
-close_chunk_source({file, F}) ->
-    ok = file:close(F).
+close_chunk_source({file, File}) ->
+    ok = file:close(File).
 
 %% Collect ordered part IDs for the completion request.
 -spec upload_parts(chunk_upload(), chunk_reader(), [binary()]) ->
     {ok, [binary()]} | {error, openai:error()}.
 upload_parts(
-    #{client := C, upload_id := ID, part_size_bytes := Size, request_options := O}, {bytes, B}, IDs
+    #{client := Client, upload_id := ID, part_size_bytes := Size, request_options := Options},
+    {bytes, Bytes},
+    IDs
 ) ->
     Count =
         case Size < 0 of
-            true -> byte_size(B);
-            false -> erlang:min(Size, byte_size(B))
+            true -> byte_size(Bytes);
+            false -> erlang:min(Size, byte_size(Bytes))
         end,
     case Count of
         0 ->
             {ok, lists:reverse(IDs)};
         _ ->
-            <<Part:Count/binary, Rest/binary>> = B,
+            <<Part:Count/binary, Rest/binary>> = Bytes,
             upload_part(
-                #{client => C, upload_id => ID, part_size_bytes => Size, request_options => O},
+                #{
+                    client => Client,
+                    upload_id => ID,
+                    part_size_bytes => Size,
+                    request_options => Options
+                },
                 Part,
                 #{reader => {bytes, Rest}, completed_part_ids => IDs}
             )
     end;
 upload_parts(
-    #{client := C, upload_id := ID, part_size_bytes := Size, request_options := O},
-    {file, F} = Reader,
+    #{client := Client, upload_id := ID, part_size_bytes := Size, request_options := Options},
+    {file, File} = Reader,
     IDs
 ) ->
     Read =
         case Size of
-            -1 -> read_all_chunks(F, []);
-            V when V >= 0 -> file:read(F, V);
+            -1 -> read_all_chunks(File, []);
+            ReadSize when ReadSize >= 0 -> file:read(File, ReadSize);
             _ -> {error, badarg}
         end,
     case Read of
@@ -334,7 +348,12 @@ upload_parts(
             {ok, lists:reverse(IDs)};
         {ok, Part} ->
             upload_part(
-                #{client => C, upload_id => ID, part_size_bytes => Size, request_options => O},
+                #{
+                    client => Client,
+                    upload_id => ID,
+                    part_size_bytes => Size,
+                    request_options => Options
+                },
                 Part,
                 #{reader => Reader, completed_part_ids => IDs}
             );
@@ -344,10 +363,10 @@ upload_parts(
 
 %% Read the file to EOF using a reversed chunk accumulator.
 -spec read_all_chunks(file:io_device(), [iodata()]) -> {ok, binary()} | {error, term()}.
-read_all_chunks(F, Acc) ->
-    case file:read(F, 65536) of
+read_all_chunks(File, Acc) ->
+    case file:read(File, 65536) of
         eof -> {ok, iolist_to_binary(lists:reverse(Acc))};
-        {ok, B} -> read_all_chunks(F, [B | Acc]);
+        {ok, Chunk} -> read_all_chunks(File, [Chunk | Acc]);
         Error -> Error
     end.
 
@@ -355,23 +374,30 @@ read_all_chunks(F, Acc) ->
 -spec upload_part(chunk_upload(), binary(), part_continuation()) ->
     {ok, [binary()]} | {error, openai:error()}.
 upload_part(
-    #{client := C, upload_id := ID, part_size_bytes := Size, request_options := O}, Part, #{
+    #{client := Client, upload_id := ID, part_size_bytes := Size, request_options := Options},
+    Part,
+    #{
         reader := Reader, completed_part_ids := IDs
     }
 ) ->
-    case openai_uploads_parts:create(C, ID, #{data => Part}, O) of
-        {ok, R} ->
+    case openai_uploads_parts:create(Client, ID, #{data => Part}, Options) of
+        {ok, Response} ->
             Parsed =
-                case openai_response:is_raw(R) of
+                case openai_response:is_raw(Response) of
                     true ->
-                        {ok, V0} = openai_response:parse(R),
-                        V0;
+                        {ok, PartData} = openai_response:parse(Response),
+                        PartData;
                     false ->
-                        R
+                        Response
                 end,
             #{<<"id">> := PartID} = openai_response:to_map(Parsed),
             upload_parts(
-                #{client => C, upload_id => ID, part_size_bytes => Size, request_options => O},
+                #{
+                    client => Client,
+                    upload_id => ID,
+                    part_size_bytes => Size,
+                    request_options => Options
+                },
                 Reader,
                 [PartID | IDs]
             );
@@ -382,5 +408,5 @@ upload_part(
 %% Distinguish file access failures from invalid upload arguments.
 -spec failure(file_error | invalid_argument) ->
     {error, #{kind := file_error | invalid_argument, message := <<_:240>>}}.
-failure(K) ->
-    {error, #{kind => K, message => <<"Invalid media resource request">>}}.
+failure(Kind) ->
+    {error, #{kind => Kind, message => <<"Invalid media resource request">>}}.

@@ -23,20 +23,24 @@ client defaults where applicable.
 """.
 -type options() :: openai_request:resource_options().
 
--doc "Equivalent to `create(C, P, #{})`.".
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), params()) -> openai:result().
-create(C, P) ->
-    create(C, P, #{}).
+create(Client, Params) ->
+    create(Client, Params, #{}).
 
 -doc "Required input; optional model. Image URLs/data URIs are passed, never fetched by the SDK.".
 -spec create(openai:client(), params(), options()) -> openai:result().
-create(C, P, O) ->
+create(Client, NormalizedParams, Options) ->
     try
-        {ok, #{<<"input">> := Input} = Params} = openai_request:resource_params(P, [input, model]),
+        {ok, #{<<"input">> := Input} = Params} = openai_request:resource_params(NormalizedParams, [
+            input, model
+        ]),
         Body = Params#{<<"input">> := inputs(Input)},
-        case openai_request:resource_options(Body, O, moderation_response) of
+        case openai_request:resource_options(Body, Options, moderation_response) of
             {ok, Prepared} ->
-                openai:post(C, <<"/moderations">>, Prepared#{security => #{bearer_auth => true}});
+                openai:post(Client, <<"/moderations">>, Prepared#{
+                    security => #{bearer_auth => true}
+                });
             Error ->
                 Error
         end
@@ -47,55 +51,55 @@ create(C, P, O) ->
 %% Normalize each input item while retaining scalar text input.
 -spec inputs(openai_request:json_value()) -> openai_request:json_value().
 inputs(Items) when is_list(Items) ->
-    [input(I) || I <- Items];
+    [input(Input) || Input <- Items];
 inputs(Value) ->
     Value.
 
 %% Translate supported multimodal input keys and normalize nested image data.
 -spec input(openai_request:json_value()) -> openai_request:json_value().
-input(M) when is_map(M) ->
+input(Fields) when is_map(Fields) ->
     maps:fold(
-        fun(K, V, A) ->
+        fun(Key, Value, Acc) ->
             Name =
-                case K of
+                case Key of
                     Atom when is_atom(Atom) -> atom_to_binary(Atom);
                     Bin when is_binary(Bin) -> Bin
                 end,
-            false = maps:is_key(Name, A),
-            case V of
-                Absent when Absent =:= omit; Absent =:= undefined -> A;
+            false = maps:is_key(Name, Acc),
+            case Value of
+                Absent when Absent =:= omit; Absent =:= undefined -> Acc;
                 _ ->
-                    A#{
+                    Acc#{
                         Name =>
-                            case {Name, V} of
+                            case {Name, Value} of
                                 {<<"image_url">>, Image} when is_map(Image) -> image(Image);
-                                _ -> V
+                                _ -> Value
                             end
                     }
             end
         end,
         #{},
-        M
+        Fields
     );
 input(Value) ->
     Value.
 
 %% Convert an image URL object to the wire key spelling.
 -spec image(openai_request:json_value()) -> openai_request:json_value().
-image(M) ->
+image(Fields) ->
     maps:fold(
-        fun(K, V, A) ->
+        fun(Key, Value, Acc) ->
             Name =
-                case K of
+                case Key of
                     Atom when is_atom(Atom) -> atom_to_binary(Atom);
                     Bin when is_binary(Bin) -> Bin
                 end,
-            false = maps:is_key(Name, A),
-            case V of
-                Absent when Absent =:= omit; Absent =:= undefined -> A;
-                _ -> A#{Name => V}
+            false = maps:is_key(Name, Acc),
+            case Value of
+                Absent when Absent =:= omit; Absent =:= undefined -> Acc;
+                _ -> Acc#{Name => Value}
             end
         end,
         #{},
-        M
+        Fields
     ).

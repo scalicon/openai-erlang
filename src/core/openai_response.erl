@@ -669,8 +669,8 @@ InputTokenCountResponse subsets, each selected by its own finite mode.
 -spec parsed(response()) ->
     {ok, #{values := [{[binary() | non_neg_integer()], openai_partial_json:value()}]}}
     | {error, openai:error()}.
-parsed(#{'$openai_response' := true} = R) ->
-    {ok, #{values => maps:get(parsed_values, R, [])}};
+parsed(#{'$openai_response' := true} = Response) ->
+    {ok, #{values => maps:get(parsed_values, Response, [])}};
 parsed(_) ->
     error_value(invalid_argument).
 
@@ -678,8 +678,8 @@ parsed(_) ->
 -doc false.
 -spec with_parsed(response(), [{[binary() | non_neg_integer()], openai_partial_json:value()}]) ->
     {ok, response()}.
-with_parsed(#{'$openai_response' := true} = R, Values) ->
-    {ok, R#{parsed_values => Values}}.
+with_parsed(#{'$openai_response' := true} = Response, Values) ->
+    {ok, Response#{parsed_values => Values}}.
 
 -doc "First truthy parsed Responses text value in output order, or null. False/zero/empty values remain available through parsed/1; no I/O or validator call.".
 -spec output_parsed(response()) -> {ok, openai_partial_json:value()} | {error, openai:error()}.
@@ -1028,22 +1028,24 @@ from_http(#{stream_cursor := Stream, status := Status, headers := Headers} = Htt
     Meta = http_metadata(Status, Headers, Http),
     Cursor =
         case Mode of
-            {raw, E} when E =:= beta_agent_event; E =:= beta_response_event ->
-                openai_stream:as_resource(Stream, E);
-            E when E =:= beta_agent_event; E =:= beta_response_event ->
-                openai_stream:as_resource(Stream, E);
-            {raw, M} when
-                M =:= transcription_event;
-                M =:= image_gen_event;
-                M =:= image_edit_event
+            {raw, EventMode} when
+                EventMode =:= beta_agent_event; EventMode =:= beta_response_event
             ->
-                openai_stream:as_media(Stream, M);
-            M when
-                M =:= transcription_event;
-                M =:= image_gen_event;
-                M =:= image_edit_event
+                openai_stream:as_resource(Stream, EventMode);
+            EventMode when EventMode =:= beta_agent_event; EventMode =:= beta_response_event ->
+                openai_stream:as_resource(Stream, EventMode);
+            {raw, ResponseMode} when
+                ResponseMode =:= transcription_event;
+                ResponseMode =:= image_gen_event;
+                ResponseMode =:= image_edit_event
             ->
-                openai_stream:as_media(Stream, M);
+                openai_stream:as_media(Stream, ResponseMode);
+            ResponseMode when
+                ResponseMode =:= transcription_event;
+                ResponseMode =:= image_gen_event;
+                ResponseMode =:= image_edit_event
+            ->
+                openai_stream:as_media(Stream, ResponseMode);
             _ ->
                 Stream
         end,
@@ -1247,8 +1249,8 @@ json_content(#{headers := Headers}) ->
 %% Look up the content type in the received headers.
 -spec content_type([{binary(), binary()}]) -> binary() | undefined.
 content_type(Headers) ->
-    case [V || {K, V} <- Headers, string:lowercase(K) =:= <<"content-type">>] of
-        [V | _] -> V;
+    case [Value || {Key, Value} <- Headers, string:lowercase(Key) =:= <<"content-type">>] of
+        [Value | _] -> Value;
         [] -> <<>>
     end.
 
@@ -1403,7 +1405,7 @@ to_json(
         iolist_to_binary(
             case maps:get(indent, Options, 2) of
                 compact -> json:encode(Map);
-                N -> json:format(Map, #{indent => N, max => 0})
+                Indent -> json:format(Map, #{indent => Indent, max => 0})
             end
         )
     end);
@@ -1418,7 +1420,7 @@ to_json(#{'$openai_response' := true, mode := Mode, data := Data}, Options) when
         Encoded =
             case maps:get(indent, Options, 2) of
                 compact -> json:encode(Map);
-                N -> json:format(Map, #{indent => N, max => 0})
+                Indent -> json:format(Map, #{indent => Indent, max => 0})
             end,
         iolist_to_binary(Encoded)
     end);
@@ -1443,7 +1445,7 @@ to_json(#{'$openai_response' := true, mode := Mode, data := Data}, Options) when
         iolist_to_binary(
             case maps:get(indent, Options, 2) of
                 compact -> json:encode(Map);
-                N -> json:format(Map, #{indent => N, max => 0})
+                Indent -> json:format(Map, #{indent => Indent, max => 0})
             end
         )
     end);
@@ -1569,8 +1571,10 @@ page_model(
         end
     end),
     case Result of
-        {error, E} -> {error, maps:merge(E, Meta#{body => Bytes, raw_body => Bytes})};
-        Success -> Success
+        {error, PageError} ->
+            {error, maps:merge(PageError, Meta#{body => Bytes, raw_body => Bytes})};
+        Success ->
+            Success
     end;
 page_model(_, _, _) ->
     error_value(invalid_argument).
@@ -1646,36 +1650,36 @@ chat_options(_, _) ->
 -spec chat_json_fields(openai_partial_json:value()) -> openai_partial_json:value().
 chat_json_fields(Map) when is_map(Map) ->
     maps:map(
-        fun(K, V) ->
-            case K =:= <<"parsed">> orelse K =:= <<"parsed_arguments">> of
-                true -> chat_json_value(V);
-                false -> chat_json_fields(V)
+        fun(Key, Value) ->
+            case Key =:= <<"parsed">> orelse Key =:= <<"parsed_arguments">> of
+                true -> chat_json_value(Value);
+                false -> chat_json_fields(Value)
             end
         end,
         Map
     );
 chat_json_fields(List) when is_list(List) ->
-    [chat_json_fields(V) || V <- List];
-chat_json_fields(V) ->
-    V.
+    [chat_json_fields(Value) || Value <- List];
+chat_json_fields(Value) ->
+    Value.
 
 %% Convert nested chat values to their JSON representation.
 -spec chat_json_value(openai_partial_json:value()) -> openai_partial_json:value().
-chat_json_value(V) when
-    V =:= json_nan; V =:= json_positive_infinity; V =:= json_negative_infinity
+chat_json_value(Value) when
+    Value =:= json_nan; Value =:= json_positive_infinity; Value =:= json_negative_infinity
 ->
     null;
-chat_json_value(V) when is_map(V) ->
+chat_json_value(Value) when is_map(Value) ->
     maps:map(
-        fun(_, X) ->
-            chat_json_value(X)
+        fun(_, Element) ->
+            chat_json_value(Element)
         end,
-        V
+        Value
     );
-chat_json_value(V) when is_list(V) ->
-    [chat_json_value(X) || X <- V];
-chat_json_value(V) ->
-    V.
+chat_json_value(Value) when is_list(Value) ->
+    [chat_json_value(Element) || Element <- Value];
+chat_json_value(Value) ->
+    Value.
 
 %% Normalize field selection and null handling for projection.
 -spec options(options() | json_options(), boolean()) -> projection_options().
@@ -1687,13 +1691,13 @@ options(Map, Json) when is_map(Map) ->
         exclude_null => false
     },
     maps:foreach(
-        fun(K, V) ->
-            case {K, Json} of
+        fun(Key, Value) ->
+            case {Key, Json} of
                 {indent, true} ->
-                    true = (V =:= compact orelse (is_integer(V) andalso V >= 0));
+                    true = (Value =:= compact orelse (is_integer(Value) andalso Value >= 0));
                 _ ->
-                    case maps:is_key(K, Defaults) of
-                        true -> true = is_boolean(V);
+                    case maps:is_key(Key, Defaults) of
+                        true -> true = is_boolean(Value);
                         false -> throw(unsupported_option)
                     end
             end
@@ -1731,7 +1735,7 @@ model(Original, Type, Opts) when is_map(Original) ->
         case maps:find(unchecked, Opts) of
             {ok, false} ->
                 case checked_model(Original, Type) of
-                    {ok, V} -> V;
+                    {ok, Value} -> Value;
                     error -> Original
                 end;
             {ok, true} ->
@@ -1757,13 +1761,14 @@ model(Original, Type, Opts) when is_map(Original) ->
         Fields
     ),
     Extras = maps:filter(
-        fun(K, V) ->
+        fun(Key, Value) ->
             %% API-name output must retain a literal model-name key as an extra.
             %% Keep the existing wire-field and named-view precedence unchanged.
             ModelNameExtra =
                 maps:get(use_api_names, Opts) andalso
-                    lists:keymember(K, 2, Fields) andalso not lists:keymember(K, 1, Fields),
-            (not lists:member(K, Names) orelse ModelNameExtra) andalso not exclude_null(V, Opts)
+                    lists:keymember(Key, 2, Fields) andalso not lists:keymember(Key, 1, Fields),
+            (not lists:member(Key, Names) orelse ModelNameExtra) andalso
+                not exclude_null(Value, Opts)
         end,
         Original
     ),
@@ -1782,12 +1787,12 @@ model(Data, _, _) ->
 %% Identify the modes that use resource response schemas.
 -doc false.
 -spec is_media_mode(atom() | tuple()) -> boolean().
-is_media_mode({body, M}) ->
-    is_media_mode(M);
-is_media_mode({raw, M}) ->
-    is_media_mode(M);
-is_media_mode(M) ->
-    lists:member(M, [
+is_media_mode({body, Mode}) ->
+    is_media_mode(Mode);
+is_media_mode({raw, Mode}) ->
+    is_media_mode(Mode);
+is_media_mode(Mode) ->
+    lists:member(Mode, [
         beta_agent_event,
         beta_response_event,
         media_bytes,
@@ -1840,7 +1845,7 @@ model_resource(Data, Mode, Opts) ->
         end,
     Type =
         case Key of
-            K when is_binary(K) -> {chat, K};
+            FieldKey when is_binary(FieldKey) -> {chat, FieldKey};
             Descriptor -> Descriptor
         end,
     %% These are direct model casts, not a union validation/selection branch.
@@ -3394,11 +3399,12 @@ field({Wire, Name, Default, Child}, Data, Opts, Acc) ->
     case Present of
         error ->
             Acc;
-        {ok, V} ->
+        {ok, FieldValue} ->
             Drop =
-                exclude_null(V, Opts) orelse
+                exclude_null(FieldValue, Opts) orelse
                     (maps:get(exclude_defaults, Opts) andalso
-                        ((Default =:= null andalso V =:= null) orelse Default =:= {factory, V})),
+                        ((Default =:= null andalso FieldValue =:= null) orelse
+                            Default =:= {factory, FieldValue})),
             case Drop of
                 true ->
                     Acc;
@@ -3408,7 +3414,7 @@ field({Wire, Name, Default, Child}, Data, Opts, Acc) ->
                             true -> Wire;
                             false -> Name
                         end,
-                    Projected = child(V, Child, maps:remove(field_model, Opts)),
+                    Projected = child(FieldValue, Child, maps:remove(field_model, Opts)),
                     Value =
                         case maps:get(json_mode, Opts, false) of
                             true ->
@@ -3427,8 +3433,8 @@ field({Wire, Name, Default, Child}, Data, Opts, Acc) ->
 
 %% Apply the projection's null omission rule.
 -spec exclude_null(openai_partial_json:value(), projection_options()) -> boolean().
-exclude_null(V, Opts) ->
-    V =:= null andalso maps:get(exclude_null, Opts).
+exclude_null(Value, Opts) ->
+    Value =:= null andalso maps:get(exclude_null, Opts).
 
 %% Finite list-model checks choose the reference's checked/loose alias path.
 %% Invalid API data is retained, not rejected as an application schema error.
@@ -3441,7 +3447,7 @@ model_unchecked(Data, Type) when is_map(Data) ->
                     case maps:find(Wire, Data) of
                         error -> Default =:= required;
                         {ok, null} -> Default =:= required;
-                        {ok, V} -> child_unchecked(V, Child)
+                        {ok, Value} -> child_unchecked(Value, Child)
                     end
                 end,
                 fields(Type)
@@ -3464,9 +3470,9 @@ checked_model(Data, Type) when is_map(Data) ->
                     error when Default =:= required -> error;
                     error ->
                         {ok, Acc};
-                    {ok, V} ->
+                    {ok, Value} ->
                         Rule = proplists:get_value(Wire, checks(Type), any),
-                        case checked_value(V, Rule) of
+                        case checked_value(Value, Rule) of
                             {ok, Checked} -> {ok, Acc#{Wire => Checked}};
                             error -> error
                         end
@@ -3485,8 +3491,8 @@ loose_unions(Data, Type) ->
         fun
             ({Wire, {one_of, _} = Rule}, Acc) ->
                 case maps:find(Wire, Acc) of
-                    {ok, V} ->
-                        Acc#{Wire := loose_value(V, Rule)};
+                    {ok, Value} ->
+                        Acc#{Wire := loose_value(Value, Rule)};
                     error ->
                         Acc
                 end;
@@ -3500,65 +3506,65 @@ loose_unions(Data, Type) ->
 %% Check the input shape before projecting a typed value.
 -spec checked_value(openai_partial_json:value(), field_check()) ->
     error | {ok, openai_partial_json:value()}.
-checked_value(V, any) ->
-    {ok, V};
+checked_value(Value, any) ->
+    {ok, Value};
 checked_value(null, null) ->
     {ok, null};
-checked_value(V, string) when is_binary(V) ->
-    {ok, V};
-checked_value(V, {enum, Values}) ->
-    case lists:member(V, Values) of
-        true -> {ok, V};
+checked_value(Value, string) when is_binary(Value) ->
+    {ok, Value};
+checked_value(Value, {enum, Values}) ->
+    case lists:member(Value, Values) of
+        true -> {ok, Value};
         false -> error
     end;
-checked_value(V, boolean) when is_boolean(V) ->
-    {ok, V};
-checked_value(V, boolean) when V == 0 ->
+checked_value(Value, boolean) when is_boolean(Value) ->
+    {ok, Value};
+checked_value(Value, boolean) when Value == 0 ->
     {ok, false};
-checked_value(V, boolean) when V == 1 ->
+checked_value(Value, boolean) when Value == 1 ->
     {ok, true};
-checked_value(V, boolean) when is_binary(V) ->
-    case string:lowercase(V) of
-        B when
-            B =:= <<"0">>;
-            B =:= <<"false">>;
-            B =:= <<"f">>;
-            B =:= <<"off">>;
-            B =:= <<"n">>;
-            B =:= <<"no">>
+checked_value(Value, boolean) when is_binary(Value) ->
+    case string:lowercase(Value) of
+        Bytes when
+            Bytes =:= <<"0">>;
+            Bytes =:= <<"false">>;
+            Bytes =:= <<"f">>;
+            Bytes =:= <<"off">>;
+            Bytes =:= <<"n">>;
+            Bytes =:= <<"no">>
         ->
             {ok, false};
-        B when
-            B =:= <<"1">>;
-            B =:= <<"true">>;
-            B =:= <<"t">>;
-            B =:= <<"on">>;
-            B =:= <<"y">>;
-            B =:= <<"yes">>
+        Bytes when
+            Bytes =:= <<"1">>;
+            Bytes =:= <<"true">>;
+            Bytes =:= <<"t">>;
+            Bytes =:= <<"on">>;
+            Bytes =:= <<"y">>;
+            Bytes =:= <<"yes">>
         ->
             {ok, true};
         _ ->
             error
     end;
-checked_value(V, integer) when is_integer(V) ->
-    {ok, V};
-checked_value(V, integer) when is_float(V), trunc(V) == V ->
-    {ok, trunc(V)};
+checked_value(Value, integer) when is_integer(Value) ->
+    {ok, Value};
+checked_value(Value, integer) when is_float(Value), trunc(Value) == Value ->
+    {ok, trunc(Value)};
 checked_value(true, integer) ->
     {ok, 1};
 checked_value(false, integer) ->
     {ok, 0};
-checked_value(V, integer) when is_binary(V) ->
+checked_value(Value, integer) when is_binary(Value) ->
     try
-        {ok, binary_to_integer(string:trim(V))}
+        {ok, binary_to_integer(string:trim(Value))}
     catch
         error:badarg -> error
     end;
-checked_value(V, number) when is_float(V) ->
-    {ok, V};
-checked_value(V, number) when is_integer(V) ->
+checked_value(Value, number) when is_float(Value) ->
+    {ok, Value};
+checked_value(Value, number) when is_integer(Value) ->
     try
-        {ok, float(V)}
+        {ok, float(Value)}
     catch
         error:badarg -> error
     end;
@@ -3566,15 +3572,15 @@ checked_value(true, number) ->
     {ok, 1.0};
 checked_value(false, number) ->
     {ok, 0.0};
-checked_value(V, number) when is_binary(V) ->
+checked_value(Value, number) when is_binary(Value) ->
     try
-        {ok, binary_to_float(string:trim(V))}
+        {ok, binary_to_float(string:trim(Value))}
     catch
         error:badarg ->
-            case checked_value(V, integer) of
-                {ok, I} ->
+            case checked_value(Value, integer) of
+                {ok, Integer} ->
                     try
-                        {ok, float(I)}
+                        {ok, float(Integer)}
                     catch
                         error:badarg -> error
                     end;
@@ -3582,39 +3588,39 @@ checked_value(V, number) when is_binary(V) ->
                     error
             end
     end;
-checked_value(V, {model, Name}) ->
-    checked_model(V, {chat, Name});
-checked_value(V, {array, Rule}) when is_list(V) ->
-    checked_array(V, Rule, []);
-checked_value(V, {object, Rule}) when is_map(V) ->
+checked_value(Value, {model, Name}) ->
+    checked_model(Value, {chat, Name});
+checked_value(Value, {array, Rule}) when is_list(Value) ->
+    checked_array(Value, Rule, []);
+checked_value(Value, {object, Rule}) when is_map(Value) ->
     maps:fold(
         fun
             (_, _, error) ->
                 error;
-            (K, X, {ok, A}) ->
-                case checked_value(X, Rule) of
-                    {ok, N} -> {ok, A#{K => N}};
+            (Key, Element, {ok, Acc}) ->
+                case checked_value(Element, Rule) of
+                    {ok, Normalized} -> {ok, Acc#{Key => Normalized}};
                     error -> error
                 end
         end,
         {ok, #{}},
-        V
+        Value
     );
-checked_value(V, object) when is_map(V) ->
-    {ok, V};
+checked_value(Value, object) when is_map(Value) ->
+    {ok, Value};
 %% Strict comparison arrays do not coerce a JSON boolean to 0 or 1.
-checked_value(V, {one_of, [string, integer, number]}) when is_boolean(V) ->
+checked_value(Value, {one_of, [string, integer, number]}) when is_boolean(Value) ->
     error;
-checked_value(V, {one_of, Rules}) ->
+checked_value(Value, {one_of, Rules}) ->
     %% Prefer a branch matching the JSON value's original kind before coercion.
     %% This is scoped to the finite list-model descriptors, including containers.
     Eligible =
         case lists:member(any, Rules) of
-            true -> [R || R <- Rules, strict_alternative(V, R)];
+            true -> [Rule || Rule <- Rules, strict_alternative(Value, Rule)];
             false -> Rules
         end,
-    case checked_alternative(V, [R || R <- Eligible, original_kind(V, R)]) of
-        error -> checked_alternative(V, Eligible);
+    case checked_alternative(Value, [Rule || Rule <- Eligible, original_kind(Value, Rule)]) of
+        error -> checked_alternative(Value, Eligible);
         Result -> Result
     end;
 checked_value(_, _) ->
@@ -3625,9 +3631,9 @@ checked_value(_, _) ->
     error | {ok, openai_partial_json:value()}.
 checked_alternative(_, []) ->
     error;
-checked_alternative(V, [Rule | Rest]) ->
-    case checked_value(V, Rule) of
-        error -> checked_alternative(V, Rest);
+checked_alternative(Value, [Rule | Rest]) ->
+    case checked_value(Value, Rule) of
+        error -> checked_alternative(Value, Rest);
         Result -> Result
     end.
 
@@ -3635,151 +3641,151 @@ checked_alternative(V, [Rule | Rest]) ->
 -spec original_kind(openai_partial_json:value(), field_check()) -> boolean().
 original_kind(null, null) ->
     true;
-original_kind(V, string) ->
-    is_binary(V);
-original_kind(V, boolean) ->
-    is_boolean(V);
-original_kind(V, integer) ->
-    is_integer(V);
-original_kind(V, number) ->
-    is_float(V);
-original_kind(V, {enum, Values}) ->
-    lists:member(V, Values);
-original_kind(V, {one_of, Rules}) ->
+original_kind(Value, string) ->
+    is_binary(Value);
+original_kind(Value, boolean) ->
+    is_boolean(Value);
+original_kind(Value, integer) ->
+    is_integer(Value);
+original_kind(Value, number) ->
+    is_float(Value);
+original_kind(Value, {enum, Values}) ->
+    lists:member(Value, Values);
+original_kind(Value, {one_of, Rules}) ->
     lists:any(
-        fun(R) ->
-            original_kind(V, R)
+        fun(Rule) ->
+            original_kind(Value, Rule)
         end,
         Rules
     );
-original_kind(V, {array, Rule}) when is_list(V) ->
+original_kind(Value, {array, Rule}) when is_list(Value) ->
     lists:all(
-        fun(X) ->
-            original_kind(X, Rule)
+        fun(Element) ->
+            original_kind(Element, Rule)
         end,
-        V
+        Value
     );
-original_kind(V, {object, Rule}) when is_map(V) ->
+original_kind(Value, {object, Rule}) when is_map(Value) ->
     lists:all(
-        fun(X) ->
-            original_kind(X, Rule)
+        fun(Element) ->
+            original_kind(Element, Rule)
         end,
-        maps:values(V)
+        maps:values(Value)
     );
 original_kind(_, _) ->
     false.
 
 %% Project known fields while preserving unsupported input shapes.
 -spec loose_value(openai_partial_json:value(), field_check()) -> openai_partial_json:value().
-loose_value(V, {one_of, Rules} = Rule) ->
-    case checked_value(V, Rule) of
-        {ok, N} ->
-            N;
+loose_value(Value, {one_of, Rules} = Rule) ->
+    case checked_value(Value, Rule) of
+        {ok, Normalized} ->
+            Normalized;
         error ->
             case Rules of
-                [First | _] -> loose_value(V, First);
-                [] -> V
+                [First | _] -> loose_value(Value, First);
+                [] -> Value
             end
     end;
-loose_value(V, {object, Rule}) when is_map(V) ->
+loose_value(Value, {object, Rule}) when is_map(Value) ->
     maps:map(
-        fun(_, X) ->
-            loose_value(X, Rule)
+        fun(_, Element) ->
+            loose_value(Element, Rule)
         end,
-        V
+        Value
     );
-loose_value(V, {array, Rule}) when is_list(V) ->
-    [loose_value(X, Rule) || X <- V];
-loose_value(V, number) ->
-    child(V, chat_float, #{});
-loose_value(V, _) ->
-    V.
+loose_value(Value, {array, Rule}) when is_list(Value) ->
+    [loose_value(Element, Rule) || Element <- Value];
+loose_value(Value, number) ->
+    child(Value, chat_float, #{});
+loose_value(Value, _) ->
+    Value.
 
 %% JSON serialization of a non-strict scalar container can still use its float
 %% descriptor after union validation failed. Other data is not revalidated.
 -spec json_scalar_projection(openai_partial_json:value(), field_check()) ->
     openai_partial_json:value().
-json_scalar_projection(V, number) when is_integer(V) ->
-    child(V, chat_float, #{});
-json_scalar_projection(V, number) when is_boolean(V) ->
-    child(V, chat_float, #{});
-json_scalar_projection(V, {array, Rule}) when is_list(V) ->
-    [json_scalar_projection(X, Rule) || X <- V];
-json_scalar_projection(V, {object, Rule}) when is_map(V) ->
+json_scalar_projection(Value, number) when is_integer(Value) ->
+    child(Value, chat_float, #{});
+json_scalar_projection(Value, number) when is_boolean(Value) ->
+    child(Value, chat_float, #{});
+json_scalar_projection(Value, {array, Rule}) when is_list(Value) ->
+    [json_scalar_projection(Element, Rule) || Element <- Value];
+json_scalar_projection(Value, {object, Rule}) when is_map(Value) ->
     maps:map(
-        fun(_, X) ->
-            json_scalar_projection(X, Rule)
+        fun(_, Element) ->
+            json_scalar_projection(Element, Rule)
         end,
-        V
+        Value
     );
 json_scalar_projection(true, {one_of, [string, integer, number]}) ->
     1;
 json_scalar_projection(false, {one_of, [string, integer, number]}) ->
     0;
-json_scalar_projection(V, {one_of, Rules}) ->
-    Exact = [R || R <- Rules, original_kind(V, R)],
+json_scalar_projection(Value, {one_of, Rules}) ->
+    Exact = [CandidateRule || CandidateRule <- Rules, original_kind(Value, CandidateRule)],
     Matches =
         case Exact of
-            [] -> [R || R <- Rules, projection_kind(V, R)];
+            [] -> [CandidateRule || CandidateRule <- Rules, projection_kind(Value, CandidateRule)];
             _ -> Exact
         end,
     case Matches of
-        [Rule | _] -> json_scalar_projection(V, Rule);
-        [] -> V
+        [Rule | _] -> json_scalar_projection(Value, Rule);
+        [] -> Value
     end;
-json_scalar_projection(V, _) ->
-    V.
+json_scalar_projection(Value, _) ->
+    Value.
 
 %% Check whether a projected scalar has the requested type.
 -spec projection_kind(openai_partial_json:value(), field_check()) -> boolean().
-projection_kind(V, number) ->
-    is_number(V) orelse is_boolean(V);
-projection_kind(V, {array, _}) ->
-    is_list(V);
-projection_kind(V, {object, _}) ->
-    is_map(V);
-projection_kind(V, {one_of, Rules}) ->
+projection_kind(Value, number) ->
+    is_number(Value) orelse is_boolean(Value);
+projection_kind(Value, {array, _}) ->
+    is_list(Value);
+projection_kind(Value, {object, _}) ->
+    is_map(Value);
+projection_kind(Value, {one_of, Rules}) ->
     lists:any(
-        fun(R) ->
-            projection_kind(V, R)
+        fun(Rule) ->
+            projection_kind(Value, Rule)
         end,
         Rules
     );
-projection_kind(V, Rule) ->
-    original_kind(V, Rule).
+projection_kind(Value, Rule) ->
+    original_kind(Value, Rule).
 
 %% Validate the scalar without applying loose coercion.
 -spec strict_scalar(openai_partial_json:value(), field_check()) -> boolean().
-strict_scalar(V, number) ->
-    is_number(V);
-strict_scalar(V, {array, Rule}) when is_list(V) ->
+strict_scalar(Value, number) ->
+    is_number(Value);
+strict_scalar(Value, {array, Rule}) when is_list(Value) ->
     lists:all(
-        fun(X) ->
-            strict_scalar(X, Rule)
+        fun(Element) ->
+            strict_scalar(Element, Rule)
         end,
-        V
+        Value
     );
-strict_scalar(V, {object, Rule}) when is_map(V) ->
+strict_scalar(Value, {object, Rule}) when is_map(Value) ->
     lists:all(
-        fun(X) ->
-            strict_scalar(X, Rule)
+        fun(Element) ->
+            strict_scalar(Element, Rule)
         end,
-        maps:values(V)
+        maps:values(Value)
     );
-strict_scalar(V, {one_of, Rules}) ->
+strict_scalar(Value, {one_of, Rules}) ->
     lists:any(
-        fun(R) ->
-            strict_scalar(V, R)
+        fun(Rule) ->
+            strict_scalar(Value, Rule)
         end,
         Rules
     );
-strict_scalar(V, Rule) ->
-    original_kind(V, Rule).
+strict_scalar(Value, Rule) ->
+    original_kind(Value, Rule).
 
 %% Check an alternative against the original nested value.
 -spec strict_alternative(openai_partial_json:value(), field_check()) -> boolean().
-strict_alternative(V, {model, Name}) when is_map(V) ->
-    strict_model_fields(V, {chat, Name});
+strict_alternative(Value, {model, Name}) when is_map(Value) ->
+    strict_model_fields(Value, {chat, Name});
 strict_alternative(_, {model, _}) ->
     false;
 strict_alternative(_, _) ->
@@ -3787,11 +3793,11 @@ strict_alternative(_, _) ->
 
 %% Validate declared model fields using strict input kinds.
 -spec strict_model_fields(map(), descriptor()) -> boolean().
-strict_model_fields(V, Type) ->
+strict_model_fields(Value, Type) ->
     lists:all(
         fun({Wire, Rule}) ->
-            case maps:find(Wire, V) of
-                {ok, X} -> strict_scalar(X, Rule);
+            case maps:find(Wire, Value) of
+                {ok, Element} -> strict_scalar(Element, Rule);
                 error -> true
             end
         end,
@@ -3803,9 +3809,9 @@ strict_model_fields(V, Type) ->
     error | {ok, [openai_partial_json:value()]}.
 checked_array([], _, Acc) ->
     {ok, lists:reverse(Acc)};
-checked_array([V | Rest], Rule, Acc) ->
-    case checked_value(V, Rule) of
-        {ok, N} -> checked_array(Rest, Rule, [N | Acc]);
+checked_array([Value | Rest], Rule, Acc) ->
+    case checked_value(Value, Rule) of
+        {ok, Normalized} -> checked_array(Rest, Rule, [Normalized | Acc]);
         error -> error
     end.
 
@@ -3813,39 +3819,39 @@ checked_array([V | Rest], Rule, Acc) ->
 -spec child_unchecked(openai_partial_json:value(), descriptor()) -> boolean().
 child_unchecked(null, _) ->
     false;
-child_unchecked(V, {chat, _} = Type) ->
-    model_unchecked(V, Type);
-child_unchecked(V, {chat_union, Types}) when is_map(V) ->
-    case lists:keyfind(maps:get(<<"type">>, V, undefined), 1, Types) of
-        {_, Type} -> model_unchecked(V, Type);
+child_unchecked(Value, {chat, _} = Type) ->
+    model_unchecked(Value, Type);
+child_unchecked(Value, {chat_union, Types}) when is_map(Value) ->
+    case lists:keyfind(maps:get(<<"type">>, Value, undefined), 1, Types) of
+        {_, Type} -> model_unchecked(Value, Type);
         false -> true
     end;
-child_unchecked(V, {list, Type}) when is_list(V) ->
+child_unchecked(Value, {list, Type}) when is_list(Value) ->
     lists:any(
-        fun(X) ->
-            child_unchecked(X, Type)
+        fun(Element) ->
+            child_unchecked(Element, Type)
         end,
-        V
+        Value
     );
-child_unchecked(V, {json_union, Types}) when is_list(V) ->
-    case [T || {list, _} = T <- Types] of
-        [Type | _] -> child_unchecked(V, Type);
+child_unchecked(Value, {json_union, Types}) when is_list(Value) ->
+    case [FieldType || {list, _} = FieldType <- Types] of
+        [Type | _] -> child_unchecked(Value, Type);
         [] -> false
     end;
-child_unchecked(V, {json_union, Types}) when is_map(V) ->
-    case json_model_branch(V, Types) of
-        {ok, Type} -> child_unchecked(V, Type);
+child_unchecked(Value, {json_union, Types}) when is_map(Value) ->
+    case json_model_branch(Value, Types) of
+        {ok, Type} -> child_unchecked(Value, Type);
         error -> false
     end;
-child_unchecked(V, {json_object, Type}) when is_map(V) ->
+child_unchecked(Value, {json_object, Type}) when is_map(Value) ->
     lists:any(
-        fun(X) ->
-            child_unchecked(X, Type)
+        fun(Element) ->
+            child_unchecked(Element, Type)
         end,
-        maps:values(V)
+        maps:values(Value)
     );
-child_unchecked(V, {resource_union, Types}) when is_map(V) ->
-    maps:get(unchecked, resource_union_choice(V, Types));
+child_unchecked(Value, {resource_union, Types}) when is_map(Value) ->
+    maps:get(unchecked, resource_union_choice(Value, Types));
 child_unchecked(_, _) ->
     false.
 
@@ -3868,113 +3874,113 @@ child(true, chat_float, _) ->
     1.0;
 child(false, chat_float, _) ->
     0.0;
-child(V, chat_float, _) when is_integer(V) ->
-    try float(V) of
-        F when F == V -> F;
-        _ -> V
+child(Value, chat_float, _) when is_integer(Value) ->
+    try float(Value) of
+        Float when Float == Value -> Float;
+        _ -> Value
     catch
-        error:badarg -> V
+        error:badarg -> Value
     end;
-child(V, chat_float, _) ->
-    V;
-child(V, chat_parsed, Opts) ->
+child(Value, chat_float, _) ->
+    Value;
+child(Value, chat_parsed, Opts) ->
     case maps:get(json_mode, Opts, false) of
-        true -> chat_json_value(V);
-        false -> V
+        true -> chat_json_value(Value);
+        false -> Value
     end;
-child(V, {model_or_raw, Type}, Opts) when is_map(V) ->
+child(Value, {model_or_raw, Type}, Opts) when is_map(Value) ->
     %% Any wins over a model requiring lax scalar conversions. An int accepted
     %% by a float field is still strict-compatible; bool-to-float is not.
-    Strict = strict_model_fields(V, Type),
-    case {Strict, checked_model(V, Type)} of
+    Strict = strict_model_fields(Value, Type),
+    case {Strict, checked_model(Value, Type)} of
         {true, {ok, Checked}} -> model(Checked, Type, Opts#{unchecked => false});
-        _ -> V
+        _ -> Value
     end;
-child(V, {model_or_raw, _}, _) ->
-    V;
-child(V, {json_union, Types}, Opts) when is_list(V) ->
-    case [T || {list, _} = T <- Types] of
-        [Type | _] -> child(V, Type, Opts);
-        [] -> V
+child(Value, {model_or_raw, _}, _) ->
+    Value;
+child(Value, {json_union, Types}, Opts) when is_list(Value) ->
+    case [FieldType || {list, _} = FieldType <- Types] of
+        [Type | _] -> child(Value, Type, Opts);
+        [] -> Value
     end;
-child(V, {json_union, Types}, Opts) when is_map(V) ->
-    case json_model_branch(V, Types) of
-        {ok, Type} -> child(V, Type, Opts);
-        error -> V
+child(Value, {json_union, Types}, Opts) when is_map(Value) ->
+    case json_model_branch(Value, Types) of
+        {ok, Type} -> child(Value, Type, Opts);
+        error -> Value
     end;
-child(V, {json_union, _}, _) ->
-    V;
-child(V, {json_object, Type}, Opts) when is_map(V) ->
+child(Value, {json_union, _}, _) ->
+    Value;
+child(Value, {json_object, Type}, Opts) when is_map(Value) ->
     maps:map(
-        fun(_, X) ->
-            child(X, Type, Opts)
+        fun(_, Element) ->
+            child(Element, Type, Opts)
         end,
-        V
+        Value
     );
-child(V, {json_object, _}, _) ->
-    V;
-child(V, {resource_union, Types}, Opts) when is_map(V) ->
-    #{type := Type, data := Data, unchecked := Loose} = resource_union_choice(V, Types),
+child(Value, {json_object, _}, _) ->
+    Value;
+child(Value, {resource_union, Types}, Opts) when is_map(Value) ->
+    #{type := Type, data := Data, unchecked := Loose} = resource_union_choice(Value, Types),
     model(Data, Type, Opts#{unchecked => Loose});
-child(V, {resource_union, _}, _) ->
-    V;
-child(#{<<"type">> := Tag} = V, {chat_union, Types}, Opts) ->
+child(Value, {resource_union, _}, _) ->
+    Value;
+child(#{<<"type">> := Tag} = Value, {chat_union, Types}, Opts) ->
     case lists:keyfind(Tag, 1, Types) of
         {_, Type} ->
-            model(V, Type, Opts#{unchecked => model_unchecked(V, Type)});
+            model(Value, Type, Opts#{unchecked => model_unchecked(Value, Type)});
         false ->
             [{_, First} | _] = Types,
-            model(V, First, Opts#{unchecked => true})
+            model(Value, First, Opts#{unchecked => true})
     end;
-child(V, {chat_union, [{_, Type} | _]}, Opts) when is_map(V) ->
-    model(V, Type, Opts#{unchecked => true});
-child(V, {chat_union, _}, _) ->
-    V;
+child(Value, {chat_union, [{_, Type} | _]}, Opts) when is_map(Value) ->
+    model(Value, Type, Opts#{unchecked => true});
+child(Value, {chat_union, _}, _) ->
+    Value;
 child(Values, {chat, _} = Type, #{resource_model := true} = Opts) when is_list(Values) ->
     %% The finite direct-model graph also constructs model entries supplied as
     %% a list in a nominally singular model field, retaining scalar entries.
-    [model(V, Type, Opts) || V <- Values];
-child(V, raw, _) ->
-    V;
+    [model(Value, Type, Opts) || Value <- Values];
+child(Value, raw, _) ->
+    Value;
 child([], opaque, _) ->
     [];
-child(V, opaque, _) when not is_map(V), not is_list(V) ->
-    V;
-child(V, opaque, Opts) ->
+child(Value, opaque, _) when not is_map(Value), not is_list(Value) ->
+    Value;
+child(Value, opaque, Opts) ->
     case Opts =:= options(#{}, false) of
-        true -> V;
+        true -> Value;
         false -> throw(unsupported_option)
     end;
-child(V, {list, Type}, Opts) when is_list(V) ->
-    [child(X, Type, Opts) || X <- V];
-child(#{<<"type">> := <<"compaction">>} = V, compact_output, Opts) ->
-    model(V, compaction_item, Opts);
+child(Value, {list, Type}, Opts) when is_list(Value) ->
+    [child(Element, Type, Opts) || Element <- Value];
+child(#{<<"type">> := <<"compaction">>} = Value, compact_output, Opts) ->
+    model(Value, compaction_item, Opts);
 child(
-    #{<<"type">> := <<"message">>, <<"role">> := <<"assistant">>} = V,
+    #{<<"type">> := <<"message">>, <<"role">> := <<"assistant">>} = Value,
     compact_output,
     Opts
 ) ->
-    model(V, message, Opts);
-child(V, compact_output, Opts) ->
-    child(V, opaque, Opts);
-child(#{<<"type">> := <<"message">>} = V, output, Opts) ->
-    model(V, message, Opts);
-child(#{<<"type">> := <<"output_text">>} = V, content, Opts) ->
-    model(V, output_text, Opts);
-child(#{<<"type">> := <<"refusal">>} = V, content, Opts) ->
-    model(V, refusal, Opts);
-child(#{<<"type">> := <<"json_schema">>} = V, format, Opts) ->
-    model(V, json_schema, Opts);
-child(#{<<"type">> := Type} = V, format, Opts) when
+    model(Value, message, Opts);
+child(Value, compact_output, Opts) ->
+    child(Value, opaque, Opts);
+child(#{<<"type">> := <<"message">>} = Value, output, Opts) ->
+    model(Value, message, Opts);
+child(#{<<"type">> := <<"output_text">>} = Value, content, Opts) ->
+    model(Value, output_text, Opts);
+child(#{<<"type">> := <<"refusal">>} = Value, content, Opts) ->
+    model(Value, refusal, Opts);
+child(#{<<"type">> := <<"json_schema">>} = Value, format, Opts) ->
+    model(Value, json_schema, Opts);
+child(#{<<"type">> := Type} = Value, format, Opts) when
     Type =:= <<"text">>; Type =:= <<"json_object">>
 ->
-    model(V, format, Opts);
-child(V, Type, Opts) when Type =:= output; Type =:= content; Type =:= format ->
-    child(V, opaque, Opts);
-child(V, {list, _}, _) ->
-    V;
-child(V, Type, Opts) ->
-    model(V, Type, Opts).
+    model(Value, format, Opts);
+child(Value, Type, Opts) when Type =:= output; Type =:= content; Type =:= format ->
+    child(Value, opaque, Opts);
+child(Value, {list, _}, _) ->
+    Value;
+child(Value, Type, Opts) ->
+    model(Value, Type, Opts).
 
 %% Finite resource union alternatives. Arbitrary JSON dictionaries stay raw;
 %% only declared nested models/objects receive model serialization options.
@@ -3993,7 +3999,7 @@ checked_json_branch(Value, [Type | Rest]) ->
             {chat, _} ->
                 checked_model(Value, Type) =/= error;
             {resource_union, Choices} ->
-                checked_resource_choice(Value, [T || {_, T} <- Choices]) =/= error;
+                checked_resource_choice(Value, [FieldType || {_, FieldType} <- Choices]) =/= error;
             {model_or_raw, Model} ->
                 strict_model_fields(Value, Model) andalso checked_model(Value, Model) =/= error;
             {json_object, _} ->
@@ -28457,10 +28463,10 @@ checks({chat, <<"video_read_input">>}) ->
     ] ++
         [
             Entry
-         || {K, _} = Entry <- checks(
+         || {Key, _} = Entry <- checks(
                 {chat, <<"types.responses.response_video_read_call:ResponseVideoReadCall">>}
             ),
-            not lists:member(K, [
+            not lists:member(Key, [
                 <<"status">>,
                 <<"execution">>,
                 <<"modalities">>,
@@ -52602,8 +52608,8 @@ fields(
     ];
 fields(reasoning) ->
     [
-        {N, N, null, raw}
-     || N <- [
+        {Name, Name, null, raw}
+     || Name <- [
             <<"context">>,
             <<"effort">>,
             <<"generate_summary">>,
@@ -52615,12 +52621,12 @@ fields(reasoning) ->
 %% Declare the supplied wire names as required fields without conversion.
 -spec required([nonempty_binary(), ...]) -> [{nonempty_binary(), nonempty_binary(), required, raw}].
 required(Names) ->
-    [{N, N, required, raw} || N <- Names].
+    [{Name, Name, required, raw} || Name <- Names].
 
 %% Find the first request identifier regardless of header case.
 -spec header_id([{binary(), binary()}]) -> undefined | binary().
 header_id(Headers) ->
-    case [V || {K, V} <- Headers, string:lowercase(K) =:= <<"x-request-id">>] of
+    case [Value || {Key, Value} <- Headers, string:lowercase(Key) =:= <<"x-request-id">>] of
         [] -> undefined;
         Values -> iolist_to_binary(lists:join(<<", ">>, Values))
     end.

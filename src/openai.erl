@@ -295,8 +295,8 @@ request_mode(Client, Request, Options, #{mode := Mode, materialize_media := Mate
                         true ->
                             Cast =
                                 case Mode of
-                                    {raw, M} -> M;
-                                    M -> M
+                                    {raw, ResponseMode} -> ResponseMode;
+                                    ResponseMode -> ResponseMode
                                 end,
                             BufferedOptions =
                                 case MaterializeMedia orelse openai_response:is_media_mode(Mode) of

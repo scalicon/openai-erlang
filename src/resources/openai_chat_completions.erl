@@ -225,8 +225,8 @@ prepare(Params, Options, Method) when is_map(Params), is_map(Options) ->
             body_limits
         ],
         true = lists:all(
-            fun(K) ->
-                lists:member(K, Allowed)
+            fun(Key) ->
+                lists:member(Key, Allowed)
             end,
             maps:keys(Options)
         ),
@@ -253,12 +253,12 @@ prepare(Params, Options, Method) when is_map(Params), is_map(Options) ->
         true = is_map(Extra),
         Combined = maps:fold(
             fun
-                (K, omit, A) when is_binary(K) ->
-                    maps:remove(K, A);
-                (K, undefined, A) when is_binary(K) ->
-                    A;
-                (K, V, A) when is_binary(K) ->
-                    A#{K => V};
+                (Key, omit, Acc) when is_binary(Key) ->
+                    maps:remove(Key, Acc);
+                (Key, undefined, Acc) when is_binary(Key) ->
+                    Acc;
+                (Key, Value, Acc) when is_binary(Key) ->
+                    Acc#{Key => Value};
                 (_, _, _) ->
                     throw(invalid_argument)
             end,
@@ -278,8 +278,10 @@ prepare(Params, Options, Method) when is_map(Params), is_map(Options) ->
         Streaming =
             case maps:get(<<"stream">>, Named, false) of
                 true when Method =:= create -> true;
-                V when V =:= false; V =:= null; V =:= omit; V =:= undefined -> false;
-                _ -> throw(invalid_argument)
+                Value when Value =:= false; Value =:= null; Value =:= omit; Value =:= undefined ->
+                    false;
+                _ ->
+                    throw(invalid_argument)
             end,
         Base = (maps:with(
             [timeout, total_timeout_ms, max_retries, follow_redirects, stream_limits, body_limits],
@@ -311,9 +313,9 @@ prepare(_, _, _) ->
 -spec named(#{atom() | binary() => term()}) -> map().
 named(Params) ->
     maps:fold(
-        fun(K, V, A) ->
+        fun(FieldKey, Value, Acc) ->
             Key =
-                case K of
+                case FieldKey of
                     Atom when is_atom(Atom) -> atom_to_binary(Atom);
                     Bin when is_binary(Bin) -> Bin
                 end,
@@ -321,8 +323,8 @@ named(Params) ->
                 false -> throw(unsupported_option);
                 true -> ok
             end,
-            true = not maps:is_key(Key, A),
-            A#{Key => V}
+            true = not maps:is_key(Key, Acc),
+            Acc#{Key => Value}
         end,
         #{},
         Params
@@ -330,23 +332,23 @@ named(Params) ->
 
 %% Use the fallback for null or undefined fields.
 -spec absent(Value, [] | #{}) -> Value | [] | #{}.
-absent(V, Default) when V =:= undefined; V =:= null ->
+absent(Value, Default) when Value =:= undefined; Value =:= null ->
     Default;
-absent(V, _) ->
-    V.
+absent(Value, _) ->
+    Value.
 
 %% Apply the selected field shape recursively while leaving raw values untouched.
 -spec typed(term(), create | update | raw | binary() | tuple()) -> term().
 typed(Value, raw) ->
     Value;
 typed(Value, {list, Type}) when is_list(Value) ->
-    [typed(V, Type) || V <- Value];
+    [typed(FieldValue, Type) || FieldValue <- Value];
 typed(Value, {list, _}) ->
     Value;
 typed(Value, {union, Types}) ->
     lists:foldl(
-        fun(Type, V) ->
-            typed(V, Type)
+        fun(Type, FieldValue) ->
+            typed(FieldValue, Type)
         end,
         Value,
         Types
@@ -355,10 +357,12 @@ typed(Value, Type) when is_map(Value) ->
     Fields = request_fields(Type),
     maps:fold(
         fun
-            (K, V, A) when is_binary(K), V =:= omit; is_binary(K), V =:= undefined ->
-                A;
-            (K, V, A) when is_binary(K) ->
-                A#{K => typed(V, maps:get(K, Fields, raw))};
+            (Key, FieldValue, Acc) when
+                is_binary(Key), FieldValue =:= omit; is_binary(Key), FieldValue =:= undefined
+            ->
+                Acc;
+            (Key, FieldValue, Acc) when is_binary(Key) ->
+                Acc#{Key => typed(FieldValue, maps:get(Key, Fields, raw))};
             (_, _, _) ->
                 throw(invalid_argument)
         end,

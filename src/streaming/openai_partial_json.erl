@@ -47,10 +47,10 @@ parse(_, _) ->
 
 %% Skip JSON whitespace before reading the next token.
 -spec space(binary()) -> binary().
-space(<<C, Rest/binary>>) when C =:= 32; C =:= 9; C =:= 10; C =:= 13 ->
+space(<<Byte, Rest/binary>>) when Byte =:= 32; Byte =:= 9; Byte =:= 10; Byte =:= 13 ->
     space(Rest);
-space(B) ->
-    B.
+space(Bytes) ->
+    Bytes.
 
 %% Dispatch parsing by the leading token.
 -spec value(nonempty_binary(), boolean()) ->
@@ -66,12 +66,12 @@ space(B) ->
         | #{binary() => value()},
         binary()
     }.
-value(<<${, B/binary>>, P) ->
-    object(space(B), #{}, P, false);
-value(<<$[, B/binary>>, P) ->
-    array(space(B), [], P, false);
-value(<<$", _/binary>> = B, _) ->
-    string(B);
+value(<<${, Bytes/binary>>, Partial) ->
+    object(space(Bytes), #{}, Partial, false);
+value(<<$[, Bytes/binary>>, Partial) ->
+    array(space(Bytes), [], Partial, false);
+value(<<$", _/binary>> = Bytes, _) ->
+    string(Bytes);
 value(<<"true", Rest/binary>>, _) ->
     {true, Rest};
 value(<<"false", Rest/binary>>, _) ->
@@ -84,18 +84,18 @@ value(<<"Infinity", Rest/binary>>, _) ->
     {json_positive_infinity, Rest};
 value(<<"-Infinity", Rest/binary>>, _) ->
     {json_negative_infinity, Rest};
-value(<<"-I", _/binary>> = B, _) ->
-    case binary:longest_common_prefix([B, <<"-Infinity">>]) =:= byte_size(B) of
+value(<<"-I", _/binary>> = Bytes, _) ->
+    case binary:longest_common_prefix([Bytes, <<"-Infinity">>]) =:= byte_size(Bytes) of
         true -> throw(incomplete);
         false -> error(invalid_json)
     end;
-value(<<C, _/binary>> = B, _) when C =:= $-; C >= $0, C =< $9 ->
-    number(B);
-value(B, _) ->
+value(<<Byte, _/binary>> = Bytes, _) when Byte =:= $-; Byte >= $0, Byte =< $9 ->
+    number(Bytes);
+value(Bytes, _) ->
     case
         lists:any(
-            fun(V) ->
-                binary:longest_common_prefix([B, V]) =:= byte_size(B)
+            fun(Parsed) ->
+                binary:longest_common_prefix([Bytes, Parsed]) =:= byte_size(Bytes)
             end,
             [<<"true">>, <<"false">>, <<"null">>, <<"NaN">>, <<"Infinity">>]
         )
@@ -106,8 +106,8 @@ value(B, _) ->
 
 %% Decode a string up to its last usable character.
 -spec string(nonempty_binary()) -> {binary(), binary()}.
-string(<<$", B/binary>> = All) ->
-    Length = string_end(B, 1),
+string(<<$", Bytes/binary>> = All) ->
+    Length = string_end(Bytes, 1),
     <<Encoded:Length/binary, Rest/binary>> = All,
     Decoded = json:decode(Encoded),
     true = is_binary(Decoded),
@@ -118,16 +118,16 @@ string(<<$", B/binary>> = All) ->
 -spec string_end(nonempty_binary(), pos_integer()) -> pos_integer().
 string_end(<<>>, _) ->
     throw(incomplete);
-string_end(<<$", _/binary>>, N) ->
-    N + 1;
-string_end(<<$\\, _, Rest/binary>>, N) ->
-    string_end(Rest, N + 2);
+string_end(<<$", _/binary>>, Length) ->
+    Length + 1;
+string_end(<<$\\, _, Rest/binary>>, Length) ->
+    string_end(Rest, Length + 2);
 string_end(<<$\\>>, _) ->
     throw(incomplete);
-string_end(<<C, _/binary>>, _) when C < 32 ->
+string_end(<<Byte, _/binary>>, _) when Byte < 32 ->
     error(invalid_json);
-string_end(<<_, Rest/binary>>, N) ->
-    string_end(Rest, N + 1).
+string_end(<<_, Rest/binary>>, Length) ->
+    string_end(Rest, Length + 1).
 
 %% Accumulate object fields until the closing brace or incomplete input.
 -spec object(binary(), #{binary() => value()}, boolean(), boolean()) ->
@@ -136,11 +136,11 @@ object(<<$}, Rest/binary>>, Acc, _, false) ->
     {Acc, Rest};
 object(<<>>, Acc, true, _) ->
     {Acc, <<>>};
-object(<<$", _/binary>> = B, Acc, P, _) ->
-    try string(B) of
-        {Key, Rest} -> object_value(space(Rest), Key, Acc, P)
+object(<<$", _/binary>> = Bytes, Acc, Partial, _) ->
+    try string(Bytes) of
+        {Key, Rest} -> object_value(space(Rest), Key, Acc, Partial)
     catch
-        throw:incomplete when P -> {Acc, <<>>}
+        throw:incomplete when Partial -> {Acc, <<>>}
     end;
 object(_, _, _, _) ->
     error(invalid_json).
@@ -148,11 +148,11 @@ object(_, _, _, _) ->
 %% Parse the value following an object key.
 -spec object_value(binary(), binary(), #{binary() => value()}, boolean()) ->
     {#{binary() => value()}, binary()}.
-object_value(<<$:, B/binary>>, Key, Acc, P) ->
-    try value(space(B), P) of
-        {V, Rest} -> object_separator(space(Rest), Acc#{Key => V}, P)
+object_value(<<$:, Bytes/binary>>, Key, Acc, Partial) ->
+    try value(space(Bytes), Partial) of
+        {Parsed, Rest} -> object_separator(space(Rest), Acc#{Key => Parsed}, Partial)
     catch
-        throw:incomplete when P -> {Acc, <<>>}
+        throw:incomplete when Partial -> {Acc, <<>>}
     end;
 object_value(<<>>, _, Acc, true) ->
     {Acc, <<>>};
@@ -162,8 +162,8 @@ object_value(_, _, _, _) ->
 %% Accept a comma or finish the current object.
 -spec object_separator(binary(), #{binary() => value()}, boolean()) ->
     {#{binary() => value()}, binary()}.
-object_separator(<<$,, Rest/binary>>, Acc, P) ->
-    object(space(Rest), Acc, P, true);
+object_separator(<<$,, Rest/binary>>, Acc, Partial) ->
+    object(space(Rest), Acc, Partial, true);
 object_separator(<<$}, Rest/binary>>, Acc, _) ->
     {Acc, Rest};
 object_separator(Rest, Acc, true) ->
@@ -177,17 +177,17 @@ array(<<$], Rest/binary>>, Acc, _, false) ->
     {lists:reverse(Acc), Rest};
 array(<<>>, Acc, true, _) ->
     {lists:reverse(Acc), <<>>};
-array(B, Acc, P, _) ->
-    try value(B, P) of
-        {V, Rest} -> array_separator(space(Rest), [V | Acc], P)
+array(Bytes, Acc, Partial, _) ->
+    try value(Bytes, Partial) of
+        {Parsed, Rest} -> array_separator(space(Rest), [Parsed | Acc], Partial)
     catch
-        throw:incomplete when P -> {lists:reverse(Acc), <<>>}
+        throw:incomplete when Partial -> {lists:reverse(Acc), <<>>}
     end.
 
 %% Accept a comma or finish the current array.
 -spec array_separator(binary(), [value()], boolean()) -> {[value()], binary()}.
-array_separator(<<$,, Rest/binary>>, Acc, P) ->
-    array(space(Rest), Acc, P, true);
+array_separator(<<$,, Rest/binary>>, Acc, Partial) ->
+    array(space(Rest), Acc, Partial, true);
 array_separator(<<$], Rest/binary>>, Acc, _) ->
     {lists:reverse(Acc), Rest};
 array_separator(Rest, Acc, true) ->
@@ -198,9 +198,9 @@ array_separator(_, _, _) ->
 %% Parse the usable numeric prefix.
 -spec number(nonempty_binary()) ->
     {number() | json_negative_infinity | json_positive_infinity, binary()}.
-number(B) ->
-    N = number_end(B, 0),
-    <<Token:N/binary, Rest/binary>> = B,
+number(Bytes) ->
+    Number = number_end(Bytes, 0),
+    <<Token:Number/binary, Rest/binary>> = Bytes,
     case
         re:run(Token, <<"^-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?$">>, [{capture, none}])
     of
@@ -223,12 +223,12 @@ number(B) ->
 
 %% Find the end of a numeric token.
 -spec number_end(binary(), non_neg_integer()) -> non_neg_integer().
-number_end(<<C, Rest/binary>>, N) when
-    C >= $0, C =< $9; C =:= $-; C =:= $+; C =:= $.; C =:= $e; C =:= $E
+number_end(<<Byte, Rest/binary>>, Length) when
+    Byte >= $0, Byte =< $9; Byte =:= $-; Byte =:= $+; Byte =:= $.; Byte =:= $e; Byte =:= $E
 ->
-    number_end(Rest, N + 1);
-number_end(_, N) ->
-    N.
+    number_end(Rest, Length + 1);
+number_end(_, Length) ->
+    Length.
 
 %% Recognize characters permitted in JSON numbers.
 -spec numeric(binary()) -> number() | json_negative_infinity | json_positive_infinity.

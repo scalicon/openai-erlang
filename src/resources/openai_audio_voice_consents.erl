@@ -65,16 +65,16 @@ Successful audio voice consents operation in the requested response mode or a pu
 """.
 -type result() :: openai:result() | openai_page:result().
 
--doc "Equivalent to `create(C, P, #{})`.".
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> result().
-create(C, P) ->
-    create(C, P, #{}).
+create(Client, Params) ->
+    create(Client, Params, #{}).
 
 -doc "Pinned audio.voice_consents.create; POST /audio/voice_consents. Named fields: language, name, recording.".
 -spec create(openai:client(), create_params(), options()) -> result().
-create(C, P, O) ->
+create(Client, Params, Options) ->
     openai:request_resource(
-        C,
+        Client,
         #{
             method => post,
             path => <<"/audio/voice_consents">>,
@@ -86,20 +86,20 @@ create(C, P, O) ->
             encoding => multipart,
             body_policy => always
         },
-        P,
-        O
+        Params,
+        Options
     ).
 
--doc "Equivalent to `retrieve(C, ID, #{})`.".
+-doc "Equivalent to `retrieve(Client, ID, #{})`.".
 -spec retrieve(openai:client(), binary()) -> result().
-retrieve(C, ID) ->
-    retrieve(C, ID, #{}).
+retrieve(Client, ID) ->
+    retrieve(Client, ID, #{}).
 
 -doc "Pinned audio.voice_consents.retrieve; GET /audio/voice_consents/{consent_id}. Named fields: .".
 -spec retrieve(openai:client(), binary(), options()) -> result().
-retrieve(C, ID, O) ->
+retrieve(Client, ID, Options) ->
     openai:request_resource(
-        C,
+        Client,
         #{
             method => get,
             path => {<<"/audio/voice_consents/">>, <<"">>},
@@ -112,19 +112,19 @@ retrieve(C, ID, O) ->
             body_policy => extras_only
         },
         #{},
-        O
+        Options
     ).
 
--doc "Equivalent to `update(C, ID, P, #{})`.".
+-doc "Equivalent to `update(Client, ID, Params, #{})`.".
 -spec update(openai:client(), binary(), update_params()) -> result().
-update(C, ID, P) ->
-    update(C, ID, P, #{}).
+update(Client, ID, Params) ->
+    update(Client, ID, Params, #{}).
 
 -doc "Pinned audio.voice_consents.update; POST /audio/voice_consents/{consent_id}. Named fields: name.".
 -spec update(openai:client(), binary(), update_params(), options()) -> result().
-update(C, ID, P, O) ->
+update(Client, ID, Params, Options) ->
     openai:request_resource(
-        C,
+        Client,
         #{
             method => post,
             path => {<<"/audio/voice_consents/">>, <<"">>},
@@ -136,20 +136,20 @@ update(C, ID, P, O) ->
             encoding => json,
             body_policy => always
         },
-        P,
-        O
+        Params,
+        Options
     ).
 
--doc "Equivalent to `list(C, P, #{})`.".
+-doc "Equivalent to `list(Client, Params, #{})`.".
 -spec list(openai:client(), list_params()) -> result().
-list(C, P) ->
-    list(C, P, #{}).
+list(Client, Params) ->
+    list(Client, Params, #{}).
 
 -doc "Pinned audio.voice_consents.list; GET /audio/voice_consents. Named fields: after, limit.".
 -spec list(openai:client(), list_params(), options()) -> result().
-list(C, P, O) ->
+list(Client, Params, Options) ->
     openai_page:resource_request(
-        C,
+        Client,
         #{
             path => <<"/audio/voice_consents">>,
             item_mode => voice_consent,
@@ -157,20 +157,20 @@ list(C, P, O) ->
                 'after', limit
             ]
         },
-        P,
-        O
+        Params,
+        Options
     ).
 
--doc "Equivalent to `delete(C, ID, #{})`.".
+-doc "Equivalent to `delete(Client, ID, #{})`.".
 -spec delete(openai:client(), binary()) -> result().
-delete(C, ID) ->
-    delete(C, ID, #{}).
+delete(Client, ID) ->
+    delete(Client, ID, #{}).
 
 -doc "Pinned audio.voice_consents.delete; DELETE /audio/voice_consents/{consent_id}. Named fields: .".
 -spec delete(openai:client(), binary(), options()) -> result().
-delete(C, ID, O) ->
+delete(Client, ID, Options) ->
     openai:request_resource(
-        C,
+        Client,
         #{
             method => delete,
             path => {<<"/audio/voice_consents/">>, <<"">>},
@@ -183,5 +183,5 @@ delete(C, ID, O) ->
             body_policy => extras_only
         },
         #{},
-        O
+        Options
     ).

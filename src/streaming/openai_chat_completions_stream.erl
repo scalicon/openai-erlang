@@ -58,8 +58,8 @@ open(Client, Params, Options) when is_map(Params), is_map(Options) ->
         ToolOption = param(Params, tools, undefined),
         Tools =
             case ToolOption of
-                V when V =:= undefined; V =:= omit -> [];
-                V -> V
+                Value when Value =:= undefined; Value =:= omit -> [];
+                Value -> Value
             end,
         {ok, State} = new(Format, Tools),
         Wire0 = maps:without([response_format, <<"response_format">>, tools, <<"tools">>], Params),
@@ -82,7 +82,7 @@ open(Client, Params, Options) when is_map(Params), is_map(Options) ->
         Wire =
             case ToolOption of
                 Absent when Absent =:= undefined; Absent =:= omit -> Wire1;
-                _ -> Wire1#{tools => [wire_tool(T) || T <- Tools]}
+                _ -> Wire1#{tools => [wire_tool(Tool) || Tool <- Tools]}
             end,
         case
             openai_chat_completions:create(Client, Wire#{stream => true}, Options#{
@@ -90,8 +90,8 @@ open(Client, Params, Options) when is_map(Params), is_map(Options) ->
             })
         of
             {ok, Stream} ->
-                S = State#{limits := maps:get(stream_limits, Options, #{})},
-                case openai_stream:state(Stream, S) of
+                StreamState = State#{limits := maps:get(stream_limits, Options, #{})},
+                case openai_stream:state(Stream, StreamState) of
                     ok ->
                         {ok, openai_stream:as_chat(Stream)};
                     Error ->
@@ -119,15 +119,15 @@ param(Params, Key, Default) ->
 
 %% Remove local callbacks from a tool definition before encoding.
 -spec wire_tool(#{term() => term()}) -> map().
-wire_tool(#{parse := F, <<"type">> := <<"function">>, <<"function">> := Fun} = T) when
-    is_function(F, 1)
+wire_tool(#{parse := Function, <<"type">> := <<"function">>, <<"function">> := Fun} = Tool) when
+    is_function(Function, 1)
 ->
-    true = not maps:is_key(<<"parse">>, T),
+    true = not maps:is_key(<<"parse">>, Tool),
     true = maps:get(<<"strict">>, Fun, false) =:= true,
-    maps:remove(parse, T);
-wire_tool(T) when is_map(T) ->
-    true = not maps:is_key(parse, T),
-    T;
+    maps:remove(parse, Tool);
+wire_tool(Tool) when is_map(Tool) ->
+    true = not maps:is_key(parse, Tool),
+    Tool;
 wire_tool(_) ->
     error(invalid_argument).
 
@@ -138,16 +138,16 @@ new(Format, Tools) ->
         case Format of
             undefined ->
                 ok;
-            M when is_map(M) -> ok;
-            {typed, #{name := N, schema := S, parse := F} = D} when
-                is_binary(N), is_map(S), is_function(F, 1), map_size(D) =:= 3
+            FormatMap when is_map(FormatMap) -> ok;
+            {typed, #{name := Name, schema := Schema, parse := Parser} = Descriptor} when
+                is_binary(Name), is_map(Schema), is_function(Parser, 1), map_size(Descriptor) =:= 3
             ->
                 ok;
             _ ->
                 error(invalid_argument)
         end,
         true = is_list(Tools),
-        _ = [wire_tool(T) || T <- Tools],
+        _ = [wire_tool(Tool) || Tool <- Tools],
         {ok, #{
             kind => chat,
             snapshot => undefined,
@@ -164,22 +164,22 @@ new(Format, Tools) ->
 -spec next(openai_stream:stream()) -> openai_stream:result().
 next(Stream) ->
     case openai_stream:state(Stream) of
-        {ok, #{kind := chat, pending := [Intent | Rest]} = S} ->
+        {ok, #{kind := chat, pending := [Intent | Rest]} = StreamState} ->
             case
                 safe(fun() ->
-                    {ok, render(Intent, S)}
+                    {ok, render(Intent, StreamState)}
                 end)
             of
                 {ok, Event} ->
-                    case openai_stream:state(Stream, S#{pending := Rest}) of
+                    case openai_stream:state(Stream, StreamState#{pending := Rest}) of
                         ok -> {ok, Event};
                         Error -> fail(Stream, Error)
                     end;
                 Error ->
                     fail(Stream, Error)
             end;
-        {ok, #{kind := chat} = S} ->
-            read_chunk(Stream, S);
+        {ok, #{kind := chat} = StreamState} ->
+            read_chunk(Stream, StreamState);
         {ok, _} ->
             failure(invalid_argument);
         Error ->
@@ -198,8 +198,8 @@ read_chunk(Stream, State) ->
                     {ok, New#{pending := Plan, chunk := Chunk}}
                 end)
             of
-                {ok, S} ->
-                    case openai_stream:state(Stream, S) of
+                {ok, StreamState} ->
+                    case openai_stream:state(Stream, StreamState) of
                         ok -> next(Stream);
                         Error -> fail(Stream, Error)
                     end;
@@ -240,7 +240,7 @@ current_completion_snapshot(#{kind := chat, snapshot := undefined}) ->
     failure(invalid_response);
 current_completion_snapshot(Stream) ->
     case openai_stream:state(Stream) of
-        {ok, S} -> current_completion_snapshot(S);
+        {ok, StreamState} -> current_completion_snapshot(StreamState);
         Error -> Error
     end.
 
@@ -293,7 +293,7 @@ handle_chunk(#{kind := chat} = State, Chunk) when is_map(Chunk) ->
     safe(fun() ->
         {Plan, New} = transition(Chunk, State),
         check_snapshot(New),
-        {ok, New, [render(I, New#{chunk := Chunk}) || I <- Plan]}
+        {ok, New, [render(EventPlan, New#{chunk := Chunk}) || EventPlan <- Plan]}
     end);
 handle_chunk(_, _) ->
     failure(invalid_argument).
@@ -328,12 +328,12 @@ accumulate(Chunk, #{snapshot := undefined} = State) ->
 accumulate(Chunk, #{snapshot := Snap} = State) ->
     NewChoices = lists:foldl(
         fun(Choice, Choices) ->
-            I = maps:get(<<"index">>, Choice),
-            true = is_integer(I) andalso I >= 0,
-            C =
-                case I < length(Choices) of
+            ChoiceIndex = maps:get(<<"index">>, Choice),
+            true = is_integer(ChoiceIndex) andalso ChoiceIndex >= 0,
+            PreviousChoice =
+                case ChoiceIndex < length(Choices) of
                     true ->
-                        Previous = lists:nth(I + 1, Choices),
+                        Previous = lists:nth(ChoiceIndex + 1, Choices),
                         Previous#{
                             <<"message">> := message_delta(
                                 maps:get(<<"message">>, Previous), maps:get(<<"delta">>, Choice)
@@ -344,27 +344,33 @@ accumulate(Chunk, #{snapshot := Snap} = State) ->
                             <<"message">> => delta(#{}, maps:get(<<"delta">>, Choice))
                         }
                 end,
-            C1 =
+            MergedChoice =
                 case maps:get(<<"finish_reason">>, Choice, null) of
                     null ->
-                        C;
+                        PreviousChoice;
                     Reason ->
-                        WithFinish = C#{<<"finish_reason">> => Reason},
+                        WithFinish = PreviousChoice#{<<"finish_reason">> => Reason},
                         finish_error(Reason, parseable(State), Snap#{
-                            <<"choices">> := replace_or_append(Choices, I, WithFinish)
+                            <<"choices">> := replace_or_append(Choices, ChoiceIndex, WithFinish)
                         }),
                         WithFinish
                 end,
-            M = partial_message(maps:get(<<"message">>, C1), maps:get(<<"delta">>, Choice), State),
-            C2 = C1#{<<"message">> := M},
-            C3 =
+            Message = partial_message(
+                maps:get(<<"message">>, MergedChoice), maps:get(<<"delta">>, Choice), State
+            ),
+            WithMessage = MergedChoice#{<<"message">> := Message},
+            UpdatedChoice =
                 case maps:get(<<"logprobs">>, Choice, null) of
                     null ->
-                        C2;
-                    L ->
-                        C2#{<<"logprobs">> => merge_logprobs(maps:get(<<"logprobs">>, C2, null), L)}
+                        WithMessage;
+                    Logprobs ->
+                        WithMessage#{
+                            <<"logprobs">> => merge_logprobs(
+                                maps:get(<<"logprobs">>, WithMessage, null), Logprobs
+                            )
+                        }
                 end,
-            replace_or_append(Choices, I, C3)
+            replace_or_append(Choices, ChoiceIndex, UpdatedChoice)
         end,
         maps:get(<<"choices">>, Snap),
         maps:get(<<"choices">>, Chunk)
@@ -378,7 +384,7 @@ accumulate(Chunk, #{snapshot := Snap} = State) ->
         snapshot :=
             case maps:get(<<"moderation">>, Chunk, null) of
                 null -> New;
-                V -> New#{<<"moderation">> => V}
+                Value -> New#{<<"moderation">> => Value}
             end
     }.
 
@@ -386,7 +392,7 @@ accumulate(Chunk, #{snapshot := Snap} = State) ->
 -spec partial_message(map(), map(), state()) -> map().
 partial_message(Message, Delta, State) ->
     Content = maps:get(<<"content">>, Message, null),
-    M =
+    SnapshotMessage =
         case
             rich(State) andalso truthy(Content) andalso
                 not truthy(maps:get(<<"refusal">>, Message, null))
@@ -401,7 +407,7 @@ partial_message(Message, Delta, State) ->
         end,
     case maps:get(<<"tool_calls">>, Delta, null) of
         null ->
-            M;
+            SnapshotMessage;
         Deltas ->
             Calls = lists:foldl(
                 fun(ToolDelta, Acc) ->
@@ -409,18 +415,18 @@ partial_message(Message, Delta, State) ->
                     Tool = lists:nth(Index + 1, Acc),
                     replace_or_append(Acc, Index, partial_tool(Tool, State))
                 end,
-                empty(maps:get(<<"tool_calls">>, M, null)),
+                empty(maps:get(<<"tool_calls">>, SnapshotMessage, null)),
                 Deltas
             ),
-            M#{<<"tool_calls">> := Calls}
+            SnapshotMessage#{<<"tool_calls">> := Calls}
     end.
 
 %% Apply the message delta while preserving previous fields.
 -spec message_delta(#{binary() => term()}, map()) -> map().
 message_delta(Previous, Delta) ->
     Defaults = maps:from_list([
-        {K, null}
-     || K <- [
+        {Key, null}
+     || Key <- [
             <<"content">>,
             <<"refusal">>,
             <<"annotations">>,
@@ -438,27 +444,31 @@ message_delta(Previous, Delta) ->
             Calls ->
                 Base0#{
                     <<"tool_calls">> := [
-                        case T of
-                            #{<<"type">> := <<"function">>, <<"function">> := F} ->
-                                T#{<<"function">> := maps:remove(<<"parsed_arguments">>, F)};
+                        case Tool of
+                            #{<<"type">> := <<"function">>, <<"function">> := Function} ->
+                                Tool#{
+                                    <<"function">> := maps:remove(<<"parsed_arguments">>, Function)
+                                };
                             _ ->
-                                T
+                                Tool
                         end
-                     || T <- Calls
+                     || Tool <- Calls
                     ]
                 }
         end,
     New = delta(Base, Delta),
     After = lists:foldl(
-        fun({Index, T}, Calls) ->
-            case T of
-                #{<<"type">> := <<"function">>, <<"function">> := F} ->
+        fun({Index, Tool}, Calls) ->
+            case Tool of
+                #{<<"type">> := <<"function">>, <<"function">> := Function} ->
                     NewT = lists:nth(Index + 1, Calls),
                     NewF = maps:get(<<"function">>, NewT),
                     replace_or_append(Calls, Index, NewT#{
                         <<"function">> :=
                             NewF#{
-                                <<"parsed_arguments">> => maps:get(<<"parsed_arguments">>, F, null)
+                                <<"parsed_arguments">> => maps:get(
+                                    <<"parsed_arguments">>, Function, null
+                                )
                             }
                     });
                 _ ->
@@ -475,19 +485,21 @@ message_delta(Previous, Delta) ->
 
 %% Parse incomplete tool arguments when the tool supports it.
 -spec partial_tool(map(), state()) -> map().
-partial_tool(#{<<"type">> := <<"function">>, <<"function">> := F} = T, State) ->
-    Tool = find_tool(maps:get(<<"name">>, F, undefined), State),
-    Args = maps:get(<<"arguments">>, F, <<>>),
+partial_tool(#{<<"type">> := <<"function">>, <<"function">> := Function} = ToolCall, State) ->
+    Tool = find_tool(maps:get(<<"name">>, Function, undefined), State),
+    Args = maps:get(<<"arguments">>, Function, <<>>),
     case
         Tool =/= undefined andalso
             truthy(maps:get(<<"strict">>, maps:get(<<"function">>, Tool), false)) andalso
             truthy(Args)
     of
-        true -> T#{<<"function">> := F#{<<"parsed_arguments">> => parsed(Args, partial)}};
-        false -> T
+        true ->
+            ToolCall#{<<"function">> := Function#{<<"parsed_arguments">> => parsed(Args, partial)}};
+        false ->
+            ToolCall
     end;
-partial_tool(T, _) ->
-    T.
+partial_tool(Tool, _) ->
+    Tool.
 
 %% Decode partial or final JSON according to the current phase.
 -spec parsed(binary(), final | partial) -> openai_partial_json:value().
@@ -498,7 +510,7 @@ parsed(Bytes, Mode) ->
             final -> openai_partial_json:decode(Bytes)
         end,
     case Result of
-        {ok, V} -> V;
+        {ok, Value} -> Value;
         _ -> throw(invalid_response)
     end.
 
@@ -511,18 +523,18 @@ merge_logprobs(null, Delta) ->
     };
 merge_logprobs(Acc, Delta) ->
     lists:foldl(
-        fun(K, A) ->
-            case maps:get(K, Delta, null) of
-                L when is_list(L), L =/= [] ->
-                    A#{
-                        K =>
-                            case maps:get(K, A, null) of
-                                null -> L;
-                                Old -> Old ++ L
+        fun(Key, Merged) ->
+            case maps:get(Key, Delta, null) of
+                Logprobs when is_list(Logprobs), Logprobs =/= [] ->
+                    Merged#{
+                        Key =>
+                            case maps:get(Key, Merged, null) of
+                                null -> Logprobs;
+                                Old -> Old ++ Logprobs
                             end
                     };
                 _ ->
-                    A
+                    Merged
             end
         end,
         Acc,
@@ -532,85 +544,100 @@ merge_logprobs(Acc, Delta) ->
 %% Build the ordered event plan for one choice.
 -spec build_choice(map(), {[atom() | tuple()], state()}) -> {[atom() | tuple()], state()}.
 build_choice(ChunkChoice, {Plan, State}) ->
-    I = maps:get(<<"index">>, ChunkChoice),
-    Choice = choice(State, I),
-    M = maps:get(<<"message">>, Choice),
-    D = maps:get(<<"delta">>, ChunkChoice),
-    P1 =
-        Plan ++ optional_delta(#{event_kind => content_delta, field => <<"content">>}, D, M, I) ++
-            optional_delta(#{event_kind => refusal_delta, field => <<"refusal">>}, D, M, I),
-    P2 =
-        P1 ++
+    ChoiceIndex = maps:get(<<"index">>, ChunkChoice),
+    Choice = choice(State, ChoiceIndex),
+    Message = maps:get(<<"message">>, Choice),
+    Delta = maps:get(<<"delta">>, ChunkChoice),
+    ContentPlan =
+        Plan ++
+            optional_delta(
+                #{event_kind => content_delta, field => <<"content">>}, Delta, Message, ChoiceIndex
+            ) ++
+            optional_delta(
+                #{event_kind => refusal_delta, field => <<"refusal">>}, Delta, Message, ChoiceIndex
+            ),
+    ArgumentsPlan =
+        ContentPlan ++
             [
-                {arguments_delta, I, maps:get(<<"index">>, T),
+                {arguments_delta, ChoiceIndex, maps:get(<<"index">>, Tool),
                     maps:get(
                         <<"parsed_arguments">>,
-                        maps:get(<<"function">>, tool(State, I, maps:get(<<"index">>, T))),
+                        maps:get(
+                            <<"function">>, tool(State, ChoiceIndex, maps:get(<<"index">>, Tool))
+                        ),
                         null
                     ),
-                    maps:get(<<"arguments">>, maps:get(<<"function">>, T), <<>>)}
-             || T <- empty(maps:get(<<"tool_calls">>, D, null)),
-                maps:get(<<"type">>, tool(State, I, maps:get(<<"index">>, T))) =:= <<"function">>
+                    maps:get(<<"arguments">>, maps:get(<<"function">>, Tool), <<>>)}
+             || Tool <- empty(maps:get(<<"tool_calls">>, Delta, null)),
+                maps:get(<<"type">>, tool(State, ChoiceIndex, maps:get(<<"index">>, Tool))) =:=
+                    <<"function">>
             ],
-    L = maps:get(<<"logprobs">>, ChunkChoice, null),
-    P3 =
-        P2 ++
-            case L of
+    Logprobs = maps:get(<<"logprobs">>, ChunkChoice, null),
+    DeltaPlan =
+        ArgumentsPlan ++
+            case Logprobs of
                 null ->
                     [];
                 _ ->
                     [
-                        {logprobs_delta, I, K, maps:get(K, L)}
-                     || K <- [<<"content">>, <<"refusal">>], truthy(maps:get(K, L, null))
+                        {logprobs_delta, ChoiceIndex, Key, maps:get(Key, Logprobs)}
+                     || Key <- [<<"content">>, <<"refusal">>], truthy(maps:get(Key, Logprobs, null))
                     ]
             end,
-    {P4, S1} =
+    {NextPlan, NextState} =
         case truthy(maps:get(<<"finish_reason">>, Choice, null)) of
             true ->
-                {P, S} = content_done(I, State),
-                {TP, TS} = tool_done(I, maps:get(current, flags(State, I), undefined), S),
-                {P3 ++ P ++ TP, TS};
+                {ContentDonePlan, PlanState} = content_done(ChoiceIndex, State),
+                {TP, TS} = tool_done(
+                    ChoiceIndex, maps:get(current, flags(State, ChoiceIndex), undefined), PlanState
+                ),
+                {DeltaPlan ++ ContentDonePlan ++ TP, TS};
             false ->
-                {P3, State}
+                {DeltaPlan, State}
         end,
     lists:foldl(
-        fun(T, {P, S}) ->
-            Index = maps:get(<<"index">>, T),
-            Current = maps:get(current, flags(S, I), undefined),
-            {Added, S2} =
+        fun(Tool, {ContentDonePlan, PlanState}) ->
+            Index = maps:get(<<"index">>, Tool),
+            Current = maps:get(current, flags(PlanState, ChoiceIndex), undefined),
+            {Added, UpdatedState} =
                 case Current =/= Index of
                     true ->
-                        {CP, CS} = content_done(I, S),
-                        {ToolPlan, ToolState} = tool_done(I, Current, CS),
+                        {CP, CS} = content_done(ChoiceIndex, PlanState),
+                        {ToolPlan, ToolState} = tool_done(ChoiceIndex, Current, CS),
                         {CP ++ ToolPlan, ToolState};
                     false ->
-                        {[], S}
+                        {[], PlanState}
                 end,
-            {P ++ Added, put_flags(S2, I, (flags(S2, I))#{current => Index})}
+            {
+                ContentDonePlan ++ Added,
+                put_flags(UpdatedState, ChoiceIndex, (flags(UpdatedState, ChoiceIndex))#{
+                    current => Index
+                })
+            }
         end,
-        {P4, S1},
-        empty(maps:get(<<"tool_calls">>, D, null))
+        {NextPlan, NextState},
+        empty(maps:get(<<"tool_calls">>, Delta, null))
     ).
 
 %% Emit a delta event only when the corresponding field is present.
 -spec optional_delta(delta_projection(), map(), map(), non_neg_integer()) -> [tuple()].
-optional_delta(#{event_kind := Type, field := Key}, D, M, I) ->
-    case maps:get(Key, D, null) =/= null andalso maps:get(Key, M, null) =/= null of
-        true -> [{Type, I, maps:get(Key, D), maps:get(<<"parsed">>, M, null)}];
+optional_delta(#{event_kind := Type, field := Key}, Delta, Message, ChoiceIndex) ->
+    case maps:get(Key, Delta, null) =/= null andalso maps:get(Key, Message, null) =/= null of
+        true -> [{Type, ChoiceIndex, maps:get(Key, Delta), maps:get(<<"parsed">>, Message, null)}];
         false -> []
     end.
 
 %% Finish content once for the selected choice.
 -spec content_done(non_neg_integer(), state()) -> {[tuple()], state()}.
-content_done(I, State) ->
+content_done(ChoiceIndex, State) ->
     lists:foldl(
-        fun({Flag, Key}, {Plan, S}) ->
-            M = maps:get(<<"message">>, choice(S, I)),
-            LP = maps:get(<<"logprobs">>, choice(S, I), null),
+        fun({Flag, Key}, {Plan, StreamState}) ->
+            Message = maps:get(<<"message">>, choice(StreamState, ChoiceIndex)),
+            LP = maps:get(<<"logprobs">>, choice(StreamState, ChoiceIndex), null),
             Value =
                 case Flag of
-                    content -> maps:get(Key, M, null);
-                    refusal -> maps:get(Key, M, null);
+                    content -> maps:get(Key, Message, null);
+                    refusal -> maps:get(Key, Message, null);
                     _ when is_map(LP) -> maps:get(Key, LP, null);
                     _ -> null
                 end,
@@ -619,16 +646,23 @@ content_done(I, State) ->
                     content -> truthy(Value);
                     _ -> Value =/= null
                 end,
-            case Enabled andalso not maps:get(Flag, flags(S, I), false) of
+            case Enabled andalso not maps:get(Flag, flags(StreamState, ChoiceIndex), false) of
                 true ->
                     New =
                         case Flag of
-                            content -> put_message(S, I, M#{<<"parsed">> => parse_content(M, S)});
-                            _ -> S
+                            content ->
+                                put_message(StreamState, ChoiceIndex, Message#{
+                                    <<"parsed">> => parse_content(Message, StreamState)
+                                });
+                            _ ->
+                                StreamState
                         end,
-                    {[{done, I, Flag} | Plan], put_flags(New, I, (flags(New, I))#{Flag => true})};
+                    {
+                        [{done, ChoiceIndex, Flag} | Plan],
+                        put_flags(New, ChoiceIndex, (flags(New, ChoiceIndex))#{Flag => true})
+                    };
                 false ->
-                    {Plan, S}
+                    {Plan, StreamState}
             end
         end,
         {[], State},
@@ -644,66 +678,70 @@ content_done(I, State) ->
 -spec tool_done(non_neg_integer(), non_neg_integer() | undefined, state()) -> {[tuple()], state()}.
 tool_done(_, undefined, State) ->
     {[], State};
-tool_done(I, Index, State) ->
-    Done = maps:get(tools, flags(State, I), []),
+tool_done(ChoiceIndex, Index, State) ->
+    Done = maps:get(tools, flags(State, ChoiceIndex), []),
     case lists:member(Index, Done) of
         true ->
             {[], State};
         false ->
-            S = put_flags(State, I, (flags(State, I))#{tools => [Index | Done]}),
-            case tool(S, I, Index) of
-                #{<<"type">> := <<"function">>, <<"function">> := F} = T ->
-                    NewF = F#{<<"parsed_arguments">> => parse_tool(F, S)},
+            StreamState = put_flags(State, ChoiceIndex, (flags(State, ChoiceIndex))#{
+                tools => [Index | Done]
+            }),
+            case tool(StreamState, ChoiceIndex, Index) of
+                #{<<"type">> := <<"function">>, <<"function">> := Function} = Tool ->
+                    NewF = Function#{<<"parsed_arguments">> => parse_tool(Function, StreamState)},
                     {
-                        [{arguments_done, I, Index}],
-                        put_tool(S, I, Index, T#{<<"function">> := NewF})
+                        [{arguments_done, ChoiceIndex, Index}],
+                        put_tool(StreamState, ChoiceIndex, Index, Tool#{<<"function">> := NewF})
                     };
                 _ ->
-                    {[], S}
+                    {[], StreamState}
             end
     end.
 
 %% Read completion flags for the requested choice.
 -spec flags(state(), non_neg_integer()) -> map().
-flags(State, I) ->
-    maps:get(I, maps:get(choices, State), #{}).
+flags(State, ChoiceIndex) ->
+    maps:get(ChoiceIndex, maps:get(choices, State), #{}).
 
 %% Store per-choice completion flags for later chunks.
 -spec put_flags(state(), non_neg_integer(), map()) -> state().
-put_flags(State, I, Flags) ->
-    State#{choices := (maps:get(choices, State))#{I => Flags}}.
+put_flags(State, ChoiceIndex, Flags) ->
+    State#{choices := (maps:get(choices, State))#{ChoiceIndex => Flags}}.
 
 %% Select the accumulated choice by index.
 -spec choice(state(), non_neg_integer()) -> map().
-choice(#{snapshot := #{<<"choices">> := Choices}}, I) ->
-    true = is_integer(I) andalso I >= 0,
-    lists:nth(I + 1, Choices).
+choice(#{snapshot := #{<<"choices">> := Choices}}, ChoiceIndex) ->
+    true = is_integer(ChoiceIndex) andalso ChoiceIndex >= 0,
+    lists:nth(ChoiceIndex + 1, Choices).
 
 %% Select a tool call within an accumulated choice.
 -spec tool(state(), non_neg_integer(), non_neg_integer()) -> map().
-tool(State, I, Index) ->
+tool(State, ChoiceIndex, Index) ->
     true = is_integer(Index) andalso Index >= 0,
-    lists:nth(Index + 1, maps:get(<<"tool_calls">>, maps:get(<<"message">>, choice(State, I)))).
+    lists:nth(
+        Index + 1, maps:get(<<"tool_calls">>, maps:get(<<"message">>, choice(State, ChoiceIndex)))
+    ).
 
 %% Replace a choice's message in the snapshot.
 -spec put_message(state(), non_neg_integer(), map()) -> state().
-put_message(#{snapshot := Snap} = State, I, M) ->
+put_message(#{snapshot := Snap} = State, ChoiceIndex, Message) ->
     State#{
         snapshot := Snap#{
             <<"choices">> := replace_or_append(
                 maps:get(<<"choices">>, Snap),
-                I,
-                (choice(State, I))#{<<"message">> := M}
+                ChoiceIndex,
+                (choice(State, ChoiceIndex))#{<<"message">> := Message}
             )
         }
     }.
 
 %% Replace one tool call in a choice's message.
 -spec put_tool(state(), non_neg_integer(), non_neg_integer(), map()) -> state().
-put_tool(State, I, Index, T) ->
-    M = maps:get(<<"message">>, choice(State, I)),
-    put_message(State, I, M#{
-        <<"tool_calls">> := replace_or_append(maps:get(<<"tool_calls">>, M), Index, T)
+put_tool(State, ChoiceIndex, Index, Tool) ->
+    Message = maps:get(<<"message">>, choice(State, ChoiceIndex)),
+    put_message(State, ChoiceIndex, Message#{
+        <<"tool_calls">> := replace_or_append(maps:get(<<"tool_calls">>, Message), Index, Tool)
     }).
 
 %% Append at the next index or replace an existing element.
@@ -724,57 +762,63 @@ render(chunk, State) ->
         <<"chunk">> => maps:get(chunk, State),
         <<"snapshot">> => maps:get(snapshot, State)
     };
-render({content_delta, I, D, Parsed}, State) ->
+render({content_delta, ChoiceIndex, Delta, Parsed}, State) ->
     #{
         <<"type">> => <<"content.delta">>,
-        <<"delta">> => D,
-        <<"snapshot">> => maps:get(<<"content">>, maps:get(<<"message">>, choice(State, I))),
+        <<"delta">> => Delta,
+        <<"snapshot">> => maps:get(
+            <<"content">>, maps:get(<<"message">>, choice(State, ChoiceIndex))
+        ),
         <<"parsed">> => Parsed
     };
-render({refusal_delta, I, D, _}, State) ->
+render({refusal_delta, ChoiceIndex, Delta, _}, State) ->
     #{
         <<"type">> => <<"refusal.delta">>,
-        <<"delta">> => D,
-        <<"snapshot">> => maps:get(<<"refusal">>, maps:get(<<"message">>, choice(State, I)))
+        <<"delta">> => Delta,
+        <<"snapshot">> => maps:get(
+            <<"refusal">>, maps:get(<<"message">>, choice(State, ChoiceIndex))
+        )
     };
-render({arguments_delta, I, Index, Parsed, Delta}, State) ->
-    F = maps:get(<<"function">>, tool(State, I, Index)),
+render({arguments_delta, ChoiceIndex, Index, Parsed, Delta}, State) ->
+    Function = maps:get(<<"function">>, tool(State, ChoiceIndex, Index)),
     #{
         <<"type">> => <<"tool_calls.function.arguments.delta">>,
         <<"index">> => Index,
-        <<"name">> => maps:get(<<"name">>, F),
-        <<"arguments">> => maps:get(<<"arguments">>, F),
+        <<"name">> => maps:get(<<"name">>, Function),
+        <<"arguments">> => maps:get(<<"arguments">>, Function),
         <<"parsed_arguments">> => Parsed,
         <<"arguments_delta">> => Delta
     };
-render({arguments_done, I, Index}, State) ->
-    F = maps:get(<<"function">>, tool(State, I, Index)),
+render({arguments_done, ChoiceIndex, Index}, State) ->
+    Function = maps:get(<<"function">>, tool(State, ChoiceIndex, Index)),
     #{
         <<"type">> => <<"tool_calls.function.arguments.done">>,
         <<"index">> => Index,
-        <<"name">> => maps:get(<<"name">>, F),
-        <<"arguments">> => maps:get(<<"arguments">>, F),
-        <<"parsed_arguments">> => maps:get(<<"parsed_arguments">>, F, null)
+        <<"name">> => maps:get(<<"name">>, Function),
+        <<"arguments">> => maps:get(<<"arguments">>, Function),
+        <<"parsed_arguments">> => maps:get(<<"parsed_arguments">>, Function, null)
     };
-render({logprobs_delta, I, Key, V}, State) ->
+render({logprobs_delta, ChoiceIndex, Key, Value}, State) ->
     #{
         <<"type">> => <<"logprobs.", Key/binary, ".delta">>,
-        Key => V,
-        <<"snapshot">> => maps:get(Key, maps:get(<<"logprobs">>, choice(State, I)))
+        Key => Value,
+        <<"snapshot">> => maps:get(Key, maps:get(<<"logprobs">>, choice(State, ChoiceIndex)))
     };
-render({done, I, content}, State) ->
-    M = maps:get(<<"message">>, choice(State, I)),
+render({done, ChoiceIndex, content}, State) ->
+    Message = maps:get(<<"message">>, choice(State, ChoiceIndex)),
     #{
         <<"type">> => <<"content.done">>,
-        <<"content">> => maps:get(<<"content">>, M),
-        <<"parsed">> => maps:get(<<"parsed">>, M, null)
+        <<"content">> => maps:get(<<"content">>, Message),
+        <<"parsed">> => maps:get(<<"parsed">>, Message, null)
     };
-render({done, I, refusal}, State) ->
+render({done, ChoiceIndex, refusal}, State) ->
     #{
         <<"type">> => <<"refusal.done">>,
-        <<"refusal">> => maps:get(<<"refusal">>, maps:get(<<"message">>, choice(State, I)))
+        <<"refusal">> => maps:get(
+            <<"refusal">>, maps:get(<<"message">>, choice(State, ChoiceIndex))
+        )
     };
-render({done, I, Flag}, State) ->
+render({done, ChoiceIndex, Flag}, State) ->
     Key =
         case Flag of
             logprobs_content -> <<"content">>;
@@ -782,7 +826,7 @@ render({done, I, Flag}, State) ->
         end,
     #{
         <<"type">> => <<"logprobs.", Key/binary, ".done">>,
-        Key => maps:get(Key, maps:get(<<"logprobs">>, choice(State, I)))
+        Key => maps:get(Key, maps:get(<<"logprobs">>, choice(State, ChoiceIndex)))
     }.
 
 %% Project the accumulated chat result after all chunks have arrived.
@@ -793,36 +837,36 @@ final(#{snapshot := Snap} = State) ->
     Snap#{
         <<"choices">> := [
             begin
-                finish_error(maps:get(<<"finish_reason">>, C, null), true, Snap),
-                M = maps:get(<<"message">>, C),
+                finish_error(maps:get(<<"finish_reason">>, Choice, null), true, Snap),
+                Message = maps:get(<<"message">>, Choice),
                 Tools = [
-                    case maps:get(<<"type">>, T) of
+                    case maps:get(<<"type">>, Tool) of
                         <<"function">> ->
-                            T#{
-                                <<"function">> := (maps:get(<<"function">>, T))#{
+                            Tool#{
+                                <<"function">> := (maps:get(<<"function">>, Tool))#{
                                     <<"parsed_arguments">> => parse_tool(
-                                        maps:get(<<"function">>, T), State
+                                        maps:get(<<"function">>, Tool), State
                                     )
                                 }
                             };
                         _ ->
-                            T
+                            Tool
                     end
-                 || T <- empty(maps:get(<<"tool_calls">>, M, null)),
-                    maps:get(<<"type">>, T) =/= <<"custom">>
+                 || Tool <- empty(maps:get(<<"tool_calls">>, Message, null)),
+                    maps:get(<<"type">>, Tool) =/= <<"custom">>
                 ],
-                C#{
-                    <<"message">> := M#{
-                        <<"parsed">> => parse_content(M, State),
+                Choice#{
+                    <<"message">> := Message#{
+                        <<"parsed">> => parse_content(Message, State),
                         <<"tool_calls">> =>
                             case Tools of
                                 [] -> null;
-                                V -> V
+                                Value -> Value
                             end
                     }
                 }
             end
-         || C <- maps:get(<<"choices">>, Snap)
+         || Choice <- maps:get(<<"choices">>, Snap)
         ]
     }.
 
@@ -835,10 +879,10 @@ empty(List) ->
 
 %% Parse final message content with the selected format.
 -spec parse_content(map(), state()) -> openai_partial_json:value().
-parse_content(M, #{format := {typed, #{parse := F}}}) ->
-    Content = maps:get(<<"content">>, M, null),
-    case truthy(Content) andalso not truthy(maps:get(<<"refusal">>, M, null)) of
-        true -> validate(F, Content);
+parse_content(Message, #{format := {typed, #{parse := Parser}}}) ->
+    Content = maps:get(<<"content">>, Message, null),
+    case truthy(Content) andalso not truthy(maps:get(<<"refusal">>, Message, null)) of
+        true -> validate(Parser, Content);
         false -> null
     end;
 parse_content(_, _) ->
@@ -846,23 +890,23 @@ parse_content(_, _) ->
 
 %% Parse completed arguments using the registered function.
 -spec parse_tool(map(), state()) -> openai_partial_json:value().
-parse_tool(F, State) ->
-    case find_tool(maps:get(<<"name">>, F), State) of
+parse_tool(Function, State) ->
+    case find_tool(maps:get(<<"name">>, Function), State) of
         undefined ->
             null;
         #{parse := Parser} ->
-            validate(Parser, maps:get(<<"arguments">>, F));
+            validate(Parser, maps:get(<<"arguments">>, Function));
         #{<<"function">> := Definition} ->
             case truthy(maps:get(<<"strict">>, Definition, false)) of
-                true -> parsed(maps:get(<<"arguments">>, F), final);
+                true -> parsed(maps:get(<<"arguments">>, Function), final);
                 false -> null
             end
     end.
 
 %% Invoke the application parser and check its return value.
 -spec validate(fun((binary()) -> term()), binary()) -> openai_partial_json:value().
-validate(F, Bytes) ->
-    try F(Bytes) of
+validate(Parser, Bytes) ->
+    try Parser(Bytes) of
         {ok, Value} ->
             true = json_value(Value),
             Value;
@@ -877,13 +921,13 @@ validate(F, Bytes) ->
 find_tool(Name, State) ->
     case
         [
-            T
-         || T <- maps:get(tools, State),
-            maps:get(<<"type">>, T, undefined) =:= <<"function">>,
-            maps:get(<<"name">>, maps:get(<<"function">>, T, #{}), undefined) =:= Name
+            Tool
+         || Tool <- maps:get(tools, State),
+            maps:get(<<"type">>, Tool, undefined) =:= <<"function">>,
+            maps:get(<<"name">>, maps:get(<<"function">>, Tool, #{}), undefined) =:= Name
         ]
     of
-        [T | _] -> T;
+        [Tool | _] -> Tool;
         [] -> undefined
     end.
 
@@ -899,9 +943,9 @@ rich(_) ->
 parseable(State) ->
     rich(State) orelse
         lists:any(
-            fun(T) ->
-                maps:get(<<"type">>, T, undefined) =:= <<"function">> andalso
-                    truthy(maps:get(<<"strict">>, maps:get(<<"function">>, T, #{}), false))
+            fun(Tool) ->
+                maps:get(<<"type">>, Tool, undefined) =:= <<"function">> andalso
+                    truthy(maps:get(<<"strict">>, maps:get(<<"function">>, Tool, #{}), false))
             end,
             maps:get(tools, State)
         ).
@@ -917,27 +961,35 @@ finish_error(_, _, _) ->
 
 %% Check the supported JSON representations of parsed values.
 -spec json_value(openai_partial_json:value()) -> boolean().
-json_value(V) when is_binary(V) ->
-    unicode:characters_to_binary(V, utf8, utf8) =:= V;
-json_value(V) when is_map(V) ->
+json_value(Value) when is_binary(Value) ->
+    unicode:characters_to_binary(Value, utf8, utf8) =:= Value;
+json_value(Value) when is_map(Value) ->
     lists:all(
-        fun({K, X}) ->
-            is_binary(K) andalso json_value(K) andalso json_value(X)
+        fun({Key, Element}) ->
+            is_binary(Key) andalso json_value(Key) andalso json_value(Element)
         end,
-        maps:to_list(V)
+        maps:to_list(Value)
     );
-json_value(V) when is_list(V) ->
-    lists:all(fun json_value/1, V);
-json_value(V) when is_number(V); V =:= null; V =:= true; V =:= false ->
+json_value(Value) when is_list(Value) ->
+    lists:all(fun json_value/1, Value);
+json_value(Value) when is_number(Value); Value =:= null; Value =:= true; Value =:= false ->
     true;
 json_value(_) ->
     false.
 
 %% Interpret an optional tool or format flag.
 -spec truthy(openai_partial_json:value()) -> boolean().
-truthy(V) when V =:= null; V =:= false; V =:= undefined; V =:= omit; V == 0; V =:= <<>>; V =:= [] ->
+truthy(Value) when
+    Value =:= null;
+    Value =:= false;
+    Value =:= undefined;
+    Value =:= omit;
+    Value == 0;
+    Value =:= <<>>;
+    Value =:= []
+->
     false;
-truthy(V) when is_map(V), map_size(V) =:= 0 ->
+truthy(Value) when is_map(Value), map_size(Value) =:= 0 ->
     false;
 truthy(_) ->
     true.
@@ -946,11 +998,11 @@ truthy(_) ->
 -spec delta(map(), map()) -> map().
 delta(Acc, Delta) when is_map(Acc), is_map(Delta) ->
     maps:fold(
-        fun(K, V, A) ->
-            case maps:get(K, A, null) of
-                null -> A#{K => initial_delta(V)};
-                _ when K =:= <<"index">>; K =:= <<"type">> -> A#{K => V};
-                Old -> A#{K => delta_value(Old, V)}
+        fun(Key, Value, Merged) ->
+            case maps:get(Key, Merged, null) of
+                null -> Merged#{Key => initial_delta(Value)};
+                _ when Key =:= <<"index">>; Key =:= <<"type">> -> Merged#{Key => Value};
+                Old -> Merged#{Key => delta_value(Old, Value)}
             end
         end,
         Acc,
@@ -959,65 +1011,65 @@ delta(Acc, Delta) when is_map(Acc), is_map(Delta) ->
 
 %% Choose the initial accumulator for a delta value.
 -spec initial_delta(openai_partial_json:value()) -> openai_partial_json:value().
-initial_delta(V) when is_list(V) ->
+initial_delta(Value) when is_list(Value) ->
     case
         lists:any(
-            fun(X) ->
-                is_map(X) andalso maps:is_key(<<"index">>, X)
+            fun(Element) ->
+                is_map(Element) andalso maps:is_key(<<"index">>, Element)
             end,
-            V
+            Value
         )
     of
-        true -> delta_value([], V);
-        false -> V
+        true -> delta_value([], Value);
+        false -> Value
     end;
-initial_delta(V) ->
-    V.
+initial_delta(Value) ->
+    Value.
 
 %% Combine a nested delta with its previous value.
 -spec delta_value(openai_partial_json:value(), openai_partial_json:value()) ->
     openai_partial_json:value().
-delta_value(A, B) when is_binary(A), is_binary(B) ->
-    <<A/binary, B/binary>>;
-delta_value(A, B) when is_number(A), is_number(B) ->
-    A + B;
-delta_value(A, B) when is_map(A), is_map(B) ->
-    delta(A, B);
-delta_value(A, B) when is_list(A), is_list(B) ->
+delta_value(Previous, Incoming) when is_binary(Previous), is_binary(Incoming) ->
+    <<Previous/binary, Incoming/binary>>;
+delta_value(Previous, Incoming) when is_number(Previous), is_number(Incoming) ->
+    Previous + Incoming;
+delta_value(Previous, Incoming) when is_map(Previous), is_map(Incoming) ->
+    delta(Previous, Incoming);
+delta_value(Previous, Incoming) when is_list(Previous), is_list(Incoming) ->
     Indexed = lists:any(
-        fun(X) ->
-            is_map(X) andalso maps:is_key(<<"index">>, X)
+        fun(Element) ->
+            is_map(Element) andalso maps:is_key(<<"index">>, Element)
         end,
-        B
+        Incoming
     ),
     case
         lists:all(
-            fun(X) ->
-                is_binary(X) orelse is_number(X)
+            fun(Element) ->
+                is_binary(Element) orelse is_number(Element)
             end,
-            A
-        ) andalso (A =/= [] orelse not Indexed)
+            Previous
+        ) andalso (Previous =/= [] orelse not Indexed)
     of
         true ->
-            A ++ B;
+            Previous ++ Incoming;
         false ->
             lists:foldl(
                 fun(Entry, List) ->
-                    I = maps:get(<<"index">>, Entry),
-                    true = is_integer(I) andalso I >= 0,
+                    Index = maps:get(<<"index">>, Entry),
+                    true = is_integer(Index) andalso Index >= 0,
                     Value =
-                        case I < length(List) of
-                            true -> delta(lists:nth(I + 1, List), Entry);
+                        case Index < length(List) of
+                            true -> delta(lists:nth(Index + 1, List), Entry);
                             false -> Entry
                         end,
-                    replace_or_append(List, I, Value)
+                    replace_or_append(List, Index, Value)
                 end,
-                A,
-                B
+                Previous,
+                Incoming
             )
     end;
-delta_value(A, _) ->
-    A.
+delta_value(Previous, _) ->
+    Previous.
 
 %% Enforce the configured retained chat snapshot budget.
 -spec check_snapshot(state()) -> ok.
@@ -1025,10 +1077,10 @@ check_snapshot(#{snapshot := Snap, limits := Limits}) ->
     case maps:get(snapshot_bytes, Limits, null) of
         null ->
             ok;
-        N ->
+        Limit ->
             {ok, Value} = openai_response:construct(Snap, parsed_chat_completion),
             Encoded = openai_response:to_json(Value, #{indent => compact}),
-            case is_binary(Encoded) andalso byte_size(Encoded) =< N of
+            case is_binary(Encoded) andalso byte_size(Encoded) =< Limit of
                 true -> ok;
                 false -> throw(stream_limit_exceeded)
             end
@@ -1037,17 +1089,17 @@ check_snapshot(#{snapshot := Snap, limits := Limits}) ->
 %% Translate a parsing failure to a safe stream error.
 -spec safe(fun(() -> Value)) -> Value | {error, openai:error()} when
     Value :: {ok, map()} | {ok, state(), [map()]} | {error, openai:error()}.
-safe(F) ->
+safe(Callback) ->
     try
-        F()
+        Callback()
     catch
         throw:{Kind, Snap} when
             Kind =:= length_finish_reason; Kind =:= content_filter_finish_reason
         ->
-            {error, E} = failure(Kind),
+            {error, Error} = failure(Kind),
             case openai_response:construct(Snap, parsed_chat_completion) of
-                {ok, Completion} -> {error, E#{completion => Completion}};
-                _ -> {error, E}
+                {ok, Completion} -> {error, Error#{completion => Completion}};
+                _ -> {error, Error}
             end;
         throw:Kind when
             Kind =:= validator_failed;

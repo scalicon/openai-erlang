@@ -122,20 +122,22 @@ resource_call(
             Encoding = maps:get(encoding, Endpoint, json),
             FileKeys =
                 case Encoding of
-                    {multipart, F} -> F;
+                    {multipart, Multipart} -> Multipart;
                     _ -> []
                 end,
             HeaderKeys = maps:get(header_keys, Endpoint, []),
             Data = maps:without(
                 [atom_to_binary(Key) || {Key, _} <- HeaderKeys],
                 typed_resource_json(
-                    maps:without([atom_to_binary(K) || K <- FileKeys], Named), Schema
+                    maps:without([atom_to_binary(FieldTag) || FieldTag <- FileKeys], Named), Schema
                 )
             ),
             QueryKeys =
                 case Method of
-                    get -> maps:keys(Data);
-                    _ -> [atom_to_binary(K) || K <- maps:get(query_keys, Endpoint, [])]
+                    get ->
+                        maps:keys(Data);
+                    _ ->
+                        [atom_to_binary(FieldTag) || FieldTag <- maps:get(query_keys, Endpoint, [])]
                 end,
             Mode =
                 case PageKind of
@@ -149,28 +151,28 @@ resource_call(
                     _ -> Data
                 end,
             BodyData = maps:without(
-                QueryKeys ++ [atom_to_binary(K) || {K, _} <- HeaderKeys], Input
+                QueryKeys ++ [atom_to_binary(FieldTag) || {FieldTag, _} <- HeaderKeys], Input
             ),
             BaseOptions =
                 case maps:get(stream, Endpoint, false) of
                     false -> Options;
                     _ -> maps:remove(stream_limits, Options)
                 end,
-            {ok, O0} = resource_options(BodyData, BaseOptions, Mode),
-            H =
+            {ok, InitialOptions} = resource_options(BodyData, BaseOptions, Mode),
+            Headers =
                 case Beta of
                     true ->
                         [
                             {<<"OpenAI-Beta">>, <<"assistants=v2">>}
-                            | resource_accept(Endpoint, maps:get(headers, O0))
+                            | resource_accept(Endpoint, maps:get(headers, InitialOptions))
                         ];
                     BetaValue when is_binary(BetaValue) ->
                         [
                             {<<"OpenAI-Beta">>, BetaValue}
-                            | resource_accept(Endpoint, maps:get(headers, O0))
+                            | resource_accept(Endpoint, maps:get(headers, InitialOptions))
                         ];
                     false ->
-                        resource_accept(Endpoint, maps:get(headers, O0))
+                        resource_accept(Endpoint, maps:get(headers, InitialOptions))
                 end,
             NamedHeaders = lists:filtermap(
                 fun({Key, Header}) ->
@@ -189,11 +191,16 @@ resource_call(
             ),
             {ok, Query} =
                 case {Method, QueryKeys} of
-                    {get, _} -> merge_query(maps:with(QueryKeys, Data), maps:get(query, O0));
-                    {_, []} -> {ok, maps:get(query, O0)};
-                    _ -> merge_query(maps:with(QueryKeys, Data), maps:get(query, O0))
+                    {get, _} ->
+                        merge_query(maps:with(QueryKeys, Data), maps:get(query, InitialOptions));
+                    {_, []} ->
+                        {ok, maps:get(query, InitialOptions)};
+                    _ ->
+                        merge_query(maps:with(QueryKeys, Data), maps:get(query, InitialOptions))
                 end,
-            Wire0 = #{method => Method, path => Path, headers => NamedHeaders ++ H, query => Query},
+            Wire0 = #{
+                method => Method, path => Path, headers => NamedHeaders ++ Headers, query => Query
+            },
             BodyKeys =
                 (Keys -- [Key || {Key, _} <- HeaderKeys]) --
                     maps:get(query_keys, Endpoint, []),
@@ -202,17 +209,17 @@ resource_call(
                 #{
                     encoding => Encoding,
                     named => Named,
-                    data => maps:get(json, O0),
+                    data => maps:get(json, InitialOptions),
                     has_body => HasBody,
                     extra => maps:get(extra_body, Options, undefined)
                 },
                 Wire0
             ),
             Selected =
-                case maps:get(response_mode, O0) of
+                case maps:get(response_mode, InitialOptions) of
                     binary when ItemMode =:= media_bytes -> media_bytes;
-                    {K, binary} when ItemMode =:= media_bytes -> {K, media_bytes};
-                    V -> V
+                    {FieldTag, binary} when ItemMode =:= media_bytes -> {FieldTag, media_bytes};
+                    ResponseMode -> ResponseMode
                 end,
             EndpointStream =
                 case maps:get(stream, Endpoint, false) of
@@ -232,7 +239,9 @@ resource_call(
                     true -> (maps:with([stream_limits], Options))#{stream => true};
                     false -> #{}
                 end,
-            {ok, Wire, (maps:merge(maps:without([headers, query, json], O0), EffectiveStream))#{
+            {ok, Wire, (maps:merge(
+                maps:without([headers, query, json], InitialOptions), EffectiveStream
+            ))#{
                 response_mode => EffectiveSelected,
                 security => maps:get(security, Endpoint, #{bearer_auth => true})
             }}
@@ -300,8 +309,8 @@ resource_accept(_, Headers) ->
 
 %% JSON fields and file sources have separate ownership; preparing never opens I/O.
 -spec resource_payload(resource_payload(), map()) -> map().
-resource_payload(#{encoding := json, has_body := false, extra := E}, Wire) when
-    E =:= undefined; E =:= null
+resource_payload(#{encoding := json, has_body := false, extra := Extra}, Wire) when
+    Extra =:= undefined; Extra =:= null
 ->
     Wire;
 resource_payload(#{encoding := json, data := Data}, Wire) ->
@@ -311,8 +320,8 @@ resource_payload(
     #{headers := Headers} = Wire
 ) ->
     Files = lists:flatmap(
-        fun(K) ->
-            resource_file(K, maps:get(atom_to_binary(K), Named, omit))
+        fun(Key) ->
+            resource_file(Key, maps:get(atom_to_binary(Key), Named, omit))
         end,
         Keys
     ),
@@ -337,16 +346,19 @@ resource_payload(#{encoding := sdp, data := Data}, #{headers := Headers} = Wire)
         raw_field => <<"sdp">>,
         files => []
     }),
-    WithoutType = [{K, V} || {K, V} <- Headers, string:lowercase(K) =/= <<"content-type">>],
+    WithoutType = [
+        {Key, Value}
+     || {Key, Value} <- Headers, string:lowercase(Key) =/= <<"content-type">>
+    ],
     maps:merge(Wire, Encoded#{headers => WithoutType ++ maps:get(headers, Encoded)}).
 
 %% Prepare a resource file value for multipart encoding.
 -spec resource_file(atom(), openai_upload:part() | [openai_upload:part()] | omit | undefined) ->
     [{binary(), openai_upload:part()}].
-resource_file(_, V) when V =:= omit; V =:= undefined ->
+resource_file(_, Value) when Value =:= omit; Value =:= undefined ->
     [];
 resource_file(files, Files) when is_list(Files) ->
-    [{<<"files[]">>, F} || F <- Files];
+    [{<<"files[]">>, File} || File <- Files];
 resource_file(Key, File) ->
     [{atom_to_binary(Key), File}].
 
@@ -393,11 +405,11 @@ typed_json(Value, Shape) ->
 typed_resource_json(Value, raw) ->
     Value;
 typed_resource_json(Values, {list, Shape}) when is_list(Values) ->
-    [typed_resource_json(V, Shape) || V <- Values];
+    [typed_resource_json(Value, Shape) || Value <- Values];
 typed_resource_json(Value, {union, Shapes}) ->
     lists:foldl(
-        fun(Shape, V) ->
-            typed_resource_json(V, Shape)
+        fun(Shape, Element) ->
+            typed_resource_json(Element, Shape)
         end,
         Value,
         Shapes
@@ -405,16 +417,19 @@ typed_resource_json(Value, {union, Shapes}) ->
 typed_resource_json(Value, Schema) when is_map(Value), is_binary(Schema) ->
     Fields = openai_resource_schema:fields(Schema),
     maps:fold(
-        fun(Key, V, Acc) ->
-            K =
+        fun(Key, FieldValue, Acc) ->
+            FieldKey =
                 case Key of
-                    A when is_atom(A) -> atom_to_binary(A);
-                    B when is_binary(B) -> B
+                    AtomKey when is_atom(AtomKey) -> atom_to_binary(AtomKey);
+                    BinaryKey when is_binary(BinaryKey) -> BinaryKey
                 end,
-            false = maps:is_key(K, Acc),
-            case V of
+            false = maps:is_key(FieldKey, Acc),
+            case FieldValue of
                 Absent when Absent =:= omit; Absent =:= undefined -> Acc;
-                _ -> Acc#{K => typed_resource_json(V, maps:get(K, Fields, raw))}
+                _ ->
+                    Acc#{
+                        FieldKey => typed_resource_json(FieldValue, maps:get(FieldKey, Fields, raw))
+                    }
             end
         end,
         #{},
@@ -553,8 +568,10 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
         check(lists:member(Method, [get, head, post, put, patch, delete, options])),
         check(
             lists:all(
-                fun(K) ->
-                    lists:member(K, [ref, method, path, query, headers, body, json, security, files])
+                fun(Key) ->
+                    lists:member(Key, [
+                        ref, method, path, query, headers, body, json, security, files
+                    ])
                 end,
                 maps:keys(Request)
             )
@@ -563,8 +580,9 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
         check(is_map(Security)),
         check(
             lists:all(
-                fun({K, V}) ->
-                    (K =:= bearer_auth orelse K =:= admin_api_key_auth) andalso is_boolean(V)
+                fun({Key, Value}) ->
+                    (Key =:= bearer_auth orelse Key =:= admin_api_key_auth) andalso
+                        is_boolean(Value)
                 end,
                 maps:to_list(Security)
             )
@@ -576,10 +594,12 @@ prepare(#{ref := Ref, method := Method, path := Path} = Request) ->
             case RawQuery of
                 [] ->
                     <<>>;
-                [Q] ->
-                    check(utf8(Q) andalso percent_escapes(Q)),
-                    check(binary:match(Q, [<<0>>, <<"\r">>, <<"\n">>, <<"\\">>]) =:= nomatch),
-                    uri_string:quote(Q, ":/?[]@!$&'()*+,;=-._~%")
+                [QueryString] ->
+                    check(utf8(QueryString) andalso percent_escapes(QueryString)),
+                    check(
+                        binary:match(QueryString, [<<0>>, <<"\r">>, <<"\n">>, <<"\\">>]) =:= nomatch
+                    ),
+                    uri_string:quote(QueryString, ":/?[]@!$&'()*+,;=-._~%")
             end,
         Query = maps:get(query, Request, []),
         check(validate_query(Query) =:= ok),
@@ -805,10 +825,10 @@ validate_headers(Value) ->
         safely(fun() ->
             check(is_list(Value)),
             lists:foreach(
-                fun({K, _}) ->
-                    check(is_binary(K)),
+                fun({Key, _}) ->
+                    check(is_binary(Key)),
                     check(
-                        not lists:member(string:lowercase(K), [
+                        not lists:member(string:lowercase(Key), [
                             <<"host">>,
                             <<"content-length">>,
                             <<"transfer-encoding">>,
@@ -831,19 +851,19 @@ headers(Layers) ->
     Merged = lists:foldl(
         fun(Layer, Acc) ->
             lists:foldl(
-                fun({K, V}, Map) ->
-                    check(is_binary(K) andalso byte_size(K) > 0),
-                    check(lists:all(fun token/1, binary_to_list(K))),
-                    Name = string:lowercase(K),
-                    case V of
+                fun({Key, Value}, Map) ->
+                    check(is_binary(Key) andalso byte_size(Key) > 0),
+                    check(lists:all(fun token/1, binary_to_list(Key))),
+                    Name = string:lowercase(Key),
+                    case Value of
                         omit ->
                             maps:remove(Name, Map);
                         undefined ->
                             Map;
                         _ ->
-                            check(is_binary(V)),
-                            check(binary:match(V, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch),
-                            Map#{Name => V}
+                            check(is_binary(Value)),
+                            check(binary:match(Value, [<<0>>, <<"\r">>, <<"\n">>]) =:= nomatch),
+                            Map#{Name => Value}
                     end
                 end,
                 Acc,
@@ -876,8 +896,8 @@ validate_origin(_, _) ->
 -spec request_omit(prepared()) -> boolean().
 request_omit(#{header_layers := [_, Custom, _]}) ->
     lists:any(
-        fun({K, V}) ->
-            string:lowercase(K) =:= <<"authorization">> andalso V =:= omit
+        fun({Key, Value}) ->
+            string:lowercase(Key) =:= <<"authorization">> andalso Value =:= omit
         end,
         Custom
     ) andalso not lists:keymember(<<"authorization">>, 1, headers([Custom])).
@@ -899,10 +919,10 @@ destination(Base, Prepared) ->
 -spec combined_query(binary(), query_defaults(), query()) -> binary().
 combined_query(Raw, Defaults, Request) ->
     Effective = [
-        {K, V}
-     || {K, V} <- merged_query(Defaults, Request),
-        V =/= omit,
-        V =/= undefined
+        {Key, Value}
+     || {Key, Value} <- merged_query(Defaults, Request),
+        Value =/= omit,
+        Value =/= undefined
     ],
     case {Raw, Effective} of
         {_, []} ->
@@ -911,29 +931,31 @@ combined_query(Raw, Defaults, Request) ->
             query(Effective);
         _ ->
             {URLPairs, _} = lists:foldl(
-                fun({K, V}, {Acc, Seen}) ->
-                    case maps:is_key(K, Seen) of
+                fun({Key, Value}, {Acc, Seen}) ->
+                    case maps:is_key(Key, Seen) of
                         true ->
                             {Acc, Seen};
                         false ->
                             {
                                 Acc ++
                                     [
-                                        {K,
-                                            case V of
+                                        {Key,
+                                            case Value of
                                                 true -> <<>>;
-                                                _ -> V
+                                                _ -> Value
                                             end}
                                     ],
-                                Seen#{K => true}
+                                Seen#{Key => true}
                             }
                     end
                 end,
                 {[], #{}},
                 uri_string:dissect_query(Raw)
             ),
-            Keys = [K || {K, _} <- Effective],
-            query([{K, V} || {K, V} <- URLPairs, not lists:member(K, Keys)] ++ Effective)
+            Keys = [Key || {Key, _} <- Effective],
+            query(
+                [{Key, Value} || {Key, Value} <- URLPairs, not lists:member(Key, Keys)] ++ Effective
+            )
     end.
 
 -doc "Build one redirect hop from the previous wire request, never reapplying Client auth/query.".
@@ -944,12 +966,17 @@ redirect(#{url := URL, method := Method, headers := Headers, body := Body}, Stat
         Absolute = uri_string:resolve(uri_string:quote(Location, ":/?#[]@!$&'()*+,;=-._~%"), URL),
         NewMethod =
             case {Status, Method} of
-                {301, <<"POST">>} -> <<"GET">>;
-                {302, M} when M =/= <<"HEAD">>, M =/= <<"QUERY">> -> <<"GET">>;
-                {303, M} when M =/= <<"HEAD">> -> <<"GET">>;
-                _ -> Method
+                {301, <<"POST">>} ->
+                    <<"GET">>;
+                {302, RedirectMethod} when
+                    RedirectMethod =/= <<"HEAD">>, RedirectMethod =/= <<"QUERY">>
+                ->
+                    <<"GET">>;
+                {303, RedirectMethod} when RedirectMethod =/= <<"HEAD">> -> <<"GET">>;
+                _ ->
+                    Method
             end,
-        {ok, P} = prepare(#{
+        {ok, Prepared} = prepare(#{
             ref => make_ref(),
             method => get,
             path => Absolute,
@@ -957,23 +984,24 @@ redirect(#{url := URL, method := Method, headers := Headers, body := Body}, Stat
         }),
         Wire = build(
             #{
-                base_url => destination(Absolute, P),
+                base_url => destination(Absolute, Prepared),
                 api_key => <<>>,
                 client_headers => [],
                 default_query => #{},
                 sdk_headers => []
             },
-            P
+            Prepared
         ),
         {ok, BaseP} = prepare(#{ref => make_ref(), method => get, path => URL}),
-        Cross = maps:get(origin, BaseP) =/= maps:get(origin, P),
+        Cross = maps:get(origin, BaseP) =/= maps:get(origin, Prepared),
         Changed = NewMethod =/= Method andalso NewMethod =:= <<"GET">>,
         Clean = [
-            {K, V}
-         || {K, V} <- Headers,
-            K =/= <<"cookie">>,
-            not (Cross andalso K =:= <<"authorization">>),
-            not (Changed andalso (K =:= <<"content-length">> orelse K =:= <<"transfer-encoding">>))
+            {Key, Value}
+         || {Key, Value} <- Headers,
+            Key =/= <<"cookie">>,
+            not (Cross andalso Key =:= <<"authorization">>),
+            not (Changed andalso
+                (Key =:= <<"content-length">> orelse Key =:= <<"transfer-encoding">>))
         ],
         Wire#{
             method := NewMethod,
@@ -1014,8 +1042,8 @@ request_location(Path) ->
             check(is_integer(Port) andalso Port > 0 andalso Port =< 65535),
             check(
                 not lists:any(
-                    fun(K) ->
-                        maps:is_key(K, URI)
+                    fun(Key) ->
+                        maps:is_key(Key, URI)
                     end,
                     [userinfo, query, fragment]
                 )
@@ -1051,8 +1079,8 @@ has_double_slash(_) ->
 
 %% Reject incomplete or malformed percent escapes.
 -spec percent_escapes(binary()) -> boolean().
-percent_escapes(<<"%", A, B, Rest/binary>>) ->
-    hex(A) andalso hex(B) andalso percent_escapes(Rest);
+percent_escapes(<<"%", High, Low, Rest/binary>>) ->
+    hex(High) andalso hex(Low) andalso percent_escapes(Rest);
 percent_escapes(<<"%", _/binary>>) ->
     false;
 percent_escapes(<<_, Rest/binary>>) ->
@@ -1062,9 +1090,9 @@ percent_escapes(<<>>) ->
 
 %% Recognize one hexadecimal digit in a URL escape.
 -spec hex(byte()) -> boolean().
-hex(C) ->
-    (C >= $0 andalso C =< $9) orelse (C >= $a andalso C =< $f) orelse
-        (C >= $A andalso C =< $F).
+hex(Byte) ->
+    (Byte >= $0 andalso Byte =< $9) orelse (Byte >= $a andalso Byte =< $f) orelse
+        (Byte >= $A andalso Byte =< $F).
 
 %% Reject path segments that would change the target directory.
 -spec no_dot_segments(binary()) -> ok.
@@ -1120,33 +1148,36 @@ merge_query(Defaults, Request) ->
 merged_query(Defaults, Request) ->
     Pairs = checked_pairs(Request),
     lists:foreach(
-        fun({K, V}) ->
-            case V =:= omit orelse V =:= undefined of
-                true -> check(length([Key || {Key, _} <- Pairs, Key =:= K]) =:= 1);
+        fun({QueryKey, Value}) ->
+            case Value =:= omit orelse Value =:= undefined of
+                true -> check(length([Key || {Key, _} <- Pairs, Key =:= QueryKey]) =:= 1);
                 false -> ok
             end
         end,
         Pairs
     ),
-    Overrides = [{K, V} || {K, V} <- Pairs, V =/= undefined],
+    Overrides = [{QueryKey, Value} || {QueryKey, Value} <- Pairs, Value =/= undefined],
     case {is_map(Request), is_map(Defaults)} of
         {true, true} ->
             checked_pairs(maps:merge(Defaults, maps:from_list(Overrides)));
         _ ->
-            Keys = [K || {K, _} <- Overrides],
-            [{K, V} || {K, V} <- checked_pairs(Defaults), not lists:member(K, Keys)] ++ Overrides
+            Keys = [QueryKey || {QueryKey, _} <- Overrides],
+            [
+                {QueryKey, Value}
+             || {QueryKey, Value} <- checked_pairs(Defaults), not lists:member(QueryKey, Keys)
+            ] ++ Overrides
     end.
 
 %% Convert a query collection to ordered key and value pairs.
 -spec query_pairs(query()) -> [{binary(), binary()}].
 query_pairs(Query) ->
     lists:append([
-        case V of
+        case Value of
             undefined -> [];
             omit -> [];
-            _ -> query_item(K, V)
+            _ -> query_item(Key, Value)
         end
-     || {K, V} <- checked_pairs(Query)
+     || {Key, Value} <- checked_pairs(Query)
     ]).
 
 %% Check each query pair before encoding the URL.
@@ -1155,8 +1186,8 @@ checked_pairs(Map) when is_map(Map) ->
     checked_pairs(lists:sort(maps:to_list(Map)));
 checked_pairs(Pairs) when is_list(Pairs) ->
     lists:foreach(
-        fun({K, _}) ->
-            check(utf8(K))
+        fun({Key, _}) ->
+            check(utf8(Key))
         end,
         Pairs
     ),
@@ -1166,26 +1197,26 @@ checked_pairs(_) ->
 
 %% Convert one supported query value to its wire representation.
 -spec query_item(binary(), query_value()) -> [{binary(), binary()}].
-query_item(K, Map) when is_map(Map) ->
+query_item(Key, Map) when is_map(Map) ->
     lists:append([
-        query_item(<<K/binary, "[", Sub/binary, "]">>, V)
-     || {Sub, V} <- checked_pairs(Map)
+        query_item(<<Key/binary, "[", Sub/binary, "]">>, Value)
+     || {Sub, Value} <- checked_pairs(Map)
     ]);
-query_item(K, List) when is_list(List) ->
-    lists:append([query_item(<<K/binary, "[]">>, V) || V <- List]);
+query_item(Key, List) when is_list(List) ->
+    lists:append([query_item(<<Key/binary, "[]">>, Value) || Value <- List]);
 query_item(_, null) ->
     [];
-query_item(K, V) when is_binary(V) ->
-    check(utf8(V)),
-    [{K, V}];
-query_item(K, true) ->
-    [{K, <<"true">>}];
-query_item(K, false) ->
-    [{K, <<"false">>}];
-query_item(K, V) when is_integer(V) ->
-    [{K, integer_to_binary(V)}];
-query_item(K, V) when is_float(V) ->
-    [{K, float_string(V)}];
+query_item(Key, Value) when is_binary(Value) ->
+    check(utf8(Value)),
+    [{Key, Value}];
+query_item(Key, true) ->
+    [{Key, <<"true">>}];
+query_item(Key, false) ->
+    [{Key, <<"false">>}];
+query_item(Key, Value) when is_integer(Value) ->
+    [{Key, integer_to_binary(Value)}];
+query_item(Key, Value) when is_float(Value) ->
+    [{Key, float_string(Value)}];
 query_item(_, _) ->
     throw(invalid_argument).
 
@@ -1196,13 +1227,13 @@ float_string(Value) ->
     case binary:split(float_to_binary(Value, [short]), <<"e">>) of
         [Fixed] ->
             Fixed;
-        [Mantissa, E] ->
-            Exp = binary_to_integer(E),
+        [Mantissa, Exponent] ->
+            Exp = binary_to_integer(Exponent),
             case Exp >= -4 andalso Exp < 16 of
                 true ->
                     fixed_float(Mantissa, Exp);
                 false ->
-                    M =
+                    Significand =
                         case binary:split(Mantissa, <<".">>) of
                             [Whole, <<"0">>] -> Whole;
                             _ -> Mantissa
@@ -1218,7 +1249,7 @@ float_string(Value) ->
                             1 -> <<"0">>;
                             _ -> <<>>
                         end,
-                    <<M/binary, "e", Sign/binary, Padding/binary, Digits/binary>>
+                    <<Significand/binary, "e", Sign/binary, Padding/binary, Digits/binary>>
             end
     end.
 
@@ -1226,18 +1257,20 @@ float_string(Value) ->
 -spec fixed_float(binary(), integer()) -> nonempty_binary().
 fixed_float(<<"-", Rest/binary>>, Exp) ->
     <<"-", (fixed_float(Rest, Exp))/binary>>;
-fixed_float(M, Exp) ->
-    Digits = binary:replace(M, <<".">>, <<>>),
+fixed_float(Mantissa, Exp) ->
+    Digits = binary:replace(Mantissa, <<".">>, <<>>),
     Position = Exp + 1,
     case Position of
-        P when P =< 0 -> <<"0.", (binary:copy(<<"0">>, -P))/binary, Digits/binary>>;
-        P when P >= byte_size(Digits) ->
-            <<Digits/binary, (binary:copy(<<"0">>, P - byte_size(Digits)))/binary, ".0">>;
-        P ->
+        DecimalPosition when DecimalPosition =< 0 ->
+            <<"0.", (binary:copy(<<"0">>, -DecimalPosition))/binary, Digits/binary>>;
+        DecimalPosition when DecimalPosition >= byte_size(Digits) ->
+            <<Digits/binary, (binary:copy(<<"0">>, DecimalPosition - byte_size(Digits)))/binary,
+                ".0">>;
+        DecimalPosition ->
             <<
-                (binary:part(Digits, 0, P))/binary,
+                (binary:part(Digits, 0, DecimalPosition))/binary,
                 ".",
-                (binary:part(Digits, P, byte_size(Digits) - P))/binary
+                (binary:part(Digits, DecimalPosition, byte_size(Digits) - DecimalPosition))/binary
             >>
     end.
 
@@ -1247,15 +1280,15 @@ fixed_float(M, Exp) ->
 resource_params(Params, Names) when is_map(Params) ->
     try
         Canonical = maps:fold(
-            fun(K, V, Acc) ->
+            fun(Key, Value, Acc) ->
                 Name =
-                    case K of
-                        A when is_atom(A) -> atom_to_binary(A);
-                        B when is_binary(B) -> B
+                    case Key of
+                        AtomKey when is_atom(AtomKey) -> atom_to_binary(AtomKey);
+                        BinaryKey when is_binary(BinaryKey) -> BinaryKey
                     end,
-                true = lists:member(Name, [atom_to_binary(N) || N <- Names]),
+                true = lists:member(Name, [atom_to_binary(FieldName) || FieldName <- Names]),
                 false = maps:is_key(Name, Acc),
-                Acc#{Name => V}
+                Acc#{Name => Value}
             end,
             #{},
             Params
@@ -1273,8 +1306,8 @@ resource_params(_, _) ->
 resource_options(Data, Options, DefaultMode) when is_map(Data), is_map(Options) ->
     try
         true = lists:all(
-            fun(K) ->
-                lists:member(K, [
+            fun(Key) ->
+                lists:member(Key, [
                     response_mode,
                     extra_headers,
                     extra_query,
@@ -1293,48 +1326,48 @@ resource_options(Data, Options, DefaultMode) when is_map(Data), is_map(Options) 
         Extra =
             case maps:get(extra_body, Options, null) of
                 Absent when Absent =:= null; Absent =:= undefined -> #{};
-                E when is_map(E) ->
+                ExtraFields when is_map(ExtraFields) ->
                     maps:fold(
-                        fun(K, V, A) ->
-                            B =
-                                case K of
-                                    N when is_atom(N) -> atom_to_binary(N);
-                                    N when is_binary(N) -> N
+                        fun(Key, Value, Acc) ->
+                            BinaryKey =
+                                case Key of
+                                    Name when is_atom(Name) -> atom_to_binary(Name);
+                                    Name when is_binary(Name) -> Name
                                 end,
-                            false = maps:is_key(B, A),
-                            A#{B => V}
+                            false = maps:is_key(BinaryKey, Acc),
+                            Acc#{BinaryKey => Value}
                         end,
                         #{},
-                        E
+                        ExtraFields
                     )
             end,
         Body = maps:filter(
-            fun(_, V) ->
-                V =/= omit andalso V =/= undefined
+            fun(_, Value) ->
+                Value =/= omit andalso Value =/= undefined
             end,
             maps:merge(Data, Extra)
         ),
-        H =
+        Headers =
             case maps:get(extra_headers, Options, null) of
-                H0 when H0 =:= null; H0 =:= undefined -> [];
-                H0 -> H0
+                InitialHeaders when InitialHeaders =:= null; InitialHeaders =:= undefined -> [];
+                InitialHeaders -> InitialHeaders
             end,
-        Q =
+        Query =
             case maps:get(extra_query, Options, null) of
-                Q0 when Q0 =:= null; Q0 =:= undefined -> [];
-                Q0 -> Q0
+                InitialQuery when InitialQuery =:= null; InitialQuery =:= undefined -> [];
+                InitialQuery -> InitialQuery
             end,
-        true = validate_headers(H) =:= ok,
-        true = validate_query(Q) =:= ok,
+        true = validate_headers(Headers) =:= ok,
+        true = validate_query(Query) =:= ok,
         Inherited = maps:filter(
-            fun(_, V) ->
-                V =/= undefined
+            fun(_, Value) ->
+                Value =/= undefined
             end,
             maps:with(
                 [timeout, total_timeout_ms, max_retries, follow_redirects, body_limits], Options
             )
         ),
-        {ok, Inherited#{json => Body, headers => H, query => Q, response_mode => Mode}}
+        {ok, Inherited#{json => Body, headers => Headers, query => Query, response_mode => Mode}}
     catch
         _:_ -> invalid()
     end;
@@ -1377,9 +1410,9 @@ encode_json(Value, Encode) ->
 -spec check_json(json_value()) -> ok.
 check_json(Map) when is_map(Map) ->
     maps:foreach(
-        fun(K, V) ->
-            check(utf8(K)),
-            check_json(V)
+        fun(Key, Value) ->
+            check(utf8(Key)),
+            check_json(Value)
         end,
         Map
     );
@@ -1387,7 +1420,9 @@ check_json(List) when is_list(List) ->
     lists:foreach(fun check_json/1, List);
 check_json(Bin) when is_binary(Bin) ->
     check(utf8(Bin));
-check_json(V) when is_integer(V); is_float(V); V =:= true; V =:= false; V =:= null ->
+check_json(Value) when
+    is_integer(Value); is_float(Value); Value =:= true; Value =:= false; Value =:= null
+->
     ok;
 check_json(_) ->
     throw(invalid_argument).
@@ -1401,10 +1436,10 @@ utf8(_) ->
 
 %% Check whether a name is a valid HTTP token.
 -spec token(binary()) -> boolean().
-token(C) when C >= $a, C =< $z; C >= $A, C =< $Z; C >= $0, C =< $9 ->
+token(Byte) when Byte >= $a, Byte =< $z; Byte >= $A, Byte =< $Z; Byte >= $0, Byte =< $9 ->
     true;
-token(C) ->
-    lists:member(C, "!#$%&'*+-.^_`|~").
+token(Byte) ->
+    lists:member(Byte, "!#$%&'*+-.^_`|~").
 
 %% Fail request validation when a required invariant is false.
 -spec check(true) -> ok.
@@ -1446,49 +1481,49 @@ prepare_media_request(
         encoding := Encoding,
         body_policy := BodyPolicy
     } = Endpoint,
-    P,
-    O
+    Params,
+    Options
 ) ->
     ID = maps:get(resource_id, Endpoint, undefined),
     try
-        true = openai_body:valid_limits(maps:get(body_limits, O, #{})),
-        {ok, Named} = openai_request:resource_params(P, Names),
+        true = openai_body:valid_limits(maps:get(body_limits, Options, #{})),
+        {ok, Named} = openai_request:resource_params(Params, Names),
         true = required_group(Named, RequiredSets),
         Path = path(Path0, ID),
         {Mode, Streaming} = response_type(Mode0, Named),
-        BaseOptions = maps:remove(stream_limits, O),
+        BaseOptions = maps:remove(stream_limits, Options),
         PublicMode =
             case Mode of
                 file_bytes -> binary;
                 _ -> Mode
             end,
         {ok, Prepared0} = openai_request:resource_options(
-            canonical(maps:without([atom_to_binary(K) || K <- FileFields], Named)),
+            canonical(maps:without([atom_to_binary(Key) || Key <- FileFields], Named)),
             BaseOptions,
             PublicMode
         ),
         Prepared =
             case {Mode, maps:get(response_mode, Prepared0)} of
                 {file_bytes, binary} -> Prepared0#{response_mode := media_bytes};
-                {file_bytes, {K, binary}} -> Prepared0#{response_mode := {K, media_bytes}};
+                {file_bytes, {Key, binary}} -> Prepared0#{response_mode := {Key, media_bytes}};
                 _ -> Prepared0
             end,
         Data = canonical(maps:get(json, Prepared)),
         Sources = lists:flatmap(
-            fun(K) ->
-                extract(K, maps:get(atom_to_binary(K), Named, omit))
+            fun(Key) ->
+                extract(Key, maps:get(atom_to_binary(Key), Named, omit))
             end,
             FileFields
         ),
         %% A JSON reference is not a file; retain its field in form data.
         References = maps:from_list([
-            {atom_to_binary(K), canonical(V)}
-         || K <- FileFields,
-            V <- [maps:get(atom_to_binary(K), Named, omit)],
-            is_map(V)
+            {atom_to_binary(Key), canonical(Value)}
+         || Key <- FileFields,
+            Value <- [maps:get(atom_to_binary(Key), Named, omit)],
+            is_map(Value)
         ]),
         Payload = maps:merge(References, Data),
-        H0 = maps:get(headers, Prepared),
+        InitialHeaders = maps:get(headers, Prepared),
         Headers =
             case Mode of
                 file_bytes ->
@@ -1499,17 +1534,17 @@ prepare_media_request(
                         end,
                     case
                         lists:any(
-                            fun({K, _}) ->
-                                string:lowercase(K) =:= <<"accept">>
+                            fun({Key, _}) ->
+                                string:lowercase(Key) =:= <<"accept">>
                             end,
-                            H0
+                            InitialHeaders
                         )
                     of
-                        true -> H0;
-                        false -> [{<<"Accept">>, Mime} | H0]
+                        true -> InitialHeaders;
+                        false -> [{<<"Accept">>, Mime} | InitialHeaders]
                     end;
                 _ ->
-                    H0
+                    InitialHeaders
             end,
         EffectiveEncoding =
             case {Encoding, Sources} of
@@ -1527,16 +1562,18 @@ prepare_media_request(
                     };
                 json when BodyPolicy =:= always -> #{json => Payload, headers => Headers};
                 json ->
-                    case maps:get(extra_body, O, undefined) of
-                        V when V =:= undefined; V =:= null -> #{headers => Headers};
+                    case maps:get(extra_body, Options, undefined) of
+                        Value when Value =:= undefined; Value =:= null -> #{headers => Headers};
                         _ -> #{json => Payload, headers => Headers}
                     end
             end,
         Query =
             case Method of
                 get ->
-                    {ok, Q} = openai_request:merge_query(Named, maps:get(query, Prepared)),
-                    Q;
+                    {ok, PreparedQuery} = openai_request:merge_query(
+                        Named, maps:get(query, Prepared)
+                    ),
+                    PreparedQuery;
                 _ ->
                     maps:get(query, Prepared)
             end,
@@ -1544,7 +1581,7 @@ prepare_media_request(
         Opt = (maps:without([json, headers, query], Prepared))#{
             stream => Streaming, security => #{bearer_auth => true}
         },
-        Limits = maps:with([stream_limits], O),
+        Limits = maps:with([stream_limits], Options),
         {ok, Request, maps:merge(Opt, Limits)}
     catch
         throw:unsupported_option -> media_failure(unsupported_option);
@@ -1556,76 +1593,79 @@ prepare_media_request(
 path(Path, undefined) ->
     Path;
 path({Prefix, Suffix}, ID) when is_binary(ID), byte_size(ID) > 0 ->
-    {ok, E} = openai_request:escape_path_segment(ID),
-    <<Prefix/binary, E/binary, Suffix/binary>>.
+    {ok, Encoded} = openai_request:escape_path_segment(ID),
+    <<Prefix/binary, Encoded/binary, Suffix/binary>>.
 
 %% Take a named resource value out of the parameter map.
 -spec extract(atom(), media_value()) -> [{binary(), media_value()}].
-extract(_, V) when V =:= omit; V =:= undefined ->
+extract(_, Value) when Value =:= omit; Value =:= undefined ->
     [];
-extract(_, V) when is_map(V) ->
+extract(_, Value) when is_map(Value) ->
     [];
-extract(image, V) when is_list(V) ->
-    [{<<"image[]">>, X} || X <- V];
-extract(K, V) ->
-    [{atom_to_binary(K), V}].
+extract(image, Value) when is_list(Value) ->
+    [{<<"image[]">>, Image} || Image <- Value];
+extract(Key, Value) ->
+    [{atom_to_binary(Key), Value}].
 
 %% Normalize a field name for matching declared parameters.
 -spec canonical(media_value() | media_params()) -> media_value().
-canonical(M) when is_map(M) ->
+canonical(Fields) when is_map(Fields) ->
     All = maps:fold(
-        fun(K, V, A) ->
-            B =
-                case K of
-                    N when is_atom(N) -> atom_to_binary(N);
-                    N when is_binary(N) -> N
+        fun(Key, Value, Acc) ->
+            BinaryKey =
+                case Key of
+                    Name when is_atom(Name) -> atom_to_binary(Name);
+                    Name when is_binary(Name) -> Name
                 end,
-            false = maps:is_key(B, A),
-            A#{B => canonical(V)}
+            false = maps:is_key(BinaryKey, Acc),
+            Acc#{BinaryKey => canonical(Value)}
         end,
         #{},
-        M
+        Fields
     ),
     maps:filter(
-        fun(_, V) ->
-            V =/= omit andalso V =/= undefined
+        fun(_, Value) ->
+            Value =/= omit andalso Value =/= undefined
         end,
         All
     );
-canonical(L) when is_list(L) ->
-    [canonical(V) || V <- L];
-canonical(V) ->
-    V.
+canonical(Items) when is_list(Items) ->
+    [canonical(Value) || Value <- Items];
+canonical(Value) ->
+    Value.
 
 %% Choose the response decoder from the resource and requested format.
 -spec response_type(atom(), media_params()) -> {atom(), boolean()}.
-response_type(transcription, P) ->
-    case maps:get(<<"stream">>, P, false) of
+response_type(transcription, Params) ->
+    case maps:get(<<"stream">>, Params, false) of
         true ->
             {transcription_event, true};
-        V when V =:= false; V =:= null; V =:= omit; V =:= undefined ->
-            {audio_format(P), false};
+        Value when Value =:= false; Value =:= null; Value =:= omit; Value =:= undefined ->
+            {audio_format(Params), false};
         _ ->
             throw(invalid_argument)
     end;
-response_type(images_response, P) ->
-    case maps:get(<<"stream">>, P, false) of
-        true -> {image_gen_event, true};
-        V when V =:= false; V =:= null; V =:= omit; V =:= undefined -> {images_response, false};
-        _ -> throw(invalid_argument)
+response_type(images_response, Params) ->
+    case maps:get(<<"stream">>, Params, false) of
+        true ->
+            {image_gen_event, true};
+        Value when Value =:= false; Value =:= null; Value =:= omit; Value =:= undefined ->
+            {images_response, false};
+        _ ->
+            throw(invalid_argument)
     end;
-response_type(image_edit, P) ->
-    case response_type(images_response, P) of
+response_type(image_edit, Params) ->
+    case response_type(images_response, Params) of
         {image_gen_event, true} -> {image_edit_event, true};
         Other -> Other
     end;
-response_type(M, _) ->
-    {M, false}.
+response_type(Mode, _) ->
+    {Mode, false}.
 
 %% Resolve the transcription format used for response decoding.
 -spec audio_format(media_params()) -> atom().
-audio_format(P) ->
-    case maps:get(<<"response_format">>, P, undefined) of
+audio_format(Params) ->
+    case maps:get(<<"response_format">>, Params, undefined) of
         <<"text">> -> text;
         <<"srt">> -> text;
         <<"vtt">> -> text;
@@ -1637,8 +1677,8 @@ audio_format(P) ->
 %% Return the media-specific validation failure.
 -spec media_failure(invalid_argument | unsupported_option) ->
     {error, #{kind := invalid_argument | unsupported_option, message := <<_:240>>}}.
-media_failure(K) ->
-    {error, #{kind => K, message => <<"Invalid media resource request">>}}.
+media_failure(Kind) ->
+    {error, #{kind => Kind, message => <<"Invalid media resource request">>}}.
 
 %% Fixed-representation workflow steps must not inherit caller raw selection.
 %% Keep invalid headers intact for the normal endpoint validation/error path.

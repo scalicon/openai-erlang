@@ -29,20 +29,20 @@
 request(Client, Kind, Params, Options) when is_map(Params), is_map(Options) ->
     case prepare(Kind, Params, Options) of
         {ok, Path, Prepared, Cast, Wrapper, Context} ->
-            Parser = fun(R) ->
-                parse(R, Context)
+            Parser = fun(Response) ->
+                parse(Response, Context)
             end,
             case Wrapper of
                 normal ->
                     case openai:post(Client, Path, Prepared) of
-                        {ok, R} ->
-                            case openai_response:is_raw(R) of
+                        {ok, Response} ->
+                            case openai_response:is_raw(Response) of
                                 true ->
                                     openai_body:cached(
-                                        R, Cast, Parser, maps:get(body_limits, Prepared, #{})
+                                        Response, Cast, Parser, maps:get(body_limits, Prepared, #{})
                                     );
                                 false ->
-                                    Parser(R)
+                                    Parser(Response)
                             end;
                         Error ->
                             Error
@@ -68,15 +68,15 @@ request(Client, Kind, Params, Options) when is_map(Params), is_map(Options) ->
                     case
                         openai_body:open(Client, Request, BodyOptions, {structured, Cast, Parser})
                     of
-                        {ok, B} when Wrapper =:= raw ->
-                            case openai_body:read(B) of
+                        {ok, Body} when Wrapper =:= raw ->
+                            case openai_body:read(Body) of
                                 {ok, _} ->
-                                    case openai_body:close(B) of
-                                        ok -> {ok, B};
-                                        Error -> release_error(B, Error)
+                                    case openai_body:close(Body) of
+                                        ok -> {ok, Body};
+                                        Error -> release_error(Body, Error)
                                     end;
                                 Error ->
-                                    release_error(B, Error)
+                                    release_error(Body, Error)
                             end;
                         Result ->
                             Result
@@ -90,8 +90,8 @@ request(_, _, _, _) ->
 
 %% Release resources acquired before parsing failed.
 -spec release_error(openai_body:body(), {error, openai:error()}) -> {error, openai:error()}.
-release_error(B, Error) ->
-    case openai_body:release(B) of
+release_error(Body, Error) ->
+    case openai_body:release(Body) of
         ok -> Error;
         Cleanup -> Cleanup
     end.
@@ -104,7 +104,7 @@ release_error(B, Error) ->
 prepare(Kind, Params, Options) ->
     try
         true = openai_body:valid_limits(maps:get(body_limits, Options, #{})),
-        P = named(Params),
+        NamedParams = named(Params),
         Cast =
             case Kind of
                 chat -> chat_completion;
@@ -123,14 +123,14 @@ prepare(Kind, Params, Options) ->
                 {body, ParsedCast} when Kind =:= chat -> body;
                 _ -> throw(unsupported_option)
             end,
-        {Wire, Context} = context(Kind, P, Options),
-        {PreparedWire, O} =
+        {Wire, Context} = context(Kind, NamedParams, Options),
+        {PreparedWire, RequestOptions} =
             case {Kind, maps:find(verbosity, Wire)} of
-                {responses, {ok, V}} when V =/= omit, V =/= undefined ->
+                {responses, {ok, Value}} when Value =/= omit, Value =/= undefined ->
                     Extra = optional(maps:get(extra_body, Options, undefined), #{}),
                     {maps:remove(verbosity, Wire), Options#{
                         response_mode => Cast,
-                        extra_body => maps:merge(#{<<"verbosity">> => V}, Extra)
+                        extra_body => maps:merge(#{<<"verbosity">> => Value}, Extra)
                     }};
                 {responses, {ok, _}} ->
                     {maps:remove(verbosity, Wire), Options#{response_mode => Cast}};
@@ -140,13 +140,13 @@ prepare(Kind, Params, Options) ->
         Prepared =
             case Kind of
                 chat ->
-                    openai_chat_completions:prepare(PreparedWire, O, create);
+                    openai_chat_completions:prepare(PreparedWire, RequestOptions, create);
                 responses ->
-                    {Body, Options1} = wire_history(PreparedWire, O),
+                    {Body, Options1} = wire_history(PreparedWire, RequestOptions),
                     openai_responses:prepare_body(Body, Options1, responses)
             end,
         case Prepared of
-            {ok, Q} ->
+            {ok, Query} ->
                 Path =
                     case Kind of
                         chat -> <<"/chat/completions">>;
@@ -162,13 +162,13 @@ prepare(Kind, Params, Options) ->
                             body -> [{<<"X-Stainless-Raw-Response">>, <<"stream">>}];
                             _ -> []
                         end,
-                H0 = openai_headers:merge_defaults(
-                    DefaultHeaders, maps:get(headers, Q)
+                InitialHeaders = openai_headers:merge_defaults(
+                    DefaultHeaders, maps:get(headers, Query)
                 ),
-                H =
+                Headers =
                     case Wrapper of
                         normal ->
-                            H0;
+                            InitialHeaders;
                         _ ->
                             Marker =
                                 case Wrapper of
@@ -176,95 +176,95 @@ prepare(Kind, Params, Options) ->
                                     body -> <<"stream">>
                                 end,
                             %% Wrapper selection overrides its canonical marker, as in reference decorators.
-                            lists:keydelete(<<"X-Stainless-Raw-Response">>, 1, H0) ++
+                            lists:keydelete(<<"X-Stainless-Raw-Response">>, 1, InitialHeaders) ++
                                 [{<<"X-Stainless-Raw-Response">>, Marker}]
                     end,
-                ok = openai_request:validate_headers(H),
+                ok = openai_request:validate_headers(Headers),
                 %% Reference parse is buffered even when Responses wire stream=true.
-                {ok, Path, Q#{headers := H, stream := false}, Cast, Wrapper, Context};
+                {ok, Path, Query#{headers := Headers, stream := false}, Cast, Wrapper, Context};
             Error ->
                 Error
         end
     catch
-        throw:K when K =:= invalid_argument; K =:= unsupported_option -> failure(K);
+        throw:Key when Key =:= invalid_argument; Key =:= unsupported_option -> failure(Key);
         _:_ -> failure(invalid_argument)
     end.
 
 %% Check whether the supplied definition provides a name.
 -spec named(#{atom() => term()}) -> map().
-named(P) ->
+named(Params) ->
     maps:fold(
-        fun(K, V, A) ->
+        fun(FieldKey, Value, Acc) ->
             Key =
-                case K of
-                    X when is_atom(X) -> X;
-                    X when is_binary(X) -> binary_to_existing_atom(X);
+                case FieldKey of
+                    AtomKey when is_atom(AtomKey) -> AtomKey;
+                    AtomKey when is_binary(AtomKey) -> binary_to_existing_atom(AtomKey);
                     _ -> throw(invalid_argument)
                 end,
-            true = not maps:is_key(Key, A),
-            A#{Key => V}
+            true = not maps:is_key(Key, Acc),
+            Acc#{Key => Value}
         end,
         #{},
-        P
+        Params
     ).
 
 %% Retain the selected tools and output parser for response handling.
 -spec context(chat | responses, map(), map()) -> {map(), context()}.
-context(chat, P, _) ->
-    true = not maps:is_key(stream, P),
-    Format = maps:get(response_format, P, undefined),
-    {WireFormat, F} =
+context(chat, Params, _) ->
+    true = not maps:is_key(stream, Params),
+    Format = maps:get(response_format, Params, undefined),
+    {WireFormat, Parser} =
         case Format of
-            {typed, D} -> {format(D, chat), descriptor(D)};
-            V when is_map(V); V =:= undefined; V =:= omit -> {Format, undefined};
+            {typed, Descriptor} -> {format(Descriptor, chat), descriptor(Descriptor)};
+            Value when is_map(Value); Value =:= undefined; Value =:= omit -> {Format, undefined};
             _ -> throw(invalid_argument)
         end,
-    Tools = tools(maps:get(tools, P, undefined)),
+    Tools = tools(maps:get(tools, Params, undefined)),
     true = is_list(Tools),
     lists:foreach(
-        fun(T) ->
-            true = maps:get(<<"type">>, T) =:= <<"function">>,
-            true = maps:get(<<"strict">>, maps:get(<<"function">>, T), false) =:= true
+        fun(Tool) ->
+            true = maps:get(<<"type">>, Tool) =:= <<"function">>,
+            true = maps:get(<<"strict">>, maps:get(<<"function">>, Tool), false) =:= true
         end,
         Tools
     ),
-    W =
-        case maps:is_key(response_format, P) of
-            true -> P#{response_format := WireFormat};
-            false -> P
+    Fields =
+        case maps:is_key(response_format, Params) of
+            true -> Params#{response_format := WireFormat};
+            false -> Params
         end,
-    {wire_tools(W#{stream => false}), #{kind => chat, parser => F, tools => Tools}};
-context(responses, P, Options) ->
-    D = maps:get(text_format, P, undefined),
-    F0 =
-        case D of
+    {wire_tools(Fields#{stream => false}), #{kind => chat, parser => Parser, tools => Tools}};
+context(responses, Params, Options) ->
+    Descriptor = maps:get(text_format, Params, undefined),
+    DescriptorParser =
+        case Descriptor of
             undefined -> undefined;
             omit -> undefined;
-            _ -> descriptor(D)
+            _ -> descriptor(Descriptor)
         end,
-    Text = optional(maps:get(text, P, undefined), #{}),
+    Text = optional(maps:get(text, Params, undefined), #{}),
     true = is_map(Text),
-    true = F0 =:= undefined orelse not maps:is_key(<<"format">>, Text),
-    Text1 =
-        case F0 of
+    true = DescriptorParser =:= undefined orelse not maps:is_key(<<"format">>, Text),
+    PreparedText =
+        case DescriptorParser of
             undefined -> Text;
-            _ -> Text#{<<"format">> => format(D, responses)}
+            _ -> Text#{<<"format">> => format(Descriptor, responses)}
         end,
-    W0 = maps:without([text_format, output_parser], P),
-    W =
-        case F0 of
-            undefined -> W0;
-            _ -> W0#{text => Text1}
+    InitialFields = maps:without([text_format, output_parser], Params),
+    Fields =
+        case DescriptorParser of
+            undefined -> InitialFields;
+            _ -> InitialFields#{text => PreparedText}
         end,
-    Override = maps:get(output_parser, P, undefined),
+    Override = maps:get(output_parser, Params, undefined),
     true = Override =:= undefined orelse Override =:= null orelse is_function(Override, 1),
     Extra = optional(maps:get(extra_body, Options, undefined), #{}),
-    Input = maps:get(<<"input">>, Extra, maps:get(input, P, undefined)),
-    F = select_parser(Input, Text1, F0, Override),
-    Tools = effective_tools(Input, Extra, maps:get(tools, P, undefined)),
+    Input = maps:get(<<"input">>, Extra, maps:get(input, Params, undefined)),
+    Parser = select_parser(Input, PreparedText, DescriptorParser, Override),
+    Tools = effective_tools(Input, Extra, maps:get(tools, Params, undefined)),
     true = is_list(Tools),
     lists:foreach(fun response_tool/1, Tools),
-    {wire_tools(W), #{kind => responses, parser => F, tools => Tools}}.
+    {wire_tools(Fields), #{kind => responses, parser => Parser, tools => Tools}}.
 
 %% Removal changes selection but keeps definitions available for later references.
 -doc "Resolve tool declarations after request overrides.".
@@ -281,7 +281,11 @@ effective_tools(Input, Extra, Initial) ->
         [] ->
             Base;
         _ ->
-            Start = lists:foldl(fun(T, S) -> select_tool(declare, T, S) end, {#{}, #{}, #{}}, Base),
+            Start = lists:foldl(
+                fun(Tool, CurrentSelection) -> select_tool(declare, Tool, CurrentSelection) end,
+                {#{}, #{}, #{}},
+                Base
+            ),
             {Known, Active, Members} = lists:foldl(fun apply_change/2, Start, Changes),
             maps:values(
                 maps:fold(
@@ -289,9 +293,9 @@ effective_tools(Input, Extra, Initial) ->
                         Group = maps:get(Key, Known),
                         Default = maps:is_key(Key, Active),
                         Selected = [
-                            T
-                         || T <- maps:get(<<"tools">>, Group, []),
-                            maps:get(maps:get(<<"name">>, T, undefined), Selection, Default)
+                            Tool
+                         || Tool <- maps:get(<<"tools">>, Group, []),
+                            maps:get(maps:get(<<"name">>, Tool, undefined), Selection, Default)
                         ],
                         Acc#{Key => Group#{<<"tools">> => Selected}}
                     end,
@@ -304,15 +308,15 @@ effective_tools(Input, Extra, Initial) ->
 %% Extract changes that affect the tools available to the parser.
 -spec tool_changes(openai_request:json_value() | undefined) -> [{declare | binary(), [map()]}].
 tool_changes(#{
-    <<"type">> := <<"additional_tools">>, <<"role">> := <<"developer">>, <<"tools">> := Ts
-}) when is_list(Ts) ->
-    [{declare, Ts}];
+    <<"type">> := <<"additional_tools">>, <<"role">> := <<"developer">>, <<"tools">> := ToolEntries
+}) when is_list(ToolEntries) ->
+    [{declare, ToolEntries}];
 tool_changes(#{<<"type">> := <<"configuration_update">>, <<"tools">> := Ops}) when is_map(Ops) ->
     [
-        {Op, Ts}
+        {Op, ToolEntries}
      || Op <- [<<"remove">>, <<"add">>, <<"replace">>],
-        Ts <- [maps:get(Op, Ops, undefined)],
-        is_list(Ts)
+        ToolEntries <- [maps:get(Op, Ops, undefined)],
+        is_list(ToolEntries)
     ];
 tool_changes(_) ->
     [].
@@ -327,11 +331,11 @@ apply_change({Op, Entries}, {Known, _, _} = State) ->
         end,
     lists:foldl(
         fun
-            (Entry, S) when Op =:= <<"remove">> -> select_tool(remove, Entry, S);
-            (Entry, S) when Op =:= declare -> select_tool(declare, Entry, S);
-            (#{<<"definition">> := T}, S) -> select_tool(declare, T, S);
-            (#{<<"reference">> := T}, S) -> select_tool(enable, T, S);
-            (_, S) -> S
+            (Entry, Selection) when Op =:= <<"remove">> -> select_tool(remove, Entry, Selection);
+            (Entry, Selection) when Op =:= declare -> select_tool(declare, Entry, Selection);
+            (#{<<"definition">> := Tool}, Selection) -> select_tool(declare, Tool, Selection);
+            (#{<<"reference">> := Tool}, Selection) -> select_tool(enable, Tool, Selection);
+            (_, Selection) -> Selection
         end,
         Start,
         Entries
@@ -340,40 +344,48 @@ apply_change({Op, Entries}, {Known, _, _} = State) ->
 %% Select a parser for the tool identified by this request.
 -spec select_tool(declare | enable | remove, map(), {map(), map(), map()}) -> {map(), map(), map()}.
 select_tool(
-    Op, #{<<"type">> := <<"function">>, <<"namespace">> := NS, <<"name">> := N}, {K, A, M} = S
+    Op,
+    #{<<"type">> := <<"function">>, <<"namespace">> := NS, <<"name">> := Name},
+    {Kind, Available, Selected} = Selection
 ) when is_binary(NS) ->
     Key = {<<"namespace">>, NS},
-    case maps:is_key(Key, K) of
-        true -> {K, A, M#{Key => (maps:get(Key, M, #{}))#{N => Op =/= remove}}};
-        false -> S
+    case maps:is_key(Key, Kind) of
+        true ->
+            {Kind, Available, Selected#{
+                Key => (maps:get(Key, Selected, #{}))#{Name => Op =/= remove}
+            }};
+        false ->
+            Selection
     end;
-select_tool(Op, #{<<"type">> := Type, <<"name">> := N} = Tool, {K, A, M} = S) when
-    is_binary(N), (Type =:= <<"function">> orelse Type =:= <<"namespace">>)
+select_tool(
+    Op, #{<<"type">> := Type, <<"name">> := Name} = Tool, {Kind, Available, Selected} = Selection
+) when
+    is_binary(Name), (Type =:= <<"function">> orelse Type =:= <<"namespace">>)
 ->
-    Key = {Type, N},
-    Rest = maps:remove(Key, M),
+    Key = {Type, Name},
+    Rest = maps:remove(Key, Selected),
     case Op of
-        remove -> {K, maps:remove(Key, A), Rest};
-        declare -> {K#{Key => Tool}, A#{Key => Tool}, Rest};
-        enable when is_map_key(Key, K) -> {K, A#{Key => maps:get(Key, K)}, Rest};
-        enable -> S
+        remove -> {Kind, maps:remove(Key, Available), Rest};
+        declare -> {Kind#{Key => Tool}, Available#{Key => Tool}, Rest};
+        enable when is_map_key(Key, Kind) -> {Kind, Available#{Key => maps:get(Key, Kind)}, Rest};
+        enable -> Selection
     end;
-select_tool(_, _, S) ->
-    S.
+select_tool(_, _, Selection) ->
+    Selection.
 
 %% Read an optional parsing parameter using its default.
 -spec optional(Value | undefined | omit, [] | #{}) -> Value | [] | #{}.
-optional(V, D) when V =:= undefined; V =:= omit; V =:= null ->
-    D;
-optional(V, _) ->
-    V.
+optional(Value, Default) when Value =:= undefined; Value =:= omit; Value =:= null ->
+    Default;
+optional(Value, _) ->
+    Value.
 
 %% Normalize the collection of registered tool parsers.
 -spec tools(omit | undefined | maybe_improper_list()) -> maybe_improper_list().
-tools(V) when V =:= undefined; V =:= omit ->
+tools(Value) when Value =:= undefined; Value =:= omit ->
     [];
-tools(V) when is_list(V) ->
-    V;
+tools(Value) when is_list(Value) ->
+    Value;
 tools(_) ->
     throw(invalid_argument).
 
@@ -381,50 +393,54 @@ tools(_) ->
 -spec response_tool(#{term() => term()}) -> ok.
 response_tool(#{<<"type">> := <<"function">>, <<"function">> := _}) ->
     throw(unsupported_option);
-response_tool(#{<<"type">> := <<"namespace">>, <<"tools">> := Ts}) when is_list(Ts) ->
-    lists:foreach(fun response_tool/1, Ts);
-response_tool(T) when is_map(T) ->
+response_tool(#{<<"type">> := <<"namespace">>, <<"tools">> := ToolEntries}) when
+    is_list(ToolEntries)
+->
+    lists:foreach(fun response_tool/1, ToolEntries);
+response_tool(Tool) when is_map(Tool) ->
     ok;
 response_tool(_) ->
     throw(invalid_argument).
 
 %% Separate a parser callback from its wire declaration.
 -spec descriptor(descriptor()) -> validator().
-descriptor(#{name := N, schema := S, parse := F} = D) when
-    is_binary(N), is_map(S), is_function(F, 1), map_size(D) =:= 3
+descriptor(#{name := Name, schema := Schema, parse := Parser} = Descriptor) when
+    is_binary(Name), is_map(Schema), is_function(Parser, 1), map_size(Descriptor) =:= 3
 ->
-    F;
+    Parser;
 descriptor(_) ->
     throw(invalid_argument).
 
 %% Normalize the requested structured output format.
 -spec format(descriptor(), chat | responses) -> #{binary() => term()}.
-format(D, Kind) ->
-    _ = descriptor(D),
-    F = #{
-        <<"name">> => maps:get(name, D), <<"schema">> => maps:get(schema, D), <<"strict">> => true
+format(Descriptor, Kind) ->
+    _ = descriptor(Descriptor),
+    Format = #{
+        <<"name">> => maps:get(name, Descriptor),
+        <<"schema">> => maps:get(schema, Descriptor),
+        <<"strict">> => true
     },
     case Kind of
-        chat -> #{<<"type">> => <<"json_schema">>, <<"json_schema">> => F};
-        responses -> F#{<<"type">> => <<"json_schema">>}
+        chat -> #{<<"type">> => <<"json_schema">>, <<"json_schema">> => Format};
+        responses -> Format#{<<"type">> => <<"json_schema">>}
     end.
 
 %% Resolve the effective parser after applying request options.
 -spec select_parser(term(), term(), undefined | validator(), term()) -> undefined | validator().
 select_parser(_, _, _, null) ->
     undefined;
-select_parser(Input, Text, F, Override) ->
+select_parser(Input, Text, Parser, Override) ->
     Update = last_format(Input),
     case Update of
         #{<<"type">> := <<"text">>} ->
             true = Override =:= undefined,
             undefined;
-        U when is_map(U), F =/= undefined, Override =:= undefined ->
-            true = U =:= maps:get(<<"format">>, Text, undefined),
-            F;
+        UserFormat when is_map(UserFormat), Parser =/= undefined, Override =:= undefined ->
+            true = UserFormat =:= maps:get(<<"format">>, Text, undefined),
+            Parser;
         _ ->
             case Override of
-                undefined -> F;
+                undefined -> Parser;
                 _ -> Override
             end
     end.
@@ -435,11 +451,15 @@ last_format(Input) when is_list(Input) ->
     lists:foldl(
         fun
             (
-                #{<<"type">> := <<"configuration_update">>, <<"text">> := #{<<"format">> := F}}, _
-            ) when is_map(F) ->
-                F;
-            (_, A) ->
-                A
+                #{
+                    <<"type">> := <<"configuration_update">>,
+                    <<"text">> := #{<<"format">> := ConfiguredFormat}
+                },
+                _
+            ) when is_map(ConfiguredFormat) ->
+                ConfiguredFormat;
+            (_, Acc) ->
+                Acc
         end,
         undefined,
         Input
@@ -454,8 +474,8 @@ wire_history(Params, Options) ->
     Clean =
         case Options of
             #{extra_body := Extra} when is_map(Extra) ->
-                E = clean_list(<<"tools">>, Extra, fun wire_tool/1),
-                Options#{extra_body := clean_list(<<"input">>, E, fun wire_item/1)};
+                Entries = clean_list(<<"tools">>, Extra, fun wire_tool/1),
+                Options#{extra_body := clean_list(<<"input">>, Entries, fun wire_item/1)};
             _ ->
                 Options
         end,
@@ -486,25 +506,27 @@ wire_item(Item) ->
 
 %% Build the tool list sent to the service.
 -spec wire_tools(#{term() => term()}) -> map().
-wire_tools(P) ->
-    case maps:find(tools, P) of
-        {ok, Ts} when is_list(Ts) -> P#{tools := [wire_tool(T) || T <- Ts]};
-        _ -> P
+wire_tools(Params) ->
+    case maps:find(tools, Params) of
+        {ok, ToolEntries} when is_list(ToolEntries) ->
+            Params#{tools := [wire_tool(Tool) || Tool <- ToolEntries]};
+        _ ->
+            Params
     end.
 
 %% Remove local parser metadata from a tool definition.
 -spec wire_tool(#{term() => term()}) -> map().
-wire_tool(T) when is_map(T) ->
-    case maps:find(parse, T) of
-        {ok, F} -> true = is_function(F, 1);
+wire_tool(Tool) when is_map(Tool) ->
+    case maps:find(parse, Tool) of
+        {ok, Parser} -> true = is_function(Parser, 1);
         error -> ok
     end,
-    W = maps:remove(parse, T),
-    case W of
-        #{<<"type">> := <<"namespace">>, <<"tools">> := Ts} ->
-            W#{<<"tools">> := [wire_tool(X) || X <- Ts]};
+    Fields = maps:remove(parse, Tool),
+    case Fields of
+        #{<<"type">> := <<"namespace">>, <<"tools">> := ToolEntries} ->
+            Fields#{<<"tools">> := [wire_tool(Item) || Item <- ToolEntries]};
         _ ->
-            W
+            Fields
     end;
 wire_tool(_) ->
     throw(invalid_argument).
@@ -512,74 +534,76 @@ wire_tool(_) ->
 %% Apply the configured output and argument parsers to a response.
 -spec parse(openai_response:response(), context()) ->
     {ok, openai_response:response()} | {error, openai:error()}.
-parse(R, Context) ->
+parse(Response, Context) ->
     try
         %% Read unprojected JSON, not model-coerced data. Retain original R unchanged.
-        Data = openai_response:source_data(R),
+        Data = openai_response:source_data(Response),
         true = is_map(Data),
         Values =
             case maps:get(kind, Context) of
                 chat -> chat_values(Data, Context);
                 responses -> response_values(Data, Context)
             end,
-        openai_response:with_parsed(R, Values)
+        openai_response:with_parsed(Response, Values)
     catch
         throw:Finish when
             Finish =:= length_finish_reason; Finish =:= content_filter_finish_reason
         ->
-            {error, E} = failure(Finish),
-            {error, E#{completion => R}};
-        throw:K when
-            K =:= validator_failed;
-            K =:= invalid_response
+            {error, Error} = failure(Finish),
+            {error, Error#{completion => Response}};
+        throw:Key when
+            Key =:= validator_failed;
+            Key =:= invalid_response
         ->
-            failure(K);
+            failure(Key);
         _:_ ->
             failure(invalid_response)
     end.
 
 %% Attach parsed values to chat choices and their tool calls.
 -spec chat_values(map(), context()) -> [parsed_field()].
-chat_values(#{<<"choices">> := Choices}, C) when is_list(Choices) ->
+chat_values(#{<<"choices">> := Choices}, Context) when is_list(Choices) ->
     lists:append(
         indexed(
-            fun(Choice, I) ->
+            fun(Choice, ChoiceIndex) ->
                 case maps:get(<<"finish_reason">>, Choice, null) of
                     <<"length">> -> throw(length_finish_reason);
                     <<"content_filter">> -> throw(content_filter_finish_reason);
                     _ -> ok
                 end,
-                M = maps:get(<<"message">>, Choice),
-                Path = [<<"choices">>, I, <<"message">>],
-                Content = maps:get(<<"content">>, M, null),
+                Message = maps:get(<<"message">>, Choice),
+                Path = [<<"choices">>, ChoiceIndex, <<"message">>],
+                Content = maps:get(<<"content">>, Message, null),
                 Parsed =
-                    case truthy(Content) andalso not truthy(maps:get(<<"refusal">>, M, null)) of
-                        true -> validate(maps:get(parser, C), Content);
+                    case
+                        truthy(Content) andalso not truthy(maps:get(<<"refusal">>, Message, null))
+                    of
+                        true -> validate(maps:get(parser, Context), Content);
                         false -> null
                     end,
                 [{Path ++ [<<"content">>], Parsed}] ++
                     lists:append(
                         indexed(
-                            fun(T, J) ->
-                                case T of
-                                    #{<<"type">> := <<"function">>, <<"function">> := F} ->
+                            fun(Tool, ToolIndex) ->
+                                case Tool of
+                                    #{<<"type">> := <<"function">>, <<"function">> := Function} ->
                                         [
                                             {
                                                 Path ++
                                                     [
                                                         <<"tool_calls">>,
-                                                        J,
+                                                        ToolIndex,
                                                         <<"function">>,
                                                         <<"arguments">>
                                                     ],
-                                                tool(F, null, C)
+                                                tool(Function, null, Context)
                                             }
                                         ];
                                     _ ->
                                         []
                                 end
                             end,
-                            optional(maps:get(<<"tool_calls">>, M, null), [])
+                            optional(maps:get(<<"tool_calls">>, Message, null), [])
                         )
                     )
             end,
@@ -591,27 +615,30 @@ chat_values(_, _) ->
 
 %% Attach parsed values to Responses output items.
 -spec response_values(map(), context()) -> [parsed_field()].
-response_values(#{<<"output">> := Output}, C) when is_list(Output) ->
+response_values(#{<<"output">> := Output}, Context) when is_list(Output) ->
     lists:append(
         indexed(
-            fun(Item, I) ->
-                Path = [<<"output">>, I],
+            fun(Item, OutputIndex) ->
+                Path = [<<"output">>, OutputIndex],
                 case Item of
                     #{<<"type">> := <<"message">>, <<"content">> := Parts} ->
                         lists:append(
                             indexed(
                                 fun
-                                    (#{<<"type">> := <<"output_text">>, <<"text">> := Text}, J) ->
-                                        V =
+                                    (
+                                        #{<<"type">> := <<"output_text">>, <<"text">> := Text},
+                                        PartIndex
+                                    ) ->
+                                        Value =
                                             case maps:get(<<"phase">>, Item, null) of
                                                 Phase when
                                                     Phase =:= null; Phase =:= <<"final_answer">>
                                                 ->
-                                                    validate(maps:get(parser, C), Text);
+                                                    validate(maps:get(parser, Context), Text);
                                                 _ ->
                                                     null
                                             end,
-                                        [{Path ++ [<<"content">>, J, <<"text">>], V}];
+                                        [{Path ++ [<<"content">>, PartIndex, <<"text">>], Value}];
                                     (_, _) ->
                                         []
                                 end,
@@ -622,7 +649,7 @@ response_values(#{<<"output">> := Output}, C) when is_list(Output) ->
                         [
                             {
                                 Path ++ [<<"arguments">>],
-                                tool(Item, maps:get(<<"namespace">>, Item, null), C)
+                                tool(Item, maps:get(<<"namespace">>, Item, null), Context)
                             }
                         ];
                     _ ->
@@ -637,31 +664,32 @@ response_values(_, _) ->
 
 %% Parse tool arguments using the matching registration.
 -spec tool(map(), null | binary() | undefined, context()) -> openai_partial_json:value().
-tool(F, Namespace, C) ->
-    Name = maps:get(<<"name">>, F),
-    Tools = maps:get(tools, C),
-    T =
-        case maps:get(kind, C) of
+tool(Function, Namespace, Context) ->
+    Name = maps:get(<<"name">>, Function),
+    Tools = maps:get(tools, Context),
+    Tool =
+        case maps:get(kind, Context) of
             chat ->
                 first([
-                    X
-                 || X <- Tools,
-                    maps:get(<<"name">>, maps:get(<<"function">>, X, #{}), undefined) =:= Name
+                    Candidate
+                 || Candidate <- Tools,
+                    maps:get(<<"name">>, maps:get(<<"function">>, Candidate, #{}), undefined) =:=
+                        Name
                 ]);
             responses ->
                 find_tool(Tools, Name, Namespace)
         end,
-    case T of
+    case Tool of
         undefined ->
             null;
         #{parse := Parser} ->
-            validate(Parser, maps:get(<<"arguments">>, F));
+            validate(Parser, maps:get(<<"arguments">>, Function));
         _ ->
-            Def = maps:get(<<"function">>, T, T),
+            Def = maps:get(<<"function">>, Tool, Tool),
             case truthy(maps:get(<<"strict">>, Def, false)) of
                 true ->
-                    case openai_partial_json:decode(maps:get(<<"arguments">>, F)) of
-                        {ok, V} -> V;
+                    case openai_partial_json:decode(maps:get(<<"arguments">>, Function)) of
+                        {ok, Value} -> Value;
                         _ -> throw(invalid_response)
                     end;
                 false ->
@@ -673,25 +701,25 @@ tool(F, Namespace, C) ->
 -spec find_tool([map()], binary(), binary() | undefined | null) -> undefined | map().
 find_tool(Tools, Name, Namespace) ->
     Nested = [
-        T
-     || T <- Tools,
-        maps:get(<<"type">>, T, undefined) =:= <<"namespace">>,
-        maps:get(<<"name">>, T, undefined) =:= Namespace
+        Tool
+     || Tool <- Tools,
+        maps:get(<<"type">>, Tool, undefined) =:= <<"namespace">>,
+        maps:get(<<"name">>, Tool, undefined) =:= Namespace
     ],
     case Nested of
-        [T | _] when Namespace =/= null ->
+        [Tool | _] when Namespace =/= null ->
             first([
-                X
-             || X <- maps:get(<<"tools">>, T),
-                maps:get(<<"type">>, X, undefined) =:= <<"function">>,
-                maps:get(<<"name">>, X, undefined) =:= Name
+                Candidate
+             || Candidate <- maps:get(<<"tools">>, Tool),
+                maps:get(<<"type">>, Candidate, undefined) =:= <<"function">>,
+                maps:get(<<"name">>, Candidate, undefined) =:= Name
             ]);
         _ when Namespace =:= null; Namespace =:= Name ->
             first([
-                T
-             || T <- Tools,
-                maps:get(<<"type">>, T, undefined) =:= <<"function">>,
-                maps:get(<<"name">>, T, undefined) =:= Name
+                Tool
+             || Tool <- Tools,
+                maps:get(<<"type">>, Tool, undefined) =:= <<"function">>,
+                maps:get(<<"name">>, Tool, undefined) =:= Name
             ]);
         _ ->
             undefined
@@ -699,29 +727,29 @@ find_tool(Tools, Name, Namespace) ->
 
 %% Select the first available value from the supplied candidates.
 -spec first([map()]) -> undefined | map().
-first([T | _]) ->
-    T;
+first([Tool | _]) ->
+    Tool;
 first([]) ->
     undefined.
 
 %% Associate parsed values with their original positions.
 -spec indexed(fun((term(), non_neg_integer()) -> [parsed_field()]), [term()]) -> [[parsed_field()]].
-indexed(F, List) ->
-    [F(V, I) || {V, I} <- lists:zip(List, lists:seq(0, length(List) - 1))].
+indexed(Callback, List) ->
+    [Callback(Value, Index) || {Value, Index} <- lists:zip(List, lists:seq(0, length(List) - 1))].
 
 %% Validate a parsed value against its declared representation.
 -spec validate(undefined | validator(), binary()) -> openai_partial_json:value().
 validate(undefined, _) ->
     null;
-validate(F, B) when is_binary(B) ->
+validate(Parser, Bytes) when is_binary(Bytes) ->
     try
-        V =
-            case F(B) of
-                {ok, X} -> X;
+        Value =
+            case Parser(Bytes) of
+                {ok, Parsed} -> Parsed;
                 _ -> throw(validator_failed)
             end,
-        true = json_value(V),
-        V
+        true = json_value(Value),
+        Value
     catch
         _:_ -> throw(validator_failed)
     end;
@@ -730,35 +758,35 @@ validate(_, _) ->
 
 %% Check the supported JSON value shapes.
 -spec json_value(term()) -> boolean().
-json_value(V) when is_binary(V) ->
-    utf8(V);
-json_value(V) when
-    is_integer(V);
-    is_float(V);
-    V =:= null;
-    V =:= true;
-    V =:= false;
-    V =:= json_nan;
-    V =:= json_positive_infinity;
-    V =:= json_negative_infinity
+json_value(Value) when is_binary(Value) ->
+    utf8(Value);
+json_value(Value) when
+    is_integer(Value);
+    is_float(Value);
+    Value =:= null;
+    Value =:= true;
+    Value =:= false;
+    Value =:= json_nan;
+    Value =:= json_positive_infinity;
+    Value =:= json_negative_infinity
 ->
     true;
-json_value(V) when is_list(V) ->
-    lists:all(fun json_value/1, V);
-json_value(V) when is_map(V) ->
+json_value(Value) when is_list(Value) ->
+    lists:all(fun json_value/1, Value);
+json_value(Value) when is_map(Value) ->
     lists:all(
-        fun({K, X}) ->
-            is_binary(K) andalso utf8(K) andalso json_value(X)
+        fun({Key, Item}) ->
+            is_binary(Key) andalso utf8(Key) andalso json_value(Item)
         end,
-        maps:to_list(V)
+        maps:to_list(Value)
     );
 json_value(_) ->
     false.
 
 %% Require valid UTF-8 for a JSON string.
 -spec utf8(unicode:chardata()) -> boolean().
-utf8(B) ->
-    is_binary(unicode:characters_to_binary(B, utf8, utf8)).
+utf8(Bytes) ->
+    is_binary(unicode:characters_to_binary(Bytes, utf8, utf8)).
 
 %% Reject values that cannot be represented in the JSON payload.
 -doc false.
@@ -768,9 +796,16 @@ validate_json_value(Value) ->
 
 %% Interpret optional parsing flags using the supported truth values.
 -spec truthy(openai_partial_json:value() | undefined) -> boolean().
-truthy(V) when V =:= null; V =:= false; V =:= undefined; V =:= <<>>; V =:= []; V =:= #{} ->
+truthy(Value) when
+    Value =:= null;
+    Value =:= false;
+    Value =:= undefined;
+    Value =:= <<>>;
+    Value =:= [];
+    Value =:= #{}
+->
     false;
-truthy(V) when is_number(V), V == 0 ->
+truthy(Value) when is_number(Value), Value == 0 ->
     false;
 truthy(_) ->
     true.
@@ -794,5 +829,5 @@ truthy(_) ->
             | validator_failed,
         message := <<_:200>>
     }}.
-failure(K) ->
-    {error, #{kind => K, message => <<"Structured parsing failed">>}}.
+failure(Kind) ->
+    {error, #{kind => Kind, message => <<"Structured parsing failed">>}}.

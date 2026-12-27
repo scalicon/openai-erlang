@@ -87,33 +87,46 @@ client defaults where applicable.
 -doc "Path identifiers supplied before URL escaping.".
 -type ids() :: #{vector_store_id := binary(), file_id := binary()}.
 
--doc "Equivalent to `poll(C, IDs, #{})`.".
+-doc "Equivalent to `poll(Client, IDs, #{})`.".
 -spec poll(openai:client(), ids()) -> openai:result().
-poll(C, IDs) ->
-    poll(C, IDs, #{}).
+poll(Client, IDs) ->
+    poll(Client, IDs, #{}).
 
 -doc "Poll using milliseconds; max_wait_ms default unbounded, zero performs no GET. Failed/cancelled objects are results.".
 -spec poll(openai:client(), ids(), poll_options()) -> openai:result().
-poll(C, #{vector_store_id := VS, file_id := F} = IDs, O) when map_size(IDs) =:= 2 ->
-    openai_vector_store_helpers:poll(C, file, #{vector_store_id => VS, file_id => F}, O);
+poll(Client, #{vector_store_id := VectorStoreID, file_id := FileID} = IDs, Options) when
+    map_size(IDs) =:= 2
+->
+    openai_vector_store_helpers:poll(
+        Client, file, #{vector_store_id => VectorStoreID, file_id => FileID}, Options
+    );
 poll(_, _, _) ->
     {error, #{kind => invalid_argument, message => <<"Invalid resource identifiers">>}}.
 
--doc "Equivalent to `create_and_poll(C, IDs, P, #{})`.".
+-doc "Equivalent to `create_and_poll(Client, IDs, Params, #{})`.".
 -spec create_and_poll(openai:client(), ids(), create_poll_params()) -> openai:result().
-create_and_poll(C, IDs, P) ->
-    create_and_poll(C, IDs, P, #{}).
+create_and_poll(Client, IDs, Params) ->
+    create_and_poll(Client, IDs, Params, #{}).
 
 -doc "Attach existing file then poll. Poll clock begins after attachment; HTTP overrides apply to create only.".
 -spec create_and_poll(openai:client(), ids(), create_poll_params(), create_poll_options()) ->
     openai:result().
-create_and_poll(C, #{vector_store_id := VS, file_id := F} = IDs, P, O) when
-    map_size(IDs) =:= 2, is_binary(VS), byte_size(VS) > 0, is_binary(F), byte_size(F) > 0
+create_and_poll(
+    Client, #{vector_store_id := VectorStoreID, file_id := FileID} = IDs, Params, Options
+) when
+    map_size(IDs) =:= 2,
+    is_binary(VectorStoreID),
+    byte_size(VectorStoreID) > 0,
+    is_binary(FileID),
+    byte_size(FileID) > 0
 ->
-    case openai_request:validate_resource_ids([VS, F]) of
+    case openai_request:validate_resource_ids([VectorStoreID, FileID]) of
         ok ->
             openai_vector_store_helpers:create_and_poll(
-                C, file, #{ids => #{vector_store_id => VS, file_id => F}, params => P}, O
+                Client,
+                file,
+                #{ids => #{vector_store_id => VectorStoreID, file_id => FileID}, params => Params},
+                Options
             );
         Error ->
             Error
@@ -121,28 +134,32 @@ create_and_poll(C, #{vector_store_id := VS, file_id := F} = IDs, P, O) when
 create_and_poll(_, _, _, _) ->
     {error, #{kind => invalid_argument, message => <<"Invalid resource identifiers">>}}.
 
--doc "Equivalent to `upload(C, VS, P, #{})`.".
+-doc "Equivalent to `upload(Client, VectorStoreID, Params, #{})`.".
 -spec upload(openai:client(), binary(), upload_params()) -> openai:result().
-upload(C, VS, P) ->
-    upload(C, VS, P, #{}).
+upload(Client, VectorStoreID, Params) ->
+    upload(Client, VectorStoreID, Params, #{}).
 
 -doc "Upload with purpose assistants and attach. Caller owns the remote File; no automatic remote rollback.".
 -spec upload(openai:client(), binary(), upload_params(), upload_options()) -> openai:result().
-upload(C, VS, P, O) when is_map(O) ->
-    openai_vector_store_helpers:upload(C, VS, P, #{options => O, poll => false});
+upload(Client, VectorStoreID, Params, Options) when is_map(Options) ->
+    openai_vector_store_helpers:upload(Client, VectorStoreID, Params, #{
+        options => Options, poll => false
+    });
 upload(_, _, _, _) ->
     {error, #{kind => invalid_argument, message => <<"Invalid upload options">>}}.
 
--doc "Equivalent to `upload_and_poll(C, VS, P, #{})`.".
+-doc "Equivalent to `upload_and_poll(Client, VectorStoreID, Params, #{})`.".
 -spec upload_and_poll(openai:client(), binary(), upload_poll_params()) -> openai:result().
-upload_and_poll(C, VS, P) ->
-    upload_and_poll(C, VS, P, #{}).
+upload_and_poll(Client, VectorStoreID, Params) ->
+    upload_and_poll(Client, VectorStoreID, Params, #{}).
 
 -doc "Upload, attach and poll; max_wait_ms starts after upload/attach. Errors retain known File IDs in upload_summary.".
 -spec upload_and_poll(openai:client(), binary(), upload_poll_params(), poll_options()) ->
     openai:result().
-upload_and_poll(C, VS, P, O) when is_map(O) ->
-    openai_vector_store_helpers:upload(C, VS, P, #{options => O, poll => true});
+upload_and_poll(Client, VectorStoreID, Params, Options) when is_map(Options) ->
+    openai_vector_store_helpers:upload(Client, VectorStoreID, Params, #{
+        options => Options, poll => true
+    });
 upload_and_poll(_, _, _, _) ->
     {error, #{kind => invalid_argument, message => <<"Invalid upload options">>}}.
 

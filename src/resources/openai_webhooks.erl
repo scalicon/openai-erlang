@@ -227,12 +227,12 @@ decode_secret(
 
 %% Map an ASCII base64 character to its six-bit value.
 -spec base64_digit(byte()) -> 0..63 | invalid.
-base64_digit(B) when B >= $A, B =< $Z ->
-    B - $A;
-base64_digit(B) when B >= $a, B =< $z ->
-    B - $a + 26;
-base64_digit(B) when B >= $0, B =< $9 ->
-    B - $0 + 52;
+base64_digit(Byte) when Byte >= $A, Byte =< $Z ->
+    Byte - $A;
+base64_digit(Byte) when Byte >= $a, Byte =< $z ->
+    Byte - $a + 26;
+base64_digit(Byte) when Byte >= $0, Byte =< $9 ->
+    Byte - $0 + 52;
 base64_digit($+) ->
     62;
 base64_digit($/) ->
@@ -247,7 +247,10 @@ timestamp(Value) ->
     Trimmed = string:trim(Value, both, whitespace() -- [28, 29, 30, 31]),
     %% Python int() accepts Unicode decimal digits; preserve the original bytes
     %% for signing and normalize only the temporary numeric representation.
-    Digits = unicode:characters_to_binary([decimal(C) || C <- unicode:characters_to_list(Trimmed)]),
+    Digits = unicode:characters_to_binary([
+        decimal(Byte)
+     || Byte <- unicode:characters_to_list(Trimmed)
+    ]),
     case re:run(Digits, <<"^[+-]?[0-9](?:_?[0-9])*$">>, [{capture, none}]) of
         match -> binary_to_integer(binary:replace(Digits, <<"_">>, <<>>, [global]));
         nomatch -> throw(invalid_webhook_signature)
@@ -255,26 +258,26 @@ timestamp(Value) ->
 
 %% Convert a Unicode decimal digit to its ASCII equivalent for integer parsing.
 -spec decimal(char()) -> char().
-decimal(C) when C < 128 ->
-    C;
-decimal(C) ->
-    case decimal_digit(C) of
-        true -> $0 + decimal_offset(C - 1, 0) rem 10;
-        false -> C
+decimal(Byte) when Byte < 128 ->
+    Byte;
+decimal(Byte) ->
+    case decimal_digit(Byte) of
+        true -> $0 + decimal_offset(Byte - 1, 0) rem 10;
+        false -> Byte
     end.
 
 %% Unicode Nd blocks contain one or more contiguous runs of ten digits.
 -spec decimal_offset(char(), non_neg_integer()) -> non_neg_integer().
-decimal_offset(C, Acc) ->
-    case decimal_digit(C) of
-        true -> decimal_offset(C - 1, Acc + 1);
+decimal_offset(Byte, Acc) ->
+    case decimal_digit(Byte) of
+        true -> decimal_offset(Byte - 1, Acc + 1);
         false -> Acc
     end.
 
 %% Recognize Unicode decimal digits independently of the current locale.
 -spec decimal_digit(char()) -> boolean().
-decimal_digit(C) ->
-    re:run(<<C/utf8>>, <<"^\\p{Nd}$">>, [unicode, {capture, none}]) =:= match.
+decimal_digit(Byte) ->
+    re:run(<<Byte/utf8>>, <<"^\\p{Nd}$">>, [unicode, {capture, none}]) =:= match.
 
 %% List separators accepted when splitting signature values.
 -spec whitespace() -> nonempty_list(1..16#10ffff).

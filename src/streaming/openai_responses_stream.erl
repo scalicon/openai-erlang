@@ -61,7 +61,7 @@ open(Client, Params, Options) when is_map(Params), is_map(Options) ->
             end,
         Input = maps:get(<<"input">>, Extra, maps:get(input, Params, undefined)),
         ActiveTools = openai_parsing:effective_tools(Input, Extra, Tools),
-        CleanTools = [wire_tool(T) || T <- Tools],
+        CleanTools = [wire_tool(Tool) || Tool <- Tools],
         Wire = maps:without([text_format, response_id, starting_after], Params),
         Wire1 =
             case maps:is_key(tools, Wire) of
@@ -119,7 +119,7 @@ open(Client, Params, Options) when is_map(Params), is_map(Options) ->
                 Limits =
                     case maps:get(stream_limits, Options, undefined) of
                         undefined -> #{};
-                        L -> L
+                        RequestedLimits -> RequestedLimits
                     end,
                 Parser =
                     case openai_parsing:last_format(Input) of
@@ -163,8 +163,8 @@ close_opened(Value) ->
 -spec validate_format(text_format() | undefined) -> ok.
 validate_format(undefined) ->
     ok;
-validate_format(#{name := N, schema := S, parse := F} = Format) when
-    is_binary(N), is_map(S), is_function(F, 1), map_size(Format) =:= 3
+validate_format(#{name := Name, schema := Schema, parse := Parser} = Format) when
+    is_binary(Name), is_map(Schema), is_function(Parser, 1), map_size(Format) =:= 3
 ->
     ok;
 validate_format(_) ->
@@ -250,10 +250,11 @@ process_event(Stream, Event, State) ->
                 ok ->
                     case
                         [
-                            E
-                         || E <- Events,
+                            QueuedEvent
+                         || QueuedEvent <- Events,
                             maps:get(starting_after, New) =:= null orelse
-                                maps:get(<<"sequence_number">>, E) > maps:get(starting_after, New)
+                                maps:get(<<"sequence_number">>, QueuedEvent) >
+                                    maps:get(starting_after, New)
                         ]
                     of
                         [Out] -> {ok, Out};
@@ -277,8 +278,10 @@ processing_failed(Stream, Error) ->
 %% Validate and apply an event to the current response snapshot.
 -doc false.
 -spec handle_event(map(), state()) -> {ok, [map()], state()} | {error, openai:error()}.
-handle_event(#{<<"type">> := <<"keepalive">>, <<"sequence_number">> := N} = Event, State) when
-    map_size(Event) =:= 2, is_integer(N), N >= 0
+handle_event(
+    #{<<"type">> := <<"keepalive">>, <<"sequence_number">> := Sequence} = Event, State
+) when
+    map_size(Event) =:= 2, is_integer(Sequence), Sequence >= 0
 ->
     case maps:get(sse_event, State, undefined) of
         undefined -> {ok, [], State};
@@ -347,34 +350,35 @@ check_retained(#{limits := Limits} = State) ->
 -doc false.
 -spec accumulate_event(map(), state()) -> state().
 accumulate_event(
-    #{<<"type">> := <<"response.created">>, <<"response">> := R}, #{snapshot := undefined} = State
+    #{<<"type">> := <<"response.created">>, <<"response">> := Response},
+    #{snapshot := undefined} = State
 ) ->
-    Output = list(maps:get(<<"output">>, R, null)),
+    Output = list(maps:get(<<"output">>, Response, null)),
     State#{
-        snapshot := R#{<<"output">> => Output},
+        snapshot := Response#{<<"output">> => Output},
         outputs := maps:from_list(lists:zip(lists:seq(0, length(Output) - 1), Output)),
         order := lists:seq(0, length(Output) - 1)
     };
 accumulate_event(_, #{snapshot := undefined}) ->
     error(invalid_response);
-accumulate_event(#{<<"type">> := Type} = E, State) ->
+accumulate_event(#{<<"type">> := Type} = Event, State) ->
     case Type of
         <<"response.created">> ->
-            lifecycle(E, State);
+            lifecycle(Event, State);
         <<"response.queued">> ->
-            lifecycle(E, State);
+            lifecycle(Event, State);
         <<"response.in_progress">> ->
-            lifecycle(E, State);
+            lifecycle(Event, State);
         <<"response.failed">> ->
-            lifecycle(E, State);
+            lifecycle(Event, State);
         <<"response.incomplete">> ->
-            lifecycle(E, State);
+            lifecycle(Event, State);
         <<"response.output_item.added">> ->
-            case maps:get(<<"item">>, E, null) of
+            case maps:get(<<"item">>, Event, null) of
                 null ->
                     State;
                 Item ->
-                    Index = maps:get(<<"output_index">>, E),
+                    Index = maps:get(<<"output_index">>, Event),
                     Outputs = maps:get(outputs, State),
                     false = maps:is_key(Index, Outputs),
                     snapshot(State#{
@@ -383,61 +387,70 @@ accumulate_event(#{<<"type">> := Type} = E, State) ->
                     })
             end;
         <<"response.content_part.added">> ->
-            update(E, State, fun(Item) ->
+            update(Event, State, fun(Item) ->
                 Item#{
                     <<"content">> => list(maps:get(<<"content">>, Item, null)) ++
-                        [maps:get(<<"part">>, E)]
+                        [maps:get(<<"part">>, Event)]
                 }
             end);
         <<"response.output_text.delta">> ->
-            update(E, State, fun(Item) ->
-                I = maps:get(<<"content_index">>, E),
+            update(Event, State, fun(Item) ->
+                EventIndex = maps:get(<<"content_index">>, Event),
                 Content = maps:get(<<"content">>, Item),
-                C = lists:nth(I + 1, Content),
-                <<"output_text">> = maps:get(<<"type">>, C),
-                Old = maps:get(<<"text">>, C),
-                D = maps:get(<<"delta">>, E),
+                ContentPart = lists:nth(EventIndex + 1, Content),
+                <<"output_text">> = maps:get(<<"type">>, ContentPart),
+                Old = maps:get(<<"text">>, ContentPart),
+                Delta = maps:get(<<"delta">>, Event),
                 Item#{
-                    <<"content">> => replace(I, C#{<<"text">> => <<Old/binary, D/binary>>}, Content)
+                    <<"content">> => replace(
+                        EventIndex,
+                        ContentPart#{<<"text">> => <<Old/binary, Delta/binary>>},
+                        Content
+                    )
                 }
             end);
         <<"response.function_call_arguments.delta">> ->
-            update(E, State, fun(Item) ->
+            update(Event, State, fun(Item) ->
                 <<"function_call">> = maps:get(<<"type">>, Item),
                 Old = maps:get(<<"arguments">>, Item),
-                D = maps:get(<<"delta">>, E),
-                Item#{<<"arguments">> => <<Old/binary, D/binary>>}
+                Delta = maps:get(<<"delta">>, Event),
+                Item#{<<"arguments">> => <<Old/binary, Delta/binary>>}
             end);
         <<"response.output_item.done">> ->
-            I = maps:get(<<"output_index">>, E),
-            Item = maps:get(<<"item">>, E),
+            EventIndex = maps:get(<<"output_index">>, Event),
+            Item = maps:get(<<"item">>, Event),
             Outputs = maps:get(outputs, State),
-            case maps:find(I, Outputs) of
+            case maps:find(EventIndex, Outputs) of
                 {ok, Added} -> compatible(Added, Item);
                 error -> ok
             end,
             Identity = identity(Item),
             Positions = maps:get(positions, State),
-            true = not maps:is_key(Identity, Positions) orelse maps:get(Identity, Positions) =:= I,
+            true =
+                not maps:is_key(Identity, Positions) orelse
+                    maps:get(Identity, Positions) =:= EventIndex,
             Completed = maps:get(completed, State),
             Positions1 =
-                case maps:find(I, Completed) of
+                case maps:find(EventIndex, Completed) of
                     {ok, Prev} -> maps:remove(identity(Prev), Positions);
                     error -> Positions
                 end,
-            State#{completed := Completed#{I => Item}, positions := Positions1#{Identity => I}};
+            State#{
+                completed := Completed#{EventIndex => Item},
+                positions := Positions1#{Identity => EventIndex}
+            };
         <<"response.completed">> ->
-            complete(E, State);
+            complete(Event, State);
         _ ->
             State
     end.
 
 %% Process a response lifecycle transition.
 -spec lifecycle(map(), state()) -> state().
-lifecycle(#{<<"response">> := R}, State) ->
-    same_response(R, State),
-    Replacements = list(maps:get(<<"output">>, R, null)),
-    Identities = [identity(I) || I <- Replacements],
+lifecycle(#{<<"response">> := Response}, State) ->
+    same_response(Response, State),
+    Replacements = list(maps:get(<<"output">>, Response, null)),
+    Identities = [identity(OutputItem) || OutputItem <- Replacements],
     true = length(Identities) =:= length(lists:usort(Identities)),
     Done = lists:foldl(
         fun(Item, Acc) ->
@@ -456,36 +469,38 @@ lifecycle(#{<<"response">> := R}, State) ->
 
 %% Store the completed response and parsed output.
 -spec complete(map(), state()) -> state().
-complete(#{<<"response">> := R}, State) ->
-    same_response(R, State),
-    Final = list(maps:get(<<"output">>, R, null)),
-    ByID = maps:from_list([{identity(I), I} || I <- Final]),
+complete(#{<<"response">> := Response}, State) ->
+    same_response(Response, State),
+    Final = list(maps:get(<<"output">>, Response, null)),
+    ByID = maps:from_list([{identity(Item), Item} || Item <- Final]),
     Done = maps:get(completed, State),
     maps:foreach(
-        fun(_, I) ->
-            case maps:find(identity(I), ByID) of
-                {ok, X} -> compatible(I, X);
+        fun(_, Item) ->
+            case maps:find(identity(Item), ByID) of
+                {ok, FinalItem} -> compatible(Item, FinalItem);
                 error -> ok
             end
         end,
         Done
     ),
     maps:foreach(
-        fun(Pos, I) ->
+        fun(Pos, Item) ->
             case maps:is_key(Pos, Done) of
                 true -> ok;
-                false -> compatible(I, maps:get(identity(I), ByID))
+                false -> compatible(Item, maps:get(identity(Item), ByID))
             end
         end,
         maps:get(outputs, State)
     ),
     Output =
-        case maps:get(<<"output">>, R, null) of
+        case maps:get(<<"output">>, Response, null) of
             null -> sorted(Done);
             _ -> Final
         end,
-    Parsed = [parse_item(I, State) || I <- Output],
-    State#{final := R#{<<"output">> => Parsed}, api_data => R#{<<"output">> => Output}}.
+    Parsed = [parse_item(Item, State) || Item <- Output],
+    State#{
+        final := Response#{<<"output">> => Parsed}, api_data => Response#{<<"output">> => Output}
+    }.
 
 %% Parse a completed output item with its registered handler.
 -spec parse_item(map(), state()) -> map().
@@ -493,13 +508,13 @@ parse_item(#{<<"type">> := <<"message">>} = Item, State) ->
     Phase = maps:get(<<"phase">>, Item, null),
     Item#{
         <<"content">> => [
-            case C of
-                #{<<"type">> := <<"output_text">>, <<"text">> := T} ->
-                    C#{<<"parsed">> => parse_text(T, Phase, maps:get(format, State))};
+            case Content of
+                #{<<"type">> := <<"output_text">>, <<"text">> := Text} ->
+                    Content#{<<"parsed">> => parse_text(Text, Phase, maps:get(format, State))};
                 _ ->
-                    C
+                    Content
             end
-         || C <- list(maps:get(<<"content">>, Item, null))
+         || Content <- list(maps:get(<<"content">>, Item, null))
         ]
     };
 parse_item(#{<<"type">> := <<"function_call">>} = Item, State) ->
@@ -515,8 +530,8 @@ parse_item(#{<<"type">> := <<"function_call">>} = Item, State) ->
                             true -> json:decode(maps:get(<<"arguments">>, Item));
                             _ -> null
                         end;
-                    F ->
-                        validate(F, maps:get(<<"arguments">>, Item))
+                    Parser ->
+                        validate(Parser, maps:get(<<"arguments">>, Item))
                 end;
             _ ->
                 null
@@ -527,19 +542,19 @@ parse_item(Item, _) ->
 
 %% Remove application callbacks from a tool declaration.
 -spec wire_tool(#{term() => term()}) -> map().
-wire_tool(#{<<"type">> := <<"namespace">>, <<"tools">> := Tools} = T) ->
-    (maps:remove(parse, T))#{<<"tools">> := [wire_tool(X) || X <- Tools]};
-wire_tool(T) ->
-    maps:remove(parse, T).
+wire_tool(#{<<"type">> := <<"namespace">>, <<"tools">> := Tools} = Tool) ->
+    (maps:remove(parse, Tool))#{<<"tools">> := [wire_tool(NestedTool) || NestedTool <- Tools]};
+wire_tool(Tool) ->
+    maps:remove(parse, Tool).
 
 %% Find registered tools matching the output item.
 -spec matching_tools(binary(), null | binary(), [map()]) -> [map()].
 matching_tools(Name, Namespace, Tools) ->
     Nested = [
-        maps:get(<<"tools">>, T)
-     || T <- Tools,
-        maps:get(<<"type">>, T, undefined) =:= <<"namespace">>,
-        maps:get(<<"name">>, T, undefined) =:= Namespace
+        maps:get(<<"tools">>, Tool)
+     || Tool <- Tools,
+        maps:get(<<"type">>, Tool, undefined) =:= <<"namespace">>,
+        maps:get(<<"name">>, Tool, undefined) =:= Namespace
     ],
     Candidates =
         case Nested of
@@ -548,10 +563,10 @@ matching_tools(Name, Namespace, Tools) ->
             [] -> []
         end,
     [
-        T
-     || T <- Candidates,
-        maps:get(<<"type">>, T, undefined) =:= <<"function">>,
-        maps:get(<<"name">>, T, undefined) =:= Name
+        Tool
+     || Tool <- Candidates,
+        maps:get(<<"type">>, Tool, undefined) =:= <<"function">>,
+        maps:get(<<"name">>, Tool, undefined) =:= Name
     ].
 
 %% Decode structured text and apply the configured parser.
@@ -560,7 +575,7 @@ matching_tools(Name, Namespace, Tools) ->
 parse_text(Text, Phase, Format) when Phase =:= null; Phase =:= <<"final_answer">> ->
     case Format of
         undefined -> null;
-        #{parse := F} -> validate(F, Text)
+        #{parse := Parser} -> validate(Parser, Text)
     end;
 parse_text(_, _, _) ->
     null.
@@ -580,8 +595,8 @@ validate(Fun, Text) ->
 
 %% Attach the accumulated data needed to interpret a delta.
 -spec enrich(map(), state()) -> skip | map().
-enrich(#{<<"type">> := <<"response.output_item.added">>} = E, _) when
-    not is_map_key(<<"item">>, E)
+enrich(#{<<"type">> := <<"response.output_item.added">>} = Event, _) when
+    not is_map_key(<<"item">>, Event)
 ->
     skip;
 enrich(#{<<"type">> := <<"response.output_item.added">>, <<"item">> := null}, _) ->
@@ -589,13 +604,13 @@ enrich(#{<<"type">> := <<"response.output_item.added">>, <<"item">> := null}, _)
 enrich(
     #{
         <<"type">> := <<"response.output_text.delta">>,
-        <<"output_index">> := I,
-        <<"content_index">> := C
-    } = E,
+        <<"output_index">> := OutputIndex,
+        <<"content_index">> := ContentIndex
+    } = Event,
     State
 ) ->
-    Item = maps:get(I, maps:get(outputs, State)),
-    Part = lists:nth(C + 1, maps:get(<<"content">>, Item)),
+    Item = maps:get(OutputIndex, maps:get(outputs, State)),
+    Part = lists:nth(ContentIndex + 1, maps:get(<<"content">>, Item)),
     (maps:with(
         [
             <<"type">>,
@@ -605,16 +620,20 @@ enrich(
             <<"item_id">>,
             <<"output_index">>
         ],
-        E
+        Event
     ))#{
         <<"snapshot">> => maps:get(<<"text">>, Part),
-        <<"logprobs">> => maps:get(<<"logprobs">>, E, null)
+        <<"logprobs">> => maps:get(<<"logprobs">>, Event, null)
     };
 enrich(
-    #{<<"type">> := <<"response.output_text.done">>, <<"output_index">> := I, <<"text">> := T} = E,
+    #{
+        <<"type">> := <<"response.output_text.done">>,
+        <<"output_index">> := OutputIndex,
+        <<"text">> := Text
+    } = Event,
     State
 ) ->
-    Item = maps:get(I, maps:get(outputs, State)),
+    Item = maps:get(OutputIndex, maps:get(outputs, State)),
     (maps:with(
         [
             <<"type">>,
@@ -624,30 +643,33 @@ enrich(
             <<"output_index">>,
             <<"text">>
         ],
-        E
+        Event
     ))#{
-        <<"logprobs">> => maps:get(<<"logprobs">>, E, null),
-        <<"parsed">> => parse_text(T, maps:get(<<"phase">>, Item, null), maps:get(format, State))
+        <<"logprobs">> => maps:get(<<"logprobs">>, Event, null),
+        <<"parsed">> => parse_text(Text, maps:get(<<"phase">>, Item, null), maps:get(format, State))
     };
 enrich(
-    #{<<"type">> := <<"response.function_call_arguments.delta">>, <<"output_index">> := I} = E,
+    #{<<"type">> := <<"response.function_call_arguments.delta">>, <<"output_index">> := OutputIndex} =
+        Event,
     State
 ) ->
     (maps:with(
-        [<<"type">>, <<"sequence_number">>, <<"delta">>, <<"item_id">>, <<"output_index">>], E
+        [<<"type">>, <<"sequence_number">>, <<"delta">>, <<"item_id">>, <<"output_index">>], Event
     ))#{
-        <<"snapshot">> => maps:get(<<"arguments">>, maps:get(I, maps:get(outputs, State)))
+        <<"snapshot">> => maps:get(<<"arguments">>, maps:get(OutputIndex, maps:get(outputs, State)))
     };
-enrich(#{<<"type">> := <<"response.completed">>} = E, State) ->
-    (maps:with([<<"type">>, <<"sequence_number">>], E))#{<<"response">> => maps:get(final, State)};
-enrich(#{<<"type">> := Type, <<"response">> := R} = E, State) when
+enrich(#{<<"type">> := <<"response.completed">>} = Event, State) ->
+    (maps:with([<<"type">>, <<"sequence_number">>], Event))#{
+        <<"response">> => maps:get(final, State)
+    };
+enrich(#{<<"type">> := Type, <<"response">> := Response} = Event, State) when
     Type =:= <<"response.created">>;
     Type =:= <<"response.queued">>;
     Type =:= <<"response.in_progress">>;
     Type =:= <<"response.failed">>;
     Type =:= <<"response.incomplete">>
 ->
-    case maps:get(<<"output">>, R, null) of
+    case maps:get(<<"output">>, Response, null) of
         null ->
             Output =
                 case Type of
@@ -658,25 +680,25 @@ enrich(#{<<"type">> := Type, <<"response">> := R} = E, State) when
                     _ ->
                         []
                 end,
-            E#{<<"response">> := R#{<<"output">> => Output}};
+            Event#{<<"response">> := Response#{<<"output">> => Output}};
         _ ->
-            E
+            Event
     end;
-enrich(E, _) ->
-    E.
+enrich(Event, _) ->
+    Event.
 
 %% Reject an event belonging to another response.
 -spec same_response(map(), state()) -> true.
-same_response(R, #{snapshot := S}) ->
-    true = maps:get(<<"id">>, R, null) =:= maps:get(<<"id">>, S, null).
+same_response(Response, #{snapshot := Snapshot}) ->
+    true = maps:get(<<"id">>, Response, null) =:= maps:get(<<"id">>, Snapshot, null).
 
 %% Extract the identifiers used to match an output event.
 -spec identity(#{binary() => term()}) -> {term(), term(), term()}.
-identity(I) ->
-    T = maps:get(<<"type">>, I),
-    {T,
+identity(Item) ->
+    Type = maps:get(<<"type">>, Item),
+    {Type,
         case
-            lists:member(T, [
+            lists:member(Type, [
                 <<"function_call">>,
                 <<"custom_tool_call">>,
                 <<"shell_call">>,
@@ -684,48 +706,54 @@ identity(I) ->
             ])
         of
             true -> undefined;
-            false -> maps:get(<<"id">>, I, null)
+            false -> maps:get(<<"id">>, Item, null)
         end,
-        maps:get(<<"call_id">>, I, null)}.
+        maps:get(<<"call_id">>, Item, null)}.
 
 %% Check the item identity before merging updates.
 -spec compatible(#{binary() => term()}, #{binary() => term()}) -> ok.
-compatible(A, B) ->
-    true = identity(A) =:= identity(B),
+compatible(Previous, Current) ->
+    true = identity(Previous) =:= identity(Current),
     true =
-        maps:get(<<"id">>, A, null) =:= maps:get(<<"id">>, B, null) orelse
-            (maps:get(<<"id">>, A, null) =:= null andalso
-                lists:member(maps:get(<<"type">>, A), [<<"function_call">>, <<"custom_tool_call">>])),
+        maps:get(<<"id">>, Previous, null) =:= maps:get(<<"id">>, Current, null) orelse
+            (maps:get(<<"id">>, Previous, null) =:= null andalso
+                lists:member(maps:get(<<"type">>, Previous), [
+                    <<"function_call">>, <<"custom_tool_call">>
+                ])),
     ok.
 
 %% Rebuild output order in the response snapshot.
 -spec snapshot(state()) -> state().
-snapshot(#{snapshot := S, outputs := Outputs} = State) ->
-    State#{snapshot := S#{<<"output">> => [maps:get(I, Outputs) || I <- maps:get(order, State)]}}.
+snapshot(#{snapshot := Snapshot, outputs := Outputs} = State) ->
+    State#{
+        snapshot := Snapshot#{
+            <<"output">> => [maps:get(Index, Outputs) || Index <- maps:get(order, State)]
+        }
+    }.
 
 %% Update the selected output item with the supplied transformation.
 -spec update(map(), state(), fun((map()) -> map())) -> state().
-update(E, State, Fun) ->
-    I = maps:get(<<"output_index">>, E),
+update(Event, State, Fun) ->
+    OutputIndex = maps:get(<<"output_index">>, Event),
     Outputs = maps:get(outputs, State),
-    snapshot(State#{outputs := Outputs#{I := Fun(maps:get(I, Outputs))}}).
+    snapshot(State#{outputs := Outputs#{OutputIndex := Fun(maps:get(OutputIndex, Outputs))}}).
 
 %% Replace an existing indexed element while preserving order.
 -spec replace(non_neg_integer(), map(), [map()]) -> [map()].
-replace(I, V, L) ->
-    lists:sublist(L, I) ++ [V | lists:nthtail(I + 1, L)].
+replace(Index, Value, Items) ->
+    lists:sublist(Items, Index) ++ [Value | lists:nthtail(Index + 1, Items)].
 
 %% Return retained entries in index order.
 -spec sorted(#{non_neg_integer() => Value}) -> [Value].
 sorted(Map) ->
-    [V || {_, V} <- lists:sort(maps:to_list(Map))].
+    [Value || {_, Value} <- lists:sort(maps:to_list(Map))].
 
 %% Normalize an optional list field for accumulation.
 -spec list(null | maybe_improper_list()) -> maybe_improper_list().
 list(null) ->
     [];
-list(L) when is_list(L) ->
-    L.
+list(Items) when is_list(Items) ->
+    Items.
 
 %% Return a stream processing error without including event contents.
 -spec failure(

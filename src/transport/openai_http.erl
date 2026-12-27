@@ -458,9 +458,9 @@ configure(Config, State) ->
 -spec prepare_upload(openai_client:config(), state()) -> state().
 prepare_upload(Config, #{request := #{body := Body, header_layers := Layers}} = State) ->
     Hint = lists:any(
-        fun({K, V}) ->
-            string:lowercase(K) =:= <<"content-type">> andalso is_binary(V) andalso
-                case V of
+        fun({Key, Value}) ->
+            string:lowercase(Key) =:= <<"content-type">> andalso is_binary(Value) andalso
+                case Value of
                     <<"multipart/form-data", _/binary>> -> true;
                     _ -> false
                 end
@@ -500,9 +500,9 @@ select_upload(Config, #{request := Request} = State) ->
         {error, _} = Error ->
             finish(Error, false, State);
         Wire ->
-            H = maps:get(headers, Wire),
+            Headers = maps:get(headers, Wire),
             Multipart =
-                case header(<<"content-type">>, H) of
+                case header(<<"content-type">>, Headers) of
                     <<"multipart/form-data", _/binary>> -> true;
                     _ -> false
                 end,
@@ -520,19 +520,19 @@ select_upload(Config, #{request := Request} = State) ->
                         {null, null} -> key_credentials(Config, State);
                         _ -> finish(error_result(invalid_argument), false, State)
                     end;
-                {false, _, B} when is_binary(B) -> credentials(Config, State);
+                {false, _, Body} when is_binary(Body) -> credentials(Config, State);
                 _ ->
                     try
                         Plan =
                             case maps:get(body, Request) of
-                                B when is_map(B) -> B;
+                                Body when is_map(Body) -> Body;
                                 _ ->
                                     openai_upload:plan(#{
                                         files => [],
                                         json => maps:get(multipart_data, Request, undefined)
                                     })
                             end,
-                        PreparedPlan = openai_upload:configure(Plan, H),
+                        PreparedPlan = openai_upload:configure(Plan, Headers),
                         State#{
                             config => Config,
                             stage := uploading,
@@ -553,7 +553,7 @@ reset_upload(Config, State, Action) ->
             acquire -> maps:get(body, maps:get(wire, State))
         end,
     case Body of
-        B when is_binary(B) ->
+        BodyBytes when is_binary(BodyBytes) ->
             case Action of
                 credentials -> credentials(Config, State);
                 acquire -> acquire(Config, State)
@@ -635,11 +635,12 @@ loop(#{stage := Stage, deadline := Deadline} = State) ->
                     report(State#{from := {http_reply, Alias}}, timeout_result(total));
                 {http_execute, Owner, Alias, controlled} when Owner =:= map_get(owner, State) ->
                     report(State#{from := {http_reply, Alias}}, timeout_result(total));
-                {'DOWN', M, process, _, _} when
-                    M =:= map_get(owner_monitor, State); M =:= map_get(coordinator_monitor, State)
+                {'DOWN', MonitorRef, process, _, _} when
+                    MonitorRef =:= map_get(owner_monitor, State);
+                    MonitorRef =:= map_get(coordinator_monitor, State)
                 ->
                     exit(normal);
-                {'EXIT', C, _} when C =:= map_get(coordinator, State) ->
+                {'EXIT', Coordinator, _} when Coordinator =:= map_get(coordinator, State) ->
                     exit(normal)
             end;
         true ->
@@ -657,15 +658,20 @@ consume(Message, #{stage := finishing} = State) ->
     dispatch(Message, State);
 consume(Message, #{stage := credential_cleanup} = State) ->
     dispatch(Message, State);
-consume({'DOWN', M, process, Pid, _} = Message, #{credential_worker := {Pid, M, _}} = State) ->
+consume(
+    {'DOWN', MonitorRef, process, Pid, _} = Message,
+    #{credential_worker := {Pid, MonitorRef, _}} = State
+) ->
     dispatch(Message, State);
 consume({http_stop, _} = Message, State) ->
     dispatch(Message, State);
-consume({'DOWN', M, process, _, _} = Message, #{owner_monitor := M} = State) ->
+consume({'DOWN', MonitorRef, process, _, _} = Message, #{owner_monitor := MonitorRef} = State) ->
     dispatch(Message, State);
-consume({'DOWN', M, process, _, _} = Message, #{coordinator_monitor := M} = State) ->
+consume(
+    {'DOWN', MonitorRef, process, _, _} = Message, #{coordinator_monitor := MonitorRef} = State
+) ->
     dispatch(Message, State);
-consume({'EXIT', C, _} = Message, #{coordinator := C} = State) ->
+consume({'EXIT', Coordinator, _} = Message, #{coordinator := Coordinator} = State) ->
     dispatch(Message, State);
 consume(
     {'$gen_call', {Caller, _} = From, {sse, Ref, Action}} = Message,
@@ -692,9 +698,9 @@ consume(Message, #{deadline := Deadline} = State) ->
 %% Advance the HTTP driver for a reply, transport event or lifecycle signal.
 -spec dispatch(term(), state()) -> state().
 dispatch(
-    {upload_ready, P, Tag, Body},
+    {upload_ready, UploadPid, Tag, Body},
     #{
-        upload_worker := {P, _, Tag},
+        upload_worker := {UploadPid, _, Tag},
         stage := uploading,
         config := Config,
         request := Request
@@ -702,9 +708,9 @@ dispatch(
 ) ->
     credentials(Config, State#{request := Request#{body := Body}});
 dispatch(
-    {upload_reset_ready, P, Tag},
+    {upload_reset_ready, UploadPid, Tag},
     #{
-        upload_worker := {P, _, Tag},
+        upload_worker := {UploadPid, _, Tag},
         stage := upload_reset,
         upload_next := Action,
         config := Config
@@ -716,44 +722,60 @@ dispatch(
         acquire -> acquire(Config, ReadyState)
     end;
 dispatch(
-    {upload_reset_failed, P, Tag},
+    {upload_reset_failed, UploadPid, Tag},
     #{
-        upload_worker := {P, _, Tag},
+        upload_worker := {UploadPid, _, Tag},
         stage := upload_reset,
         upload_retry_result := Result
     } = State
 ) ->
     report_buffered(State, Result);
-dispatch({upload_reset_failed, P, Tag}, #{upload_worker := {P, _, Tag}} = State) ->
+dispatch({upload_reset_failed, UploadPid, Tag}, #{upload_worker := {UploadPid, _, Tag}} = State) ->
     interrupt_result(error_result(upload_source_failed), State);
-dispatch({upload_failed, P, Tag}, #{upload_worker := {P, _, Tag}} = State) ->
+dispatch({upload_failed, UploadPid, Tag}, #{upload_worker := {UploadPid, _, Tag}} = State) ->
     interrupt_result(error_result(upload_source_failed), State);
 %% Gun may retire the stream before the upload worker observes upload_pause.
 %% Once final headers arrive, response processing owns completion, including
 %% any read failure. A late write barrier cannot replace that response.
 dispatch(
-    {upload_transport_failed, P, Tag}, #{upload_worker := {P, _, Tag}, stage := Stage} = State
+    {upload_transport_failed, UploadPid, Tag},
+    #{upload_worker := {UploadPid, _, Tag}, stage := Stage} = State
 ) when Stage =:= finishing; is_map_key(cookie_response, State); is_map_key(status, State) ->
     State;
-dispatch({upload_transport_failed, P, Tag}, #{upload_worker := {P, _, Tag}} = State) ->
+dispatch(
+    {upload_transport_failed, UploadPid, Tag}, #{upload_worker := {UploadPid, _, Tag}} = State
+) ->
     finish(error_result(connection_error), false, State);
-dispatch({upload_sending, P, Tag}, #{upload_worker := {P, _, Tag}, stage := writing} = State) when
+dispatch(
+    {upload_sending, UploadPid, Tag},
+    #{upload_worker := {UploadPid, _, Tag}, stage := writing} = State
+) when
     not is_map_key(status, State)
 ->
     phase(write, now_ms(), State);
-dispatch({upload_progress, P, Tag}, #{upload_worker := {P, _, Tag}, stage := writing} = State) when
+dispatch(
+    {upload_progress, UploadPid, Tag},
+    #{upload_worker := {UploadPid, _, Tag}, stage := writing} = State
+) when
     not is_map_key(status, State)
 ->
     State#{phase_deadline := infinity};
-dispatch({upload_sent, P, Tag}, #{upload_worker := {P, _, Tag}, stage := Stage} = State) when
+dispatch(
+    {upload_sent, UploadPid, Tag}, #{upload_worker := {UploadPid, _, Tag}, stage := Stage} = State
+) when
     Stage =:= cookie_store; Stage =:= hook_response
 ->
     State#{upload_complete => true};
-dispatch({upload_sent, P, Tag}, #{upload_worker := {P, _, Tag}, stage := writing} = State) ->
+dispatch(
+    {upload_sent, UploadPid, Tag}, #{upload_worker := {UploadPid, _, Tag}, stage := writing} = State
+) ->
     phase(read, now_ms(), State#{stage := reading, upload_complete => true});
-dispatch({upload_sent, P, Tag}, #{upload_worker := {P, _, Tag}} = State) ->
+dispatch({upload_sent, UploadPid, Tag}, #{upload_worker := {UploadPid, _, Tag}} = State) ->
     State;
-dispatch({'DOWN', M, process, P, _}, #{upload_worker := {P, M, _}} = State) ->
+dispatch(
+    {'DOWN', MonitorRef, process, UploadPid, _},
+    #{upload_worker := {UploadPid, MonitorRef, _}} = State
+) ->
     interrupt_result(error_result(upload_source_failed), maps:remove(upload_worker, State));
 dispatch(
     {'$gen_call', From, {sse, Ref, Action}},
@@ -783,23 +805,30 @@ dispatch({'DOWN', Monitor, process, _, _}, #{
     stage := stream_done, cache_application_monitor := Monitor
 }) ->
     exit(normal);
-dispatch({'DOWN', M, process, _, _}, #{stage := stream_done, owner_monitor := M}) ->
+dispatch({'DOWN', MonitorRef, process, _, _}, #{stage := stream_done, owner_monitor := MonitorRef}) ->
     exit(normal);
-dispatch({'DOWN', M, process, _, _}, #{stage := stream_done, coordinator_monitor := M}) ->
+dispatch({'DOWN', MonitorRef, process, _, _}, #{
+    stage := stream_done, coordinator_monitor := MonitorRef
+}) ->
     exit(normal);
 dispatch({'EXIT', Pid, _}, #{stage := stream_done, coordinator := Pid}) ->
     exit(normal);
 dispatch({http_stop, Kind}, State) ->
     interrupt(Kind, State);
-dispatch({'DOWN', M, process, _, _}, #{owner_monitor := M, sse := #{close := true}} = State) ->
+dispatch(
+    {'DOWN', MonitorRef, process, _, _},
+    #{owner_monitor := MonitorRef, sse := #{close := true}} = State
+) ->
     State;
-dispatch({'DOWN', M, process, _, _}, #{owner_monitor := M} = State) ->
+dispatch({'DOWN', MonitorRef, process, _, _}, #{owner_monitor := MonitorRef} = State) ->
     interrupt(cancelled, State);
-dispatch({'DOWN', M, process, _, _}, #{coordinator_monitor := M} = State) ->
+dispatch({'DOWN', MonitorRef, process, _, _}, #{coordinator_monitor := MonitorRef} = State) ->
     interrupt(closed, State);
 dispatch({'EXIT', Pid, _}, #{coordinator := Pid} = State) ->
     interrupt(closed, State);
-dispatch({'DOWN', M, process, _, Reason}, #{gun_monitor := M, stage := Stage} = State) when
+dispatch(
+    {'DOWN', MonitorRef, process, _, Reason}, #{gun_monitor := MonitorRef, stage := Stage} = State
+) when
     Stage =:= reading; Stage =:= writing
 ->
     interrupt_result(connection_error(Reason), State);
@@ -836,25 +865,25 @@ dispatch(
 ) ->
     State#{credential_result => Result};
 dispatch(
-    {'DOWN', M, process, Pid, _},
-    #{credential_worker := {Pid, M, _}, stage := Stage} = State
+    {'DOWN', MonitorRef, process, Pid, _},
+    #{credential_worker := {Pid, MonitorRef, _}, stage := Stage} = State
 ) ->
-    New = maps:remove(credential_worker, State),
+    ClearedState = maps:remove(credential_worker, State),
     case Stage of
         credential_cleanup ->
-            release_request(New#{stage := finishing});
+            release_request(ClearedState#{stage := finishing});
         HookStage when HookStage =:= hook_request; HookStage =:= hook_response ->
-            hook_finished(HookStage, New);
+            hook_finished(HookStage, ClearedState);
         credentials ->
             case
                 {maps:get(deadline, State) > now_ms(), maps:get(credential_result, State, failed)}
             of
                 {false, _} ->
-                    interrupt_result(timeout_result(total), New);
+                    interrupt_result(timeout_result(total), ClearedState);
                 {true, failed} ->
-                    finish(error_result(credential_provider_failed), false, New);
+                    finish(error_result(credential_provider_failed), false, ClearedState);
                 {true, Key} ->
-                    credential_complete(Key, New)
+                    credential_complete(Key, ClearedState)
             end
     end;
 dispatch(Message, #{stage := registering, pending := Pending} = State) ->
@@ -1052,14 +1081,14 @@ workload_wire(Config, State, #{headers := Headers} = Wire) ->
         ok ->
             [_, Custom, _] = maps:get(header_layers, Request),
             Omitted = lists:any(
-                fun({K, V}) ->
-                    string:lowercase(K) =:= <<"authorization">> andalso V =:= omit
+                fun({Key, Value}) ->
+                    string:lowercase(Key) =:= <<"authorization">> andalso Value =:= omit
                 end,
                 Custom
             ),
             ClientOmit = lists:any(
-                fun({K, V}) ->
-                    string:lowercase(K) =:= <<"authorization">> andalso V =:= omit
+                fun({Key, Value}) ->
+                    string:lowercase(Key) =:= <<"authorization">> andalso Value =:= omit
                 end,
                 client_headers(Config)
             ),
@@ -1090,14 +1119,14 @@ workload_wire(Config, State, #{headers := Headers} = Wire) ->
                                 Source0
                         end,
                     Deadline = maps:get(deadline, State),
-                    Ref = maps:get(ref, Request),
+                    RequestRef = maps:get(ref, Request),
                     Expected = maps:get(auth_invalidate, State, undefined),
                     Fun = fun() ->
                         workload_token(Source, #{
                             target => DriverTarget,
                             view => View,
                             total_deadline => Deadline,
-                            request_ref => Ref,
+                            request_ref => RequestRef,
                             expected_invalidated_token => Expected
                         })
                     end,
@@ -1421,9 +1450,11 @@ sign_auth_wire(
     #{url := URL, headers := Headers} = Wire
 ) ->
     WithHost = Wire#{headers := [{<<"host">>, openai_sigv4:host_header(URL)} | Headers]},
-    {{Y, M, D}, {H, Min, S}} = calendar:universal_time(),
+    {{Year, Month, Day}, {Hour, Minute, Second}} = calendar:universal_time(),
     Timestamp = iolist_to_binary(
-        io_lib:format("~4..0B~2..0B~2..0BT~2..0B~2..0B~2..0BZ", [Y, M, D, H, Min, S])
+        io_lib:format("~4..0B~2..0B~2..0BT~2..0B~2..0B~2..0BZ", [
+            Year, Month, Day, Hour, Minute, Second
+        ])
     ),
     case
         openai_sigv4:sign(WithHost, #{
@@ -1442,12 +1473,14 @@ sign_auth_wire(_, Result) ->
 
 %% Observe queued cancellation/death before starting network work or sending bytes.
 -spec lifecycle_message(state()) -> continue | {stop, atom()}.
-lifecycle_message(#{owner_monitor := OwnerM, coordinator_monitor := CoordinatorM, coordinator := C}) ->
+lifecycle_message(#{
+    owner_monitor := OwnerM, coordinator_monitor := CoordinatorM, coordinator := Coordinator
+}) ->
     receive
         {http_stop, Kind} -> {stop, Kind};
         {'DOWN', OwnerM, process, _, _} -> {stop, cancelled};
         {'DOWN', CoordinatorM, process, _, _} -> {stop, closed};
-        {'EXIT', C, _} -> {stop, closed}
+        {'EXIT', Coordinator, _} -> {stop, closed}
     after 0 -> continue
     end.
 
@@ -1493,8 +1526,8 @@ cookie_query(Config, #{coordinator := Coordinator, context := Context, wire := W
     state().
 cookie_store(Message, State) ->
     case State of
-        #{upload_worker := {P, _, Tag}, upload_complete := false} ->
-            P ! {upload_pause, self(), Tag},
+        #{upload_worker := {UploadPid, _, Tag}, upload_complete := false} ->
+            UploadPid ! {upload_pause, self(), Tag},
             ok;
         _ ->
             ok
@@ -1673,22 +1706,22 @@ send_request(
             true -> Gun ! {adapter_control, maps:get(deadline, State), maps:get(timeouts, State)};
             false -> ok
         end,
-    New = State#{lease => Lease, gun_monitor => monitor(process, Gun)},
+    LeasedState = State#{lease => Lease, gun_monitor => monitor(process, Gun)},
     Now = now_ms(),
-    case {Deadline > Now, lifecycle_message(New)} of
+    case {Deadline > Now, lifecycle_message(LeasedState)} of
         {false, _} ->
-            interrupt_result(timeout_result(total), New);
+            interrupt_result(timeout_result(total), LeasedState);
         {_, {stop, Kind}} ->
-            interrupt(Kind, New);
-        {true, continue} when map_get(pending_rate_limit, New) =< Now ->
-            finish(maps:get(pending_response, New), false, New#{
+            interrupt(Kind, LeasedState);
+        {true, continue} when map_get(pending_rate_limit, LeasedState) =< Now ->
+            finish(maps:get(pending_response, LeasedState), false, LeasedState#{
                 interrupted := true,
                 stop_reason => retry_delay_exceeded
             });
         {true, continue} ->
             case maps:get(write, maps:get(timeouts, State)) of
                 0 ->
-                    interrupt_result(timeout_result(write), New);
+                    interrupt_result(timeout_result(write), LeasedState);
                 _ ->
                     start_send(
                         #{
@@ -1701,7 +1734,7 @@ send_request(
                         Lease,
                         maps:without(
                             [pending_rate_limit, pending_response],
-                            New#{attempts_sent := maps:get(attempts_sent, New) + 1}
+                            LeasedState#{attempts_sent := maps:get(attempts_sent, LeasedState) + 1}
                         )
                     )
             end
@@ -1813,7 +1846,7 @@ response_message(
         case maps:get(body_stream, Options, false) of
             true ->
                 case maps:get(body_limits, Options, #{}) of
-                    L when is_map(L) -> maps:get(raw_bytes, L, null);
+                    Limits when is_map(Limits) -> maps:get(raw_bytes, Limits, null);
                     _ -> null
                 end;
             false ->
@@ -1958,14 +1991,14 @@ response_headers(
 ) when
     Status >= 200, Status =< 599
 ->
-    New = State#{status => Status, headers => Headers},
+    ResponseState = State#{status => Status, headers => Headers},
     case
         Status >= 200 andalso Status < 300 andalso
             (maps:get(stream, maps:get(options, State), false) orelse
                 maps:get(body_stream, maps:get(options, State), false))
     of
         true ->
-            sse_open(Fin, New);
+            sse_open(Fin, ResponseState);
         false ->
             Follow = maps:get(
                 follow_redirects,
@@ -1991,17 +2024,17 @@ response_headers(
                     _ -> 0
                 end,
             case {RetryUnread, Fin} of
-                {true, nofin} when Save > 0 -> New#{save_limit => Save};
+                {true, nofin} when Save > 0 -> ResponseState#{save_limit => Save};
                 {true, _} ->
                     finish(
                         {ok, #{status => Status, headers => Headers, body => <<>>, trailers => []}},
                         false,
-                        New
+                        ResponseState
                     );
                 {false, fin} ->
-                    response_complete([], New);
+                    response_complete([], ResponseState);
                 {false, nofin} ->
-                    New
+                    ResponseState
             end
     end.
 
@@ -2029,8 +2062,8 @@ response_complete(Trailers, #{status := Status, headers := Headers, chunks := Ch
     Reusable =
         Connection =:= undefined orelse
             not lists:member(<<"close">>, [
-                string:trim(string:lowercase(T))
-             || T <- binary:split(Connection, <<",">>, [global])
+                string:trim(string:lowercase(Token))
+             || Token <- binary:split(Connection, <<",">>, [global])
             ]),
     Location = header(<<"location">>, Headers),
     Config = maps:get(config, State),
@@ -2079,7 +2112,10 @@ redirect_headers(#{url := URL, headers := Headers} = Wire, Config) ->
         false ->
             Wire;
         true ->
-            ClientNames = [string:lowercase(K) || {K, _} <- maps:get(default_headers, Config, [])],
+            ClientNames = [
+                string:lowercase(Key)
+             || {Key, _} <- maps:get(default_headers, Config, [])
+            ],
             ProviderNames =
                 case maps:get(provider_runtime, Config, undefined) of
                     #{name := azure} -> [<<"api-key">>];
@@ -2093,7 +2129,9 @@ redirect_headers(#{url := URL, headers := Headers} = Wire, Config) ->
                         <<"proxy-authorization">>
                         | ClientNames
                     ],
-            Wire#{headers := [{K, V} || {K, V} <- Headers, not lists:member(K, Names)]}
+            Wire#{
+                headers := [{Key, Value} || {Key, Value} <- Headers, not lists:member(Key, Names)]
+            }
     end.
 
 %% Extract the normalized origin used to compare redirect destinations.
@@ -2220,10 +2258,10 @@ maybe_auth_replay(#{final := {ok, #{status := 401}}, workload_token := Token} = 
                 credential_worker => openai_credentials:start(Fun, auth)
             };
         false ->
-            New = clear_attempt(State),
+            ClearedState = clear_attempt(State),
             reset_upload(
                 maps:get(original_config, State),
-                New#{
+                ClearedState#{
                     auth_replayed => true,
                     auth_invalidate => Token,
                     attempt := make_ref(),
@@ -2242,7 +2280,7 @@ maybe_auth_replay(State, Result) ->
 -spec clear_attempt(state()) -> state().
 clear_attempt(State) ->
     case maps:find(gun_monitor, State) of
-        {ok, M} -> _ = demonitor(M, [flush]);
+        {ok, MonitorRef} -> _ = demonitor(MonitorRef, [flush]);
         error -> ok
     end,
     maps:without(
@@ -2311,7 +2349,7 @@ retry_check(_) ->
 backoff(State) ->
     Headers =
         case maps:get(final, State) of
-            {ok, #{headers := H}} -> H;
+            {ok, #{headers := ResponseHeaders}} -> ResponseHeaders;
             _ -> []
         end,
     Taken = maps:get(retries_taken, State),
@@ -2379,7 +2417,7 @@ backoff(State) ->
         State
     ),
     case maps:find(gun_monitor, State) of
-        {ok, M} -> demonitor(M, [flush]);
+        {ok, MonitorRef} -> demonitor(MonitorRef, [flush]);
         error -> ok
     end,
     New = maps:without(
@@ -2426,18 +2464,18 @@ retry_header(Wire, #{config := #{auth_io := _}}) ->
 retry_header(
     #{headers := Headers} = Wire,
     #{
-        request := #{header_layers := Layers}, retries_taken := N
+        request := #{header_layers := Layers}, retries_taken := RetriesTaken
     } = State
 ) ->
     Defaults =
-        [{<<"x-stainless-retry-count">>, integer_to_binary(N)}] ++
+        [{<<"x-stainless-retry-count">>, integer_to_binary(RetriesTaken)}] ++
             openai_headers:read_timeout(maps:get(read, maps:get(timeouts, State))),
     Generated = [
-        {K, V}
-     || {K, V} <- Defaults,
+        {Key, HeaderValue}
+     || {Key, HeaderValue} <- Defaults,
         not lists:any(
             fun({Name, Value}) ->
-                string:lowercase(Name) =:= K andalso Value =/= undefined
+                string:lowercase(Name) =:= Key andalso Value =/= undefined
             end,
             lists:append(Layers)
         )
@@ -2445,7 +2483,7 @@ retry_header(
     {ok, Merged} = openai_request:merge_headers([Headers, Generated]),
     ReadyHeaders =
         case maps:get(body, Wire) of
-            B when is_binary(B) -> Merged;
+            BinaryValue when is_binary(BinaryValue) -> Merged;
             Body -> openai_upload:headers(Body, Merged)
         end,
     Wire#{headers := ReadyHeaders}.
@@ -2558,7 +2596,7 @@ report(#{sse := #{protocol := #{agents := #{boundary := true}}}} = State, Result
         error ->
             report(State#{detached_cache => false}, sse_error(cleanup_timeout))
     end;
-report(#{sse := SSE, coordinator := Coordinator, request := #{ref := Ref}} = State, Result) ->
+report(#{sse := SSE, coordinator := Coordinator, request := #{ref := RequestRef}} = State, Result) ->
     ok =
         case maps:get(decoder, SSE) of
             undefined -> ok;
@@ -2572,8 +2610,8 @@ report(#{sse := SSE, coordinator := Coordinator, request := #{ref := Ref}} = Sta
                     _ -> Result
                 end,
             lists:foreach(
-                fun(F) ->
-                    gen_server:reply(F, ClosedResult)
+                fun(From) ->
+                    gen_server:reply(From, ClosedResult)
                 end,
                 maps:get(close_waiters, SSE)
             ),
@@ -2588,15 +2626,15 @@ report(#{sse := SSE, coordinator := Coordinator, request := #{ref := Ref}} = Sta
                 case maps:get(waiter, SSE) of
                     undefined ->
                         false;
-                    F ->
-                        gen_server:reply(F, Reply),
+                    From ->
+                        gen_server:reply(From, Reply),
                         true
                 end,
             case maps:get(interrupted, State) of
                 true -> exit(normal);
                 false -> ok
             end,
-            Coordinator ! {http_result_sent, Ref, self()},
+            Coordinator ! {http_result_sent, RequestRef, self()},
             case
                 is_process_alive(maps:get(owner, State)) andalso
                     (maps:get(detached_cache, State, false) orelse is_process_alive(Coordinator))
@@ -2687,7 +2725,7 @@ summary(State, Result) ->
     Sent = maps:get(attempts_sent, State),
     Outcome =
         case Result of
-            {ok, #{status := S}} when S < 300 -> success;
+            {ok, #{status := StatusCode}} when StatusCode < 300 -> success;
             {error, #{kind := cancelled}} -> cancelled;
             _ -> error
         end,
@@ -2729,27 +2767,28 @@ observe(Key, Event, State) ->
     Config = maps:get(original_config, State, #{}),
     case maps:get(Key, Config, null) of
         Callback when is_function(Callback, 1), not is_map_key(auth_io, Config) ->
-            {Pid, M, Ref} = openai_credentials:start(fun() ->
+            {CredentialPid, MonitorRef, CredentialRef} = openai_credentials:start(fun() ->
                 Callback(Event),
                 <<"observed">>
             end),
             #{owner_monitor := OM, coordinator_monitor := CM, coordinator := Client} = State,
             receive
-                {'DOWN', M, process, Pid, _} ->
+                {'DOWN', MonitorRef, process, CredentialPid, _} ->
                     ok;
                 {http_stop, _} = Stop ->
                     self() ! Stop,
-                    stop_observer(Pid, M);
+                    stop_observer(CredentialPid, MonitorRef);
                 {'DOWN', Monitor, process, _, _} = Down when Monitor =:= OM; Monitor =:= CM ->
                     self() ! Down,
-                    stop_observer(Pid, M);
+                    stop_observer(CredentialPid, MonitorRef);
                 {'EXIT', Client, _} = Exit ->
                     self() ! Exit,
-                    stop_observer(Pid, M)
-            after openai_timeout:remaining(maps:get(deadline, State)) -> stop_observer(Pid, M)
+                    stop_observer(CredentialPid, MonitorRef)
+            after openai_timeout:remaining(maps:get(deadline, State)) ->
+                stop_observer(CredentialPid, MonitorRef)
             end,
             receive
-                {credential_result, Pid, Ref, _} -> ok
+                {credential_result, CredentialPid, CredentialRef, _} -> ok
             after 0 -> ok
             end;
         _ ->
@@ -2758,10 +2797,10 @@ observe(Key, Event, State) ->
 
 %% Stop an outstanding observer within the available budget.
 -spec stop_observer(pid(), reference()) -> ok.
-stop_observer(Pid, M) ->
+stop_observer(Pid, MonitorRef) ->
     exit(Pid, kill),
     receive
-        {'DOWN', M, process, Pid, _} -> ok
+        {'DOWN', MonitorRef, process, Pid, _} -> ok
     end.
 
 %% Close the source worker while preserving the original operation error.
@@ -2781,7 +2820,7 @@ cleanup_remaining(State) ->
 %% Find the requested response header without case-sensitive matching.
 -spec header(binary(), headers()) -> binary() | null | undefined.
 header(Name, Headers) ->
-    case [V || {K, V} <- Headers, string:lowercase(K) =:= Name] of
+    case [HeaderValue || {Key, HeaderValue} <- Headers, string:lowercase(Key) =:= Name] of
         [Value | _] -> Value;
         [] -> undefined
     end.
@@ -2833,7 +2872,8 @@ valid_stream_limits(_) ->
 %% Hand the event cursor to its owner once headers are accepted.
 -spec sse_open(fin | nofin, state()) -> state().
 sse_open(
-    Fin, #{from := From, request := #{ref := Ref}, status := Status, headers := Headers} = State
+    Fin,
+    #{from := From, request := #{ref := RequestRef}, status := Status, headers := Headers} = State
 ) ->
     BodyTransport = maps:get(body_stream, maps:get(options, State), false),
     case
@@ -2853,8 +2893,8 @@ sse_open(
             Meta = #{
                 status => Status, headers => Headers, request_id => ID, call_summary => Summary
             },
-            Cursor = openai_stream:cursor(self(), Ref, Meta),
-            maps:get(coordinator, State) ! {http_stream_opened, Ref, self()},
+            Cursor = openai_stream:cursor(self(), RequestRef, Meta),
+            maps:get(coordinator, State) ! {http_stream_opened, RequestRef, self()},
             Marker = header(
                 <<"x-stainless-raw-response">>, maps:get(headers, maps:get(wire, State))
             ),
@@ -2922,11 +2962,11 @@ sse_call(Action, {Caller, _} = From, #{sse := SSE, stage := Stage} = State) ->
     Owner = maps:get(owner, State),
     case {Action, Caller =:= Owner, maps:get(waiter, SSE)} of
         {metadata, _, _} ->
-            H = maps:get(headers, State),
+            Headers = maps:get(headers, State),
             gen_server:reply(From, #{
                 status => maps:get(status, State),
-                headers => H,
-                request_id => header(<<"x-request-id">>, H)
+                headers => Headers,
+                request_id => header(<<"x-request-id">>, Headers)
             }),
             State;
         {close, _, _} when Stage =:= stream_done ->
@@ -3067,19 +3107,21 @@ sse_decode(#{sse := #{decoder := Decoder} = SSE} = State) ->
         {data, Bytes, NewDecoder} ->
             sse_progress(State#{sse := SSE#{decoder := NewDecoder, tail := Bytes}});
         {more, NewDecoder} ->
-            New = State#{sse := SSE#{decoder := NewDecoder}},
+            UpdatedState = State#{sse := SSE#{decoder := NewDecoder}},
             case {maps:get(ended, SSE), maps:get(credit, SSE)} of
                 {true, _} ->
                     case openai_sse:finish(maps:get(parser, SSE)) of
-                        ok -> finish({ok, #{}}, true, New);
-                        Error -> interrupt_result(Error, New)
+                        ok -> finish({ok, #{}}, true, UpdatedState);
+                        Error -> interrupt_result(Error, UpdatedState)
                     end;
                 {false, false} ->
                     #{connection := Gun} = maps:get(lease, State),
                     ok = gun:update_flow(Gun, maps:get(stream, State), 1),
-                    phase(read, now_ms(), New#{sse := (maps:get(sse, New))#{credit := true}});
+                    phase(read, now_ms(), UpdatedState#{
+                        sse := (maps:get(sse, UpdatedState))#{credit := true}
+                    });
                 _ ->
-                    phase(read, now_ms(), New)
+                    phase(read, now_ms(), UpdatedState)
             end
     end.
 
@@ -3098,7 +3140,9 @@ sse_error(Kind) ->
 
 %% Recognize enabled control values in request metadata.
 -spec truthy(openai_request:json_value() | undefined) -> boolean().
-truthy(V) when V =:= null; V =:= false; V =:= <<>>; V =:= []; V == 0; V =:= #{} ->
+truthy(Value) when
+    Value =:= null; Value =:= false; Value =:= <<>>; Value =:= []; Value == 0; Value =:= #{}
+->
     false;
 truthy(_) ->
     true.
@@ -3122,8 +3166,8 @@ truthy(_) ->
 ]) -> boolean().
 keys(Map, Allowed) ->
     lists:all(
-        fun(K) ->
-            lists:member(K, Allowed)
+        fun(Key) ->
+            lists:member(Key, Allowed)
         end,
         maps:keys(Map)
     ).

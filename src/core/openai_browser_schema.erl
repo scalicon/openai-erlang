@@ -362,8 +362,8 @@ valid(Value, nullable) ->
 valid(Value, strings) ->
     is_list(Value) andalso
         lists:all(
-            fun(V) ->
-                text(V, infinity, true)
+            fun(Candidate) ->
+                text(Candidate, infinity, true)
             end,
             Value
         );
@@ -397,13 +397,13 @@ valid(Value, wait_text) when is_binary(Value) ->
         string:trim(Value) =/= <<>>;
 valid(Value, region) ->
     case Value of
-        [A, B, C, D] ->
+        [Left, Top, Right, Bottom] ->
             lists:all(
-                fun(V) ->
-                    integer(V, 0, 9007199254740991)
+                fun(Coordinate) ->
+                    integer(Coordinate, 0, 9007199254740991)
                 end,
                 Value
-            ) andalso A < C andalso B < D;
+            ) andalso Left < Right andalso Top < Bottom;
         _ ->
             false
     end;
@@ -432,10 +432,10 @@ valid(Value, Kind) when Kind =:= modifiers; Kind =:= held_keys ->
                 _ -> 8
             end andalso
         lists:all(
-            fun(V) ->
-                text(V, 64, false) andalso
+            fun(Candidate) ->
+                text(Candidate, 64, false) andalso
                     (Kind =/= modifiers orelse
-                        lists:member(V, [<<"Control">>, <<"Alt">>, <<"Meta">>, <<"Shift">>]))
+                        lists:member(Candidate, [<<"Control">>, <<"Alt">>, <<"Meta">>, <<"Shift">>]))
             end,
             Value
         );

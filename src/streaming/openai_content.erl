@@ -26,18 +26,24 @@ new(Headers) ->
 -spec new([{binary(), binary()}], bounded | unbounded) -> {ok, state()} | {error, openai:error()}.
 new(Headers, Mode) ->
     Names = [
-        string:trim(string:lowercase(V))
-     || {K, Value} <- Headers,
-        string:lowercase(K) =:= <<"content-encoding">>,
-        V <- binary:split(Value, <<",">>, [global])
+        string:trim(string:lowercase(HeaderValue))
+     || {Key, Value} <- Headers,
+        string:lowercase(Key) =:= <<"content-encoding">>,
+        HeaderValue <- binary:split(Value, <<",">>, [global])
     ],
-    Supported = [N || N <- Names, lists:member(N, [<<"gzip">>, <<"deflate">>])],
+    Supported = [
+        Encoding
+     || Encoding <- Names, lists:member(Encoding, [<<"gzip">>, <<"deflate">>])
+    ],
     case Mode =:= bounded andalso length(Supported) > 5 of
         true ->
             failure();
         false ->
             {ok, #{
-                stages => [stage(N) || N <- lists:reverse(Supported), N =/= <<"identity">>],
+                stages => [
+                    stage(Encoding)
+                 || Encoding <- lists:reverse(Supported), Encoding =/= <<"identity">>
+                ],
                 input => <<>>
             }}
     end.
@@ -45,15 +51,15 @@ new(Headers, Mode) ->
 %% Create the state for a single decoding step.
 -spec stage(binary()) -> decoder().
 stage(Name) ->
-    Z = zlib:open(),
+    Inflater = zlib:open(),
     ok = zlib:inflateInit(
-        Z,
+        Inflater,
         case Name of
             <<"gzip">> -> 31;
             _ -> 15
         end
     ),
-    #{z => Z, name => Name, first => true, active => false}.
+    #{z => Inflater, name => Name, first => true, active => false}.
 
 -doc "Supply another block of encoded bytes to the decoder.".
 -spec push(binary(), state()) -> state().
@@ -107,29 +113,29 @@ pull(Stages, Input) ->
 -spec upstream_active([decoder()]) -> boolean().
 upstream_active(Stages) ->
     lists:any(
-        fun(S) ->
-            maps:get(active, S)
+        fun(Stage) ->
+            maps:get(active, Stage)
         end,
         Stages
     ).
 
 %% Advance decompression within the output budget.
 -spec inflate(iodata(), decoder()) -> {binary(), decoder()}.
-inflate(Bytes, #{z := Z} = Stage) ->
+inflate(Bytes, #{z := Inflater} = Stage) ->
     Result =
         try
-            zlib:safeInflate(Z, Bytes)
+            zlib:safeInflate(Inflater, Bytes)
         catch
             error:data_error when map_get(first, Stage), map_get(name, Stage) =:= <<"deflate">> ->
                 %% OTP releases the failed inflate context before reporting
                 %% data_error; reinitialize the same owned handle in raw mode.
                 try
-                    zlib:inflateEnd(Z)
+                    zlib:inflateEnd(Inflater)
                 catch
                     error:data_error -> ok
                 end,
-                ok = zlib:inflateInit(Z, -15),
-                zlib:safeInflate(Z, Bytes)
+                ok = zlib:inflateInit(Inflater, -15),
+                zlib:safeInflate(Inflater, Bytes)
         end,
     case Result of
         {continue, Out} -> {iolist_to_binary(Out), Stage#{active := true, first := false}};
@@ -140,9 +146,9 @@ inflate(Bytes, #{z := Z} = Stage) ->
 -spec close(state()) -> ok.
 close(#{stages := Stages}) ->
     lists:foreach(
-        fun(#{z := Z}) ->
+        fun(#{z := Inflater}) ->
             try
-                zlib:close(Z)
+                zlib:close(Inflater)
             catch
                 error:_ -> ok
             end
@@ -214,10 +220,10 @@ decode(Bytes, Headers) ->
 
 %% Collect output while propagating decoder failures.
 -spec collect(state(), [binary()], non_neg_integer()) -> {ok, binary()} | {error, openai:error()}.
-collect(State, Acc, N) ->
+collect(State, Acc, TotalBytes) ->
     case next(State) of
-        {data, B, New} when N + byte_size(B) =< 1048576 ->
-            collect(New, [B | Acc], N + byte_size(B));
+        {data, Chunk, New} when TotalBytes + byte_size(Chunk) =< 1048576 ->
+            collect(New, [Chunk | Acc], TotalBytes + byte_size(Chunk));
         {data, _, _} ->
             {error, #{
                 kind => body_too_large, message => <<"Decoded response exceeds buffered limit">>

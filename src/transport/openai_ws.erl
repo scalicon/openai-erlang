@@ -179,14 +179,14 @@ create(Client, Options, Namespace, Deferred) ->
         {ok, Config} ->
             case openai_ws_request:prepare(Config, Options, Namespace) of
                 {ok, Prepared} ->
-                    Ref = make_ref(),
+                    ContextRef = make_ref(),
                     try
                         supervisor:start_child(openai_sup, #{
-                            id => Ref,
+                            id => ContextRef,
                             start =>
                                 {?MODULE, start_link, [
                                     #{
-                                        request_ref => Ref,
+                                        request_ref => ContextRef,
                                         owner_pid => self(),
                                         config => Config,
                                         prepared_request => Prepared,
@@ -200,7 +200,7 @@ create(Client, Options, Namespace, Deferred) ->
                             modules => [?MODULE]
                         })
                     of
-                        {ok, Pid} -> {ok, #{driver => Pid, context => Ref}};
+                        {ok, DriverPid} -> {ok, #{driver => DriverPid, context => ContextRef}};
                         _ -> error_result(application_not_started)
                     catch
                         exit:_ -> error_result(application_not_started)
@@ -255,19 +255,23 @@ close_session(_, _) ->
 
 %% Request closure and translate a terminated driver into the appropriate close result.
 -spec close_request(connection(), map(), term()) -> result().
-close_request(#{driver := Pid, context := Ref} = Connection, Options, Request) when
-    is_pid(Pid), node(Pid) =:= node(), is_reference(Ref)
+close_request(#{driver := DriverPid, context := ContextRef} = Connection, Options, Request) when
+    is_pid(DriverPid), node(DriverPid) =:= node(), is_reference(ContextRef)
 ->
     case close_frame(Options) of
         {ok, _} ->
-            Monitor = monitor(process, Pid),
+            Monitor = monitor(process, DriverPid),
             try
                 case call(Connection, Request) of
                     ok ->
                         receive
-                            {'DOWN', Monitor, process, Pid, {shutdown, {ws_closed, Ref}}} -> ok;
-                            {'DOWN', Monitor, process, Pid, noproc} -> ok;
-                            {'DOWN', Monitor, process, Pid, _} -> error_result(connection_error)
+                            {'DOWN', Monitor, process, DriverPid,
+                                {shutdown, {ws_closed, ContextRef}}} ->
+                                ok;
+                            {'DOWN', Monitor, process, DriverPid, noproc} ->
+                                ok;
+                            {'DOWN', Monitor, process, DriverPid, _} ->
+                                error_result(connection_error)
                         after ?CLEANUP_MS -> error_result(cleanup_timeout)
                         end;
                     Error ->
@@ -315,8 +319,8 @@ call(#{driver := Pid, context := Ref}, Request) when
             exit(Pid, kill),
             timeout_error(write);
         exit:{timeout, _} ->
-            {error, E} = timeout_error(acceptance),
-            {error, E#{close_state => unconfirmed}};
+            {error, Error} = timeout_error(acceptance),
+            {error, Error#{close_state => unconfirmed}};
         exit:{normal, _} ->
             error_result(connection_error);
         exit:{shutdown, _} ->
@@ -406,52 +410,52 @@ init(
 %% Continue the opening handshake after driver initialization.
 -doc false.
 -spec handle_continue(credentials, state()) -> action().
-handle_continue(credentials, #{stage := dormant} = S) ->
-    {noreply, S#{total := infinity}};
-handle_continue(credentials, S) ->
+handle_continue(credentials, #{stage := dormant} = State) ->
+    {noreply, State#{total := infinity}};
+handle_continue(credentials, State) ->
     safe(
         fun() ->
-            continue_credentials(S)
+            continue_credentials(State)
         end,
-        S
+        State
     ).
 
 %% Begin credential resolution with the current attempt settings.
 -spec continue_credentials(state()) -> action().
-continue_credentials(S0) ->
-    next(continue_credentials_state(tick(S0))).
+continue_credentials(InitialState) ->
+    next(continue_credentials_state(tick(InitialState))).
 
 %% Advance opening once credential information is available.
 -spec continue_credentials_state(state()) -> state().
-continue_credentials_state(S0) ->
+continue_credentials_state(InitialState) ->
     %% Do not start a sibling context from init/1: its common supervisor is
     %% waiting for this child's init acknowledgement. Continue runs afterwards.
-    S =
-        case {maps:get(auth_initialized, S0, false), maps:get(stage, S0)} of
+    State =
+        case {maps:get(auth_initialized, InitialState, false), maps:get(stage, InitialState)} of
             {false, credentials} ->
-                case openai_ws_auth:needs_context(maps:get(config, S0)) of
+                case openai_ws_auth:needs_context(maps:get(config, InitialState)) of
                     true ->
                         {ok, NewAuth} = openai_client:new_auth(self()),
                         {ok, AuthPid, _, _} = openai_client:http_target(NewAuth),
-                        S0#{
+                        InitialState#{
                             auth_client := NewAuth,
                             auth_initialized := true,
                             auth_context => {AuthPid, monitor(process, AuthPid)}
                         };
                     false ->
-                        S0#{auth_initialized := true}
+                        InitialState#{auth_initialized := true}
                 end;
             _ ->
-                S0
+                InitialState
         end,
-    case maps:get(stage, S) of
+    case maps:get(stage, State) of
         credentials ->
-            Config = maps:get(config, S),
+            Config = maps:get(config, State),
             case openai_ws_auth:asynchronous(Config) of
                 true ->
-                    Auth = maps:get(auth_client, S),
-                    Deadline = maps:get(total, S),
-                    S#{
+                    Auth = maps:get(auth_client, State),
+                    Deadline = maps:get(total, State),
+                    State#{
                         provider => openai_credentials:start(
                             fun() ->
                                 openai_ws_auth:credential(Config, Auth, Deadline)
@@ -460,76 +464,76 @@ continue_credentials_state(S0) ->
                         )
                     };
                 false ->
-                    open(maps:get(api_key, Config), S)
+                    open(maps:get(api_key, Config), State)
             end;
         _ ->
-            S
+            State
     end.
 
 %% Serialize frame operations and lifecycle changes through the driver.
 -doc false.
 -spec handle_call(term(), gen_server:from(), state()) -> action().
-handle_call(Request, From, S) ->
+handle_call(Request, From, State) ->
     safe(
         fun() ->
-            call_request(Request, From, tick(S))
+            call_request(Request, From, tick(State))
         end,
-        S
+        State
     ).
 
 %% Route a validated owner or writer call to its namespace handler.
 -spec call_request(term(), gen_server:from(), state()) -> action().
-call_request({connection_started, Ref, Ref, Worker, Gun}, From, S) ->
-    case {maps:get(ref, S), maps:get(worker, S, undefined)} of
+call_request({connection_started, Ref, Ref, Worker, Gun}, From, State) ->
+    case {maps:get(ref, State), maps:get(worker, State, undefined)} of
         {Ref, {Worker, _}} ->
             %% Track even a startup being refused after timeout/cancellation:
             %% init failure alone is not a monitor confirmation of Gun DOWN.
-            New = S#{gun => {Gun, monitor(process, Gun)}},
-            case maps:get(stage, S) of
+            New = State#{gun => {Gun, monitor(process, Gun)}},
+            case maps:get(stage, State) of
                 opening -> reply(ok, From, New);
                 _ -> reply(error_result(closed), From, New)
             end;
         _ ->
-            reply(error_result(closed), From, S)
+            reply(error_result(closed), From, State)
     end;
-call_request({Ref, Request}, From, #{ref := Ref} = S0) ->
-    request(Request, From, S0);
-call_request(_, From, S) ->
-    reply(error_result(invalid_argument), From, S).
+call_request({Ref, Request}, From, #{ref := Ref} = InitialState) ->
+    request(Request, From, InitialState);
+call_request(_, From, State) ->
+    reply(error_result(invalid_argument), From, State).
 
 %% Handle asynchronous driver control messages.
 -doc false.
 -spec handle_cast(term(), state()) -> action().
-handle_cast(_, S) ->
-    next(tick(S)).
+handle_cast(_, State) ->
+    next(tick(State)).
 
 %% Process Gun events, worker exits and expired operation deadlines.
 -doc false.
 -spec handle_info(term(), state()) -> action().
-handle_info(Message, S0) ->
+handle_info(Message, InitialState) ->
     safe(
         fun() ->
-            next(event(Message, tick(S0)))
+            next(event(Message, tick(InitialState)))
         end,
-        S0
+        InitialState
     ).
 
 %% Crash diagnostics retain MFAs only, never exception arguments or input values.
 -spec safe(fun(() -> action()), state()) -> action().
-safe(Fun, S) ->
+safe(Fun, State) ->
     try
         Fun()
     catch
         Class:_:Stack ->
             Frames = [
-                {M, F,
-                    case A of
-                        N when is_integer(N) -> N;
-                        _ -> length(A)
+                {Module, Function,
+                    case Arguments of
+                        Arity when is_integer(Arity) -> Arity;
+                        _ -> length(Arguments)
                     end}
-             || {M, F, A, _} <- Stack
+             || {Module, Function, Arguments, _} <- Stack
             ],
-            {stop, {ws_failure, Class, Frames}, S}
+            {stop, {ws_failure, Class, Frames}, State}
     end.
 
 %% Validate the current connection phase before accepting an operation.
@@ -552,16 +556,18 @@ request(
             {Gun, _} = maps:get(gun, State),
             case openai_responses_ws_router:new(Options, Gun) of
                 {ok, Router} ->
-                    Ref = make_ref(),
+                    SessionRef = make_ref(),
                     Token = openai_responses_ws_router:lane_token(Router, null),
                     Ready = State#{
-                        response_session => {Ref, Router},
+                        response_session => {SessionRef, Router},
                         response_waiters => #{},
                         queue := [],
                         queue_bytes := 0
                     },
-                    New = lists:foldl(fun session_incoming/2, Ready, maps:get(queue, State)),
-                    reply({ok, Ref, Token}, From, New);
+                    UpdatedState = lists:foldl(
+                        fun session_incoming/2, Ready, maps:get(queue, State)
+                    ),
+                    reply({ok, SessionRef, Token}, From, UpdatedState);
                 Error ->
                     reply(Error, From, State)
             end
@@ -653,79 +659,82 @@ request({handler_snapshot, Type}, From, #{handlers := Registry} = State) when is
     {Specific, OnceRemoved} = take_handlers(Type, Registry),
     {Generic, Updated} = take_handlers(<<"event">>, OnceRemoved),
     reply({ok, Specific ++ Generic}, From, State#{handlers := Updated});
-request(await, From, #{stage := open, ref := Ref} = S) ->
-    reply({ok, #{driver => self(), context => Ref}}, From, S#{awaited := true});
-request(await, From, #{stage := Stage} = S) when Stage =:= opening; Stage =:= credentials ->
-    next(S#{opening => From, awaited := true});
-request(await, From, S) ->
-    case resources(S) of
-        [] -> reply(maps:get(error, S), From, S#{awaited := true});
-        _ -> next(S#{opening => From, awaited := true})
+request(await, From, #{stage := open, ref := Ref} = State) ->
+    reply({ok, #{driver => self(), context => Ref}}, From, State#{awaited := true});
+request(await, From, #{stage := Stage} = State) when Stage =:= opening; Stage =:= credentials ->
+    next(State#{opening => From, awaited := true});
+request(await, From, State) ->
+    case resources(State) of
+        [] -> reply(maps:get(error, State), From, State#{awaited := true});
+        _ -> next(State#{opening => From, awaited := true})
     end;
-request({close, Options}, From, S) ->
+request({close, Options}, From, State) ->
     case close_frame(Options) of
         {ok, Frame} ->
-            New = S#{close_waiters := [From | maps:get(close_waiters, S)], awaited := true},
-            case maps:get(stage, New) of
+            ClosingState = State#{
+                close_waiters := [From | maps:get(close_waiters, State)], awaited := true
+            },
+            case maps:get(stage, ClosingState) of
                 open ->
-                    #{gun := {Gun, _}, stream := Stream} = New,
+                    #{gun := {Gun, _}, stream := Stream} = ClosingState,
                     ok = gun:ws_send(Gun, Stream, Frame),
                     %% Release credits held by discarded queued messages so a
                     %% paused receiver can still process the peer close frame.
-                    ok = gun:update_flow(Gun, Stream, length(maps:get(queue, New)) + 1),
+                    ok = gun:update_flow(Gun, Stream, length(maps:get(queue, ClosingState)) + 1),
                     next(
-                        fail_operations(error_result(closed), New#{
+                        fail_operations(error_result(closed), ClosingState#{
                             stage := peer_close,
                             grace := openai_timeout:deadline(
-                                now_ms(), maps:get(close_ms, maps:get(native, S))
+                                now_ms(), maps:get(close_ms, maps:get(native, State))
                             ),
                             queue := [],
                             queue_bytes := 0
                         })
                     );
                 peer_close ->
-                    next(New);
+                    next(ClosingState);
                 closing ->
-                    case maps:get(cleanup, New) of
-                        infinity -> reply(error_result(cleanup_timeout), From, S);
-                        _ -> next(New)
+                    case maps:get(cleanup, ClosingState) of
+                        infinity -> reply(error_result(cleanup_timeout), From, State);
+                        _ -> next(ClosingState)
                     end;
                 _ ->
-                    next(begin_close(error_result(closed), New))
+                    next(begin_close(error_result(closed), ClosingState))
             end;
         Error ->
-            reply(Error, From, S)
+            reply(Error, From, State)
     end;
-request({recv, _}, From, #{response_session := _} = S) ->
-    reply(error_result(busy), From, S);
-request({recv, _}, From, #{owner := Owner} = S) when element(1, From) =/= Owner ->
-    reply(error_result(not_owner), From, S);
-request({recv, Timeout}, From, S) ->
+request({recv, _}, From, #{response_session := _} = State) ->
+    reply(error_result(busy), From, State);
+request({recv, _}, From, #{owner := Owner} = State) when element(1, From) =/= Owner ->
+    reply(error_result(not_owner), From, State);
+request({recv, Timeout}, From, State) ->
     case openai_timeout:valid_duration(Timeout) of
-        false -> reply(error_result(invalid_argument), From, S);
-        true -> receive_request(Timeout, From, S)
+        false -> reply(error_result(invalid_argument), From, State);
+        true -> receive_request(Timeout, From, State)
     end;
-request({send, Frame}, From, #{stage := open} = S) ->
-    case admit_send(Frame, From, S) of
+request({send, Frame}, From, #{stage := open} = State) ->
+    case admit_send(Frame, From, State) of
         {ok, Admitted} -> next(start_send(Admitted));
-        Error -> reply(Error, From, S)
+        Error -> reply(Error, From, State)
     end;
-request(_, From, S) ->
-    reply(maps:get(error, S), From, S).
+request(_, From, State) ->
+    reply(maps:get(error, State), From, State).
 
 %% No I/O or monitor allocation on rejection. Callers commit protocol state
 %% together with this admitted queue before starting an uncertain wire write.
 -spec admit_send(term(), gen_server:from(), state()) -> {ok, state()} | {error, openai:error()}.
-admit_send(Frame, From, S) ->
+admit_send(Frame, From, State) ->
     case frame_size(Frame) of
         invalid ->
             error_result(invalid_argument);
-        N when N > ?MAX_MESSAGE_BYTES -> error_result(body_too_large);
-        N ->
-            Items = all_sends(S),
+        Size when Size > ?MAX_MESSAGE_BYTES -> error_result(body_too_large);
+        Size ->
+            Items = all_sends(State),
             case
                 length(Items) >= ?MAX_SEND_MESSAGES orelse
-                    N + lists:sum([maps:get(bytes, I) || I <- Items]) > maps:get(send_bytes, S)
+                    Size + lists:sum([maps:get(bytes, SendItem) || SendItem <- Items]) >
+                        maps:get(send_bytes, State)
             of
                 true ->
                     error_result(capacity_exceeded);
@@ -735,10 +744,10 @@ admit_send(Frame, From, S) ->
                         ref => make_ref(),
                         monitor => monitor(process, element(1, From)),
                         frame => Frame,
-                        bytes => N,
+                        bytes => Size,
                         deadline => now_ms() + ?SEND_MS
                     },
-                    {ok, S#{sends := maps:get(sends, S) ++ [Item]}}
+                    {ok, State#{sends := maps:get(sends, State) ++ [Item]}}
             end
     end.
 
@@ -833,187 +842,217 @@ manager_enqueue_admitted(Frame, Size, From, State) ->
 
 %% Return a queued frame or retain one pending receiver within its budget.
 -spec receive_request(timeout() | null, gen_server:from(), state()) -> action().
-receive_request(_, From, #{queue := [Body | Rest]} = S) ->
-    credit(S),
-    reply({ok, Body}, From, S#{
-        queue := Rest, queue_bytes := maps:get(queue_bytes, S) - byte_size(Body)
+receive_request(_, From, #{queue := [Body | Rest]} = State) ->
+    credit(State),
+    reply({ok, Body}, From, State#{
+        queue := Rest, queue_bytes := maps:get(queue_bytes, State) - byte_size(Body)
     });
-receive_request(_, From, #{stage := Stage} = S) when
+receive_request(_, From, #{stage := Stage} = State) when
     Stage =:= terminal; Stage =:= closing; Stage =:= peer_close
 ->
-    reply(maps:get(error, S), From, S);
-receive_request(_, From, #{receiver := _} = S) ->
-    reply(error_result(busy), From, S);
-receive_request(0, From, S) ->
-    reply(timeout_error(read), From, S);
-receive_request(Timeout, From, S) ->
-    next(S#{receiver => {From, openai_timeout:deadline(now_ms(), Timeout)}}).
+    reply(maps:get(error, State), From, State);
+receive_request(_, From, #{receiver := _} = State) ->
+    reply(error_result(busy), From, State);
+receive_request(0, From, State) ->
+    reply(timeout_error(read), From, State);
+receive_request(Timeout, From, State) ->
+    next(State#{receiver => {From, openai_timeout:deadline(now_ms(), Timeout)}}).
 
 %% Start the transport upgrade under the current opening deadline.
 -spec open(term(), state()) -> state().
-open(Key, S0) ->
-    S = tick(S0),
-    case maps:get(stage, S) of
+open(Key, InitialState) ->
+    State = tick(InitialState),
+    case maps:get(stage, State) of
         credentials ->
-            case openai_ws_auth:headers(maps:get(config, S), Key, maps:get(prepared, S)) of
+            case openai_ws_auth:headers(maps:get(config, State), Key, maps:get(prepared, State)) of
                 {ok, Headers} ->
-                    #{ref := Ref, config := Config, prepared := P} = S,
+                    #{ref := ContextRef, config := Config, prepared := Prepared} = State,
                     Network = openai_timeout:deadline(
-                        now_ms(), maps:get(open_ms, maps:get(native, S))
+                        now_ms(), maps:get(open_ms, maps:get(native, State))
                     ),
-                    Remaining = openai_timeout:remaining(
-                        openai_timeout:minimum(Network, maps:get(total, S))
+                    RemainingMs = openai_timeout:remaining(
+                        openai_timeout:minimum(Network, maps:get(total, State))
                     ),
-                    case Remaining of
+                    case RemainingMs of
                         0 ->
                             Phase =
-                                case expired(maps:get(total, S)) of
+                                case expired(maps:get(total, State)) of
                                     true -> total;
                                     false -> connect
                                 end,
-                            begin_close(timeout_error(Phase), S);
+                            begin_close(timeout_error(Phase), State);
                         _ ->
                             case
                                 openai_connection_worker:start_ws(#{
                                     owner_pid => self(),
-                                    request_ref => Ref,
-                                    url => maps:get(url, P),
+                                    request_ref => ContextRef,
+                                    url => maps:get(url, Prepared),
                                     transport => maps:get(
-                                        transport, P, maps:get(transport, Config)
+                                        transport, Prepared, maps:get(transport, Config)
                                     ),
                                     opening_budget_ms =>
-                                        case Remaining of
+                                        case RemainingMs of
                                             infinity -> null;
-                                            _ -> Remaining
+                                            _ -> RemainingMs
                                         end,
                                     websocket_options => #{
                                         keepalive =>
-                                            gun_duration(maps:get(ping_ms, maps:get(native, S)))
+                                            gun_duration(maps:get(ping_ms, maps:get(native, State)))
                                     }
                                 })
                             of
-                                {ok, W} ->
-                                    S#{
-                                        worker => {W, monitor(process, W)},
+                                {ok, ConnectionWorker} ->
+                                    State#{
+                                        worker =>
+                                            {ConnectionWorker, monitor(process, ConnectionWorker)},
                                         stage := opening,
                                         network := Network,
-                                        prepared := P#{wire_headers => Headers}
+                                        prepared := Prepared#{wire_headers => Headers}
                                     };
                                 _ ->
-                                    begin_close(error_result(connection_error), S)
+                                    begin_close(error_result(connection_error), State)
                             end
                     end;
                 Error ->
-                    begin_close(Error, S)
+                    begin_close(Error, State)
             end;
         _ ->
-            S
+            State
     end.
 
 %% Apply a transport or lifecycle event to the current connection generation.
 -spec event(term(), state()) -> state().
-event({reconnect_result, Worker, Ref, Result}, #{reconnector := {Worker, _, Ref, _}} = S) ->
-    S#{reconnect_result => Result};
-event({'DOWN', Monitor, process, Worker, _}, #{reconnector := {Worker, Monitor, _, Delay}} = S) ->
-    Ready = maps:remove(reconnector, S),
-    case maps:get(stage, S) of
+event({reconnect_result, Worker, Ref, Result}, #{reconnector := {Worker, _, Ref, _}} = State) ->
+    State#{reconnect_result => Result};
+event({'DOWN', Monitor, process, Worker, _}, #{reconnector := {Worker, Monitor, _, Delay}} = State) ->
+    Ready = maps:remove(reconnector, State),
+    case maps:get(stage, State) of
         reconnect_callback ->
-            reconnect_override(maps:get(reconnect_result, S, failed), Delay, Ready);
+            reconnect_override(maps:get(reconnect_result, State, failed), Delay, Ready);
         _ ->
             Ready
     end;
-event({credential_result, P, R, Result}, #{provider := {P, _, R}} = S) ->
-    S#{credential => Result};
-event({'DOWN', M, process, P, _}, #{provider := {P, M, _}, stage := credentials} = S) ->
-    New = maps:remove(provider, S),
+event(
+    {credential_result, WorkerPid, CredentialRef, Result},
+    #{provider := {WorkerPid, _, CredentialRef}} = State
+) ->
+    State#{credential => Result};
+event(
+    {'DOWN', MonitorRef, process, WorkerPid, _},
+    #{provider := {WorkerPid, MonitorRef, _}, stage := credentials} = State
+) ->
+    New = maps:remove(provider, State),
     case maps:get(credential, New, failed) of
         Key when is_binary(Key); is_map(Key) -> open(Key, New);
         _ -> begin_close(error_result(credential_provider_failed), New)
     end;
 event(
-    {connection_ready, R, R, W, G},
-    #{ref := R, worker := {W, _}, gun := {G, _}, stage := opening} = S
+    {connection_ready, ConnectionRef, ConnectionRef, ConnectionWorker, GunPid},
+    #{ref := ConnectionRef, worker := {ConnectionWorker, _}, gun := {GunPid, _}, stage := opening} =
+        State
 ) ->
-    upgrade(#{}, S);
+    upgrade(#{}, State);
 event(
-    {connection_ready, R, R, W, G, Route},
-    #{ref := R, worker := {W, _}, gun := {G, _}, stage := opening} = S
+    {connection_ready, ConnectionRef, ConnectionRef, ConnectionWorker, GunPid, Route},
+    #{ref := ConnectionRef, worker := {ConnectionWorker, _}, gun := {GunPid, _}, stage := opening} =
+        State
 ) ->
-    upgrade(Route, S);
+    upgrade(Route, State);
 event(
-    {gun_upgrade, G, R, [<<"websocket">>], _}, #{gun := {G, _}, stream := R, stage := opening} = S
+    {gun_upgrade, GunPid, StreamRef, [<<"websocket">>], _},
+    #{gun := {GunPid, _}, stream := StreamRef, stage := opening} = State
 ) ->
-    case maps:find(opening, S) of
-        {ok, F} -> gen_server:reply(F, {ok, #{driver => self(), context => maps:get(ref, S)}});
-        error -> ok
+    case maps:find(opening, State) of
+        {ok, From} ->
+            gen_server:reply(From, {ok, #{driver => self(), context => maps:get(ref, State)}});
+        error ->
+            ok
     end,
-    Opened0 = S#{stage := open, total := infinity, network := infinity},
+    Opened0 = State#{stage := open, total := infinity, network := infinity},
     Opened =
         case maps:find(response_session, Opened0) of
             {ok, {SessionRef, Router}} ->
                 Opened0#{
                     response_session :=
-                        {SessionRef, openai_responses_ws_router:reconnected(Router, G)}
+                        {SessionRef, openai_responses_ws_router:reconnected(Router, GunPid)}
                 };
             error ->
                 Opened0
         end,
-    case maps:get(callback, maps:get(reconnect, maps:get(prepared, S)), null) of
+    case maps:get(callback, maps:get(reconnect, maps:get(prepared, State)), null) of
         null -> maps:without([opening, config, prepared, credential], Opened);
         _ -> maps:without([opening, credential], Opened)
     end;
-event({gun_response, G, R, Fin, Status, H}, #{gun := {G, _}, stream := R, stage := opening} = S) ->
-    New = S#{rejected => #{status => Status, headers => H, body => <<>>}},
+event(
+    {gun_response, GunPid, StreamRef, Fin, Status, Headers},
+    #{gun := {GunPid, _}, stream := StreamRef, stage := opening} = State
+) ->
+    New = State#{rejected => #{status => Status, headers => Headers, body => <<>>}},
     case Fin of
         fin -> reject(New);
         nofin -> New
     end;
-event({gun_data, G, R, Fin, Data}, #{gun := {G, _}, stream := R, rejected := HTTP} = S) ->
+event(
+    {gun_data, GunPid, StreamRef, Fin, Data},
+    #{gun := {GunPid, _}, stream := StreamRef, rejected := HTTP} = State
+) ->
     Body = maps:get(body, HTTP),
     case byte_size(Body) + byte_size(Data) > ?MAX_MESSAGE_BYTES of
         true ->
-            begin_close(error_result(body_too_large), S);
+            begin_close(error_result(body_too_large), State);
         false ->
-            New = S#{rejected := HTTP#{body := <<Body/binary, Data/binary>>}},
+            New = State#{rejected := HTTP#{body := <<Body/binary, Data/binary>>}},
             case Fin of
                 fin -> reject(New);
                 nofin -> New
             end
     end;
-event({gun_ws, G, R, {Type, Body}}, #{gun := {G, _}, stream := R, stage := open} = S) when
+event(
+    {gun_ws, GunPid, StreamRef, {Type, Body}},
+    #{gun := {GunPid, _}, stream := StreamRef, stage := open} = State
+) when
     Type =:= text; Type =:= binary
 ->
-    case byte_size(Body) > maps:get(max_size, maps:get(native, S)) of
-        true -> terminal(error_result(body_too_large), S);
-        false -> incoming(Body, recovered_message(Body, S))
+    case byte_size(Body) > maps:get(max_size, maps:get(native, State)) of
+        true -> terminal(error_result(body_too_large), State);
+        false -> incoming(Body, recovered_message(Body, State))
     end;
-event({gun_ws, G, R, {Type, _}}, #{gun := {G, _}, stream := R, stage := peer_close} = S) when
+event(
+    {gun_ws, GunPid, StreamRef, {Type, _}},
+    #{gun := {GunPid, _}, stream := StreamRef, stage := peer_close} = State
+) when
     Type =:= text; Type =:= binary
 ->
-    ok = gun:update_flow(G, R, 1),
-    S;
-event({gun_ws, G, R, Close}, #{gun := {G, _}, stream := R} = S) when
+    ok = gun:update_flow(GunPid, StreamRef, 1),
+    State;
+event({gun_ws, GunPid, StreamRef, Close}, #{gun := {GunPid, _}, stream := StreamRef} = State) when
     Close =:= close; is_tuple(Close), element(1, Close) =:= close
 ->
-    E = peer_error(Close),
-    case maps:get(stage, S) of
-        peer_close -> begin_close(E, S);
-        closing -> S;
-        open -> maybe_reconnect(E, S);
-        _ -> terminal(E, S)
+    Error = peer_error(Close),
+    case maps:get(stage, State) of
+        peer_close -> begin_close(Error, State);
+        closing -> State;
+        open -> maybe_reconnect(Error, State);
+        _ -> terminal(Error, State)
     end;
-event({ws_oversize, Ref, G, R}, #{ref := Ref, gun := {G, _}, stream := R, stage := open} = S) ->
-    terminal(error_result(body_too_large), S);
 event(
-    {ws_sent, Ref, G, R},
-    #{ref := Ref, gun := {G, _}, stream := R, active := Item, stage := open} = S
+    {ws_oversize, Ref, GunPid, StreamRef},
+    #{ref := Ref, gun := {GunPid, _}, stream := StreamRef, stage := open} = State
+) ->
+    terminal(error_result(body_too_large), State);
+event(
+    {ws_sent, Ref, GunPid, StreamRef},
+    #{ref := Ref, gun := {GunPid, _}, stream := StreamRef, active := Item, stage := open} = State
 ) ->
     finish_send(Item, ok),
-    start_send(maps:remove(active, S));
-event({'DOWN', M, process, P, _}, #{owner := P, owner_monitor := M} = S) ->
-    begin_close(error_result(cancelled), S#{awaited := true});
-event({'DOWN', M, process, P, Reason}, S) ->
-    case remove_resource(P, M, S) of
+    start_send(maps:remove(active, State));
+event(
+    {'DOWN', MonitorRef, process, OwnerPid, _},
+    #{owner := OwnerPid, owner_monitor := MonitorRef} = State
+) ->
+    begin_close(error_result(cancelled), State#{awaited := true});
+event({'DOWN', MonitorRef, process, WorkerPid, Reason}, State) ->
+    case remove_resource(WorkerPid, MonitorRef, State) of
         {true, New} ->
             case maps:get(stage, New) of
                 Stage when
@@ -1027,8 +1066,8 @@ event({'DOWN', M, process, P, Reason}, S) ->
                 peer_close ->
                     begin_close(maps:get(error, New), New);
                 open ->
-                    case maps:get(gun, S, undefined) of
-                        {P, M} ->
+                    case maps:get(gun, State, undefined) of
+                        {WorkerPid, MonitorRef} ->
                             transport_failure(Reason, New);
                         {Gun, _} ->
                             %% A worker's DOWN may overtake the independently
@@ -1045,84 +1084,87 @@ event({'DOWN', M, process, P, Reason}, S) ->
                     begin_close(error_result(connection_error), New)
             end;
         false ->
-            session_drop_waiter(M, S#{
-                sends := [I || I <- maps:get(sends, S), maps:get(monitor, I) =/= M]
+            session_drop_waiter(MonitorRef, State#{
+                sends := [
+                    SendItem
+                 || SendItem <- maps:get(sends, State), maps:get(monitor, SendItem) =/= MonitorRef
+                ]
             })
     end;
-event({connection_failed, Ref, Ref, _}, #{ref := Ref} = S) ->
-    failure_event(S);
-event({connection_timeout, Ref, Ref, _, _}, #{ref := Ref} = S) ->
-    begin_close(timeout_error(connect), S);
-event({gun_down, G, _, Reason, _}, #{gun := {G, _}} = S) ->
-    transport_failure(Reason, S);
-event({gun_error, G, _, Reason}, #{gun := {G, _}} = S) ->
-    transport_failure(Reason, S);
-event({gun_error, G, Reason}, #{gun := {G, _}} = S) ->
-    transport_failure(Reason, S);
-event(_, S) ->
-    S.
+event({connection_failed, Ref, Ref, _}, #{ref := Ref} = State) ->
+    failure_event(State);
+event({connection_timeout, Ref, Ref, _, _}, #{ref := Ref} = State) ->
+    begin_close(timeout_error(connect), State);
+event({gun_down, GunPid, _, Reason, _}, #{gun := {GunPid, _}} = State) ->
+    transport_failure(Reason, State);
+event({gun_error, GunPid, _, Reason}, #{gun := {GunPid, _}} = State) ->
+    transport_failure(Reason, State);
+event({gun_error, GunPid, Reason}, #{gun := {GunPid, _}} = State) ->
+    transport_failure(Reason, State);
+event(_, State) ->
+    State.
 
 %% Build the local recovery notification for a successful reconnect.
 -spec recovered_message(binary(), state()) -> state().
-recovered_message(Body, S) ->
+recovered_message(Body, State) ->
     %% Pinned raw receivers reset recovery after a non-error event type, while
     %% returning the original bytes unchanged and leaving unknown/binary data raw.
     try json:decode(Body) of
         #{<<"type">> := Type} when is_binary(Type), Type =/= <<>>, Type =/= <<"error">> ->
-            S#{reconnect_attempt := 0};
+            State#{reconnect_attempt := 0};
         _ ->
-            S
+            State
     catch
-        error:_ -> S
+        error:_ -> State
     end.
 
 %% Retry only recoverable closures without replaying sent frames.
 -spec maybe_reconnect({error, openai:error()}, state()) -> state().
-maybe_reconnect(Error, #{prepared := Prepared, stage := open} = S) ->
+maybe_reconnect(Error, #{prepared := Prepared, stage := open} = State) ->
     Policy = maps:get(reconnect, Prepared),
     {error, Details} = Error,
     Code = maps:get(code, maps:get(ws_close, Details, #{}), 1006),
     case
         maps:get(callback, Policy) =/= null andalso openai_ws_reconnect:recoverable(Code) andalso
-            maps:get(reconnect_attempt, S) < maps:get(max_attempts, Policy)
+            maps:get(reconnect_attempt, State) < maps:get(max_attempts, Policy)
     of
         false ->
-            terminal(Error, S);
+            terminal(Error, State);
         true ->
             %% Pending sends fail; none are replayed. A waiting receiver may
             %% continue on the new connection under its original read deadline.
-            lists:foreach(fun(Item) -> finish_send(Item, Error) end, all_sends(S)),
+            lists:foreach(fun(Item) -> finish_send(Item, Error) end, all_sends(State)),
             stop_resources(
-                maps:remove(active, S#{
+                maps:remove(active, State#{
                     stage := reconnect_cleanup,
                     sends := [],
                     error := Error,
-                    total := maps:get(reconnect_total, S),
+                    total := maps:get(reconnect_total, State),
                     network := infinity,
                     cleanup := now_ms() + ?CLEANUP_MS,
                     escalated := false,
                     reconnect_code => Code,
-                    reconnect_attempt := maps:get(reconnect_attempt, S) + 1
+                    reconnect_attempt := maps:get(reconnect_attempt, State) + 1
                 })
             )
     end;
-maybe_reconnect(Error, S) ->
-    terminal(Error, S).
+maybe_reconnect(Error, State) ->
+    terminal(Error, State).
 
 %% Start the user reconnect decision with sanitized connection details.
 -spec reconnect_callback(state()) -> state().
-reconnect_callback(S) ->
-    Prepared = maps:get(prepared, S),
+reconnect_callback(State) ->
+    Prepared = maps:get(prepared, State),
     Options = maps:get(original_options, Prepared),
     Policy = maps:get(reconnect, Prepared),
     Snapshot = #{
-        attempt => maps:get(reconnect_attempt, S),
+        attempt => maps:get(reconnect_attempt, State),
         max_attempts => maps:get(max_attempts, Policy),
-        close_code => maps:get(reconnect_code, S),
+        close_code => maps:get(reconnect_code, State),
         extra_query => maps:get(extra_query, Options, #{}),
         extra_headers => maps:get(extra_headers, Options, [])
     },
-    S#{
+    State#{
         stage := reconnect_callback,
         reconnector => openai_ws_reconnect:start(Policy, Snapshot),
         cleanup := infinity,
@@ -1131,141 +1173,145 @@ reconnect_callback(S) ->
 
 %% Apply replacement overrides before requesting fresh credentials.
 -spec reconnect_override(term(), non_neg_integer(), state()) -> state().
-reconnect_override(Result, Delay, S) ->
-    Prepared = maps:get(prepared, S),
+reconnect_override(Result, Delay, State) ->
+    Prepared = maps:get(prepared, State),
     case openai_ws_reconnect:overrides(Result, maps:get(original_options, Prepared)) of
         {ok, Options} ->
             case
                 openai_ws_request:prepare(
-                    maps:get(config, S), Options, maps:get(namespace, Prepared)
+                    maps:get(config, State), Options, maps:get(namespace, Prepared)
                 )
             of
                 {ok, Next} ->
-                    maps:remove(reconnect_result, S#{
+                    maps:remove(reconnect_result, State#{
                         stage := reconnect_wait,
                         prepared := Next,
                         network := now_ms() + Delay
                     });
                 Error ->
-                    begin_close(Error, S)
+                    begin_close(Error, State)
             end;
         abort ->
-            begin_close(maps:get(error, S), S);
+            begin_close(maps:get(error, State), State);
         error ->
-            begin_close(error_result(invalid_argument), S)
+            begin_close(error_result(invalid_argument), State)
     end.
 
 %% Expose a sanitized reconnect failure to the consumer.
 -spec failure_event(state()) -> state().
-failure_event(#{stage := Stage} = S) when
+failure_event(#{stage := Stage} = State) when
     Stage =:= closing; Stage =:= terminal; Stage =:= peer_close
 ->
-    S;
-failure_event(#{stage := open} = S) ->
-    maybe_reconnect(error_result(connection_error), S);
-failure_event(S) ->
-    begin_close(error_result(connection_error), S).
+    State;
+failure_event(#{stage := open} = State) ->
+    maybe_reconnect(error_result(connection_error), State);
+failure_event(State) ->
+    begin_close(error_result(connection_error), State).
 
 %% Refuse an operation incompatible with the current driver phase.
 -spec reject(state()) -> state().
-reject(#{rejected := HTTP} = S) ->
-    begin_close({error, openai_error:from_http(HTTP)}, S).
+reject(#{rejected := HTTP} = State) ->
+    begin_close({error, openai_error:from_http(HTTP)}, State).
 
 %% Deliver one frame to a waiting reader or enforce bounded buffering.
 -spec incoming(binary(), state()) -> state().
 incoming(Body, #{response_session := _} = State) ->
     session_incoming(Body, State);
-incoming(Body, S0) ->
-    S = expire_receiver(S0),
-    case maps:find(receiver, S) of
+incoming(Body, InitialState) ->
+    State = expire_receiver(InitialState),
+    case maps:find(receiver, State) of
         {ok, {From, _}} ->
             gen_server:reply(From, {ok, Body}),
-            credit(S),
-            maps:remove(receiver, S);
+            credit(State),
+            maps:remove(receiver, State);
         error ->
             case
-                length(maps:get(queue, S)) >= maps:get(max_queue, maps:get(native, S)) orelse
-                    byte_size(Body) + maps:get(queue_bytes, S) >
-                        maps:get(receive_bytes, maps:get(native, S))
+                length(maps:get(queue, State)) >= maps:get(max_queue, maps:get(native, State)) orelse
+                    byte_size(Body) + maps:get(queue_bytes, State) >
+                        maps:get(receive_bytes, maps:get(native, State))
             of
                 true ->
-                    terminal(error_result(capacity_exceeded), S);
+                    terminal(error_result(capacity_exceeded), State);
                 false ->
-                    S#{
-                        queue := maps:get(queue, S) ++ [Body],
-                        queue_bytes := maps:get(queue_bytes, S) + byte_size(Body)
+                    State#{
+                        queue := maps:get(queue, State) ++ [Body],
+                        queue_bytes := maps:get(queue_bytes, State) + byte_size(Body)
                     }
             end
     end.
 
 %% Replenish Gun flow only as the application consumes frames.
 -spec credit(state()) -> ok.
-credit(#{gun := {G, _}, stream := R, stage := open}) ->
-    gun:update_flow(G, R, 1);
+credit(#{gun := {GunPid, _}, stream := StreamRef, stage := open}) ->
+    gun:update_flow(GunPid, StreamRef, 1);
 credit(_) ->
     ok.
 
 %% Submit the oldest admitted frame when no send is active.
 -spec start_send(state()) -> state().
-start_send(#{active := _} = S) ->
-    S;
-start_send(#{sends := [Item | Rest], gun := {G, _}, stream := R, stage := open} = S) ->
-    ok = gun:ws_send(G, R, maps:get(frame, Item)),
-    S#{active => Item, sends := Rest};
-start_send(S) ->
-    S.
+start_send(#{active := _} = State) ->
+    State;
+start_send(
+    #{sends := [Item | Rest], gun := {GunPid, _}, stream := StreamRef, stage := open} = State
+) ->
+    ok = gun:ws_send(GunPid, StreamRef, maps:get(frame, Item)),
+    State#{active => Item, sends := Rest};
+start_send(State) ->
+    State.
 
 %% Collect active and pending writes for termination handling.
 -spec all_sends(state()) -> [send_item()].
-all_sends(S) ->
-    maps:get(sends, S) ++
-        case maps:find(active, S) of
-            {ok, I} -> [I];
+all_sends(State) ->
+    maps:get(sends, State) ++
+        case maps:find(active, State) of
+            {ok, SendItem} -> [SendItem];
             error -> []
         end.
 
 %% Resolve the current writer before admitting another frame.
 -spec finish_send(send_item(), result()) -> ok.
-finish_send(#{from := From, monitor := M}, Result) ->
-    _ = demonitor(M, [flush]),
+finish_send(#{from := From, monitor := MonitorRef}, Result) ->
+    _ = demonitor(MonitorRef, [flush]),
     gen_server:reply(From, Result).
 
 %% Reply to outstanding operations with their terminal failure.
 -spec fail_operations({error, openai:error()}, state()) -> state().
-fail_operations(Error0, S) ->
+fail_operations(Error0, State) ->
     Error = openai_websocket_error:with_recovery(
         Error0,
-        maps:get(pending_frames, S),
-        case maps:find(manager_active, S) of
+        maps:get(pending_frames, State),
+        case maps:find(manager_active, State) of
             {ok, Frame} -> [Frame];
             error -> []
         end
     ),
     lists:foreach(
-        fun(I) ->
+        fun(SendItem) ->
             Recovery =
-                case maps:find(active, S) of
-                    {ok, I} ->
-                        openai_websocket_error:with_recovery(Error0, [], [maps:get(frame, I)]);
+                case maps:find(active, State) of
+                    {ok, SendItem} ->
+                        openai_websocket_error:with_recovery(Error0, [], [maps:get(frame, SendItem)]);
                     _ ->
-                        openai_websocket_error:with_recovery(Error0, [maps:get(frame, I)], [])
+                        openai_websocket_error:with_recovery(
+                            Error0, [maps:get(frame, SendItem)], []
+                        )
                 end,
-            finish_send(I, Recovery)
+            finish_send(SendItem, Recovery)
         end,
-        all_sends(S)
+        all_sends(State)
     ),
-    case maps:find(receiver, S) of
-        {ok, {F, _}} -> gen_server:reply(F, Error);
+    case maps:find(receiver, State) of
+        {ok, {From, _}} -> gen_server:reply(From, Error);
         error -> ok
     end,
-    maps:without([active, receiver], S#{sends := [], error := Error}).
+    maps:without([active, receiver], State#{sends := [], error := Error}).
 
 %% Record a terminal outcome and begin connection teardown.
 -spec terminal({error, openai:error()}, state()) -> state().
-terminal(Error, S0) ->
-    S = session_finish(Error, S0),
+terminal(Error, InitialState) ->
+    State = session_finish(Error, InitialState),
     stop_resources(
-        fail_operations(Error, S#{
+        fail_operations(Error, State#{
             stage := terminal,
             total := infinity,
             network := infinity,
@@ -1277,12 +1323,12 @@ terminal(Error, S0) ->
 
 %% Stop admission before closing the underlying transport.
 -spec begin_close({error, openai:error()}, state()) -> state().
-begin_close(Error, #{stage := closing} = S) ->
-    S#{error := Error};
-begin_close(Error, S0) ->
-    S = session_finish(Error, S0),
+begin_close(Error, #{stage := closing} = State) ->
+    State#{error := Error};
+begin_close(Error, InitialState) ->
+    State = session_finish(Error, InitialState),
     stop_resources(
-        fail_operations(Error, S#{
+        fail_operations(Error, State#{
             stage := closing,
             total := infinity,
             network := infinity,
@@ -1296,52 +1342,52 @@ begin_close(Error, S0) ->
 
 %% Request shutdown of each tracked connection resource.
 -spec stop_resources(state()) -> state().
-stop_resources(S0) ->
-    S =
+stop_resources(InitialState) ->
+    State =
         case
             {
-                maps:get(stage, S0),
-                maps:get(auth_client, S0, undefined),
-                maps:is_key(auth_cleanup, S0)
+                maps:get(stage, InitialState),
+                maps:get(auth_client, InitialState, undefined),
+                maps:is_key(auth_cleanup, InitialState)
             }
         of
             {Stage, Auth, false} when
                 (Stage =:= closing orelse Stage =:= terminal), Auth =/= undefined
             ->
-                {Pid, Monitor} = spawn_monitor(fun() -> openai_client:auth_close(Auth) end),
-                S0#{auth_cleanup => {Pid, Monitor}};
+                {CleanupPid, Monitor} = spawn_monitor(fun() -> openai_client:auth_close(Auth) end),
+                InitialState#{auth_cleanup => {CleanupPid, Monitor}};
             _ ->
-                S0
+                InitialState
         end,
-    case maps:find(reconnector, S) of
+    case maps:find(reconnector, State) of
         {ok, {CallbackWorker, _, _, _}} -> exit(CallbackWorker, kill);
         error -> ok
     end,
-    case maps:find(provider, S) of
-        {ok, {P, _, _}} -> exit(P, kill);
+    case maps:find(provider, State) of
+        {ok, {WorkerPid, _, _}} -> exit(WorkerPid, kill);
         error -> ok
     end,
-    case maps:find(worker, S) of
-        {ok, {W, _}} -> W ! stop;
+    case maps:find(worker, State) of
+        {ok, {ConnectionWorker, _}} -> ConnectionWorker ! stop;
         error -> ok
     end,
-    case maps:find(gun, S) of
-        {ok, {G, _}} -> ok = gun:shutdown(G);
+    case maps:find(gun, State) of
+        {ok, {GunPid, _}} -> ok = gun:shutdown(GunPid);
         error -> ok
     end,
-    S.
+    State.
 
 %% Collect the processes still associated with this connection.
 -spec resources(state()) -> [resource()].
-resources(S) ->
+resources(State) ->
     lists:append([
-        case maps:find(K, S) of
-            {ok, {P, M, _, _}} -> [{P, M}];
-            {ok, {P, M, _}} -> [{P, M}];
-            {ok, {P, M}} -> [{P, M}];
+        case maps:find(Key, State) of
+            {ok, {WorkerPid, MonitorRef, _, _}} -> [{WorkerPid, MonitorRef}];
+            {ok, {WorkerPid, MonitorRef, _}} -> [{WorkerPid, MonitorRef}];
+            {ok, {WorkerPid, MonitorRef}} -> [{WorkerPid, MonitorRef}];
             error -> []
         end
-     || K <- resource_keys(S)
+     || Key <- resource_keys(State)
     ]).
 
 %% Select resource slots relevant to the current cleanup phase.
@@ -1353,195 +1399,199 @@ resource_keys(_) ->
 
 %% Remove only a resource matching its monitor notification.
 -spec remove_resource(pid(), reference(), state()) -> false | {true, state()}.
-remove_resource(P, M, S) ->
+remove_resource(WorkerPid, MonitorRef, State) ->
     case
         [
-            K
-         || K <- [provider, worker, gun, reconnector, auth_cleanup, auth_context],
-            case maps:find(K, S) of
-                {ok, {P, M}} -> true;
-                {ok, {P, M, _}} -> true;
+            ResourceKey
+         || ResourceKey <- [provider, worker, gun, reconnector, auth_cleanup, auth_context],
+            case maps:find(ResourceKey, State) of
+                {ok, {WorkerPid, MonitorRef}} -> true;
+                {ok, {WorkerPid, MonitorRef, _}} -> true;
                 _ -> false
             end
         ]
     of
-        [auth_cleanup] -> {true, maps:remove(auth_cleanup, S)};
-        [auth_context] -> {true, maps:remove(auth_context, S#{auth_client := undefined})};
-        [Key] -> {true, maps:remove(Key, S)};
+        [auth_cleanup] -> {true, maps:remove(auth_cleanup, State)};
+        [auth_context] -> {true, maps:remove(auth_context, State#{auth_client := undefined})};
+        [Key] -> {true, maps:remove(Key, State)};
         _ -> false
     end.
 
 %% Advance expired operations and cleanup deadlines.
 -spec tick(state()) -> state().
-tick(S0) ->
-    S = session_waiters(expire_receiver(owner_cancellation(S0))),
-    case maps:get(stage, S) of
+tick(InitialState) ->
+    State = session_waiters(expire_receiver(owner_cancellation(InitialState))),
+    case maps:get(stage, State) of
         Stage when Stage =:= reconnect_cleanup; Stage =:= reconnect_callback ->
-            case expired(maps:get(total, S)) of
-                true -> begin_close(timeout_error(total), S);
-                false -> cleanup_tick(S)
+            case expired(maps:get(total, State)) of
+                true -> begin_close(timeout_error(total), State);
+                false -> cleanup_tick(State)
             end;
         reconnect_wait ->
-            case {expired(maps:get(total, S)), expired(maps:get(network, S))} of
+            case {expired(maps:get(total, State)), expired(maps:get(network, State))} of
                 {true, _} ->
-                    begin_close(timeout_error(total), S);
+                    begin_close(timeout_error(total), State);
                 {false, true} ->
-                    continue_credentials_state(S#{stage := credentials, network := infinity});
+                    continue_credentials_state(State#{stage := credentials, network := infinity});
                 _ ->
-                    S
+                    State
             end;
         Stage when Stage =:= credentials; Stage =:= opening ->
-            case {expired(maps:get(total, S)), expired(maps:get(network, S))} of
-                {true, _} -> begin_close(timeout_error(total), S);
-                {_, true} -> begin_close(timeout_error(connect), S);
-                _ -> S
+            case {expired(maps:get(total, State)), expired(maps:get(network, State))} of
+                {true, _} -> begin_close(timeout_error(total), State);
+                {_, true} -> begin_close(timeout_error(connect), State);
+                _ -> State
             end;
         open ->
             case
                 lists:any(
-                    fun(I) ->
-                        expired(maps:get(deadline, I))
+                    fun(SendItem) ->
+                        expired(maps:get(deadline, SendItem))
                     end,
-                    all_sends(S)
+                    all_sends(State)
                 )
             of
-                true -> begin_close(timeout_error(write), S);
-                false -> S
+                true -> begin_close(timeout_error(write), State);
+                false -> State
             end;
         peer_close ->
-            case expired(maps:get(grace, S)) of
-                true -> begin_close(error_result(closed), S);
-                false -> S
+            case expired(maps:get(grace, State)) of
+                true -> begin_close(error_result(closed), State);
+                false -> State
             end;
         _ ->
-            cleanup_tick(S)
+            cleanup_tick(State)
     end.
 
 %% Observe a queued owner DOWN before credential/network/send admission, not
 %% merely an is_process_alive snapshot. The ordinary handle_info path also
 %% handles the signal when it is the current event.
 -spec owner_cancellation(state()) -> state().
-owner_cancellation(#{owner := P, owner_monitor := M} = S) ->
+owner_cancellation(#{owner := OwnerPid, owner_monitor := MonitorRef} = State) ->
     receive
-        {'DOWN', M, process, P, _} -> begin_close(error_result(cancelled), S#{awaited := true})
-    after 0 -> S
+        {'DOWN', MonitorRef, process, OwnerPid, _} ->
+            begin_close(error_result(cancelled), State#{awaited := true})
+    after 0 -> State
     end.
 
 %% Time out a pending receive without consuming a later frame.
 -spec expire_receiver(state()) -> state().
-expire_receiver(#{receiver := {From, Deadline}} = S) ->
+expire_receiver(#{receiver := {From, Deadline}} = State) ->
     case expired(Deadline) of
         true ->
             gen_server:reply(From, timeout_error(read)),
-            maps:remove(receiver, S);
+            maps:remove(receiver, State);
         false ->
-            S
+            State
     end;
-expire_receiver(S) ->
-    S.
+expire_receiver(State) ->
+    State.
 
 %% Escalate cleanup only after the applicable grace period.
 -spec cleanup_tick(state()) -> state().
-cleanup_tick(#{cleanup := Deadline, escalated := false} = S) when is_integer(Deadline) ->
+cleanup_tick(#{cleanup := Deadline, escalated := false} = State) when is_integer(Deadline) ->
     case now_ms() >= Deadline - 1000 of
         true ->
             lists:foreach(
-                fun({P, _}) ->
-                    case maps:get(auth_context, S, undefined) of
-                        {P, _} -> ok;
-                        _ -> exit(P, kill)
+                fun({WorkerPid, _}) ->
+                    case maps:get(auth_context, State, undefined) of
+                        {WorkerPid, _} -> ok;
+                        _ -> exit(WorkerPid, kill)
                     end
                 end,
-                resources(S)
+                resources(State)
             ),
-            cleanup_tick(S#{escalated := true});
+            cleanup_tick(State#{escalated := true});
         false ->
-            S
+            State
     end;
-cleanup_tick(#{cleanup := Deadline} = S) ->
-    case expired(Deadline) andalso resources(S) =/= [] of
+cleanup_tick(#{cleanup := Deadline} = State) ->
+    case expired(Deadline) andalso resources(State) =/= [] of
         true ->
             lists:foreach(
-                fun(F) ->
-                    gen_server:reply(F, error_result(cleanup_timeout))
+                fun(CloseFrom) ->
+                    gen_server:reply(CloseFrom, error_result(cleanup_timeout))
                 end,
-                maps:get(close_waiters, S)
+                maps:get(close_waiters, State)
             ),
-            case maps:find(opening, S) of
-                {ok, F} -> gen_server:reply(F, error_result(cleanup_timeout));
+            case maps:find(opening, State) of
+                {ok, CloseFrom} -> gen_server:reply(CloseFrom, error_result(cleanup_timeout));
                 error -> ok
             end,
-            maps:remove(opening, S#{cleanup := infinity, close_waiters := []});
+            maps:remove(opening, State#{cleanup := infinity, close_waiters := []});
         false ->
-            S
+            State
     end.
 
 %% Choose the next server action and wake-up time.
 -spec next(state()) ->
     {noreply, state(), timeout()} | {stop, {shutdown, {ws_closed, reference()}}, state()}.
-next(#{stage := reconnect_cleanup} = S) ->
-    case resources(S) of
-        [] -> next(reconnect_callback(S));
-        _ -> {noreply, S, wait(S)}
+next(#{stage := reconnect_cleanup} = State) ->
+    case resources(State) of
+        [] -> next(reconnect_callback(State));
+        _ -> {noreply, State, wait(State)}
     end;
-next(S) ->
-    Stage = maps:get(stage, S),
+next(State) ->
+    Stage = maps:get(stage, State),
     case
-        resources(S) =:= [] andalso maps:get(awaited, S) andalso
+        resources(State) =:= [] andalso maps:get(awaited, State) andalso
             (Stage =:= closing orelse Stage =:= terminal)
     of
         true when Stage =:= closing ->
             lists:foreach(
-                fun(F) ->
-                    gen_server:reply(F, ok)
+                fun(CloseFrom) ->
+                    gen_server:reply(CloseFrom, ok)
                 end,
-                maps:get(close_waiters, S)
+                maps:get(close_waiters, State)
             ),
-            case maps:find(opening, S) of
-                {ok, F} -> gen_server:reply(F, maps:get(error, S));
+            case maps:find(opening, State) of
+                {ok, CloseFrom} -> gen_server:reply(CloseFrom, maps:get(error, State));
                 error -> ok
             end,
-            {stop, {shutdown, {ws_closed, maps:get(ref, S)}}, S};
+            {stop, {shutdown, {ws_closed, maps:get(ref, State)}}, State};
         _ ->
-            {noreply, S, wait(S)}
+            {noreply, State, wait(State)}
     end.
 
 %% Compute the bounded wait until the next deadline.
 -spec wait(state()) -> timeout().
-wait(S) ->
+wait(State) ->
     Receive =
-        case maps:find(receiver, S) of
+        case maps:find(receiver, State) of
             {ok, {_, ReadDeadline}} -> ReadDeadline;
             error -> infinity
         end,
     Cleanup =
-        case {maps:get(cleanup, S), maps:get(escalated, S), resources(S)} of
+        case {maps:get(cleanup, State), maps:get(escalated, State), resources(State)} of
             {_, _, []} -> infinity;
-            {D, false, _} when is_integer(D) -> D - 1000;
-            {D, _, _} -> D
+            {DeadlineMs, false, _} when is_integer(DeadlineMs) -> DeadlineMs - 1000;
+            {DeadlineMs, _, _} -> DeadlineMs
         end,
     openai_timeout:wait(
         lists:min([
-            maps:get(total, S),
-            maps:get(network, S),
-            maps:get(grace, S),
+            maps:get(total, State),
+            maps:get(network, State),
+            maps:get(grace, State),
             Receive,
             Cleanup
-            | [maps:get(deadline, I) || I <- all_sends(S)] ++
-                [Deadline || {_, Deadline, _} <- maps:values(maps:get(response_waiters, S, #{}))]
+            | [maps:get(deadline, SendItem) || SendItem <- all_sends(State)] ++
+                [
+                    Deadline
+                 || {_, Deadline, _} <- maps:values(maps:get(response_waiters, State, #{}))
+                ]
         ])
     ).
 
 %% Deliver a deferred reply and continue the driver loop.
 -spec reply(term(), gen_server:from(), state()) -> action().
-reply(Result, From, S) ->
+reply(Result, From, State) ->
     gen_server:reply(From, Result),
-    next(S).
+    next(State).
 
 %% Compare the operation deadline with the monotonic clock.
 -spec expired(infinity | integer()) -> boolean().
-expired(D) ->
-    openai_timeout:remaining(D) =:= 0.
+expired(DeadlineMs) ->
+    openai_timeout:remaining(DeadlineMs) =:= 0.
 
 %% Read the monotonic clock in milliseconds.
 -spec now_ms() -> integer().
@@ -1550,9 +1600,9 @@ now_ms() ->
 
 %% Count payload bytes for queue admission.
 -spec frame_size(term()) -> invalid | non_neg_integer().
-frame_size({Type, B}) when (Type =:= text orelse Type =:= binary), is_binary(B) ->
-    case Type =:= binary orelse unicode:characters_to_binary(B) =:= B of
-        true -> byte_size(B);
+frame_size({Type, Bytes}) when (Type =:= text orelse Type =:= binary), is_binary(Bytes) ->
+    case Type =:= binary orelse unicode:characters_to_binary(Bytes) =:= Bytes of
+        true -> byte_size(Bytes);
         false -> invalid
     end;
 frame_size(_) ->
@@ -1565,8 +1615,8 @@ close_frame(Options) when is_map(Options) ->
     Reason = maps:get(reason, Options, <<>>),
     case
         lists:all(
-            fun(K) ->
-                K =:= code orelse K =:= reason
+            fun(Key) ->
+                Key =:= code orelse Key =:= reason
             end,
             maps:keys(Options)
         ) andalso
@@ -1588,21 +1638,21 @@ close_frame(_) ->
 peer_error(close) ->
     error_result(closed);
 peer_error({close, Code, Reason}) ->
-    {error, E} = error_result(
+    {error, Error} = error_result(
         case Code of
             1000 -> closed;
             1001 -> closed;
             _ -> connection_error
         end
     ),
-    {error, E#{ws_close => #{code => Code, reason => Reason}}}.
+    {error, Error#{ws_close => #{code => Code, reason => Reason}}}.
 
 %% Identify the WebSocket phase whose budget expired.
 -spec timeout_error(acceptance | connect | read | total | write) ->
     {error, #{kind := timeout, phase := atom(), message := binary()}}.
 timeout_error(Phase) ->
-    {error, E} = error_result(timeout),
-    {error, E#{phase => Phase}}.
+    {error, Error} = error_result(timeout),
+    {error, Error#{phase => Phase}}.
 
 %% Return a sanitized connection failure.
 -spec error_result(error_kind()) -> {error, openai:error()}.
@@ -1612,9 +1662,9 @@ error_result(Kind) ->
 %% Release outstanding connection resources even on driver exit.
 -doc false.
 -spec terminate(term(), state()) -> ok.
-terminate(_, S) ->
-    _ = fail_operations(error_result(closed), S),
-    Stopping = stop_resources(S#{stage := closing}),
+terminate(_, State) ->
+    _ = fail_operations(error_result(closed), State),
+    Stopping = stop_resources(State#{stage := closing}),
     Protected =
         case maps:get(auth_context, Stopping, undefined) of
             {Pid, _} -> Pid;
@@ -1627,19 +1677,19 @@ terminate(_, S) ->
 -spec cleanup_wait([resource()], integer(), boolean(), term()) -> ok.
 cleanup_wait([], _, _, _) ->
     ok;
-cleanup_wait(Resources, Deadline, Escalated, Protected) ->
-    case now_ms() >= Deadline of
+cleanup_wait(Resources, DeadlineMs, Escalated, Protected) ->
+    case now_ms() >= DeadlineMs of
         true ->
             ok;
         false ->
-            Kill = not Escalated andalso now_ms() >= Deadline - 1000,
+            Kill = not Escalated andalso now_ms() >= DeadlineMs - 1000,
             case Kill of
                 true ->
                     lists:foreach(
-                        fun({P, _}) ->
-                            case P =:= Protected of
+                        fun({WorkerPid, _}) ->
+                            case WorkerPid =:= Protected of
                                 true -> ok;
-                                false -> exit(P, kill)
+                                false -> exit(WorkerPid, kill)
                             end
                         end,
                         Resources
@@ -1648,12 +1698,15 @@ cleanup_wait(Resources, Deadline, Escalated, Protected) ->
                     ok
             end,
             receive
-                {'DOWN', M, process, P, _} ->
+                {'DOWN', MonitorRef, process, WorkerPid, _} ->
                     cleanup_wait(
-                        lists:delete({P, M}, Resources), Deadline, Escalated orelse Kill, Protected
+                        lists:delete({WorkerPid, MonitorRef}, Resources),
+                        DeadlineMs,
+                        Escalated orelse Kill,
+                        Protected
                     )
-            after erlang:min(100, openai_timeout:wait(Deadline)) ->
-                cleanup_wait(Resources, Deadline, Escalated orelse Kill, Protected)
+            after erlang:min(100, openai_timeout:wait(DeadlineMs)) ->
+                cleanup_wait(Resources, DeadlineMs, Escalated orelse Kill, Protected)
             end
     end.
 
@@ -1676,10 +1729,10 @@ format_status(Status) ->
 %% A generic abnormal WebSocket close must not reclassify a known TLS failure
 %% as transient. Preserve only the safe error category, never peer TLS terms.
 -spec transport_failure(term(), state()) -> state().
-transport_failure(Reason, S) ->
+transport_failure(Reason, State) ->
     case tls_failure(Reason) of
-        true -> begin_close(error_result(connection_error), S);
-        false -> failure_event(S)
+        true -> begin_close(error_result(connection_error), State);
+        false -> failure_event(State)
     end.
 
 %% Identify certificate and TLS failures that must not trigger recovery.
@@ -1696,25 +1749,25 @@ tls_failure(_) -> false.
 
 %% Negotiate the WebSocket upgrade with bounded Gun flow.
 -spec upgrade(map(), state()) -> state().
-upgrade(Route, #{gun := {G, _}} = S) ->
-    #{prepared := Prepared} = S,
+upgrade(Route, #{gun := {GunPid, _}} = State) ->
+    #{prepared := Prepared} = State,
     Stream = gun:ws_upgrade(
-        G,
+        GunPid,
         maps:get(target, Prepared),
         maps:get(wire_headers, Prepared),
         maps:merge(
             #{
                 reply_to => self(),
-                flow => maps:get(max_queue, maps:get(native, S)),
+                flow => maps:get(max_queue, maps:get(native, State)),
                 compress => false,
-                keepalive => gun_duration(maps:get(ping_ms, maps:get(native, S))),
-                closing_timeout => gun_duration(maps:get(close_ms, maps:get(native, S))),
-                max_frame_size => maps:get(max_size, maps:get(native, S))
+                keepalive => gun_duration(maps:get(ping_ms, maps:get(native, State))),
+                closing_timeout => gun_duration(maps:get(close_ms, maps:get(native, State))),
+                max_frame_size => maps:get(max_size, maps:get(native, State))
             },
             Route
         )
     ),
-    S#{stream => Stream}.
+    State#{stream => Stream}.
 
 %% A zero close grace is enforced by this actor; Gun must not add a hidden wait.
 -spec gun_duration(null | non_neg_integer()) -> pos_integer() | infinity.
@@ -1762,7 +1815,7 @@ session_request(epoch, From, State) ->
 session_request(
     {lane_send, Token, Kind, Gun, {text, Bytes} = Frame},
     From,
-    #{stage := open, gun := {Gun, _}, response_session := {Ref, Router}} = State
+    #{stage := open, gun := {Gun, _}, response_session := {SessionRef, Router}} = State
 ) ->
     Command =
         case Kind of
@@ -1770,11 +1823,11 @@ session_request(
             _ -> Kind
         end,
     case openai_responses_ws_router:prepare(Router, Token, Command) of
-        {ok, New} ->
+        {ok, UpdatedRouter} ->
             %% prepare is pure: retain the previous lane/cache on local refusal.
             case admit_send(Frame, From, State) of
                 {ok, Admitted} ->
-                    next(start_send(Admitted#{response_session := {Ref, New}}));
+                    next(start_send(Admitted#{response_session := {SessionRef, UpdatedRouter}}));
                 Error ->
                     reply(Error, From, State)
             end;
@@ -1789,25 +1842,25 @@ session_request({lane_close, Token}, From, #{response_session := {Ref, Router}} 
 session_request({lane_final, Token}, From, #{response_session := {_, Router}} = State) ->
     reply(openai_responses_ws_router:final(Router, Token), From, State);
 session_request(
-    {lane_recv, Token, Timeout},
+    {lane_recv, Token, TimeoutMs},
     From,
-    #{response_session := {Ref, Router}, response_waiters := Waiters} = State
+    #{response_session := {SessionRef, Router}, response_waiters := Waiters} = State
 ) ->
-    case {openai_timeout:valid_duration(Timeout), maps:is_key(Token, Waiters)} of
+    case {openai_timeout:valid_duration(TimeoutMs), maps:is_key(Token, Waiters)} of
         {false, _} ->
             reply(error_result(invalid_argument), From, State);
         {_, true} ->
             reply(error_result(busy), From, State);
         _ ->
             case openai_responses_ws_router:pop(Router, Token) of
-                {ok, Event, New} ->
-                    reply({ok, Event}, From, State#{response_session := {Ref, New}});
-                empty when Timeout =:= 0 -> reply(timeout_error(read), From, State);
+                {ok, Event, UpdatedRouter} ->
+                    reply({ok, Event}, From, State#{response_session := {SessionRef, UpdatedRouter}});
+                empty when TimeoutMs =:= 0 -> reply(timeout_error(read), From, State);
                 empty ->
                     Monitor = monitor(process, element(1, From)),
                     next(State#{
                         response_waiters := Waiters#{
-                            Token => {From, openai_timeout:deadline(now_ms(), Timeout), Monitor}
+                            Token => {From, openai_timeout:deadline(now_ms(), TimeoutMs), Monitor}
                         }
                     });
                 Error ->
@@ -1840,7 +1893,7 @@ session_incoming(_, State) ->
 session_waiters(#{response_waiters := Waiters} = State) ->
     lists:foldl(
         fun({Token, {From, Deadline, Monitor}}, Acc) ->
-            {Ref, Router} = maps:get(response_session, Acc),
+            {SessionRef, Router} = maps:get(response_session, Acc),
             Result =
                 case expired(Deadline) of
                     true -> timeout_error(read);
@@ -1849,11 +1902,11 @@ session_waiters(#{response_waiters := Waiters} = State) ->
             case Result of
                 empty ->
                     Acc;
-                {ok, Event, New} ->
+                {ok, Event, UpdatedRouter} ->
                     _ = demonitor(Monitor, [flush]),
                     gen_server:reply(From, {ok, Event}),
                     Acc#{
-                        response_session := {Ref, New},
+                        response_session := {SessionRef, UpdatedRouter},
                         response_waiters := maps:remove(Token, maps:get(response_waiters, Acc))
                     };
                 Error ->

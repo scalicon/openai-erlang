@@ -35,21 +35,21 @@
 -doc "Build a signed AWS subject token for Google federation.".
 -spec subject(map(), binary(), map(), federation_runtime()) ->
     binary().
-subject(S, Audience, Options, #{
+subject(CredentialSource, Audience, Options, #{
     target := Target, view := View, phases := Phases, signing_timestamp := Timestamp
 }) ->
-    <<"aws1">> = maps:get(<<"environment_id">>, S),
-    M = (maps:with([test_peer], Options))#{kind => aws_imds, timeout => Phases},
+    <<"aws1">> = maps:get(<<"environment_id">>, CredentialSource),
+    MetadataOptions = (maps:with([test_peer], Options))#{kind => aws_imds, timeout => Phases},
     Region =
         case os:getenv("AWS_REGION") of
             false ->
                 case os:getenv("AWS_DEFAULT_REGION") of
                     false ->
                         Zone = get(
-                            M,
+                            MetadataOptions,
                             #{
-                                url => maps:get(<<"region_url">>, S),
-                                headers => headers(S, M, Target, View)
+                                url => maps:get(<<"region_url">>, CredentialSource),
+                                headers => headers(CredentialSource, MetadataOptions, Target, View)
                             },
                             #{target => Target, view => View}
                         ),
@@ -62,23 +62,32 @@ subject(S, Audience, Options, #{
         end,
     Credentials =
         case {os:getenv("AWS_ACCESS_KEY_ID"), os:getenv("AWS_SECRET_ACCESS_KEY")} of
-            {A, B} when is_list(A), A =/= [], is_list(B), B =/= [] ->
+            {AccessKeyID, SecretAccessKey} when
+                is_list(AccessKeyID),
+                AccessKeyID =/= [],
+                is_list(SecretAccessKey),
+                SecretAccessKey =/= []
+            ->
                 #{
-                    access_key_id => bytes(A),
-                    secret_access_key => bytes(B),
+                    access_key_id => bytes(AccessKeyID),
+                    secret_access_key => bytes(SecretAccessKey),
                     session_token =>
                         case os:getenv("AWS_SESSION_TOKEN") of
                             false -> null;
-                            V -> bytes(V)
+                            Value -> bytes(Value)
                         end
                 };
             _ ->
-                H = headers(S, M, Target, View),
-                Root = maps:get(<<"url">>, S),
-                Role = get(M, #{url => Root, headers => H}, #{target => Target, view => View}),
+                Headers = headers(CredentialSource, MetadataOptions, Target, View),
+                Root = maps:get(<<"url">>, CredentialSource),
+                Role = get(MetadataOptions, #{url => Root, headers => Headers}, #{
+                    target => Target, view => View
+                }),
                 URL = <<(string:trim(Root, trailing, "/"))/binary, "/", Role/binary>>,
                 Data = json:decode(
-                    get(M, #{url => URL, headers => H}, #{target => Target, view => View})
+                    get(MetadataOptions, #{url => URL, headers => Headers}, #{
+                        target => Target, view => View
+                    })
                 ),
                 #{
                     access_key_id => maps:get(<<"AccessKeyId">>, Data),
@@ -87,7 +96,9 @@ subject(S, Audience, Options, #{
                 }
         end,
     Verification = binary:replace(
-        maps:get(<<"regional_cred_verification_url">>, S), <<"{region}">>, Region, [global]
+        maps:get(<<"regional_cred_verification_url">>, CredentialSource), <<"{region}">>, Region, [
+            global
+        ]
     ),
     assertion(
         #{
@@ -119,33 +130,35 @@ assertion(
         headers => [{<<"host">>, maps:get(host, uri_string:parse(URL))}]
     },
     {ok, Signed} = openai_sigv4:sign_google(Wire, Credentials, Region, Timestamp),
-    H = [{<<"x-goog-cloud-target-resource">>, Audience} | maps:get(headers, Signed)],
+    Headers = [{<<"x-goog-cloud-target-resource">>, Audience} | maps:get(headers, Signed)],
     Data = iolist_to_binary(
         json:encode(#{
             <<"url">> => URL,
             <<"method">> => <<"POST">>,
-            <<"headers">> => [#{<<"key">> => K, <<"value">> => V} || {K, V} <- H]
+            <<"headers">> => [#{<<"key">> => Key, <<"value">> => Value} || {Key, Value} <- Headers]
         })
     ),
     %% Python quote preserves slash; this value is encoded again by the STS form.
     iolist_to_binary([
-        case C of
-            X when X >= $a, X =< $z; X >= $A, X =< $Z; X >= $0, X =< $9 -> <<X>>;
-            X when X =:= $-; X =:= $_; X =:= $.; X =:= $~; X =:= $/ -> <<X>>;
-            X -> <<$%, (hex(X bsr 4)), (hex(X band 15))>>
+        case Char of
+            Byte when Byte >= $a, Byte =< $z; Byte >= $A, Byte =< $Z; Byte >= $0, Byte =< $9 ->
+                <<Byte>>;
+            Byte when Byte =:= $-; Byte =:= $_; Byte =:= $.; Byte =:= $~; Byte =:= $/ -> <<Byte>>;
+            Byte ->
+                <<$%, (hex(Byte bsr 4)), (hex(Byte band 15))>>
         end
-     || <<C>> <= Data
+     || <<Char>> <= Data
     ]).
 
 %% Include the Google target resource in the signed headers.
 -spec headers(map(), map(), {pid(), reference()}, reference()) -> openai_request:headers().
-headers(S, M, Target, View) ->
-    case maps:find(<<"imdsv2_session_token_url">>, S) of
+headers(CredentialSource, MetadataOptions, Target, View) ->
+    case maps:find(<<"imdsv2_session_token_url">>, CredentialSource) of
         error ->
             [];
         {ok, URL} ->
             {ok, #{status := 200, body := Token}} = openai_metadata:fetch(
-                M#{method => put},
+                MetadataOptions#{method => put},
                 #{
                     url => URL,
                     headers => [{<<"X-aws-ec2-metadata-token-ttl-seconds">>, <<"300">>}],
@@ -158,22 +171,24 @@ headers(S, M, Target, View) ->
 
 %% Read a credential field using the supplied default.
 -spec get(federation_metadata(), metadata_request(), auth_owner()) -> binary().
-get(M, #{url := URL, headers := H}, #{target := Target, view := View}) ->
+get(MetadataOptions, #{url := URL, headers := Headers}, #{target := Target, view := View}) ->
     {ok, #{status := 200, body := Body}} = openai_metadata:fetch(
-        M, #{url => URL, headers => H, query => []}, #{target => Target, view => View}
+        MetadataOptions, #{url => URL, headers => Headers, query => []}, #{
+            target => Target, view => View
+        }
     ),
     Body.
 
 %% Convert text to bytes before signing.
 -spec bytes(string()) -> binary().
 bytes(Value) ->
-    B = unicode:characters_to_binary(Value),
-    true = is_binary(B),
-    B.
+    Bytes = unicode:characters_to_binary(Value),
+    true = is_binary(Bytes),
+    Bytes.
 
 %% Encode digest bytes as hexadecimal.
 -spec hex(byte()) -> integer().
-hex(N) when N < 10 ->
-    $0 + N;
-hex(N) ->
-    $A + N - 10.
+hex(Nibble) when Nibble < 10 ->
+    $0 + Nibble;
+hex(Nibble) ->
+    $A + Nibble - 10.

@@ -73,12 +73,18 @@ checked(token, Key) when is_binary(Key) ->
         true -> Key;
         false -> failed
     end;
-checked(aws, #{access_key_id := A, secret_access_key := S} = Credentials) when
-    is_binary(A), is_binary(S)
+checked(
+    aws, #{access_key_id := AccessKeyID, secret_access_key := SecretAccessKey} = Credentials
+) when
+    is_binary(AccessKeyID), is_binary(SecretAccessKey)
 ->
     case maps:get(session_token, Credentials, null) of
-        T when is_binary(T); T =:= null ->
-            #{access_key_id => A, secret_access_key => S, session_token => T};
+        SessionToken when is_binary(SessionToken); SessionToken =:= null ->
+            #{
+                access_key_id => AccessKeyID,
+                secret_access_key => SecretAccessKey,
+                session_token => SessionToken
+            };
         _ ->
             failed
     end;

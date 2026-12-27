@@ -812,9 +812,9 @@ handle_call({release, Context, Attempt, Lease}, From, #{context := Context} = St
     stop_attempt(Attempt, Lease, From, State);
 handle_call({cancel, Context, Attempt}, From, #{context := Context} = State) ->
     Clean = pool_drop(
-        fun(W) ->
-            maps:get(kind, W) =:= connection andalso
-                maps:get(attempt_ref, maps:get(admission, W)) =:= Attempt
+        fun(Waiter) ->
+            maps:get(kind, Waiter) =:= connection andalso
+                maps:get(attempt_ref, maps:get(admission, Waiter)) =:= Attempt
         end,
         State,
         failure(cancelled, <<"Capacity wait cancelled">>)
@@ -1082,8 +1082,8 @@ handle_info({'DOWN', Monitor, process, _, _}, State) ->
     resource_down(
         Monitor,
         cancel_tool_requests(Targets, (pool_drop(
-            fun(W) ->
-                maps:get(monitor, W) =:= Monitor
+            fun(Waiter) ->
+                maps:get(monitor, Waiter) =:= Monitor
             end,
             State,
             closed()
@@ -1106,8 +1106,8 @@ handle_info({auth_result, View, Pid, JobRef, Result}, #{auth := Cache} = State) 
             #{view => View, pid => Pid, request_ref => JobRef}, Result, Cache
         )
     });
-handle_info({auth_timeout, View, M}, #{auth := Cache} = State) ->
-    transition(State#{auth := openai_auth_cache:timeout(View, M, Cache)});
+handle_info({auth_timeout, View, MonitorRef}, #{auth := Cache} = State) ->
+    transition(State#{auth := openai_auth_cache:timeout(View, MonitorRef, Cache)});
 handle_info({http_stream_opened, Ref, Pid}, #{requests := Requests} = State) ->
     case maps:find(Ref, Requests) of
         {ok, #{pid := Pid} = Driver} ->
@@ -1235,7 +1235,7 @@ start_connection(
     #{
         attempt_ref := Attempt,
         config := #{base_url := URL},
-        timeouts := Timeout,
+        timeouts := Timeouts,
         transport := Trust
     },
     From,
@@ -1248,7 +1248,7 @@ start_connection(
             attempt_ref => Attempt,
             lease_ref => Lease,
             url => URL,
-            timeouts => Timeout,
+            timeouts => Timeouts,
             transport => Trust
         })
     of
@@ -1263,7 +1263,7 @@ start_connection(
                 holder_monitor => monitor(process, Holder),
                 lease => Lease,
                 phase => connecting,
-                timer => connection_timer(Timeout, Attempt, Lease),
+                timer => connection_timer(Timeouts, Attempt, Lease),
                 from => From,
                 waiters => [],
                 key => reuse_key(URL, Trust)
@@ -1390,9 +1390,9 @@ stop_exclusive(Attempt, Lease, From, #{connections := Entries} = State) ->
         {ok, #{lease := Stored, waiters := Waiters} = Entry} when
             Lease =:= any; Lease =:= Stored
         ->
-            New = Entry#{waiters := [From | Waiters]},
+            UpdatedEntry = Entry#{waiters := [From | Waiters]},
             Error = failure(cancelled, <<"Connection attempt cancelled">>),
-            {noreply, put_stopping(Attempt, New, Error, State)};
+            {noreply, put_stopping(Attempt, UpdatedEntry, Error, State)};
         _ ->
             {reply, ok, State}
     end.
@@ -1542,31 +1542,31 @@ pool_wait(Kind, Admission, From, #{config := Config, pool_waiters := Waiters} = 
             ),
             Total = maps:get(total_deadline, Admission, infinity),
             Phase = openai_timeout:deadline(Now, Budget),
-            Deadline = openai_timeout:minimum(Phase, Total),
-            case openai_timeout:remaining(Deadline) of
+            DeadlineMs = openai_timeout:minimum(Phase, Total),
+            case openai_timeout:remaining(DeadlineMs) of
                 0 ->
                     {reply, pool_error(Phase, Total), State};
                 _ when length(Waiters) >= map_get(max_waiters, map_get(transport_limits, Config)) ->
                     {reply, failure(pool_queue_full, <<"Pool waiter capacity exhausted">>), State};
-                Remaining ->
-                    Ref = make_ref(),
+                RemainingMs ->
+                    WaiterRef = make_ref(),
                     Timer =
-                        case Remaining of
+                        case RemainingMs of
                             infinity ->
                                 undefined;
                             _ ->
                                 erlang:send_after(
-                                    min(Remaining, 16#ffffffff), self(), {pool_expired, Ref}
+                                    min(RemainingMs, 16#ffffffff), self(), {pool_expired, WaiterRef}
                                 )
                         end,
                     Waiter = #{
-                        id => Ref,
+                        id => WaiterRef,
                         kind => Kind,
                         admission => Admission,
                         from => From,
                         phase_deadline => Phase,
                         total_deadline => Total,
-                        deadline => Deadline,
+                        deadline => DeadlineMs,
                         monitor => monitor(process, element(1, From)),
                         timer => Timer
                     },
@@ -1592,8 +1592,8 @@ pool_error(Phase, Total) ->
 pool_pending(Kind, State) ->
     not maps:get(pool_draining, State, false) andalso
         lists:any(
-            fun(W) ->
-                maps:get(kind, W) =:= Kind
+            fun(Waiter) ->
+                maps:get(kind, Waiter) =:= Kind
             end,
             maps:get(pool_waiters, State)
         ).
@@ -1610,9 +1610,9 @@ pool_clear(#{monitor := Monitor, timer := Timer}) ->
 pool_drop(Predicate, #{pool_waiters := Waiters} = State, Error) ->
     {Removed, Kept} = lists:partition(Predicate, Waiters),
     lists:foreach(
-        fun(W) ->
-            pool_clear(W),
-            gen_server:reply(maps:get(from, W), Error)
+        fun(Waiter) ->
+            pool_clear(Waiter),
+            gen_server:reply(maps:get(from, Waiter), Error)
         end,
         Removed
     ),
@@ -1620,29 +1620,29 @@ pool_drop(Predicate, #{pool_waiters := Waiters} = State, Error) ->
 
 %% Determine which admission deadline, if any, has expired.
 -spec pool_expired(reference(), state()) -> state().
-pool_expired(Ref, #{pool_waiters := Waiters} = State) ->
-    case [W || W <- Waiters, maps:get(id, W) =:= Ref] of
+pool_expired(WaiterRef, #{pool_waiters := Waiters} = State) ->
+    case [PendingWaiter || PendingWaiter <- Waiters, maps:get(id, PendingWaiter) =:= WaiterRef] of
         [#{deadline := Deadline, phase_deadline := Phase, total_deadline := Total} = Waiter] ->
             case openai_timeout:remaining(Deadline) of
                 0 ->
                     pool_drop(
-                        fun(W) ->
-                            maps:get(id, W) =:= Ref
+                        fun(PendingWaiter) ->
+                            maps:get(id, PendingWaiter) =:= WaiterRef
                         end,
                         State,
                         pool_error(Phase, Total)
                     );
-                Remaining ->
+                RemainingMs ->
                     Timer = erlang:send_after(
-                        min(Remaining, 16#ffffffff), self(), {pool_expired, Ref}
+                        min(RemainingMs, 16#ffffffff), self(), {pool_expired, WaiterRef}
                     ),
                     State#{
                         pool_waiters := [
-                            case maps:get(id, W) of
-                                Ref -> Waiter#{timer := Timer};
-                                _ -> W
+                            case maps:get(id, PendingWaiter) of
+                                WaiterRef -> Waiter#{timer := Timer};
+                                _ -> PendingWaiter
                             end
-                         || W <- Waiters
+                         || PendingWaiter <- Waiters
                         ]
                     }
             end;
@@ -1667,13 +1667,13 @@ pool_drain(State) ->
 %% Advance one queue in admission order while capacity is available.
 -spec pool_drain_kind(request | connection, state()) -> state().
 pool_drain_kind(Kind, #{pool_waiters := Waiters} = State) ->
-    case [W || W <- Waiters, maps:get(kind, W) =:= Kind] of
+    case [PendingWaiter || PendingWaiter <- Waiters, maps:get(kind, PendingWaiter) =:= Kind] of
         [] ->
             State;
         [
             #{
-                id := Ref,
-                deadline := Deadline,
+                id := WaiterRef,
+                deadline := DeadlineMs,
                 phase_deadline := Phase,
                 total_deadline := Total,
                 admission := Admission,
@@ -1681,13 +1681,13 @@ pool_drain_kind(Kind, #{pool_waiters := Waiters} = State) ->
             } = Waiter
             | _
         ] ->
-            case {is_process_alive(element(1, From)), openai_timeout:remaining(Deadline)} of
+            case {is_process_alive(element(1, From)), openai_timeout:remaining(DeadlineMs)} of
                 {false, _} ->
                     pool_drain_kind(
                         Kind,
                         pool_drop(
-                            fun(W) ->
-                                maps:get(id, W) =:= Ref
+                            fun(PendingWaiter) ->
+                                maps:get(id, PendingWaiter) =:= WaiterRef
                             end,
                             State,
                             closed()
@@ -1697,8 +1697,8 @@ pool_drain_kind(Kind, #{pool_waiters := Waiters} = State) ->
                     pool_drain_kind(
                         Kind,
                         pool_drop(
-                            fun(W) ->
-                                maps:get(id, W) =:= Ref
+                            fun(PendingWaiter) ->
+                                maps:get(id, PendingWaiter) =:= WaiterRef
                             end,
                             State,
                             pool_error(Phase, Total)
@@ -1711,7 +1711,11 @@ pool_drain_kind(Kind, #{pool_waiters := Waiters} = State) ->
                         true ->
                             pool_clear(Waiter),
                             Next = State#{
-                                pool_waiters := [W || W <- Waiters, maps:get(id, W) =/= Ref],
+                                pool_waiters := [
+                                    PendingWaiter
+                                 || PendingWaiter <- Waiters,
+                                    maps:get(id, PendingWaiter) =/= WaiterRef
+                                ],
                                 pool_draining => true
                             },
                             UpdatedAdmission =
@@ -1759,11 +1763,12 @@ pool_eligible(connection, #{config := #{base_url := URL}, transport := Trust}, #
     Key = reuse_key(URL, Trust),
     map_size(Entries) < openai_limits:value(Config, max_connections) orelse
         lists:any(
-            fun(E) ->
-                maps:get(key, E) =:= Key andalso
-                    ((maps:get(phase, E) =:= idle andalso idle_current(E) andalso
-                        not is_map_key(multiplex, E) andalso not maps:get(draining, E, false)) orelse
-                        multiplex_available(E))
+            fun(Entry) ->
+                maps:get(key, Entry) =:= Key andalso
+                    ((maps:get(phase, Entry) =:= idle andalso idle_current(Entry) andalso
+                        not is_map_key(multiplex, Entry) andalso
+                        not maps:get(draining, Entry, false)) orelse
+                        multiplex_available(Entry))
             end,
             maps:values(Entries)
         ).
@@ -1793,7 +1798,12 @@ retire_expired_idle(#{connections := Entries} = State) ->
 %% Select an idle entry to retire so capacity can be reclaimed.
 -spec pool_retire(request | connection, state()) -> state().
 pool_retire(connection, #{connections := Entries} = State) ->
-    case [{A, E} || {A, #{phase := idle} = E} <- maps:to_list(Entries)] of
+    case
+        [
+            {IdleAttempt, IdleEntry}
+         || {IdleAttempt, #{phase := idle} = IdleEntry} <- maps:to_list(Entries)
+        ]
+    of
         [{Attempt, Entry} | _] -> put_stopping(Attempt, Entry, closed(), State);
         [] -> State
     end;
@@ -1804,11 +1814,11 @@ pool_retire(request, State) ->
 -spec public_requests(state()) -> non_neg_integer().
 public_requests(#{requests := Requests} = State) ->
     length([
-        R
-     || {Ref, R} <- maps:to_list(Requests),
-        not maps:is_key(auth_io, R),
-        not (maps:get(streaming, R, false) andalso maps:get(reported, R) andalso
-            not request_owns_resources(Ref, R, State))
+        Request
+     || {Ref, Request} <- maps:to_list(Requests),
+        not maps:is_key(auth_io, Request),
+        not (maps:get(streaming, Request, false) andalso maps:get(reported, Request) andalso
+            not request_owns_resources(Ref, Request, State))
     ]).
 
 %% Advance draining and queue admission after a resource transition.
@@ -1939,7 +1949,7 @@ checkout_exclusive(
     #{
         attempt_ref := Attempt,
         config := #{base_url := URL} = Config,
-        timeouts := Timeout,
+        timeouts := Timeouts,
         transport := Trust
     } = Admission,
     From,
@@ -1949,11 +1959,13 @@ checkout_exclusive(
     Entries = maps:get(connections, State),
     Key = reuse_key(URL, Trust),
     Idle = [
-        {A, E}
-     || {A, #{phase := idle, key := K} = E} <- maps:to_list(Entries),
-        K =:= Key,
-        idle_current(E),
-        not is_map_key(multiplex, E)
+        {CandidateAttempt, CandidateEntry}
+     || {CandidateAttempt, #{phase := idle, key := ConnectionKey} = CandidateEntry} <- maps:to_list(
+            Entries
+        ),
+        ConnectionKey =:= Key,
+        idle_current(CandidateEntry),
+        not is_map_key(multiplex, CandidateEntry)
     ],
     case {maps:is_key(Attempt, Entries), Idle, pool_pending(connection, State)} of
         {false, _, true} ->
@@ -1964,7 +1976,7 @@ checkout_exclusive(
             cancel_timer(maps:get(timer, Entry)),
             Holder = element(1, From),
             Lease = make_ref(),
-            New = Entry#{
+            LeasedEntry = Entry#{
                 phase := ready,
                 lease := Lease,
                 holder := Holder,
@@ -1979,14 +1991,14 @@ checkout_exclusive(
                 connection => maps:get(gun, Entry),
                 route => maps:get(route, Entry, #{})
             },
-            Updated = (maps:remove(Old, Entries))#{Attempt => New},
+            Updated = (maps:remove(Old, Entries))#{Attempt => LeasedEntry},
             {reply, {ok, Handle}, State#{connections := Updated}};
         {false, [], false} ->
             acquire_connection(
                 #{
                     attempt_ref => Attempt,
                     config => Config,
-                    timeouts => Timeout,
+                    timeouts => Timeouts,
                     transport => Trust,
                     pool_budget_ms => maps:get(pool_budget_ms, Admission, null),
                     total_deadline => maps:get(total_deadline, Admission, infinity)
@@ -2013,7 +2025,10 @@ checkin_exclusive(Attempt, Lease, #{connections := Entries, status := Status} = 
         {ok, #{lease := Lease, phase := ready} = Entry} when Status =:= running ->
             clear_holder(Entry),
             Config = maps:get(config, State),
-            IdleCount = length([E || E <- maps:values(Entries), maps:get(phase, E) =:= idle]),
+            IdleCount = length([
+                OtherEntry
+             || OtherEntry <- maps:values(Entries), maps:get(phase, OtherEntry) =:= idle
+            ]),
             case IdleCount < openai_limits:value(Config, max_idle_connections) of
                 false ->
                     {reply, ok, put_stopping(Attempt, Entry, closed(), State)};
@@ -2283,7 +2298,7 @@ clear_holder(#{holder_monitor := Monitor}) ->
 -spec register_request(request_admission(), gen_server:from(), state()) ->
     {noreply, state()} | {reply, reply(), state()}.
 register_request(
-    #{config := Config, request_ref := Ref, total_deadline := Deadline} = Admission,
+    #{config := Config, request_ref := RequestRef, total_deadline := Deadline} = Admission,
     From,
     State
 ) ->
@@ -2311,7 +2326,7 @@ register_request(
             register_admitted(
                 #{
                     config => Config,
-                    request_ref => Ref,
+                    request_ref => RequestRef,
                     total_deadline => Deadline,
                     owner_pid => maps:get(owner_pid, Admission, element(1, From)),
                     tool_scopes => Scopes,
@@ -2335,7 +2350,7 @@ register_request(
 register_admitted(
     #{
         config := Config,
-        request_ref := Ref,
+        request_ref := RequestRef,
         total_deadline := Deadline,
         capacity_available := Capacity
     } = Admission,
@@ -2344,7 +2359,7 @@ register_admitted(
 ) ->
     case
         {
-            maps:is_key(Ref, Requests),
+            maps:is_key(RequestRef, Requests),
             Capacity,
             Deadline > erlang:monotonic_time(millisecond)
         }
@@ -2356,13 +2371,13 @@ register_admitted(
         {_, false, _} ->
             pool_wait(request, Admission, From, State);
         {false, true, true} ->
-            Pid = element(1, From),
-            link(Pid),
+            RequestPid = element(1, From),
+            link(RequestPid),
             Driver0 = #{
-                owner_pid => maps:get(owner_pid, Admission, Pid),
+                owner_pid => maps:get(owner_pid, Admission, RequestPid),
                 tool_scopes => maps:get(tool_scopes, Admission, []),
-                pid => Pid,
-                monitor => monitor(process, Pid),
+                pid => RequestPid,
+                monitor => monitor(process, RequestPid),
                 down => false,
                 reported => false,
                 waiters => []
@@ -2372,32 +2387,34 @@ register_admitted(
                     error -> Driver0;
                     {ok, View} -> Driver0#{auth_io => View}
                 end,
-            {reply, {ok, Config}, State#{requests := Requests#{Ref => Driver}}}
+            {reply, {ok, Config}, State#{requests := Requests#{RequestRef => Driver}}}
     end.
 
 %% Cancel only the matching active request.
 -spec cancel_request(reference(), gen_server:from(), state()) ->
     {noreply, state()} | {reply, reply(), state()}.
-cancel_request(Ref, From, #{requests := Requests} = State0) ->
+cancel_request(RequestRef, From, #{requests := Requests} = State0) ->
     Queued = lists:any(
-        fun(W) ->
-            maps:get(kind, W) =:= request andalso
-                maps:get(request_ref, maps:get(admission, W)) =:= Ref
+        fun(Waiter) ->
+            maps:get(kind, Waiter) =:= request andalso
+                maps:get(request_ref, maps:get(admission, Waiter)) =:= RequestRef
         end,
         maps:get(pool_waiters, State0)
     ),
     State = pool_drop(
-        fun(W) ->
-            maps:get(kind, W) =:= request andalso
-                maps:get(request_ref, maps:get(admission, W)) =:= Ref
+        fun(Waiter) ->
+            maps:get(kind, Waiter) =:= request andalso
+                maps:get(request_ref, maps:get(admission, Waiter)) =:= RequestRef
         end,
         State0,
         failure(cancelled, <<"Capacity wait cancelled">>)
     ),
-    case maps:find(Ref, Requests) of
-        {ok, #{reported := false, down := false, pid := Pid, waiters := Waiters} = Driver} ->
-            Pid ! {http_stop, cancelled},
-            {noreply, State#{requests := Requests#{Ref := Driver#{waiters := [From | Waiters]}}}};
+    case maps:find(RequestRef, Requests) of
+        {ok, #{reported := false, down := false, pid := RequestPid, waiters := Waiters} = Driver} ->
+            RequestPid ! {http_stop, cancelled},
+            {noreply, State#{
+                requests := Requests#{RequestRef := Driver#{waiters := [From | Waiters]}}
+            }};
         _ when Queued -> {reply, ok, State};
         _ ->
             {reply, failure(unknown_request, <<"Request is not active">>), State}
@@ -2445,8 +2462,8 @@ finish_requests(#{requests := Requests} = State) ->
             case maps:get(down, Driver) andalso not request_owns_resources(Ref, Driver, State) of
                 true ->
                     lists:foreach(
-                        fun(F) ->
-                            gen_server:reply(F, ok)
+                        fun(From) ->
+                            gen_server:reply(From, ok)
                         end,
                         maps:get(waiters, Driver)
                     ),
@@ -2705,7 +2722,7 @@ routing_copy(Config, Options) ->
         case {maps:get(workload_identity, Options, null), maps:get(api_key, Options, null)} of
             {null, null} -> Old;
             {null, _} -> null;
-            {I, _} -> I
+            {Identity, _} -> Identity
         end,
     Changed = openai_x509:is_identity(Old) =/= openai_x509:is_identity(Next),
     Routing = maps:get(routing, Config, #{default => false, residency => null}),
@@ -2720,9 +2737,9 @@ routing_copy(Config, Options) ->
             {true, _, _, _} ->
                 URL = residency_url(Region, Next),
                 {ok, Options#{base_url => URL, routing => #{default => false, residency => Region}}};
-            {false, true, false, R} when R =/= null ->
+            {false, true, false, SelectedRegion} when SelectedRegion =/= null ->
                 {ok, Options#{
-                    base_url => residency_url(R, Next),
+                    base_url => residency_url(SelectedRegion, Next),
                     routing => Routing,
                     websocket_base_url => null
                 }};
@@ -2823,8 +2840,9 @@ ordinary_derived_options(#{provider := Provider} = Config, Options) when Provide
     credentials(maps:merge(Inherited, Options#{provider => null}));
 ordinary_derived_options(Config, Options0) ->
     Inherited = maps:filter(
-        fun(K, V) ->
-            not ((K =:= api_key orelse K =:= base_url) andalso (V =:= null orelse V =:= <<>>))
+        fun(Key, Value) ->
+            not ((Key =:= api_key orelse Key =:= base_url) andalso
+                (Value =:= null orelse Value =:= <<>>))
         end,
         Options0
     ),
@@ -3045,25 +3063,25 @@ internal_error(Operation, Reason) ->
 %% Reduce exception details to safe diagnostic fields.
 -spec diagnostic(term()) -> diagnostic().
 diagnostic({Reason, Stack}) when is_list(Stack) ->
-    #{tag => fault_tag(Reason), stack => [frame(F) || F <- Stack, is_frame(F)]};
+    #{tag => fault_tag(Reason), stack => [frame(Frame) || Frame <- Stack, is_frame(Frame)]};
 diagnostic(Reason) ->
     #{tag => fault_tag(Reason), stack => []}.
 
 %% Recognize stack frames eligible for diagnostic output.
 -spec is_frame(term()) -> boolean().
-is_frame({M, F, A, _}) when is_atom(M), is_atom(F), is_integer(A) ->
-    A >= 0 andalso A =< 255;
-is_frame({M, F, A, _}) when is_atom(M), is_atom(F), is_list(A) ->
+is_frame({Module, Function, Arity, _}) when is_atom(Module), is_atom(Function), is_integer(Arity) ->
+    Arity >= 0 andalso Arity =< 255;
+is_frame({Module, Function, Arity, _}) when is_atom(Module), is_atom(Function), is_list(Arity) ->
     true;
 is_frame(_) ->
     false.
 
 %% Keep module, function and arity without exposing argument values.
 -spec frame({module(), atom(), arity() | [term()], [term()]}) -> mfa().
-frame({M, F, A, _}) when is_integer(A) ->
-    {M, F, A};
-frame({M, F, A, _}) ->
-    {M, F, length(A)}.
+frame({Module, Function, Arity, _}) when is_integer(Arity) ->
+    {Module, Function, Arity};
+frame({Module, Function, Arity, _}) ->
+    {Module, Function, length(Arity)}.
 
 %% Classify a failure without retaining arbitrary exception data.
 -spec fault_tag(term()) -> fault_tag().
@@ -3181,7 +3199,7 @@ option(Key, Value, {ok, Acc}) when
             Normalized =
                 case {Key, Value} of
                     {protocols, List} when is_list(List) ->
-                        [P || P <- [http2, http], lists:member(P, List)];
+                        [Protocol || Protocol <- [http2, http], lists:member(Protocol, List)];
                     _ ->
                         Value
                 end,
@@ -3232,7 +3250,7 @@ valid_option(event_hooks, Value) ->
     openai_hooks:valid(Value);
 valid_option(protocols, List) when is_list(List), List =/= [] ->
     length(List) =:= length(lists:usort(List)) andalso
-        lists:all(fun(P) -> P =:= http orelse P =:= http2 end, List);
+        lists:all(fun(Protocol) -> Protocol =:= http orelse Protocol =:= http2 end, List);
 valid_option(protocols, _) ->
     false;
 valid_option(Key, Value) when Key =:= follow_redirects; Key =:= trust_env ->
@@ -3456,9 +3474,9 @@ provider_copy(Config, Options) ->
 -spec provider_config(normalized_options()) -> {ok, normalized_options()} | failure().
 provider_config(#{provider := Provider} = Options) ->
     Conflicts = [
-        K
-     || K <- [api_key, admin_api_key, base_url, workload_identity],
-        maps:get(K, Options, null) =/= null
+        Key
+     || Key <- [api_key, admin_api_key, base_url, workload_identity],
+        maps:get(Key, Options, null) =/= null
     ],
     case Conflicts of
         [] -> configure_provider(Options, Provider);
@@ -3611,8 +3629,13 @@ client_headers(Existing, Options) ->
             X509 = openai_x509:is_identity(Identity),
             Env =
                 case X509 of
-                    true -> [{K, V} || {K, V} <- Env0, string:lowercase(K) =/= <<"authorization">>];
-                    false -> Env0
+                    true ->
+                        [
+                            {Key, Value}
+                         || {Key, Value} <- Env0, string:lowercase(Key) =/= <<"authorization">>
+                        ];
+                    false ->
+                        Env0
                 end,
             Previous =
                 case
@@ -3622,10 +3645,10 @@ client_headers(Existing, Options) ->
                     true ->
                         Ambient = maps:get(ambient_authorizations, Existing, []),
                         [
-                            {K, V}
-                         || {K, V} <- maps:get(default_headers, Existing, []),
-                            not (string:lowercase(K) =:= <<"authorization">> andalso
-                                lists:member(V, Ambient))
+                            {Key, Value}
+                         || {Key, Value} <- maps:get(default_headers, Existing, []),
+                            not (string:lowercase(Key) =:= <<"authorization">> andalso
+                                lists:member(Value, Ambient))
                         ];
                     false ->
                         maps:get(default_headers, Existing, [])
@@ -3644,16 +3667,21 @@ client_headers(Existing, Options) ->
             Clean0 = maps:remove(set_default_headers, Options),
             HasAuthorization = fun(Pairs) ->
                 lists:any(
-                    fun({K, _}) ->
-                        string:lowercase(K) =:= <<"authorization">>
+                    fun({Key, _}) ->
+                        string:lowercase(Key) =:= <<"authorization">>
                     end,
                     Pairs
                 )
             end,
             NewAmbient =
                 case X509 orelse HasAuthorization(Explicit) of
-                    true -> [];
-                    false -> [V || {K, V} <- Env, string:lowercase(K) =:= <<"authorization">>]
+                    true ->
+                        [];
+                    false ->
+                        [
+                            Value
+                         || {Key, Value} <- Env, string:lowercase(Key) =:= <<"authorization">>
+                        ]
                 end,
             InheritedAmbient =
                 case
@@ -3692,8 +3720,8 @@ client_query(Existing, Options) ->
         case maps:find(set_default_query, Options) of
             {ok, Replacement} ->
                 maps:filter(
-                    fun(_, V) ->
-                        V =/= undefined
+                    fun(_, Value) ->
+                        Value =/= undefined
                     end,
                     Replacement
                 );
@@ -3701,8 +3729,8 @@ client_query(Existing, Options) ->
                 maps:merge(
                     maps:get(default_query, Existing, #{}),
                     maps:filter(
-                        fun(_, V) ->
-                            V =/= undefined
+                        fun(_, Value) ->
+                            Value =/= undefined
                         end,
                         maps:get(default_query, Options, #{})
                     )
@@ -3739,8 +3767,8 @@ transport_options(Existing, Options) ->
     Changed =
         map_size(Existing) =:= 0 orelse
             lists:any(
-                fun(K) ->
-                    maps:is_key(K, Options)
+                fun(Key) ->
+                    maps:is_key(Key, Options)
                 end,
                 [tls, trust_env, proxy, proxy_resolver, protocols, http_client]
             ),

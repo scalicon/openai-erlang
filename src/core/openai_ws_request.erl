@@ -57,15 +57,17 @@ valid_url(<<>>) ->
 valid_url(URL) when is_binary(URL) ->
     try
         true = unicode:characters_to_binary(URL) =:= URL,
-        U = uri_string:parse(URL),
-        Scheme = string:lowercase(maps:get(scheme, U)),
+        ParsedURL = uri_string:parse(URL),
+        Scheme = string:lowercase(maps:get(scheme, ParsedURL)),
         true = lists:member(Scheme, [<<"https">>, <<"wss">>]),
-        true = byte_size(maps:get(host, U)) > 0,
-        Port = maps:get(port, U, 443),
+        true = byte_size(maps:get(host, ParsedURL)) > 0,
+        Port = maps:get(port, ParsedURL, 443),
         true = is_integer(Port) andalso Port > 0 andalso Port < 65536,
-        false = maps:is_key(userinfo, U) orelse maps:is_key(fragment, U),
+        false = maps:is_key(userinfo, ParsedURL) orelse maps:is_key(fragment, ParsedURL),
         %% Reuse checked escaping/dot-segment rules without imposing account policy.
-        {ok, _} = openai_request:prepare(#{ref => make_ref(), method => get, path => as_https(U)}),
+        {ok, _} = openai_request:prepare(#{
+            ref => make_ref(), method => get, path => as_https(ParsedURL)
+        }),
         true
     catch
         _:_ -> false
@@ -122,8 +124,8 @@ prepare(Config0, Options0, Namespace) ->
         ),
         case
             lists:all(
-                fun(K) ->
-                    lists:member(K, [
+                fun(OptionKey) ->
+                    lists:member(OptionKey, [
                         model,
                         call_id,
                         session_id,
@@ -160,12 +162,12 @@ prepare(Config0, Options0, Namespace) ->
                 <<>> -> maps:get(base_url, Config);
                 Value -> Value
             end,
-        U = uri_string:parse(Base),
-        Path = string:trim(maps:get(path, U, <<>>), trailing, "/"),
-        {ok, P} = openai_request:prepare(#{
+        ParsedURL = uri_string:parse(Base),
+        Path = string:trim(maps:get(path, ParsedURL, <<>>), trailing, "/"),
+        {ok, Prepared} = openai_request:prepare(#{
             ref => make_ref(),
             method => get,
-            path => as_https(U#{path => <<Path/binary, Suffix/binary>>})
+            path => as_https(ParsedURL#{path => <<Path/binary, Suffix/binary>>})
         }),
         ExtraBase = maps:get(extra_query, Options, #{}),
         Extra0 =
@@ -180,24 +182,26 @@ prepare(Config0, Options0, Namespace) ->
         Extra1 = add_model(Options, Extra0),
         Extra =
             case maps:get(call_id, Options, omit) of
-                V when V =:= omit; V =:= undefined -> Extra1;
+                OptionValue when OptionValue =:= omit; OptionValue =:= undefined -> Extra1;
                 ID when is_binary(ID) -> replace(<<"call_id">>, ID, Extra1);
                 _ -> error(badarg)
             end,
-        Q = ws_query(maps:get(default_query, Config, #{}), maps:get(query, U, <<>>), Extra),
-        EncodedPath = maps:get(path, P),
+        Query = ws_query(
+            maps:get(default_query, Config, #{}), maps:get(query, ParsedURL, <<>>), Extra
+        ),
+        EncodedPath = maps:get(path, Prepared),
         Target =
-            case Q of
+            case Query of
                 <<>> -> EncodedPath;
-                _ -> <<EncodedPath/binary, "?", Q/binary>>
+                _ -> <<EncodedPath/binary, "?", Query/binary>>
             end,
-        H = maps:get(extra_headers, Options, []),
-        ok = openai_request:validate_headers(H),
+        Headers = maps:get(extra_headers, Options, []),
+        ok = openai_request:validate_headers(Headers),
         case openai_x509:is_identity(maps:get(workload_identity, Config, null)) of
             true ->
-                {ok, Checked} = headers(Config, null, #{headers => H}),
+                {ok, Checked} = headers(Config, null, #{headers => Headers}),
                 ok = openai_x509:preflight(maps:get(base_url, Config), #{
-                    url => as_https(U), headers => Checked
+                    url => as_https(ParsedURL), headers => Checked
                 });
             false ->
                 ok
@@ -205,7 +209,7 @@ prepare(Config0, Options0, Namespace) ->
         Total =
             case maps:get(total_timeout_ms, Options, undefined) of
                 undefined -> maps:get(total_timeout_ms, Config, null);
-                T -> T
+                Timeout -> Timeout
             end,
         true = openai_timeout:valid_duration(Total),
         QueueBytes = maps:get(
@@ -220,13 +224,15 @@ prepare(Config0, Options0, Namespace) ->
         ),
         true = is_integer(QueueBytes) andalso QueueBytes > 0,
         {ok, #{
-            url => uri_string:recompose((maps:with([scheme, host, port], U))#{
+            url => uri_string:recompose((maps:with([scheme, host, port], ParsedURL))#{
                 scheme => <<"https">>, path => <<"/">>
             }),
             target => Target,
-            headers => H,
+            headers => Headers,
             total => Total,
-            transport => openai_proxy_routes:select(as_https(U), maps:get(transport, Config)),
+            transport => openai_proxy_routes:select(
+                as_https(ParsedURL), maps:get(transport, Config)
+            ),
             reconnect => Policy,
             send_bytes => QueueBytes,
             native => Native,
@@ -246,19 +252,21 @@ prepare(Config0, Options0, Namespace) ->
 headers(Config, Key, #{headers := Extra}) ->
     Auth =
         case Key of
-            K when is_binary(K), byte_size(K) > 0 ->
-                [{<<"Authorization">>, <<"Bearer ", K/binary>>}];
+            HeaderKey when is_binary(HeaderKey), byte_size(HeaderKey) > 0 ->
+                [{<<"Authorization">>, <<"Bearer ", HeaderKey/binary>>}];
             _ ->
                 []
         end,
     Custom = maps:get(default_headers, Config, []),
     Identities = [
-        {N,
-            case maps:get(K, Config, null) of
+        {HeaderName,
+            case maps:get(HeaderKey, Config, null) of
                 null -> omit;
-                V -> V
+                Value -> Value
             end}
-     || {K, N} <- [{organization, <<"OpenAI-Organization">>}, {project, <<"OpenAI-Project">>}]
+     || {HeaderKey, HeaderName} <- [
+            {organization, <<"OpenAI-Organization">>}, {project, <<"OpenAI-Project">>}
+        ]
     ],
     Super = openai_headers:merge_defaults(
         [
@@ -281,7 +289,7 @@ headers(Config, Key, #{headers := Extra}) ->
 -spec add_model(options(), [{binary(), term()}]) -> [{binary(), term()}].
 add_model(Options, Extra) ->
     case maps:get(model, Options, omit) of
-        V when V =:= omit; V =:= undefined -> pairs(Extra);
+        Value when Value =:= omit; Value =:= undefined -> pairs(Extra);
         Model when is_binary(Model) ->
             case lists:keymember(<<"model">>, 1, pairs(Extra)) of
                 true -> pairs(Extra);
@@ -294,35 +302,39 @@ add_model(Options, Extra) ->
 %% Replace an existing option with its per-handshake value.
 -spec replace(binary(), binary(), [{binary(), binary() | omit | undefined}]) ->
     nonempty_list({binary(), term()}).
-replace(K, V, Pairs) ->
-    [{N, X} || {N, X} <- pairs(Pairs), N =/= K] ++ [{K, V}].
+replace(Key, Value, Pairs) ->
+    [{HeaderName, PreviousValue} || {HeaderName, PreviousValue} <- pairs(Pairs), HeaderName =/= Key] ++
+        [{Key, Value}].
 
 %% Resolve handshake query precedence before encoding.
 -spec ws_query(openai_request:query_defaults(), binary(), openai_request:query()) -> binary().
 ws_query(Defaults, Raw, Extra) ->
     {ok, Checked} = openai_request:merge_query(#{}, Extra),
-    E = [{K, V} || {K, V} <- pairs(Checked), V =/= undefined],
-    D = maps:without([K || {K, _} <- E], Defaults),
-    B = merge_encoded(decode(openai_request:encode_query(D)), decode(Raw)),
-    B1 = [{K, V} || {K, V} <- B, not lists:keymember(K, 1, E)],
-    Encoded = lists:append([extra_item(K, V) || {K, V} <- E]),
-    iolist_to_binary(uri_string:compose_query(merge_encoded(B1, Encoded))).
+    ExplicitPairs = [{Key, Value} || {Key, Value} <- pairs(Checked), Value =/= undefined],
+    Inherited = maps:without([Key || {Key, _} <- ExplicitPairs], Defaults),
+    BasePairs = merge_encoded(decode(openai_request:encode_query(Inherited)), decode(Raw)),
+    MergedPairs = [
+        {Key, Value}
+     || {Key, Value} <- BasePairs, not lists:keymember(Key, 1, ExplicitPairs)
+    ],
+    Encoded = lists:append([extra_item(Key, Value) || {Key, Value} <- ExplicitPairs]),
+    iolist_to_binary(uri_string:compose_query(merge_encoded(MergedPairs, Encoded))).
 
 %% Validate one extra query entry.
 -spec extra_item(binary(), term()) -> [{binary(), binary()}].
 extra_item(_, omit) ->
     [];
-extra_item(K, null) ->
-    [{K, <<>>}];
-extra_item(K, List) when is_list(List) ->
-    lists:append([extra_item(K, V) || V <- List]);
-extra_item(K, V) ->
-    decode(openai_request:encode_query([{K, V}])).
+extra_item(Key, null) ->
+    [{Key, <<>>}];
+extra_item(Key, List) when is_list(List) ->
+    lists:append([extra_item(Key, Value) || Value <- List]);
+extra_item(Key, Value) ->
+    decode(openai_request:encode_query([{Key, Value}])).
 
 %% Merge additional query parameters with an existing encoded query.
 -spec merge_encoded([{binary(), term()}], [{binary(), term()}]) -> [{binary(), term()}].
 merge_encoded(Left, Right) ->
-    [{K, V} || {K, V} <- Left, not lists:keymember(K, 1, Right)] ++ Right.
+    [{Key, Value} || {Key, Value} <- Left, not lists:keymember(Key, 1, Right)] ++ Right.
 
 %% Split the encoded query into key and value pairs.
 -spec pairs(openai_request:query()) -> [{binary(), term()}].
@@ -340,8 +352,8 @@ decode(Binary) when is_binary(Binary) ->
 
 %% Convert a WebSocket URL to the corresponding HTTPS origin.
 -spec as_https(uri_string:uri_map()) -> binary().
-as_https(U) ->
-    URL = uri_string:recompose(U#{scheme => <<"https">>}),
+as_https(Url) ->
+    URL = uri_string:recompose(Url#{scheme => <<"https">>}),
     true = is_binary(URL),
     URL.
 

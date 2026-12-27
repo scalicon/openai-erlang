@@ -51,16 +51,16 @@ Successful audio transcriptions operation in the requested response mode or a pu
 """.
 -type result() :: openai:result() | openai_page:result().
 
--doc "Equivalent to `create(C, P, #{})`.".
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> result().
-create(C, P) ->
-    create(C, P, #{}).
+create(Client, Params) ->
+    create(Client, Params, #{}).
 
 -doc "Pinned audio.transcriptions.create; POST /audio/transcriptions. Named fields: file, model, chunking_strategy, include, keywords, known_speaker_names, known_speaker_references, language, languages, prompt, response_format, stream, temperature, timestamp_granularities.".
 -spec create(openai:client(), create_params(), options()) -> result().
-create(C, P, O) ->
+create(Client, Params, Options) ->
     openai:request_resource(
-        C,
+        Client,
         #{
             method => post,
             path => <<"/audio/transcriptions">>,
@@ -87,6 +87,6 @@ create(C, P, O) ->
             encoding => multipart,
             body_policy => always
         },
-        P,
-        O
+        Params,
+        Options
     ).

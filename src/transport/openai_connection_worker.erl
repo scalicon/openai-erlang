@@ -120,7 +120,7 @@ init(
         attempt_ref := Attempt,
         lease_ref := Lease,
         url := URL,
-        timeouts := Timeout,
+        timeouts := Timeouts,
         transport := Trust
     } = Init
 ) ->
@@ -135,7 +135,7 @@ init(
             true -> maps:remove(http_client, Transport0);
             false -> Transport0
         end,
-    Phases = openai_timeout:phases(Timeout),
+    Phases = openai_timeout:phases(Timeouts),
     Result =
         try
             case maps:get(connect, Phases) of
@@ -199,7 +199,7 @@ open(
         attempt_ref := Attempt,
         lease_ref := Lease,
         url := URL,
-        timeouts := Timeout
+        timeouts := Timeouts
     },
     #{metadata_peer := Peer, metadata_origin := {Host, Port}, proxy := null} = Transport
 ) ->
@@ -210,7 +210,7 @@ open(
             false -> <<"http">>
         end,
     #{scheme := Scheme, host := Host, port := Port} = uri_string:parse(URL),
-    Connect = native_timeout(maps:get(connect, Timeout)),
+    Connect = native_timeout(maps:get(connect, Timeouts)),
     Options = #{
         protocols => [http],
         supervise => false,
@@ -237,11 +237,11 @@ open(
         attempt_ref := Attempt,
         lease_ref := Lease,
         url := URL,
-        timeouts := Timeout
+        timeouts := Timeouts
     } = Startup,
     #{tls := TLS0, proxy := Proxy} = Transport
 ) ->
-    Connect = native_timeout(maps:get(connect, Timeout)),
+    Connect = native_timeout(maps:get(connect, Timeouts)),
     Common = #{
         supervise => false,
         retry => 0,
@@ -470,8 +470,8 @@ expire(State) ->
 
 %% Report which connection phase timed out.
 -spec phase_expired(atom(), state()) -> state().
-phase_expired(Phase, #{coordinator := C, attempt := A, lease := L} = State) ->
-    C ! {connection_timeout, A, L, self(), Phase},
+phase_expired(Phase, #{coordinator := Coordinator, attempt := Attempt, lease := Lease} = State) ->
+    Coordinator ! {connection_timeout, Attempt, Lease, self(), Phase},
     stop(State).
 
 %% Select the socket transport for the current proxy or origin leg.

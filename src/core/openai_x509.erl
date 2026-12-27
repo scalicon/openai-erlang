@@ -63,8 +63,9 @@ source(Identity, Options) ->
 
 %% Require nonempty text for certificate options.
 -spec text(binary()) -> boolean().
-text(B) ->
-    is_binary(B) andalso byte_size(B) > 0 andalso unicode:characters_to_binary(B) =:= B.
+text(Bytes) ->
+    is_binary(Bytes) andalso byte_size(Bytes) > 0 andalso
+        unicode:characters_to_binary(Bytes) =:= Bytes.
 
 -doc "Check the identity and target before initiating the exchange.".
 -spec preflight(binary(), #{url := binary(), headers := [{binary(), binary()}], _ => _}) ->
@@ -74,14 +75,14 @@ preflight(Base, #{url := URL, headers := Headers}) ->
         true = origin(Base) =:= origin(URL),
         true =
             not lists:any(
-                fun({K, _}) ->
-                    Name = binary:replace(string:lowercase(K), <<"_">>, <<"-">>, [global]),
+                fun({Key, _}) ->
+                    Name = binary:replace(string:lowercase(Key), <<"_">>, <<"-">>, [global]),
                     lists:member(Name, [<<"api-key">>, <<"x-api-key">>, <<"proxy-authorization">>]) orelse
-                        binary:at(K, 0) =:= $:
+                        binary:at(Key, 0) =:= $:
                 end,
                 Headers
             ),
-        case [V || {<<"host">>, V} <- Headers] of
+        case [Value || {<<"host">>, Value} <- Headers] of
             [] ->
                 ok;
             [Host] ->
@@ -247,8 +248,8 @@ delay(Headers, Attempt, Now) ->
 -spec number(undefined | binary(), number()) -> excessive | invalid | {ok, number()}.
 number(undefined, _) ->
     invalid;
-number(B, Scale) ->
-    case string:lowercase(string:trim(B)) of
+number(Bytes, Scale) ->
+    case string:lowercase(string:trim(Bytes)) of
         Positive when
             Positive =:= <<"inf">>;
             Positive =:= <<"+inf">>;
@@ -257,8 +258,8 @@ number(B, Scale) ->
         ->
             excessive;
         _ ->
-            case openai_retry:numeric(B, Scale) of
-                N when is_number(N) -> {ok, N};
+            case openai_retry:numeric(Bytes, Scale) of
+                Number when is_number(Number) -> {ok, Number};
                 excessive -> excessive;
                 _ -> invalid
             end
@@ -268,15 +269,15 @@ number(B, Scale) ->
 -spec seconds(undefined | binary(), number()) -> excessive | invalid | {ok, number()}.
 seconds(undefined, _) ->
     invalid;
-seconds(B, Now) ->
-    case number(B, 1000) of
+seconds(Bytes, Now) ->
+    case number(Bytes, 1000) of
         invalid ->
-            case openai_retry:date_delay(B, Now) of
-                N when is_number(N) -> {ok, N};
+            case openai_retry:date_delay(Bytes, Now) of
+                Number when is_number(Number) -> {ok, Number};
                 _ -> invalid
             end;
-        N ->
-            N
+        Number ->
+            Number
     end.
 
 %% Extract credentials from a successful exchange response.
@@ -311,7 +312,7 @@ response({ok, #{status := Status, body := Bytes} = HTTP}, _) when
     Body =
         try
             case json:decode(Bytes) of
-                #{<<"error">> := E} when is_binary(E) -> #{<<"error">> => E};
+                #{<<"error">> := Error} when is_binary(Error) -> #{<<"error">> => Error};
                 _ -> null
             end
         catch

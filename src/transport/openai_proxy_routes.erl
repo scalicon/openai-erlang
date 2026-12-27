@@ -186,9 +186,9 @@ resolve_mounts(Mounts, Effective) when is_list(Mounts), length(Mounts) =< 1024 -
      || Mount <- Mounts
     ],
     lists:sort(
-        fun(A, B) ->
-            maps:get(priority, maps:get(pattern, A)) =<
-                maps:get(priority, maps:get(pattern, B))
+        fun(Left, Right) ->
+            maps:get(priority, maps:get(pattern, Left)) =<
+                maps:get(priority, maps:get(pattern, Right))
         end,
         Routes
     ).

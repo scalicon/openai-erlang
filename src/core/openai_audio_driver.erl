@@ -146,19 +146,19 @@ run(_, _, _, _) ->
 ) -> audio_result().
 start(Invocation, Action) ->
     Parent = self(),
-    Ref = make_ref(),
+    OperationRef = make_ref(),
     {Worker, Monitor} = spawn_monitor(fun() ->
         ParentMonitor = monitor(process, Parent),
         receive
-            {Ref, start} ->
+            {OperationRef, start} ->
                 Result = perform(
                     Invocation#{
-                        owner => Parent, owner_monitor => ParentMonitor, source_ref => Ref
+                        owner => Parent, owner_monitor => ParentMonitor, source_ref => OperationRef
                     },
                     Action
                 ),
-                Parent ! {Ref, self(), Result};
-            {Ref, abort} ->
+                Parent ! {OperationRef, self(), Result};
+            {OperationRef, abort} ->
                 ok;
             {'DOWN', ParentMonitor, process, Parent, _} ->
                 ok
@@ -167,8 +167,8 @@ start(Invocation, Action) ->
     #{handle := Handle, kind := Kind, token := Token, data := Data} = Invocation,
     case openai_tool_lifecycle:audio_operation(Handle, Kind, {worker, Token, Worker}) of
         ok ->
-            Worker ! {Ref, start},
-            Result = await_worker(Worker, Monitor, Ref),
+            Worker ! {OperationRef, start},
+            Result = await_worker(Worker, Monitor, OperationRef),
             _ =
                 case Result of
                     {error, #{cleanup := unconfirmed}} -> _ = close(Handle, Kind);
@@ -180,7 +180,7 @@ start(Invocation, Action) ->
                 Error -> Error
             end;
         Error ->
-            Worker ! {Ref, abort},
+            Worker ! {OperationRef, abort},
             receive
                 {'DOWN', Monitor, process, Worker, _} -> ok
             end,
@@ -231,11 +231,11 @@ source_worker_check(Worker, Check) ->
     record | {play, term()} | {stream, fun(() -> term())}
 ) -> audio_result().
 perform(Invocation, Action) ->
-    Deadline = openai_timeout:deadline(
+    DeadlineMs = openai_timeout:deadline(
         erlang:monotonic_time(millisecond),
         maps:get(timeout_ms, maps:get(options, Invocation), null)
     ),
-    State = Invocation#{deadline => Deadline, frames => 0, chunks => []},
+    State = Invocation#{deadline => DeadlineMs, frames => 0, chunks => []},
     #{driver := Driver, format := Format} = maps:get(data, State),
     try
         check(State),

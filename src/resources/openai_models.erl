@@ -19,46 +19,46 @@ client defaults where applicable.
 """.
 -type options() :: openai_request:resource_options().
 
--doc "Equivalent to `list(C, #{})`.".
+-doc "Equivalent to `list(Client, #{})`.".
 -spec list(openai:client()) -> openai_page:result().
-list(C) ->
-    list(C, #{}).
+list(Client) ->
+    list(Client, #{}).
 
 -doc "Single Page<Model>, without cursor pagination or prefetch.".
 -spec list(openai:client(), options()) -> openai_page:result().
-list(C, Options) ->
+list(Client, Options) ->
     case openai_request:resource_options(#{}, Options, page) of
-        {ok, O} ->
-            openai_page:request(C, <<"/models">>, O#{
+        {ok, RequestOptions} ->
+            openai_page:request(Client, <<"/models">>, RequestOptions#{
                 page_kind => single, item_mode => model, security => #{bearer_auth => true}
             });
         Error ->
             Error
     end.
 
--doc "Equivalent to `retrieve(C, ID, #{})`.".
+-doc "Equivalent to `retrieve(Client, ID, #{})`.".
 -spec retrieve(openai:client(), binary()) -> openai:result().
-retrieve(C, ID) ->
-    retrieve(C, ID, #{}).
+retrieve(Client, ID) ->
+    retrieve(Client, ID, #{}).
 
 -doc "GET an unescaped nonempty model ID; default model, raw/model or Body/model.".
 -spec retrieve(openai:client(), binary(), options()) -> openai:result().
-retrieve(C, ID, O) ->
-    existing(C, ID, O, #{method => get, response_mode => model}).
+retrieve(Client, ID, Options) ->
+    existing(Client, ID, Options, #{method => get, response_mode => model}).
 
--doc "Equivalent to `delete(C, ID, #{})`.".
+-doc "Equivalent to `delete(Client, ID, #{})`.".
 -spec delete(openai:client(), binary()) -> openai:result().
-delete(C, ID) ->
-    delete(C, ID, #{}).
+delete(Client, ID) ->
+    delete(Client, ID, #{}).
 
 -doc "DELETE a fine-tuned model; returns ModelDeleted, not NoneType.".
 -spec delete(openai:client(), binary(), options()) -> openai:result().
-delete(C, ID, O) ->
-    existing(C, ID, O, #{method => delete, response_mode => model_deleted}).
+delete(Client, ID, Options) ->
+    existing(Client, ID, Options, #{method => delete, response_mode => model_deleted}).
 
 %% Escape a single model ID for metadata retrieval or explicit deletion.
 -spec existing(openai:client(), binary(), options(), model_endpoint()) -> openai:result().
-existing(C, ID, Options, #{method := Method, response_mode := Mode}) when
+existing(Client, ID, Options, #{method := Method, response_mode := Mode}) when
     is_binary(ID), byte_size(ID) > 0
 ->
     case
@@ -67,17 +67,19 @@ existing(C, ID, Options, #{method := Method, response_mode := Mode}) when
             openai_request:resource_options(#{}, Options, Mode)
         }
     of
-        {{ok, Segment}, {ok, O}} ->
+        {{ok, Segment}, {ok, RequestOptions}} ->
             openai:request(
-                C,
+                Client,
                 #{
                     method => Method,
                     path => <<"/models/", Segment/binary>>,
-                    json => maps:get(json, O),
-                    headers => maps:get(headers, O),
-                    query => maps:get(query, O)
+                    json => maps:get(json, RequestOptions),
+                    headers => maps:get(headers, RequestOptions),
+                    query => maps:get(query, RequestOptions)
                 },
-                (maps:without([json, headers, query], O))#{security => #{bearer_auth => true}}
+                (maps:without([json, headers, query], RequestOptions))#{
+                    security => #{bearer_auth => true}
+                }
             );
         {{error, _} = Error, _} ->
             Error;

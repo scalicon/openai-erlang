@@ -61,7 +61,7 @@ read_timeout(Milliseconds) ->
 -spec version() -> binary() | {error | incomplete, binary(), unicode:chardata()}.
 version() ->
     case application:get_key(openai, vsn) of
-        {ok, V} -> unicode:characters_to_binary(V);
+        {ok, Value} -> unicode:characters_to_binary(Value);
         undefined -> <<"unknown">>
     end.
 

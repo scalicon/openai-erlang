@@ -90,9 +90,11 @@ bind(Pool, Client, #{key_alias := Alias} = Options, Endpoints) ->
                                 Funding, Name
                             ]
                         ) andalso
-                        lists:all(fun(K) -> maps:get(K, Config, null) =:= null end, [
-                            provider, workload_identity, http_client
-                        ]) andalso
+                        lists:all(
+                            fun(OptionKey) -> maps:get(OptionKey, Config, null) =:= null end, [
+                                provider, workload_identity, http_client
+                            ]
+                        ) andalso
                         maps:get(default_headers, Config, []) =:= [] andalso
                         maps:get(event_hooks, Config, #{}) =:= #{},
                 case Valid of
@@ -124,7 +126,7 @@ valid_alias(Value, Key) when is_binary(Value), Value =/= <<>>, Value =/= Key ->
     case unicode:characters_to_list(Value) of
         List when is_list(List) ->
             string:trim(List) =:= List andalso io_lib:printable_unicode_list(List) andalso
-                lists:all(fun(C) -> C >= 32 andalso C =/= 127 end, List);
+                lists:all(fun(Codepoint) -> Codepoint >= 32 andalso Codepoint =/= 127 end, List);
         _ ->
             false
     end;
@@ -152,10 +154,12 @@ register_binding(Pool, Table, Client, Key, #{key := Path} = Paths, Name) ->
             Borrow = fun() -> {Client, Secret} end,
             true = ets:insert(Table, {{binding, Path}, Fingerprint, Binding, Paths, Name}),
             maps:foreach(
-                fun(Kind, P) ->
+                fun(Kind, StateKey) ->
                     _ = ets:insert_new(
                         Table,
-                        {P, #{kind => Kind, token => make_ref(), code => null, probed => false}}
+                        {StateKey, #{
+                            kind => Kind, token => make_ref(), code => null, probed => false
+                        }}
                     ),
                     ok
                 end,
@@ -173,7 +177,9 @@ with_worker({billing_worker, Pool, Path, Binding, Borrow}, Fun) when is_function
         case ets:lookup(Table, {binding, Path}) of
             [{_, _, Binding, Paths, Name}] ->
                 {Client, _} = Borrow(),
-                States = maps:map(fun(_, P) -> ets:lookup_element(Table, P, 2) end, Paths),
+                States = maps:map(
+                    fun(_, StateKey) -> ets:lookup_element(Table, StateKey, 2) end, Paths
+                ),
                 Fun(Table, Model, Client, Paths, Name, States);
             _ ->
                 invalid()
@@ -245,7 +251,7 @@ create(Worker, #{input := Input, timeout_ms := Timeout} = Params) when
 ->
     with_worker(Worker, fun(Table, Model, Client, Paths, Name, States) ->
         Probe = maps:get(probe, Params, null),
-        Paused = [S || #{code := Code} = S <- maps:values(States), Code =/= null],
+        Paused = [Scope || #{code := Code} = Scope <- maps:values(States), Code =/= null],
         case
             maps:keys(Params) -- [input, timeout_ms, probe, user, dimensions] =:= [] andalso
                 (Probe =:= null orelse lists:member(Probe, Paused))
@@ -253,9 +259,9 @@ create(Worker, #{input := Input, timeout_ms := Timeout} = Params) when
             false ->
                 invalid();
             true ->
-                case [S || S <- Paused, S =/= Probe orelse maps:get(probed, S)] of
-                    [S | _] ->
-                        {paused, #{state => S, code => maps:get(code, S), error => null}};
+                case [Scope || Scope <- Paused, Scope =/= Probe orelse maps:get(probed, Scope)] of
+                    [Scope | _] ->
+                        {paused, #{state => Scope, code => maps:get(code, Scope), error => null}};
                     [] ->
                         Dispatch =
                             case Probe of
@@ -284,8 +290,8 @@ create(_, _) ->
 -spec settle(
     openai:result(), worker(), ets:tid(), map(), binary() | undefined, map(), map() | null, map()
 ) -> openai:result() | {paused, map()}.
-settle({ok, R} = Result, _, Table, Paths, Name, States, #{kind := Kind}, Body) ->
-    Data = openai_response:source_data(R),
+settle({ok, Response} = Result, _, Table, Paths, Name, States, #{kind := Kind}, Body) ->
+    Data = openai_response:source_data(Response),
     Count =
         case maps:get(input, Body) of
             [First | _] = Inputs when not is_integer(First) -> length(Inputs);
@@ -295,7 +301,7 @@ settle({ok, R} = Result, _, Table, Paths, Name, States, #{kind := Kind}, Body) -
         false ->
             {error, #{kind => invalid_response, message => <<"Incomplete embedding probe">>}};
         true ->
-            #{headers := Headers} = openai_response:metadata(R),
+            #{headers := Headers} = openai_response:metadata(Response),
             _ =
                 case
                     matches(Headers, Paths, Name) andalso maps:get(<<"error">>, Data, null) =:= null
@@ -379,7 +385,8 @@ scope(_) -> unknown.
 
 %% Collect every case-insensitive match so duplicate headers remain detectable.
 -spec values(binary(), [{binary(), binary()}]) -> [binary()].
-values(Key, Headers) -> [V || {K, V} <- Headers, string:lowercase(K) =:= Key].
+values(Key, Headers) ->
+    [Value || {HeaderName, Value} <- Headers, string:lowercase(HeaderName) =:= Key].
 
 %% Require routing headers to agree with the verified project and organization.
 -spec matches(openai_http:headers(), map(), binary() | undefined) -> boolean().
@@ -401,9 +408,9 @@ complete(#{<<"data">> := [#{<<"embedding">> := First} | _] = Rows}, Count, Dimen
             _ -> Dimensions
         end,
     Indices = [
-        I
-     || #{<<"index">> := I, <<"embedding">> := Vector} <- Rows,
-        is_integer(I),
+        Index
+     || #{<<"index">> := Index, <<"embedding">> := Vector} <- Rows,
+        is_integer(Index),
         is_list(Vector),
         length(Vector) =:= Width,
         lists:all(fun is_number/1, Vector)

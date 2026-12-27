@@ -136,8 +136,8 @@ bedrock(Options) ->
         URL =
             case {Base, Region} of
                 {null, null} -> null;
-                {null, R} -> bedrock_url(Endpoint, R);
-                {B, _} -> B
+                {null, RegionName} -> bedrock_url(Endpoint, RegionName);
+                {ExplicitURL, _} -> ExplicitURL
             end,
         {ok,
             {openai_provider, make_ref(), #{
@@ -170,27 +170,30 @@ definition(_) ->
 -spec configure(provider()) -> {ok, definition()} | {error, openai:error()}.
 configure(Provider) ->
     case definition(Provider) of
-        {ok, #{name := bedrock, region := null, source := Source} = D} ->
+        {ok, #{name := bedrock, region := null, source := Source} = Definition} ->
             case lists:member(maps:get(type, Source), [aws_default, aws_profile]) of
                 false ->
-                    {ok, D};
+                    {ok, Definition};
                 true ->
                     case openai_native_auth:region(Source) of
                         {ok, Region} ->
                             try
                                 region(Region),
                                 Base =
-                                    case maps:get(base_url, D) of
-                                        null -> bedrock_url(maps:get(endpoint, D), Region);
+                                    case maps:get(base_url, Definition) of
+                                        null -> bedrock_url(maps:get(endpoint, Definition), Region);
                                         URL -> URL
                                     end,
                                 case canonical_endpoint(Base) of
                                     null ->
                                         ok;
-                                    {Family, R} ->
-                                        check(Family =:= maps:get(endpoint, D) andalso R =:= Region)
+                                    {Family, RegionName} ->
+                                        check(
+                                            Family =:= maps:get(endpoint, Definition) andalso
+                                                RegionName =:= Region
+                                        )
                                 end,
-                                {ok, D#{
+                                {ok, Definition#{
                                     base_url := Base, region := Region, region_source := profile
                                 }}
                             catch
@@ -226,8 +229,8 @@ preflight(#{name := Name, base_url := Base}, #{url := URL, headers := Headers}) 
             end,
         check(
             not lists:any(
-                fun({K, _}) ->
-                    lists:member(string:lowercase(K), Forbidden)
+                fun({Key, _}) ->
+                    lists:member(string:lowercase(Key), Forbidden)
                 end,
                 Headers
             )
@@ -255,13 +258,13 @@ authorize(
 ) ->
     Extra =
         case Quota of
-            Q when Q =:= null; Q =:= <<>> -> [];
+            Query when Query =:= null; Query =:= <<>> -> [];
             _ -> [{<<"x-goog-user-project">>, Quota}]
         end,
     Metric =
         case maps:get(usage_metric, Credential, null) of
             null -> [];
-            M -> [{<<"x-goog-api-client">>, M}]
+            UsageMetric -> [{<<"x-goog-api-client">>, UsageMetric}]
         end,
     case
         openai_request:merge_headers([
@@ -309,16 +312,16 @@ authorize(#{name := Name}, #{headers := Headers} = Wire, Token) when is_binary(T
             vertex ->
                 byte_size(Token) > 0 andalso
                     lists:all(
-                        fun(C) ->
-                            C >= 33 andalso C =< 126
+                        fun(TokenByte) ->
+                            TokenByte >= 33 andalso TokenByte =< 126
                         end,
                         binary_to_list(Token)
                     );
             bedrock ->
                 string:trim(Token) =/= <<>> andalso
                     lists:all(
-                        fun(C) ->
-                            C >= 32 andalso C =< 126
+                        fun(TokenByte) ->
+                            TokenByte >= 32 andalso TokenByte =< 126
                         end,
                         binary_to_list(Token)
                     )
@@ -335,14 +338,18 @@ authorize(_, _, _) ->
 %% Extract a normalized scheme, host and port for credential isolation.
 -spec origin(binary()) -> {binary(), binary(), inet:port_number()}.
 origin(URL) ->
-    #{scheme := Scheme, host := Host} = U = uri_string:parse(URL),
-    {string:lowercase(Scheme), string:lowercase(Host), maps:get(port, U, 443)}.
+    #{scheme := Scheme, host := Host} = ParsedURL = uri_string:parse(URL),
+    {string:lowercase(Scheme), string:lowercase(Host), maps:get(port, ParsedURL, 443)}.
 
 %% Get the wall-clock timestamp for signing.
 -spec timestamp() -> binary().
 timestamp() ->
-    {{Y, M, D}, {H, I, S}} = calendar:universal_time(),
-    iolist_to_binary(io_lib:format("~4..0B~2..0B~2..0BT~2..0B~2..0B~2..0BZ", [Y, M, D, H, I, S])).
+    {{Year, Month, Day}, {Hour, Minute, Second}} = calendar:universal_time(),
+    iolist_to_binary(
+        io_lib:format("~4..0B~2..0B~2..0BT~2..0B~2..0B~2..0BZ", [
+            Year, Month, Day, Hour, Minute, Second
+        ])
+    ).
 
 %% Report unavailable provider credentials without including token values.
 -spec credential_failure() -> {error, #{kind := credential_provider_failed, message := <<_:296>>}}.
@@ -408,7 +415,7 @@ bedrock_source(Options) ->
     nonempty_or_null(Profile0),
     Profile = trimmed(Profile0),
     CredentialProvider = optional_fun(credential_provider, Options),
-    Modes = [X || X <- [Access, Profile, CredentialProvider], X =/= null],
+    Modes = [Source || Source <- [Access, Profile, CredentialProvider], Source =/= null],
     check(length(Modes) =< 1),
     Key = optional_binary(api_key, Options),
     nonempty_or_null(Key),
@@ -421,22 +428,24 @@ bedrock_source(Options) ->
             maps:get(api_key, Options, undefined) =/= null andalso
             truthy(env("AWS_BEARER_TOKEN_BEDROCK"), null) =/= null,
     case {Key, TokenProvider, Environment, Access, Profile, CredentialProvider} of
-        {K, _, _, _, _, _} when K =/= null -> #{type => bearer, token => K};
+        {OptionKey, _, _, _, _, _} when OptionKey =/= null -> #{type => bearer, token => OptionKey};
         {_, Fun, _, _, _, _} when Fun =/= null ->
             #{type => token_provider, callback => Fun};
         {_, _, true, _, _, _} ->
             #{type => environment_bearer};
-        {_, _, _, A, _, _} when A =/= null ->
+        {_, _, _, AccessKey, _, _} when AccessKey =/= null ->
             #{
                 type => aws_static,
                 credentials => #{
-                    access_key_id => A,
+                    access_key_id => AccessKey,
                     secret_access_key => Secret,
                     session_token => Session
                 }
             };
-        {_, _, _, _, P, _} when P =/= null -> #{type => aws_profile, profile => P};
-        {_, _, _, _, _, F} when F =/= null -> #{type => aws_provider, callback => F};
+        {_, _, _, _, ProfileName, _} when ProfileName =/= null ->
+            #{type => aws_profile, profile => ProfileName};
+        {_, _, _, _, _, Provider} when Provider =/= null ->
+            #{type => aws_provider, callback => Provider};
         _ ->
             #{type => aws_default}
     end.
@@ -531,8 +540,9 @@ canonical_endpoint(Base) ->
                     case {Service, Suffix} of
                         {<<"bedrock-mantle">>, <<"api.aws">>} ->
                             {mantle, Region};
-                        {S, Tail} when
-                            (S =:= <<"bedrock-runtime">> orelse S =:= <<"bedrock-runtime-fips">>) andalso
+                        {Scheme, Tail} when
+                            (Scheme =:= <<"bedrock-runtime">> orelse
+                                Scheme =:= <<"bedrock-runtime-fips">>) andalso
                                 (Tail =:= Legacy orelse Tail =:= Dual)
                         ->
                             {runtime, Region};
@@ -552,8 +562,8 @@ root_url(Value) ->
     check(string:lowercase(Scheme) =:= <<"https">> andalso Host =/= <<>>),
     check(
         not lists:any(
-            fun(K) ->
-                maps:is_key(K, URL)
+            fun(Key) ->
+                maps:is_key(Key, URL)
             end,
             [userinfo, query, fragment]
         )
@@ -568,8 +578,8 @@ keys(Options, Allowed) ->
     check(is_map(Options)),
     check(
         lists:all(
-            fun(K) ->
-                lists:member(K, Allowed)
+            fun(Key) ->
+                lists:member(Key, Allowed)
             end,
             maps:keys(Options)
         )

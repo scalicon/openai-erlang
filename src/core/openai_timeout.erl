@@ -22,8 +22,8 @@
 
 -doc "Check scalar and per-phase timeout options.".
 -spec valid(term()) -> boolean().
-valid(#{connect := C, read := R, write := W, pool := P} = Map) ->
-    map_size(Map) =:= 4 andalso lists:all(fun valid_duration/1, [C, R, W, P]);
+valid(#{connect := Connect, read := Read, write := Write, pool := Pool} = Map) ->
+    map_size(Map) =:= 4 andalso lists:all(fun valid_duration/1, [Connect, Read, Write, Pool]);
 valid(Value) ->
     valid_duration(Value).
 
@@ -69,5 +69,5 @@ wait(Deadline) ->
 
 -doc "Choose the earlier of two absolute deadlines.".
 -spec minimum(deadline(), deadline()) -> deadline().
-minimum(A, B) ->
-    erlang:min(A, B).
+minimum(First, Second) ->
+    erlang:min(First, Second).

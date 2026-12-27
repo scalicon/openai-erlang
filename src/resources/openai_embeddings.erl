@@ -21,40 +21,40 @@ client defaults where applicable.
 
 -doc """
 Create an embedding. Required input/model; optional dimensions/encoding_format/user. Equivalent
-to `create(C, P, #{})`.
+to `create(Client, Params, #{})`.
 """.
 -spec create(openai:client(), params()) -> result().
-create(C, P) ->
-    create(C, P, #{}).
+create(Client, Params) ->
+    create(Client, Params, #{}).
 
 -doc "Default encoding requests base64 and decodes float32; explicit formats, including null, bypass decoding.".
 -spec create(openai:client(), params(), options()) -> result().
-create(C, Params, Options) ->
+create(Client, Params, Options) ->
     case
         openai_request:resource_params(Params, [input, model, dimensions, encoding_format, user])
     of
-        {ok, #{<<"input">> := _, <<"model">> := _} = P} ->
-            Format = maps:get(<<"encoding_format">>, P, undefined),
+        {ok, #{<<"input">> := _, <<"model">> := _} = NormalizedParams} ->
+            Format = maps:get(<<"encoding_format">>, NormalizedParams, undefined),
             Auto = Format =:= undefined orelse Format =:= omit,
             Body =
                 case Auto of
-                    true -> P#{<<"encoding_format">> => <<"base64">>};
-                    false -> P
+                    true -> NormalizedParams#{<<"encoding_format">> => <<"base64">>};
+                    false -> NormalizedParams
                 end,
             case openai_request:resource_options(Body, Options, embedding_response) of
-                {ok, O} ->
+                {ok, RequestOptions} ->
                     Mode =
                         case Auto of
                             true -> embedding_response;
                             false -> embedding_response_explicit
                         end,
-                    Public = maps:get(response_mode, O),
+                    Public = maps:get(response_mode, RequestOptions),
                     Effective =
                         case Public of
-                            {K, _} -> {K, Mode};
+                            {ModeTag, _} -> {ModeTag, Mode};
                             _ -> Mode
                         end,
-                    openai:post(C, <<"/embeddings">>, O#{
+                    openai:post(Client, <<"/embeddings">>, RequestOptions#{
                         response_mode := Effective, security => #{bearer_auth => true}
                     });
                 Error ->
@@ -69,7 +69,7 @@ create(C, Params, Options) ->
 -spec decode_response(map()) -> map().
 decode_response(#{<<"data">> := [_ | _] = Data} = Root) ->
     try
-        Root#{<<"data">> := [decode_item(I) || I <- Data]}
+        Root#{<<"data">> := [decode_item(Item) || Item <- Data]}
     catch
         _:_ -> throw(invalid_response)
     end;
@@ -80,8 +80,8 @@ decode_response(_) ->
 -spec decode_item(#{binary() => term()}) -> #{binary() => term()}.
 decode_item(#{<<"embedding">> := Encoded} = Item) when is_binary(Encoded) ->
     true = lists:all(
-        fun(C) ->
-            C < 128
+        fun(Byte) ->
+            Byte < 128
         end,
         binary_to_list(Encoded)
     ),
@@ -128,8 +128,8 @@ floats(<<Bits:32/native-unsigned, Rest/binary>>) ->
             {16#7f800000, _, _} ->
                 json_nan;
             _ ->
-                <<F:32/native-float>> = <<Bits:32/native-unsigned>>,
-                F
+                <<Number:32/native-float>> = <<Bits:32/native-unsigned>>,
+                Number
         end,
     [Value | floats(Rest)].
 

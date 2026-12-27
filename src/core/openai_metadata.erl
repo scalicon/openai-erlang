@@ -24,19 +24,19 @@ subject(#{kind := Kind} = Source, Target, View) ->
     {URL, Headers, Query} =
         case Kind of
             azure ->
-                Q =
+                QueryParams =
                     [
                         {<<"api-version">>, maps:get(api_version, Source)},
                         {<<"resource">>, maps:get(resource, Source)}
                     ] ++
                         [
-                            {atom_to_binary(K), V}
-                         || K <- [object_id, client_id, msi_res_id],
-                            V <- [maps:get(K, Source, null)],
-                            V =/= null
+                            {atom_to_binary(Key), Value}
+                         || Key <- [object_id, client_id, msi_res_id],
+                            Value <- [maps:get(Key, Source, null)],
+                            Value =/= null
                         ],
                 {<<"http://169.254.169.254/metadata/identity/oauth2/token">>,
-                    [{<<"Metadata">>, <<"true">>}], Q};
+                    [{<<"Metadata">>, <<"true">>}], QueryParams};
             gcp ->
                 {<<"http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity">>,
                     [{<<"Metadata-Flavor">>, <<"Google">>}], [
@@ -136,7 +136,7 @@ endpoint(Kind, URL) ->
         Path =
             case maps:find(query, URI) of
                 error -> Path0;
-                {ok, Q} -> <<Path0/binary, "?", Q/binary>>
+                {ok, Query} -> <<Path0/binary, "?", Query/binary>>
             end,
         {ok, #{scheme => Scheme, host => Host, port => Port, path => Path, peer => Peer}}
     catch
@@ -244,7 +244,7 @@ valid_method(_, _, _) ->
     {dns | inet:ip_address(), inet:port_number()}.
 test_peer(Source, Scheme, IP, Port) ->
     case maps:get(test_peer, Source, {IP, Port}) of
-        M when is_map(M) -> maps:get(Scheme, M);
+        PeerMap when is_map(PeerMap) -> maps:get(Scheme, PeerMap);
         Peer -> Peer
     end.
 

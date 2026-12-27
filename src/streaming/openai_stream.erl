@@ -235,8 +235,8 @@ consume(Stream, Fun) when is_function(Fun, 1) ->
     case
         fold(
             Stream,
-            fun(E, _) ->
-                case Fun(E) of
+            fun(Event, _) ->
+                case Fun(Event) of
                     stop -> {halt, ok};
                     _ -> ok
                 end

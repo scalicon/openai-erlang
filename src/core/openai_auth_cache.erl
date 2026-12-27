@@ -112,14 +112,18 @@ get(
         {false, true, false} ->
             {reply, {ok, maps:get(token, Entry)}, Cache};
         _ ->
-            M = monitor(process, element(1, From)),
+            MonitorRef = monitor(process, element(1, From)),
             Timer =
                 case Deadline of
-                    infinity -> undefined;
-                    _ -> erlang:send_after(max(0, Deadline - Now), self(), {auth_timeout, View, M})
+                    infinity ->
+                        undefined;
+                    _ ->
+                        erlang:send_after(
+                            max(0, Deadline - Now), self(), {auth_timeout, View, MonitorRef}
+                        )
                 end,
             Waiters = (maps:get(waiters, Entry))#{
-                M => #{from => From, timer => Timer, request => Request}
+                MonitorRef => #{from => From, timer => Timer, request => Request}
             },
             %% A refresh uses the initiating request's phases and retry deadline.
             %% Never reuse those from the request which populated the cache.
@@ -169,7 +173,7 @@ ensure_job(View, #{job := undefined, closing := false} = Entry) ->
         end,
     Target = maps:get(target, Entry),
     Ref = make_ref(),
-    {Pid, M} = spawn_opt(
+    {Pid, MonitorRef} = spawn_opt(
         fun() ->
             Result =
                 try
@@ -186,7 +190,7 @@ ensure_job(View, #{job := undefined, closing := false} = Entry) ->
     Entry#{
         job := #{
             pid => Pid,
-            monitor => M,
+            monitor => MonitorRef,
             ref => Ref,
             down => false,
             abandoned => false,
@@ -201,15 +205,18 @@ ensure_job(_, Entry) ->
 %% Collect request references from waiters sharing the refresh.
 -spec owners(entry()) -> [reference()].
 owners(Entry) ->
-    [R || #{request := R} <- maps:values(maps:get(waiters, Entry)), is_reference(R)].
+    [
+        RequestRef
+     || #{request := RequestRef} <- maps:values(maps:get(waiters, Entry)), is_reference(RequestRef)
+    ].
 
 -doc "Verify that the sender owns the refresh before accepting its result.".
 -spec owns(reference(), reference(), cache()) -> boolean().
 owns(View, Request, Cache) ->
     case maps:find(View, maps:get(views, Cache)) of
-        {ok, E} ->
-            lists:member(Request, owners(E)) orelse
-                case maps:get(job, E) of
+        {ok, Entry} ->
+            lists:member(Request, owners(Entry)) orelse
+                case maps:get(job, Entry) of
                     #{abandoned := true, owners := Owners} -> lists:member(Request, Owners);
                     _ -> false
                 end;
@@ -222,8 +229,8 @@ owns(View, Request, Cache) ->
     cache().
 result(#{view := View, pid := Pid, request_ref := Ref}, Result, Cache) ->
     case maps:find(View, maps:get(views, Cache)) of
-        {ok, #{job := #{pid := Pid, ref := Ref, abandoned := false} = Job} = E} ->
-            store(View, E#{job := Job#{result => Result}}, Cache);
+        {ok, #{job := #{pid := Pid, ref := Ref, abandoned := false} = Job} = Entry} ->
+            store(View, Entry#{job := Job#{result => Result}}, Cache);
         _ ->
             Cache
     end.
@@ -243,46 +250,46 @@ selected(#{view := View, pid := Pid, request_ref := Ref}, Selected, Cache) ->
     case maps:find(View, maps:get(views, Cache)) of
         {ok,
             #{closing := false, job := #{pid := Pid, ref := Ref, down := false, abandoned := false}} =
-                E} ->
-            store(View, E#{source_state => Selected}, Cache);
+                Entry} ->
+            store(View, Entry#{source_state => Selected}, Cache);
         _ ->
             Cache
     end.
 
 -doc "Remove a monitored caller or settle a terminated refresh job.".
 -spec down(reference(), cache()) -> cache().
-down(M, Cache) ->
-    case maps:find(M, maps:get(monitors, Cache)) of
+down(MonitorRef, Cache) ->
+    case maps:find(MonitorRef, maps:get(monitors, Cache)) of
         error ->
             Cache;
         {ok, View} ->
-            E = maps:get(View, maps:get(views, Cache)),
-            Waiters = maps:get(waiters, E),
-            E1 =
-                case maps:take(M, Waiters) of
-                    {W, Remaining} ->
-                        cancel_timer(maps:get(timer, W)),
-                        E#{waiters := Remaining};
+            Entry = maps:get(View, maps:get(views, Cache)),
+            Waiters = maps:get(waiters, Entry),
+            UpdatedEntry =
+                case maps:take(MonitorRef, Waiters) of
+                    {Waiter, Remaining} ->
+                        cancel_timer(maps:get(timer, Waiter)),
+                        Entry#{waiters := Remaining};
                     error ->
-                        E
+                        Entry
                 end,
             New =
-                case maps:get(job, E1) of
-                    #{monitor := M} = Job -> E1#{job := Job#{down := true}};
-                    _ -> abandon_empty(E1)
+                case maps:get(job, UpdatedEntry) of
+                    #{monitor := MonitorRef} = Job -> UpdatedEntry#{job := Job#{down := true}};
+                    _ -> abandon_empty(UpdatedEntry)
                 end,
             store(View, New, Cache)
     end.
 
 -doc "Expire only the waiter identified by this timer.".
 -spec timeout(reference(), reference(), cache()) -> cache().
-timeout(View, M, Cache) ->
+timeout(View, MonitorRef, Cache) ->
     case maps:find(View, maps:get(views, Cache)) of
-        {ok, #{waiters := Waiters} = E} ->
-            case maps:take(M, Waiters) of
-                {W, Remaining} ->
-                    finish_waiter(M, W, failure(timeout)),
-                    store(View, abandon_empty(E#{waiters := Remaining}), Cache);
+        {ok, #{waiters := Waiters} = Entry} ->
+            case maps:take(MonitorRef, Waiters) of
+                {Waiter, Remaining} ->
+                    finish_waiter(MonitorRef, Waiter, failure(timeout)),
+                    store(View, abandon_empty(Entry#{waiters := Remaining}), Cache);
                 error ->
                     Cache
             end;
@@ -292,13 +299,13 @@ timeout(View, M, Cache) ->
 
 %% Cancel refresh work that has lost its last consumer.
 -spec abandon_empty(entry()) -> entry().
-abandon_empty(#{waiters := Waiters, job := #{pid := Pid, abandoned := false} = Job} = E) when
+abandon_empty(#{waiters := Waiters, job := #{pid := Pid, abandoned := false} = Job} = Entry) when
     map_size(Waiters) =:= 0
 ->
     exit(Pid, kill),
-    E#{job := Job#{abandoned := true}};
-abandon_empty(E) ->
-    E.
+    Entry#{job := Job#{abandoned := true}};
+abandon_empty(Entry) ->
+    Entry.
 
 %% Job DOWN alone is insufficient: its owned HTTP resources must finish cleanup.
 %% Inspect only active views, never every retained idle copy on each Gun DOWN.
@@ -307,14 +314,14 @@ abandon_empty(E) ->
 settle(Cache, ActiveIO) ->
     lists:foldl(
         fun(View, Acc) ->
-            E = maps:get(View, maps:get(views, Acc)),
-            case maps:get(job, E) of
+            Entry = maps:get(View, maps:get(views, Acc)),
+            case maps:get(job, Entry) of
                 #{down := true} = Job ->
                     case lists:member(View, ActiveIO) of
                         true ->
                             Acc;
                         false ->
-                            case complete_job(View, Job, E) of
+                            case complete_job(View, Job, Entry) of
                                 false -> erase_view(View, Acc);
                                 {true, New} -> store(View, New, Acc)
                             end
@@ -331,43 +338,43 @@ settle(Cache, ActiveIO) ->
 -spec complete_job(reference(), job(), entry()) -> false | {true, entry()}.
 complete_job(_, _, #{closing := true}) ->
     false;
-complete_job(View, #{abandoned := true}, E) ->
-    Empty = E#{job := undefined},
-    case map_size(maps:get(waiters, E)) of
+complete_job(View, #{abandoned := true}, Entry) ->
+    Empty = Entry#{job := undefined},
+    case map_size(maps:get(waiters, Entry)) of
         0 -> {true, Empty};
         _ -> {true, ensure_job(View, Empty)}
     end;
-complete_job(_, Job, E) ->
+complete_job(_, Job, Entry) ->
     {New, Reply} =
         case maps:get(result, Job, failure(credential_provider_failed)) of
             {ok, #{token := Token, expires := Expires, refresh := Refresh} = Data} ->
                 %% Native before_request flows may use their freshly acquired
                 %% credential; workload get_token rechecks expiry after refresh.
-                Stored = E#{token := Token, expires := Expires, refresh := Refresh},
+                Stored = Entry#{token := Token, expires := Expires, refresh := Refresh},
                 Selected =
                     case maps:find(source_state, Data) of
                         {ok, State} -> Stored#{source_state => State};
                         error -> Stored
                     end,
                 TokenReply =
-                    case usable_after_refresh(E, Expires) of
+                    case usable_after_refresh(Entry, Expires) of
                         true -> {ok, Token};
                         false -> failure(credential_provider_failed)
                     end,
                 {Selected, TokenReply};
             {error, _} = Error ->
-                advisory_failure(E, Error)
+                advisory_failure(Entry, Error)
         end,
     maps:foreach(
-        fun(M, W) ->
+        fun(MonitorRef, Waiter) ->
             SafeReply =
                 case Reply of
                     {error, Fault} -> {error, maps:remove(auth_transient, Fault)};
                     _ -> Reply
                 end,
-            finish_waiter(M, W, SafeReply)
+            finish_waiter(MonitorRef, Waiter, SafeReply)
         end,
-        maps:get(waiters, E)
+        maps:get(waiters, Entry)
     ),
     {true, New#{job := undefined, waiters := #{}}}.
 
@@ -382,33 +389,33 @@ usable_after_refresh(_, _) ->
 -spec advisory_failure(entry(), {error, openai:error()}) ->
     {entry(), {error, openai:error()} | {ok, value()}}.
 advisory_failure(
-    #{source := #{kind := x509}, token := Token, expires := Expires} = E,
+    #{source := #{kind := x509}, token := Token, expires := Expires} = Entry,
     {error, #{auth_transient := true}} = Error
 ) ->
     Now = erlang:monotonic_time(millisecond),
     case Token =/= null andalso Expires > Now of
-        true -> {E#{refresh := Now + 500}, {ok, Token}};
-        false -> {E, Error}
+        true -> {Entry#{refresh := Now + 500}, {ok, Token}};
+        false -> {Entry, Error}
     end;
 advisory_failure(
-    #{source_state := #{type := Type}, token := Token, expires := Expires} = E, Error
+    #{source_state := #{type := Type}, token := Token, expires := Expires} = Entry, Error
 ) when Type =:= aws_env; Type =:= aws_remote ->
     case
         is_number(Expires) andalso Token =/= null andalso
             Expires - erlang:monotonic_time(millisecond) > 600000
     of
-        true -> {E, {ok, Token}};
-        false -> {E, Error}
+        true -> {Entry, {ok, Token}};
+        false -> {Entry, Error}
     end;
-advisory_failure(E, Error) ->
-    {E, Error}.
+advisory_failure(Entry, Error) ->
+    {Entry, Error}.
 
 -doc "Discard credentials only if the failed request used the current view.".
 -spec invalidate(reference(), binary() | null, cache()) -> cache().
 invalidate(View, Expected, Cache) ->
     case maps:find(View, maps:get(views, Cache)) of
-        {ok, #{token := Token} = E} when Expected =:= null; Expected =:= Token ->
-            store(View, E#{token := null, expires := 0, refresh := 0}, Cache);
+        {ok, #{token := Token} = Entry} when Expected =:= null; Expected =:= Token ->
+            store(View, Entry#{token := null, expires := 0, refresh := 0}, Cache);
         _ ->
             Cache
     end.
@@ -419,14 +426,14 @@ close(Cache) ->
     Active = maps:keys(maps:get(active, Cache)),
     lists:foldl(
         fun(View, Acc) ->
-            E = maps:get(View, maps:get(views, Acc)),
+            Entry = maps:get(View, maps:get(views, Acc)),
             maps:foreach(
-                fun(M, W) ->
-                    finish_waiter(M, W, failure(closed))
+                fun(MonitorRef, Waiter) ->
+                    finish_waiter(MonitorRef, Waiter, failure(closed))
                 end,
-                maps:get(waiters, E)
+                maps:get(waiters, Entry)
             ),
-            store(View, abandon_empty(E#{closing := true, waiters := #{}, token := null}), Acc)
+            store(View, abandon_empty(Entry#{closing := true, waiters := #{}, token := null}), Acc)
         end,
         Cache#{views := maps:with(Active, maps:get(views, Cache))},
         Active
@@ -455,8 +462,8 @@ store(View, Entry, #{views := Views, monitors := Index, active := Active} = Cach
         end,
     Clean = maps:without(Old, Index),
     NewIndex = lists:foldl(
-        fun(M, Acc) ->
-            Acc#{M => View}
+        fun(MonitorRef, Acc) ->
+            Acc#{MonitorRef => View}
         end,
         Clean,
         monitors(Entry)
@@ -483,15 +490,15 @@ erase_view(View, #{views := Views, monitors := Index, active := Active} = Cache)
 monitors(#{waiters := Waiters, job := Job}) ->
     maps:keys(Waiters) ++
         case Job of
-            #{down := false, monitor := M} -> [M];
+            #{down := false, monitor := MonitorRef} -> [MonitorRef];
             _ -> []
         end.
 
 %% Cancel the waiter's timer and monitor before replying.
 -spec finish_waiter(reference(), waiter(), {ok, term()} | {error, openai:error()}) -> ok.
-finish_waiter(M, #{from := From, timer := Timer}, Reply) ->
+finish_waiter(MonitorRef, #{from := From, timer := Timer}, Reply) ->
     cancel_timer(Timer),
-    _ = demonitor(M, [flush]),
+    _ = demonitor(MonitorRef, [flush]),
     gen_server:reply(From, Reply).
 
 %% Discard a pending timeout when its waiter finishes.

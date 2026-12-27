@@ -98,8 +98,8 @@ scan(Bytes, State) ->
 
 %% Accumulate a partial line subject to its byte limit.
 -spec append(binary(), state()) -> state().
-append(Bytes, #{size := N, line := Parts, limits := Limits} = State) ->
-    Size = N + byte_size(Bytes),
+append(Bytes, #{size := BufferedSize, line := Parts, limits := Limits} = State) ->
+    Size = BufferedSize + byte_size(Bytes),
     check(Size, line_bytes, Limits),
     State#{size := Size, line := [Bytes | Parts]}.
 
@@ -110,7 +110,7 @@ line(<<>>, #{data := [], event := Name, id := ID, retry := undefined} = State) w
 ->
     State#{event := undefined, retry := undefined, retained := 0};
 line(<<>>, #{data := Data, event := Name, id := ID, retry := Retry} = State) ->
-    E = #{
+    Event = #{
         event =>
             case Name of
                 <<>> -> undefined;
@@ -120,18 +120,18 @@ line(<<>>, #{data := Data, event := Name, id := ID, retry := Retry} = State) ->
         id => ID,
         retry => Retry
     },
-    {event, E, State#{data := [], event := undefined, retry := undefined, retained := 0}};
+    {event, Event, State#{data := [], event := undefined, retry := undefined, retained := 0}};
 line(<<$:, _/binary>>, State) ->
     State;
 line(Line, State) ->
     {Key, Value0} =
         case binary:split(Line, <<":">>) of
-            [K, V] -> {K, V};
-            [K] -> {K, <<>>}
+            [FieldName, FieldValue] -> {FieldName, FieldValue};
+            [FieldName] -> {FieldName, <<>>}
         end,
     Value =
         case Value0 of
-            <<32, V1/binary>> -> V1;
+            <<32, TrimmedValue/binary>> -> TrimmedValue;
             _ -> Value0
         end,
     New =

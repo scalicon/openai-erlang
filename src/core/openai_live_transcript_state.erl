@@ -255,11 +255,11 @@ commit([#{fragment := First} | _] = Received, State, Now) ->
             null -> 0;
             {Source, _} -> Source
         end,
-    End = lists:max([Previous | [maps:get(end_ms, F) || #{fragment := F} <- Received]]),
+    End = lists:max([Previous | [maps:get(end_ms, Fragment) || #{fragment := Fragment} <- Received]]),
     Latest = lists:max([At || #{received_at := At} <- Received]),
     {ok, After, Grouping} = openai_live_transcript_grouping:process(maps:get(grouping, Ready), [
-        F
-     || #{fragment := F} <- Received
+        Fragment
+     || #{fragment := Fragment} <- Received
     ]),
     {ok, Before ++ After, Ready#{
         grouping := Grouping, last_start := Start, anchor := {End, Latest}

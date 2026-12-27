@@ -26,15 +26,15 @@
 valid(Map) when is_map(Map) ->
     Keys = maps:keys(Map),
     lists:all(
-        fun(K) ->
+        fun(Key) ->
             lists:member(
-                K,
+                Key,
                 [cacerts, cacertfile, capath, certfile, keyfile, password]
             )
         end,
         Keys
     ) andalso
-        length([K || K <- [cacerts, cacertfile, capath], maps:is_key(K, Map)]) =< 1 andalso
+        length([Key || Key <- [cacerts, cacertfile, capath], maps:is_key(Key, Map)]) =< 1 andalso
         maps:is_key(certfile, Map) =:= maps:is_key(keyfile, Map) andalso
         (not maps:is_key(password, Map) orelse maps:is_key(keyfile, Map)) andalso
         maps:fold(
@@ -84,8 +84,8 @@ resolve(Settings, TrustEnv) ->
                     true = Certs =/= [],
                     {ok, KeyBytes} = file:read_file(KeyFile),
                     [Entry | _] = [
-                        E
-                     || {Type, _, _} = E <- public_key:pem_decode(KeyBytes),
+                        PemEntry
+                     || {Type, _, _} = PemEntry <- public_key:pem_decode(KeyBytes),
                         Type =:= 'RSAPrivateKey' orelse Type =:= 'ECPrivateKey' orelse
                             Type =:= 'PrivateKeyInfo'
                     ],

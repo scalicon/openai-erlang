@@ -41,16 +41,16 @@ client defaults where applicable.
 -doc "Successful audio speech operation in the requested response mode or a public error.".
 -type result() :: openai:result() | openai_page:result().
 
--doc "Equivalent to `create(C, P, #{})`.".
+-doc "Equivalent to `create(Client, Params, #{})`.".
 -spec create(openai:client(), create_params()) -> result().
-create(C, P) ->
-    create(C, P, #{}).
+create(Client, Params) ->
+    create(Client, Params, #{}).
 
 -doc "Pinned audio.speech.create; POST /audio/speech. Named fields: input, model, voice, instructions, response_format, speed, stream_format.".
 -spec create(openai:client(), create_params(), options()) -> result().
-create(C, P, O) ->
+create(Client, Params, Options) ->
     openai:request_resource(
-        C,
+        Client,
         #{
             method => post,
             path => <<"/audio/speech">>,
@@ -64,6 +64,6 @@ create(C, P, O) ->
             encoding => json,
             body_policy => always
         },
-        P,
-        O
+        Params,
+        Options
     ).

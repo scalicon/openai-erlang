@@ -48,7 +48,10 @@ options(Input) when is_map(Input) ->
     },
     Known = maps:keys(Defaults),
     Clean = maps:filter(
-        fun(_, V) -> V =/= null andalso V =/= undefined andalso V =/= omit end, Input
+        fun(_, OptionValue) ->
+            OptionValue =/= null andalso OptionValue =/= undefined andalso OptionValue =/= omit
+        end,
+        Input
     ),
     Values = maps:merge(Defaults, Clean),
     Acknowledgments = maps:get(additional_acknowledgments, Values),
@@ -101,7 +104,7 @@ process(#{'$openai_transcript_grouping' := true} = State, Fragments) when is_lis
                     Current -> Current
                 end,
             {Same, Other} = lists:partition(
-                fun(F) -> maps:get(speaker, F) =:= Preferred end, Fragments
+                fun(Fragment) -> maps:get(speaker, Fragment) =:= Preferred end, Fragments
             ),
             {Updates, New} = process_ordered(Same ++ Other, State),
             {ok, Updates, New};
@@ -197,12 +200,18 @@ process_ordered([First | _] = Fragments, State) ->
     {Before, Started} =
         case
             maps:get(current, Ready) =/= null andalso
-                not lists:any(fun(F) -> maps:get(speaker, F) =:= speaker(Ready) end, Fragments)
+                not lists:any(
+                    fun(InputFragment) -> maps:get(speaker, InputFragment) =:= speaker(Ready) end,
+                    Fragments
+                )
         of
             true ->
                 advance_state(
                     maps:get(start_ms, First),
-                    lists:any(fun(F) -> maps:get(speaker, F) =:= user end, Fragments),
+                    lists:any(
+                        fun(InputFragment) -> maps:get(speaker, InputFragment) =:= user end,
+                        Fragments
+                    ),
                     Ready
                 );
             false ->

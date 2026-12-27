@@ -64,8 +64,8 @@ sign(Wire, #{
         #{scheme := Scheme, host := Host} = URL = uri_string:parse(maps:get(url, Wire)),
         true = lower(Scheme) =:= <<"https">>,
         Headers0 = [
-            {lower(K), V}
-         || {K, V} <- maps:get(headers, Wire), not signing_header(lower(K))
+            {lower(HeaderKey), Value}
+         || {HeaderKey, Value} <- maps:get(headers, Wire), not signing_header(lower(HeaderKey))
         ],
         Headers1 = date_headers(Timestamp, Headers0),
         Headers2 =
@@ -84,8 +84,8 @@ sign(Wire, #{
                 _ -> Headers2 ++ [{<<"x-amz-content-sha256">>, Hash}]
             end,
         ToSign = signed_headers(Headers, authority(lower(Host), URL)),
-        Names = join([K || {K, _} <- ToSign], <<";">>),
-        CanonicalHeaders = [[K, $:, V, $\n] || {K, V} <- ToSign],
+        Names = join([HeaderKey || {HeaderKey, _} <- ToSign], <<";">>),
+        CanonicalHeaders = [[HeaderKey, $:, Value, $\n] || {HeaderKey, Value} <- ToSign],
         Canonical = [
             maps:get(method, Wire),
             $\n,
@@ -136,7 +136,7 @@ signing_path(google, Path) ->
     case {Path, Normal} of
         {_, <<>>} ->
             <<"/">>;
-        {<<"//", C, _/binary>>, _} when C =/= $/ ->
+        {<<"//", Byte, _/binary>>, _} when Byte =/= $/ ->
             %% Python urljoin treats the normalized //segment as an authority.
             [<<>>, _Authority | Rest] = binary:split(Normal, <<"/">>, [global]),
             <<"/", (join(Rest, <<"/">>))/binary>>;
@@ -149,7 +149,10 @@ signing_path(google, Path) ->
 signing_query(aws, Query) ->
     canonical_query(Query);
 signing_query(google, Query) ->
-    Pairs = [{K, V} || {K, V} <- uri_string:dissect_query(Query), is_binary(V), V =/= <<>>],
+    Pairs = [
+        {Key, Value}
+     || {Key, Value} <- uri_string:dissect_query(Query), is_binary(Value), Value =/= <<>>
+    ],
     canonical_query(
         binary:replace(iolist_to_binary(uri_string:compose_query(Pairs)), <<"+">>, <<"%20">>, [
             global
@@ -160,8 +163,8 @@ signing_query(google, Query) ->
 -spec valid(term()) -> boolean().
 valid(Value) when is_binary(Value), byte_size(Value) > 0 ->
     lists:all(
-        fun(C) ->
-            C >= 32 andalso C =< 126
+        fun(Byte) ->
+            Byte >= 32 andalso Byte =< 126
         end,
         binary_to_list(Value)
     );
@@ -190,10 +193,12 @@ date_headers(Timestamp, Headers) ->
         false ->
             Headers ++ [{<<"x-amz-date">>, Timestamp}];
         true ->
-            <<Y:4/binary, M:2/binary, D:2/binary, "T", H:2/binary, I:2/binary, S:2/binary, "Z">> =
+            <<Year:4/binary, Month:2/binary, Day:2/binary, "T", Hour:2/binary, Minute:2/binary,
+                Second:2/binary,
+                "Z">> =
                 Timestamp,
-            Date = {{binary_to_integer(Y), binary_to_integer(M), binary_to_integer(D)}, {
-                binary_to_integer(H), binary_to_integer(I), binary_to_integer(S)
+            Date = {{binary_to_integer(Year), binary_to_integer(Month), binary_to_integer(Day)}, {
+                binary_to_integer(Hour), binary_to_integer(Minute), binary_to_integer(Second)
             }},
             lists:keyreplace(
                 <<"date">>,
@@ -205,18 +210,19 @@ date_headers(Timestamp, Headers) ->
 
 %% Convert an HTTP date into the signing timestamp.
 -spec http_date(calendar:datetime()) -> binary().
-http_date({{Y, M, D}, {H, I, S}}) ->
+http_date({{Year, MonthNumber, DayNumber}, {Hour, Minute, Second}}) ->
     Day = element(
-        calendar:day_of_the_week(Y, M, D),
+        calendar:day_of_the_week(Year, MonthNumber, DayNumber),
         {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}
     ),
     Month = element(
-        M, {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
+        MonthNumber,
+        {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
     ),
     iolist_to_binary(
         io_lib:format(
             "~s, ~2..0B ~s ~4..0B ~2..0B:~2..0B:~2..0B -0000",
-            [Day, D, Month, Y, H, I, S]
+            [Day, DayNumber, Month, Year, Hour, Minute, Second]
         )
     ).
 
@@ -264,17 +270,17 @@ signed_headers(Headers, Host) ->
         <<"x-amzn-trace-id">>
     ],
     Groups = lists:foldl(
-        fun({K, V}, Acc) ->
-            case lists:member(K, Blacklist) of
+        fun({Key, Value}, Acc) ->
+            case lists:member(Key, Blacklist) of
                 true ->
                     Acc;
                 false ->
                     maps:update_with(
-                        K,
+                        Key,
                         fun(Old) ->
-                            <<Old/binary, ",", (trim_value(V))/binary>>
+                            <<Old/binary, ",", (trim_value(Value))/binary>>
                         end,
-                        trim_value(V),
+                        trim_value(Value),
                         Acc
                     )
             end
@@ -296,12 +302,12 @@ canonical_query(<<>>) ->
 canonical_query(Query) ->
     Pairs = [
         case binary:split(Pair, <<"=">>) of
-            [K, V] -> {K, V};
-            [K] -> {K, <<>>}
+            [Key, Value] -> {Key, Value};
+            [Key] -> {Key, <<>>}
         end
      || Pair <- binary:split(Query, <<"&">>, [global])
     ],
-    join([<<K/binary, "=", V/binary>> || {K, V} <- lists:sort(Pairs)], <<"&">>).
+    join([<<Key/binary, "=", Value/binary>> || {Key, Value} <- lists:sort(Pairs)], <<"&">>).
 
 %% Normalize path segments before encoding the signed path.
 -spec canonical_path(binary()) -> binary().
@@ -331,23 +337,23 @@ canonical_path(Path) ->
             true -> <<Base/binary, "/">>;
             false -> Base
         end,
-    iolist_to_binary([quote(C) || <<C>> <= Normalized]).
+    iolist_to_binary([quote(Byte) || <<Byte>> <= Normalized]).
 
 %% Percent-encode a component for the canonical request.
 -spec quote(byte()) -> nonempty_binary() | 1..255.
-quote(C) when
-    C >= $a, C =< $z;
-    C >= $A, C =< $Z;
-    C >= $0, C =< $9;
-    C =:= $-;
-    C =:= $_;
-    C =:= $.;
-    C =:= $~;
-    C =:= $/
+quote(Byte) when
+    Byte >= $a, Byte =< $z;
+    Byte >= $A, Byte =< $Z;
+    Byte >= $0, Byte =< $9;
+    Byte =:= $-;
+    Byte =:= $_;
+    Byte =:= $.;
+    Byte =:= $~;
+    Byte =:= $/
 ->
-    C;
-quote(C) ->
-    <<$%, (binary:encode_hex(<<C>>))/binary>>.
+    Byte;
+quote(Byte) ->
+    <<$%, (binary:encode_hex(<<Byte>>))/binary>>.
 
 %% Compute one SHA-256 step in the signing key chain.
 -spec hmac(binary(), iodata()) -> binary().

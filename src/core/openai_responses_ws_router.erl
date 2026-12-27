@@ -214,17 +214,17 @@ steer_reply(State) ->
 -spec reconcile(lane()) -> lane().
 reconcile(#{ambiguous := 0} = Lane) ->
     Lane;
-reconcile(#{buffers := B, steers := S, ambiguous := A} = Lane) ->
-    Remaining = B + S - A,
-    case Remaining > 0 andalso B > 0 andalso S > 0 of
+reconcile(#{buffers := Buffers, steers := Steers, ambiguous := Ambiguous} = Lane) ->
+    Remaining = Buffers + Steers - Ambiguous,
+    case Remaining > 0 andalso Buffers > 0 andalso Steers > 0 of
         true ->
             Lane;
         false ->
             Lane#{
-                buffers := min(B, Remaining),
-                steers := min(S, Remaining),
+                buffers := min(Buffers, Remaining),
+                steers := min(Steers, Remaining),
                 ambiguous := 0,
-                steer_failed => S > 0 orelse maps:get(steer_failed, Lane, false)
+                steer_failed => Steers > 0 orelse maps:get(steer_failed, Lane, false)
             }
     end.
 
@@ -258,10 +258,10 @@ control(_, Lane) ->
 
 %% Associate the failure with its pending control request.
 -spec control_error(map(), lane()) -> {lane(), boolean()}.
-control_error(Error, #{pending_ids := IDs, steers := S, buffers := B} = Lane) ->
+control_error(Error, #{pending_ids := IDs, steers := Steers, buffers := Buffers} = Lane) ->
     Earlier =
         case IDs of
-            undefined -> B;
+            undefined -> Buffers;
             _ -> maps:get(preceding, Lane)
         end,
     Details = maps:get(<<"details">>, Error, null),
@@ -294,10 +294,13 @@ control_error(Error, #{pending_ids := IDs, steers := S, buffers := B} = Lane) ->
         _ when Buffer, Earlier =:= 0, Referenced -> {Lane#{pending_ids := undefined}, false};
         _ when Buffer -> {buffer_reply(Lane), true};
         _ when Misaligned -> {Lane#{pending_ids := undefined}, false};
-        _ when S > 0, IDs =:= undefined, (Steer orelse (Shared andalso Earlier =:= 0)) ->
-            {reconcile(Lane#{steers := S - 1, steer_failed => maps:get(in_flight, Lane)}), true};
+        _ when Steers > 0, IDs =:= undefined, (Steer orelse (Shared andalso Earlier =:= 0)) ->
+            {
+                reconcile(Lane#{steers := Steers - 1, steer_failed => maps:get(in_flight, Lane)}),
+                true
+            };
         _ when Earlier =:= 0 -> {Lane#{pending_ids := undefined}, false};
-        _ when S > 0, Shared ->
+        _ when Steers > 0, Shared ->
             {reconcile(Lane#{ambiguous := maps:get(ambiguous, Lane) + 1}), true};
         _ when not BufferField, not Shared ->
             {Lane#{pending_ids := undefined}, false};
@@ -506,9 +509,9 @@ prepare(State, Token, Command) ->
             failure(closed);
         {_, #{closed := true}} ->
             failure(closed);
-        {_, #{ambiguous := N}} when N > 0, Command =/= steer -> failure(busy);
+        {_, #{ambiguous := Pending}} when Pending > 0, Command =/= steer -> failure(busy);
         {_, #{in_flight := true}} when is_tuple(Command) -> failure(busy);
-        {_, #{steers := S}} when S > 0, is_tuple(Command) -> failure(busy);
+        {_, #{steers := Steers}} when Steers > 0, is_tuple(Command) -> failure(busy);
         {Stream, Lane} when is_tuple(Command) ->
             {create, Bytes} = Command,
             Data = json:decode(Bytes),
@@ -540,8 +543,8 @@ prepare(State, Token, Command) ->
             case maps:get(default, State) of
                 #{closed := true} ->
                     failure(closed);
-                #{pending_ids := undefined, ambiguous := 0, steers := S} = Default ->
-                    {ok, put(null, Default#{steers := S + 1}, State)};
+                #{pending_ids := undefined, ambiguous := 0, steers := Steers} = Default ->
+                    {ok, put(null, Default#{steers := Steers + 1}, State)};
                 _ ->
                     failure(busy)
             end

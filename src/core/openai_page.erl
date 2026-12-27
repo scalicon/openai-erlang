@@ -618,8 +618,8 @@ request(Client, Path, Options) when is_binary(Path), is_map(Options) ->
             body_limits
         ],
         true = lists:all(
-            fun(K) ->
-                lists:member(K, Allowed)
+            fun(Key) ->
+                lists:member(Key, Allowed)
             end,
             maps:keys(Options)
         ),
@@ -663,8 +663,8 @@ resource_request(
     protect(fun() ->
         true = openai_body:valid_limits(maps:get(body_limits, Options, #{})),
         true = lists:all(
-            fun(K) ->
-                lists:member(K, [
+            fun(Key) ->
+                lists:member(Key, [
                     response_mode,
                     extra_headers,
                     extra_query,
@@ -679,15 +679,15 @@ resource_request(
             maps:keys(Options)
         ),
         Named = maps:fold(
-            fun(K, V, A) ->
-                B =
-                    case K of
+            fun(Key, Value, Acc) ->
+                BinaryKey =
+                    case Key of
                         Atom when is_atom(Atom) -> atom_to_binary(Atom);
                         Bin when is_binary(Bin) -> Bin
                     end,
-                true = lists:member(B, [atom_to_binary(N) || N <- Names]),
-                true = not maps:is_key(B, A),
-                A#{B => V}
+                true = lists:member(BinaryKey, [atom_to_binary(Name) || Name <- Names]),
+                true = not maps:is_key(BinaryKey, Acc),
+                Acc#{BinaryKey => Value}
             end,
             #{},
             Params
@@ -718,10 +718,10 @@ resource_request(_, #{path := _, item_mode := _, allowed_query_params := _}, _, 
 
 %% Determine whether the continuation field is absent.
 -spec absent(Value, [] | #{}) -> Value | [] | #{}.
-absent(V, Default) when V =:= undefined; V =:= null ->
+absent(Value, Default) when Value =:= undefined; Value =:= null ->
     Default;
-absent(V, _) ->
-    V.
+absent(Value, _) ->
+    Value.
 
 %% Build a page from a decoded response and its request context.
 -doc false.
@@ -741,14 +741,17 @@ from_response(_, _) ->
     [openai_response:response() | openai_request:json_value()] | {error, openai:error()}.
 items(#{'$openai_page' := true, data := Data, context := #{options := #{item_mode := Mode}}}) ->
     protect(fun() ->
-        V = maps:get(<<"data">>, Data, null),
-        case truthy(V) of
+        Value = maps:get(<<"data">>, Data, null),
+        case truthy(Value) of
             false ->
                 [];
-            true when is_list(V) -> [item(X, Mode) || X <- V];
-            true when is_binary(V) ->
-                [unicode:characters_to_binary([C]) || C <- unicode:characters_to_list(V)];
-            true when is_map(V) -> lists:sort(maps:keys(V));
+            true when is_list(Value) -> [item(Item, Mode) || Item <- Value];
+            true when is_binary(Value) ->
+                [
+                    unicode:characters_to_binary([Codepoint])
+                 || Codepoint <- unicode:characters_to_list(Value)
+                ];
+            true when is_map(Value) -> lists:sort(maps:keys(Value));
             true ->
                 throw(invalid_response)
         end
@@ -758,13 +761,13 @@ items(_) ->
 
 %% Apply the declared item schema to a page entry.
 -spec item(openai_request:json_value(), item_mode()) -> openai_request:json_value().
-item(V, json) ->
-    V;
-item(V, Mode) when is_map(V) ->
-    {ok, Item} = openai_response:construct(V, Mode),
+item(Value, json) ->
+    Value;
+item(Value, Mode) when is_map(Value) ->
+    {ok, Item} = openai_response:construct(Value, Mode),
     Item;
-item(V, _) ->
-    V.
+item(Value, _) ->
+    Value.
 
 -doc "This page's HTTP metadata, independent of the Client lifetime.".
 -spec metadata(page()) -> openai_response:metadata() | {error, openai:error()}.
@@ -776,15 +779,15 @@ metadata(_) ->
 -doc "Pure continuation predicate. has_more=false stops traversal, but direct get_next_page consults info separately.".
 -spec has_next_page(page()) -> boolean() | {error, openai:error()}.
 has_next_page(
-    #{'$openai_page' := true, data := D, context := #{options := #{page_kind := Kind}}} = Page
+    #{'$openai_page' := true, data := Data, context := #{options := #{page_kind := Kind}}} = Page
 ) ->
     %% TokenPage explicitly permits an empty page when has_more is true. With
     %% absent/null has_more it keeps the base-page empty-data stopping rule.
     EmptyStops =
-        not truthy(maps:get(<<"data">>, D, null)) andalso
-            not (Kind =:= token andalso maps:get(<<"has_more">>, D, null) =:= true),
+        not truthy(maps:get(<<"data">>, Data, null)) andalso
+            not (Kind =:= token andalso maps:get(<<"has_more">>, Data, null) =:= true),
     case
-        (Kind =/= single andalso maps:get(<<"has_more">>, D, null) =:= false) orelse
+        (Kind =/= single andalso maps:get(<<"has_more">>, Data, null) =:= false) orelse
             EmptyStops
     of
         true ->
@@ -803,16 +806,16 @@ has_next_page(_) ->
 -spec next_page_info(page()) -> null | {params, openai_request:query()} | {error, openai:error()}.
 next_page_info(#{
     '$openai_page' := true,
-    data := D,
+    data := Data,
     context := #{options := #{page_kind := Kind, item_mode := Item}}
 }) ->
     protect(fun() ->
         case Kind of
             single -> null;
-            cursor -> cursor(maps:get(<<"data">>, D, null), Item);
-            conversation_cursor -> continuation(<<"after">>, maps:get(<<"last_id">>, D, null));
-            next_cursor -> continuation(<<"after">>, maps:get(<<"next">>, D, null));
-            token -> continuation(<<"page">>, maps:get(<<"next">>, D, null))
+            cursor -> cursor(maps:get(<<"data">>, Data, null), Item);
+            conversation_cursor -> continuation(<<"after">>, maps:get(<<"last_id">>, Data, null));
+            next_cursor -> continuation(<<"after">>, maps:get(<<"next">>, Data, null));
+            token -> continuation(<<"page">>, maps:get(<<"next">>, Data, null))
         end
     end);
 next_page_info(_) ->
@@ -846,9 +849,17 @@ continuation(Key, Value) ->
 
 %% Interpret the response's more-results flag.
 -spec truthy(openai_request:json_value() | undefined) -> boolean().
-truthy(V) when V =:= null; V =:= undefined; V =:= omit; V =:= false; V == 0; V =:= <<>>; V =:= [] ->
+truthy(Value) when
+    Value =:= null;
+    Value =:= undefined;
+    Value =:= omit;
+    Value =:= false;
+    Value == 0;
+    Value =:= <<>>;
+    Value =:= []
+->
     false;
-truthy(V) when is_map(V), map_size(V) =:= 0 ->
+truthy(Value) when is_map(Value), map_size(Value) =:= 0 ->
     false;
 truthy(_) ->
     true.
@@ -879,14 +890,15 @@ merge_info(#{options := Options} = Context, Info) ->
     protect(fun() ->
         Headers = maps:get(headers, Options, []),
         CleanHeaders = [
-            H
-         || {K, V} = H <- Headers, not (K =:= <<"X-Stainless-Raw-Response">> andalso truthy(V))
+            MergedHeaders
+         || {Key, Value} = MergedHeaders <- Headers,
+            not (Key =:= <<"X-Stainless-Raw-Response">> andalso truthy(Value))
         ],
         Base = Options#{response_mode => page, headers => CleanHeaders},
         case Info of
             {params, Params} ->
-                {ok, Q} = openai_request:merge_query(maps:get(query, Base, #{}), Params),
-                {ok, Context#{options := Base#{query => Q}}};
+                {ok, Query} = openai_request:merge_query(maps:get(query, Base, #{}), Params),
+                {ok, Context#{options := Base#{query => Query}}};
             {json, Body} when is_map(Body) ->
                 Old = maps:get(json, Base, null),
                 true = not truthy(Old) orelse is_map(Old),
@@ -901,16 +913,16 @@ merge_info(#{options := Options} = Context, Info) ->
                 URLQuery = uri_string:dissect_query(maps:get(query, Parsed, <<>>)),
                 true = is_list(URLQuery),
                 FirstValues = lists:foldl(
-                    fun({K, V}, A) ->
-                        case maps:is_key(K, A) of
+                    fun({Key, Value}, Acc) ->
+                        case maps:is_key(Key, Acc) of
                             true ->
-                                A;
+                                Acc;
                             false ->
-                                A#{
-                                    K =>
-                                        case V of
+                                Acc#{
+                                    Key =>
+                                        case Value of
                                             true -> <<>>;
-                                            _ -> V
+                                            _ -> Value
                                         end
                                 }
                         end
@@ -918,10 +930,10 @@ merge_info(#{options := Options} = Context, Info) ->
                     #{},
                     URLQuery
                 ),
-                {ok, Q} = openai_request:merge_query(
+                {ok, Query} = openai_request:merge_query(
                     url_params(maps:get(query, Base, #{})), FirstValues
                 ),
-                {ok, Context#{path := URL, options := Base#{query => Q}}};
+                {ok, Context#{path := URL, options := Base#{query => Query}}};
             _ ->
                 throw(invalid_argument)
         end
@@ -935,17 +947,20 @@ url_params(Query) when is_map(Query) ->
     url_params(lists:sort(maps:to_list(Query)));
 url_params(Query) ->
     lists:foldl(
-        fun({K, V}, A) ->
-            case maps:is_key(K, A) orelse V =:= [] orelse V =:= omit orelse V =:= undefined of
+        fun({Key, Value}, Acc) ->
+            case
+                maps:is_key(Key, Acc) orelse Value =:= [] orelse Value =:= omit orelse
+                    Value =:= undefined
+            of
                 true ->
-                    A;
+                    Acc;
                 false ->
                     First =
-                        case V of
-                            [H | _] -> H;
-                            _ -> V
+                        case Value of
+                            [Head | _] -> Head;
+                            _ -> Value
                         end,
-                    A#{K => url_value(First)}
+                    Acc#{Key => url_value(First)}
             end
         end,
         #{},
@@ -960,10 +975,10 @@ url_value(true) ->
     <<"true">>;
 url_value(false) ->
     <<"false">>;
-url_value(B) when is_binary(B) ->
-    B;
-url_value(V) ->
-    openai_error:json_repr(V).
+url_value(Bytes) when is_binary(Bytes) ->
+    Bytes;
+url_value(Value) ->
+    openai_error:json_repr(Value).
 
 -doc "Lazy item fold. {halt,Acc} stops before another HTTP request; ordinary Acc or {cont,Acc} continues.".
 -spec fold(page(), fun((term(), term()) -> term()), term()) ->
@@ -971,10 +986,10 @@ url_value(V) ->
 fold(Page, Fun, Acc) when is_function(Fun, 2) ->
     fold_pages(
         Page,
-        fun(P, A) ->
-            case items(P) of
+        fun(CurrentPage, ItemAcc) ->
+            case items(CurrentPage) of
                 {error, _} = Error -> throw({page_error, Error});
-                Values -> fold_items(Values, Fun, A)
+                Values -> fold_items(Values, Fun, ItemAcc)
             end
         end,
         Acc
@@ -989,9 +1004,9 @@ fold_items([], _, Acc) ->
     {cont, Acc};
 fold_items([Item | Rest], Fun, Acc) ->
     case Fun(Item, Acc) of
-        {halt, A} -> {halt, A};
-        {cont, A} -> fold_items(Rest, Fun, A);
-        A -> fold_items(Rest, Fun, A)
+        {halt, NextAcc} -> {halt, NextAcc};
+        {cont, NextAcc} -> fold_items(Rest, Fun, NextAcc);
+        NextAcc -> fold_items(Rest, Fun, NextAcc)
     end.
 
 -doc "Lazy Page fold, current page first. No prefetch and no Page owner/process.".
@@ -1000,9 +1015,9 @@ fold_items([Item | Rest], Fun, Acc) ->
 fold_pages(#{'$openai_page' := true} = Page, Fun, Acc) when is_function(Fun, 2) ->
     try
         case Fun(Page, Acc) of
-            {halt, A} -> {ok, A};
-            {cont, A} -> fold_next(Page, Fun, A);
-            A -> fold_next(Page, Fun, A)
+            {halt, NextAcc} -> {ok, NextAcc};
+            {cont, NextAcc} -> fold_next(Page, Fun, NextAcc);
+            NextAcc -> fold_next(Page, Fun, NextAcc)
         end
     catch
         throw:{page_error, Error} -> Error
