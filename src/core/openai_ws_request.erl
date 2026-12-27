@@ -86,6 +86,10 @@ prepare(Config, Options) ->
     {ok, prepared()} | failure().
 prepare(Config0, Options0, Namespace) ->
     try
+        case maps:get(base_url, Config0, null) of
+            <<"http://", _/binary>> -> throw(unsupported_option);
+            _ -> ok
+        end,
         {Config, Options} = openai_ws_auth:route(Config0, Options0),
         case lists:member(http, maps:get(protocols, maps:get(transport, Config), [http])) of
             true -> ok;

@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+Dedicated clients can use direct HTTP/1.1 for [local Ollama inference](integrations/ollama.md) and compatible gateways. HTTPS remains the default. Plaintext requires an explicit endpoint and key, with same-origin requests and redirects.
+
 The Python reference is now [v3.76.1](https://github.com/openai/openai-python/tree/81c165b9793f72bc6d5f1d55ba318b2adde8a27f). New resources cover organization webhooks, health alerts and rules, text watermarking, Agent history and memory stores, and outcome evaluations.
 
 Responses parsing follows tool selection in input history. Clock and video items are supported in response models. Webhook verification rejects secrets that decode to an empty key.

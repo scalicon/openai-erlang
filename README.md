@@ -54,6 +54,7 @@ images, Agents, Realtime WebSockets and organization administration.
 
 ## Documentation
 
+- [Use Ollama locally](docs/integrations/ollama.md) without a cloud key. Try the [runnable Erlang example](examples/ollama.erl).
 - Full SDK documentation with built-in search at [https://scalicon.github.io/openai-erlang/sdk/latest/](https://scalicon.github.io/openai-erlang/sdk/latest/)
 - [HexDocs](https://hexdocs.pm/openai_erlang/) — generated module, function and type reference.
 - [SDK guides](docs/README.md) and [Quickstart](docs/first-steps/quickstart.md).
@@ -1108,7 +1109,7 @@ Clients dedicated to the configured API origin; do not repurpose a copy for
 another origin. Keep redirects disabled. Rotate certificates by constructing a
 new Client and closing the old one after its requests finish.
 See [TLS/proxy/redirect options](docs/API.md#tls-proxy-and-redirects), including
-the current HTTPS-only URL policy and credential isolation rules.
+the [URL and credential isolation rules](docs/CONTRACTS.md#url-and-redirect-boundaries).
 
 ### Managing resources
 

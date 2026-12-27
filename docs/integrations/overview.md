@@ -4,13 +4,15 @@ An OpenAI-compatible gateway can expose the same request format to your Erlang a
 
 ## Choose a route
 
+For [Ollama](ollama.md), point a dedicated client at the server's `/v1` prefix. Use a local model name and a placeholder key. Try [ollama.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/ollama.erl) without a cloud account.
+
 For [Bifrost](bifrost.md), configure a client with the gateway's HTTPS base URL and send a Chat Completions request. The model prefix selects a configured provider. For direct cloud access, see [HTTP providers](../API.md#http-providers).
 
 ## Check the boundary
 
 - Include the gateway's API prefix in `base_url`. The resource function appends the operation path.
 - Use the credentials expected by that gateway. Keep provider secrets on the side responsible for contacting the provider.
-- Verify the TLS certificate and hostname. A service listening only on plain HTTP needs an HTTPS endpoint in front of it.
+- Prefer verified HTTPS. Use direct HTTP only on trusted networks with data and credentials safe to send in plaintext.
 - Check model names, supported parameters and the returned content for each route. A working buffered chat request does not establish support for streaming, tools or the Responses API.
 
 ## Related guides

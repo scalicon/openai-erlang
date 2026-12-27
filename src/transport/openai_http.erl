@@ -2138,7 +2138,13 @@ redirect_headers(#{url := URL, headers := Headers} = Wire, Config) ->
 -spec origin(binary()) -> {binary(), binary(), inet:port_number()}.
 origin(URL) ->
     #{scheme := Scheme, host := Host} = URI = uri_string:parse(URL),
-    {string:lowercase(Scheme), string:lowercase(Host), maps:get(port, URI, 443)}.
+    Protocol = string:lowercase(Scheme),
+    Default =
+        case Protocol of
+            <<"http">> -> 80;
+            _ -> 443
+        end,
+    {Protocol, string:lowercase(Host), maps:get(port, URI, Default)}.
 
 %% Continue after resource release with retry, redirect or final reporting.
 -spec finished(state()) -> state().

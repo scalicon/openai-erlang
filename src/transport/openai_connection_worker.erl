@@ -281,8 +281,17 @@ open(
             null -> protocols(Transport);
             _ -> [http]
         end,
+    %% Gun uses an IPv6 tuple for both address selection and bracketed Host.
+    Peer =
+        case {Scheme, binary:match(Host, <<":">>)} of
+            {<<"http">>, {_, _}} ->
+                {ok, Address} = inet:parse_ipv6_address(binary_to_list(Host)),
+                Address;
+            _ ->
+                binary_to_list(Host)
+        end,
     gun:open(
-        binary_to_list(Host),
+        Peer,
         maps:get(port, URI, Port),
         maps:merge(
             Common#{

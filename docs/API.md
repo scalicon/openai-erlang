@@ -531,9 +531,9 @@ works if the marker is absent.
 {ok, Models} = openai_response:parse(RawResponse).
 ```
 
-Paths can be relative to the API base URL or absolute HTTPS URLs under the
+Paths can be relative to the API base URL or absolute HTTP or HTTPS URLs under the
 [URL/security contract](CONTRACTS.md#url-and-redirect-boundaries). An absolute URL uses
-its own path; foreign origins require explicit request Authorization omission.
+its own path. HTTP requires the same origin. Between HTTPS origins, foreign requests require explicit request Authorization omission.
 For example, `openai:get(Client, <<"https://api.openai.com/v1/models">>,
 #{response_mode => json})` matches a Client using that origin. This is a call
 example, not a request automatically run by the SDK.
@@ -1627,7 +1627,7 @@ share the adapter and cannot replace it, including with `null`.
 | `admin_api_key` | UTF-8 binary without NUL/CR/LF, including empty, or `null`/`undefined`; no callable | Read `OPENAI_ADMIN_KEY` for absent/`null`/`undefined` | Inherit; inherited null re-reads environment |
 | `webhook_secret` | UTF-8 binary (including empty), `null` or `undefined`; no callable | Read `OPENAI_WEBHOOK_SECRET` for absent/`null`/`undefined` | Inherit; an inherited null re-reads environment; explicit empty also inherits |
 | `websocket_base_url` | HTTPS/WSS binary URL (query allowed), empty binary, `null` or `undefined` | Derive from effective HTTP base; no dedicated environment variable | Inherit for absent/undefined/null/empty; a nonempty explicit URL replaces WS routing |
-| `base_url` | Absolute HTTPS URL without userinfo/query/fragment; `null`/`undefined`; empty allowed only as a copy inheritance argument | Absent/null/undefined reads `OPENAI_BASE_URL`, otherwise default OpenAI URL | Null/empty/undefined preserves the inherited URL |
+| `base_url` | Absolute HTTPS URL or [explicit HTTP](integrations/ollama.md) without userinfo/query/fragment | Absent/null/undefined reads HTTPS-only `OPENAI_BASE_URL`, otherwise default OpenAI URL | HTTPS copies inherit on null/empty/undefined. Use a separate client to change an HTTP endpoint |
 | `data_residency` | `<<"global">>`, `<<"us">>`, `<<"eu">>`, `<<"ae">>`, `<<"au">>`, `<<"in">>`, `<<"jp">>`, `null` or `undefined` | Absent/`null`/`undefined`: no region selection | Preserve URL when absent/`null`/`undefined`; a region replaces it |
 | `organization` | UTF-8 binary without NUL/CR/LF (including empty), `null` or `omit` | Read `OPENAI_ORG_ID` for absent/`undefined`/`null`; otherwise use the explicit value | Inherit; an inherited `null` reads environment again |
 | `project` | Same values as `organization` | Read `OPENAI_PROJECT_ID` for absent/`undefined`/`null`; otherwise use the explicit value | Inherit; an inherited `null` reads environment again |

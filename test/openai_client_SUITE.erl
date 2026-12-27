@@ -689,7 +689,7 @@ validation(_) ->
         Invalid
     ),
     URLs = [
-        <<"http://example.test/v1">>,
+        <<"http://user:password@example.test/v1">>,
         <<"wss://example.test/v1">>,
         <<"/v1">>,
         <<"https://user:password@example.test/v1">>,

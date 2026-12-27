@@ -297,7 +297,7 @@
 -doc "Trust policy used when selecting a reusable connection.".
 -type trust() :: system | [binary()] | transport().
 
--type reuse_key() :: {binary(), inet:port_number(), trust()}.
+-type reuse_key() :: {binary(), binary(), inet:port_number(), trust()}.
 
 -type entry() :: #{
     worker := pid() | undefined,
@@ -1918,7 +1918,13 @@ reuse_key(URL, Trust) ->
             Map when is_map(Map) -> Map;
             _ -> lists:usort(Trust)
         end,
-    {string:lowercase(Host), maps:get(port, URI, 443), CAs}.
+    Scheme = string:lowercase(maps:get(scheme, URI)),
+    Default =
+        case Scheme of
+            <<"http">> -> 80;
+            _ -> 443
+        end,
+    {Scheme, string:lowercase(Host), maps:get(port, URI, Default), CAs}.
 
 %% Select a reusable lease according to the negotiated protocol.
 -spec checkout(connection_admission(), gen_server:from(), state()) ->
@@ -2703,6 +2709,10 @@ derive(_, _, _) ->
 
 %% Validate copy options and determine the effective routing policy.
 -spec derived_options(config(), normalized_options()) -> {ok, normalized_options()} | failure().
+derived_options(#{base_url := <<"http://", _/binary>>} = Config, Options) ->
+    http_options(Config, Options);
+derived_options(_, #{base_url := <<"http://", _/binary>>}) ->
+    failure(invalid_argument, <<"Create a separate client for HTTP">>);
 derived_options(Config, Options0) ->
     case routing_copy(Config, Options0) of
         {ok, Options} ->
@@ -3320,9 +3330,15 @@ utf8(_) ->
 valid_url(Value) ->
     try uri_string:parse(Value) of
         #{scheme := Scheme, host := Host} = Uri ->
-            Port = maps:get(port, Uri, 443),
-            string:lowercase(Scheme) =:= <<"https">> andalso byte_size(Host) > 0 andalso
-                is_integer(Port) andalso Port > 0 andalso Port =< 65535 andalso
+            ValidPort =
+                case maps:find(port, Uri) of
+                    error -> true;
+                    {ok, Port} -> is_integer(Port) andalso Port > 0 andalso Port =< 65535
+                end,
+            (string:lowercase(Scheme) =:= <<"https">> orelse
+                (Scheme =:= <<"http">> andalso binary:match(Value, <<"http://">>) =:= {0, 7} andalso
+                    binary:match(Host, <<"%">>) =:= nomatch)) andalso byte_size(Host) > 0 andalso
+                ValidPort andalso
                 not lists:any(
                     fun(Key) ->
                         maps:is_key(Key, Uri)
@@ -3368,6 +3384,8 @@ residency_url(Region, Identity) ->
 
 %% Select an authentication strategy after processing explicit and environment values.
 -spec credentials(normalized_options()) -> {ok, config()} | failure().
+credentials(#{base_url := <<"http://", _/binary>>} = Options) ->
+    http_options(#{}, Options);
 credentials(#{provider := Provider} = Options) when Provider =/= null ->
     provider_new(Options);
 credentials(#{workload_identity := Identity} = Options) when Identity =/= null ->
@@ -3555,7 +3573,10 @@ base_url(Options) ->
             {ok, Options#{base_url => URL, routing => #{default => true, residency => null}}};
         Env ->
             URL = unicode:characters_to_binary(Env),
-            case URL =/= <<>> andalso valid_option(base_url, URL) of
+            case
+                URL =/= <<>> andalso valid_option(base_url, URL) andalso
+                    string:lowercase(maps:get(scheme, uri_string:parse(URL))) =:= <<"https">>
+            of
                 true ->
                     {ok, Options#{
                         base_url => URL, routing => #{default => false, residency => null}
@@ -3612,13 +3633,60 @@ identity_option(Key, Environment, Existing, Options) ->
             end
     end.
 
+%% Plaintext clients use explicit credentials and a fixed endpoint. Never
+%% resolve ambient keys, organization, headers or proxy settings on copies.
+-spec http_options(normalized_options(), normalized_options()) ->
+    {ok, normalized_options()} | failure().
+http_options(Existing, Options) ->
+    Effective = maps:merge(Existing, Options),
+    Key = maps:get(api_key, Effective, null),
+    URL = maps:get(base_url, Effective),
+    Allowed =
+        is_binary(Key) andalso Key =/= <<>> andalso
+            maps:get(base_url, Existing, URL) =:= URL andalso
+            maps:get(protocols, Effective, [http]) =:= [http] andalso
+            maps:get(tls, Effective, #{}) =:= #{} andalso
+            maps:get(trust_env, Effective, false) =:= false andalso
+            maps:get(residency, maps:get(routing, Effective, #{}), null) =:= null andalso
+            lists:all(
+                fun(Name) -> maps:get(Name, Effective, null) =:= null end,
+                [
+                    admin_api_key,
+                    provider,
+                    workload_identity,
+                    websocket_base_url,
+                    proxy,
+                    proxy_resolver,
+                    http_client
+                ]
+            ),
+    case Allowed of
+        true ->
+            client_headers(Existing, Options#{
+                trust_env => false,
+                proxy => null,
+                admin_api_key => null,
+                routing => #{default => false, residency => null}
+            });
+        false ->
+            failure(
+                invalid_argument, <<"HTTP requires a dedicated direct client and explicit API key">>
+            )
+    end.
+
 %% Python copy merges case-sensitive dictionaries before the final wire merge.
 -spec client_headers(normalized_options(), normalized_options()) ->
     {ok, normalized_options()} | failure().
 client_headers(Existing, Options) ->
     Environment =
-        case maps:get(provider, Options, maps:get(provider, Existing, null)) of
-            null -> environment_headers();
+        case
+            {
+                maps:get(base_url, Options, maps:get(base_url, Existing, null)),
+                maps:get(provider, Options, maps:get(provider, Existing, null))
+            }
+        of
+            {<<"http://", _/binary>>, _} -> {ok, []};
+            {_, null} -> environment_headers();
             _ -> {ok, []}
         end,
     case Environment of

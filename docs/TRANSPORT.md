@@ -6,8 +6,7 @@ here. For public calls see [API.md](API.md), composed workflows
 
 Gun **2.9.0** is the sole direct SDK transport dependency and starts with the `openai`
 application. Application startup does not open network connections. The internal
-SDK transport implements buffered HTTPS over HTTP/1.1 with sequential connection
-reuse. Stable Realtime additionally exposes direct verified WSS and raw messages.
+SDK transport uses HTTPS by default. [Explicit HTTP](CONTRACTS.md#url-and-redirect-boundaries) uses direct Gun TCP with HTTP/1.1, port 80 by default and no TLS handshake. The pool separates schemes even at the same host and port. Both transports reuse connections and support lazy bodies and SSE. Stable Realtime additionally exposes direct verified WSS and raw messages.
 HTTP/2 and WSS reconnect are opt-in. See [public contracts](CONTRACTS.md).
 [Gun 2.9](https://ninenines.eu/docs/en/gun/2.9/guide/migrating_from_2.8/)
 validates request targets and headers more strictly and checks the TLS origin

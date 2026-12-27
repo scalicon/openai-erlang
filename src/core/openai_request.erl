@@ -883,6 +883,10 @@ validate_origin(Base, #{origin := Expected} = Prepared) ->
     try url_origin(uri_string:parse(Base)) of
         Expected ->
             ok;
+        {<<"http">>, _, _} ->
+            invalid();
+        _ when element(1, Expected) =:= <<"http">> ->
+            invalid();
         _ ->
             case request_omit(Prepared) of
                 true -> ok;
@@ -996,6 +1000,11 @@ redirect(#{url := URL, method := Method, headers := Headers, body := Body}, Stat
         ),
         {ok, BaseP} = prepare(#{ref => make_ref(), method => get, path => URL}),
         Cross = maps:get(origin, BaseP) =/= maps:get(origin, Prepared),
+        check(
+            not Cross orelse
+                (element(1, maps:get(origin, BaseP)) =:= <<"https">> andalso
+                    element(1, maps:get(origin, Prepared)) =:= <<"https">>)
+        ),
         Changed = NewMethod =/= Method andalso NewMethod =:= <<"GET">>,
         Clean = [
             {Key, Value}
@@ -1024,7 +1033,13 @@ redirect(#{url := URL, method := Method, headers := Headers, body := Body}, Stat
 -spec url_origin(#{scheme := binary(), host := binary(), port => inet:port_number()}) ->
     {binary(), binary(), inet:port_number()}.
 url_origin(#{scheme := Scheme, host := Host} = URI) ->
-    {string:lowercase(Scheme), string:lowercase(Host), maps:get(port, URI, 443)}.
+    Protocol = string:lowercase(Scheme),
+    Default =
+        case Protocol of
+            <<"http">> -> 80;
+            _ -> 443
+        end,
+    {Protocol, string:lowercase(Host), maps:get(port, URI, Default)}.
 
 %% Select the URL or relative path supplied by the operation.
 -spec request_location(binary()) ->
@@ -1039,8 +1054,11 @@ request_location(Path) ->
             %% Encode Unicode for URI parsing, preserving delimiters and escapes.
             URIText = uri_string:quote(Path, ":/?#[]@!$&'()*+,;=-._~%"),
             #{scheme := Scheme, host := Host} = URI = uri_string:parse(URIText),
-            check(string:lowercase(Scheme) =:= <<"https">> andalso byte_size(Host) > 0),
-            Port = maps:get(port, URI, 443),
+            check(
+                lists:member(string:lowercase(Scheme), [<<"http">>, <<"https">>]) andalso
+                    byte_size(Host) > 0
+            ),
+            {_, _, Port} = Origin = url_origin(URI),
             check(is_integer(Port) andalso Port > 0 andalso Port =< 65535),
             check(
                 not lists:any(
@@ -1055,7 +1073,7 @@ request_location(Path) ->
                     <<>> -> <<"/">>;
                     Value -> Value
                 end,
-            {request_path(AbsolutePath, absolute), url_origin(URI)}
+            {request_path(AbsolutePath, absolute), Origin}
     end.
 
 %% Join the request path to the configured base path.

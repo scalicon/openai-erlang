@@ -1,5 +1,7 @@
 # Secure transport
 
+For isolated local inference, see [Ollama](../integrations/ollama.md). Explicit HTTP sends all headers and content in cleartext. Keep the listener on loopback or an isolated network and use a dedicated client with a placeholder key. A Docker service name reaches a different container. `localhost` reaches the caller's own network namespace.
+
 For an HTTPS endpoint signed by a private authority, trust its CA explicitly. Keep hostname verification enabled and use a credential intended for that destination.
 
 ## Connect directly to a trusted endpoint

@@ -192,14 +192,18 @@ absolute_urls(_) ->
                 )
             )
         end,
-        [<<"https://other.test/items">>, <<"https://example.test:444/items">>]
+        [
+            <<"https://other.test/items">>,
+            <<"https://example.test:444/items">>,
+            <<"http://example.test/items">>
+        ]
     ),
     lists:foreach(
         fun(URL) ->
             invalid(#{path => URL})
         end,
         [
-            <<"http://example.test/items">>,
+            <<"http://user@example.test/items">>,
             <<"wss://example.test/items">>,
             <<"ws://example.test/items">>,
             <<"https://user@example.test/items">>,

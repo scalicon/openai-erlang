@@ -328,15 +328,19 @@ Map order is deterministic Erlang order, not Python insertion order.
 
 ### URL and redirect boundaries
 
-Public HTTP requires absolute HTTPS base URLs without userinfo/query/fragment;
+HTTPS is the default. Use absolute base URLs without userinfo/query/fragment;
 request URLs additionally permit query. Relative paths join the effective base
 path; absolute URLs use their own path (empty becomes `/`). Unicode is URI-encoded,
 valid assembled percent escapes retained, literal/encoded dot segments rejected.
 Raw path IDs are nonempty UTF-8 binaries escaped exactly once: slash/percent are
 data, and `%2e` becomes `%252e`. No invented ID-prefix validation is applied.
-Scheme-relative and non-HTTPS request URLs are unsupported.
+Scheme-relative URLs are unsupported.
 
-A direct absolute foreign origin requires explicit final **request** Authorization
+For [local inference](integrations/ollama.md), pass an explicit `http://` base URL and a nonempty binary `api_key` to a new client. Use a placeholder or disposable local credential. Any DNS name or IP can select plaintext, including remote destinations. All explicit headers, credentials and bodies are visible on the network. Never pass cloud credentials. Environment base URLs cannot enable HTTP. HTTP skips ambient API and admin keys, project, organization, custom headers and proxy discovery, including on copies. This intentionally differs from Python's environment inheritance.
+
+HTTP uses direct HTTP/1.1 only. Admin credentials, key callbacks, workload identity, provider authentication, explicit proxies, proxy resolvers, `trust_env => true`, custom TLS settings, HTTP/2, injected clients and WebSockets are unsupported. Copies keep the fixed HTTP base URL. Create a new client to change it or switch schemes. Absolute requests and redirects involving HTTP must stay on the same origin (default HTTP port 80), even with Authorization omitted. HTTPS cannot redirect to HTTP.
+
+Between HTTPS origins, a direct absolute foreign origin requires explicit final **request** Authorization
 omit; Client-only omission or a replacement value does not qualify. Origin means
 scheme, case-insensitive host and effective port (443 if absent), not DNS aliases.
 Rejection happens before credential callback/checkout. Allowed foreign requests
@@ -400,7 +404,7 @@ the HTTP driver and its connection have released their resources.
 
 ### TLS and proxy isolation
 
-Peer and hostname verification are mandatory. Explicit trust wins over
+For HTTPS, peer and hostname verification are mandatory. Explicit trust wins over
 `SSL_CERT_FILE`, then `SSL_CERT_DIR` when `trust_env` permits. Default OTP system
 trust loads lazily; a CA directory eagerly loads valid matching OpenSSL-style
 `subject_hash.N` PEM files in deterministic order, ignoring unhashed files.

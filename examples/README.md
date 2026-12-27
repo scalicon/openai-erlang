@@ -37,6 +37,7 @@ and any additional prerequisites. Real endpoints require explicit configuration.
 
 | Task | Module(s) | Local / API | Prerequisites | Run command |
 |---|---|---|---|---|
+| Local inference | [ollama.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/ollama.erl) | Local HTTP | Ollama and two local models | [Run](#local-ollama) |
 | Client configuration (start here) | [api_key.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/api_key.erl), [api_key_provider.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/api_key_provider.erl) | Local; no HTTP | None | [Run](#client-lifecycle) |
 | Organization administration | [admin_organization.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/admin_organization.erl) | Local public API fixture | Test profile/Cowboy | [Run](#organization-administration) |
 | Platform resources | [platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/platform_resources.erl) | Local public API fixture | Test profile/Cowboy | [Run](#platform-resources) |
@@ -62,6 +63,30 @@ and any additional prerequisites. Real endpoints require explicit configuration.
 | Admin request security | [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/public_requests.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-admin-security) |
 | Count, compact, cancel | [response_operations.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/response_operations.erl) | Local public API fixture | Test profile/Cowboy | [Run](#count-compaction-and-background-cancellation) |
 | Agents workflows | `agents.erl` | Local public API fixture | Test profile and repository reference data | [Run](#agents-workflows) |
+
+## Local Ollama
+
+Start Ollama and [pull the two models](../docs/integrations/ollama.md#prerequisites). The example uses the placeholder `ollama` and defaults to `http://localhost:11434/v1`. For a separate container on the same private network, set `OLLAMA_BASE_URL=http://ollama:11434/v1` before starting Erlang, replacing `ollama` with the server's service name. Use a trusted endpoint because HTTP exposes prompts and responses.
+
+```sh
+rebar3 compile
+mkdir -p _checkout/tmp/ollama
+erlc -Werror -o _checkout/tmp/ollama examples/ollama.erl
+erl -pa _checkout/tmp/ollama _build/default/lib/*/ebin
+```
+
+Run these calls in the Erlang shell. Each opens and closes its own client.
+
+```erlang
+ollama:models().
+ollama:chat().
+ollama:stream().
+ollama:responses().
+ollama:completions().  % Deprecated Legacy Completions
+ollama:embeddings().
+```
+
+With Ollama 0.40.26 the server listed `all-minilm:22m` and `qwen2.5:0.5b`. Chat, Responses and Legacy Completions returned `<<"4">>`. Streaming printed `4` and returned `ok`. The embedding vector had 384 elements.
 
 ## Local typed WebSocket workflows
 

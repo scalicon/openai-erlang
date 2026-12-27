@@ -280,6 +280,11 @@ respond(<<"/v1/responses">>, Req, _, #{controlled_responses := true} = Settings)
     Stream = cowboy_req:stream_reply(200, #{<<"content-type">> => <<"text/event-stream">>}, Req),
     notify(Settings, {fixture_stream, self()}),
     chunks(Stream, Settings);
+%% Change only the spelling of the loopback host, keeping the listener port.
+respond(<<"/v1/change-host">>, Req, _, #{plain_http := true}) ->
+    Port = integer_to_binary(cowboy_req:port(Req)),
+    Location = <<"http://localhost:", Port/binary, "/forbidden">>,
+    cowboy_req:reply(307, #{<<"location">> => Location}, <<>>, Req);
 respond(_, Req, Info, #{scenario := Pid}) ->
     case gen_server:call(Pid, {request, Info}) of
         {ok, #{status := Status, headers := Headers, body := Body}} ->
