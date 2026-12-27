@@ -8,10 +8,15 @@ Use a client with endpoint-management permissions. Check existing endpoints befo
 
 ```erlang
 register_endpoint(Client, Url, SaveSecret) ->
-    {ok, Created} = openai_webhooks:create(Client, #{
-        name => <<"Completed responses">>, url => Url,
-        event_types => [<<"response.completed">>]
-    }, #{max_retries => 0}),
+    {ok, Created} = openai_webhooks:create(
+        Client,
+        #{
+            name => <<"Completed responses">>,
+            url => Url,
+            event_types => [<<"response.completed">>]
+        },
+        #{max_retries => 0}
+    ),
     #{<<"id">> := Id, <<"signing_secret">> := Secret} = openai_response:to_map(Created),
     ok = SaveSecret(Id, Secret),
     Id.

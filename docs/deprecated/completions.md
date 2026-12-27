@@ -10,7 +10,9 @@ Supply a model ID that your provider still supports for this endpoint.
 ```erlang
 continue_prompt(Client, Model) ->
     {ok, Reply} = openai_completions:create(Client, #{
-        model => Model, prompt => <<"Once upon a time">>, max_tokens => 32
+        model => Model,
+        prompt => <<"Once upon a time">>,
+        max_tokens => 32
     }),
     #{<<"choices">> := [#{<<"text">> := Text} | _]} = openai_response:to_map(Reply),
     Text.

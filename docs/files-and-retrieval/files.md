@@ -15,12 +15,23 @@ summarize(Client, Path) ->
     #{<<"id">> := Id} = openai_response:to_map(File),
     try
         Content = [
-            #{<<"type">> => <<"input_file">>, <<"file_id">> => Id},
-            #{<<"type">> => <<"input_text">>, <<"text">> => <<"Summarize the findings.">>}
+            #{
+                <<"type">> => <<"input_file">>,
+                <<"file_id">> => Id
+            },
+            #{
+                <<"type">> => <<"input_text">>,
+                <<"text">> => <<"Summarize the findings.">>
+            }
         ],
         {ok, Answer} = openai_responses:create(Client, #{
             model => <<"gpt-5.4-mini">>,
-            input => [#{<<"role">> => <<"user">>, <<"content">> => Content}],
+            input => [
+                #{
+                    <<"role">> => <<"user">>,
+                    <<"content">> => Content
+                }
+            ],
             store => false
         }),
         openai_response:output_text(Answer)

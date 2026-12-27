@@ -616,7 +616,8 @@ ollama:models().
 ollama:chat().
 ollama:stream().
 ollama:responses().
-ollama:completions().  % Deprecated Legacy Completions
+% Deprecated Legacy Completions
+ollama:completions().
 ollama:embeddings().
 ```
 

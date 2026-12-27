@@ -82,7 +82,8 @@ or network handles of their own:
 try
     ok = openai_responses_ws_lane:send(Lane, #{
         type => <<"response.create">>,
-        model => <<"your-compatible-model">>,
+        model => <<"gpt-5.4-mini">>,
+        store => false,
         input => <<"Reply briefly.">>
     }),
     openai_responses_ws_lane:get_final_response(Lane, 15000)
@@ -144,8 +145,14 @@ resources are created.
 
 ```erlang
 {ok, Query} = openai_query:stringify(
-    #{<<"tags">> => [<<"first">>, <<"second">>], <<"filter">> => #{<<"active">> => true}},
-    #{array_format => repeat, nested_format => brackets}
+    #{
+        <<"tags">> => [<<"first">>, <<"second">>],
+        <<"filter">> => #{<<"active">> => true}
+    },
+    #{
+        array_format => repeat,
+        nested_format => brackets
+    }
 ),
 {ok, ParsedQuery} = openai_query:parse(Query).
 ```
@@ -389,10 +396,19 @@ Validate = fun(Bytes) ->
         _ -> {error, invalid}
     end
 end,
-TextFormat = #{name => <<"flag">>, schema => Schema, parse => Validate},
+TextFormat = #{
+    name => <<"flag">>,
+    schema => Schema,
+    parse => Validate
+},
 {ok, Response} = openai_responses:parse(
     Client,
-    #{model => <<"gpt-6-luna">>, input => <<"Return ok=true.">>, text_format => TextFormat}
+    #{
+        model => <<"gpt-6-luna">>,
+        input => <<"Return ok=true.">>,
+        store => false,
+        text_format => TextFormat
+    }
 ),
 {ok, #{values := Values}} = openai_response:parsed(Response).
 %% Example Values: [{[<<"output">>,0,<<"content">>,0,<<"text">>],
@@ -421,10 +437,13 @@ Paths use binary keys/zero-based array positions identifying original text or
 arguments. Derived false/0/empty/null values are retained. `to_map`/`to_json`
 retain original server extras, not injected parsed members.
 
-**New parsed-raw differs from older raw methods:** `{raw, parsed_responses}` or
+**Parsed raw responses:** `{raw, parsed_responses}` or
 `{raw, parsed_chat_completion}` returns Body with fully buffered bytes and lazy
 validation. Chat also has `{body, parsed_chat_completion}` for lazy HTTP reading.
-There is no `openai_responses:parse/2,3` Body wrapper or typed SSE parse helper.
+`openai_responses:parse/2,3` has no lazy HTTP Body mode. For typed SSE,
+use `openai_responses:stream/2` with `text_format`. In the following example,
+`Params` is the same map of model, input, storage and format options passed to
+`openai_responses:parse/2` above.
 
 ```erlang
 {ok, ParsedRawBody} = openai_responses:parse(
@@ -467,7 +486,11 @@ ordinary streaming `retrieve` sends `starting_after` to the server. Neither reco
 ```erlang
 {ok, Stream} = openai_responses:stream(
     Client,
-    #{model => <<"gpt-6-luna">>, input => <<"Reply briefly.">>, store => false}
+    #{
+        model => <<"gpt-6-luna">>,
+        input => <<"Reply briefly.">>,
+        store => false
+    }
 ),
 try
     case openai_responses_stream:get_final_response(Stream) of
@@ -561,13 +584,19 @@ end.
 
 ### Streaming retrieve
 
-Use an accessible stored Response ID. This helper accumulates first, then
-filters events locally; it still needs the original lifecycle events.
+Use the ID of a background response created with streaming and storage enabled.
+This helper accumulates events before filtering them locally. It needs the
+original lifecycle events. A successful connection does not guarantee a
+complete response. Check both return values for errors, including
+`response_not_completed`, before using the result.
 
 ```erlang
 {ok, Stream} = openai_responses:stream(
     Client,
-    #{response_id => StoredID, starting_after => 5}
+    #{
+        response_id => StoredID,
+        starting_after => 5
+    }
 ),
 try
     NextEvent = openai_stream:next(Stream),
@@ -667,7 +696,10 @@ than assuming indexing succeeded. It does not create or delete a File.
 {ok, File} = openai_files:wait_for_processing(
     Client,
     FileID,
-    #{poll_interval_ms => 5000, max_wait_ms => 1800000}
+    #{
+        poll_interval_ms => 5000,
+        max_wait_ms => 1800000
+    }
 ),
 Status = maps:get(<<"status">>, openai_response:to_map(File)).
 ```
@@ -789,7 +821,10 @@ Result = openai_vector_stores_file_batches:upload_and_poll(
         files => [{<<"a.txt">>, <<"a">>}, {<<"b.txt">>, <<"b">>}],
         file_ids => [<<"already_uploaded">>]
     },
-    #{max_concurrency => 5, max_wait_ms => 5000}
+    #{
+        max_concurrency => 5,
+        max_wait_ms => 5000
+    }
 ).
 ```
 
@@ -1013,7 +1048,7 @@ a later success is cached without revalidation.
 try
     {ok, Result} = openai_agent_stream:get_final_result(Stream),
     Text = maps:get(output_text, Result),
-    Metadata = openai_stream:metadata(Stream)
+    {Text, openai_stream:metadata(Stream)}
 after
     ok = openai_stream:close(Stream)
 end.
@@ -1082,7 +1117,8 @@ transfer ownership of an application-supplied callback's external resources.
     default_headers => [{<<"x-purpose">>, <<"example">>}]
 }),
 {ok, Response} = openai_responses:create(DerivedClient, #{
-    model => <<"OWNER-DEPLOYMENT">>, input => <<"Say exactly OK.">>
+    model => <<"OWNER-DEPLOYMENT">>,
+    input => <<"Say exactly OK.">>
 }).
 ```
 
@@ -1196,7 +1232,15 @@ Advancing executes pending approved callbacks and makes the next Responses call.
 ),
 {ok, Runner} = openai_responses_runner:new(Client, #{functions => [Echo]}),
 try
-    openai_responses_runner:run(Runner, #{model => <<"gpt-4.1-mini">>, input => <<"Say OK.">>}, #{})
+    openai_responses_runner:run(
+        Runner,
+        #{
+            model => <<"gpt-5.4-mini">>,
+            store => false,
+            input => <<"Say OK.">>
+        },
+        #{}
+    )
 after
     {ok, #{status := closed}} = openai_responses_runner:close(Runner)
 end.

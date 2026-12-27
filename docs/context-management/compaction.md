@@ -8,11 +8,15 @@ Pass a list of input and output items, a compatible model and your application's
 
 ```erlang
 fit_history(Client, Model, History, Threshold) ->
-    Params = #{model => Model, input => History},
+    Params = #{
+        model => Model,
+        input => History
+    },
     {ok, Count} = openai_responses_input_tokens:count(Client, Params),
     #{<<"input_tokens">> := Tokens} = openai_response:to_map(Count),
     case Tokens > Threshold of
-        false -> History;
+        false ->
+            History;
         true ->
             {ok, Compact} = openai_responses:compact(Client, Params),
             maps:get(<<"output">>, openai_response:to_map(Compact))

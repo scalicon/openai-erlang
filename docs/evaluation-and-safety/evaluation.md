@@ -8,21 +8,36 @@ Choose an agent model and an evaluator available to your project. The evaluator 
 
 ```erlang
 evaluate(Client, Model, Judge) ->
-    Outcome = #{model => Judge, max_iterations => 2,
-                input => <<"Check that /workspace/outputs/sum.txt contains only 42.">>},
-    {ok, Session} = openai_beta_agents_sessions:create(Client, #{
-        agent => #{model => Model}, environment => #{type => <<"openai_hosted">>},
-        input => <<"Write 17 + 25 as a single number to /workspace/outputs/sum.txt.">>,
-        events => [#{type => <<"agent.session.input.set_outcome">>, outcome => Outcome}]
-    }, #{max_retries => 0}),
+    Outcome = #{
+        model => Judge,
+        max_iterations => 2,
+        input => <<"Check that /workspace/outputs/sum.txt contains only 42.">>
+    },
+    {ok, Session} = openai_beta_agents_sessions:create(
+        Client,
+        #{
+            agent => #{model => Model},
+            environment => #{type => <<"openai_hosted">>},
+            input => <<"Write 17 + 25 as a single number to /workspace/outputs/sum.txt.">>,
+            events => [
+                #{
+                    type => <<"agent.session.input.set_outcome">>,
+                    outcome => Outcome
+                }
+            ]
+        },
+        #{max_retries => 0}
+    ),
     maps:get(<<"id">>, openai_response:to_map(Session)).
 
 interpret(Evaluation) ->
     case openai_response:to_map(Evaluation) of
-        #{<<"status">> := <<"completed">>, <<"verdict">> := <<"pass">>} -> pass;
+        #{<<"status">> := <<"completed">>, <<"verdict">> := <<"pass">>} ->
+            pass;
         #{<<"status">> := <<"completed">>, <<"verdict">> := <<"needs_revision">>} = Data ->
             {revise, maps:get(<<"feedback">>, Data, null)};
-        Data -> maps:with([<<"status">>, <<"error">>], Data)
+        Data ->
+            maps:with([<<"status">>, <<"error">>], Data)
     end.
 ```
 
@@ -32,7 +47,10 @@ Save the outcome ID from the `agent.session.outcome.set` event. Pass each evalua
 
 ```erlang
 review(Client, SessionId, OutcomeId) ->
-    Ids = #{session_id => SessionId, outcome_id => OutcomeId},
+    Ids = #{
+        session_id => SessionId,
+        outcome_id => OutcomeId
+    },
     {ok, Evaluations} = openai_beta_agents_sessions_outcome_evaluations:list(
         Client, Ids, #{}
     ),

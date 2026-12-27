@@ -8,13 +8,17 @@ Use a predicate question when your application needs to classify evidence rather
 check_charge(Client) ->
     {ok, Decision} = openai_decisions:create(Client, #{
         model => <<"gpt-6-luna">>,
-        input => <<"The customer reports two charges for one order. "
-                   "The ledger shows two identical charges of 49.">>,
-        questions => [#{
-            <<"type">> => <<"predicate">>,
-            <<"name">> => <<"duplicate_charge">>,
-            <<"instructions">> => <<"Does the ledger support the duplicate charge report?">>
-        }]
+        input => <<
+            "The customer reports two charges for one order. "
+            "The ledger shows two identical charges of 49."
+        >>,
+        questions => [
+            #{
+                <<"type">> => <<"predicate">>,
+                <<"name">> => <<"duplicate_charge">>,
+                <<"instructions">> => <<"Does the ledger support the duplicate charge report?">>
+            }
+        ]
     }),
     #{<<"answers">> := Answers} = openai_response:to_map(Decision),
     Answers.

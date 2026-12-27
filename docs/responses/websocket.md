@@ -7,8 +7,13 @@ Use a persistent WebSocket for a sequence of turns. A lane associates events wit
 ```erlang
 conversation(Client) ->
     {ok, Socket} = openai_responses:connect(Client, #{}),
-    Limits = #{max_lanes => 1, max_events_per_lane => 64, max_events => 64,
-               max_bytes_per_lane => 1048576, max_bytes => 1048576},
+    Limits = #{
+        max_lanes => 1,
+        max_events_per_lane => 64,
+        max_events => 64,
+        max_bytes_per_lane => 1048576,
+        max_bytes => 1048576
+    },
     case openai_responses_ws_session:new(Socket, #{limits => Limits}) of
         {error, _} = Error ->
             ok = openai_responses_connection:close(Socket),
@@ -30,7 +35,9 @@ conversation(Client) ->
 
 turn(Lane, Params) ->
     ok = openai_responses_ws_lane:send(Lane, Params#{
-        <<"type">> => <<"response.create">>, <<"model">> => <<"gpt-5.4-mini">>
+        <<"type">> => <<"response.create">>,
+        <<"store">> => false,
+        <<"model">> => <<"gpt-5.4-mini">>
     }),
     {ok, Final} = openai_responses_ws_lane:get_final_response(Lane),
     Final.
@@ -38,19 +45,22 @@ turn(Lane, Params) ->
 
 ## Steer an in-flight response
 
-In `conversation/1`, replace the two turns after acquiring the default lane with `steer(Lane)`. Use a dedicated socket with one active request and no tools. Send the refinement only after receiving the original ID.
+Steering requires a GPT-6 model. In `conversation/1`, replace the two turns after acquiring the default lane with `steer(Lane)`. Use a dedicated socket with one active request and no tools. Send the refinement only after receiving the original ID.
 
 ```erlang
 steer(Lane) ->
     ok = openai_responses_ws_lane:send(Lane, #{
-        <<"type">> => <<"response.create">>, <<"model">> => <<"gpt-5.4-mini">>,
+        <<"type">> => <<"response.create">>,
+        <<"store">> => false,
+        <<"model">> => <<"gpt-6-luna">>,
         <<"input">> => <<"Plan a project for a library website.">>
     }),
     {ok, Created} = openai_responses_ws_lane:recv(Lane, 10000),
     #{<<"type">> := <<"response.created">>, <<"response">> := #{<<"id">> := Id}} =
         openai_response:to_map(Created),
     ok = openai_responses_ws_lane:send(Lane, #{
-        <<"type">> => <<"response.steer">>, <<"previous_response_id">> => Id,
+        <<"type">> => <<"response.steer">>,
+        <<"previous_response_id">> => Id,
         <<"input">> => <<"Limit it to two weeks for one developer.">>
     }),
     read_plan(Lane, Id, erlang:monotonic_time(millisecond) + 30000).
@@ -58,21 +68,37 @@ steer(Lane) ->
 read_plan(Lane, Id, Deadline) ->
     Left = Deadline - erlang:monotonic_time(millisecond),
     case Left > 0 andalso openai_responses_ws_lane:recv(Lane, Left) of
-        false -> {error, timeout};
-        {error, _} = Error -> Error;
+        false ->
+            {error, timeout};
+        {error, _} = Error ->
+            Error;
         {ok, Event} ->
             case openai_response:to_map(Event) of
-                #{<<"type">> := <<"response.completed">>, <<"response">> := #{<<"id">> := New} = R}
-                        when New =/= Id -> {ok, R};
-                #{<<"type">> := <<"response.incomplete">>, <<"response">> :=
-                    #{<<"id">> := Id, <<"incomplete_details">> := #{<<"reason">> := <<"steered">>}}} ->
+                #{
+                    <<"type">> := <<"response.completed">>, <<"response">> := #{<<"id">> := New} = R
+                } when
+                    New =/= Id
+                ->
+                    {ok, R};
+                #{
+                    <<"type">> := <<"response.incomplete">>,
+                    <<"response">> :=
+                        #{
+                            <<"id">> := Id,
+                            <<"incomplete_details">> := #{<<"reason">> := <<"steered">>}
+                        }
+                } ->
                     read_plan(Lane, Id, Deadline);
-                #{<<"type">> := Type} when Type =:= <<"response.steer.failed">>;
-                                          Type =:= <<"response.steer.pending">>;
-                                          Type =:= <<"response.failed">>;
-                                          Type =:= <<"response.incomplete">>;
-                                          Type =:= <<"error">> -> {error, Type};
-                _ -> read_plan(Lane, Id, Deadline)
+                #{<<"type">> := Type} when
+                    Type =:= <<"response.steer.failed">>;
+                    Type =:= <<"response.steer.pending">>;
+                    Type =:= <<"response.failed">>;
+                    Type =:= <<"response.incomplete">>;
+                    Type =:= <<"error">>
+                ->
+                    {error, Type};
+                _ ->
+                    read_plan(Lane, Id, Deadline)
             end
     end.
 ```

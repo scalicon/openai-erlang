@@ -13,12 +13,16 @@ list_tabs(Client, ReadState, CallId) ->
         members => [<<"list_tabs">>]
     }),
     try
-        openai_browser_tools:execute(Browser, #{
-            <<"type">> => <<"function_call">>,
-            <<"name">> => <<"browser_list_tabs">>,
-            <<"call_id">> => CallId,
-            <<"arguments">> => <<"{}">>
-        }, #{})
+        openai_browser_tools:execute(
+            Browser,
+            #{
+                <<"type">> => <<"function_call">>,
+                <<"name">> => <<"browser_list_tabs">>,
+                <<"call_id">> => CallId,
+                <<"arguments">> => <<"{}">>
+            },
+            #{}
+        )
     after
         {ok, _} = openai_browser_tools:close(Browser)
     end.

@@ -1,6 +1,6 @@
 # Quickstart
 
-Send a prompt from an Erlang application and print the text returned by the Responses API. You'll need Erlang/OTP 27 or later and an [OpenAI API key](https://platform.openai.com/api-keys) for a project with access to the model.
+Send a prompt from an Erlang application and print the text returned by the Responses API. You'll need Erlang/OTP 27 or later and an OpenAI project with access to the model.
 
 ## Install the SDK
 
@@ -41,12 +41,10 @@ In an Erlang OTP project, add `openai` to the existing `applications` list in `s
 {applications, [kernel, stdlib, openai]}
 ```
 
-Set `OPENAI_API_KEY` in the environment of the Erlang node before starting it. For a local Bash session, read it without echoing it or putting it in shell history.
+Create a [project API key](https://platform.openai.com/api-keys). Set your API key before starting the Erlang node:
 
-```bash
-read -rs -p 'OpenAI API key: ' OPENAI_API_KEY
-echo
-export OPENAI_API_KEY
+```sh
+export OPENAI_API_KEY='your-api-key'
 ```
 
 When your application starts with its dependencies, the SDK is ready. In a standalone Erlang session, start it once before making calls.
@@ -70,9 +68,8 @@ run() ->
         input => <<"Write a one-sentence bedtime story about a unicorn.">>,
         store => false
     }),
-    Text = openai_response:output_text(Response),
-    ok = openai:close(Client),
-    io:format("~ts~n", [Text]).
+    io:format("~ts~n", [openai_response:output_text(Response)]),
+    ok = openai:close(Client).
 ```
 
 `store => false` tells OpenAI not to save the response for later retrieval. In a service, reuse the client and [guarantee cleanup](../CONTRACTS.md#lifetime-ownership-and-cleanup) on both success and failure.

@@ -7,13 +7,20 @@ Use Code Interpreter to calculate a result from a file you have already uploaded
 ```erlang
 total(Client, FileId) ->
     {ok, Created} = openai_containers:create(Client, #{
-        name => <<"sales-analysis">>, file_ids => [FileId]
+        name => <<"sales-analysis">>,
+        file_ids => [FileId]
     }),
     #{<<"id">> := Id} = openai_response:to_map(Created),
     try
         {ok, Reply} = openai_responses:create(Client, #{
             model => <<"gpt-5.4-mini">>,
-            tools => [#{<<"type">> => <<"code_interpreter">>, <<"container">> => Id}],
+            store => false,
+            tools => [
+                #{
+                    <<"type">> => <<"code_interpreter">>,
+                    <<"container">> => Id
+                }
+            ],
             input => <<"Use Python to sum the amount column in the attached CSV.">>
         }),
         openai_response:output_text(Reply)

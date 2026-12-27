@@ -12,7 +12,9 @@ report_lookup(Client, SessionId, DelegationId, Summary) ->
     try
         EventId = binary:encode_hex(crypto:strong_rand_bytes(12)),
         ok = openai_live_sideband_connection_session_commentary:append(Socket, #{
-            event_id => EventId, delegation_id => DelegationId, content => Summary
+            event_id => EventId,
+            delegation_id => DelegationId,
+            content => Summary
         }),
         await_commentary(Socket, EventId, erlang:monotonic_time(millisecond) + 10000)
     after
@@ -22,15 +24,20 @@ report_lookup(Client, SessionId, DelegationId, Summary) ->
 await_commentary(Socket, Id, Deadline) ->
     Left = Deadline - erlang:monotonic_time(millisecond),
     case Left > 0 andalso openai_live_sideband_connection:recv(Socket, Left) of
-        false -> {error, timeout};
-        {error, _} = Error -> Error;
+        false ->
+            {error, timeout};
+        {error, _} = Error ->
+            Error;
         {ok, Event} ->
             case openai_response:to_map(Event) of
                 #{<<"type">> := <<"session.commentary.appended">>, <<"client_event_id">> := Id} ->
                     ok;
-                #{<<"type">> := <<"error">>} -> {error, rejected};
-                #{<<"type">> := <<"session.closed">>} -> {error, closed};
-                _ -> await_commentary(Socket, Id, Deadline)
+                #{<<"type">> := <<"error">>} ->
+                    {error, rejected};
+                #{<<"type">> := <<"session.closed">>} ->
+                    {error, closed};
+                _ ->
+                    await_commentary(Socket, Id, Deadline)
             end
     end.
 ```

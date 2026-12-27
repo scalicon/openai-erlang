@@ -16,17 +16,22 @@ horoscope(Client) ->
         <<"strict">> => true,
         <<"parameters">> => #{
             <<"type">> => <<"object">>,
-            <<"properties">> => #{<<"sign">> => #{
-                <<"type">> => <<"string">>, <<"enum">> => [<<"Aquarius">>]
-            }},
+            <<"properties">> => #{
+                <<"sign">> => #{
+                    <<"type">> => <<"string">>,
+                    <<"enum">> => [<<"Aquarius">>]
+                }
+            },
             <<"required">> => [<<"sign">>],
             <<"additionalProperties">> => false
         }
     },
-    Input = [#{
-        <<"role">> => <<"user">>,
-        <<"content">> => <<"What is my horoscope? I am an Aquarius.">>
-    }],
+    Input = [
+        #{
+            <<"role">> => <<"user">>,
+            <<"content">> => <<"What is my horoscope? I am an Aquarius.">>
+        }
+    ],
     Params = #{
         model => <<"gpt-5.4-mini">>,
         tools => [Tool],
@@ -36,7 +41,9 @@ horoscope(Client) ->
 
     %% Ask the model to call the tool.
     {ok, First} = openai_responses:create(Client, Params#{
-        input => Input, tool_choice => <<"required">>, parallel_tool_calls => false
+        input => Input,
+        tool_choice => <<"required">>,
+        parallel_tool_calls => false
     }),
 
     %% Extract the function call and decode its arguments.

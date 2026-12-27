@@ -997,7 +997,7 @@ opt-out and SPIFFE trust-domain validation; certificate startup polling is limit
 to its well-known directory and cancellable. No project/region is inferred from
 successful API calls. Waiting on another native Google refresh uses pool timeout
 as credential-lock budget, bounded by total; the active refresh uses connect/read.
-This lock is separate from HTTP admission, which has no pool queue. Explicitly
+This lock is separate from HTTP admission and its optional bounded queue. Explicitly
 shared Google Auth is opt-in and already scoped for Vertex; native-token access
 is internal and cannot be used as OpenAI workload identity.
 
@@ -1192,8 +1192,7 @@ pairs are required, not re-encoded JSON. Required header names are case-insensit
 first matching pair wins. Tolerance is integer seconds, default 300; inclusive
 Now±tolerance accepts, zero means current second and negative rejects all.
 Current timestamp parsing accepts signs/whitespace/leading zeroes, Unicode decimal
-digits and underscores; **original text** is used in signing. Stricter parsing is
-not implemented by this documentation change.
+digits and underscores. Signature verification uses the original timestamp text.
 
 Signed bytes join ID, original timestamp and body with dots. A whsec_ secret
 uses the existing permissive Base64 suffix decoder (ignored non-alphabet ASCII,

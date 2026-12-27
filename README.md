@@ -59,7 +59,7 @@ images, Agents, Realtime WebSockets and organization administration.
 - Full SDK documentation with built-in search at [https://scalicon.github.io/openai-erlang/sdk/latest/](https://scalicon.github.io/openai-erlang/sdk/latest/)
 - [HexDocs](https://hexdocs.pm/openai_erlang/) — generated module, function and type reference.
 - [SDK guides](docs/README.md) and [Quickstart](docs/first-steps/quickstart.md).
-- [Official OpenAI REST API reference](https://platform.openai.com/docs/api-reference).
+- [Official OpenAI REST API reference](https://developers.openai.com/api/reference/overview).
 - [Official OpenAI OpenAPI specification](https://github.com/openai/openai-openapi).
 - [Erlang API](docs/API.md): direct resource operations and common SDK APIs.
 - [Public helpers](docs/HELPERS.md): parsing, polling, upload and iteration workflows.
@@ -86,7 +86,7 @@ For rebar3, add to `rebar.config`:
 For Erlang.mk, put this **before** `include erlang.mk`:
 
 ```makefile
-DEPS = openai
+DEPS += openai
 dep_openai = hex 0.2.0 openai_erlang
 
 include erlang.mk
@@ -124,7 +124,7 @@ rebar3 shell
 
 ## Usage
 
-Set your API key before starting the Erlang node:
+Create a [project API key](https://platform.openai.com/api-keys). Set your API key before starting the Erlang node:
 
 ```sh
 export OPENAI_API_KEY='your-api-key'
@@ -140,21 +140,20 @@ Responses request:
 {ok, Response} = openai_responses:create(Client, #{
     model => <<"gpt-5.5">>,
     instructions => <<"You are a coding assistant that talks like a pirate.">>,
-    input => <<"How do I check if a Python object is an instance of a class?">>
+    input => <<"How do I check if a Python object is an instance of a class?">>,
+    store => false
 }),
-io:format("~ts~n", [openai_response:output_text(Response)]).
+io:format("~ts~n", [openai_response:output_text(Response)]),
+ok = openai:close(Client).
 ```
 
 `new/1` reads `OPENAI_API_KEY` by default; `api_key` can also be an explicit
 binary or zero-arity credential callback. Startup and Client construction do
 not open network connections. Model availability depends on your account.
-Unless stated otherwise, request examples below use this open `Client` and a
-fresh set of shell bindings; they are not one continuous paste. Paths and
-environment-dependent examples list their prerequisites. See
-[Managing resources](#managing-resources) for ownership and closing Clients.
-Paired examples retain the pinned README's models and payloads, including the
-omission of `store`; no `store => false` is silently added. Model access and
-service defaults still depend on your account.
+The first request closes its client. For the independent snippets below, start
+with fresh shell bindings and create a new client with `{ok, Client} = openai:new(#{}).`
+Reuse it across requests and call `openai:close(Client)` when finished. See
+[Managing resources](#managing-resources) for ownership and cleanup.
 
 Chat Completions is also available:
 
@@ -255,7 +254,12 @@ audience/issuer, and an OpenAI workload identity mapping for that subject.
 try
     openai_chat_completions:create(WorkloadClient, #{
         model => <<"gpt-5.5">>,
-        messages => [#{<<"role">> => <<"user">>, <<"content">> => <<"Hello!">>}]
+        messages => [
+            #{
+                <<"role">> => <<"user">>,
+                <<"content">> => <<"Hello!">>
+            }
+        ]
     })
 after
     ok = openai:close(WorkloadClient)
@@ -401,16 +405,13 @@ WebSocket handshakes resolve configured provider/workload credentials through
 the existing auth jobs and caches, refreshing them before recovery. See
 [WSS authentication and recovery](docs/CONTRACTS.md#wss-reconnect-and-credential-refresh).
 
-**TODO: executable credential providers (AWS `credential_process` and Google
-executable sources) are not implemented.**
-
-Application-supplied credential callbacks are supported separately.
+Use application callbacks for credentials. The SDK does not run AWS
+`credential_process` or Google executable sources.
 
 ### Vision
 
 Prerequisites: an open `Client`, model access, and an image accessible to the
-service. The SDK passes the URL to OpenAI without fetching it locally. This
-retains the pinned example's image URL, prompt and payload:
+service. The SDK passes the URL to OpenAI without fetching it locally.
 
 ```erlang
 Prompt = <<"What is in this image?">>,
@@ -418,12 +419,19 @@ ImageURL =
     <<"https://api.nga.gov/iiif/a2e6da57-3cd1-4235-b20e-95dcaefed6c8/full/!800,800/0/default.jpg">>,
 {ok, Vision} = openai_responses:create(Client, #{
     model => <<"gpt-5.5">>,
+    store => false,
     input => [
         #{
             <<"role">> => <<"user">>,
             <<"content">> => [
-                #{<<"type">> => <<"input_text">>, <<"text">> => Prompt},
-                #{<<"type">> => <<"input_image">>, <<"image_url">> => ImageURL}
+                #{
+                    <<"type">> => <<"input_text">>,
+                    <<"text">> => Prompt
+                },
+                #{
+                    <<"type">> => <<"input_image">>,
+                    <<"image_url">> => ImageURL
+                }
             ]
         }
     ]
@@ -440,12 +448,19 @@ Base64Image = base64:encode(PNG),
 ImageURL = <<"data:image/png;base64,", Base64Image/binary>>,
 {ok, Vision} = openai_responses:create(Client, #{
     model => <<"gpt-5.5">>,
+    store => false,
     input => [
         #{
             <<"role">> => <<"user">>,
             <<"content">> => [
-                #{<<"type">> => <<"input_text">>, <<"text">> => Prompt},
-                #{<<"type">> => <<"input_image">>, <<"image_url">> => ImageURL}
+                #{
+                    <<"type">> => <<"input_text">>,
+                    <<"text">> => Prompt
+                },
+                #{
+                    <<"type">> => <<"input_image">>,
+                    <<"image_url">> => ImageURL
+                }
             ]
         }
     ]
@@ -464,6 +479,7 @@ Ref = make_ref(),
 {Worker, Monitor} = spawn_monitor(fun() ->
     Result = openai_responses:create(Client, #{
         model => <<"gpt-5.5">>,
+        store => false,
         input => <<"Explain disestablishmentarianism to a smart five year old.">>
     }),
     Parent ! {Ref, self(), Result}
@@ -488,19 +504,21 @@ with `demonitor(..., [flush])`. Unrelated mailbox messages are left untouched;
 the example adds no HTTP deadline.
 
 A Client survives its creating process. Keep its shared HTTP context open until
-workers finish; use `openai:close/1` when their work is complete. Concurrent
-requests use separate connections; sequential HTTP/1.1 requests can reuse one.
-Capacity refusal is immediate rather than a waiting pool. A Stream must be
+workers finish. Call `openai:close/1` when their work is complete. Concurrent
+HTTP/1.1 requests use separate connections. With direct HTTP/2, streams can
+share a connection. By default, a full pool rejects new requests immediately.
+You can [enable a bounded queue](docs/production/connections.md). A Stream must be
 opened and read by the same owner process.
 
 ## Streaming responses
 
-Responses and Chat support pull-based SSE. This is the pinned raw SSE example
-with the same model/prompt. Prerequisites: an open `Client` and model access.
+Responses and Chat support pull-based SSE. To print each event as it arrives,
+open a stream and consume it in the owning process.
 
 ```erlang
 {ok, Stream} = openai_responses:create(Client, #{
     model => <<"gpt-5.5">>,
+    store => false,
     input => <<"Write a one-sentence bedtime story about a unicorn.">>,
     stream => true
 }),
@@ -519,6 +537,7 @@ state. For example, to collect a final Response (same payload, new request):
 ```erlang
 {ok, Stream} = openai_responses:stream(Client, #{
     model => <<"gpt-5.5">>,
+    store => false,
     input => <<"Write a one-sentence bedtime story about a unicorn.">>
 }),
 try
@@ -542,8 +561,7 @@ not automatically replayed. Try [streaming structured Responses](examples/README
 
 Direct WSS supports raw text/binary exchange. Prerequisites: an open `Client`,
 Realtime model access and a direct WSS-compatible network configuration.
-The following adapts the reference's `gpt-realtime-2` text conversation to raw
-JSON messages. [Typed protocol connections and event builders](docs/API.md#typed-websocket-protocols)
+This example sends raw JSON messages. [Typed protocol connections and event builders](docs/API.md#typed-websocket-protocols)
 are also available; this example deliberately shows the raw interface:
 
 ```erlang
@@ -589,7 +607,12 @@ try
         <<"item">> => #{
             <<"type">> => <<"message">>,
             <<"role">> => <<"user">>,
-            <<"content">> => [#{<<"type">> => <<"input_text">>, <<"text">> => <<"Say hello!">>}]
+            <<"content">> => [
+                #{
+                    <<"type">> => <<"input_text">>,
+                    <<"text">> => <<"Say hello!">>
+                }
+            ]
         }
     }),
     ok = Send(#{<<"type">> => <<"response.create">>}),
@@ -700,14 +723,18 @@ and the [runnable example](https://github.com/scalicon/openai-erlang/blob/0.2.0/
 ## Nested params
 
 Use atom keys for named top-level params and binary wire keys for nested JSON.
-With an open `Client`, the pinned nested-parameter example becomes:
+Ask for JSON in the prompt and select JSON mode in the nested text format.
 
 ```erlang
 {ok, NestedResponse} = openai_responses:create(Client, #{
     input => [
-        #{<<"role">> => <<"user">>, <<"content">> => <<"How much ?">>}
+        #{
+            <<"role">> => <<"user">>,
+            <<"content">> => <<"Return the sum of 2 and 3 as a JSON object.">>
+        }
     ],
     model => <<"gpt-5.5">>,
+    store => false,
     text => #{
         <<"format">> => #{<<"type">> => <<"json_object">>}
     }
@@ -721,7 +748,7 @@ registered tool handlers.
 ## File uploads
 
 Prerequisites: an open `Client`, Files access and a readable `input.jsonl`.
-This preserves the pinned `fine-tune` purpose and eager path upload:
+Upload the file for fine-tuning. Uploading alone does not start a training job.
 
 ```erlang
 {ok, Uploaded} = openai_files:create(Client, #{
@@ -731,9 +758,9 @@ This preserves the pinned `fine-tune` purpose and eager path upload:
 #{<<"id">> := FileID} = openai_response:to_map(Uploaded).
 ```
 
-For in-memory audio, provide a readable `audio.wav`; this preserves the reference
-model, multipart filename and MIME. The SDK accepts bytes rather than a foreign
-file-like object:
+Delete the uploaded file with `openai_files:delete(Client, FileID)` when it is no longer needed.
+
+For in-memory audio, read a WAV file and send its bytes with the filename and media type.
 
 ```erlang
 {ok, AudioBytes} = file:read_file("audio.wav"),
@@ -791,9 +818,7 @@ fields needed, not an exact map. This example retrieves a caller-accessible File
 `file-abc123` is illustrative:
 
 ```erlang
-case
-    openai_files:retrieve(Client, <<"file-abc123">>)
-of
+case openai_files:retrieve(Client, <<"file-abc123">>) of
     {ok, File} -> {ok, File};
     {error, #{kind := rate_limit}} -> {error, try_later};
     {error, #{kind := Kind} = Error} -> {error, Kind, maps:get(request_id, Error, undefined)}
@@ -813,9 +838,7 @@ reflected sensitive input; do not log the entire error.
 
 ## Request IDs
 
-Prerequisite: the `Response` obtained in Usage. This metadata-only adaptation
-reuses that value instead of issuing another reference example request.
-Metadata is separate from API data:
+Given a successful `Response`, read its metadata without making another request.
 
 ```erlang
 RequestID = openai_response:request_id(Response),
@@ -831,8 +854,7 @@ The default is two retries, up to three attempts. Eligible connection/phase
 timeout failures and HTTP 408/409/429/5xx use backoff and supported server hints,
 subject to replayability. Open streams are not replayed after delivery.
 
-With API credentials/model access, configure zero Client retries but override
-this Chat request to five, preserving the reference's model and prompt:
+Disable retries on the client and allow up to five retries for one Chat request:
 
 ```erlang
 {ok, RetryClient} = openai:new(#{max_retries => 0}),
@@ -855,8 +877,7 @@ after
 end.
 ```
 
-Per-request Options are the Erlang mapping used here for the reference's
-per-call `with_options` override. A handle derived with `openai:with_options/2`
+Request options affect only that call. A handle derived with `openai:with_options/2`
 shares its original HTTP context; closing either closes both.
 
 ## Timeouts
@@ -865,9 +886,8 @@ Timeouts are **milliseconds**, not seconds. Defaults: connect 5000,
 read/write/pool 600000. A scalar applies to all four phases; a phase map must
 specify all four. `null` disables timers. No total deadline is enabled by default:
 
-With API credentials/model access, this preserves the reference's 20-second
-Client setting, granular 2/5/10/60-second settings and 5-second request override,
-converted to milliseconds:
+The following example sets a 20-second client timeout, assigns separate phase
+timeouts to a derived client and overrides them for one request:
 
 ```erlang
 {ok, TimedClient} = openai:new(#{timeout => 20000}),
@@ -928,14 +948,17 @@ See [serialization](docs/API.md#response-values) for exact presence/alias rules.
 ### Raw responses
 
 Prerequisites: an open `Client` and Chat model access. Raw methods expose bytes,
-headers and repeatable parsing. This preserves the reference's raw Chat payload:
+headers and repeatable parsing:
 
 ```erlang
 {ok, RawResponse} = openai_chat_completions:create(
     Client,
     #{
         messages => [
-            #{<<"role">> => <<"user">>, <<"content">> => <<"Say this is a test">>}
+            #{
+                <<"role">> => <<"user">>,
+                <<"content">> => <<"Say this is a test">>
+            }
         ],
         model => <<"gpt-5.5">>
     },
@@ -962,16 +985,18 @@ cached. See [structured parsing](docs/HELPERS.md#buffered-structured-parsing).
 
 Body mode returns after headers, then supports bytes/text/lines and file helpers.
 This is HTTP body streaming, not semantic SSE. With an open `Client` and Chat
-model access, read chunks without first materializing the body. The request
-payload matches the reference; this variant uses byte chunks instead of its line
-iterator. The explicit 64-byte reading unit is not a default or a response limit:
+model access, read chunks without first materializing the body. The 64-byte
+chunk size controls how much the reader returns at a time.
 
 ```erlang
 {ok, Body} = openai_chat_completions:create(
     Client,
     #{
         messages => [
-            #{<<"role">> => <<"user">>, <<"content">> => <<"Say this is a test">>}
+            #{
+                <<"role">> => <<"user">>,
+                <<"content">> => <<"Say this is a test">>
+            }
         ],
         model => <<"gpt-5.5">>
     },
@@ -1006,9 +1031,8 @@ See [Body API](docs/API.md#lazy-http-bodies) and [example](https://github.com/sc
 ### Custom requests and extra fields
 
 Generic verb calls reuse the authenticated pipeline and require a response mode.
-The reference's custom POST becomes a buffered raw JSON result; foreign HTTP
-response objects are intentionally not exposed. Prerequisites: a server at your
-configured base URL implementing `/foo`, and an open `Client`:
+This custom POST requires a trusted server that implements `/foo` and a
+dedicated client with credentials for that server. OpenAI does not provide this route.
 
 ```erlang
 {ok, RawResponse} = openai:post(Client, <<"/foo">>, #{
@@ -1028,6 +1052,7 @@ openai_responses:create(
     Client,
     #{
         model => <<"gpt-5.5">>,
+        store => false,
         input => <<"Hello">>
     },
     #{
@@ -1127,6 +1152,7 @@ Use `try/after` in application code:
 try
     {ok, Response} = openai_responses:create(OwnedClient, #{
         model => <<"gpt-5.5">>,
+        store => false,
         input => <<"Say this is a test">>
     }),
     io:format("~ts~n", [openai_response:output_text(Response)])
@@ -1219,10 +1245,8 @@ versions. Live smoke checks for this migration cover Responses, Chat
 Completions, Responses streaming over SSE and WebSocket, and a function call
 returned by the model. The application decides whether to execute the function.
 
-Paired examples preserve reference request data. Erlang tuples,
-JSON maps, process concurrency and explicit resource ownership
-provide the corresponding Erlang interface. Intentional differences
-are documented.
+Examples use Erlang tuples, JSON maps, process concurrency and explicit
+resource ownership. Model choices and retention settings can differ from Python.
 
 Live coverage varies by operation and mode. Some scenarios remain
 unverified because they require additional permissions, cloud

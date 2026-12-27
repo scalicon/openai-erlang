@@ -16,20 +16,26 @@ review_search(Client, ServerUrl) ->
         <<"require_approval">> => <<"always">>
     },
     {ok, Reply} = openai_responses:create(Client, #{
-        model => <<"gpt-5.4-mini">>, tools => [Server],
-        input => <<"Search the manual for setup instructions.">>, store => true
+        model => <<"gpt-5.4-mini">>,
+        tools => [Server],
+        input => <<"Search the manual for setup instructions.">>,
+        store => true
     }),
     #{<<"id">> := Id, <<"output">> := Items} = openai_response:to_map(Reply),
     {Id, Server, [A || #{<<"type">> := <<"mcp_approval_request">>} = A <- Items]}.
 
 decide(Client, Id, Server, ApprovalId, Approved) when is_boolean(Approved) ->
     {ok, Reply} = openai_responses:create(Client, #{
-        model => <<"gpt-5.4-mini">>, previous_response_id => Id, tools => [Server],
-        input => [#{
-            <<"type">> => <<"mcp_approval_response">>,
-            <<"approval_request_id">> => ApprovalId,
-            <<"approve">> => Approved
-        }]
+        model => <<"gpt-5.4-mini">>,
+        previous_response_id => Id,
+        tools => [Server],
+        input => [
+            #{
+                <<"type">> => <<"mcp_approval_response">>,
+                <<"approval_request_id">> => ApprovalId,
+                <<"approve">> => Approved
+            }
+        ]
     }),
     openai_response:to_map(Reply).
 ```

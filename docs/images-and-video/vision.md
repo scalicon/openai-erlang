@@ -10,7 +10,10 @@ Read the image as bytes with `file:read_file/1` and pass the binary to this func
 describe(Client, Jpeg) ->
     Encoded = base64:encode(Jpeg),
     Parts = [
-        #{<<"type">> => <<"input_text">>, <<"text">> => <<"What is in this image?">>},
+        #{
+            <<"type">> => <<"input_text">>,
+            <<"text">> => <<"What is in this image?">>
+        },
         #{
             <<"type">> => <<"input_image">>,
             <<"image_url">> => <<"data:image/jpeg;base64,", Encoded/binary>>
@@ -18,7 +21,12 @@ describe(Client, Jpeg) ->
     ],
     {ok, Reply} = openai_responses:create(Client, #{
         model => <<"gpt-5.4-mini">>,
-        input => [#{<<"role">> => <<"user">>, <<"content">> => Parts}],
+        input => [
+            #{
+                <<"role">> => <<"user">>,
+                <<"content">> => Parts
+            }
+        ],
         store => false
     }),
     openai_response:output_text(Reply).

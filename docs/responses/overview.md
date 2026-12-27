@@ -25,16 +25,18 @@ follow_up(Client) ->
         store => true
     }),
     #{<<"id">> := ResponseId} = openai_response:to_map(First),
-    {ok, Second} = openai_responses:create(Client, #{
+    Result = openai_responses:create(Client, #{
         model => <<"gpt-5.4-mini">>,
         input => <<"Explain why that is funny.">>,
         previous_response_id => ResponseId,
         store => false
     }),
+    {ok, _} = openai_responses:delete(Client, ResponseId),
+    {ok, Second} = Result,
     openai_response:output_text(Second).
 ```
 
-The first response remains stored. To keep history yourself, use `store => false` from the start and send the earlier input and output items with the new message. See [Function calling](../tools/function-calling.md) for the complete exchange.
+The example deletes the stored response after the follow-up. To keep history yourself, use `store => false` from the start and send the earlier input and output items with the new message. See [Function calling](../tools/function-calling.md) for the complete exchange.
 
 ## Runnable examples
 

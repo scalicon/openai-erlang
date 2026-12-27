@@ -6,10 +6,14 @@ A hosted ChatKit client needs a short-lived session secret. Create it on the ser
 
 ```erlang
 start_chat(Client, WorkflowId, UserId) ->
-    {ok, Session} = openai_beta_chatkit_sessions:create(Client, #{
-        user => UserId,
-        workflow => #{id => WorkflowId}
-    }, #{max_retries => 0}),
+    {ok, Session} = openai_beta_chatkit_sessions:create(
+        Client,
+        #{
+            user => UserId,
+            workflow => #{id => WorkflowId}
+        },
+        #{max_retries => 0}
+    ),
     #{<<"id">> := Id, <<"client_secret">> := Secret} = openai_response:to_map(Session),
     {Id, Secret}.
 ```

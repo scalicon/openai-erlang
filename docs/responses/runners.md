@@ -11,7 +11,8 @@ lookup(Client) ->
         <<"name">> => <<"station_code">>,
         <<"description">> => <<"Look up the station code for London Waterloo.">>,
         <<"parameters">> => #{
-            <<"type">> => <<"object">>, <<"properties">> => #{},
+            <<"type">> => <<"object">>,
+            <<"properties">> => #{},
             <<"additionalProperties">> => false
         }
     },
@@ -20,10 +21,15 @@ lookup(Client) ->
     ),
     {ok, Runner} = openai_responses_runner:new(Client, #{functions => [Handler]}),
     try
-        {ok, Final} = openai_responses_runner:run(Runner, #{
-            model => <<"gpt-5.4-mini">>,
-            input => <<"Use station_code to find the code for London Waterloo.">>
-        }, #{}),
+        {ok, Final} = openai_responses_runner:run(
+            Runner,
+            #{
+                model => <<"gpt-5.4-mini">>,
+                store => false,
+                input => <<"Use station_code to find the code for London Waterloo.">>
+            },
+            #{}
+        ),
         openai_response:output_text(Final)
     after
         {ok, _} = openai_responses_runner:close(Runner)
@@ -41,9 +47,15 @@ manual(Client, Tool, Code) ->
     ),
     {ok, Runner} = openai_responses_runner:new(Client, #{functions => [Function]}),
     try
-        {ok, Cursor} = openai_responses_runner:iterate(Runner, #{
-            model => <<"gpt-5.4-mini">>, input => <<"Call station_code for Waterloo.">>
-        }, #{}),
+        {ok, Cursor} = openai_responses_runner:iterate(
+            Runner,
+            #{
+                model => <<"gpt-5.4-mini">>,
+                store => false,
+                input => <<"Call station_code for Waterloo.">>
+            },
+            #{}
+        ),
         {ok, Turn, Next} = openai_responses_runner:next(Cursor),
         continue(Turn, Next, Code)
     after
@@ -54,7 +66,11 @@ continue(Turn, Next, Code) ->
     try
         [#{<<"name">> := <<"station_code">>, <<"call_id">> := Id}] = maps:get(pending, Turn),
         ok = openai_responses_runner:supply_outputs(Turn, [
-            #{<<"type">> => <<"function_call_output">>, <<"call_id">> => Id, <<"output">> => Code}
+            #{
+                <<"type">> => <<"function_call_output">>,
+                <<"call_id">> => Id,
+                <<"output">> => Code
+            }
         ])
     catch
         Class:Reason:Stack ->

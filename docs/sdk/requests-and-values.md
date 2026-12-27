@@ -12,7 +12,8 @@ inspect_model(Client, ModelId) ->
 
 list_json(Client) ->
     {ok, #{<<"data">> := Models}} = openai:get(Client, <<"/models">>, #{
-        response_mode => json, security => #{bearer_auth => true}
+        response_mode => json,
+        security => #{bearer_auth => true}
     }),
     Models.
 ```

@@ -13,7 +13,10 @@ with_session(Client, Run) ->
         {ok, Created} = openai_realtime_connection:recv(Connection, 10000),
         #{<<"type">> := <<"session.created">>} = openai_response:to_map(Created),
         ok = openai_realtime_connection_session:update(Connection, #{
-            session => #{type => <<"realtime">>, instructions => <<"Speak briefly.">>}
+            session => #{
+                type => <<"realtime">>,
+                instructions => <<"Speak briefly.">>
+            }
         }),
         {ok, Updated} = openai_realtime_connection:recv(Connection, 10000),
         #{<<"type">> := <<"session.updated">>} = openai_response:to_map(Updated),

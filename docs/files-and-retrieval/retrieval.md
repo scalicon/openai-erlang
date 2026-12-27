@@ -6,7 +6,10 @@ A vector store indexes files for semantic search. Start with a store you own and
 
 ```erlang
 index_and_search(Client, StoreId, FileId, Query) ->
-    Ids = #{vector_store_id => StoreId, file_id => FileId},
+    Ids = #{
+        vector_store_id => StoreId,
+        file_id => FileId
+    },
     {ok, File} = openai_vector_stores_files:create_and_poll(
         Client, Ids, #{}, #{max_wait_ms => 60000}
     ),

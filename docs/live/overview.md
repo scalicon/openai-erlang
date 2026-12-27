@@ -10,11 +10,18 @@ Pass an enabled Live model and raw 24 kHz mono PCM16 bytes. Start the session on
 start_voice(Client, Model, Pcm, Listen) ->
     {ok, Socket} = openai_live:connect(Client, #{}),
     try
-        ok = openai_live_connection_session:start(Socket, #{session => #{
-            model => Model,
-            audio => #{format => #{type => <<"audio/pcm">>, rate => 24000}},
-            instructions => <<"Respond briefly and naturally.">>
-        }}),
+        ok = openai_live_connection_session:start(Socket, #{
+            session => #{
+                model => Model,
+                audio => #{
+                    format => #{
+                        type => <<"audio/pcm">>,
+                        rate => 24000
+                    }
+                },
+                instructions => <<"Respond briefly and naturally.">>
+            }
+        }),
         {ok, Started} = openai_live_connection:recv(Socket, 10000),
         #{<<"type">> := <<"session.started">>} = openai_response:to_map(Started),
         ok = openai_live_connection_session_input_audio:append(

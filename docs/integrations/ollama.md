@@ -47,7 +47,12 @@ Model = <<"qwen2.5:0.5b">>,
 Prompt = <<"What is two plus two? Answer with just the number.">>,
 Params = #{
     model => Model,
-    messages => [#{<<"role">> => <<"user">>, <<"content">> => Prompt}]
+    messages => [
+        #{
+            <<"role">> => <<"user">>,
+            <<"content">> => Prompt
+        }
+    ]
 },
 {ok, Chat} = openai_chat_completions:create(Client, Params),
 #{<<"choices">> := [#{<<"message">> := Message} | _]} = openai_response:to_map(Chat),
@@ -61,7 +66,8 @@ Put these functions in your module and pass the same `Params` to `stream_chat/2`
 ```erlang
 stream_chat(Client, Params) ->
     {ok, Stream} = openai_chat_completions:stream(Client, Params),
-    try read_chat(Stream)
+    try
+        read_chat(Stream)
     after
         openai_stream:close(Stream)
     end.
@@ -71,9 +77,12 @@ read_chat(Stream) ->
         {ok, #{<<"type">> := <<"content.delta">>, <<"delta">> := Delta}} ->
             io:format("~ts", [Delta]),
             read_chat(Stream);
-        {ok, _} -> read_chat(Stream);
-        eos -> ok;
-        {error, Error} -> {error, Error}
+        {ok, _} ->
+            read_chat(Stream);
+        eos ->
+            ok;
+        {error, Error} ->
+            {error, Error}
     end.
 ```
 
@@ -82,7 +91,10 @@ read_chat(Stream) ->
 Use a standalone prompt. Keep conversation history in the application unless your server explicitly supports stored state.
 
 ```erlang
-{ok, Response} = openai_responses:create(Client, #{model => Model, input => Prompt}),
+{ok, Response} = openai_responses:create(Client, #{
+    model => Model,
+    input => Prompt
+}),
 Answer = openai_response:output_text(Response).
 ```
 
@@ -92,7 +104,9 @@ For an existing prompt-based application using the deprecated endpoint:
 
 ```erlang
 {ok, Completion} = openai_completions:create(Client, #{
-    model => Model, prompt => Prompt, max_tokens => 16
+    model => Model,
+    prompt => Prompt,
+    max_tokens => 16
 }).
 ```
 
@@ -100,7 +114,8 @@ For an existing prompt-based application using the deprecated endpoint:
 
 ```erlang
 {ok, Embedding} = openai_embeddings:create(Client, #{
-    model => <<"all-minilm:22m">>, input => Prompt
+    model => <<"all-minilm:22m">>,
+    input => Prompt
 }),
 #{<<"data">> := [#{<<"embedding">> := Vector}]} =
     openai_response:to_map(Embedding, #{mode => native}).
@@ -118,4 +133,4 @@ With Ollama 0.40.26 in Docker, model listing succeeded. Chat, streamed Chat, Res
 
 ## Official documentation
 
-- [Ollama OpenAI compatibility](https://docs.ollama.com/openai)
+- [Ollama OpenAI compatibility](https://docs.ollama.com/api/openai-compatibility)

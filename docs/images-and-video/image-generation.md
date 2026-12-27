@@ -7,12 +7,14 @@ Generate a PNG from a description, then use that image as the input to a targete
 ```erlang
 illustrate(Client) ->
     {ok, Original} = openai_images:generate(Client, #{
-        model => <<"gpt-image-1">>, n => 1,
+        model => <<"gpt-image-2.6-flare">>,
+        n => 1,
         prompt => <<"A watercolor fox reading a book in a meadow">>
     }),
     Png = image_bytes(Original),
     {ok, Edited} = openai_images:edit(Client, #{
-        model => <<"gpt-image-1">>, n => 1,
+        model => <<"gpt-image-2.6-flare">>,
+        n => 1,
         image => {<<"fox.png">>, Png, <<"image/png">>},
         prompt => <<"Keep the fox and book. Replace the meadow with a library.">>
     }),

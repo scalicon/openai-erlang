@@ -208,7 +208,11 @@ see [notification and presence rules](CONTRACTS.md#reference-scope-and-openapi-d
 Metadata = openai_response:metadata(RawResponse),
 {ok, Binding} = openai_admin_organization_projects_groups_roles:retrieve(
     Client,
-    #{project_id => ProjectID, group_id => ExistingGroupID, role_id => RoleID}
+    #{
+        project_id => ProjectID,
+        group_id => ExistingGroupID,
+        role_id => RoleID
+    }
 ).
 ```
 
@@ -222,7 +226,11 @@ use milliseconds, without new polling/deadline defaults.
 ```erlang
 {ok, Body} = openai_admin_organization_usage:completions(
     Client,
-    #{start_time => StartSeconds, end_time => EndSeconds, limit => 1},
+    #{
+        start_time => StartSeconds,
+        end_time => EndSeconds,
+        limit => 1
+    },
     #{response_mode => {body, admin_usage_completions}}
 ),
 try
@@ -315,7 +323,10 @@ Metadata = openai_response:metadata(RawResponse),
 
 {ok, Body} = openai_containers_files_content:retrieve(
     Client,
-    #{container_id => ContainerID, file_id => FileID},
+    #{
+        container_id => ContainerID,
+        file_id => FileID
+    },
     #{response_mode => {body, binary}}
 ),
 try
@@ -524,7 +535,10 @@ works if the marker is absent.
 {ok, Models} = openai:get(Client, <<"/models">>, #{response_mode => json}),
 {ok, RawResponse} = openai:request(
     Client,
-    #{method => get, path => <<"/models">>},
+    #{
+        method => get,
+        path => <<"/models">>
+    },
     #{response_mode => {raw, json}}
 ),
 #{status := 200} = openai_response:metadata(RawResponse),
@@ -809,7 +823,10 @@ and metadata, deferring model parsing:
 {ok, RawResponse} = openai_responses:create(
     Client,
     Params,
-    #{response_mode => {raw, responses}, max_retries => 0}
+    #{
+        response_mode => {raw, responses},
+        max_retries => 0
+    }
 ),
 Metadata = openai_response:metadata(RawResponse),
 Bytes = openai_response:body(RawResponse),
@@ -852,7 +869,12 @@ Repeated parse returns the same cursor, including after reads; it does not rewin
 ```erlang
 {ok, RawResponse} = openai_responses:create(
     Client,
-    #{model => <<"gpt-6-luna">>, input => <<"Hi.">>, stream => true, store => false},
+    #{
+        model => <<"gpt-6-luna">>,
+        input => <<"Hi.">>,
+        stream => true,
+        store => false
+    },
     #{response_mode => {raw, responses}}
 ),
 {ok, Stream} = openai_response:parse(RawResponse),
@@ -984,7 +1006,10 @@ Standalone compaction does not create an ordinary stored Response to delete.
 ```erlang
 {ok, RawResponse} = openai_responses:compact(
     Client,
-    #{model => <<"gpt-6-luna">>, input => <<"Hi.">>},
+    #{
+        model => <<"gpt-6-luna">>,
+        input => <<"Hi.">>
+    },
     #{response_mode => {raw, compaction}}
 ),
 {ok, Compacted} = openai_response:parse(RawResponse),
@@ -1013,7 +1038,10 @@ return a stored Response ID. `output_text` is unsupported.
 ```erlang
 {ok, Count} = openai_responses_input_tokens:count(
     Client,
-    #{model => <<"gpt-6-luna">>, input => <<"Hi.">>}
+    #{
+        model => <<"gpt-6-luna">>,
+        input => <<"Hi.">>
+    }
 ),
 Tokens = maps:get(<<"input_tokens">>, openai_response:to_map(Count)).
 ```
@@ -1066,7 +1094,12 @@ the narrower [parse/stream helper contracts](HELPERS.md).
 ```erlang
 Params = #{
     model => <<"gpt-6-luna">>,
-    messages => [#{<<"role">> => <<"user">>, <<"content">> => <<"Reply OK.">>}],
+    messages => [
+        #{
+            <<"role">> => <<"user">>,
+            <<"content">> => <<"Reply OK.">>
+        }
+    ],
     store => false,
     reasoning_effort => <<"none">>,
     max_completion_tokens => 64
@@ -1276,7 +1309,10 @@ Supervisor queue waiting still has no hard caller deadline.
 ```erlang
 {ok, Connection} = openai_realtime:connect(
     Client,
-    #{model => <<"your-compatible-model">>, total_timeout_ms => 15000}
+    #{
+        model => <<"gpt-realtime">>,
+        total_timeout_ms => 15000
+    }
 ).
 ```
 
@@ -1363,7 +1399,10 @@ openai_webhooks:verify_signature(
     Client,
     OriginalBody,
     IncomingHeaders,
-    #{secret => <<"whsec_c3ludGhldGlj">>, tolerance => 300}
+    #{
+        secret => <<"whsec_c3ludGhldGlj">>,
+        tolerance => 300
+    }
 ).
 ```
 
@@ -1727,7 +1766,9 @@ See the [project contract](CONTRACTS.md#environment-and-copy-rules) for detailed
 
 ```erlang
 {ok, Client} = openai:new(#{
-    api_key => <<"fake-key">>, organization => <<"org-example">>, project => <<"proj-example">>
+    api_key => <<"fake-key">>,
+    organization => <<"org-example">>,
+    project => <<"proj-example">>
 }),
 try
     {ok, Derived} = openai:with_options(Client, #{project => <<"proj-other">>}),
@@ -1755,7 +1796,10 @@ See the [detailed HTTP residency contract](CONTRACTS.md#residency-and-destinatio
 Endpoint selection does not certify where data is processed or stored.
 
 ```erlang
-{ok, Regional} = openai:new(#{api_key => <<"fake-key">>, data_residency => <<"eu">>}),
+{ok, Regional} = openai:new(#{
+    api_key => <<"fake-key">>,
+    data_residency => <<"eu">>
+}),
 try
     {ok, Global} = openai:with_options(Regional, #{data_residency => <<"global">>}),
     ok = openai:close(Global)
@@ -1776,7 +1820,8 @@ Authorization. See the contract for these distinctions and safe failure behavior
 
 ```erlang
 {ok, Client} = openai:new(#{
-    api_key => <<"fake-key">>, default_headers => [{<<"X-Example">>, <<"base">>}]
+    api_key => <<"fake-key">>,
+    default_headers => [{<<"X-Example">>, <<"base">>}]
 }),
 try
     {ok, Merged} = openai:with_options(Client, #{
@@ -1799,11 +1844,15 @@ for encoding, nested values, omission and ordered-pair differences.
 ```erlang
 {ok, _} = application:ensure_all_started(openai),
 {ok, Client} = openai:new(#{
-    api_key => <<"fake-example-key">>, default_query => #{<<"limit">> => 20}
+    api_key => <<"fake-example-key">>,
+    default_query => #{<<"limit">> => 20}
 }),
 try
     {ok, Merged} = openai:with_options(Client, #{
-        default_query => #{<<"limit">> => 5, <<"tag">> => [<<"example">>]}
+        default_query => #{
+            <<"limit">> => 5,
+            <<"tag">> => [<<"example">>]
+        }
     }),
     {ok, Replaced} = openai:with_options(Merged, #{set_default_query => #{}}),
     ok = openai:close(Replaced)
@@ -1952,7 +2001,12 @@ merge alternatives. Cross-origin redirects strip the Azure API key.
 try
     {ok, Response} = openai_chat_completions:create(Client, #{
         model => <<"OWNER-DEPLOYMENT">>,
-        messages => [#{role => <<"user">>, content => <<"Say exactly OK.">>}],
+        messages => [
+            #{
+                role => <<"user">>,
+                content => <<"Say exactly OK.">>
+            }
+        ],
         max_completion_tokens => 64
     }),
     io:format("~p~n", [openai_response:to_map(Response)])
@@ -1992,7 +2046,10 @@ For explicit sharing and a separate lifetime:
 Identity = #{
     identity_provider_id => <<"idp_example">>,
     service_account_id => <<"sa_example">>,
-    provider => #{token_type => jwt, get_token => fun() -> <<"subject-token">> end}
+    provider => #{
+        token_type => jwt,
+        get_token => fun() -> <<"subject-token">> end
+    }
 },
 {ok, Auth} = openai_auth:new(Identity),
 {ok, Client} = openai:new(#{workload_identity => Auth}).
@@ -2031,7 +2088,10 @@ Identity = #{
 },
 {ok, Client} = openai:new(#{
     workload_identity => Identity,
-    tls => #{certfile => <<"client.pem">>, keyfile => <<"client-key.pem">>}
+    tls => #{
+        certfile => <<"client.pem">>,
+        keyfile => <<"client-key.pem">>
+    }
 }).
 ```
 
@@ -2052,7 +2112,10 @@ counterparts are
 [`DefaultHttpxClient` / `DefaultAsyncHttpxClient`](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/src/openai/_base_client.py).
 
 ```erlang
-{ok, Client} = openai:new(#{api_key => <<"fake-key">>, trust_env => false}),
+{ok, Client} = openai:new(#{
+    api_key => <<"fake-key">>,
+    trust_env => false
+}),
 try
     {ok, Derived} = openai:with_options(Client, #{
         follow_redirects => false,
@@ -2224,7 +2287,8 @@ Inspect data fields explicitly; do not log whole errors automatically. See
 
 ```erlang
 case openai:new(#{api_key => <<>>}) of
-    {error, #{kind := invalid_argument}} -> ok;
+    {error, #{kind := missing_credentials}} -> ok;
+    {error, #{kind := Kind}} -> {error, Kind};
     {ok, Client} -> openai:close(Client)
 end.
 ```
@@ -2285,7 +2349,11 @@ enum values and other server policy remain the server's responsibility.
 ```erlang
 {ok, RawResponse} = openai_audio_speech:create(
     Client,
-    #{model => <<"gpt-4o-mini-tts">>, input => <<"Hello.">>, voice => <<"coral">>},
+    #{
+        model => <<"gpt-4o-mini-tts">>,
+        input => <<"Hello.">>,
+        voice => <<"coral">>
+    },
     #{response_mode => {raw, binary}}
 ),
 {ok, Audio} = openai_response:parse(RawResponse),
@@ -2314,7 +2382,11 @@ retain the reference non-strict JSON fallback. No Chat/Responses accumulator is 
 ```erlang
 {ok, RawResponse} = openai_images:generate(
     Client,
-    #{prompt => <<"A blue square on white.">>, model => <<"gpt-image-2.6-flare">>, stream => true},
+    #{
+        prompt => <<"A blue square on white.">>,
+        model => <<"gpt-image-2.6-flare">>,
+        stream => true
+    },
     #{response_mode => {raw, image_gen_event}}
 ),
 {ok, Stream} = openai_response:parse(RawResponse),
@@ -2389,8 +2461,14 @@ contract. There is no new wrapper or transport.
 Composite IDs are typed maps, not positional tuples:
 
 ```erlang
-FileIDs = #{vector_store_id => <<"vs_example">>, file_id => <<"file_example">>},
-BatchIDs = #{vector_store_id => <<"vs_example">>, batch_id => <<"vsfb_example">>},
+FileIDs = #{
+    vector_store_id => <<"vs_example">>,
+    file_id => <<"file_example">>
+},
+BatchIDs = #{
+    vector_store_id => <<"vs_example">>,
+    batch_id => <<"vsfb_example">>
+},
 {ok, RawResponse} = openai_vector_stores_files:retrieve(
     Client,
     FileIDs,
@@ -2530,7 +2608,10 @@ AgentData = openai_response:to_map(Agent).
 ```erlang
 {ok, ArtifactBytes} = openai_beta_agents_sessions_artifacts:content(
     Client,
-    #{session_id => <<"session_example">>, artifact_id => <<"artifact_example">>}
+    #{
+        session_id => <<"session_example">>,
+        artifact_id => <<"artifact_example">>
+    }
 ).
 ```
 
@@ -2702,7 +2783,9 @@ include `include_usage` and `include_obfuscation`.
 
 ```erlang
 {ok, Completion} = openai_completions:create(Client, #{
-    model => Model, prompt => <<"Continue this sentence">>, max_tokens => 12
+    model => Model,
+    prompt => <<"Continue this sentence">>,
+    max_tokens => 12
 }),
 Choices = maps:get(<<"choices">>, openai_response:to_map(Completion)).
 ```
@@ -2761,7 +2844,10 @@ Both GET functions support `'after'`, `limit`, `order` and `project_id`.
 
 ```erlang
 {ok, Page} = openai_fine_tuning_checkpoints_permissions:list(
-    Client, Checkpoint, #{limit => 10, order => <<"asc">>}
+    Client, Checkpoint, #{
+        limit => 10,
+        order => <<"asc">>
+    }
 ).
 ```
 

@@ -9,11 +9,16 @@ Pass the project ID as a binary and a zero-argument callback that returns the ra
 ```erlang
 ask(Project, TokenProvider, Model, Prompt) ->
     {ok, Provider} = openai_providers:vertex(#{
-        project => Project, location => <<"global">>, token_provider => TokenProvider
+        project => Project,
+        location => <<"global">>,
+        token_provider => TokenProvider
     }),
     {ok, Client} = openai:new(#{provider => Provider}),
     try
-        {ok, Reply} = openai_responses:create(Client, #{model => Model, input => Prompt}),
+        {ok, Reply} = openai_responses:create(Client, #{
+            model => Model,
+            input => Prompt
+        }),
         openai_response:output_text(Reply)
     after
         ok = openai:close(Client)

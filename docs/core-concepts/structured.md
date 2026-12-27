@@ -23,6 +23,7 @@ event(Client) ->
     },
     {ok, Response} = openai_responses:parse(Client, #{
         model => <<"gpt-5.4-mini">>,
+        store => false,
         input => <<"Extract the event name: Alice and Bob will attend the science fair.">>,
         text_format => Format
     }),

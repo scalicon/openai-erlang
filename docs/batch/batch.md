@@ -16,16 +16,24 @@ Pass the path to a prepared Responses JSONL file. If submission is uncertain, ch
 
 ```erlang
 submit(Client, Path) ->
-    {ok, Uploaded} = openai_files:create(Client, #{
-        file => {<<"requests.jsonl">>, {file, Path}, <<"application/jsonl">>},
-        purpose => <<"batch">>
-    }, #{max_retries => 0}),
+    {ok, Uploaded} = openai_files:create(
+        Client,
+        #{
+            file => {<<"requests.jsonl">>, {file, Path}, <<"application/jsonl">>},
+            purpose => <<"batch">>
+        },
+        #{max_retries => 0}
+    ),
     #{<<"id">> := FileId} = openai_response:to_map(Uploaded),
-    {ok, Batch} = openai_batches:create(Client, #{
-        input_file_id => FileId,
-        endpoint => <<"/v1/responses">>,
-        completion_window => <<"24h">>
-    }, #{max_retries => 0}),
+    {ok, Batch} = openai_batches:create(
+        Client,
+        #{
+            input_file_id => FileId,
+            endpoint => <<"/v1/responses">>,
+            completion_window => <<"24h">>
+        },
+        #{max_retries => 0}
+    ),
     {FileId, maps:get(<<"id">>, openai_response:to_map(Batch))}.
 
 inspect_batch(Client, BatchId) ->
@@ -33,16 +41,23 @@ inspect_batch(Client, BatchId) ->
     Info = openai_response:to_map(Batch),
     Status = maps:get(<<"status">>, Info),
     case lists:member(Status, [<<"completed">>, <<"expired">>, <<"cancelled">>, <<"failed">>]) of
-        false -> {pending, Status};
+        false ->
+            {pending, Status};
         true ->
-            Files = [maps:get(Key, Info, null) || Key <- [<<"output_file_id">>, <<"error_file_id">>]],
+            Files = [
+                maps:get(Key, Info, null)
+             || Key <- [<<"output_file_id">>, <<"error_file_id">>]
+            ],
             Rows = lists:append([read_rows(Client, Id) || Id <- Files, is_binary(Id)]),
             {Status, maps:from_list(Rows), maps:get(<<"errors">>, Info, null)}
     end.
 
 read_rows(Client, Id) ->
     {ok, Bytes} = openai_files:content(Client, Id),
-    [decode_row(json:decode(Line)) || Line <- binary:split(Bytes, <<"\n">>, [global]), Line /= <<>>].
+    [
+        decode_row(json:decode(Line))
+     || Line <- binary:split(Bytes, <<"\n">>, [global]), Line /= <<>>
+    ].
 
 decode_row(#{<<"custom_id">> := Id, <<"error">> := Error}) when is_map(Error) ->
     {Id, {error, Error}};

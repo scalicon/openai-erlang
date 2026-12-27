@@ -7,7 +7,8 @@ Check text before routing it to a model or another user. Treat the moderation re
 ```erlang
 moderate(Client, Text) ->
     {ok, Response} = openai_moderations:create(Client, #{
-        model => <<"omni-moderation-latest">>, input => Text
+        model => <<"omni-moderation-latest">>,
+        input => Text
     }),
     #{<<"results">> := [Result]} = openai_response:to_map(Response),
     case Result of

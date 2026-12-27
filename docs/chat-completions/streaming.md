@@ -25,7 +25,12 @@ is_even(Client) ->
     },
     {ok, Stream} = openai_chat_completions:stream(Client, #{
         model => <<"gpt-5.4-mini">>,
-        messages => [#{<<"role">> => <<"user">>, <<"content">> => <<"Is 42 even?">>}],
+        messages => [
+            #{
+                <<"role">> => <<"user">>,
+                <<"content">> => <<"Is 42 even?">>
+            }
+        ],
         response_format => {typed, Format}
     }),
     try

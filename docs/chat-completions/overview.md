@@ -9,8 +9,14 @@ ask(Client, Question) ->
     {ok, Reply} = openai_chat_completions:create(Client, #{
         model => <<"gpt-5.4-mini">>,
         messages => [
-            #{<<"role">> => <<"developer">>, <<"content">> => <<"Answer concisely.">>},
-            #{<<"role">> => <<"user">>, <<"content">> => Question}
+            #{
+                <<"role">> => <<"developer">>,
+                <<"content">> => <<"Answer concisely.">>
+            },
+            #{
+                <<"role">> => <<"user">>,
+                <<"content">> => Question
+            }
         ],
         store => false
     }),

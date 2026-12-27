@@ -8,12 +8,22 @@ Use a project with Agents access and an enabled agent model. This example suppli
 
 ```erlang
 customer_plan(Client, Model) ->
-    {ok, Stream} = openai_beta_agents_sessions:create(Client, #{
-        agent => #{model => Model, instructions => <<"Answer in one sentence.">>},
-        environment => #{<<"type">> => <<"none">>},
-        input => <<"Customer 123 has Pro with eight seats. What plan are they on?">>,
-        stream => true
-    }, #{max_retries => 0}),
+    {ok, Stream} = openai_beta_agents_sessions:create(
+        Client,
+        #{
+            agent => #{
+                model => Model,
+                instructions => <<"Answer in one sentence.">>
+            },
+            environment => #{<<"type">> => <<"none">>},
+            input => <<
+                "Use this fictional record only: plan Pro, eight seats. "
+                "Reply with the plan name."
+            >>,
+            stream => true
+        },
+        #{max_retries => 0}
+    ),
     try
         {ok, Result} = openai_agent_stream:get_final_result(Stream),
         maps:with([turn, output_text], Result)

@@ -26,11 +26,15 @@ The default client can retry a POST up to twice. A lost response can mean the se
 
 ```erlang
 submit_batch(Client, FileId) ->
-    openai_batches:create(Client, #{
-        input_file_id => FileId,
-        endpoint => <<"/v1/responses">>,
-        completion_window => <<"24h">>
-    }, #{max_retries => 0}).
+    openai_batches:create(
+        Client,
+        #{
+            input_file_id => FileId,
+            endpoint => <<"/v1/responses">>,
+            completion_window => <<"24h">>
+        },
+        #{max_retries => 0}
+    ).
 ```
 
 After an uncertain result, reconcile the job against existing batches using the saved input file ID and submission details before resubmitting. Where the service supports an idempotency key, persist one per logical operation and reuse it with the same payload within the documented window. See [environment creation](../agents/environments.md#prepare-a-sandbox-and-run-a-report) and [webhook rotation](../webhooks/subscriptions.md#rotate-without-losing-deliveries).

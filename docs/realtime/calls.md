@@ -10,7 +10,10 @@ Pass the browser's SDP offer as a binary. Forward the returned SDP bytes to the 
 answer_offer(Client, Offer) ->
     {ok, Answer} = openai_realtime_calls:create(Client, #{
         sdp => Offer,
-        session => #{type => <<"realtime">>, model => <<"gpt-realtime">>}
+        session => #{
+            type => <<"realtime">>,
+            model => <<"gpt-realtime">>
+        }
     }),
     Answer.
 ```
@@ -22,8 +25,14 @@ For a direct connection, authenticate the browser user and check their session e
 ```erlang
 issue_credential(Client, Reply) ->
     {ok, Created} = openai_realtime_client_secrets:create(Client, #{
-        expires_after => #{anchor => <<"created_at">>, seconds => 60},
-        session => #{type => <<"realtime">>, model => <<"gpt-realtime">>}
+        expires_after => #{
+            anchor => <<"created_at">>,
+            seconds => 60
+        },
+        session => #{
+            type => <<"realtime">>,
+            model => <<"gpt-realtime">>
+        }
     }),
     Credential = openai_response:to_map(Created),
     Reply(maps:with([<<"value">>, <<"expires_at">>], Credential)).

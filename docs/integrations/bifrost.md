@@ -49,15 +49,20 @@ Select the OpenAI configuration. The `openai-live/` prefix identifies the route.
 ```erlang
 {ok, Reply} = openai_chat_completions:create(Client, #{
     model => <<"openai-live/gpt-5.4-mini">>,
-    messages => [#{<<"role">> => <<"user">>, <<"content">> => <<"Greet the Erlang crew.">>}],
+    messages => [
+        #{
+            <<"role">> => <<"user">>,
+            <<"content">> => <<"Greet the Erlang crew.">>
+        }
+    ],
     max_completion_tokens => 128,
     reasoning_effort => <<"none">>,
     store => false
 }),
-ok = openai:close(Client),
 #{<<"choices">> := [#{<<"message">> := #{<<"content">> := Text}} | _]} =
     openai_response:to_map(Reply),
-io:format("~ts~n", [Text]).
+io:format("~ts~n", [Text]),
+ok = openai:close(Client).
 ```
 
 ## Using Anthropic through Bifrost
@@ -67,14 +72,19 @@ Start a separate run with the Anthropic configuration and repeat the client setu
 ```erlang
 {ok, Reply} = openai_chat_completions:create(Client, #{
     model => <<"claude-live/claude-haiku-5-5">>,
-    messages => [#{<<"role">> => <<"user">>, <<"content">> => <<"Greet the Erlang crew.">>}],
+    messages => [
+        #{
+            <<"role">> => <<"user">>,
+            <<"content">> => <<"Greet the Erlang crew.">>
+        }
+    ],
     max_completion_tokens => 128,
     reasoning_effort => <<"none">>
 }),
-ok = openai:close(Client),
 #{<<"choices">> := [#{<<"message">> := #{<<"content">> := Text}} | _]} =
     openai_response:to_map(Reply),
-io:format("~ts~n", [Text]).
+io:format("~ts~n", [Text]),
+ok = openai:close(Client).
 ```
 
 ## Compatibility and limitations

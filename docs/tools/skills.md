@@ -8,20 +8,39 @@ Prepare a ZIP with a skill directory containing `SKILL.md` (including the name a
 
 ```erlang
 upload_skill(Client, Path) ->
-    {ok, Created} = openai_skills:create(Client, #{
-        files => {<<"review.zip">>, {file, Path}, <<"application/zip">>}
-    }, #{max_retries => 0}),
+    {ok, Created} = openai_skills:create(
+        Client,
+        #{
+            files => {<<"review.zip">>, {file, Path}, <<"application/zip">>}
+        },
+        #{max_retries => 0}
+    ),
     #{<<"id">> := Id, <<"default_version">> := Version} =
         openai_response:to_map(Created),
     {Id, Version}.
 
 check_note(Client, Model, Id, Version, Note) ->
-    Skill = #{type => <<"skill_reference">>, skill_id => Id, version => Version},
-    {ok, Stream} = openai_beta_agents_sessions:create(Client, #{
-        agent => #{model => Model, instructions => <<"Review the note using the release skill.">>},
-        environment => #{type => <<"openai_hosted">>, skills => [Skill]},
-        input => Note, stream => true
-    }, #{max_retries => 0}),
+    Skill = #{
+        type => <<"skill_reference">>,
+        skill_id => Id,
+        version => Version
+    },
+    {ok, Stream} = openai_beta_agents_sessions:create(
+        Client,
+        #{
+            agent => #{
+                model => Model,
+                instructions => <<"Review the note using the release skill.">>
+            },
+            environment => #{
+                type => <<"openai_hosted">>,
+                skills => [Skill]
+            },
+            input => Note,
+            stream => true
+        },
+        #{max_retries => 0}
+    ),
     try
         {ok, #{turn := Turn, output_text := Text}} = openai_agent_stream:get_final_result(Stream),
         {maps:get(<<"session_id">>, Turn), Text}
@@ -46,7 +65,7 @@ inspect_skill(Client, SkillId) ->
 
 ## Choose a revision
 
-Compare the default version in the skill metadata with the versions returned. Follow pagination if the revision you need is older. Review the contents before giving a runtime access to files or tools. Listing versions neither executes a skill nor grants access to a sandbox.
+Compare the default version in the skill metadata with the versions returned. An empty first page does not prove the upload failed. Keep the ID and version returned by the upload and inspect the skill before retrying. Follow pagination if the revision you need is older. Review the contents before giving a runtime access to files or tools. Listing versions neither executes a skill nor grants access to a sandbox.
 
 ## Related guides
 

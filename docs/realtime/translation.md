@@ -13,8 +13,10 @@ translate(Client, Pcm, Transcriber, Play) ->
     }),
     try
         ok = translation_event(Socket, <<"session.created">>),
-        Audio = #{input => #{transcription => #{model => Transcriber}},
-                  output => #{language => <<"es">>}},
+        Audio = #{
+            input => #{transcription => #{model => Transcriber}},
+            output => #{language => <<"es">>}
+        },
         ok = openai_translations_connection_session:update(Socket, #{
             session => #{audio => Audio}
         }),
@@ -37,20 +39,29 @@ collect(_, _, _, Source, Spanish, true) when Source /= <<>>, Spanish /= <<>> ->
 collect(Socket, Play, Deadline, Source, Spanish, Played) ->
     Left = Deadline - erlang:monotonic_time(millisecond),
     case Left > 0 andalso openai_realtime_translations_connection:recv(Socket, Left) of
-        false -> {error, timeout};
-        {error, _} = Error -> Error;
+        false ->
+            {error, timeout};
+        {error, _} = Error ->
+            Error;
         {ok, Event} ->
             case openai_response:to_map(Event) of
                 #{<<"type">> := <<"session.input_transcript.delta">>, <<"delta">> := Text} ->
-                    collect(Socket, Play, Deadline, <<Source/binary, Text/binary>>, Spanish, Played);
+                    collect(
+                        Socket, Play, Deadline, <<Source/binary, Text/binary>>, Spanish, Played
+                    );
                 #{<<"type">> := <<"session.output_transcript.delta">>, <<"delta">> := Text} ->
-                    collect(Socket, Play, Deadline, Source, <<Spanish/binary, Text/binary>>, Played);
+                    collect(
+                        Socket, Play, Deadline, Source, <<Spanish/binary, Text/binary>>, Played
+                    );
                 #{<<"type">> := <<"session.output_audio.delta">>, <<"delta">> := Audio} ->
                     ok = Play(base64:decode(Audio)),
                     collect(Socket, Play, Deadline, Source, Spanish, true);
-                #{<<"type">> := <<"error">>} -> {error, translation_failed};
-                #{<<"type">> := <<"session.closed">>} -> {error, closed};
-                _ -> collect(Socket, Play, Deadline, Source, Spanish, Played)
+                #{<<"type">> := <<"error">>} ->
+                    {error, translation_failed};
+                #{<<"type">> := <<"session.closed">>} ->
+                    {error, closed};
+                _ ->
+                    collect(Socket, Play, Deadline, Source, Spanish, Played)
             end
     end.
 ```

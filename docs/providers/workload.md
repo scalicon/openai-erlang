@@ -11,7 +11,10 @@ models(ProviderId, AccountId, SubjectToken) ->
     {ok, Auth} = openai_auth:new(#{
         identity_provider_id => ProviderId,
         service_account_id => AccountId,
-        provider => #{token_type => jwt, get_token => SubjectToken}
+        provider => #{
+            token_type => jwt,
+            get_token => SubjectToken
+        }
     }),
     try
         {ok, Client} = openai:new(#{workload_identity => Auth}),

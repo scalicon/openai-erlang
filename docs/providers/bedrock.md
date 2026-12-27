@@ -9,11 +9,16 @@ Pass a Bedrock API key as a binary and the model ID accepted by Mantle in your r
 ```erlang
 ask(Region, Key, Model, Prompt) ->
     {ok, Provider} = openai_providers:bedrock(#{
-        endpoint => mantle, region => Region, api_key => Key
+        endpoint => mantle,
+        region => Region,
+        api_key => Key
     }),
     {ok, Client} = openai:new(#{provider => Provider}),
     try
-        {ok, Reply} = openai_responses:create(Client, #{model => Model, input => Prompt}),
+        {ok, Reply} = openai_responses:create(Client, #{
+            model => Model,
+            input => Prompt
+        }),
         openai_response:output_text(Reply)
     after
         ok = openai:close(Client)

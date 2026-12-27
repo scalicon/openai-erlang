@@ -10,18 +10,31 @@ Provision a fresh hosted environment with outbound network access disabled. Pers
 prepare(Client, Key) ->
     {ok, Environment} = openai_beta_agents_environments:create(Client, #{
         idempotency_key => Key,
-        environment => #{type => <<"openai_hosted">>, network => #{access => <<"disabled">>}}
+        environment => #{
+            type => <<"openai_hosted">>,
+            network => #{access => <<"disabled">>}
+        }
     }),
     maps:with([<<"id">>, <<"status">>], openai_response:to_map(Environment)).
 
 report(Client, Model, Id) ->
-    {ok, Stream} = openai_beta_agents_sessions:create(Client, #{
-        agent => #{model => Model},
-        environment => #{type => <<"openai_hosted">>, environment_id => Id},
-        expires_after => #{anchor => <<"last_active_at">>, minutes => 60},
-        input => <<"Write the sum of 17 and 25 to /workspace/outputs/sum.txt and report it.">>,
-        stream => true
-    }, #{max_retries => 0}),
+    {ok, Stream} = openai_beta_agents_sessions:create(
+        Client,
+        #{
+            agent => #{model => Model},
+            environment => #{
+                type => <<"openai_hosted">>,
+                environment_id => Id
+            },
+            expires_after => #{
+                anchor => <<"last_active_at">>,
+                minutes => 60
+            },
+            input => <<"Write the sum of 17 and 25 to /workspace/outputs/sum.txt and report it.">>,
+            stream => true
+        },
+        #{max_retries => 0}
+    ),
     try
         {ok, #{turn := Turn, output_text := Text}} = openai_agent_stream:get_final_result(Stream),
         {maps:get(<<"session_id">>, Turn), Text}
@@ -42,7 +55,10 @@ outputs(Client, SessionId) ->
     openai_page:items(Page).
 
 download(Client, SessionId, ArtifactId) ->
-    Ids = #{session_id => SessionId, artifact_id => ArtifactId},
+    Ids = #{
+        session_id => SessionId,
+        artifact_id => ArtifactId
+    },
     {ok, Bytes} = openai_beta_agents_sessions_artifacts:content(Client, Ids),
     {byte_size(Bytes), Bytes}.
 ```

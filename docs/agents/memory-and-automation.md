@@ -9,22 +9,44 @@ Use history to find past interactions and memory for durable facts such as a pre
 ```erlang
 start_briefing(Client, Model, HistoryId, MemoryId) ->
     Tools = [
-        #{type => <<"history">>, store_id => HistoryId},
-        #{type => <<"memory">>, store_id => MemoryId}
+        #{
+            type => <<"history">>,
+            store_id => HistoryId
+        },
+        #{
+            type => <<"memory">>,
+            store_id => MemoryId
+        }
     ],
-    {ok, Session} = openai_beta_agents_sessions:create(Client, #{
-        agent => #{model => Model, tools => Tools},
-        environment => #{type => <<"none">>},
-        input => <<"Remember that I prefer a three-bullet project summary.">>
-    }, #{max_retries => 0}),
+    {ok, Session} = openai_beta_agents_sessions:create(
+        Client,
+        #{
+            agent => #{
+                model => Model,
+                tools => Tools
+            },
+            environment => #{type => <<"none">>},
+            input => <<"Remember that I prefer a three-bullet project summary.">>
+        },
+        #{max_retries => 0}
+    ),
     maps:get(<<"id">>, openai_response:to_map(Session)).
 
 schedule_briefing(Client, SessionId, RunAt) ->
-    {ok, Job} = openai_beta_agents_automations:create(Client, #{
-        type => <<"once">>, name => <<"Project briefing">>, run_at => RunAt,
-        target => #{type => <<"existing_session">>, session_id => SessionId,
-                    instructions => <<"Summarize our project history in my preferred format.">>}
-    }, #{max_retries => 0}),
+    {ok, Job} = openai_beta_agents_automations:create(
+        Client,
+        #{
+            type => <<"once">>,
+            name => <<"Project briefing">>,
+            run_at => RunAt,
+            target => #{
+                type => <<"existing_session">>,
+                session_id => SessionId,
+                instructions => <<"Summarize our project history in my preferred format.">>
+            }
+        },
+        #{max_retries => 0}
+    ),
     maps:get(<<"id">>, openai_response:to_map(Job)).
 ```
 

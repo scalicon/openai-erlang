@@ -8,6 +8,7 @@ For a current question, ask the model to search the web and return the sources n
 news(Client) ->
     {ok, Reply} = openai_responses:create(Client, #{
         model => <<"gpt-5.4-mini">>,
+        store => false,
         tools => [#{<<"type">> => <<"web_search">>}],
         input => <<"Find a positive news story from today and cite the source.">>
     }),

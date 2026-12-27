@@ -14,6 +14,7 @@ start(Client) ->
 turn(Client, ConversationId, Question) ->
     {ok, Answer} = openai_responses:create(Client, #{
         model => <<"gpt-5.4-mini">>,
+        store => false,
         conversation => ConversationId,
         input => Question
     }),

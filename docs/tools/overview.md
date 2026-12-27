@@ -15,6 +15,7 @@ ask_manual(Client, StoreId) ->
     },
     {ok, Answer} = openai_responses:create(Client, #{
         model => <<"gpt-5.4-mini">>,
+        store => false,
         tools => [Search],
         input => <<"Search the manual for the reset procedure and cite the source.">>
     }),

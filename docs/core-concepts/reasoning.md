@@ -11,9 +11,11 @@ schedule(Client, Effort) ->
     {ok, Reply} = openai_responses:create(Client, #{
         model => <<"gpt-5.4-mini">>,
         reasoning => #{<<"effort">> => Effort},
-        input => <<"A takes 3 minutes. B and C both follow A and take 4 and 2 "
-                   "minutes. Two workers are available. Give the earliest "
-                   "finish time and a schedule.">>,
+        input => <<
+            "A takes 3 minutes. B and C both follow A and take 4 and 2 "
+            "minutes. Two workers are available. Give the earliest "
+            "finish time and a schedule."
+        >>,
         store => false
     }),
     #{<<"usage">> := Usage} = openai_response:to_map(Reply),

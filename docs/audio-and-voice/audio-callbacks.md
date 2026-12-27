@@ -10,12 +10,16 @@ Pass a driver with `open`, `write`, `stop` and `await_closed` callbacks. Request
 speak(Client, Driver) ->
     {ok, Player} = openai_audio_player:new(Client, #{driver => Driver}),
     try
-        {ok, Body} = openai_audio_speech:create(Client, #{
-            model => <<"gpt-4o-mini-tts">>,
-            input => <<"Ready to begin.">>,
-            voice => <<"coral">>,
-            response_format => <<"pcm">>
-        }, #{response_mode => {body, binary}}),
+        {ok, Body} = openai_audio_speech:create(
+            Client,
+            #{
+                model => <<"gpt-4o-mini-tts">>,
+                input => <<"Ready to begin.">>,
+                voice => <<"coral">>,
+                response_format => <<"pcm">>
+            },
+            #{response_mode => {body, binary}}
+        ),
         try
             openai_audio_player:play(Player, Body)
         after

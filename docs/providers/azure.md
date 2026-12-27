@@ -9,12 +9,19 @@ Supply the HTTPS resource endpoint without a deployment suffix and an API key ob
 ```erlang
 ask(Endpoint, Version, Key, Deployment, Question) ->
     {ok, Client} = openai_azure:new(#{
-        azure_endpoint => Endpoint, api_version => Version, api_key => Key
+        azure_endpoint => Endpoint,
+        api_version => Version,
+        api_key => Key
     }),
     try
         {ok, Reply} = openai_chat_completions:create(Client, #{
             model => Deployment,
-            messages => [#{<<"role">> => <<"user">>, <<"content">> => Question}]
+            messages => [
+                #{
+                    <<"role">> => <<"user">>,
+                    <<"content">> => Question
+                }
+            ]
         }),
         #{<<"choices">> := [Choice | _]} = openai_response:to_map(Reply),
         maps:get(<<"message">>, Choice)

@@ -7,10 +7,14 @@ To investigate a change in usage, compare a bounded time window with audit event
 ```erlang
 activity(AdminClient, Start, End) when Start < End ->
     {ok, Usage} = openai_admin_organization_usage:completions(AdminClient, #{
-        start_time => Start, end_time => End
+        start_time => Start,
+        end_time => End
     }),
     {ok, Audit} = openai_admin_organization_audit_logs:list(AdminClient, #{
-        effective_at => #{gte => Start, lt => End}
+        effective_at => #{
+            gte => Start,
+            lt => End
+        }
     }),
     {openai_response:to_map(Usage), openai_page:items(Audit)}.
 ```
