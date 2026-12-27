@@ -1,5 +1,10 @@
 # OpenAI Erlang SDK
 
+[![CI](https://github.com/scalicon/openai-erlang/actions/workflows/ci.yml/badge.svg)](https://github.com/scalicon/openai-erlang/actions/workflows/ci.yml)
+[![Hex Docs](https://img.shields.io/badge/Hex-Docs-green)](https://hexdocs.pm/openai_erlang/)
+[![Guides](https://img.shields.io/badge/Guides-blue)](https://scalicon.github.io/openai-erlang/sdk/latest/)
+[![Hex.pm](https://img.shields.io/badge/Hex.pm-openai__erlang-purple)](https://hex.pm/packages/openai_erlang)
+
 OpenAI Erlang SDK is an unofficial library that gives Erlang/OTP
 applications access to the OpenAI API. Developed by
 **Scalicon (SCALICON INC.)**, it supports Responses, Chat Completions,
@@ -49,6 +54,8 @@ images, Agents, Realtime WebSockets and organization administration.
 
 ## Documentation
 
+- Full SDK documentation with built-in search at [https://scalicon.github.io/openai-erlang/sdk/latest/](https://scalicon.github.io/openai-erlang/sdk/latest/)
+- [HexDocs](https://hexdocs.pm/openai_erlang/) — generated module, function and type reference.
 - [SDK guides](docs/README.md) and [Quickstart](docs/first-steps/quickstart.md).
 - [Official OpenAI REST API reference](https://platform.openai.com/docs/api-reference).
 - [Official OpenAI OpenAPI specification](https://github.com/openai/openai-openapi).
@@ -60,7 +67,6 @@ images, Agents, Realtime WebSockets and organization administration.
 - [Python → Erlang API mapping](docs/PYTHON-ERLANG-API-MAPPING.md): resource
   operations, public helpers and common SDK APIs.
 - [Runnable examples](examples/README.md), including controlled local fixtures.
-- [Documentation website — 0.2.0](https://scalicon.github.io/openai-erlang/sdk/0.2.0/).
 
 ## Installation
 

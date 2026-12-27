@@ -36,6 +36,7 @@ jobs:
       run:
         shell: bash
     env:
+      ERL_FLAGS: "+fnu"
       RELEASE_TAG: ${{ github.ref_name }}
     steps:
       - name: Checkout
@@ -58,7 +59,7 @@ jobs:
           test "$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")" = "$GITHUB_SHA"
           git log -1 --format='%H %s'
 
-      - name: Build package only
+      - name: Build package
         run: rebar3 hex build package
 
       - name: Verify actual archive metadata
@@ -67,7 +68,7 @@ jobs:
           shopt -s nullglob
           Archives=(_build/default/lib/openai/hex/*.tar)
           if [[ ${#Archives[@]} -ne 1 ]]; then
-            echo '::error::Expected exactly one package archive.'
+            echo '::error::Expected exactly one openai_erlang package archive.'
             exit 1
           fi
           export PACKAGE_METADATA="$RUNNER_TEMP/hex-metadata.config"
@@ -82,7 +83,21 @@ jobs:
             io:format("Verified openai_erlang (~s), application openai~n", [ReleaseTag]),
             halt().'
 
-      - name: Publish package to public hex.pm
+      - name: Build and verify documentation archive
+        run: |
+          set -euo pipefail
+          escript tools/hexdocs.escript prepare
+          rebar3 hex build docs
+          escript tools/hexdocs.escript check
+          archive="_build/default/lib/openai/hex/openai_erlang-${RELEASE_TAG}-docs.tar"
+          tar -tf "$archive" > "$RUNNER_TEMP/hex-docs-files.txt"
+          grep -Fxq index.html "$RUNNER_TEMP/hex-docs-files.txt"
+          grep -Fxq documentation.html "$RUNNER_TEMP/hex-docs-files.txt"
+          grep -Fxq api-reference.html "$RUNNER_TEMP/hex-docs-files.txt"
+          grep -Fxq openai.html "$RUNNER_TEMP/hex-docs-files.txt"
+          grep -Fq "/blob/${RELEASE_TAG}/src/openai.erl" doc/openai.html
+
+      - name: Publish package and documentation to public hex.pm
         env:
           HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
         run: |
@@ -91,7 +106,7 @@ jobs:
             echo '::error::HEX_API_KEY is required.'
             exit 1
           fi
-          rebar3 hex publish package -r hexpm --yes --wait
+          rebar3 hex publish -r hexpm --doc-dir doc --yes --wait
 
       - name: Record publish command outcome
         run: |

@@ -72,6 +72,22 @@ create remote resources. Do not put real credentials or private captures in a
 pull request. Keep local reference checkouts and audit artifacts under the
 ignored `_checkout/` directory.
 
+## Build and verify HexDocs
+
+From the repository root, use Erlang/OTP 28, Git and rebar3. The ExDoc plugin includes its executable. No separate Elixir installation is needed.
+
+```sh
+export ERL_FLAGS="${ERL_FLAGS:-} +fnu"
+escript tools/hexdocs.escript prepare
+rebar3 hex build docs
+escript tools/hexdocs.escript check
+escript tools/hexdocs.escript test-checker
+```
+
+Open `doc/index.html` in a browser. The archive is under `_build/default/lib/openai/hex/`. Preview links use the checkout's HEAD. Leave `RELEASE_TAG` unset for previews.
+
+Add new guides to the [documentation index](README.md) and to both `extras` and `groups_for_extras` in [tools/hexdocs.config](../tools/hexdocs.config). Keep the API reference and mapping last. The preparation step writes the generated configuration to `_build/hexdocs.config`. Only the release workflow publishes the package and documentation.
+
 ## Review and maintenance
 
 The Scalicon Erlang SDK maintainers review contributions. They may request

@@ -19,9 +19,9 @@
     {build_tools, ["rebar3"]},
     {links, [
         {"GitHub", "https://github.com/scalicon/openai-erlang"},
-        {"Documentation", "https://github.com/scalicon/openai-erlang/blob/0.2.0/README.md"},
-        {"API Reference", "https://github.com/scalicon/openai-erlang/blob/0.2.0/docs/API.md"},
-        {"Examples", "https://github.com/scalicon/openai-erlang/tree/0.2.0/examples"},
+        {"Documentation", "https://scalicon.github.io/openai-erlang/sdk/latest/"},
+        {"API Reference", "https://github.com/scalicon/openai-erlang/blob/main/docs/API.md"},
+        {"Examples", "https://github.com/scalicon/openai-erlang/tree/main/examples"},
         {"Release Notes",
             "https://github.com/scalicon/openai-erlang/blob/0.2.0/docs/RELEASE_NOTES.md"},
         {"Issues", "https://github.com/scalicon/openai-erlang/issues"}
