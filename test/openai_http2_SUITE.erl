@@ -204,6 +204,8 @@ goaway_draining(_) ->
         ),
         Peer ! {reply, Stream},
         ?assertEqual({ok, <<"done">>}, result(First)),
+        %% Stream completion can precede the coordinator's worker and Gun DOWNs.
+        await_retirement(Coordinator, erlang:monotonic_time(millisecond) + 2000),
         receive
             {peer_headers, Peer, _} -> error(new_stream_after_goaway)
         after 0 -> ok
@@ -220,6 +222,19 @@ goaway_draining(_) ->
         after 2000 -> error(peer_cleanup_failed)
         end,
         ok = openai_https_fixture:stop(Fixture)
+    end.
+
+await_retirement(Coordinator, Deadline) ->
+    Remaining = Deadline - erlang:monotonic_time(millisecond),
+    case Remaining > 0 of
+        false ->
+            error(connection_not_retired);
+        true ->
+            #{connections := Entries} = sys:get_state(Coordinator, Remaining),
+            case map_size(Entries) of
+                0 -> ok;
+                1 -> await_retirement(Coordinator, Deadline)
+            end
     end.
 
 peer_headers(Peer) ->
