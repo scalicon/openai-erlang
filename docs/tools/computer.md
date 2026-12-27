@@ -30,13 +30,17 @@ For a local trial, use the synthetic state in the linked example. Each tab suppl
 
 For coordinate actions use `openai_computer_tools:new/2` with application callbacks and a screenshot provider. Isolate the environment, check destinations, refresh stale references and require confirmation for sensitive actions. Closing the toolset leaves the borrowed driver under application control. See [browser permissions and freshness](../HELPERS.md#browser-callback-toolsets).
 
+## Runnable examples
+
+- [read_only.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/browser/read_only.erl) — Let the model navigate in-memory pages through read-only callbacks
+
 ## Related guides
 
 - [Response runners](../responses/runners.md)
 - [Decisions](../agents/decisions.md)
 - [API · Responses](../API.md#responses)
 - [HELPERS · Application tool workflows](../HELPERS.md#application-tool-workflows)
-- [browser_callbacks.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/browser_callbacks.erl)
+- [browser_callbacks.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/browser_callbacks.erl) — Local fixture
 
 ## Official documentation
 

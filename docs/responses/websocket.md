@@ -83,6 +83,12 @@ read_plan(Lane, Id, Deadline) ->
 
 Finish one turn before sending the next on its lane. Supply all five positive buffer limits. After a successful claim the session owns the connection and closes it with its lanes. Keep enough history to reconstruct context if a previous ID becomes unavailable. Reconnect is opt-in and does not replay an attempted send. Do not repeat side effects when delivery is uncertain.
 
+## Runnable examples
+
+- [responses_websocket.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses_websocket.erl) — Continue a conversation on a response lane
+- [websocket.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/websocket.erl) — Return inventory tool results over one socket
+- [multi_agent_websocket.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/multi_agent_websocket.erl) — Read delegated messages and wait for the coordinator
+
 ## Related guides
 
 - [Streaming responses](streaming.md)
@@ -91,7 +97,7 @@ Finish one turn before sending the next on its lane. Supply all five positive bu
 - [API · Responses WSS frames](../API.md#responses-wss-frames)
 - [HELPERS · WebSocket workflows](../HELPERS.md#websocket-workflows)
 - [Transport](../TRANSPORT.md)
-- [websocket_workflows.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/websocket_workflows.erl)
+- [websocket_workflows.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/websocket_workflows.erl) — Local fixture
 
 ## Official documentation
 

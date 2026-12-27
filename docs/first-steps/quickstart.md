@@ -93,12 +93,17 @@ The story can vary between calls.
 Under the silver moon, a little unicorn tiptoed through the dreamy meadow, sprinkled stardust on the flowers, and fell asleep with a smile as the stars watched over her.
 ```
 
+## Runnable examples
+
+- [httpx2_client.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/httpx2_client.erl) — Send a first Responses request with the default Erlang transport
+- [demo.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/demo.erl) — Compare buffered, streaming and raw Chat responses
+
 ## Related guides
 
 - [Authentication](credentials.md)
 - [Text generation](../core-concepts/text.md)
 - [Responses overview](../responses/overview.md)
-- [responses_create.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses_create.erl) — local HTTPS example
+- [responses_create.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/responses_create.erl) — local HTTPS example
 - [SDK API reference](../API.md#responses)
 
 ## Official documentation

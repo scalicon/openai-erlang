@@ -27,6 +27,11 @@ with_session(Client, Run) ->
 
 For a first check pass `fun openai_realtime_connection:recv/1` only if another event is expected. For interactive use, send input from the callback and process audio and transcript events there. A send confirms local admission. Handle error events and interleaved traffic explicitly in a busy session. Receive timeouts are milliseconds. Reconnect is opt-in and does not replay input. TLS or authentication failures require investigation.
 
+## Runnable examples
+
+- [realtime.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/realtime/realtime.erl) — Run an interactive text session
+- [speech.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/realtime/speech.erl) — Save streamed audio as a WAV file
+
 ## Related guides
 
 - [Calls and client secrets](calls.md)
@@ -35,8 +40,8 @@ For a first check pass `fun openai_realtime_connection:recv/1` only if another e
 - [API · Realtime raw WSS](../API.md#realtime-raw-wss)
 - [HELPERS · WebSocket workflows](../HELPERS.md#websocket-workflows)
 - [Transport](../TRANSPORT.md)
-- [realtime_raw.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/realtime_raw.erl)
-- [websocket_workflows.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/websocket_workflows.erl)
+- [realtime_raw.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/realtime_raw.erl) — Local fixture
+- [websocket_workflows.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/websocket_workflows.erl) — Local fixture
 
 ## Official documentation
 

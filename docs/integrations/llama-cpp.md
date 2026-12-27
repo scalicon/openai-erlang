@@ -21,7 +21,7 @@ docker run -d --name llama --network local-ai -v "$PWD/chat.gguf:/chat.gguf:ro" 
 docker run -d --name vector --network local-ai -v "$PWD/vector.gguf:/vector.gguf:ro" "$image" -m /vector.gguf --alias local-vector --host 0.0.0.0 --port 8080 --embedding --pooling mean
 ```
 
-In the [example shell](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/README.md#local-servers-and-gateways), run
+In the [example shell](../../examples/README.md#local-servers-and-gateways), run
 
 ```erlang
 local_inference:ask(<<"http://llama:8080/v1">>, <<"local-chat">>).

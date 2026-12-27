@@ -54,7 +54,7 @@ images, Agents, Realtime WebSockets and organization administration.
 
 ## Documentation
 
-- [Use Ollama locally](docs/integrations/ollama.md) without a cloud key. Try the [runnable Erlang example](examples/ollama.erl).
+- [Use Ollama locally](docs/integrations/ollama.md) without a cloud key. Try the [runnable Erlang example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/ollama.erl).
 - [Compare local servers and gateways](docs/integrations/overview.md) with llama.cpp, LM Studio, vLLM, LiteLLM and Bifrost.
 - Full SDK documentation with built-in search at [https://scalicon.github.io/openai-erlang/sdk/latest/](https://scalicon.github.io/openai-erlang/sdk/latest/)
 - [HexDocs](https://hexdocs.pm/openai_erlang/) — generated module, function and type reference.
@@ -68,7 +68,7 @@ images, Agents, Realtime WebSockets and organization administration.
   serialization, lifecycle and limitations.
 - [Python → Erlang API mapping](docs/PYTHON-ERLANG-API-MAPPING.md): resource
   operations, public helpers and common SDK APIs.
-- [Runnable examples](examples/README.md), including controlled local fixtures.
+- [Runnable examples](examples/README.md) for OpenAI, including [Responses](examples/README.md#responses) and [Realtime](examples/README.md#interactive-realtime), plus [local SDK recipes](examples/README.md#sdk).
 
 ## Installation
 
@@ -196,9 +196,9 @@ other outcomes. Additional SDK-specific examples use the same Client:
 | More implemented resources | Examples / API |
 |---|---|
 | Audio, Images, Uploads | [Media examples](examples/README.md#media-resources), [API](docs/API.md#media-resources) |
-| Batches and Vector Stores | [Upload/poll workflows](docs/HELPERS.md#vector-store-workflows), [example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/vector_stores.erl), [API](docs/API.md#batches-and-vector-stores) |
-| Containers, Conversations, Decisions, Skills, Safety, signaling and provenance | [Platform examples](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/platform_resources.erl), [API](docs/API.md#platform-resources) |
-| Organization administration | [Admin example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/admin_organization.erl), [API](docs/API.md#organization-administration) |
+| Batches and Vector Stores | [Upload/poll workflows](docs/HELPERS.md#vector-store-workflows), [Local vector store workflow](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/vector_stores.erl), [API](docs/API.md#batches-and-vector-stores) |
+| Containers, Conversations, Decisions, Skills, Safety, signaling and provenance | [Local Conversations and container files](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/platform_resources.erl), [API](docs/API.md#platform-resources) |
+| Organization administration | [Admin example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/admin_organization.erl), [API](docs/API.md#organization-administration) |
 | Agents, ChatKit and Beta Responses | [API](docs/API.md#agents-chatkit-and-beta-responses), [helpers](docs/HELPERS.md#agents-workflows), [example](examples/README.md#agents-workflows). ChatKit positive live coverage remains unverified. |
 | Webhook endpoint management and event unwrap | [API](docs/API.md#webhook-endpoints-and-events), [helpers](docs/HELPERS.md#webhook-unwrap), [example](examples/README.md#local-webhook-verification) |
 | PCM/WAV and application audio drivers | [Capture and playback](docs/API.md#audio-application-drivers), including Response/Body sources, [helpers](docs/HELPERS.md#application-audio-capture-and-playback) and [local HTTP roundtrip](examples/README.md#local-audio-http-roundtrip); no native device backend. |
@@ -535,8 +535,8 @@ end.
 closing. `consume/2` and `fold/3` always close, including on callback exceptions.
 The final helper drains its cursor and requires `response.completed`.
 Failed/incomplete responses remain events followed by `eos`. Open streams are
-not automatically replayed. See [Responses](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses_stream.erl) and
-[Chat streaming examples](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/chat_completions_stream.erl).
+not automatically replayed. Try [streaming structured Responses](examples/README.md#responses_streaming) or [streaming Chat text](examples/README.md#streaming). For local fixtures, see [Responses](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/responses_stream.erl) and
+[Chat streaming examples](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/chat_completions_stream.erl).
 
 ## Realtime API
 
@@ -695,7 +695,7 @@ halt, for example `fun(Item, _) -> {halt, Item} end`, sends no next request.
 Choose one of the alternatives above; they are independent traversals.
 Loaded data/metadata survive Client close; fetching another page requires its
 open HTTP context. See [pagination](docs/API.md#pagination-and-list-resources)
-and the [runnable example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/pagination.erl).
+and the [runnable example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/pagination.erl).
 
 ## Nested params
 
@@ -753,7 +753,7 @@ The remote File remains yours to delete with `openai_files:delete(Client, FileID
 when no longer needed. Client close is local cleanup, not remote deletion.
 `openai_files:content/2,3` returns decoded binary bytes; raw/Body add metadata and
 streaming download helpers. Download permissions depend on the service/purpose.
-See [upload examples](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/multipart_upload.erl).
+Try [uploading and deleting a file](examples/README.md#uploads) or the [local multipart example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/multipart_upload.erl).
 
 ## Webhook verification
 
@@ -776,7 +776,7 @@ end.
 `OriginalBody` is a binary; headers are an ordered list of binary name/value pairs.
 The result is `ok` or `{error, Error}`. Tolerance is in **seconds**, default 300.
 The secret snapshot works after Client close and is never an API credential.
-See [webhooks](docs/API.md#webhooks) and the [synthetic local example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/webhook_signature.erl).
+See [webhooks](docs/API.md#webhooks) and the [synthetic local example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/webhook_signature.erl).
 
 The SDK provides `openai_webhooks:unwrap/3,4`, pinned event schemas and project
 webhook endpoint management.
@@ -1001,7 +1001,7 @@ end.
 continue with `NextReader`. Partial reading does not create a replay cache.
 Full reads/parses materialize the body. Optional request `body_limits` set
 explicit raw/decoded byte limits, without a hidden common cap.
-See [Body API](docs/API.md#lazy-http-bodies) and [example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/http_body.erl).
+See [Body API](docs/API.md#lazy-http-bodies) and [example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/http_body.erl).
 
 ### Custom requests and extra fields
 
@@ -1200,7 +1200,7 @@ remains unsupported. The SDK supports legacy `openai_bedrock:new/1` mapping
 and explicit application-callback AssumeRole MFA. See [provider clients](docs/API.md#azure-and-legacy-bedrock-clients).
 AWS controls endpoint/model availability.
 Routing/credentials belong inside the factory, not top-level `api_key`/`base_url`.
-See [provider limits](docs/API.md#http-providers) and [examples](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/providers.erl).
+See [provider limits](docs/API.md#http-providers) and examples for [Azure](examples/README.md#azure), [Bedrock](examples/README.md#bedrock) and [local provider fixtures](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/providers.erl).
 
 ## Compatibility
 

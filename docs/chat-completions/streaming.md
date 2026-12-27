@@ -43,14 +43,21 @@ The parsed value is on the final assistant message. For this schema the callback
 
 Use `openai_stream:next/1` in the owning process to display incremental content before calling the final helper. Parse the complete value rather than assuming each delta is valid JSON. Check for refusals or missing parsed values. For a buffered request use `openai_chat_completions:parse/2` with the same format.
 
+## Runnable examples
+
+- [streaming.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/streaming.erl) — Inspect the first event before reading the remaining text
+- [async_demo.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/async_demo.erl) — Consume a stream in the calling process
+- [parsing_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/parsing_stream.erl) — Collect a structured Chat answer
+- [parsing_tools_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/parsing_tools_stream.erl) — Read arguments for parallel weather calls
+
 ## Related guides
 
 - [Chat Completions overview](overview.md)
 - [Structured outputs](../core-concepts/structured.md)
 - [API · Chat Completions](../API.md#chat-completions)
 - [HELPERS · Chat streaming helpers](../HELPERS.md#chat-streaming-helpers)
-- [chat_completions_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/chat_completions_stream.erl)
-- [structured_parse.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/structured_parse.erl)
+- [chat_completions_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/chat_completions_stream.erl) — Stream Chat events from a local fixture
+- [structured_parse.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/structured_parse.erl) — Buffered parsing with a local fixture
 
 ## Official documentation
 

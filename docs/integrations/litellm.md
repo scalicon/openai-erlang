@@ -27,7 +27,7 @@ docker run -d --name lite --network local-ai \
   ghcr.io/berriai/litellm@sha256:77a5829661ef3bcf03ba661ce9e59668ceaab6e1d1dc6dc52b14811209c43110 --config /app/local.yaml --port 4000
 ```
 
-In the [example shell](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/README.md#local-servers-and-gateways), run
+In the [example shell](../../examples/README.md#local-servers-and-gateways), run
 
 ```erlang
 local_inference:ask(<<"http://lite:4000/v1">>, <<"local-chat">>).

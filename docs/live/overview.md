@@ -30,13 +30,18 @@ start_voice(Client, Model, Pcm, Listen) ->
 
 Pass a callback such as `fun(Socket) -> openai_live_connection:recv(Socket, 10000) end` to inspect one event. For duplex use, handle transcript, output audio and delegation events while continuing to supply input. Treat a server error or session closure as a distinct outcome. Use the session close event for graceful protocol shutdown before releasing the connection.
 
+## Runnable examples
+
+- [audio_transcript.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/live/audio_transcript.erl) — Transcribe realtime.wav and group spoken segments
+- [speech.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/realtime/speech.erl) — Generate the input recording with Realtime
+
 ## Related guides
 
 - [Delegation and sideband](delegation.md)
 - [Realtime sessions](../realtime/overview.md)
 - [API · Typed WebSocket protocols](../API.md#typed-websocket-protocols)
 - [HELPERS · WebSocket workflows](../HELPERS.md#websocket-workflows)
-- [websocket_workflows.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/websocket_workflows.erl)
+- [websocket_workflows.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/websocket_workflows.erl) — Local fixture
 
 ## Official documentation
 

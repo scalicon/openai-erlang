@@ -32,7 +32,7 @@ Reject invalid signatures. A signed but malformed payload can still fail decodin
 - [Error handling](../production/errors.md)
 - [API · Webhooks](../API.md#webhooks)
 - [HELPERS · Webhook unwrap](../HELPERS.md#webhook-unwrap)
-- [webhook_signature.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/webhook_signature.erl)
+- [webhook_signature.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/webhook_signature.erl)
 
 ## Official documentation
 

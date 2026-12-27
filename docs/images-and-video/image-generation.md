@@ -27,13 +27,18 @@ image_bytes(Reply) ->
 
 Write the returned bytes to a destination you control. The SDK leaves base64 fields encoded. The tuple in the edit request selects a multipart upload. For a model returning URLs, handle those explicitly instead. To preview partial images, see the streaming example and close its stream when finished.
 
+## Runnable examples
+
+- [picture.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/picture.erl) — Generate picture.png
+- [image_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/image_stream.erl) — Save previews and the final image separately
+
 ## Related guides
 
 - [Image and video inputs](vision.md)
 - [Streaming responses](../responses/streaming.md)
 - [API · Media resources](../API.md#media-resources)
 - [CONTRACTS · Multipart sources and replay](../CONTRACTS.md#multipart-sources-and-replay)
-- [images_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/images_stream.erl)
+- [images_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/images_stream.erl) — Local fixture
 
 ## Official documentation
 

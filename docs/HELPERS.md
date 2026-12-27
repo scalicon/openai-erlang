@@ -450,7 +450,7 @@ The `raw_bytes` and `decoded_bytes` keys in the request `body_limits` map apply 
 and to parsed-raw selected by the exact `true` raw header, including gzip bodies.
 Invalid limits return `invalid_argument` before credential callbacks or HTTP.
 See [contracts](CONTRACTS.md#structured-parsing) and the
-[runnable example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/structured_parse.erl).
+[runnable example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/structured_parse.erl).
 
 ## Responses SSE streams
 
@@ -719,7 +719,7 @@ Counterparts: `client.uploads.create/complete/cancel/upload_file_chunked` and
 Binary source requires filename and bytes; `{file,Path}` infers basename/stat size,
 explicit metadata wins. The helper does not retry the whole workflow or automatically
 cancel a remote Upload. For explicit finally cleanup of IDs, use the low-level
-methods as in [uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/uploads_chunked.erl).
+methods as in [uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/uploads_chunked.erl).
 Completed Upload contains a File; delete that File separately when no longer needed.
 
 Explicit `response_mode` is rejected by this helper. Request extras and
@@ -944,11 +944,9 @@ completion. Preserve each returned state; do not use it as a second live cursor.
 
 ## Runnable examples
 
-See [example commands](../examples/README.md) for structured_parse,
-responses_stream, chat_completions_stream, pagination, http_body,
-uploads_chunked and vector_stores. Controlled fixtures and pinned comparisons
-are local evidence, not live E2E. Service availability and existing live gaps
-remain recorded separately; a live NOT RUN does not mean unimplemented.
+With an OpenAI API key, try [streaming a structured answer](../examples/README.md#responses_streaming), [returning a tool result](../examples/README.md#tool_result) or [continuing a conversation over WebSocket](../examples/README.md#responses_websocket).
+
+The [local SDK recipes](../examples/README.md#local-example-catalogue) cover [structured parsing](../examples/README.md#buffered-structured-parsing), [Responses SSE](../examples/README.md#responses-sse), [Chat streams](../examples/README.md#chat-completions), [pagination](../examples/README.md#pagination), [lazy bodies](../examples/README.md#lazy-http-body), [chunked uploads](../examples/README.md#media-resources) and [vector stores](../examples/README.md#vector-stores). These fixtures run without cloud credentials.
 
 ## Agents workflows
 

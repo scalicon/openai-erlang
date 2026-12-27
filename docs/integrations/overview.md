@@ -4,13 +4,13 @@ An OpenAI-compatible gateway can expose the same request format to your Erlang a
 
 ## Choose a route
 
-For [Ollama](ollama.md), point a dedicated client at the server's `/v1` prefix. Use a local model name and a placeholder key. Try [ollama.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/ollama.erl) without a cloud account.
+For [Ollama](ollama.md), point a dedicated client at the server's `/v1` prefix. Use a local model name and a placeholder key. Try [ollama.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/ollama.erl) without a cloud account.
 
 For [Bifrost](bifrost.md), configure a client with the gateway's HTTPS base URL and send a Chat Completions request. The model prefix selects a configured provider. For direct cloud access, see [HTTP providers](../API.md#http-providers).
 
 ## Local servers and gateways
 
-[llama.cpp](llama-cpp.md), [LiteLLM](litellm.md), [vLLM](vllm.md), [LM Studio](lm-studio.md) and [local Bifrost](bifrost.md#local-ollama) use the same [Erlang example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/local_inference.erl). Change the URL and model name to select a route.
+[llama.cpp](llama-cpp.md), [LiteLLM](litellm.md), [vLLM](vllm.md), [LM Studio](lm-studio.md) and [local Bifrost](bifrost.md#local-ollama) use the same [Erlang example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/local_inference.erl). Change the URL and model name to select a route.
 
 From the SDK checkout root, start a shell on a dedicated network. Keep unauthenticated ports unpublished. Docker DNS resolves the server names in these guides.
 
@@ -27,11 +27,11 @@ cp -R /source/src /source/examples /source/rebar.config /source/rebar.lock .
 ln -s "$(command -v rebar3)" ./rebar3
 ./rebar3 compile
 mkdir -p _checkout/tmp/local
-erlc -Werror -o _checkout/tmp/local examples/local_inference.erl
+erlc -Werror -o _checkout/tmp/local examples/sdk/local_inference.erl
 erl -pa _checkout/tmp/local _build/default/lib/*/ebin
 ```
 
-Start the selected server in another terminal. Wait for the model to load, then run its [example call](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/README.md#local-servers-and-gateways) in the Erlang shell. When finished, stop Erlang with `q().`, exit Bash, remove the server containers you started and run `docker network rm local-ai`.
+Start the selected server in another terminal. Wait for the model to load, then run its [example call](../../examples/README.md#local-servers-and-gateways) in the Erlang shell. When finished, stop Erlang with `q().`, exit Bash, remove the server containers you started and run `docker network rm local-ai`.
 
 For the gateway guides, start Ollama on that network.
 

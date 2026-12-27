@@ -33,13 +33,18 @@ event(Client) ->
 
 On success, match `{ok, #{<<"name">> := Name}}`. Inspect the original output for a refusal or incomplete response before assuming a parsed value exists. Use a function tool instead when the purpose is to ask your application to perform work.
 
+## Runnable examples
+
+- [structured_outputs.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/structured_outputs.erl) — Parse a structured Responses result
+- [parsing.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/parsing.erl) — Parse the same problem with Chat Completions
+
 ## Related guides
 
 - [Function calling](../tools/function-calling.md)
 - [Streaming responses](../responses/streaming.md)
 - [API · Buffered structured parsing](../API.md#buffered-structured-parsing)
 - [CONTRACTS · Structured parsing](../CONTRACTS.md#structured-parsing)
-- [structured_parse.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/structured_parse.erl)
+- [structured_parse.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/structured_parse.erl) — Local fixture
 
 ## Official documentation
 

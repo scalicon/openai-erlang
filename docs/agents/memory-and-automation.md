@@ -59,7 +59,7 @@ Only the automation query here filters by session. Compare store IDs against the
 - [API · Agents, ChatKit and Beta Responses](../API.md#agents-chatkit-and-beta-responses)
 - [CONTRACTS · Resource-specific behavior](../CONTRACTS.md#resource-specific-behavior)
 
-- [agents.erl · collect a session turn](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/agents.erl)
+- [agents.erl · collect a session turn](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/agents.erl)
 
 ## Official documentation
 

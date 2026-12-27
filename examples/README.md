@@ -1,11 +1,507 @@
-# Client examples
+# Examples
+
+## Getting started
+
+Start in the checkout root with Erlang/OTP 27 or later and rebar3. For OpenAI requests, set `OPENAI_API_KEY` in your shell and use the default endpoint. Remove any custom `OPENAI_BASE_URL` first. The client reads the key automatically. If you supply it explicitly, convert the environment string to a binary with `list_to_binary(os:getenv("OPENAI_API_KEY"))`. Never print the client or commit credentials.
+
+Real requests may incur charges. Model access, output and request IDs vary. Use a clean working directory for generated media. Run [picture](#picture) before image understanding, [synthesize](#synthesize) before speech recognition and [speech](#speech) before live transcription. Each source includes copyable commands and a sample of actual output where available.
+
+## Example catalogue
+
+| Area | Examples |
+|---|---|
+| [Top-level examples](#top-level-examples) | [agents_budget_warnings](#agents_budget_warnings), [async_demo](#async_demo), [azure](#azure), [azure_ad](#azure_ad), [background_discounted](#background_discounted), [bedrock](#bedrock), [bedrock_runtime](#bedrock_runtime), [check_job_access](#check_job_access), [check_job_inputs](#check_job_inputs), [demo](#demo), [embedding_queue](#embedding_queue), [flex_queue](#flex_queue), [httpx2_client](#httpx2_client), [image_stream](#image_stream), [module_client](#module_client), [mtls_httpx](#mtls_httpx), [operation_outcomes](#operation_outcomes), [parsing](#parsing), [parsing_stream](#parsing_stream), [parsing_tools](#parsing_tools), [parsing_tools_stream](#parsing_tools_stream), [picture](#picture), [responses_input_tokens](#responses_input_tokens), [responses_queue](#responses_queue), [responses_websocket](#responses_websocket), [retries](#retries), [speech_to_text](#speech_to_text), [stateless_responses](#stateless_responses), [stream_outcomes](#stream_outcomes), [streaming](#streaming), [uploads](#uploads), [x509_workload_identity](#x509_workload_identity) |
+| [Responses](#responses) | [background](#background), [background_streaming](#background_streaming), [multi_agent_streaming](#multi_agent_streaming), [multi_agent_websocket](#multi_agent_websocket), [responses_streaming](#responses_streaming), [streaming_tools](#streaming_tools), [structured_outputs](#structured_outputs), [structured_outputs_tools](#structured_outputs_tools), [websocket](#websocket) |
+| [Realtime](#realtime) | [azure_realtime](#azure_realtime), [realtime](#interactive-realtime), [speech](#speech) |
+| [Live](#live) | [audio_transcript](#audio_transcript) |
+| [Browser](#browser) | [read_only](#read_only) |
+| [SDK](#sdk) | [embeddings](#embeddings), [image_understanding](#image_understanding), [synthesize](#synthesize), [tool_result](#tool_result) and [local recipes](#local-example-catalogue) |
+
+For the run/0 examples below, set the indicated variables before starting `rebar3 shell` (use `rebar3 as test shell` for embedding_queue) and paste the Erlang block. The [offline transport](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/offline_transport.erl) supplies synthetic responses only for offline examples. Local SDK recipes include their own setup. See also [planned examples](#planned-examples).
+
+## Top-level examples
+
+### agents_budget_warnings
+
+[agents_budget_warnings.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/agents_budget_warnings.erl) · Summarize an existing Agent session and report budget threshold events. Supply OPENAI_API_KEY and OPENAI_AGENT_SESSION_ID for your own budget-enabled session. No output recorded for this external configuration.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/agents_budget_warnings.erl").
+agents_budget_warnings:run().
+```
+
+### async_demo
+
+[async_demo.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/async_demo.erl) · Consume a Chat stream in the calling Erlang process. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/async_demo.erl").
+async_demo:run().
+```
+
+### azure
+
+[azure.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/azure.erl) · Compare model routing with a deployment-bound Azure client. Set AZURE_OPENAI_ENDPOINT, OPENAI_API_VERSION, AZURE_OPENAI_API_KEY and AZURE_OPENAI_DEPLOYMENT_NAME. See the two local mock responses in the module.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/azure.erl").
+azure:run().
+```
+
+### azure_ad
+
+[azure_ad.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/azure_ad.erl) · Compare model routing with a deployment-bound Azure client. Set AZURE_OPENAI_ENDPOINT, OPENAI_API_VERSION, AZURE_OPENAI_AD_TOKEN and AZURE_OPENAI_DEPLOYMENT_NAME. Unset AZURE_OPENAI_API_KEY. See the two local mock responses in the module.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/azure_ad.erl").
+azure_ad:run().
+```
+
+### background_discounted
+
+[background_discounted.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/background_discounted.erl) · Save the job ID before retrieving the result. Offline. A two-hour window requires explicit consent. The local checkpoint records an unknown submission before sending and is removed after completion. No billing discount is measured.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/sdk/offline_transport.erl").
+c("examples/background_discounted.erl").
+background_discounted:run().
+```
+
+### bedrock
+
+[bedrock.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/bedrock.erl) · Send a Responses request to Amazon Bedrock. Configure AWS credentials, AWS_REGION and BEDROCK_RESPONSES_MODEL for Mantle. The module shows local HTTPS fixture output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/bedrock.erl").
+bedrock:run().
+```
+
+### bedrock_runtime
+
+[bedrock_runtime.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/bedrock_runtime.erl) · Use Bedrock Runtime Chat with bearer or signed authentication. Set BEDROCK_MODEL and AWS_REGION. Use AWS_PROFILE for signing or BEDROCK_AUTH=bearer and AWS_BEARER_TOKEN_BEDROCK. Set BEDROCK_STREAM=1 for streaming. The module shows local HTTPS fixture output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/bedrock_runtime.erl").
+bedrock_runtime:run().
+```
+
+### check_job_access
+
+[check_job_access.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/check_job_access.erl) · Verify one sample before reading the queue. Requires OPENAI_API_KEY. Optionally set OPENAI_MODEL to an exact model ID. Check the sample usage and type `run` to authorize two more requests. Any other input stops the example.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/check_job_access.erl").
+check_job_access:run().
+```
+
+### check_job_inputs
+
+[check_job_inputs.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/check_job_inputs.erl) · Check sampling settings, image URLs and a strict schema before submission. Offline. This checks the illustrated gpt-5.1 settings, remote image URLs and the root schema only.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/check_job_inputs.erl").
+check_job_inputs:run().
+```
+
+### demo
+
+[demo.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/demo.erl) · Read buffered text, stream an answer and inspect the raw request ID. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/demo.erl").
+demo:run().
+```
+
+### embedding_queue
+
+[embedding_queue.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/embedding_queue.erl) · Share a billing pause across two workers without splitting token arrays. Offline. Start `rebar3 as test shell` to load the local HTTPS fixture. Two clients share one billing pool. The example simulates an operator confirming a billing change.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/embedding_queue.erl").
+embedding_queue:run().
+```
+
+### flex_queue
+
+[flex_queue.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/flex_queue.erl) · Retry only the busy Flex job without changing tiers. Offline. The ready job runs while the first job waits for its retry window. Both jobs share one deadline.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/sdk/offline_transport.erl").
+c("examples/flex_queue.erl").
+flex_queue:run().
+```
+
+### httpx2_client
+
+[httpx2_client.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/httpx2_client.erl) · Use the default Erlang HTTP transport for a Responses request. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/httpx2_client.erl").
+httpx2_client:run().
+```
+
+### image_stream
+
+[image_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/image_stream.erl) · Save partial images and require a completed sea otter image. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/image_stream.erl").
+image_stream:run().
+```
+
+### module_client
+
+[module_client.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/module_client.erl) · Send a custom default header on a streaming Chat request. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/module_client.erl").
+module_client:run().
+```
+
+### mtls_httpx
+
+[mtls_httpx.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/mtls_httpx.erl) · List the number of files on one page over mutual TLS. Set OPENAI_API_KEY, OPENAI_MTLS_CERTIFICATE_CHAIN and OPENAI_MTLS_PRIVATE_KEY for an mTLS-enabled account. No output recorded for this external configuration.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/mtls_httpx.erl").
+mtls_httpx:run().
+```
+
+### operation_outcomes
+
+[operation_outcomes.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/operation_outcomes.erl) · Count operations, SDK calls and HTTP attempts separately. Offline. Block one job locally, retry a retrieval and leave an uncertain submission unresolved.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/sdk/offline_transport.erl").
+c("examples/operation_outcomes.erl").
+operation_outcomes:run().
+```
+
+### parsing
+
+[parsing.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/parsing.erl) · Solve a linear equation with buffered structured Chat output. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/parsing.erl").
+parsing:run().
+```
+
+### parsing_stream
+
+[parsing_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/parsing_stream.erl) · Solve a linear equation with streamed structured Chat output. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/parsing_stream.erl").
+parsing_stream:run().
+```
+
+### parsing_tools
+
+[parsing_tools.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/parsing_tools.erl) · Parse a strict order query from buffered Chat output without running SQL. Requires OPENAI_API_KEY and access to the selected model or resource. The model requires reasoning_effort set to none for this tool choice. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/parsing_tools.erl").
+parsing_tools:run().
+```
+
+### parsing_tools_stream
+
+[parsing_tools_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/parsing_tools_stream.erl) · Stream parallel weather calls and print their arguments. Requires OPENAI_API_KEY and access to the selected model or resource. The model requires reasoning_effort set to none for this tool choice. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/parsing_tools_stream.erl").
+parsing_tools_stream:run().
+```
+
+### picture
+
+[picture.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/picture.erl) · Generate a pixel art image and save it as picture.png. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/picture.erl").
+picture:run().
+```
+
+### responses_input_tokens
+
+[responses_input_tokens.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses_input_tokens.erl) · Count input tokens including the strict weather tool. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/responses_input_tokens.erl").
+responses_input_tokens:run().
+```
+
+### responses_queue
+
+[responses_queue.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses_queue.erl) · Run two workers within a request and token budget. Offline. Reserve output tokens, block an oversized job and retry only the rate-limited job in the next window.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/sdk/offline_transport.erl").
+c("examples/responses_queue.erl").
+responses_queue:run().
+```
+
+### responses_websocket
+
+[responses_websocket.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses_websocket.erl) · Complete two linked turns on one Responses WebSocket lane. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/responses_websocket.erl").
+responses_websocket:run().
+```
+
+### retries
+
+[retries.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/retries.erl) · Observe two server-directed waits and the final attempt count. Offline with no credentials. See the source for offline output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/sdk/offline_transport.erl").
+c("examples/retries.erl").
+retries:run().
+```
+
+### speech_to_text
+
+[speech_to_text.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/speech_to_text.erl) · Transcribe a recording from disk using its filename and media type. Requires OPENAI_API_KEY. Run synthesize:run/0 to create speech.wav or set OPENAI_AUDIO_FILE to a WAV, MP3, FLAC, M4A or WebM recording. This example does not record from a microphone.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/speech_to_text.erl").
+speech_to_text:run().
+```
+
+### stateless_responses
+
+[stateless_responses.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/stateless_responses.erl) · Validate both stateless turns and replay the first output in order. Requires OPENAI_API_KEY. Optionally set OPENAI_MODEL. Preserve encrypted reasoning and commentary, remove only created_by and stop if history cannot be replayed.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/stateless_responses.erl").
+stateless_responses:run().
+```
+
+### stream_outcomes
+
+[stream_outcomes.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/stream_outcomes.erl) · Distinguish completion, timeout, disconnect, failure and user cancellation. Requires OPENAI_API_KEY. To stop an idle reader, call consume(Ref) and send {stop, Ref} to the calling process from another process.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/stream_outcomes.erl").
+stream_outcomes:run().
+```
+
+### streaming
+
+[streaming.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/streaming.erl) · Read the first Chat chunk manually, then print the remaining chunks as JSON. Requires OPENAI_API_KEY. Each line includes chunk metadata.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/streaming.erl").
+streaming:run().
+```
+
+### uploads
+
+[uploads.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/uploads.erl) · Upload from disk and memory, verify filename and size, then delete each file. Requires OPENAI_API_KEY. The bundled text sample exercises both paths. Use run(Path, disk) or run(Path, memory) for your own text file. Automatic retries are disabled to avoid duplicate uploads.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/uploads.erl").
+uploads:run().
+```
+
+### x509_workload_identity
+
+[x509_workload_identity.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/x509_workload_identity.erl) · Choose workload identity or the default environment key. Requires OPENAI_API_KEY and access to the selected model or resource. Output uses key authentication. For OPENAI_AUTH_MODE=x509, unset OPENAI_API_KEY and set OPENAI_MTLS_CERTIFICATE_CHAIN, OPENAI_MTLS_PRIVATE_KEY, OPENAI_IDENTITY_PROVIDER_ID and OPENAI_SERVICE_ACCOUNT_ID. The certificate flow requires separate access. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/x509_workload_identity.erl").
+x509_workload_identity:run().
+```
+
+## Responses
+
+### background
+
+[background.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/background.erl) · Resume a raw background stream once and delete the stored response. Requires OPENAI_API_KEY. Stop at sequence 10 unless completion comes first. Resume with starting_after. An HTTP 200 can still contain an SSE error.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/responses/background.erl").
+background:run().
+```
+
+### background_streaming
+
+[background_streaming.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/background_streaming.erl) · Resume a structured background stream once and delete the stored response. Requires OPENAI_API_KEY. The structured helper filters earlier events locally. A recorded retrieval returned a server_error event after the first stream closed at sequence 10.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/responses/background_streaming.erl").
+background_streaming:run().
+```
+
+### multi_agent_streaming
+
+[multi_agent_streaming.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/multi_agent_streaming.erl) · Compare fictional proposals and label each agent's output. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/responses/multi_agent_streaming.erl").
+multi_agent_streaming:run().
+```
+
+### multi_agent_websocket
+
+[multi_agent_websocket.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/multi_agent_websocket.erl) · Compare fictional proposals and label each agent's output. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/responses/multi_agent_websocket.erl").
+multi_agent_websocket:run().
+```
+
+### responses_streaming
+
+[responses_streaming.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/responses_streaming.erl) · Print output text deltas as they arrive, then inspect the completed solution. Requires OPENAI_API_KEY and access to the selected model.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/responses/responses_streaming.erl").
+responses_streaming:run().
+```
+
+### streaming_tools
+
+[streaming_tools.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/streaming_tools.erl) · Parse a strict order query from streamed Responses output without running SQL. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/responses/streaming_tools.erl").
+streaming_tools:run().
+```
+
+### structured_outputs
+
+[structured_outputs.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/structured_outputs.erl) · Solve a linear equation with buffered structured Responses output. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/responses/structured_outputs.erl").
+structured_outputs:run().
+```
+
+### structured_outputs_tools
+
+[structured_outputs_tools.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/structured_outputs_tools.erl) · Parse a strict order query from buffered Responses output without running SQL. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/responses/structured_outputs_tools.erl").
+structured_outputs_tools:run().
+```
+
+### websocket
+
+[websocket.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/websocket.erl) · Run three linked inventory questions using local tool results on one socket. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/responses/websocket.erl").
+websocket:run().
+```
+
+## Realtime
+
+### azure_realtime
+
+[azure_realtime.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/realtime/azure_realtime.erl) · Send text to Azure Realtime until you enter q. Set AZURE_OPENAI_ENDPOINT, OPENAI_API_VERSION, AZURE_OPENAI_API_KEY and AZURE_OPENAI_DEPLOYMENT_NAME. Use a Realtime deployment. Type q to quit. The module shows the local WSS reply to `Hello`.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/realtime/azure_realtime.erl").
+azure_realtime:run().
+```
+
+### Interactive Realtime
+
+[realtime.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/realtime/realtime.erl) · Send text to Realtime until you enter q. Requires OPENAI_API_KEY and access to the selected model or resource. Enter a line and wait for the reply. Example input on separate lines was Say hello. and q. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/realtime/realtime.erl").
+realtime:run().
+```
+
+### speech
+
+[speech.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/realtime/speech.erl) · Write a mono WAV from Realtime speech without an audio device. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/realtime/speech.erl").
+speech:run().
+```
+
+## Live
+
+### audio_transcript
+
+[audio_transcript.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/live/audio_transcript.erl) · Send the mono WAV from speech:run/0 to Live and group transcript events. Requires OPENAI_API_KEY and access to the selected model or resource. Run speech first to create realtime.wav. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/live/audio_transcript.erl").
+audio_transcript:run().
+```
+
+## Browser
+
+### read_only
+
+[read_only.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/browser/read_only.erl) · Answer a visitor question using only three in-memory museum pages. Requires OPENAI_API_KEY and access to the selected model or resource. This uses the bundled reader-site.json with in-memory navigation and real model calls. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/browser/read_only.erl").
+read_only:run().
+```
+
+## SDK
 
 [API.md](../docs/API.md) covers direct resource operations and common SDK
 primitives. [Public helpers](../docs/HELPERS.md) covers structured parsing,
 stream accumulation, Page folds, Body file/lifetime adapters, polling and uploads.
 
 Run commands from the **checkout root**, with the repository-supported Erlang/OTP,
-`erl`, `erlc` and `./rebar3` available. `mkdir -p` creates the working/output
+`erl`, `erlc` and `rebar3` available. `mkdir -p` creates the working/output
 directories before `erlc` writes compiled modules or the commands write files;
 it also creates parent directories such as `_checkout/tmp`.
 Local HTTPS/WSS fixtures generate test certificates and keys with Erlang/OTP
@@ -26,9 +522,9 @@ For copies, use `openai:copy(Client, #{protocols => [http, http2]})`. WSS requir
 `http`, and trusted HTTP adapters currently require `[http]`; see
 [transport selection](../docs/API.md#transport-extensions).
 
-## Example catalogue
+### Local example catalogue
 
-Start with [Client lifecycle](#client-lifecycle): `api_key:run/0` needs no server
+Start with [Client lifecycle](#client-lifecycle): [api_key:run/0](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/api_key.erl) needs no server
 or real key. For a first real request use the [README usage](../README.md#usage).
 The commands below run from the repository checkout root. Fixture scenarios need
 this checkout, its test profile and repository test data; they are not standalone
@@ -37,42 +533,44 @@ and any additional prerequisites. Real endpoints require explicit configuration.
 
 | Task | Module(s) | Local / API | Prerequisites | Run command |
 |---|---|---|---|---|
-| Run the same Chat prompt across servers and gateways | [local_inference.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/local_inference.erl) | Local HTTP | One configured server or gateway and a loaded chat model | [Run](#local-servers-and-gateways) |
-| Local inference | [ollama.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/ollama.erl) | Local HTTP | Ollama and two local models | [Run](#local-ollama) |
-| Client configuration (start here) | [api_key.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/api_key.erl), [api_key_provider.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/api_key_provider.erl) | Local; no HTTP | None | [Run](#client-lifecycle) |
-| Organization administration | [admin_organization.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/admin_organization.erl) | Local public API fixture | Test profile/Cowboy | [Run](#organization-administration) |
-| Platform resources | [platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/platform_resources.erl) | Local public API fixture | Test profile/Cowboy | [Run](#platform-resources) |
-| Vector stores | [vector_stores.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/vector_stores.erl) | Local public API fixture | Test profile/Cowboy | [Run](#vector-stores) |
-| Audio, images and uploads | [audio_media.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/audio_media.erl), [images_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/images_stream.erl), [uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/uploads_chunked.erl) | Local public API fixture | Test profile/repository media data | [Run](#media-resources) |
-| Capture/WAV upload and speech playback | `audio_http_sources.erl` | Local public API/TLS fixture; synthetic audio callbacks | Current checkout/test profile/Cowboy; no device | [Run](#local-audio-http-roundtrip) |
-| Structured parsing | [structured_parse.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/structured_parse.erl) | Local public API fixture | Test profile/Cowboy | [Run](#buffered-structured-parsing) |
-| Files, Models, Embeddings, Moderations | [basic_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/basic_resources.erl) | Local public API fixture | Test profile/Cowboy | [Run](#basic-resources) |
-| Multipart sources | [multipart_upload.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/multipart_upload.erl) | Local public API fixture | Test profile/repository data | [Run](#multipart-upload) |
-| Lazy pagination | [pagination.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/pagination.erl) | Local public API fixture | Test profile/Cowboy | [Run](#pagination) |
-| HTTP body reads/files | [http_body.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/http_body.erl) | Local public API fixture | Test profile/writable output directory | [Run](#lazy-http-body) |
-| Chat and typed streams | [chat_completions.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/chat_completions.erl), [chat_completions_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/chat_completions_stream.erl) | Local public API fixture | Test profile/Cowboy | [Run](#chat-completions) |
-| Responses SSE | [responses_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses_stream.erl) | Local public API fixture | Test profile/Cowboy | [Run](#responses-sse) |
-| Webhook signatures | [webhook_signature.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/webhook_signature.erl) | Local; no HTTP | None | [Run](#local-webhook-verification) |
-| Raw WSS | [realtime_raw.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/realtime_raw.erl) | Local public API fixture | Test profile/TLS fixture | [Run](#local-raw-realtime-wss) |
-| Typed WSS, Responses lane and transcript display | `websocket_workflows.erl` | Local public API/TLS fixture; no inference/device | Current checkout/test profile/Cowboy | [Run](#local-typed-websocket-workflows) |
-| Credential providers | [providers.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/providers.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-provider-and-subject-authentication) |
-| Azure/legacy Bedrock adapters | `providers:run_clients/2` | Local public API fixture | Current checkout/test profile/Cowboy | [Run](#provider-client-adapters) |
-| X.509 and Google file flow | [workload_identity.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/workload_identity.erl) | Local constructors/fixture | Test profile; generated test PEMs | [Run](#local-protected-x509-and-google-file-flow) |
-| Sequential/concurrent requests | [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/public_requests.erl) | Local public API fixture | Test profile/Cowboy | [Run](#sequential-and-concurrent-public-requests) |
-| Stored Responses | [responses_create.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses_create.erl) | Local public API fixture | Test profile/Cowboy | [Run](#stored-responses-lifecycle) |
-| Load your own TLS files (optional) | [api_key.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/api_key.erl) | Local; no HTTP | Client lifecycle build steps and your three PEM paths | [Run](#using-your-own-pem-files) |
-| Admin request security | [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/public_requests.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-admin-security) |
-| Count, compact, cancel | [response_operations.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/response_operations.erl) | Local public API fixture | Test profile/Cowboy | [Run](#count-compaction-and-background-cancellation) |
-| Agents workflows | `agents.erl` | Local public API fixture | Test profile and repository reference data | [Run](#agents-workflows) |
+| Run the same Chat prompt across servers and gateways | [local_inference.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/local_inference.erl) | Local HTTP | One configured server or gateway and a loaded chat model | [Run](#local-servers-and-gateways) |
+| Local inference | [ollama.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/ollama.erl) | Local HTTP | Ollama and two local models | [Run](#local-ollama) |
+| Client configuration (start here) | [api_key.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/api_key.erl), [api_key_provider.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/api_key_provider.erl) | Local; no HTTP | None | [Run](#client-lifecycle) |
+| Organization administration | [admin_organization.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/admin_organization.erl) | Local public API fixture | Test profile/Cowboy | [Run](#organization-administration) |
+| Platform resources | [platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/platform_resources.erl) | Local public API fixture | Test profile/Cowboy | [Run](#platform-resources) |
+| Vector stores | [vector_stores.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/vector_stores.erl) | Local public API fixture | Test profile/Cowboy | [Run](#vector-stores) |
+| Audio, images and uploads | [audio_media.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/audio_media.erl), [images_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/images_stream.erl), [uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/uploads_chunked.erl) | Local public API fixture | Test profile/repository media data | [Run](#media-resources) |
+| Capture/WAV upload and speech playback | [audio_http_sources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/audio_http_sources.erl) | Local public API/TLS fixture; synthetic audio callbacks | Current checkout/test profile/Cowboy; no device | [Run](#local-audio-http-roundtrip) |
+| Structured parsing | [structured_parse.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/structured_parse.erl) | Local public API fixture | Test profile/Cowboy | [Run](#buffered-structured-parsing) |
+| Files, Models, Embeddings, Moderations | [basic_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/basic_resources.erl) | Local public API fixture | Test profile/Cowboy | [Run](#basic-resources) |
+| Multipart sources | [multipart_upload.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/multipart_upload.erl) | Local public API fixture | Test profile/repository data | [Run](#multipart-upload) |
+| Lazy pagination | [pagination.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/pagination.erl) | Local public API fixture | Test profile/Cowboy | [Run](#pagination) |
+| HTTP body reads/files | [http_body.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/http_body.erl) | Local public API fixture | Test profile/writable output directory | [Run](#lazy-http-body) |
+| Chat and typed streams | [chat_completions.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/chat_completions.erl), [chat_completions_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/chat_completions_stream.erl) | Local public API fixture | Test profile/Cowboy | [Run](#chat-completions) |
+| Responses SSE | [responses_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/responses_stream.erl) | Local public API fixture | Test profile/Cowboy | [Run](#responses-sse) |
+| Webhook signatures | [webhook_signature.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/webhook_signature.erl) | Local; no HTTP | None | [Run](#local-webhook-verification) |
+| Raw WSS | [realtime_raw.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/realtime_raw.erl) | Local public API fixture | Test profile/TLS fixture | [Run](#local-raw-realtime-wss) |
+| Typed WSS, Responses lane and transcript display | [websocket_workflows.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/websocket_workflows.erl) | Local public API/TLS fixture; no inference/device | Current checkout/test profile/Cowboy | [Run](#local-typed-websocket-workflows) |
+| Credential providers | [providers.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/providers.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-provider-and-subject-authentication) |
+| Azure/legacy Bedrock adapters | [providers:run_clients/2](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/providers.erl) | Local public API fixture | Current checkout/test profile/Cowboy | [Run](#provider-client-adapters) |
+| X.509 and Google file flow | [workload_identity.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/workload_identity.erl) | Local constructors/fixture | Test profile; generated test PEMs | [Run](#local-protected-x509-and-google-file-flow) |
+| Sequential/concurrent requests | [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/public_requests.erl) | Local public API fixture | Test profile/Cowboy | [Run](#sequential-and-concurrent-public-requests) |
+| Stored Responses | [responses_create.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/responses_create.erl) | Local public API fixture | Test profile/Cowboy | [Run](#stored-responses-lifecycle) |
+| Load your own TLS files (optional) | [api_key.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/api_key.erl) | Local; no HTTP | Client lifecycle build steps and your three PEM paths | [Run](#using-your-own-pem-files) |
+| Admin request security | [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/public_requests.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-admin-security) |
+| Count, compact, cancel | [response_operations.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/response_operations.erl) | Local public API fixture | Test profile/Cowboy | [Run](#count-compaction-and-background-cancellation) |
+| Agents workflows | [agents.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/agents.erl) | Local public API fixture | Test profile and repository reference data | [Run](#agents-workflows) |
+| Browser callbacks | [browser_callbacks.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/browser_callbacks.erl) | Local callback driver | No browser or credentials | [Run](#browser-callbacks) |
+| Capture and playback | [audio_callbacks.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/audio_callbacks.erl) | Synthetic audio callbacks | No audio device | [Run](#application-audio-callbacks) |
 
-## Local servers and gateways
+### Local servers and gateways
 
-Follow the [integration guides](../docs/integrations/overview.md) to start a server on the same private Docker network as Erlang. Compile [local_inference.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/local_inference.erl) from the repository root.
+Follow the [integration guides](../docs/integrations/overview.md) to start a server on the same private Docker network as Erlang. Compile [local_inference.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/local_inference.erl) from the repository root.
 
 ```sh
-./rebar3 compile
+rebar3 compile
 mkdir -p _checkout/tmp/local
-erlc -Werror -o _checkout/tmp/local examples/local_inference.erl
+erlc -Werror -o _checkout/tmp/local examples/sdk/local_inference.erl
 erl -pa _checkout/tmp/local _build/default/lib/*/ebin
 ```
 
@@ -100,14 +598,14 @@ local_inference:ask(<<"http://studio:1234/v1">>, <<"local-chat">>).
 
 The Chat prompt returned `<<"4">>` on all six routes with Qwen2.5 0.5B. The example uses a placeholder key, disables retries and closes the client even on failure.
 
-## Local Ollama
+### Local Ollama
 
 Start Ollama and [pull the two models](../docs/integrations/ollama.md#prerequisites). The example uses the placeholder `ollama` and defaults to `http://localhost:11434/v1`. For a separate container on the same private network, set `OLLAMA_BASE_URL=http://ollama:11434/v1` before starting Erlang, replacing `ollama` with the server's service name. Use a trusted endpoint because HTTP exposes prompts and responses.
 
 ```sh
 rebar3 compile
 mkdir -p _checkout/tmp/ollama
-erlc -Werror -o _checkout/tmp/ollama examples/ollama.erl
+erlc -Werror -o _checkout/tmp/ollama examples/sdk/ollama.erl
 erl -pa _checkout/tmp/ollama _build/default/lib/*/ebin
 ```
 
@@ -124,9 +622,9 @@ ollama:embeddings().
 
 With Ollama 0.40.26 the server listed `all-minilm:22m` and `qwen2.5:0.5b`. Chat, Responses and Legacy Completions returned `<<"4">>`. Streaming printed `4` and returned `ok`. The embedding vector had 384 elements.
 
-## Local typed WebSocket workflows
+### Local typed WebSocket workflows
 
-`websocket_workflows.erl` uses the public typed Realtime builder, a Responses
+[websocket_workflows.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/websocket_workflows.erl) uses the public typed Realtime builder, a Responses
 session/lane and timed Live display grouper against local Cowboy with generated
 OTP TLS certificates. No real credentials, cloud requests, devices or model
 inference are used. Requires the current checkout and test profile. All owned
@@ -134,9 +632,9 @@ connections, groupers, sessions and fixtures close in `after`; compiled example
 BEAM remains under `_checkout/tmp/websocket-example`.
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/websocket-example
-erlc -Werror -o _checkout/tmp/websocket-example examples/websocket_workflows.erl
+erlc -Werror -o _checkout/tmp/websocket-example examples/sdk/websocket_workflows.erl
 erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
   _checkout/tmp/websocket-example -eval '
 ok = websocket_workflows:run_local(),
@@ -147,17 +645,17 @@ halt().
 See [protocol API](../docs/API.md#typed-websocket-protocols) and
 [workflows/lifecycle](../docs/HELPERS.md#websocket-workflows).
 
-## Organization administration
+### Organization administration
 
-[admin_organization.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/admin_organization.erl) uses fake credentials and controlled
+[admin_organization.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/admin_organization.erl) uses fake credentials and controlled
 local Cowboy: own Group create/rename/readback/delete/404, next-cursor Pages,
 preexisting read-only composite binding and a usage Body parsed after `openai:close/1`
 and finally released. It reads no admin key and makes no real grants/org changes.
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/admin-example
-erlc -Werror -o _checkout/tmp/admin-example examples/admin_organization.erl
+erlc -Werror -o _checkout/tmp/admin-example examples/sdk/admin_organization.erl
 erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
   _checkout/tmp/admin-example -eval '
 ok = admin_organization:run_local(),
@@ -165,9 +663,9 @@ halt().
 '
 ```
 
-## Platform resources
+### Platform resources
 
-[platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/platform_resources.erl) uses public Conversation/Page,
+[platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/platform_resources.erl) uses public Conversation/Page,
 repeated raw parse and Container binary Body APIs against local trusted Cowboy.
 It creates no remote objects. Run it with fake credentials:
 
@@ -175,9 +673,9 @@ It creates no remote objects. Run it with fake credentials:
 <summary>Local setup and run command</summary>
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/platform-example
-erlc -Werror -o _checkout/tmp/platform-example examples/platform_resources.erl
+erlc -Werror -o _checkout/tmp/platform-example examples/sdk/platform_resources.erl
 erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
   _checkout/tmp/platform-example -eval '
 {ok, _} = application:ensure_all_started(cowboy),
@@ -226,9 +724,9 @@ halt().
 
 </details>
 
-## Vector stores
+### Vector stores
 
-[vector_stores.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/vector_stores.erl) demonstrates a Page, repeated raw parse,
+[vector_stores.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/vector_stores.erl) demonstrates a Page, repeated raw parse,
 metadata and a search Body retained after `openai:close/1` and released in `after`.
 Upload helpers validate parent IDs before opening the source and preserve the
 calling process's application messages/monitors. Keep acknowledged File IDs from
@@ -239,9 +737,9 @@ Run against local Cowboy with fake credentials; it does not create remote object
 <summary>Local setup and run command</summary>
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/vector-example
-erlc -Werror -o _checkout/tmp/vector-example examples/vector_stores.erl
+erlc -Werror -o _checkout/tmp/vector-example examples/sdk/vector_stores.erl
 erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
   _checkout/tmp/vector-example -eval '
 {ok, _} = application:ensure_all_started(cowboy),
@@ -285,10 +783,10 @@ halt().
 
 </details>
 
-## Media resources
+### Media resources
 
-[audio_media.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/audio_media.erl), [images_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/images_stream.erl),
-[uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/uploads_chunked.erl) use only
+[audio_media.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/audio_media.erl), [images_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/images_stream.erl),
+[uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/uploads_chunked.erl) use only
 public resources, a fake key and a local trusted Cowboy fixture. Audio records and voice consent are not fabricated for
 real service use. Raw binary parse is repeatable; SSE raw parse shares one cursor;
 Body is always released, streams closed, and Client closed after operations.
@@ -299,9 +797,9 @@ Run all three locally (no real API requests):
 <summary>Local setup and run command</summary>
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/media-examples
-erlc -Werror -o _checkout/tmp/media-examples examples/audio_media.erl examples/images_stream.erl examples/uploads_chunked.erl
+erlc -Werror -o _checkout/tmp/media-examples examples/sdk/audio_media.erl examples/sdk/images_stream.erl examples/sdk/uploads_chunked.erl
 erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
   _checkout/tmp/media-examples -eval '
 {ok, _} = application:ensure_all_started(cowboy),
@@ -375,9 +873,9 @@ See [API](../docs/API.md#media-resources) and
 chunked helper is covered by public CT; it has no automatic remote cancel on
 failure. The low-level example retains IDs for explicit cleanup attempts.
 
-## Buffered structured parsing
+### Buffered structured parsing
 
-[structured_parse.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/structured_parse.erl) shows normal Chat, beta lazy Body
+[structured_parse.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/structured_parse.erl) shows normal Chat, beta lazy Body
 and Responses parsed-raw with explicit schema/application validation, separate
 derived values and repeated cached parse. New parsed-raw returns Body: release
 it in try/after. It never executes tools. Run this local fake-key example:
@@ -386,9 +884,9 @@ it in try/after. It never executes tools. Run this local fake-key example:
 <summary>Local setup and run command</summary>
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/structured_parse.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/sdk/structured_parse.erl
 erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
   _checkout/tmp/client-examples -eval '
 {ok, _} = application:ensure_all_started(cowboy),
@@ -440,9 +938,9 @@ halt().
 See [parsing helpers](../docs/HELPERS.md#buffered-structured-parsing) and
 [cache/validation contracts](../docs/CONTRACTS.md#structured-parsing).
 
-## Basic resources
+### Basic resources
 
-[basic_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/basic_resources.erl) runs read-only Models, a tiny embedding,
+[basic_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/basic_resources.erl) runs read-only Models, a tiny embedding,
 harmless moderation and an owned Files lifecycle using public resource methods.
 It shows explicit native map serialization, repeatable raw parse and a Body file
 download. The recipe below uses a fake key and controlled Cowboy only; it is not
@@ -452,9 +950,9 @@ a cloud smoke and never deletes a model or submits a batch.
 <summary>Local setup and run command</summary>
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/basic_resources.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/sdk/basic_resources.erl
 OPENAI_CUSTOM_HEADERS='' ERL_CRASH_DUMP_SECONDS=0 erl -noshell -pa _build/test/lib/*/ebin \
   -pa _build/test/lib/openai/test _checkout/tmp/client-examples -eval '
 {ok, _} = application:ensure_all_started(cowboy),
@@ -523,9 +1021,9 @@ halt().
 
 </details>
 
-## Multipart upload
+### Multipart upload
 
-[multipart_upload.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/multipart_upload.erl) sends an SDK-owned file through
+[multipart_upload.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/multipart_upload.erl) sends an SDK-owned file through
 `openai:post/3`, parses the raw JSON twice, then confirms DELETE and GET404.
 It also provides `producer/1`, an explicit callback/reset/close alternative.
 The example uses a fake key and the local fixture through the generic Client;
@@ -537,9 +1035,9 @@ Run from the repository root on OTP27+:
 <summary>Local setup and run command</summary>
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/multipart_upload.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/sdk/multipart_upload.erl
 OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
   -pa _build/test/lib/openai/test _checkout/tmp/client-examples -eval '
 {ok, _} = application:ensure_all_started(cowboy),
@@ -588,9 +1086,9 @@ halt().
 
 </details>
 
-## Pagination
+### Pagination
 
-[pagination.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/pagination.erl) uses public Chat list/next Page calls, an early
+[pagination.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/pagination.erl) uses public Chat list/next Page calls, an early
 item fold and repeated raw parse without HTTP replay. This local example uses
 two synthetic pages and a fake key; it does not create or modify stored objects.
 Its metadata and items remain ordinary immutable values. No tool/framework is required.
@@ -601,9 +1099,9 @@ Run from the repository root on OTP 27+:
 <summary>Local setup and run command</summary>
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/pagination.erl test/openai_https_fixture.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/sdk/pagination.erl test/openai_https_fixture.erl
 OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
   -pa _checkout/tmp/client-examples -eval '
 {ok, _} = application:ensure_all_started(cowboy),
@@ -654,9 +1152,9 @@ halt().
 See [Page API](../docs/API.md#pagination-and-list-resources) and
 [pagination rules](../docs/CONTRACTS.md#pagination).
 
-## Lazy HTTP body
+### Lazy HTTP body
 
-`http_body:run/3` shows cached read/parse, line iteration, decoded file writing,
+[http_body:run/3](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/http_body.erl) shows cached read/parse, line iteration, decoded file writing,
 Page values after release and an early byte fold. Only public API, fake key,
 local synthetic JSON; no OpenAI calls. Run from the repository root:
 
@@ -664,9 +1162,9 @@ local synthetic JSON; no OpenAI calls. Run from the repository root:
 <summary>Local setup and run command</summary>
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/http_body.erl test/openai_https_fixture.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/sdk/http_body.erl test/openai_https_fixture.erl
 OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
   -pa _checkout/tmp/client-examples -eval '
 {ok, _} = application:ensure_all_started(cowboy),
@@ -718,11 +1216,11 @@ halt().
 See [Body API](../docs/API.md#lazy-http-bodies) and
 [ownership/cache rules](../docs/CONTRACTS.md#body-cache-close-and-release).
 
-## Chat Completions
+### Chat Completions
 
-`chat_completions:run/2` demonstrates public create/retrieve/update/delete against
+[chat_completions:run/2](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/chat_completions.erl) demonstrates public create/retrieve/update/delete against
 a controlled local stored object. This fixture is not evidence that a real
-account stores Chat Completions. `chat_completions_stream:run/2` demonstrates
+account stores Chat Completions. [chat_completions_stream:run/2](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/chat_completions_stream.erl) demonstrates
 raw cursor identity, typed response_format and strict function arguments;
 callbacks validate values but no function is executed. The SSE fixtures are
 sanitized captures. Both examples use fake keys and close clients/cursors.
@@ -737,9 +1235,9 @@ Run from the repository root on OTP 27+; no external requests or paid generation
 <summary>Local setup and run command</summary>
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/chat_completions.erl examples/chat_completions_stream.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/sdk/chat_completions.erl examples/sdk/chat_completions_stream.erl
 erlc -Werror -o _checkout/tmp/client-examples test/openai_https_fixture.erl
 erl -noshell -pa _build/test/lib/*/ebin -pa _build/test/lib/openai/test \
   -pa _checkout/tmp/client-examples -eval '
@@ -814,9 +1312,9 @@ See [Chat API](../docs/API.md#chat-completions) for signatures and result handli
 and [CONTRACTS](../docs/CONTRACTS.md#chat-and-media-streams) for
 partial JSON, validation and EOF distinctions.
 
-## Responses SSE
+### Responses SSE
 
-`responses_stream:run/2` makes four local public API requests: ordinary helper,
+[responses_stream:run/2](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/responses_stream.erl) makes four local public API requests: ordinary helper,
 raw stream with repeated parse of the same cursor, typed text_format with an
 application validator, and high-level retrieve with starting_after=5. The
 fixture supplies a pre-existing stored response and a keepalive preamble; no
@@ -827,9 +1325,9 @@ This command uses a fake key, with no external requests or paid generations:
 <summary>Local setup and run command</summary>
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/responses_stream.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/sdk/responses_stream.erl
 erl -noshell -pa _build/test/lib/*/ebin -pa _build/test/lib/openai/test \
   -pa _checkout/tmp/client-examples -eval '
 {ok, _} = application:ensure_all_started(cowboy),
@@ -892,7 +1390,7 @@ fake keys and only public Client functions. Lifecycle examples make no network
 requests; the public request and Responses examples below contact only a local Cowboy fixture.
 No environment key is required. Each example closes its Client in `try/after`.
 
-## Local webhook verification
+### Local webhook verification
 
 The checkout example also exercises `openai_webhooks:unwrap/3` and retains
 original bytes in an immutable Response. It signs synthetic data locally;
@@ -906,27 +1404,27 @@ In an HTTP receiver, pass the original body bytes and received signature headers
 No JSON parse/re-encode is needed. See [API](../docs/API.md#webhooks).
 
 ```sh
-./rebar3 compile
+rebar3 compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/webhook_signature.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/sdk/webhook_signature.erl
 erl -noshell -pa _build/default/lib/*/ebin -pa _checkout/tmp/client-examples -s webhook_signature run -s init stop
 ```
 
-## Local raw Realtime WSS
+### Local raw Realtime WSS
 
 This uses the existing Cowboy HTTPS/WSS fixture, a fake model/key and its local
 CA. It performs raw text/binary echo, including after HTTP Client close, then
 closes the Connection. It does not contact OpenAI, parse typed events or generate
 content. [Public API](../docs/API.md#realtime-raw-wss),
-[example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/realtime_raw.erl).
+[example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/realtime_raw.erl).
 
 <details>
 <summary>Local setup and run command</summary>
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/realtime_raw.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/sdk/realtime_raw.erl
 erl -noshell -pa _build/test/lib/*/ebin -pa _build/test/lib/openai/test \
   -pa _checkout/tmp/client-examples -eval '
 {ok, _} = application:ensure_all_started(cowboy),
@@ -950,10 +1448,10 @@ halt().
 
 </details>
 
-## Local provider and subject authentication
+### Local provider and subject authentication
 
-[providers.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/providers.erl) uses supplied Vertex/Bedrock bearer and Bedrock
-SigV4 credentials. [workload_identity.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/workload_identity.erl) demonstrates
+[providers.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/providers.erl) uses supplied Vertex/Bedrock bearer and Bedrock
+SigV4 credentials. [workload_identity.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/workload_identity.erl) demonstrates
 deferred subject evaluation, explicit shared Auth, cached use, invalidation and
 independent Auth/Client close. All credentials, IDs, token responses and API data
 below are synthetic. This runs six local GETs and two local token-exchange POSTs;
@@ -964,9 +1462,9 @@ coverage is not demonstrated by these examples.
 <summary>Local setup and run command</summary>
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/providers.erl examples/workload_identity.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/sdk/providers.erl examples/sdk/workload_identity.erl
 OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
   -pa _checkout/tmp/client-examples -pa _build/test/lib/openai/test -eval '
 {ok, _} = application:ensure_all_started(openai),
@@ -1014,7 +1512,7 @@ halt().
 
 </details>
 
-## Provider client adapters
+### Provider client adapters
 
 This current-checkout example sends two local Responses requests, using
 `openai_azure:new/1` and `openai_bedrock:new/1`. It requires the repository test
@@ -1026,9 +1524,9 @@ generates the certificates with Erlang/OTP. The PEM is deleted in `after`;
 compiled example BEAM files remain in `_checkout/tmp/provider-client-example`.
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/provider-client-example
-erlc -Werror -o _checkout/tmp/provider-client-example examples/providers.erl
+erlc -Werror -o _checkout/tmp/provider-client-example examples/sdk/providers.erl
 OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
   _build/test/lib/openai/test _checkout/tmp/provider-client-example -eval '
 {ok, _} = application:ensure_all_started(openai),
@@ -1061,7 +1559,7 @@ halt().
 '
 ```
 
-## Local protected X.509 and Google file flow
+### Local protected X.509 and Google file flow
 
 This command uses the same Cowboy fixture and controlled CONNECT relay. Eight
 HTTP requests stay on loopback: X.509 exchange/API, Google service-account
@@ -1077,9 +1575,9 @@ request. These are local examples, not authentic cloud evidence.
 <summary>Local setup and run command</summary>
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/providers.erl examples/workload_identity.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/sdk/providers.erl examples/sdk/workload_identity.erl
 OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
   -pa _checkout/tmp/client-examples -pa _build/test/lib/openai/test -eval '
 {ok, _} = application:ensure_all_started(openai),
@@ -1229,23 +1727,23 @@ halt().
 
 </details>
 
-## Client lifecycle
+### Client lifecycle
 
 See also [local provider and subject authentication](#local-provider-and-subject-authentication).
 
 ```sh
-./rebar3 compile
+rebar3 compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/api_key.erl examples/api_key_provider.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/sdk/api_key.erl examples/sdk/api_key_provider.erl
 erl -noshell -pa _build/default/lib/*/ebin -pa _checkout/tmp/client-examples -s api_key run -s init stop
 erl -noshell -pa _build/default/lib/*/ebin -pa _checkout/tmp/client-examples -s api_key_provider run -s init stop
 ```
 
-If rebar3 is available only as a local executable, use `./rebar3 compile`.
+If rebar3 is available only as a local executable, use `rebar3 compile`.
 Compiled examples stay in the ignored directory; dependencies come from the
 existing rebar3 build.
 
-- [api_key.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/api_key.erl): supply a ready binary key, derive immutable options, and close
+- [api_key.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/api_key.erl): supply a ready binary key, derive immutable options, and close
   the shared context through the derived Client; repeated close is safe.
   It also sets a fake admin key and derives a replacement; these are values only,
   without credential evaluation or administration requests.
@@ -1265,12 +1763,12 @@ existing rebar3 build.
   the example makes no request and does not demonstrate expiry.
   It also sets `max_retries` and disables retries on the derived handle; actual
   attempt/replay behavior will be demonstrated with a public resource method.
-- [api_key_provider.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/api_key_provider.erl): supply a user callback. Creating
+- [api_key_provider.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/api_key_provider.erl): supply a user callback. Creating
   the Client does not evaluate it; this lifecycle-only example makes no request.
 
-## Sequential and concurrent public requests
+### Sequential and concurrent public requests
 
-[public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/public_requests.erl) makes five GETs against the existing
+[public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/public_requests.erl) makes five GETs against the existing
 local models fixture: sequential JSON, same-origin absolute generic/raw plus parse, a fake-key 401,
 and two concurrent successful GETs. It prints safe result summaries, waits for
 worker termination, and closes the shared Client afterwards, including on error.
@@ -1282,9 +1780,9 @@ Run from the project root:
 <summary>Local setup and run command</summary>
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/public_requests.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/sdk/public_requests.erl
 OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
   -pa _checkout/tmp/client-examples -pa _build/test/lib/openai/test -eval '
 {ok, _} = application:ensure_all_started(openai),
@@ -1311,9 +1809,9 @@ halt().
 
 See the [API reference](../docs/API.md) and [contracts](../docs/CONTRACTS.md).
 
-## Stored Responses lifecycle
+### Stored Responses lifecycle
 
-[responses_create.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses_create.erl) makes a local create, parsed/raw
+[responses_create.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/responses_create.erl) makes a local create, parsed/raw
 retrieve and raw delete/parse. Deletion is attempted in after even if retrieval
 fails, then Client is closed. A fake key/local CA and sanitized captured bodies
 are used; replay is not a new OpenAI generation. The stored ID is never printed.
@@ -1326,9 +1824,9 @@ unknown resource outcome; do not automatically repeat it or claim deletion.
 <summary>Local setup and run command</summary>
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/responses_create.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/sdk/responses_create.erl
 OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
   -pa _checkout/tmp/client-examples -pa _build/test/lib/openai/test -eval '
 {ok, _} = application:ensure_all_started(openai),
@@ -1382,7 +1880,7 @@ This command sends nothing to OpenAI. A real store=true POST can be billed and
 persists a response: HTTP Client close does not delete it. Streaming and other
 resource methods are not demonstrated.
 
-### Using your own PEM files
+#### Using your own PEM files
 
 This optional configuration-only example does **not** generate certificates.
 First perform the build and `erlc` steps in [Client lifecycle](#client-lifecycle),
@@ -1418,9 +1916,9 @@ halt().
 This loads and validates material and closes the Client. It makes no request;
 client-certificate acceptance by a server is covered by the local HTTPS tests.
 
-## Local admin security
+### Local admin security
 
-The existing [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/public_requests.erl) also exports `run_admin/2`:
+The existing [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/public_requests.erl) also exports `run_admin/2`:
 one generic public GET with explicit admin-only security. Both credentials are
 fake; the strict Cowboy scenario verifies the selected Authorization without
 printing it. This is not a live admin call, dedicated admin resource or Page API.
@@ -1429,9 +1927,9 @@ printing it. This is not a live admin call, dedicated admin resource or Page API
 <summary>Local setup and run command</summary>
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/public_requests.erl examples/api_key.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/sdk/public_requests.erl examples/sdk/api_key.erl
 OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
   -pa _checkout/tmp/client-examples -pa _build/test/lib/openai/test -eval '
 {ok, _} = application:ensure_all_started(openai),
@@ -1475,9 +1973,9 @@ halt().
 
 </details>
 
-## Count, compaction and background cancellation
+### Count, compaction and background cancellation
 
-[response_operations.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/response_operations.erl) uses public methods with a fake
+[response_operations.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/response_operations.erl) uses public methods with a fake
 key/local CA. It counts, parses raw CompactedResponse, creates a local background
 Response and requests server cancellation. It prints the actual state, then
 attempts deletion in `after` and closes Client. IDs/encrypted content are not
@@ -1487,9 +1985,9 @@ printed. This replay makes no OpenAI calls.
 <summary>Local setup and run command</summary>
 
 ```sh
-./rebar3 as test compile
+rebar3 as test compile
 mkdir -p _checkout/tmp/client-examples
-erlc -Werror -o _checkout/tmp/client-examples examples/response_operations.erl
+erlc -Werror -o _checkout/tmp/client-examples examples/sdk/response_operations.erl
 OPENAI_CUSTOM_HEADERS='' erl -noshell -pa _build/test/lib/*/ebin \
   -pa _checkout/tmp/client-examples -pa _build/test/lib/openai/test -eval '
 {ok, _} = application:ensure_all_started(openai),
@@ -1535,7 +2033,7 @@ halt().
 
 </details>
 
-## Fixture inputs and cleanup
+### Fixture inputs and cleanup
 
 Fixture commands require this checkout, the test profile's Cowboy dependencies,
 and the repository test helpers on the shown `-pa` paths. In particular,
@@ -1582,18 +2080,18 @@ leave files if setup fails before reaching its `after`, cleanup itself fails, or
 the VM is interrupted. Compiled `_build` artifacts also remain. Local teardown
 does not establish cloud cleanup; these fixture commands create no real API objects.
 
-## Agents workflows
+### Agents workflows
 
-`agents:run_local/0` uses the repository HTTPS fixture, fake credentials and saved
+[agents:run_local/0](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/agents.erl) uses the repository HTTPS fixture, fake credentials and saved
 offline reference event data. Run from the checkout root after test-profile compile;
-no cloud permission or API key is needed. `agents:run/2` instead requires a caller-owned
+no cloud permission or API key is needed. [agents:run/2](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/agents.erl) instead requires a caller-owned
 idle Agents session and can submit billable work; it is not run by the local command.
 Local close does not delete or cancel remote resources.
 
 ```sh
 mkdir -p _checkout/examples/agents
-./rebar3 as test compile
-erlc -Werror -o _checkout/examples/agents examples/agents.erl
+rebar3 as test compile
+erlc -Werror -o _checkout/examples/agents examples/sdk/agents.erl
 erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
     _checkout/examples/agents -eval 'ok = agents:run_local(), halt().'
 ```
@@ -1602,9 +2100,9 @@ Test certificates are generated in memory by the existing fixture; no manual PEM
 or OpenSSL step is required. Compiled example BEAM remains in `_checkout/examples/agents`.
 See [Agents helper contracts](../docs/HELPERS.md#agents-workflows).
 
-## Browser callbacks
+### Browser callbacks
 
-`browser_callbacks:run/0` is a standalone local callback example. It uses fake
+[browser_callbacks:run/0](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/browser_callbacks.erl) is a standalone local callback example. It uses fake
 credentials and a synthetic `state/0` callback: no browser, HTTP, script, device
 or file transfer runs. Commands are from the checkout root; compiled BEAM stays
 in the directory created below. The example closes its toolset and Client and
@@ -1612,17 +2110,17 @@ leaves application shutdown to the embedding caller.
 
 ```sh
 mkdir -p _checkout/examples/browser-callbacks
-./rebar3 compile
-erlc -Werror -o _checkout/examples/browser-callbacks examples/browser_callbacks.erl
+rebar3 compile
+erlc -Werror -o _checkout/examples/browser-callbacks examples/sdk/browser_callbacks.erl
 erl -noshell -pa _build/default/lib/*/ebin _checkout/examples/browser-callbacks \
     -eval 'Output = browser_callbacks:run(), io:format("~p~n", [Output]), halt().'
 ```
 
 See [Browser callback contracts](../docs/HELPERS.md#browser-callback-toolsets).
 
-## Application audio callbacks
+### Application audio callbacks
 
-The local module `examples/audio_callbacks.erl` captures two synthetic PCM16 frames,
+The local module `examples/sdk/audio_callbacks.erl` captures two synthetic PCM16 frames,
 encodes WAV and acknowledges padded float32 playback through application callbacks.
 It opens no device and makes no HTTP request. Run from the checkout root with the
 SDK compiled locally; no credentials or PEM files are needed:
@@ -1630,7 +2128,7 @@ SDK compiled locally; no credentials or PEM files are needed:
 ```sh
 mkdir -p _checkout/example-beam
 rebar3 compile
-erlc -Werror -o _checkout/example-beam examples/audio_callbacks.erl
+erlc -Werror -o _checkout/example-beam examples/sdk/audio_callbacks.erl
 erl -noshell -pa _build/default/lib/*/ebin _checkout/example-beam \
   -eval 'io:format("~p~n", [audio_callbacks:run()]), halt().'
 ```
@@ -1640,9 +2138,9 @@ The example releases both handles and the Client. Its compiled BEAM remains in
 the [application-driver contract](../docs/API.md#audio-application-drivers),
 not native microphone/speaker integration.
 
-## Local audio HTTP roundtrip
+### Local audio HTTP roundtrip
 
-`audio_http_sources:run/0` records two synthetic PCM frames, uploads the WAV tuple
+[audio_http_sources:run/0](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/audio_http_sources.erl) records two synthetic PCM frames, uploads the WAV tuple
 through the public transcription API and plays public speech normal/raw/Body
 results through the public audio API. Four HTTPS requests go only to the local
 fixture with fake credentials. This needs the checkout and test profile, not a
@@ -1651,8 +2149,8 @@ Erlang/OTP in memory; no PEM input or OpenSSL preparation is needed.
 
 ```sh
 mkdir -p _checkout/examples/audio-http
-./rebar3 as test compile
-erlc -Werror -o _checkout/examples/audio-http examples/audio_http_sources.erl
+rebar3 as test compile
+erlc -Werror -o _checkout/examples/audio-http examples/sdk/audio_http_sources.erl
 erl -noshell -pa _build/test/lib/*/ebin _build/test/lib/openai/test \
     _checkout/examples/audio-http \
     -eval 'Result = audio_http_sources:run(), io:format("~p~n", [Result]), ok = application:stop(cowboy), ok = application:stop(openai), halt().'
@@ -1662,3 +2160,52 @@ The example closes audio handles, releases its Body and closes the Client and
 fixture listener. No audio or PEM file is written; only the compiled example
 BEAM remains in `_checkout/examples/audio-http`. These are local integration
 results; native microphone/speaker and cloud E2E remain separate.
+
+### embeddings
+
+[embeddings.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/embeddings.erl) · Embed two short inputs and check the vector dimensions. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/sdk/embeddings.erl").
+embeddings:run().
+```
+
+### image_understanding
+
+[image_understanding.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/image_understanding.erl) · Describe the PNG produced by picture:run/0. Requires OPENAI_API_KEY and access to the selected model or resource. Generate picture.png with picture first. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/sdk/image_understanding.erl").
+image_understanding:run().
+```
+
+### synthesize
+
+[synthesize.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/synthesize.erl) · Create a short AI-generated WAV sample for transcription. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/sdk/synthesize.erl").
+synthesize:run().
+```
+
+### tool_result
+
+[tool_result.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/tool_result.erl) · Return a simulated weather observation for the exact requested call ID. Requires OPENAI_API_KEY and access to the selected model or resource. See the source for recorded output.
+
+```erlang
+{ok, _} = application:ensure_all_started(openai).
+c("examples/sdk/tool_result.erl").
+tool_result:run().
+```
+
+## Planned examples
+
+| Python | Erlang module | Purpose | Missing requirement |
+|---|---|---|---|
+| [browser-use-demo/runner.py](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/examples/browser-use-demo/runner.py) | `browser_use_demo` | Book through a browser UI | Requires a browser driver and the interactive booking application. |
+| [computer-desktop/run.py](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/examples/computer-desktop/run.py) | `computer_desktop` | Control a guest desktop | Requires an isolated guest and desktop driver. |
+| [responses/client_side_video_understanding/__main__.py](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/examples/responses/client_side_video_understanding/__main__.py) | `client_side_video_understanding` | Extract media for analysis | Requires a source video and local media decoding tools. |
+| [realtime/push_to_talk_app.py](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/examples/realtime/push_to_talk_app.py) | `push_to_talk_app` | Talk interactively | Requires microphone, playback driver and interactive terminal UI. |

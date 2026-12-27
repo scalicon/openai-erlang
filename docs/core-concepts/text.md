@@ -31,12 +31,16 @@ The answer opens in the requested voice. The rest is omitted.
 Aye, **mostly yes** — in JavaScript, semicolons are **optional** in many cases because of **Automatic Semicolon Insertion (ASI)**.
 ```
 
+## Runnable examples
+
+- [check_job_access.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/check_job_access.erl) — Verify a classification and its token usage before submitting more reviews
+
 ## Related guides
 
 - [Responses overview](../responses/overview.md)
 - [Streaming responses](../responses/streaming.md)
 - [Function calling](../tools/function-calling.md)
-- [responses_create.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses_create.erl)
+- [responses_create.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/responses_create.erl) — Local fixture
 
 ## Official documentation
 

@@ -84,6 +84,13 @@ For more than one tool, handle every requested call and validate permissions bef
 Next Tuesday you will befriend a baby otter.
 ```
 
+## Runnable examples
+
+- [tool_result.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/tool_result.erl) — Return a simulated weather reading to the model
+- [parsing_tools.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/parsing_tools.erl) — Parse a Chat tool call without running SQL
+- [structured_outputs_tools.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/structured_outputs_tools.erl) — Parse a Responses tool call
+- [streaming_tools.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/streaming_tools.erl) — Collect a streamed tool call
+
 ## Related guides
 
 - [Responses overview](../responses/overview.md)

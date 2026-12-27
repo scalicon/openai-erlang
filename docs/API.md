@@ -1,6 +1,6 @@
 # Public API reference
 
-For practical examples, see the [SDK guides](README.md).
+See the [SDK guides](README.md) and [example catalogue](../examples/README.md#example-catalogue). Start with [Chat Completions](../examples/README.md#demo) or [Responses](../examples/README.md#responses).
 
 - [Agents, ChatKit and Beta Responses](#agents-chatkit-and-beta-responses)
 - [Pinned Python → Erlang API mapping](PYTHON-ERLANG-API-MAPPING.md)
@@ -340,7 +340,7 @@ session null/present uses multipart. The encoder owns Content-Type; extra Accept
 overrides the endpoint default. No WebRTC engine, SIP call creation, NIF or automatic
 session connection is provided. Secret values are sensitive: do not print them.
 
-See [platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/platform_resources.erl) for a runnable local
+See [platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/platform_resources.erl) for a runnable local
 example and [Platform contracts](CONTRACTS.md#resource-specific-behavior) for lifecycle,
 schema coverage and cleanup responsibilities.
 
@@ -541,7 +541,7 @@ example, not a request automatically run by the SDK.
 Handle results with `case`, including `authentication_error`, `rate_limit`,
 status/transport/timeout errors; inspect safe `kind`/`status` rather than logging
 the entire Error. See [errors](#error-values), [contracts](CONTRACTS.md#requests-urls-and-transport-security)
-and the runnable sequential/concurrent [example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/public_requests.erl).
+and the runnable sequential/concurrent [example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/public_requests.erl).
 
 ### Multipart and upload sources
 
@@ -588,7 +588,7 @@ Local source failures use `upload_source_failed`; unconfirmed close/cleanup uses
 The multipart selector can encode a form without files; it cannot be combined
 with raw `body`. Use a suitable raw Content-Type for a raw source.
 See [ownership, framing, replay and differences](CONTRACTS.md#multipart-sources-and-replay)
-and the [local runnable example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/multipart_upload.erl).
+and the [local runnable example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/multipart_upload.erl).
 Python counterparts: pinned [file conversion](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/src/openai/_files.py)
 and [Client replay/building](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/src/openai/_base_client.py).
 
@@ -645,7 +645,7 @@ instead return a binary or JSON-native value. All methods can return
 Response retaining entity bytes/metadata and repeatable parse; `{body,M}` returns
 an [HTTP Body](#lazy-http-bodies), not SSE. Materialized values survive close/release.
 See [detailed contracts](CONTRACTS.md#resource-specific-behavior) and the runnable
-[local example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/basic_resources.erl).
+[local example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/basic_resources.erl).
 
 ### Embeddings
 
@@ -821,7 +821,7 @@ Client close. Non-2xx statuses are classified after retries, subject to the
 selected path's limits described above; the limits are not uniform across modes.
 The `body` and `raw_body` keys in the error map remain separate. A successful HTTP response whose
 Response status is `failed` or `incomplete` remains `{ok, Response}`. Handle errors
-with `case` as in the [runnable local example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses_create.erl).
+with `case` as in the [runnable local example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/responses_create.erl).
 
 The named `stream => true` returns a pull cursor instead
 of a buffered Response. `{raw,responses}` preserves opening metadata and
@@ -937,7 +937,7 @@ Metadata = openai_response:metadata(RawDeleteResponse),
 ```
 
 Server deletion is distinct from `openai:close/1`, which closes local HTTP
-resources. The [local lifecycle example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses_create.erl) attempts
+resources. The [local lifecycle example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/responses_create.erl) attempts
 deletion in `after`, then closes Client; a failed delete is not successful cleanup.
 Python counterparts: [retrieve/delete and raw wrappers](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/src/openai/resources/responses/responses.py#L1649),
 [query types](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/src/openai/types/responses/response_retrieve_params.py).
@@ -1244,7 +1244,7 @@ The ordinary helper sets canonical `X-Stainless-Raw-Response: stream`.
 Request-only `body_limits => #{raw_bytes=>ByteLimit, decoded_bytes=>ByteLimit,line_bytes=>ByteLimit}` is
 optional; each field defaults to unbounded (`null`/`undefined`), zero permits
 zero bytes. No new timeout defaults. Full read/text/json/parse intentionally
-materialize data; iterators pull gradually. See [runnable local example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/http_body.erl).
+materialize data; iterators pull gradually. See [runnable local example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/http_body.erl).
 
 ## Realtime raw WSS
 
@@ -1329,7 +1329,7 @@ Typed `send/recv/parse_event`, handlers and the namespaces below use this same
 transport. Complete native-backend parity is not implied. Python counterparts:
 [`RealtimeConnection`](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/src/openai/resources/realtime/realtime.py#L762),
 [`send_raw/close`](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/src/openai/_websocket_connection.py#L250).
-Use the [runnable local echo example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/realtime_raw.erl) with the
+Use the [runnable local echo example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/realtime_raw.erl) with the
 [commands](../examples/README.md#local-raw-realtime-wss) to exercise this subset
 without contacting OpenAI.
 
@@ -1367,7 +1367,7 @@ openai_webhooks:verify_signature(
 ).
 ```
 
-See the [runnable synthetic example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/webhook_signature.erl) and
+See the [runnable synthetic example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/webhook_signature.erl) and
 [detailed contract](CONTRACTS.md#webhook-verification).
 Python counterparts: synchronous `client.webhooks.verify_signature(...)` on both
 [`OpenAI` and `AsyncOpenAI`](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/src/openai/resources/webhooks/webhooks.py#L511).
@@ -1599,7 +1599,7 @@ Python counterparts: [`BaseModel.to_dict/to_json`](https://github.com/openai/ope
 [`Response.output_text`](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/src/openai/types/responses/response.py).
 See [value contracts](CONTRACTS.md#values-presence-and-serialization) for the
 descriptor boundary, JSON-native differences and raw modes. A runnable public
-request/Response example is available in [responses_create.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses_create.erl).
+request/Response example is available in [responses_create.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/responses_create.erl).
 
 ## Options
 
@@ -2188,7 +2188,7 @@ AsyncClient. A synchronous call waits for its result in the calling process.
 Concurrent requests run in separate Erlang processes sharing a Client as allowed
 by its lifecycle contract. A sync/async mapping records matching verified behavior,
 not two separate implementations. See the runnable
-[concurrent Client GET example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/public_requests.erl).
+[concurrent Client GET example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/public_requests.erl).
 
 ## Error values
 
@@ -2405,7 +2405,7 @@ See [vector-store upload and polling workflows](HELPERS.md#vector-store-workflow
 for create_and_poll, upload, upload_and_poll, poll and upload_summary.
 
 Batches require caller-owned input Files; examples do not create inference jobs automatically. See the runnable
-[local vector-store example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/vector_stores.erl) and detailed
+[local vector-store example](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/vector_stores.erl) and detailed
 [contracts](CONTRACTS.md#resource-specific-behavior).
 
 ## Agents, ChatKit and Beta Responses

@@ -32,7 +32,7 @@ If the task produces a chart, download it before deleting the container. The con
 - [Skills](skills.md)
 - [API · Platform resources](../API.md#platform-resources)
 - [CONTRACTS · Values, presence and serialization](../CONTRACTS.md#values-presence-and-serialization)
-- [platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/platform_resources.erl)
+- [platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/platform_resources.erl)
 
 ## Official documentation
 

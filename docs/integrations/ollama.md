@@ -19,7 +19,7 @@ ollama pull all-minilm:22m
 
 ## Configure the client
 
-To run all six calls, follow the [shell instructions](../../examples/README.md#local-ollama) for [ollama.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/ollama.erl). The example reads `OLLAMA_BASE_URL` for an optional endpoint override and disables retries. The SDK itself does not read that variable.
+To run all six calls, follow the [shell instructions](../../examples/README.md#local-ollama) for [ollama.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/ollama.erl). The example reads `OLLAMA_BASE_URL` for an optional endpoint override and disables retries. The SDK itself does not read that variable.
 
 Start the SDK and use a placeholder key. The entire request travels in plaintext. Never use a cloud key or send confidential inputs over an untrusted network.
 

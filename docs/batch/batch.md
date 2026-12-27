@@ -66,7 +66,7 @@ For each line, use `json:decode/1` and match by `custom_id` rather than position
 - [Error handling](../production/errors.md)
 - [API · Batches and vector stores](../API.md#batches-and-vector-stores)
 - [CONTRACTS · Resource-specific behavior](../CONTRACTS.md#resource-specific-behavior)
-- [basic_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/basic_resources.erl)
+- [basic_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/basic_resources.erl) — Upload a batch input file to a local fixture
 
 ## Official documentation
 

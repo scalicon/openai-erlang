@@ -30,7 +30,7 @@ These queries return the first page. Continue through all pages before reporting
 - [Authentication](../first-steps/credentials.md)
 - [API · Organization administration](../API.md#organization-administration)
 - [CONTRACTS · Authentication](../CONTRACTS.md#authentication)
-- [admin_organization.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/admin_organization.erl)
+- [admin_organization.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/admin_organization.erl)
 
 ## Official documentation
 

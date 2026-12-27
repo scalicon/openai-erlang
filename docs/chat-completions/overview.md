@@ -23,6 +23,12 @@ ask(Client, Question) ->
 
 For a normal answer, read `content` and include the assistant message before the next user message. If the message requests tools, validate the calls and supply their results with the correct tool call IDs. Inspect the finish reason for truncation. The separate Legacy Completions deprecation does not apply to Chat Completions.
 
+## Runnable examples
+
+- [demo.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/demo.erl) — Compare buffered and streamed Chat responses
+- [module_client.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/module_client.erl) — Set a default header on a client
+- [parsing.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/parsing.erl) — Parse a structured Chat completion
+
 ## Related guides
 
 - [Streaming and parsing](streaming.md)
@@ -30,7 +36,7 @@ For a normal answer, read `content` and include the assistant message before the
 - [Bifrost](../integrations/bifrost.md)
 - [API · Chat Completions](../API.md#chat-completions)
 - [CONTRACTS · Values, presence and serialization](../CONTRACTS.md#values-presence-and-serialization)
-- [chat_completions.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/chat_completions.erl)
+- [chat_completions.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/chat_completions.erl) — Local fixture
 
 ## Official documentation
 

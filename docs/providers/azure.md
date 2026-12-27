@@ -27,6 +27,12 @@ ask(Endpoint, Version, Key, Deployment, Question) ->
 
 For deployment-specific operations the Azure client builds the deployment path and supplies `api-version`. To target one deployment consistently, configure `azure_deployment` at construction. Do not add a second deployment segment to the URL. For Microsoft Entra access use an Azure AD token or token provider instead of the key. The Azure client rejects non-null `workload_identity`. See [provider options](../API.md#azure-and-legacy-bedrock-clients).
 
+## Runnable examples
+
+- [azure.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/azure.erl) — Compare model and deployment routing
+- [azure_ad.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/azure_ad.erl) — Supply an Azure AD token
+- [azure_realtime.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/realtime/azure_realtime.erl) — Open a Realtime deployment
+
 ## Related guides
 
 - [Workload identity](workload.md)
@@ -34,7 +40,7 @@ For deployment-specific operations the Azure client builds the deployment path a
 - [API · HTTP providers](../API.md#http-providers)
 - [CONTRACTS · Authentication](../CONTRACTS.md#authentication)
 
-- [providers.erl · configure provider clients](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/providers.erl)
+- [providers.erl · configure provider clients](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/providers.erl)
 
 ## Official documentation
 

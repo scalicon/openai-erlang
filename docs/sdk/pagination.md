@@ -31,7 +31,7 @@ Reading the current page is local. Fetching the next page uses the original clie
 - [Files and uploads](../files-and-retrieval/files.md)
 - [API · Pagination and list resources](../API.md#pagination-and-list-resources)
 - [CONTRACTS · Pagination](../CONTRACTS.md#pagination)
-- [pagination.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/pagination.erl)
+- [pagination.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/pagination.erl)
 
 ## Official documentation
 

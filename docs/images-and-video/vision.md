@@ -28,6 +28,10 @@ describe(Client, Jpeg) ->
 
 For a short clip, extract representative frames in your application and add each as its own image part in chronological order. Include the timestamps as text if timing matters. Sampling can miss events between frames and excludes audio. This approach requires neither video generation nor a media decoder in the SDK.
 
+## Runnable examples
+
+- [image_understanding.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/image_understanding.erl) — Ask about the image saved by picture.erl
+
 ## Related guides
 
 - [Files and uploads](../files-and-retrieval/files.md)

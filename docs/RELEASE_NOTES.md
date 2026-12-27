@@ -2,15 +2,31 @@
 
 ## 0.2.0
 
+### API and client changes
+
+The SDK adds Agents sessions and artifacts, Browser and Computer callbacks, ChatKit, webhook subscriptions and signed event parsing. Stable Realtime and Responses WebSocket helpers support typed events, deferred connections and independent response lanes. Responses runners execute only registered handlers. Audio playback accepts buffered responses and borrowed HTTP bodies through application drivers.
+
+Azure and Bedrock clients reuse the resource APIs. Transport options include configurable pool limits, cookies, HTTP/2, HTTP CONNECT, environment proxy selection, request observers and trusted HTTP adapters. Gun moves from 2.8.0 to 2.9.0 and Cowlib from 2.22.0 to 2.24.0. Connection retirement respects HTTP/2 draining. WebSocket queues bound pending frames, and rejected local sends preserve the previous result. Billing workers share billing state while retaining their own borrowed clients.
+
 Dedicated clients can use direct HTTP/1.1 for [local Ollama inference](integrations/ollama.md) and compatible gateways. HTTPS remains the default. Plaintext requires an explicit endpoint and key, with same-origin requests and redirects.
 
-The Python reference is now [v3.76.1](https://github.com/openai/openai-python/tree/81c165b9793f72bc6d5f1d55ba318b2adde8a27f). New resources cover organization webhooks, health alerts and rules, text watermarking, Agent history and memory stores, and outcome evaluations.
+The Python reference is now [v3.76.1](https://github.com/openai/openai-python/tree/81c165b9793f72bc6d5f1d55ba318b2adde8a27f). The reference update adds 41 HTTP operations and aligns request and response schemas with the bundled OpenAPI specification. New resources cover organization webhooks, health alerts and rules, text watermarking, Agent history and memory stores, and outcome evaluations.
 
 Responses parsing follows tool selection in input history. Clock and video items are supported in response models. Webhook verification rejects secrets that decode to an empty key.
 
 HTTP Clients can observe retries and completed calls. A derived Client can bound rate-limit waits with a shared deadline. Embeddings workers can pause after billing errors and resume after explicit application confirmation.
 
 Responses WebSocket connections support content part buffers. Token pagination can continue through an empty page when the server supplies both a positive continuation flag and a next token.
+
+### Local inference and examples
+
+The [integration matrix](integrations/overview.md#tested-configurations) covers Ollama, llama.cpp, LiteLLM, Bifrost, vLLM and LM Studio. Tests exercised model listing, Chat Completions, streaming, Responses, Legacy Completions, embeddings and tool calling with the documented models and routes. Check each guide before switching models or assuming support for other endpoints.
+
+The [examples](../examples/README.md) include real OpenAI requests, structured outputs, image and audio workflows, interactive Realtime, browser callbacks and multi-agent streaming. Existing Erlang-specific modules moved to `examples/sdk/`. Update source paths in scripts that compile these modules. The [guides](README.md) and HexDocs cover setup, resource ownership, production settings and integrations.
+
+### Compatibility
+
+Review compiler deprecation warnings when building with warnings as errors. Webhook verification now rejects an empty decoded signing key. Background stream resumption can return an SSE error even after HTTP 200. Both the Python and Erlang examples encountered this on separate requests. Check the terminal event before using the result. Native device drivers and third-party platform credentials are not bundled.
 
 ### Deprecated APIs
 

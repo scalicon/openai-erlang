@@ -25,6 +25,10 @@ If you also consume events with `openai_stream:next/1`, enable result collection
 
 Do not approve a pending tool call based on its name alone. Check arguments and the user's authority. Closing a local cursor is different from cancelling hosted work.
 
+## Runnable examples
+
+- [agents_budget_warnings.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/agents_budget_warnings.erl) — Watch budget events during a turn in an existing session
+
 ## Related guides
 
 - [Environments and artifacts](environments.md)
@@ -32,7 +36,7 @@ Do not approve a pending tool call based on its name alone. Check arguments and 
 - [Verify and unwrap](../webhooks/verify-and-unwrap.md)
 - [API · Agents, ChatKit and Beta Responses](../API.md#agents-chatkit-and-beta-responses)
 - [CONTRACTS · Resource-specific behavior](../CONTRACTS.md#resource-specific-behavior)
-- [agents.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/agents.erl)
+- [agents.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/agents.erl) — Local fixture
 
 ## Official documentation
 

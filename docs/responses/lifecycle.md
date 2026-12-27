@@ -29,13 +29,21 @@ check_report(Client, Id) ->
 
 Schedule another check only for queued or in-progress work, with a finite deadline. Inspect failures and incomplete results rather than continuing to poll. Use `openai_responses:cancel(Client, Id)` for an active background job and `openai_responses:delete(Client, Id)` to remove a stored response you own. A job may finish before cancellation reaches it.
 
+## Runnable examples
+
+The raw example sends `starting_after` on retrieval. The structured helper requests a stream and filters earlier events locally. Both close the initial stream before one resume attempt and delete the stored response once they know its ID. A successful HTTP status can precede an SSE error.
+
+- [background.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/background.erl) — Resume a background stream by sequence number
+- [background_streaming.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/background_streaming.erl) — Resume a structured background stream
+- [background_discounted.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/background_discounted.erl) — Practise job ID recovery offline
+
 ## Related guides
 
 - [Conversation state](../context-management/conversation-state.md)
 - [Streaming responses](streaming.md)
 - [API · Responses](../API.md#responses)
 - [CONTRACTS · Resource-specific behavior](../CONTRACTS.md#resource-specific-behavior)
-- [response_operations.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/response_operations.erl)
+- [response_operations.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/response_operations.erl) — Local fixture
 
 ## Official documentation
 

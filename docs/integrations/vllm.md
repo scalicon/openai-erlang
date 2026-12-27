@@ -18,7 +18,7 @@ serve qwen local-chat --max-model-len 2048 --enable-auto-tool-choice --tool-call
 
 Use Bash for these commands. Wait for application startup in `docker logs vllm` before sending requests.
 
-In the [example shell](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/README.md#local-servers-and-gateways), run
+In the [example shell](../../examples/README.md#local-servers-and-gateways), run
 
 ```erlang
 local_inference:ask(<<"http://vllm:8000/v1">>, <<"local-chat">>).

@@ -27,8 +27,8 @@ The buffered response is immutable and needs no close. Use binary keys for decod
 - [Pagination](pagination.md)
 - [API · Response values](../API.md#response-values)
 - [CONTRACTS · Values, presence and serialization](../CONTRACTS.md#values-presence-and-serialization)
-- [basic_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/basic_resources.erl)
-- [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/public_requests.erl)
+- [basic_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/basic_resources.erl)
+- [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/public_requests.erl)
 
 ## Official documentation
 

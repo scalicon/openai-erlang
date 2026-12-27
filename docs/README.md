@@ -2,6 +2,8 @@
 
 Follow the [Quickstart](first-steps/quickstart.md) for your first request. Use the [API reference](API.md) for signatures and the [examples](../examples/README.md) for complete programs.
 
+Try [Chat Completions](../examples/README.md#demo), [Responses](../examples/README.md#responses), [Realtime](../examples/README.md#interactive-realtime) or [Live transcription](../examples/README.md#audio_transcript). For local fixtures and Erlang-specific workflows, see the [SDK examples](../examples/README.md#sdk).
+
 Place function examples in your own Erlang module and export the functions you call from the shell. When an example takes a `Client`, pass an open client and close it after you finish using it.
 
 ## First steps

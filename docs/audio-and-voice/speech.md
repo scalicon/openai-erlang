@@ -24,6 +24,11 @@ round_trip(Client) ->
 
 To transcribe an existing WAV file, replace the first call with a file read. Match the filename and media type to the recording. Transcription can change punctuation and capitalization. Disclose that the voice is AI-generated when playing synthetic speech to users.
 
+## Runnable examples
+
+- [synthesize.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/synthesize.erl) — Save speech.wav
+- [speech_to_text.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/speech_to_text.erl) — Transcribe speech.wav or another recording
+
 ## Related guides
 
 - [Custom voices](voices.md)
@@ -31,7 +36,7 @@ To transcribe an existing WAV file, replace the first call with a file read. Mat
 - [Realtime sessions](../realtime/overview.md)
 - [API · Media resources](../API.md#media-resources)
 - [CONTRACTS · Multipart sources and replay](../CONTRACTS.md#multipart-sources-and-replay)
-- [audio_media.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/audio_media.erl)
+- [audio_media.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/audio_media.erl) — Local fixture
 
 ## Official documentation
 

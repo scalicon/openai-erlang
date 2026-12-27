@@ -47,7 +47,7 @@ The third argument holds the request parameters and the fourth holds request opt
 - [Verify and unwrap](verify-and-unwrap.md)
 - [API · Webhooks](../API.md#webhooks)
 - [CONTRACTS · Webhook verification](../CONTRACTS.md#webhook-verification)
-- [webhook_signature.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/webhook_signature.erl)
+- [webhook_signature.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/webhook_signature.erl) — Verify a synthetic delivery locally
 
 ## Official documentation
 

@@ -24,13 +24,18 @@ ask(Region, Key, Model, Prompt) ->
 
 For SigV4 supply the region and a credential provider returning `access_key_id`, `secret_access_key` and, for temporary credentials, `session_token`. Keep bearer credentials out of this configuration. The legacy `openai_bedrock` client uses a different option set. Executable credentials are unsupported. Verify endpoint-specific model and tool availability before switching between Mantle and Runtime.
 
+## Runnable examples
+
+- [bedrock.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/bedrock.erl) — Send a Responses request through Mantle
+- [bedrock_runtime.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/bedrock_runtime.erl) — Use Chat Completions through Bedrock Runtime
+
 ## Related guides
 
 - [Workload identity](workload.md)
 - [Google Cloud](vertex.md)
 - [API · HTTP providers](../API.md#http-providers)
 - [CONTRACTS · Authentication](../CONTRACTS.md#authentication)
-- [providers.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/providers.erl)
+- [providers.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/providers.erl) — Local fixture
 
 ## Official documentation
 

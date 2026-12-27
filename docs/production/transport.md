@@ -36,7 +36,7 @@ Use an HTTPS target even on a private network. `trust_env => false` disables env
 - [API · TLS, proxy and redirects](../API.md#tls-proxy-and-redirects)
 - [CONTRACTS · Requests, URLs and transport security](../CONTRACTS.md#requests-urls-and-transport-security)
 - [Transport](../TRANSPORT.md)
-- [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/public_requests.erl)
+- [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/public_requests.erl)
 
 ## Official documentation
 

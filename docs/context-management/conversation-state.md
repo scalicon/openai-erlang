@@ -26,13 +26,17 @@ Ask for a joke with `turn/3`, then ask why it is funny using the same ID. Serial
 
 Use `openai_conversations_items:list/3` to inspect stored items. Deleting a conversation does not itself delete its items. Apply your retention policy to both.
 
+## Runnable examples
+
+- [stateless_responses.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/stateless_responses.erl) — Carry output items into a second request with storage disabled
+
 ## Related guides
 
 - [Token counting and compaction](compaction.md)
 - [WebSocket mode](../responses/websocket.md)
 - [API · Responses](../API.md#responses)
 - [CONTRACTS · Values, presence and serialization](../CONTRACTS.md#values-presence-and-serialization)
-- [platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/platform_resources.erl)
+- [platform_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/platform_resources.erl) — Local fixture
 
 ## Official documentation
 

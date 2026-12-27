@@ -29,7 +29,7 @@ Parsing materializes the result. Once cached, repeated parsing does not send ano
 - [Streaming responses](../responses/streaming.md)
 - [API · Lazy HTTP bodies](../API.md#lazy-http-bodies)
 - [CONTRACTS · Bytes, decoding and limits](../CONTRACTS.md#bytes-decoding-and-limits)
-- [http_body.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/http_body.erl)
+- [http_body.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/http_body.erl)
 
 ## Official documentation
 

@@ -30,13 +30,17 @@ models(ProviderId, AccountId, SubjectToken) ->
 
 In a long-running application reuse the client and its auth handle across requests. Close borrowing clients before closing Auth. Avoid simultaneous API-key configuration. Do not log the subject assertion, exchanged token or credential callback results.
 
+## Runnable examples
+
+- [x509_workload_identity.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/x509_workload_identity.erl) — Configure an enrolled X.509 identity
+
 ## Related guides
 
 - [Authentication](../first-steps/credentials.md)
 - [Organizations and projects](../administration/overview.md)
 - [API · Subject workload authentication](../API.md#subject-workload-authentication)
 - [CONTRACTS · Authentication](../CONTRACTS.md#authentication)
-- [workload_identity.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/workload_identity.erl)
+- [workload_identity.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/workload_identity.erl) — Local fixture
 
 ## Official documentation
 

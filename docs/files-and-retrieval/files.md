@@ -33,14 +33,18 @@ summarize(Client, Path) ->
 
 A file tuple supplies the filename, source and media type. For larger inputs, [chunked uploads](../HELPERS.md#chunked-uploads) create an upload, send ordered parts and complete it. Use the resulting File ID, not the temporary Upload ID. Keep the file available until all consumers finish.
 
+## Runnable examples
+
+- [uploads.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/uploads.erl) — Upload a small file, verify its size and delete it
+
 ## Related guides
 
 - [Lazy bodies and cleanup](../sdk/bodies.md)
 - [Vector stores and file search](retrieval.md)
 - [API · Media resources](../API.md#media-resources)
 - [CONTRACTS · Multipart sources and replay](../CONTRACTS.md#multipart-sources-and-replay)
-- [multipart_upload.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/multipart_upload.erl)
-- [uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/uploads_chunked.erl)
+- [multipart_upload.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/multipart_upload.erl) — Local fixture
+- [uploads_chunked.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/uploads_chunked.erl) — Local fixture
 
 ## Official documentation
 

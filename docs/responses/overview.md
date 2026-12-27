@@ -36,6 +36,11 @@ follow_up(Client) ->
 
 The first response remains stored. To keep history yourself, use `store => false` from the start and send the earlier input and output items with the new message. See [Function calling](../tools/function-calling.md) for the complete exchange.
 
+## Runnable examples
+
+- [structured_outputs.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/structured_outputs.erl) — Read a structured answer
+- [responses_queue.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses_queue.erl) — Process independent prompts offline
+
 ## Related guides
 
 - [Quickstart](../first-steps/quickstart.md)
@@ -47,7 +52,7 @@ The first response remains stored. To keep history yourself, use `store => false
 - [WebSocket mode](websocket.md)
 - [Extend the model with tools](../tools/overview.md)
 - [Streaming responses](streaming.md)
-- [response_operations.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/response_operations.erl)
+- [response_operations.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/response_operations.erl) — Local fixture
 
 ## Official documentation
 

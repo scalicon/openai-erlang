@@ -30,7 +30,7 @@ The callback runs once per attempt. Cache tokens only within their validity peri
 - [Amazon Bedrock](bedrock.md)
 - [API · HTTP providers](../API.md#http-providers)
 - [CONTRACTS · Authentication](../CONTRACTS.md#authentication)
-- [providers.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/providers.erl)
+- [providers.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/providers.erl)
 
 ## Official documentation
 

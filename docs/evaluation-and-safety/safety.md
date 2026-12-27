@@ -28,7 +28,7 @@ For a single input expect one result. Handle an API error separately from an unf
 - [Verify and unwrap](../webhooks/verify-and-unwrap.md)
 - [API · Basic resources](../API.md#basic-resources)
 - [CONTRACTS · Resource-specific behavior](../CONTRACTS.md#resource-specific-behavior)
-- [basic_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/basic_resources.erl)
+- [basic_resources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/basic_resources.erl)
 
 ## Official documentation
 

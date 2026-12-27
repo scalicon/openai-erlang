@@ -55,7 +55,7 @@ Compare the default version in the skill metadata with the versions returned. Fo
 - [API · Platform resources](../API.md#platform-resources)
 - [CONTRACTS · Values, presence and serialization](../CONTRACTS.md#values-presence-and-serialization)
 
-- [agents.erl · collect a session turn](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/agents.erl)
+- [agents.erl · collect a session turn](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/agents.erl)
 
 ## Official documentation
 

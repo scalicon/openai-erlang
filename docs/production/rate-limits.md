@@ -23,6 +23,11 @@ lookup(Client, Model) ->
 
 Derive the client once at the start of the job and reuse it. The monotonic budget starts at derivation. A zero budget still permits the first request. This setting does not increase retry counts or replace a total deadline. The header value can be absent and represents a server observation, not reserved capacity. Reduce concurrency rather than continuously resubmitting rejected work.
 
+## Runnable examples
+
+- [flex_queue.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/flex_queue.erl) — Retry a busy Flex job offline without switching tiers
+- [embedding_queue.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/embedding_queue.erl) — Defer jobs that exceed a token budget offline
+
 ## Related guides
 
 - [Retries and timeouts](retries.md)

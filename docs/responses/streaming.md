@@ -46,13 +46,19 @@ The `after` block closes the cursor even if printing fails. If you stop reading 
 double bubble bath double bubble bath double bubble bath double bubble bath double bubble bath double bubble bath double bubble bath double bubble bath double bubble bath double bubble bath
 ```
 
+## Runnable examples
+
+- [responses_streaming.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/responses_streaming.erl) — Read a structured result after streaming
+- [stream_outcomes.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/stream_outcomes.erl) — Distinguish terminal events, interruptions and cancellation
+- [multi_agent_streaming.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses/multi_agent_streaming.erl) — Separate agent messages on one SSE stream
+
 ## Related guides
 
 - [Responses overview](overview.md)
 - [Text generation](../core-concepts/text.md)
 - [Responses SSE helpers](../HELPERS.md#responses-sse-streams)
 - [Event stream contracts](../CONTRACTS.md#event-streams)
-- [responses_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/responses_stream.erl)
+- [responses_stream.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/responses_stream.erl) — Local fixture
 
 ## Official documentation
 

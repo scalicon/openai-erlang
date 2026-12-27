@@ -29,7 +29,7 @@ Check the returned scores and content before presenting passages. To have the mo
 - [Embeddings](../core-concepts/embeddings.md)
 - [API · Batches and vector stores](../API.md#batches-and-vector-stores)
 - [HELPERS · Vector-store workflows](../HELPERS.md#vector-store-workflows)
-- [vector_stores.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/vector_stores.erl)
+- [vector_stores.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/vector_stores.erl)
 
 ## Official documentation
 

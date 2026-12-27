@@ -35,6 +35,11 @@ submit_batch(Client, FileId) ->
 
 After an uncertain result, reconcile the job against existing batches using the saved input file ID and submission details before resubmitting. Where the service supports an idempotency key, persist one per logical operation and reuse it with the same payload within the documented window. See [environment creation](../agents/environments.md#prepare-a-sandbox-and-run-a-report) and [webhook rotation](../webhooks/subscriptions.md#rotate-without-losing-deliveries).
 
+## Runnable examples
+
+- [retries.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/retries.erl) — Observe two retries and a final summary offline
+- [offline_transport.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/offline_transport.erl) — Inspect the adapter that supplies the retry responses
+
 ## Related guides
 
 - [Error handling](errors.md)
@@ -42,7 +47,7 @@ After an uncertain result, reconcile the job against existing batches using the 
 - [API · Error values](../API.md#error-values)
 - [CONTRACTS · Timeouts and retries](../CONTRACTS.md#timeouts-and-retries)
 - [Transport](../TRANSPORT.md)
-- [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/public_requests.erl)
+- [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/public_requests.erl) — Local concurrent requests with retries disabled
 
 ## Official documentation
 

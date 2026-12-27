@@ -34,7 +34,7 @@ Retain the session identifier from the turn or session events with the authentic
 - [Tools overview](../tools/overview.md)
 - [API · Agents, ChatKit and Beta Responses](../API.md#agents-chatkit-and-beta-responses)
 - [CONTRACTS · Resource-specific behavior](../CONTRACTS.md#resource-specific-behavior)
-- [agents.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/agents.erl)
+- [agents.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/agents.erl)
 
 ## Official documentation
 

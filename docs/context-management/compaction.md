@@ -29,7 +29,7 @@ Append the next user message to the returned list and pass it as `input` to Resp
 - [Prompt engineering](../core-concepts/prompting.md)
 - [API · Responses](../API.md#responses)
 - [CONTRACTS · Values, presence and serialization](../CONTRACTS.md#values-presence-and-serialization)
-- [response_operations.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/response_operations.erl)
+- [response_operations.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/response_operations.erl)
 
 ## Official documentation
 

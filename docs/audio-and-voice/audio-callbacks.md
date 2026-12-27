@@ -36,8 +36,8 @@ Playback materializes this body. For a sequence of PCM chunks use `play_stream/3
 - [Lazy bodies and cleanup](../sdk/bodies.md)
 - [API · Audio application drivers](../API.md#audio-application-drivers)
 - [CONTRACTS · Bytes, decoding and limits](../CONTRACTS.md#bytes-decoding-and-limits)
-- [audio_callbacks.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/audio_callbacks.erl)
-- [audio_http_sources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/audio_http_sources.erl)
+- [audio_callbacks.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/audio_callbacks.erl)
+- [audio_http_sources.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/audio_http_sources.erl)
 
 ## Official documentation
 

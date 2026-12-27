@@ -26,7 +26,7 @@ lms load text-embedding-vector --identifier local-vector -y
 lms server start --bind 0.0.0.0 --port 1234
 ```
 
-In the [example shell](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/README.md#local-servers-and-gateways), run
+In the [example shell](../../examples/README.md#local-servers-and-gateways), run
 
 ```erlang
 local_inference:ask(<<"http://studio:1234/v1">>, <<"local-chat">>).

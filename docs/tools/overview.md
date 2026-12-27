@@ -33,7 +33,7 @@ Look for a `file_search_call` item in `output` and inspect message annotations f
 - [Computer use and browser tools](computer.md)
 - [API · Responses](../API.md#responses)
 - [CONTRACTS · Values, presence and serialization](../CONTRACTS.md#values-presence-and-serialization)
-- [vector_stores.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/vector_stores.erl)
+- [vector_stores.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/sdk/vector_stores.erl)
 
 ## Official documentation
 
