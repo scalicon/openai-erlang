@@ -33,7 +33,7 @@ valid(#{url := URL} = Proxy) ->
         ),
         #{scheme := RawScheme, host := Host} = URI = uri_string:parse(URL),
         Scheme = string:lowercase(RawScheme),
-        %% Gun 2.8.0 cannot parse fragmented SOCKS handshakes and exposes its
+        %% Gun 2.9.0 cannot parse fragmented SOCKS handshakes and exposes its
         %% auth options in crash reports. Reject before callbacks or networking.
         true = lists:member(Scheme, [<<"https">>, <<"http">>]),
         true = byte_size(Host) > 0,

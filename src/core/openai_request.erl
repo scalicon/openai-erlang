@@ -722,6 +722,8 @@ build_wire(
     Auth =
         case Key of
             null -> [];
+            %% Preserve the empty credential's field value without trailing HTTP whitespace.
+            <<>> -> [{<<"authorization">>, <<"Bearer">>}];
             _ -> [{<<"authorization">>, <<"Bearer ", Key/binary>>}]
         end,
     MergedHeaders = headers([

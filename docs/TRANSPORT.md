@@ -4,17 +4,19 @@ Transport architecture, dependency ownership and developer build commands live
 here. For public calls see [API.md](API.md), composed workflows
 [HELPERS.md](HELPERS.md), and behavioral guarantees [CONTRACTS.md](CONTRACTS.md).
 
-Gun **2.8.0** is the sole SDK transport dependency and starts with the `openai`
+Gun **2.9.0** is the sole direct SDK transport dependency and starts with the `openai`
 application. Application startup does not open network connections. The internal
 SDK transport implements buffered HTTPS over HTTP/1.1 with sequential connection
 reuse. Stable Realtime additionally exposes direct verified WSS and raw messages.
-Controlled SSE-over-HTTPS and WSS fixtures exercise Gun. SDK SSE streaming and
-raw WSS are implemented; typed Realtime WS events and automatic reconnect
-remain unimplemented. Buffered Responses create/retrieve/delete,
-cancel, compact and input-token count use this same
-pipeline. HTTP/2 is not enabled.
+HTTP/2 and WSS reconnect are opt-in. See [public contracts](CONTRACTS.md).
+[Gun 2.9](https://ninenines.eu/docs/en/gun/2.9/guide/migrating_from_2.8/)
+validates request targets and headers more strictly and checks the TLS origin
+through a cleartext CONNECT proxy. Its defaults limit informational responses
+and HTTP/2 pushes to eight each. The SDK parses SSE itself, so the new
+`gun_sse_h` event limit does not apply. SOCKS remains disabled because fragmented
+handshakes can crash Gun and crash reports can expose proxy credentials.
 
-Gun and Cowlib **2.22.0** are locked in `rebar.lock`. Cowboy **2.21.0** and Ranch
+Gun and Cowlib **2.24.0** are locked in `rebar.lock`. Cowboy **2.21.0** and Ranch
 **2.4.0** are pinned only in the `test` profile for HTTPS/SSE/WSS fixtures;
 fixtures explicitly start Cowboy with `application:ensure_all_started(cowboy)`.
 Cowboy and Ranch are not required applications of `openai`. Rebar3 does not lock
