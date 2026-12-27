@@ -37,6 +37,7 @@ and any additional prerequisites. Real endpoints require explicit configuration.
 
 | Task | Module(s) | Local / API | Prerequisites | Run command |
 |---|---|---|---|---|
+| Run the same Chat prompt across servers and gateways | [local_inference.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/local_inference.erl) | Local HTTP | One configured server or gateway and a loaded chat model | [Run](#local-servers-and-gateways) |
 | Local inference | [ollama.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/ollama.erl) | Local HTTP | Ollama and two local models | [Run](#local-ollama) |
 | Client configuration (start here) | [api_key.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/api_key.erl), [api_key_provider.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/api_key_provider.erl) | Local; no HTTP | None | [Run](#client-lifecycle) |
 | Organization administration | [admin_organization.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/admin_organization.erl) | Local public API fixture | Test profile/Cowboy | [Run](#organization-administration) |
@@ -63,6 +64,41 @@ and any additional prerequisites. Real endpoints require explicit configuration.
 | Admin request security | [public_requests.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/public_requests.erl) | Local public API fixture | Test profile/Cowboy | [Run](#local-admin-security) |
 | Count, compact, cancel | [response_operations.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/response_operations.erl) | Local public API fixture | Test profile/Cowboy | [Run](#count-compaction-and-background-cancellation) |
 | Agents workflows | `agents.erl` | Local public API fixture | Test profile and repository reference data | [Run](#agents-workflows) |
+
+## Local servers and gateways
+
+Follow the [integration guides](../docs/integrations/overview.md) to start a server on the same private Docker network as Erlang. Compile [local_inference.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/local_inference.erl) from the repository root.
+
+```sh
+./rebar3 compile
+mkdir -p _checkout/tmp/local
+erlc -Werror -o _checkout/tmp/local examples/local_inference.erl
+erl -pa _checkout/tmp/local _build/default/lib/*/ebin
+```
+
+Run only the call for the server you started. Switch routes by changing the URL and model name.
+
+```erlang
+% Ollama
+local_inference:ask(<<"http://ollama:11434/v1">>, <<"qwen2.5:0.5b">>).
+
+% llama.cpp
+local_inference:ask(<<"http://llama:8080/v1">>, <<"local-chat">>).
+
+% LiteLLM with Ollama
+local_inference:ask(<<"http://lite:4000/v1">>, <<"local-chat">>).
+
+% Bifrost with Ollama
+local_inference:ask(<<"http://bifrost:8080/openai">>, <<"ollama/qwen2.5:0.5b">>).
+
+% vLLM
+local_inference:ask(<<"http://vllm:8000/v1">>, <<"local-chat">>).
+
+% LM Studio
+local_inference:ask(<<"http://studio:1234/v1">>, <<"local-chat">>).
+```
+
+The Chat prompt returned `<<"4">>` on all six routes with Qwen2.5 0.5B. The example uses a placeholder key, disables retries and closes the client even on failure.
 
 ## Local Ollama
 

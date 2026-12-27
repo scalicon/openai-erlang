@@ -55,6 +55,7 @@ images, Agents, Realtime WebSockets and organization administration.
 ## Documentation
 
 - [Use Ollama locally](docs/integrations/ollama.md) without a cloud key. Try the [runnable Erlang example](examples/ollama.erl).
+- [Compare local servers and gateways](docs/integrations/overview.md) with llama.cpp, LM Studio, vLLM, LiteLLM and Bifrost.
 - Full SDK documentation with built-in search at [https://scalicon.github.io/openai-erlang/sdk/latest/](https://scalicon.github.io/openai-erlang/sdk/latest/)
 - [HexDocs](https://hexdocs.pm/openai_erlang/) — generated module, function and type reference.
 - [SDK guides](docs/README.md) and [Quickstart](docs/first-steps/quickstart.md).

@@ -113,6 +113,10 @@ Place function examples in your own Erlang module and export the functions you c
 - [Integrations overview](integrations/overview.md)
 - [Bifrost](integrations/bifrost.md)
 - [Ollama](integrations/ollama.md)
+- [llama.cpp](integrations/llama-cpp.md)
+- [LiteLLM](integrations/litellm.md)
+- [vLLM](integrations/vllm.md)
+- [LM Studio](integrations/lm-studio.md)
 
 ## Production
 

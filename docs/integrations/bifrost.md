@@ -104,6 +104,65 @@ From `integrations/bifrost/openai` in the Cookbook checkout, run the command for
 - [Transport security](../CONTRACTS.md#requests-urls-and-transport-security)
 - [chat_completions.erl](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/chat_completions.erl)
 
+## Local Ollama
+
+This separate HTTP example routes through Bifrost 2.9.2 to [local Ollama](overview.md#local-servers-and-gateways). Save the following as `config.json`. Only enable private networking for a trusted provider. Leave authentication disabled only on a dedicated private network.
+
+```json
+{
+  "client": {
+    "enforce_auth_on_inference": false,
+    "enable_logging": false
+  },
+  "config_store": {
+    "enabled": false
+  },
+  "logs_store": {
+    "enabled": false
+  },
+  "providers": {
+    "ollama": {
+      "network_config": {
+        "allow_private_network": true,
+        "max_retries": 0,
+        "base_url": "http://ollama:11434"
+      },
+      "keys": [
+        {
+          "name": "local",
+          "value": "ollama",
+          "models": [
+            "*"
+          ],
+          "weight": 1,
+          "ollama_key_config": {
+            "url": "http://ollama:11434"
+          }
+        }
+      ]
+    }
+  }
+}
+```
+
+```sh
+docker run -d --name bifrost --network local-ai -v "$PWD/config.json:/app/data/config.json:ro" maximhq/bifrost@sha256:1d0a243bf1d1c3e52c4673e0b8a0fca937774c3172e46023d1b5865cde76352e
+```
+
+In the [example shell](https://github.com/scalicon/openai-erlang/blob/0.2.0/examples/README.md#local-servers-and-gateways), run
+
+```erlang
+local_inference:ask(<<"http://bifrost:8080/openai">>, <<"ollama/qwen2.5:0.5b">>).
+```
+
+Example output for the arithmetic prompt
+
+```erlang
+<<"4">>
+```
+
+The provider prefix selects Ollama. Use `ollama/all-minilm:22m` for embeddings. The gateway skipped keys without `ollama_key_config.url` and blocked the private address until the provider allowed it.
+
 ## External resources
 
 - [Bifrost documentation](https://docs.getbifrost.ai/overview)
