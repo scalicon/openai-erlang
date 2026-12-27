@@ -1,5 +1,7 @@
 # Public API reference
 
+For practical examples, see the [SDK guides](README.md).
+
 - [Agents, ChatKit and Beta Responses](#agents-chatkit-and-beta-responses)
 - [Pinned Python → Erlang API mapping](PYTHON-ERLANG-API-MAPPING.md)
 - [Public helpers](HELPERS.md)
@@ -741,6 +743,8 @@ terminal statuses and timeout ordering.
 
 ## Responses
 
+Guides: [Overview](responses/overview.md), [Text generation](core-concepts/text.md), [Streaming](responses/streaming.md) and [Function calling](tools/function-calling.md).
+
 Buffered model methods use `openai_responses:result()`:
 `{ok, openai_response:response() | openai_request:json_value()} | {error, openai:error()}`.
 Usually the value is a model wrapper, but pinned non-strict parsing may return
@@ -1020,6 +1024,8 @@ post-Client-close value lifetime. See [contracts](CONTRACTS.md#resource-specific
 and the [local example](../examples/README.md#count-compaction-and-background-cancellation).
 
 ## Chat Completions
+
+See [Chat Completions through Bifrost](integrations/bifrost.md).
 
 Counterparts: pinned Python [`chat.completions`](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/src/openai/resources/chat/completions/completions.py)
 and its [`stream` helpers](https://github.com/openai/openai-python/blob/81c165b9793f72bc6d5f1d55ba318b2adde8a27f/src/openai/lib/streaming/chat/_completions.py).
@@ -1960,7 +1966,7 @@ an owner-provided key bound as `AzureKey`. This template does not establish acce
 For Bedrock use `openai_bedrock:new(#{aws_region => <<"us-east-1">>,
 api_key => BedrockKey})`; use `bedrock_token_provider`, not a callable `api_key`.
 Existing modern factory options remain unchanged. Both constructors reuse the
-existing native source/cache pipeline. No deprecated resource is restored.
+existing native source/cache pipeline. See [Deprecated APIs](#deprecated-apis) for the retained operations.
 See [provider contracts](CONTRACTS.md#authentication),
 [copy helpers](HELPERS.md#provider-client-copies) and the
 [local example](../examples/README.md#provider-client-adapters).
@@ -2673,7 +2679,7 @@ persist snapshots, resolver results or Client configuration.
 
 > [!WARNING]
 > OpenAI has deprecated these 14 operations. The SDK retains the public functions
-> and types from 0.1.0. A provider may reject a request even if the function is
+> and types for existing applications. A provider may reject a request even if the function is
 > present. Erlang may warn at compile time. The SDK does not redirect these calls.
 
 Each signature below also accepts a final `Options` map. Use a configured Client

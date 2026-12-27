@@ -1222,7 +1222,7 @@ remote rollback. Endpoint list is cursor-paginated; event-type discovery is not.
 
 ## Deprecated API policy
 
-[Legacy Completions and Fine-Tuning](API.md#deprecated-apis) retain their 0.1.0 functions, including the non-paginated permissions alias. Erlang deprecation attributes provide compile-time diagnostics. The SDK neither redirects these calls nor logs runtime warnings. Deprecation alone does not require removal. If upstream removes a method, compatibility and provider support are assessed separately.
+[Legacy Completions and Fine-Tuning](API.md#deprecated-apis) retain their existing functions, including the non-paginated permissions alias. Erlang deprecation attributes provide compile-time diagnostics. The SDK neither redirects these calls nor logs runtime warnings. Deprecation alone does not require removal. If upstream removes a method, compatibility and provider support are assessed separately.
 
 The existing exclusions for Evals, Videos, Assistants, Threads and retired beta Realtime remain in effect.
 
@@ -1465,14 +1465,12 @@ Bedrock adapters does not establish authentic-delivery or cloud coverage.
 No planned interface should be treated as an available call.
 
 Positive service coverage can require permissions, real consent recordings,
-cloud metadata/roles or an available endpoint. Deprecated operations excluded from
-the first release are recorded in [release notes](RELEASE_NOTES.md); complete
-reproduction of deprecated pinned SDK APIs is no longer a first-release goal.
-Historical evidence remains history, not positive coverage of the new release scope. Upload success does not establish download;
-completed-before-cancel does not establish cancellation; empty lists do not prove
-nonempty-list data behavior. Stored-lifecycle/attribute-consistency investigations
-do not justify a server-cause assumption or an SDK workaround. Historical local,
-reference and live evidence remain separate; these text changes close no live gap.
+cloud metadata/roles or an available endpoint. See the [release notes](RELEASE_NOTES.md)
+for historical exclusions and [Deprecated APIs](API.md#deprecated-apis) for the
+14 operations retained in 0.2.0. Check upload and download independently.
+Cancellation requires a job that is still running. An empty page cannot demonstrate
+how populated records are decoded. Verify stored attributes by reading the resource
+again before relying on them.
 
 ## Application audio drivers
 

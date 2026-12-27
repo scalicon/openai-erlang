@@ -16,7 +16,7 @@ and HTTP/2 pushes to eight each. The SDK parses SSE itself, so the new
 `gun_sse_h` event limit does not apply. SOCKS remains disabled because fragmented
 handshakes can crash Gun and crash reports can expose proxy credentials.
 
-Gun and Cowlib **2.24.0** are locked in `rebar.lock`. Cowboy **2.21.0** and Ranch
+Gun **2.9.0** and Cowlib **2.24.0** are locked in `rebar.lock`. Cowboy **2.21.0** and Ranch
 **2.4.0** are pinned only in the `test` profile for HTTPS/SSE/WSS fixtures;
 fixtures explicitly start Cowboy with `application:ensure_all_started(cowboy)`.
 Cowboy and Ranch are not required applications of `openai`. Rebar3 does not lock

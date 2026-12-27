@@ -280,7 +280,7 @@ not an HTTP request or a shared cache. Do not call the raw-response parser on th
 already-parsed Response. The local helper also works after Client close.
 
 The pinned event model union preserves extras, including passive events from
-deprecated producers; it does not restore their removed HTTP endpoints. Unknown
+deprecated producers. Event support is independent of HTTP availability. Unknown
 events and JSON values follow pinned construction behavior without strict Pydantic
 validation or automatic tool execution. Webhook receiver hosting and persistent
 event-ID deduplication are application responsibilities, not provided helpers.

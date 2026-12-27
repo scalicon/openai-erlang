@@ -49,6 +49,7 @@ images, Agents, Realtime WebSockets and organization administration.
 
 ## Documentation
 
+- [SDK guides](docs/README.md) and [Quickstart](docs/first-steps/quickstart.md).
 - [Official OpenAI REST API reference](https://platform.openai.com/docs/api-reference).
 - [Official OpenAI OpenAPI specification](https://github.com/openai/openai-openapi).
 - [Erlang API](docs/API.md): direct resource operations and common SDK APIs.
@@ -70,7 +71,7 @@ For rebar3, add to `rebar.config`:
 
 ```erlang
 {deps, [
-    {openai, "0.2.0", {pkg, openai_erlang}}
+    {openai, {pkg, openai_erlang}}
 ]}.
 ```
 
@@ -88,7 +89,7 @@ For Mix, add the dependency to `deps/0` in `mix.exs` (keep your other entries):
 ```elixir
 defp deps do
   [
-    {:openai, "~> 0.2.0", hex: :openai_erlang}
+    {:openai, "~> 0.2", hex: :openai_erlang}
   ]
 end
 ```
@@ -1226,8 +1227,7 @@ for supported behavior, intentional differences and known limitations.
 
 ## Versioning
 
-Version 0.1.0 is the first published Hex release. Inspect the loaded OTP
-application version with:
+Inspect the loaded OTP application version with:
 
 ```erlang
 application:get_key(openai, vsn).
@@ -1245,7 +1245,7 @@ OTP 27/28/29. The SDK repository's development commands use rebar3.
 
 > [!WARNING]
 > OpenAI has deprecated legacy Completions and Fine-Tuning. This SDK retains
-> both for compatibility with 0.1.0 and OpenAI-compatible providers.
+> both for existing applications and OpenAI-compatible providers.
 > Availability depends on the provider.
 
 For new OpenAI integrations, use Responses instead of legacy Completions.
